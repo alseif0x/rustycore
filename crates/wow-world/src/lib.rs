@@ -32,6 +32,7 @@ pub(crate) mod canonical_creature_fixtures;
 #[cfg(test)]
 #[path = "../unit_tests/handler_contract_tests.rs"]
 mod handler_contract_tests;
+mod packet_registry;
 mod player;
 mod player_cast;
 #[path = "session/directory.rs"]

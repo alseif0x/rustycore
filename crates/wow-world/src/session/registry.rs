@@ -8,9 +8,7 @@
 use std::sync::Arc;
 #[cfg(any(test, feature = "test-fixtures"))]
 use wow_constants::ClientOpcodes;
-use wow_handler::{
-    DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketProcessing,
-};
+use wow_handler::DuplicateHandlerRegistrationLikeCpp;
 
 use super::{SessionHandlerCatalogsLikeCpp, WorldSession};
 
@@ -37,16 +35,7 @@ pub(crate) struct LegacyPacketHandlerRegistrationLikeCpp {
 
 inventory::collect!(LegacyPacketHandlerRegistrationLikeCpp);
 
-/// Target-specific packet registration vocabulary used by the isolated
-/// Forever account session. The legacy world dispatcher continues to use the
-/// composed `wow-handler` registry above.
-pub struct PacketHandlerEntryFor<S, C, O, P, R, A> {
-    pub opcode: O,
-    pub status: A,
-    pub processing: PacketProcessing,
-    pub handler_name: &'static str,
-    pub handler: for<'a> fn(&'a mut S, &'a C, P) -> HandlerFuture<'a, R>,
-}
+pub use crate::packet_registry::PacketHandlerEntryFor;
 
 /// Register one static world-session packet handler with the legacy collector.
 macro_rules! register_packet_handler_like_cpp {
