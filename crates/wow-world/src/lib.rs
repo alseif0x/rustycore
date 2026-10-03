@@ -18,6 +18,7 @@ pub use finalization::{
 pub mod conditions;
 pub mod entity_update_bridge;
 pub mod handler_composition;
+pub mod forever;
 pub mod handlers;
 pub mod loot_persistence;
 pub use wow_world_core::{
