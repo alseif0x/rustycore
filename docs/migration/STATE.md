@@ -8,7 +8,8 @@ the existing native mesh/query owner and pathfinder worker with explicit
 prepare, query and unload operations. Checked ground-payload admission precedes
 native loading; query budgets and raw partial-path status remain explicit.
 
-This candidate preserves pending terrain and operator configuration changes.
+The qualified navigation code candidate preserves pending terrain and operator
+configuration changes.
 It includes seven reviewed test-only prerequisites: explicit persistence/SQL
 imports, correctly typed literals, current serialized fixture expectations,
 complete table-fixture cleanup and the existing binary-effect fixture scaling
@@ -18,26 +19,43 @@ across the four affected libraries (three ignored), ten public consumer tests,
 one feature-disabled regression and SDK Clippy. This is composed acceptance
 with failed attempts retained. Its general final still fails unchanged inherited
 hotspot/Session debt; the SDK physical-size failure is repaired without changing
-a ceiling. Experimental branch publication retains only that inherited-debt
-exception. No merge, runtime activation or deployment follows from it. The server
-does not instantiate the optional capability. Full-world resources, complete
-geometry, movement/gameplay and server runtime acceptance remain open; creation
-and world entry stay paused. See the owning navigation candidate section in
-the [runbook](../operations/forever-login.md).
+a ceiling. The experimental publication exception covered only unchanged
+inherited debt and did not itself authorize a merge. RustyCore PR #1454 was
+later separately authorized and squash merged into `forever` at
+`984a0c6abc6ac0b00bacaaaf58224058d7297df3`. Its tree
+`7d87fdb8416dd871f97314719ecd1527a29f08bf` matches the qualified publication
+tree from `803449bd030ca68d48b906880b78ca8a31810751`, based on unchanged
+`b8330b1b5ba50c7ec870b8ca9f1f0969df8e667a`. This confirms the bounded consumer
+merge without transferring earlier qualification or receipts to the merge
+commit. The server does not instantiate the optional capability. Full-world
+resources, complete geometry, movement/gameplay and server runtime acceptance
+remain open; creation and world entry stay paused. See the owning navigation
+candidate section in the [runbook](../operations/forever-login.md).
 
-The fresh-clone README and CI now prepare the adjacent source-only extractor
-checkout before any Cargo command, including feature-disabled metadata, and
-refuse an existing destination. Scoped bootstrap evidence includes actionlint
-1.7.12 and `bash -n`, 16 synthetic CI/README cases, exact source fetch and
-checksum, and offline locked no-deps Cargo metadata with the feature disabled
-(38 workspace packages). ShellCheck was unavailable. The first runner lacked
+RustyCore README-only PR #1456 was separately squash merged at
+`33820338567870954b9a4a8003aa417efefb12f1`. It documents manual preparation of
+the adjacent source-only extractor checkout at exact commit
+`3baac307329bd0391cd7f083a55e03b982081b27` with the reviewed `Cargo.lock` SHA-256
+`8afafe1f5f8b9c98f53ed55155160b2a6d21f6efb5edf1d1c7f0f6e60819af27` before any
+Cargo invocation, plus product build, profile and verification examples. It
+does not publish a CI bootstrap. A separate local CI follow-up carries the
+same workflow amendment as historical candidate
+`c89279417bc39a97c703c73cc485099a852640af`; RustyCore's published workflow
+still lacks that amendment. The earlier push was rejected for missing GitHub
+OAuth workflow scope, and no new push was attempted. The prepared follow-up is
+required to pass separate committed-candidate checks before publication.
+
+Bootstrap checks belong to the original `c89279417bc39a97c703c73cc485099a852640af`
+candidate: actionlint 1.7.12 and `bash -n`, 16 synthetic CI/README cases, exact
+source fetch and checksum, and offline locked no-deps Cargo metadata with the
+feature disabled (38 workspace packages). Those synthetic cases covered the
+then-current CI and README snippets; they did not exercise the subsequently
+published PR #1456 README. ShellCheck was unavailable. The first runner lacked
 Cargo on PATH after fetch; the resumed run used pinned Rust 1.98.0 without
-source changes or redownload, so this is not one green campaign. Receipts and
-scope are in the runbook. The amendment changes no Rust, manifests, lockfiles or
-dependency policy. These checks neither replace the earlier publication
-snapshot `803449bd` nor the code-candidate qualification `1bf5ee4b` (5,944
-composed test passes, three ignored); they do not clear the retained
-architecture rejection or establish runtime acceptance.
+source changes or redownload, so this is not one green campaign. These results
+and receipts are not fresh checks of the prepared follow-up. The workflow
+amendment changes no Rust, manifests, lockfiles or dependency policy and does
+not establish runtime acceptance.
 
 Branch naming, 2026-10-02: the experimental target branch is now **`forever`**
 (renamed from `1.60.1`, with the same published commit `4d3c029a`). Client target

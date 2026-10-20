@@ -10,38 +10,61 @@ query budgets and explicit unload fence its lifecycle. The worker preserves raw
 corridor status, including partial results, and bounds paths to 256 polygons.
 The lower-level SDK permits up to 4,096; these are separate bounds.
 
-The candidate uses an exact sibling-library dependency policy. Cargo requires
-the reviewed extractor checkout as the adjacent `rustycore-extractors` directory
-even when the optional consumer feature is disabled; the optional dependency
-does not make its manifest optional during dependency resolution. It does not
-include the pending terrain adapter or local operator configuration. Seven
+The navigation consumer uses an exact sibling-library dependency policy. Cargo
+requires the reviewed extractor checkout as the adjacent
+`rustycore-extractors` directory even when the optional consumer feature is
+disabled; the optional dependency does not make its manifest optional during
+dependency resolution. It does not include the pending terrain adapter or
+local operator configuration. Seven
 reviewed test-only prerequisites are included: explicit persistence/SQL imports,
 correctly typed literals, current serialized fixture expectations, complete
 table-fixture cleanup and the existing binary-effect fixture scaling
 correction/regression. No spell production behavior changes. The existing
 checkout and its original test files remain intact.
-Committed-candidate validation uses a separate source tree. Its fresh-clone
-README and CI prepare the adjacent source-only checkout before any Cargo
-metadata or fetch, including with the feature disabled. They refuse an existing
-destination and verify the detached source and extractor lockfile:
-`https://github.com/alseif0x/rustycore-extractors.git` at
-`3baac307329bd0391cd7f083a55e03b982081b27`, with `Cargo.lock` SHA-256
-`8afafe1f5f8b9c98f53ed55155160b2a6d21f6efb5edf1d1c7f0f6e60819af27`.
-Scoped bootstrap evidence: actionlint 1.7.12 and `bash -n` pass; ShellCheck was
-unavailable. Sixteen synthetic CI/README cases pass, covering fresh setup and
-existing directory/file/symlink/dangling-symlink paths, wrong HEAD or lock,
-and fetch failure. The public exact-SHA fetch and lock checksum pass, as does
-fresh-source `cargo metadata --offline --locked --no-deps` with the feature
-disabled (38 workspace packages). The first runner could not find Cargo on
-PATH after a successful fetch; the resumed run used pinned Rust 1.98.0 without
-source changes or redownload. Retain that diagnostic: these steps are not one
-green campaign. Focused receipt SHA-256:
+
+The RustyCore consumer was squash merged by PR #1454 at
+`984a0c6abc6ac0b00bacaaaf58224058d7297df3`. Its tree
+`7d87fdb8416dd871f97314719ecd1527a29f08bf` matches the qualified publication
+tree from `803449bd030ca68d48b906880b78ca8a31810751`, based on unchanged
+`b8330b1b5ba50c7ec870b8ca9f1f0969df8e667a`. The earlier experimental
+publication exception covered only unchanged inherited debt; it did not itself
+authorize merging. The merge was separately operator-authorized and records
+bounded consumer publication only; it transfers no code qualification or
+receipts to the merge commit.
+
+Separate README-only PR #1456 was squash merged at
+`33820338567870954b9a4a8003aa417efefb12f1`. It publishes manual preparation of
+the adjacent source-only extractor checkout before Cargo, pinned to
+`https://github.com/alseif0x/rustycore-extractors.git` commit
+`3baac307329bd0391cd7f083a55e03b982081b27` and `Cargo.lock` SHA-256
+`8afafe1f5f8b9c98f53ed55155160b2a6d21f6efb5edf1d1c7f0f6e60819af27`, along
+with product build, profile and verification examples. This manual README is
+independent of CI bootstrap; the published RustyCore workflow still lacks the
+bootstrap amendment.
+
+A local prepared CI follow-up carries the same workflow amendment as historical
+candidate `c89279417bc39a97c703c73cc485099a852640af`. Workflow-byte identity
+shows this is the reviewed amendment; it does not qualify the rebased follow-up
+or make CI bootstrap available from RustyCore. The earlier push was rejected
+for missing GitHub OAuth workflow scope. No new push was attempted, and the
+follow-up is unpublished.
+
+Bootstrap evidence below belongs to the original `c89279417bc39a97c703c73cc485099a852640af`
+candidate. Actionlint 1.7.12 and `bash -n` passed; ShellCheck was unavailable.
+Sixteen synthetic CI/README cases covered fresh setup and existing
+directory/file/symlink/dangling-symlink paths, wrong HEAD or lock, and fetch
+failure. The then-current README snippets were tested, not the subsequently
+published PR #1456 README. The public exact-SHA fetch and lock checksum passed,
+as did fresh-source `cargo metadata --offline --locked --no-deps` with the
+feature disabled (38 workspace packages). The first runner could not find
+Cargo on PATH after a successful fetch; the resumed run used pinned Rust 1.98.0
+without source changes or redownload. Retain that diagnostic: these steps are
+not one green campaign. Focused receipt SHA-256:
 `b95dea4b5d570f49fdfbd768ed0ad0c38fbb521f3fcaacd1a01c3532288c490e`;
 live receipt SHA-256:
 `496c840cbc526adc0a58ff1a63091a6d7d7bffb000c963267db78084bd0707b2`.
-This bootstrap evidence changes no Rust, manifests, lockfiles or dependency
-policy. Earlier acceptance of a mixed development tree remains at its actual
-scope and is not transferred to this isolated candidate.
+These retained checks are not fresh qualification of the prepared follow-up.
+The amendment changes no Rust, manifests, lockfiles or dependency policy.
 
 The first isolated candidate `d67509c8` completed a fresh-target campaign in
 449.555 seconds. Its 77 SDK tests, ten public consumer tests and one disabled
@@ -80,17 +103,20 @@ the earlier ordinary campaign are not reset. The general final now passes the
 physical gate and fails the unchanged inherited logical hotspot/Session debt.
 The four affected legacy Session source files are byte-identical to the earlier
 waived `3c56508e` candidate; Session totals remain 95,306 production / 128,635
-test / 223,941 total lines. No baseline or ceiling changes. Experimental branch
-publication may use only the existing inherited-debt exception; this is not a
-green general final, merge approval or server/runtime acceptance.
+test / 223,941 total lines. No baseline or ceiling changes. At that publication
+checkpoint, the experimental branch exception covered only unchanged inherited
+debt; it did not itself authorize merging. This remains a failed general final
+and does not establish server/runtime acceptance.
 
 The earlier publication snapshot `803449bd` and code-candidate qualification
 `1bf5ee4b48d8f729e806f7acddfdebad01025b58` remain historical records: 5,933
 affected-library tests (three ignored), ten public consumer tests and one
-feature-disabled regression, 5,944 passes total. They do not validate this new
-bootstrap, whose limited checks are recorded above. No new general final is
-claimed. The inherited architecture rejection remains, and this library
-consumer is not runtime acceptance.
+feature-disabled regression, 5,944 passes total. The later PR #1454 merge
+preserves that bounded consumer publication, but does not transfer those
+receipts to its merge SHA. The retained general final still has the inherited
+architecture rejection, and the ordinary campaign's 600-second target remains
+unmet. No new general final is claimed; this library consumer is not runtime
+acceptance.
 
 The server does not instantiate this capability. This is library integration,
 without full-world, complete geometry, movement/gameplay or server runtime
