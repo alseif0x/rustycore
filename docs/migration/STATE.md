@@ -25,6 +25,20 @@ geometry, movement/gameplay and server runtime acceptance remain open; creation
 and world entry stay paused. See the owning navigation candidate section in
 the [runbook](../operations/forever-login.md).
 
+The fresh-clone README and CI now prepare the adjacent source-only extractor
+checkout before any Cargo command, including feature-disabled metadata, and
+refuse an existing destination. Scoped bootstrap evidence includes actionlint
+1.7.12 and `bash -n`, 16 synthetic CI/README cases, exact source fetch and
+checksum, and offline locked no-deps Cargo metadata with the feature disabled
+(38 workspace packages). ShellCheck was unavailable. The first runner lacked
+Cargo on PATH after fetch; the resumed run used pinned Rust 1.98.0 without
+source changes or redownload, so this is not one green campaign. Receipts and
+scope are in the runbook. The amendment changes no Rust, manifests, lockfiles or
+dependency policy. These checks neither replace the earlier publication
+snapshot `803449bd` nor the code-candidate qualification `1bf5ee4b` (5,944
+composed test passes, three ignored); they do not clear the retained
+architecture rejection or establish runtime acceptance.
+
 Branch naming, 2026-10-02: the experimental target branch is now **`forever`**
 (renamed from `1.60.1`, with the same published commit `4d3c029a`). Client target
 remains `1.60.1.70170`; `3.4.3` is a separate development line, not the merge

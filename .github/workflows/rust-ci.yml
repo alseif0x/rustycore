@@ -56,6 +56,43 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Prepare pinned extractor path dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_url="https://github.com/alseif0x/rustycore-extractors.git"
+          source_commit="3baac307329bd0391cd7f083a55e03b982081b27"
+          expected_lock_sha256="8afafe1f5f8b9c98f53ed55155160b2a6d21f6efb5edf1d1c7f0f6e60819af27"
+          extractor_root="$(dirname "$GITHUB_WORKSPACE")/rustycore-extractors"
+
+          echo "Source-only pinned dependency plan:"
+          printf '  source URL: %s\n' "$source_url"
+          printf '  commit: %s\n' "$source_commit"
+          printf '  Cargo.lock SHA256: %s\n' "$expected_lock_sha256"
+          printf '  checkout: %s\n' "$extractor_root"
+
+          if [[ -e "$extractor_root" || -L "$extractor_root" ]]; then
+            echo "::error::Refusing to overwrite existing extractor checkout path: $extractor_root"
+            exit 1
+          fi
+
+          mkdir "$extractor_root"
+          git -C "$extractor_root" init --quiet
+          git -C "$extractor_root" remote add origin "$source_url"
+          git -C "$extractor_root" fetch --no-tags --depth=1 origin "$source_commit"
+          git -C "$extractor_root" checkout --detach "$source_commit"
+
+          actual_head="$(git -C "$extractor_root" rev-parse HEAD)"
+          if [[ "$actual_head" != "$source_commit" ]]; then
+            echo "::error::Extractor checkout HEAD does not match the pinned commit"
+            exit 1
+          fi
+          if [[ -L "$extractor_root" ]]; then
+            echo "::error::Extractor checkout path must be a real directory"
+            exit 1
+          fi
+          printf '%s  %s\n' "$expected_lock_sha256" "$extractor_root/Cargo.lock" | sha256sum --check --strict
+
       - name: Install pinned Rust
         uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:

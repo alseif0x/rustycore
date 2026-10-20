@@ -20,10 +20,28 @@ correctly typed literals, current serialized fixture expectations, complete
 table-fixture cleanup and the existing binary-effect fixture scaling
 correction/regression. No spell production behavior changes. The existing
 checkout and its original test files remain intact.
-Committed-candidate validation uses a separate source tree with the
-extractor pinned to `3baac307329bd0391cd7f083a55e03b982081b27`. Earlier acceptance
-of a mixed development tree is retained at its actual scope and is not
-transferred to this isolated candidate.
+Committed-candidate validation uses a separate source tree. Its fresh-clone
+README and CI prepare the adjacent source-only checkout before any Cargo
+metadata or fetch, including with the feature disabled. They refuse an existing
+destination and verify the detached source and extractor lockfile:
+`https://github.com/alseif0x/rustycore-extractors.git` at
+`3baac307329bd0391cd7f083a55e03b982081b27`, with `Cargo.lock` SHA-256
+`8afafe1f5f8b9c98f53ed55155160b2a6d21f6efb5edf1d1c7f0f6e60819af27`.
+Scoped bootstrap evidence: actionlint 1.7.12 and `bash -n` pass; ShellCheck was
+unavailable. Sixteen synthetic CI/README cases pass, covering fresh setup and
+existing directory/file/symlink/dangling-symlink paths, wrong HEAD or lock,
+and fetch failure. The public exact-SHA fetch and lock checksum pass, as does
+fresh-source `cargo metadata --offline --locked --no-deps` with the feature
+disabled (38 workspace packages). The first runner could not find Cargo on
+PATH after a successful fetch; the resumed run used pinned Rust 1.98.0 without
+source changes or redownload. Retain that diagnostic: these steps are not one
+green campaign. Focused receipt SHA-256:
+`b95dea4b5d570f49fdfbd768ed0ad0c38fbb521f3fcaacd1a01c3532288c490e`;
+live receipt SHA-256:
+`496c840cbc526adc0a58ff1a63091a6d7d7bffb000c963267db78084bd0707b2`.
+This bootstrap evidence changes no Rust, manifests, lockfiles or dependency
+policy. Earlier acceptance of a mixed development tree remains at its actual
+scope and is not transferred to this isolated candidate.
 
 The first isolated candidate `d67509c8` completed a fresh-target campaign in
 449.555 seconds. Its 77 SDK tests, ten public consumer tests and one disabled
@@ -65,6 +83,14 @@ waived `3c56508e` candidate; Session totals remain 95,306 production / 128,635
 test / 223,941 total lines. No baseline or ceiling changes. Experimental branch
 publication may use only the existing inherited-debt exception; this is not a
 green general final, merge approval or server/runtime acceptance.
+
+The earlier publication snapshot `803449bd` and code-candidate qualification
+`1bf5ee4b48d8f729e806f7acddfdebad01025b58` remain historical records: 5,933
+affected-library tests (three ignored), ten public consumer tests and one
+feature-disabled regression, 5,944 passes total. They do not validate this new
+bootstrap, whose limited checks are recorded above. No new general final is
+claimed. The inherited architecture rejection remains, and this library
+consumer is not runtime acceptance.
 
 The server does not instantiate this capability. This is library integration,
 without full-world, complete geometry, movement/gameplay or server runtime
