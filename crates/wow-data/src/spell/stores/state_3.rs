@@ -664,6 +664,7 @@ pub struct SpellStore {
         HashMap<(i32, u8), Vec<SpellPowerCostInfoLikeCpp>>,
     pub(super) power_cost_payload_loaded_like_cpp: bool,
     pub(super) spell_focus_requirements_like_cpp: HashMap<i32, u32>,
+    pub(super) required_areas_by_spell_like_cpp: HashMap<i32, u32>,
 }
 
 /// Effective DB2 authorities consumed together by C++

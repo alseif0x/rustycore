@@ -91,7 +91,7 @@ where
 
 /// Source SpellMgr.cpp:713–811. Missing battleground/battlefield owners are
 /// retained as errors rather than interpreted as a successful requirement.
-fn spell_area_fits<H: QuestSessionHostLikeCpp>(
+pub(super) fn spell_area_fits<H: QuestSessionHostLikeCpp>(
     host: &H,
     area: &SpellAreaLikeCpp,
     zone: u32,
@@ -243,8 +243,8 @@ where
     cast_spell_area_auras_like_cpp(host, catalogs, zone, 0, zone).await
 }
 
-/// C++ `Player::UpdateAreaDependentAuras` spell-area casts, excluding the
-/// separate `SpellInfo::CheckLocation` removal pass.
+/// C++ `Player::UpdateAreaDependentAuras`: remove auras whose
+/// `SpellInfo::CheckLocation` fails, then autocast eligible spell-area rows.
 pub async fn update_area_dependent_auras_like_cpp<H>(
     host: &mut H,
     catalogs: ResurrectionOperationCatalogs<'_>,
@@ -257,6 +257,12 @@ where
         .player_world_local_state_like_cpp()
         .ok_or("Area aura world state is unavailable")?
         .zone_area_like_cpp();
+    super::check_location::remove_location_limited_auras_like_cpp(
+        host,
+        u32::from(host.core().player_map_id_like_cpp()),
+        zone,
+        area,
+    )?;
     cast_spell_area_auras_like_cpp(host, catalogs, zone, area, area).await
 }
 

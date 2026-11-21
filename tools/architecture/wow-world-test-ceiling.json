@@ -685,6 +685,16 @@
    "unit_tests_lines": 289347,
    "unit_tests_tests": 4307,
    "src_tests": 345
+  },
+  {
+   "id": "raise-1368-65",
+   "kind": "raise",
+   "issue": 1368,
+   "reviewed_at": "2026-11-21",
+   "reason": "Eight location-aura regressions cover spell_area, RequiredAreasID, map attributes and flying-area admission through canonical removal.",
+   "unit_tests_lines": 289688,
+   "unit_tests_tests": 4315,
+   "src_tests": 345
   }
  ]
 }

@@ -39,6 +39,7 @@ impl SpellStore {
             power_costs_by_difficulty_like_cpp: HashMap::new(),
             power_cost_payload_loaded_like_cpp: false,
             spell_focus_requirements_like_cpp: HashMap::new(),
+            required_areas_by_spell_like_cpp: HashMap::new(),
         }
     }
     pub(super) fn make_pair64_like_cpp(low: i32, high: i32) -> u64 {
@@ -746,42 +747,63 @@ impl SpellStore {
     /// `SpellPowerEntry` rows in `SpellInfo::PowerCosts` keyed by
     /// `SpellID`/difficulty/order (`SpellMgr.cpp:2550`, `DB2Stores.cpp:301`).
     /// C++ `SpellMgr::LoadSpellInfoStore` copies
-    /// `SpellCastingRequirements::RequiresSpellFocus` into an already
-    /// constructed `SpellInfo`. It never creates a spell from this table, so a
-    /// requirements row for an unknown spell stays inert.
+    /// `SpellCastingRequirements::RequiresSpellFocus` and `RequiredAreasID`
+    /// into an already constructed `SpellInfo`. It never creates a spell from
+    /// this table, so a requirements row for an unknown spell stays inert.
     pub(in crate::spell) fn apply_db2_casting_requirements_like_cpp(
         &mut self,
         spell_casting_requirements_store: &crate::spell_db2::SpellCastingRequirementsStore,
     ) {
         // C++'s DB2 iteration assigns this DIFFICULTY_NONE slot in record-ID
         // order, so a duplicated SpellID resolves to the highest record ID.
-        let mut effective_by_spell: HashMap<i32, (u32, u16)> = HashMap::new();
+        let mut effective_by_spell: HashMap<i32, (u32, u16, u16)> = HashMap::new();
         for entry in spell_casting_requirements_store.entries_like_cpp() {
             effective_by_spell
                 .entry(entry.spell_id)
                 .and_modify(|current| {
                     if entry.id > current.0 {
-                        *current = (entry.id, entry.requires_spell_focus);
+                        *current = (
+                            entry.id,
+                            entry.requires_spell_focus,
+                            entry.required_areas_id,
+                        );
                     }
                 })
-                .or_insert((entry.id, entry.requires_spell_focus));
+                .or_insert((
+                    entry.id,
+                    entry.requires_spell_focus,
+                    entry.required_areas_id,
+                ));
         }
 
         self.spell_focus_requirements_like_cpp = effective_by_spell
             .iter()
-            .map(|(&spell_id, &(_, requires_spell_focus))| {
+            .map(|(&spell_id, &(_, requires_spell_focus, _))| {
                 (spell_id, u32::from(requires_spell_focus))
             })
+            .collect();
+        self.required_areas_by_spell_like_cpp = effective_by_spell
+            .iter()
+            .map(|(&spell_id, &(_, _, required_areas_id))| (spell_id, u32::from(required_areas_id)))
             .collect();
 
         for spell in self.spells.values_mut() {
             spell.requires_spell_focus = effective_by_spell
                 .get(&spell.spell_id)
-                .map_or(0, |(_, requires_spell_focus)| {
+                .map_or(0, |(_, requires_spell_focus, _)| {
                     u32::from(*requires_spell_focus)
                 });
         }
     }
+
+    /// C++ `SpellInfo::RequiredAreasID` from the effective casting-requirements row.
+    pub fn required_areas_id_like_cpp(&self, spell_id: i32) -> u32 {
+        self.required_areas_by_spell_like_cpp
+            .get(&spell_id)
+            .copied()
+            .unwrap_or(0)
+    }
+
     pub(in crate::spell) fn apply_db2_power_costs_like_cpp(
         &mut self,
         spell_power_store: &crate::spell_db2::SpellPowerStore,

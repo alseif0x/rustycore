@@ -137,6 +137,14 @@ pub mod attributes {
     /// C++ `SPELL_ATTR4_NO_HARMFUL_THREAT` (`SharedDefines.h`).
     pub const SPELL_ATTR4_NO_HARMFUL_THREAT: u32 = 0x0000_0010;
     pub const SPELL_ATTR4_USE_FACING_FROM_SPELL: u32 = 0x8000_0000;
+    /// C++ `SPELL_ATTR4_ONLY_FLYING_AREAS` (`SharedDefines.h:610`).
+    pub const SPELL_ATTR4_ONLY_FLYING_AREAS: u32 = 0x0400_0000;
+    /// C++ `SPELL_ATTR6_NOT_IN_RAID_INSTANCES` (`SharedDefines.h:669`).
+    pub const SPELL_ATTR6_NOT_IN_RAID_INSTANCES: u32 = 0x0000_0800;
+    /// C++ `SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS` (`SharedDefines.h:734`).
+    pub const SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS: u32 = 0x0000_0004;
+    /// C++ `SPELL_ATTR8_NOT_IN_BATTLEGROUND` (`SharedDefines.h:760`).
+    pub const SPELL_ATTR8_NOT_IN_BATTLEGROUND: u32 = 0x1000_0000;
 }
 
 pub mod shapeshift_form_flags {

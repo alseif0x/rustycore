@@ -31300,6 +31300,20 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
+          "name": "set_area_group_member_store",
+          "visibility": "pub",
+          "signature": "fn set_area_group_member_store (& mut self , store : Arc < wow_data :: AreaGroupMemberStore >)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "setter",
+            "visible"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": null,
+          "kind": "method",
           "name": "set_area_table_store",
           "visibility": "pub",
           "signature": "fn set_area_table_store (& mut self , store : Arc < AreaTableStore >)",

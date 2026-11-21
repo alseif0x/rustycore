@@ -246,6 +246,7 @@ pub(super) struct SessionSpellCatalogCapabilitiesLikeCpp {
 /// Immutable map, area, creature, graveyard, mount, vehicle and phase catalogs.
 pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) area_table_store: Arc<wow_data::AreaTableStore>,
+    pub(super) area_group_member_store: Arc<wow_data::AreaGroupMemberStore>,
     pub(super) fishing_base_skill_store: Arc<wow_data::FishingBaseSkillStoreLikeCpp>,
     pub(super) chr_specialization_store: Arc<wow_data::ChrSpecializationStore>,
     pub(super) map_store: Arc<wow_data::MapStore>,
@@ -479,6 +480,7 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
     /// Installs this complete capability group after bootstrap construction.
     pub(super) fn install_into_session_like_cpp(&self, session: &mut WorldSession) {
         session.set_area_table_store(Arc::clone(&self.area_table_store));
+        session.set_area_group_member_store(Arc::clone(&self.area_group_member_store));
         session.set_fishing_base_skill_store(Arc::clone(&self.fishing_base_skill_store));
         session.set_chr_specialization_store(Arc::clone(&self.chr_specialization_store));
         session.set_map_store(Arc::clone(&self.map_store));

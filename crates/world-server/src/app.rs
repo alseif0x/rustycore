@@ -377,15 +377,14 @@ async fn run_inner(
         .await
         .context("Failed to load UiMapXMapArt.db2 / hotfix rows")?,
     );
-    let area_table_store = Arc::new(
+    let (area_table_store, area_group_member_store) =
         crate::static_data_overlay::load_area_table_store_like_cpp(
             &data_dir,
             &locale,
             &static_data_overlay_persistence,
         )
         .await
-        .context("Failed to load AreaTable.db2 / hotfix rows")?,
-    );
+        .context("Failed to load AreaTable/AreaGroupMember DB2 / hotfix rows")?;
     let area_trigger_db2_store = Arc::new(
         wow_data::AreaTriggerDb2Store::load(&data_dir, &locale)
             .context("Failed to load AreaTrigger.db2 — check DataDir and DBC.Locale config")?,
@@ -1524,6 +1523,7 @@ async fn run_inner(
         },
         world: SessionWorldCatalogCapabilitiesLikeCpp {
             area_table_store: Arc::clone(&area_table_store),
+            area_group_member_store: Arc::clone(&area_group_member_store),
             fishing_base_skill_store: Arc::clone(&fishing_base_skill_store),
             chr_specialization_store: Arc::clone(&chr_specialization_store),
             map_store: Arc::clone(&map_store),

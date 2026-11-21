@@ -33,7 +33,10 @@ pub(super) async fn load_area_table_store_like_cpp(
     data_dir: &str,
     locale: &str,
     persistence: &dyn StaticDataOverlayPersistencePortLikeCpp,
-) -> Result<wow_data::AreaTableStore> {
+) -> Result<(
+    std::sync::Arc<wow_data::AreaTableStore>,
+    std::sync::Arc<wow_data::AreaGroupMemberStore>,
+)> {
     let mut store = wow_data::AreaTableStore::load(data_dir, locale)?;
     let rows = loaded(persistence.load_area_table_hotfix_rows_like_cpp().await)?;
     store.apply_hotfix_rows_like_cpp(rows.into_iter().map(|row| {
@@ -60,7 +63,11 @@ pub(super) async fn load_area_table_store_like_cpp(
             faction_group_mask,
         )
     }));
-    Ok(store)
+    let area_group_member_store = wow_data::AreaGroupMemberStore::load(data_dir, locale)?;
+    Ok((
+        std::sync::Arc::new(store),
+        std::sync::Arc::new(area_group_member_store),
+    ))
 }
 
 pub(super) async fn load_ui_map_x_map_art_store_like_cpp(

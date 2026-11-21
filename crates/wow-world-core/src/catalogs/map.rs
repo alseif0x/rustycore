@@ -16,4 +16,5 @@ pub struct MapCatalogsLikeCpp {
     pub difficulty_store: Option<Arc<wow_data::MapDifficultyStore>>,
     pub difficulty_x_condition_store: Option<Arc<wow_data::MapDifficultyXConditionStore>>,
     pub store: Option<Arc<wow_data::MapStore>>,
+    pub area_group_member_store: Option<Arc<wow_data::AreaGroupMemberStore>>,
 }

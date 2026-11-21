@@ -1541,3 +1541,344 @@ async fn completion_phase_shift_precedes_zone_and_area_aura_casts_like_cpp() {
         ]
     );
 }
+
+const LOCATION_AURA_SPELL_ID: i32 = 50_101;
+
+fn location_spell_store_like_cpp(
+    required_areas_id: Option<u16>,
+    attributes: [u32; 15],
+) -> wow_data::SpellStore {
+    let spell_id = LOCATION_AURA_SPELL_ID as u32;
+    let misc = wow_data::spell_db2::SpellMiscEntry {
+        id: 1,
+        spell_id,
+        attributes: attributes.map(|attribute| attribute as i32),
+        ..Default::default()
+    };
+    let effect = wow_data::spell_db2::SpellEffectDb2Entry {
+        id: 1,
+        difficulty_id: 0,
+        effect_index: 0,
+        effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+        effect_amplitude: 0.0,
+        effect_attributes: 0,
+        effect_aura: 1,
+        effect_aura_period: 0,
+        effect_base_points: 0,
+        effect_bonus_coefficient: 0.0,
+        effect_chain_amplitude: 0.0,
+        effect_chain_targets: 0,
+        effect_die_sides: 0,
+        effect_item_type: 0,
+        effect_mechanic: 0,
+        effect_points_per_resource: 0.0,
+        effect_pos_facing: 0.0,
+        effect_real_points_per_level: 0.0,
+        effect_trigger_spell: 0,
+        bonus_coefficient_from_ap: 0.0,
+        pvp_multiplier: 0.0,
+        coefficient: 0.0,
+        variance: 0.0,
+        resource_coefficient: 0.0,
+        group_size_base_points_coefficient: 0.0,
+        effect_misc_value: [0; 2],
+        effect_radius_index: [0; 2],
+        effect_spell_class_mask: [0; 4],
+        implicit_target: [0; 2],
+        spell_id,
+    };
+    let casting_requirements = required_areas_id.map(|required_areas_id| {
+        wow_data::spell_db2::SpellCastingRequirementsEntry {
+            id: 1,
+            spell_id: LOCATION_AURA_SPELL_ID,
+            facing_caster_flags: 0,
+            min_faction_id: 0,
+            min_reputation: 0,
+            required_areas_id,
+            required_aura_vision: 0,
+            requires_spell_focus: 0,
+        }
+    });
+    crate::selected_spell_fixtures::canonical_spell_store([(spell_id, 0)])
+        .hydrate_effective_core_db2_like_cpp(wow_data::EffectiveCoreSpellDb2StoresLikeCpp::new(
+            wow_data::spell_db2::SpellCategoriesStore::from_entries([]),
+            wow_data::spell_db2::SpellMiscStore::from_entries([misc]),
+            wow_data::spell_db2::SpellEffectDb2Store::from_entries([effect]),
+            wow_data::spell_db2::SpellShapeshiftStore::from_entries([]),
+            wow_data::spell_db2::SpellInterruptsStore::from_entries([]),
+            wow_data::spell_db2::SpellCastTimesStore::from_entries([]),
+            wow_data::spell_db2::SpellCooldownsStore::from_entries([]),
+            wow_data::spell_db2::SpellCastingRequirementsStore::from_entries(casting_requirements),
+            wow_data::spell_db2::SpellPowerStore::from_entries([]),
+            wow_data::spell_db2::SpellPowerDifficultyStore::from_entries([]),
+        ))
+}
+
+async fn location_aura_outcome_like_cpp(
+    current_area: u32,
+    spell_area_id: Option<u32>,
+    required_area_group: Option<(u16, u32)>,
+    attributes: [u32; 15],
+    instance_type: i8,
+    mount_flags: i32,
+) -> (bool, Vec<ServerOpcodes>) {
+    let (mut session, _, send_rx) = make_session();
+    session.set_creature_spawn_catalogs_like_cpp(Arc::new(
+        session.creature_spawn_catalogs_for_test_like_cpp(),
+    ));
+    session.set_spell_store(Arc::new(location_spell_store_like_cpp(
+        required_area_group.map(|(_, group)| group as u16),
+        attributes,
+    )));
+    session.set_area_group_member_store(Arc::new(wow_data::AreaGroupMemberStore::from_entries(
+        required_area_group.map(|(area_id, area_group_id)| wow_data::AreaGroupMemberEntry {
+            id: 1,
+            area_id,
+            area_group_id,
+        }),
+    )));
+    let area = |id| wow_data::AreaTableEntry {
+        id,
+        continent_id: 571,
+        parent_area_id: 0,
+        area_bit: -1,
+        exploration_level: 0,
+        mount_flags: if id == current_area { mount_flags } else { 0 },
+        flags: 0,
+    };
+    session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
+        area(34),
+        area(99),
+    ])));
+    session.set_spell_area_store(Arc::new(
+        wow_data::SpellAreaStoreLikeCpp::from_rows_like_cpp(
+            spell_area_id.map(|area_id| wow_data::SpellAreaRowLikeCpp {
+                spell_id: LOCATION_AURA_SPELL_ID as u32,
+                area_id,
+                quest_start: 0,
+                quest_start_status: 0,
+                quest_end_status: 0,
+                quest_end: 0,
+                aura_spell: 0,
+                race_mask: 0,
+                gender: wow_data::GENDER_NONE_LIKE_CPP,
+                flags: wow_data::SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP,
+            }),
+            |spell| spell == LOCATION_AURA_SPELL_ID as u32,
+            |area| matches!(area, 34 | 99),
+            |_| true,
+        )
+        .store,
+    ));
+    session.set_player_condition_store(Arc::new(wow_data::PlayerConditionStore::from_entries([
+        wow_data::PlayerConditionEntry {
+            id: 72_968,
+            ..Default::default()
+        },
+    ])));
+
+    let canonical = shared_canonical_map_manager();
+    let player_guid = ObjectGuid::create_player(1, 48);
+    session.set_player_guid(Some(player_guid));
+    session.set_canonical_map_manager(Arc::clone(&canonical));
+    session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
+    session.attach_player_controller_like_cpp(SessionPlayerController::new(
+        player_guid,
+        "Tester".to_string(),
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        571,
+        1,
+        1,
+        80,
+        0,
+    ));
+    session
+        .ensure_canonical_world_map_for_current_player_like_cpp()
+        .expect("canonical location-aura map");
+    crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, current_area);
+    session.set_player_zone_area_authority_complete_like_cpp(true);
+    assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
+    assert!(
+        session
+            .with_owned_player_mut_like_cpp(|player| {
+                player
+                    .unit_mut()
+                    .subsystems_mut()
+                    .auras
+                    .insert_runtime_application_like_cpp(wow_entities::AuraApplicationLikeCpp {
+                        spell_id: LOCATION_AURA_SPELL_ID,
+                        difficulty_id: 0,
+                        caster_guid: player_guid,
+                        slot: 7,
+                        duration_total: -1,
+                        duration_remaining: -1,
+                        stack_count: 1,
+                        aura_flags: 0,
+                        effect_mask: 1,
+                        aura_interrupt_flags: 0,
+                        aura_interrupt_flags2: 0,
+                        represented_effect: None,
+                        represented_amount: 0,
+                        represented_effect_amounts: Vec::new(),
+                        represented_misc_value: None,
+                        represented_multiplier: 1.0,
+                        applied_at: std::time::Instant::now(),
+                    });
+            })
+            .is_some()
+    );
+    session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
+        wow_data::MapEntry {
+            id: 0,
+            instance_type: wow_data::map::MAP_COMMON,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+        wow_data::MapEntry {
+            id: 571,
+            instance_type,
+            expansion_id: 0,
+            parent_map_id: -1,
+            cosmetic_parent_map_id: -1,
+            flags1: 0,
+            flags2: 0,
+        },
+    ])));
+    let _ = drain_server_opcodes(&send_rx);
+
+    let item_guid_generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
+    let creature_spawns = session.spell_state.creature_spawns.clone().unwrap();
+    let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
+        item_guid_generator: &item_guid_generator,
+        creature_spawns: creature_spawns.as_ref(),
+        graveyards: None,
+    };
+    wow_world_application::update_area_dependent_auras_like_cpp(&mut session, catalogs)
+        .await
+        .expect("location aura update");
+
+    let present = crate::session::hub_ref(&session)
+        .player_has_visible_aura_spell_like_cpp(LOCATION_AURA_SPELL_ID)
+        .unwrap();
+    (present, drain_server_opcodes(&send_rx))
+}
+
+fn assert_location_aura_outcome_like_cpp(
+    outcome: (bool, Vec<ServerOpcodes>),
+    expected_present: bool,
+) {
+    let (present, opcodes) = outcome;
+    assert_eq!(present, expected_present, "location packets: {opcodes:?}");
+    assert_eq!(
+        opcodes.contains(&ServerOpcodes::AuraUpdate),
+        !expected_present,
+        "only a rejected location must publish removal: {opcodes:?}"
+    );
+    assert!(!opcodes.contains(&ServerOpcodes::SpellGo));
+}
+
+#[tokio::test]
+async fn area_update_keeps_an_aura_whose_spell_area_matches_like_cpp() {
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(34, Some(34), None, [0; 15], wow_data::map::MAP_COMMON, 0)
+            .await,
+        true,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_whose_spell_area_does_not_match_like_cpp() {
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(99, Some(34), None, [0; 15], wow_data::map::MAP_COMMON, 0)
+            .await,
+        false,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_outside_required_area_group_like_cpp() {
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(
+            99,
+            None,
+            Some((34, 77)),
+            [0; 15],
+            wow_data::map::MAP_COMMON,
+            0,
+        )
+        .await,
+        false,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_outside_dungeons_and_raids_like_cpp() {
+    let mut attributes = [0; 15];
+    attributes[8] = wow_data::spell::attributes::SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS;
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(34, None, None, attributes, wow_data::map::MAP_COMMON, 0)
+            .await,
+        false,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_in_a_raid_when_attr6_forbids_it_like_cpp() {
+    let mut attributes = [0; 15];
+    attributes[6] = wow_data::spell::attributes::SPELL_ATTR6_NOT_IN_RAID_INSTANCES;
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(34, None, None, attributes, wow_data::map::MAP_RAID, 0)
+            .await,
+        false,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_in_a_battleground_when_attr8_forbids_it_like_cpp() {
+    let mut attributes = [0; 15];
+    attributes[8] = wow_data::spell::attributes::SPELL_ATTR8_NOT_IN_BATTLEGROUND;
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(
+            34,
+            None,
+            None,
+            attributes,
+            wow_data::map::MAP_BATTLEGROUND,
+            0,
+        )
+        .await,
+        false,
+    );
+}
+
+#[tokio::test]
+async fn area_update_keeps_an_aura_in_an_allowed_flying_area_like_cpp() {
+    let mut attributes = [0; 15];
+    attributes[4] = wow_data::spell::attributes::SPELL_ATTR4_ONLY_FLYING_AREAS;
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(
+            34,
+            None,
+            None,
+            attributes,
+            wow_data::map::MAP_COMMON,
+            i32::from(wow_data::AREA_MOUNT_FLAG_ALLOW_FLYING_MOUNTS),
+        )
+        .await,
+        true,
+    );
+}
+
+#[tokio::test]
+async fn area_update_removes_an_aura_when_flying_is_not_allowed_like_cpp() {
+    let mut attributes = [0; 15];
+    attributes[4] = wow_data::spell::attributes::SPELL_ATTR4_ONLY_FLYING_AREAS;
+    assert_location_aura_outcome_like_cpp(
+        location_aura_outcome_like_cpp(34, None, None, attributes, wow_data::map::MAP_COMMON, 0)
+            .await,
+        false,
+    );
+}

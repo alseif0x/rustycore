@@ -21,6 +21,9 @@ impl WorldSession {
             .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
         self.catalogs.area_table_store = Some(store);
     }
+    pub fn set_area_group_member_store(&mut self, store: Arc<wow_data::AreaGroupMemberStore>) {
+        self.catalogs.maps.area_group_member_store = Some(store);
+    }
     #[cfg(test)]
     pub(crate) fn handle_represented_tavern_area_trigger_like_cpp(
         &mut self,
