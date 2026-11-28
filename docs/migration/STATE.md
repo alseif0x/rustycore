@@ -102,6 +102,36 @@ separately from the captured packets. The repeat's
 scenario report SHA-256 is
 `e799628a29a9de8a7e8361931602d2f1b9b45ed5927e982aac6a215ffb9ab647`.
 
+### Paired C++ movement capture, 2026-11-28
+
+Two build-54261 protocol clients repeated the first two Northshire movements
+of characters 15 and 16 from the first Rust round. The C++ world on aarch64
+reported `a5f8da2ebf54+` (Release, executable SHA-256
+`80f143841b5a7b443022480500760ce336dc83052f05ddd7e3b7be6a6605b02a`).
+The reference checkout had local changes in DB2 loading, LFG and spells.
+The movement handler, packet writer, session clock and packet logger matched
+the pinned revision. The Rust server and client hashes appear above.
+
+The [paired frames](../architecture/captures/46-paired-movement-54261.tsv)
+record all four requests and their four peer updates from each backend.
+Each client's two heartbeats (`0x3A10`) arrived on its instance connection.
+The other client received exactly one update (`0x2DE0`) per heartbeat,
+in sender order. The sender received no echo of its heartbeat. All 54 payload
+bytes matched across backends for each request. For each update, all 50
+bytes outside the movement clock matched. The four-byte little-endian clock
+starts at payload offset 17 for these GUIDs. `WorldSession::HandleMovementOpcode`
+calls `AdjustClientMovementTime` before broadcasting. The table retains each
+observed clock value. The C++ inputs were four seconds apart and the Rust
+inputs came from the longer soak. Clock synchronization was outside this comparison.
+
+Frame indices are zero-based PKT records for C++ and native capture sequence
+numbers for Rust. The opcode is separate from the hexadecimal payload.
+Both C++ clients confirmed logout on the realm connection, and their saved
+positions matched the second heartbeat. The two C++ processes exited, all
+four loopback ports closed and the four copied schemas and temporary SQL
+account were removed. The private C++ capture SHA-256 is
+`638a54d415af8a94e687a4ff40e3263c0c20b435a839993967418f1f08f225a4`.
+
 ## Two-client instance stability (#46), 2026-11-22
 
 On aarch64 the debug server from clean candidate `a7cf2210b` passed the
