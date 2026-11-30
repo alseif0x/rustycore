@@ -20,7 +20,7 @@ use wow_handler::{
     RegistryBuilder, SessionStatus,
 };
 use wow_packet::packets::misc::{DfGetJoinStatus, LfgListBlacklist, LfgUpdateStatus};
-use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
+use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
 /// Borrowed inputs of one dungeon-finder handler invocation.

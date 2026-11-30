@@ -378,7 +378,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         let Some(registry) = self.hub.shared().core.player_registry().cloned() else {
             return GroupPublicationTailLikeCpp::None;
         };
-        let vra = self.hub.shared().core.virtual_realm_address();
+        let _vra = self.hub.shared().core.virtual_realm_address();
 
         let Some(group_guid) = current_group_guid_like_cpp(
             &group_reg,
@@ -458,7 +458,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         let Some(registry) = self.hub.shared().core.player_registry().cloned() else {
             return GroupPublicationTailLikeCpp::None;
         };
-        let vra = self.hub.shared().core.virtual_realm_address();
+        let _vra = self.hub.shared().core.virtual_realm_address();
 
         let Some(group_guid) = current_group_guid_like_cpp(
             &group_reg,

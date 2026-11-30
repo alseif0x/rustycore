@@ -1,7 +1,6 @@
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::records::{
-    RepresentedPlayerSpellRuntimeLikeCpp, canonical_player_spell_runtime_like_cpp,
-    represented_player_spell_runtime_like_cpp,
+    canonical_player_spell_runtime_like_cpp, represented_player_spell_runtime_like_cpp,
 };
 
 impl crate::SessionSpellState {

@@ -5,8 +5,6 @@
 //!
 //! Session-independent: moved out of `wow-world` under #1263 F5.
 
-use wow_core::{ObjectGuid, Position};
-
 /// C++ `MAX_GAMEOBJECT_SLOT`.
 pub const MAX_GAMEOBJECT_SLOT_LIKE_CPP: usize = 4;
 

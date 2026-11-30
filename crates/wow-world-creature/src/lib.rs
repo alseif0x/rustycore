@@ -90,7 +90,6 @@ pub use player_melee_application::PlayerMeleeAttackerSnapshotLikeCpp;
 use player_melee_application::PlayerMeleeCreatureHitLikeCpp;
 pub use player_melee_application::PlayerMeleePhaseStateLikeCpp;
 pub use player_melee_application::PlayerMeleeTickOutcomeLikeCpp;
-use player_melee_application::apply_player_melee_to_canonical_player_like_cpp;
 pub use player_melee_application::is_unit_facing_target_for_melee_like_cpp;
 use player_melee_application::is_within_melee_range_like_cpp;
 use player_melee_application::is_within_target_boundary_radius_like_cpp;

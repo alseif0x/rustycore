@@ -8,9 +8,9 @@ use std::collections::HashMap;
 use wow_constants::{InventoryResult, InventoryType, ItemFlags3};
 use wow_core::ObjectGuid;
 use wow_entities::{
-    BagTemplateRef, CanEquipItemArgs, CanEquipItemOutcome, EQUIPMENT_SLOT_END,
-    EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, INVENTORY_SLOT_BAG_0, Item, ItemSlotRef,
-    ItemStorageRef, NULL_BAG, NULL_SLOT, PlayerInventoryItem as InventoryItem, is_buyback_slot,
+    CanEquipItemArgs, CanEquipItemOutcome, EQUIPMENT_SLOT_END, EQUIPMENT_SLOT_MAINHAND,
+    EQUIPMENT_SLOT_OFFHAND, INVENTORY_SLOT_BAG_0, Item, ItemSlotRef, ItemStorageRef, NULL_BAG,
+    NULL_SLOT, PlayerInventoryItem as InventoryItem, is_buyback_slot,
 };
 use wow_world_core::session::{
     InventoryValuationAccessLikeCpp, InventoryValuationCatalogViewLikeCpp,

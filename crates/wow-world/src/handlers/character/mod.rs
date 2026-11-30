@@ -66,6 +66,7 @@ use wow_data::{PlayerCreateInfoLikeCpp, PlayerCreatePositionLikeCpp};
 // Test-only: its production caller moved to `wow-world-character` (#1263 F5, #1363 A5).
 #[cfg(test)]
 use wow_data::PlayerStatSystemProjectionLikeCpp;
+#[cfg(test)]
 use wow_data::{
     CurrencyTypesStore, HotfixRecordStatus, ItemExtendedCostStore, PlayerConditionContextLikeCpp,
     PlayerConditionStore, PlayerSpellBonusInputLikeCpp, PlayerStatSystemInputLikeCpp,
@@ -121,6 +122,7 @@ use crate::session::{REST_STATE_NORMAL_LIKE_CPP, REST_STATE_RAF_LINKED_LIKE_CPP}
 use crate::session::{RepresentedAlterAppearanceLikeCpp, RepresentedConfirmBarbersChoiceLikeCpp};
 #[cfg(test)]
 use enumeration_support::{enum_character_flags_like_cpp, enum_character_pet_data_like_cpp};
+#[cfg(test)]
 use login_transport_support::{MapTransportCreateLikeCpp, TransportCreatePositionLikeCpp};
 #[cfg(test)]
 use wow_entities::GAMEOBJECT_TYPE_GOOBER;
@@ -201,6 +203,7 @@ const QUEST_GIVER_STATUS_TRACKED_QUERY_MAX_GUIDS_LIKE_CPP: u32 = 1000;
 // Test-only since #1363 slice 8d (the rename result uses the character crate's own).
 #[cfg(test)]
 const CHAR_CREATE_ERROR_LIKE_CPP: u8 = 25;
+#[cfg(test)]
 pub(crate) use wow_constants::character::{
     AT_LOGIN_CHANGE_FACTION_LIKE_CPP, AT_LOGIN_CHANGE_RACE_LIKE_CPP, AT_LOGIN_FIRST_LIKE_CPP,
     AT_LOGIN_RENAME_LIKE_CPP, AT_LOGIN_RESURRECT_LIKE_CPP, CHAR_CUSTOMIZE_FLAG_CUSTOMIZE_LIKE_CPP,
@@ -214,6 +217,7 @@ pub(crate) use wow_constants::character::{
 pub(crate) use wow_constants::character::{
     AT_LOGIN_CUSTOMIZE_LIKE_CPP, CHARACTER_FLAG_LOCKED_BY_BILLING_LIKE_CPP,
 };
+#[cfg(test)]
 pub(crate) use wow_constants::character::{
     CHAR_NAME_INVALID_CHARACTER_LIKE_CPP, CHAR_NAME_NO_NAME_LIKE_CPP, CHAR_NAME_TOO_LONG_LIKE_CPP,
     CHAR_NAME_TOO_SHORT_LIKE_CPP,

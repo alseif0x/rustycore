@@ -4,10 +4,7 @@ use super::selected_catalog::{
 };
 use super::selected_wire::selected_aura_info;
 use crate::SessionSpellState;
-use std::{
-    collections::{HashMap, HashSet},
-    time::Instant,
-};
+use std::{collections::HashSet, time::Instant};
 use wow_core::{ObjectGuid, guid::HighGuid};
 use wow_entities::{
     AuraApplicationLikeCpp as AuraApplication, AuraCastProvenanceLikeCpp, AuraPersistenceMetadata,

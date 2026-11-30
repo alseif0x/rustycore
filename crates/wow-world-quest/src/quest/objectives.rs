@@ -16,7 +16,7 @@ pub use self::context::QuestObjectiveProgressCx;
 pub use self::context::QuestObjectiveRegistryFixtureRefsLikeCpp;
 
 use super::{
-    QuestRewardCx, RepresentedQuestObjectiveProgressEventLikeCpp, SessionQuestState,
+    QuestRewardCx, RepresentedQuestObjectiveProgressEventLikeCpp,
     objective_progress::{
         current_quest_gameplay_snapshot_like_cpp,
         invalidate_player_quest_status_authority_like_cpp,

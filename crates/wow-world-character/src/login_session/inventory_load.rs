@@ -838,7 +838,7 @@ pub async fn load_inventory_for_login_like_cpp<H: CharacterLoginHostLikeCpp>(
         );
 
     if equipment_loaded && bags_loaded && carried_rows_coherent && loading_owner.is_some() {
-        let (_, mut hub) = host.split_inventory_mut();
+        let (_, hub) = host.split_inventory_mut();
         if hub.core.player_handle_like_cpp == loading_owner {
             let _ = hub.core.mutate_canonical_player_like_cpp(|player| {
                 if player.guid() != guid {

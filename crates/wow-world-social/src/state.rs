@@ -3,8 +3,7 @@ use crate::contracts::ChatFloodThrottleDataLikeCpp;
 use crate::contracts::{
     RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp,
     RepresentedCalendarRemoveEventLikeCpp, RepresentedCanDuelSpellCastLikeCpp,
-    RepresentedDeclinePetitionLikeCpp, RepresentedDuelAcceptedLikeCpp,
-    RepresentedDuelCancelledLikeCpp, RepresentedDuelRequestedLikeCpp,
+    RepresentedDeclinePetitionLikeCpp, RepresentedDuelRequestedLikeCpp,
     RepresentedForceDeselectLikeCpp, RepresentedQueryPetitionLikeCpp,
     RepresentedSignPetitionLikeCpp, RepresentedSilencePartyTalkerLikeCpp,
 };

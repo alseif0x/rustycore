@@ -12,13 +12,9 @@
 //! (#1263 F5).
 
 use tracing::{debug, info, warn};
-use wow_constants::ClientOpcodes;
 use wow_constants::unit::NPCFlags1;
 use wow_entities::MAX_MONEY_AMOUNT;
-use wow_handler::{
-    DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
-    RegistryBuilder, SessionStatus,
-};
+use wow_handler::HandlerFuture;
 use wow_packet::ClientPacket;
 use wow_packet::WorldPacket;
 use wow_packet::packets::misc::{

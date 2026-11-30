@@ -566,7 +566,7 @@ where
 fn handle_request_world_quest_update_thunk<'a, S, C>(
     session: &'a mut S,
     catalogs: &'a C,
-    mut pkt: WorldPacket,
+    pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()>
 where
     S: QuestQueryHandlerHostLikeCpp<C> + Send,
@@ -583,7 +583,7 @@ where
 fn handle_query_quest_info_thunk<'a, S, C>(
     session: &'a mut S,
     catalogs: &'a C,
-    mut pkt: WorldPacket,
+    pkt: WorldPacket,
 ) -> HandlerFuture<'a, ()>
 where
     S: QuestQueryHandlerHostLikeCpp<C> + Send,

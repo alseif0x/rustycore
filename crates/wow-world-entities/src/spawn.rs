@@ -5,7 +5,7 @@ use wow_data::{
     CreatureAddonStoreLikeCpp, CreatureBaseStatsStoreLikeCpp, CreatureDifficultyStoreLikeCpp,
     CreatureEquipmentStoreLikeCpp,
 };
-use wow_world_core::session::{HubMut, HubRef};
+use wow_world_core::session::HubRef;
 
 use crate::{CreatureSpawnCatalogsLikeCpp, WorldEntitiesState};
 

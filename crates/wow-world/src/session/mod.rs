@@ -33,6 +33,7 @@ mod spell_handler_contexts;
 mod trade_handler_contexts;
 mod travel_handler_contexts;
 mod vehicle_handler_contexts;
+#[cfg(test)]
 pub(crate) use combat::CR_ARMOR_PENETRATION_LIKE_CPP;
 mod account_data_handler_contexts;
 mod effect_learning;
@@ -86,6 +87,7 @@ pub(crate) use module_hooks::SessionModuleHooksLikeCpp;
 mod money;
 mod movement;
 mod object_updates;
+#[cfg(test)]
 pub(crate) use wow_world_quest::represented_gameobject_dynamic_flags_update_like_cpp;
 mod persistence;
 mod pets;
@@ -105,6 +107,7 @@ mod test_support;
 mod trait_configs;
 mod visibility;
 mod world_entities;
+#[cfg(test)]
 pub(crate) use world_entities::insert_canonical_creature_map_object_on_map_like_cpp;
 mod world_state;
 
@@ -158,17 +161,24 @@ pub(crate) use character_customization::{
 };
 mod cinematic_adapter;
 mod collection_adapter;
+#[cfg(test)]
 pub(crate) use collection_adapter::AccountHeirloomSaveRowLikeCpp;
+#[cfg(test)]
 pub(crate) use collection_adapter::AccountItemAppearanceSavePlanLikeCpp;
+#[cfg(test)]
 pub(crate) use collection_adapter::AccountTransmogIllusionSavePlanLikeCpp;
+#[cfg(test)]
 use collection_adapter::DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use collection_adapter::RepresentedTransmogCriteriaEvent;
+#[cfg(test)]
 pub(crate) use collection_adapter::{AccountMountSaveRowLikeCpp, AccountToySaveRowLikeCpp};
 mod connection_identity;
+#[cfg(test)]
 pub(crate) use connection_identity::PER_CHARACTER_CACHE_MASK_LIKE_CPP;
 #[cfg(test)]
 use connection_identity::PacketSpoofPendingBanLikeCpp;
+#[cfg(test)]
 use connection_identity::PacketSpoofPendingBanTargetLikeCpp;
 pub use connection_identity::SessionState;
 pub(crate) use connection_identity::{AccountDataLikeCpp, GLOBAL_CACHE_MASK_LIKE_CPP};
@@ -185,7 +195,9 @@ pub use creature_aggro_contracts::CreatureMovementTickOutcomeLikeCpp;
 pub use creature_aggro_contracts::CreatureSpellTickOutcomeLikeCpp;
 pub use creature_aggro_contracts::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
 mod creature_canonical_adapter;
+#[cfg(test)]
 pub(crate) use creature_canonical_adapter::relocate_canonical_creature_map_object_on_map_like_cpp;
+#[cfg(test)]
 pub(crate) use creature_canonical_adapter::remove_canonical_creature_map_object_on_map_like_cpp;
 mod creature_kill_contracts;
 #[cfg(test)]
@@ -197,6 +209,7 @@ mod creature_movement_adapter;
 mod creature_spawn_contracts;
 pub use creature_spawn_contracts::PendingCreatureSpawn;
 mod creature_spell_metadata;
+#[cfg(test)]
 use creature_spell_metadata::CreatureAiSpellTargetLikeCpp;
 use creature_spell_metadata::creature_ai_spell_difficulty_chain_like_cpp;
 #[cfg(test)]
@@ -204,9 +217,11 @@ use creature_spell_metadata::creature_ai_spell_x_spell_visual_id_like_cpp;
 #[cfg(test)]
 mod creature_spell_planning;
 mod creature_spell_publication;
+#[cfg(test)]
 use creature_spell_publication::CreatureSpellHitProfileLikeCpp;
 mod currency_adapter;
 pub(crate) use currency_adapter::RepresentedQuestObjectiveProgressEventLikeCpp;
+#[cfg(test)]
 pub(crate) use currency_adapter::player_team_for_race_cpp;
 mod duel_contracts;
 #[cfg(test)]
@@ -216,10 +231,13 @@ pub(crate) use duel_contracts::{
     RepresentedDuelRequestedLikeCpp,
 };
 mod faction_reactions;
+#[cfg(test)]
 pub(crate) use faction_reactions::RepresentedFactionReactionInputLikeCpp;
 mod gameobject_interaction;
+#[cfg(test)]
 pub(crate) use gameobject_interaction::RepresentedGameObjectUseEffect;
 pub(crate) use gameobject_interaction::RepresentedGameObjectUseState;
+#[cfg(test)]
 pub(crate) use gameobject_interaction::RepresentedNewFlagStateRequest;
 #[cfg(test)]
 pub(crate) use gameobject_interaction::{
@@ -239,13 +257,17 @@ mod instance_bind_contracts;
 #[cfg(test)]
 pub(crate) use instance_bind_contracts::RepresentedGameObjectSpellCaster;
 pub(crate) use instance_bind_contracts::RepresentedHomebindLikeCpp;
+#[cfg(test)]
 pub(crate) use instance_bind_contracts::RepresentedPendingBind;
 mod inventory_request_contracts;
+#[cfg(test)]
 pub(crate) use inventory_request_contracts::MAX_EQUIPMENT_SET_INDEX_LIKE_CPP;
+#[cfg(test)]
 pub(crate) use inventory_request_contracts::RepresentedAutoUnequipOffhandReasonLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use inventory_request_contracts::VendorBuyItemTestOverrideLikeCpp;
 mod item_modifiers;
+#[cfg(test)]
 use item_modifiers::ITEM_SET_FLAG_LEGACY_INACTIVE_LIKE_CPP;
 #[cfg(test)]
 pub(crate) use item_modifiers::RepresentedCombatStatRecalculationLikeCpp;
@@ -259,31 +281,32 @@ pub(crate) use item_modifiers::RepresentedItemSetAuraRefreshEventLikeCpp;
 pub(crate) use item_modifiers::RepresentedItemSetEffectLikeCpp;
 #[cfg(test)]
 pub(crate) use item_modifiers::RepresentedItemSetSpellEventLikeCpp;
+#[cfg(test)]
 pub(crate) use item_modifiers::item_storage_fields_values_update_like_cpp;
 #[cfg(test)]
 use item_modifiers::player_class_mask_for_transmog_like_cpp;
+#[cfg(test)]
 use item_modifiers::represented_player_stat_changes_like_cpp;
 #[cfg(test)]
 pub(crate) use item_modifiers::void_withdrawal_post_store_item_values_update_like_cpp;
 mod loot_delivery_contracts;
 pub(crate) use loot_delivery_contracts::DurableItemLootCompletionLikeCpp;
 pub(crate) use loot_delivery_contracts::DurableItemLootPersistenceGuardLikeCpp;
-pub(crate) use loot_delivery_contracts::DurableLootItemFanoutLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyDeliveryAddressLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyViewerFanoutLikeCpp;
-pub(crate) use loot_delivery_contracts::RepresentedLootRollVote;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use wow_world_loot::RepresentedLootRollCriteriaEvent;
-pub(crate) use wow_world_loot::RepresentedLootRollState;
 mod map_admission;
 pub use map_admission::{MMapRuntimeConfigLikeCpp, WaypointPathResolverLikeCpp};
 pub use map_admission::{PlayerGridLoadOutcomeLikeCpp, PlayerGridLoadResolverLikeCpp};
 mod money_persistence_contracts;
+#[cfg(test)]
 use money_persistence_contracts::AbsolutePlayerMoneyCommitReconciliationLikeCpp;
 pub(crate) use money_persistence_contracts::ExclusivePlayerMoneyPersistenceLikeCpp;
 pub(crate) use money_persistence_contracts::LootMoneyPersistenceErrorLikeCpp;
 #[cfg(test)]
 pub(crate) use money_persistence_contracts::PlayerMoneyCommitCancellationFenceLikeCpp;
+#[cfg(test)]
 use money_persistence_contracts::reconcile_absolute_player_money_commit_like_cpp;
 mod movement_protocol;
 #[cfg(test)]
@@ -304,6 +327,7 @@ pub(crate) use persistence_capabilities::PlayerSaveToDbSnapshotLikeCpp;
 pub use persistence_capabilities::SessionAdmissionPersistenceLikeCpp;
 pub use persistence_capabilities::SessionPersistencePortsLikeCpp;
 pub use persistence_capabilities::WorldPersistenceCapabilitiesLikeCpp;
+#[cfg(test)]
 use persistence_capabilities::character_power_snapshot_values_like_cpp;
 #[cfg(test)]
 use persistence_capabilities::empty_character_power_snapshot_like_cpp;
@@ -376,11 +400,17 @@ use raid_profile_values::player_cuf_profile_from_packet_like_cpp;
 mod rest_progression;
 mod runtime_policy_access;
 mod social_requests;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedCalendarAddEventLikeCpp;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedCalendarCommunityInviteLikeCpp;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedCalendarRemoveEventLikeCpp;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedDeclinePetitionLikeCpp;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedQueryPetitionLikeCpp;
+#[cfg(test)]
 pub(crate) use social_requests::RepresentedSignPetitionLikeCpp;
 #[cfg(test)]
 pub(crate) use social_requests::RepresentedSilencePartyTalkerLikeCpp;
@@ -406,10 +436,15 @@ mod spell_pet_catalogs;
 mod stand_state_adapter;
 #[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedLiveApplicationLikeCpp;
+#[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedLiveIntentAppliedLikeCpp;
+#[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedLiveIntentApplyOutcomeLikeCpp;
+#[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedLiveIntentLikeCpp;
+#[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedStandChannelCancellationBoundary;
+#[cfg(test)]
 pub(crate) use stand_state_adapter::RepresentedStandStateChangedLikeCpp;
 mod state;
 pub use state::WorldSession;
@@ -449,6 +484,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use tracing::{debug, info, warn};
 
 use crate::battle_pet_account::BattlePetAccountAttachmentLikeCpp;
+#[cfg(test)]
 use crate::loot_persistence::DurableLootMoneyCompletionLikeCpp;
 #[cfg(test)]
 use crate::loot_persistence::DurableLootMoneyPersistenceTrackerLikeCpp;
@@ -495,6 +531,7 @@ use wow_constants::ItemEnchantmentType;
 #[cfg(test)]
 use wow_constants::creature::CreatureTypeFlags;
 use wow_constants::item::{EnchantmentSlot, ItemFieldFlags2};
+#[cfg(test)]
 use wow_constants::shared::DifficultyFlags;
 #[cfg(test)]
 use wow_constants::unit::{PowerType, Team, UnitFlags2, UnitStandStateType};
@@ -629,6 +666,7 @@ use wow_packet::packets::item::{
     InventoryChangeFailure, ItemInstance, ItemMod, ItemModList, ItemPushResult,
     ItemPushResultDisplayType,
 };
+#[cfg(test)]
 use wow_packet::packets::item::{ItemEnchantTimeUpdate, ItemTimeUpdate};
 use wow_packet::packets::misc::{AccountHeirloom, AccountToy, TRADE_SLOT_COUNT_LIKE_CPP};
 #[cfg(test)]
@@ -639,7 +677,9 @@ use wow_social::group::{
 
 #[cfg(test)]
 pub(crate) use wow_constants::rest::REST_STATE_NORMAL_LIKE_CPP;
+#[cfg(test)]
 pub(crate) use wow_constants::rest::{REST_STATE_RAF_LINKED_LIKE_CPP, REST_STATE_RESTED_LIKE_CPP};
+#[cfg(test)]
 pub(crate) use wow_world_core::session::PLAYER_FLAGS_NO_XP_GAIN_LIKE_CPP;
 pub(crate) use wow_world_core::session::PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP;
 #[cfg(test)]
@@ -647,6 +687,7 @@ pub(crate) use wow_world_core::session::{
     AFLAG_NOCASTER_LIKE_CPP, BATTLE_PET_FLAG_FANFARE_NEEDED_LIKE_CPP, PLAYER_FLAGS_AFK_LIKE_CPP,
     PLAYER_FLAGS_DND_LIKE_CPP, PLAYER_FLAGS_GHOST_LIKE_CPP,
 };
+#[cfg(test)]
 pub(crate) use wow_world_core::session::{
     AFLAG_SCALABLE_LIKE_CPP, PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP, SKILL_ENCHANTING_LIKE_CPP,
 };
@@ -676,6 +717,7 @@ const MAP_RAID_LIKE_CPP: u8 = 2;
 use wow_world_core::session::PLAYER_FLAGS_IN_PVP_LIKE_CPP;
 #[cfg(test)]
 const PLAYER_FLAGS_PVP_TIMER_LIKE_CPP: u32 = 0x0004_0000;
+#[cfg(test)]
 use wow_world_core::session::SPELL_PVP_RULES_ENABLED_LIKE_CPP;
 #[cfg(test)]
 pub(crate) const TRADE_STATUS_PLAYER_BUSY_LIKE_CPP: u8 = 0;
@@ -697,6 +739,7 @@ use wow_packet::WorldPacket;
 // C++ `SpellCastSource::Normal` is encoded in the six-bit Cast GUID subtype.
 // The capture contract validates this field rather than treating it as a runtime counter, so keep the canonical numeric value here.
 
+#[cfg(test)]
 pub(crate) use wow_entities::PlayerFavoriteAppearanceStateLikeCpp as FavoriteAppearanceStateLikeCpp;
 
 #[cfg(test)]
@@ -712,9 +755,11 @@ pub use wow_world_core::session::SharedCanonicalMapManager;
 pub use wow_world_core::session::{
     LIQUID_MAP_IN_WATER_LIKE_CPP, LIQUID_MAP_UNDER_WATER_LIKE_CPP, virtual_realm_address_like_cpp,
 };
+#[cfg(test)]
 pub(crate) use wow_world_social::DUEL_COUNTDOWN_MS_LIKE_CPP;
 #[cfg(test)]
 pub(crate) use wow_world_social::SPELL_DUEL_BEG_LIKE_CPP;
+#[cfg(test)]
 pub(crate) use wow_world_social::{SPELL_DUEL_LIKE_CPP, SPELL_MOUNTED_DUEL_LIKE_CPP};
 
 // Compatibility paths while #578 moves cast consumers out of the Session adapter.
@@ -727,6 +772,7 @@ pub use wow_entities::PlayerGossipOptionLikeCpp as GossipOptionInfo;
 /// Compatibility name retained while handlers move onto Player-owned inventory commands and queries; the concrete record is owned by `wow_entities::Player`.
 pub use wow_entities::PlayerInventoryItem as InventoryItem;
 
+#[cfg(test)]
 pub(crate) use wow_entities::{
     PlayerEquipmentSetLikeCpp as RepresentedEquipmentSetLikeCpp,
     PlayerEquipmentSetTypeLikeCpp as RepresentedEquipmentSetTypeLikeCpp,

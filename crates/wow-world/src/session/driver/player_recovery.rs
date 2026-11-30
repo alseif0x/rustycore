@@ -8,7 +8,7 @@
 use super::{SessionHandlerCatalogsLikeCpp, WorldSession};
 use crate::session::mailbox::{
     PlayerRecoveryReply, PlayerRecoveryStatus, RunPlayerRecoveryRequest, SessionPassKind,
-    SessionPhaseClaimLikeCpp, SessionPhasePassOutcomeLikeCpp, SessionPhaseRequestLikeCpp,
+    SessionPhaseClaimLikeCpp, SessionPhasePassOutcomeLikeCpp,
 };
 use wow_core::ObjectGuid;
 use wow_map::{MapKey, PlayerHandle};

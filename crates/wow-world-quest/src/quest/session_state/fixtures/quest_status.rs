@@ -5,7 +5,7 @@
 
 //! Private quest status and compatibility-state fixture operations for quest state.
 
-use super::super::{SessionQuestState, contracts};
+use super::super::SessionQuestState;
 
 impl SessionQuestState {
     #[cfg(any(test, feature = "test-fixtures"))]

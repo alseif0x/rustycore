@@ -5,7 +5,7 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
 use super::{Arc, DisableMgrLikeCpp, SocketTimeoutsLikeCpp};
-use super::{WaypointPathResolverLikeCpp, WorldSession, registry};
+use super::{WaypointPathResolverLikeCpp, WorldSession};
 
 impl WorldSession {
     pub fn set_reset_schedule_like_cpp(&mut self, schedule: wow_instances::ResetSchedule) {

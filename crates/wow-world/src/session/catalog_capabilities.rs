@@ -4,13 +4,13 @@
 //! Catalog capabilities: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
+use super::BattlemasterListStore;
 use super::GraveyardStore;
 use super::HotfixBlobCache;
 use super::LfgDungeonStoreLikeCpp;
 use super::{AdventureMapPoiStore, Arc, AreaTriggerDb2Store, AreaTriggerScriptDispatcherLikeCpp};
 use super::{AreaTriggerScriptStoreLikeCpp, AreaTriggerStore, BankBagSlotPricesStore};
-use super::{BattlemasterListStore, ChatFloodConfigLikeCpp, ChatLevelRequirementsLikeCpp};
-use super::{ChatListenRangesLikeCpp, EmotesStore, EmotesTextStore};
+use super::{EmotesStore, EmotesTextStore};
 
 use super::TavernAreaTriggerStoreLikeCpp;
 use super::{PlayerGridLoadOutcomeLikeCpp, PlayerGridLoadResolverLikeCpp};

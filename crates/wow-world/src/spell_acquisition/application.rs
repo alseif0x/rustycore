@@ -9,6 +9,7 @@
 //! causal stream is internally coherent, pins it to the exact current player
 //! authority, and translates the final snapshot into durable/runtime rows.
 
+#[cfg(test)]
 use super::*;
 #[cfg(test)]
 use crate::profession::{
@@ -53,5 +54,4 @@ pub(crate) use wow_world_spell::{
 };
 pub(crate) use wow_world_spell::{
     PlayerSpellAcquisitionRuntimeApplyErrorLikeCpp, PlayerSpellAcquisitionRuntimeLikeCpp,
-    snapshot_has_pending_durable_save_like_cpp,
 };

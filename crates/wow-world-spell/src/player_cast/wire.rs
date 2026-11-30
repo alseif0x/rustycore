@@ -43,7 +43,6 @@
 //! recorded in the #589 checkpoint, not silent structural substitutions.
 
 use crate::SessionSpellState;
-use num_traits::FromPrimitive;
 use wow_constants::PowerType;
 use wow_entities::SpellCastMetadata;
 use wow_world_core::session::{HubRef, creature_ai_spell_difficulty_chain_like_cpp};

@@ -30,7 +30,7 @@ pub(crate) fn accept_request(
         && host.core().player_handle_like_cpp.is_none()
         && host.represented_resurrection_requested_by_like_cpp(resurrecter)
     {
-        let mut hub = host.hub_mut();
+        let hub = host.hub_mut();
         let request = hub
             .fixtures
             .combat
@@ -100,7 +100,7 @@ pub(crate) fn begin_teleport_revive(
         let fixture_available = host.test_fixtures_ref_like_cpp().is_some();
         canonical
             || host.core().player_handle_like_cpp.is_none() && fixture_available && {
-                let mut hub = host.hub_mut();
+                let hub = host.hub_mut();
                 if hub
                     .fixtures
                     .combat
@@ -189,7 +189,7 @@ pub(crate) fn advance_phase(
         let fixture_available = host.test_fixtures_ref_like_cpp().is_some();
         canonical
             || host.core().player_handle_like_cpp.is_none() && fixture_available && {
-                let mut hub = host.hub_mut();
+                let hub = host.hub_mut();
                 let Some(continuation) = hub
                     .fixtures
                     .combat
@@ -220,7 +220,7 @@ fn clear_completed(host: &mut impl CorpseHostLikeCpp) -> bool {
         let fixture_available = host.test_fixtures_ref_like_cpp().is_some();
         canonical
             || host.core().player_handle_like_cpp.is_none() && fixture_available && {
-                let mut hub = host.hub_mut();
+                let hub = host.hub_mut();
                 if !hub
                     .fixtures
                     .combat

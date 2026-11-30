@@ -24,12 +24,12 @@ use crate::session::state::SessionWorldView;
 use crate::session::state::VisibilityState;
 use crate::session::state::WorldEntitiesState;
 
+use super::HashMap;
 #[cfg(test)]
 use super::SeedableRng;
 #[cfg(test)]
 use super::StdRng;
-use super::{HashMap, Instant};
-use super::{WorldPacket, WorldSession, connection};
+use super::{WorldPacket, WorldSession};
 
 impl WorldSession {
     pub(in crate::session) const MIN_ITEM_LEVEL_LIKE_CPP: u32 = 1;

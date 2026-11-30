@@ -6,7 +6,6 @@ use wow_entities::{
     AuraThreatSnapshotLikeCpp as CanonicalThreatAuraSnapshotLikeCpp,
     RepresentedAuraEffectAmountLikeCpp,
 };
-use wow_map::ManagedMapInnerLikeCpp;
 use wow_world_core::session::{HubMut, HubRef, begin_combat_ref_on_map_like_cpp};
 
 use crate::WorldEntitiesState;
