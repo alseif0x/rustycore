@@ -54094,32 +54094,6 @@
         },
         {
           "package": "wow-world",
-          "module": "crate::handlers::group",
-          "source": "crates/wow-world/src/handlers/group.rs",
-          "enclosing": "module",
-          "registry": "PlayerRegistry",
-          "operation": "import_alias",
-          "symbol": "PlayerRegistry",
-          "visibility": "",
-          "cfg": [],
-          "fingerprint": "crate::session::directory::{PlayerRegistration,PlayerRegistry}",
-          "count": 1
-        },
-        {
-          "package": "wow-world",
-          "module": "crate::handlers::group",
-          "source": "crates/wow-world/src/handlers/group.rs",
-          "enclosing": "module",
-          "registry": "GroupRegistry",
-          "operation": "import_alias",
-          "symbol": "GroupRegistry",
-          "visibility": "",
-          "cfg": [],
-          "fingerprint": "wow_social::group::{AcceptGroupInviteResultLikeCpp,CreateGroupInviteResultLikeCpp,GroupAuthorityErrorLikeCpp,GroupInfo,GroupMemberRemovalKindLikeCpp,GroupPersistenceIntentLikeCpp,GroupRegistry,MEMBER_FLAG_ASSISTANT_LIKE_CPP,ReadyCheckEventLikeCpp}",
-          "count": 1
-        },
-        {
-          "package": "wow-world",
           "module": "crate::handlers::loot_ops_session_host",
           "source": "crates/wow-world/src/handlers/loot_ops_session_host.rs",
           "enclosing": "impl WorldSession::group_registry",

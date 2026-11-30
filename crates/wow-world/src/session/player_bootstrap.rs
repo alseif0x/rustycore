@@ -7,7 +7,6 @@
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
 use super::{INVENTORY_DEFAULT_SIZE, PLAYER_FLAGS_IN_PVP_LIKE_CPP, PhaseShift, Player};
-#[cfg(test)]
 use super::{PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp};
 use super::{
     PlayerTeleportStateLikeCpp, Position, RepresentedPlayerSpellRuntimeLikeCpp, UnitFlags,

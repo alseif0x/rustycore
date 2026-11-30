@@ -44,7 +44,6 @@ impl WorldSession {
                 effect_mask,
             )
     }
-    #[cfg(test)]
     pub(in crate::session) fn apply_aura_with_effect_mask_and_provenance_like_cpp(
         &mut self,
         spell_id: i32,
@@ -83,7 +82,6 @@ impl WorldSession {
             effect_mask,
         )
     }
-    #[cfg(test)]
     fn apply_aura_with_effect_mask_provenance_and_update_like_cpp(
         &mut self,
         spell_id: i32,

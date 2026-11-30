@@ -8,7 +8,6 @@
 //! unit tests still use remain here.
 
 use super::WorldSession;
-#[cfg(test)]
 use super::{ObjectGuid, TRADE_SLOT_COUNT_LIKE_CPP};
 
 impl WorldSession {

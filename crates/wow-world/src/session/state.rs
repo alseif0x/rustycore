@@ -6,7 +6,6 @@
 
 use std::sync::Arc;
 
-#[cfg(test)]
 use super::AreaTriggerScriptDispatcherLikeCpp;
 #[cfg(test)]
 use super::AtomicUsize;
