@@ -6,10 +6,12 @@
 //! against disposable InnoDB tables (#47).
 //!
 //! Exercises 8 parallel character sessions executing multi-wave full saves
-//! through `MariaDbPlayerLifecycleAdapterLikeCpp::save_character_like_cpp`,
-//! including an injected rollback negative control on one character during
-//! concurrent writes, followed by a fresh child process verifying that every
-//! committed periodic save survived without a logout save.
+//! through `MariaDbPlayerLifecycleAdapterLikeCpp::save_character_like_cpp`
+//! across character scalars, spells/favorites, skills, reputations, currencies,
+//! inventory items, quest statuses/objectives, equipment sets, CUF profiles and
+//! tutorials — including an injected rollback negative control on one character
+//! during concurrent writes, followed by a fresh child process verifying that
+//! every committed periodic save survived without a logout save.
 
 use std::{env, process::Command, sync::Arc};
 
@@ -20,11 +22,15 @@ use wow_database::player::lifecycle_adapter::MariaDbPlayerLifecycleAdapterLikeCp
 use wow_database::{CharacterDatabase, LoginDatabase, WorldDatabase};
 use wow_persistence::{
     PersistenceOutcomeLikeCpp, PlayerCharacterSaveRequestLikeCpp,
-    PlayerCharacterSnapshotSaveLikeCpp, PlayerCurrencySaveKindLikeCpp,
-    PlayerCurrencySaveRequestLikeCpp, PlayerCurrencySaveRowLikeCpp, PlayerLifecyclePortLikeCpp,
-    PlayerPlayedTimeSaveLikeCpp, PlayerPositionSaveLikeCpp, PlayerReputationSaveLikeCpp,
-    PlayerSkillSaveLikeCpp, PlayerSpellSaveGroupLikeCpp, PlayerSpellSaveLikeCpp,
-    PlayerSpellStateLikeCpp, PlayerTutorialsSaveLikeCpp,
+    PlayerCharacterSnapshotSaveLikeCpp, PlayerCufProfileSaveLikeCpp,
+    PlayerCufProfileSlotSaveLikeCpp, PlayerCurrencySaveKindLikeCpp,
+    PlayerCurrencySaveRequestLikeCpp, PlayerCurrencySaveRowLikeCpp, PlayerEquipmentSetSaveLikeCpp,
+    PlayerEquipmentSetStateLikeCpp, PlayerEquipmentSetTypeLikeCpp, PlayerItemSaveLikeCpp,
+    PlayerItemSaveStateLikeCpp, PlayerLifecyclePortLikeCpp, PlayerPlayedTimeSaveLikeCpp,
+    PlayerPositionSaveLikeCpp, PlayerQuestStatusPersistenceRequestLikeCpp,
+    PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp, PlayerSpellSaveGroupLikeCpp,
+    PlayerSpellSaveLikeCpp, PlayerSpellStateLikeCpp, PlayerTutorialsSaveLikeCpp,
+    QuestObjectiveCountPersistenceLikeCpp, QuestStatusPersistenceLikeCpp,
 };
 
 const TEST: &str = "concurrent_periodic_saves_survive_process_restart";
@@ -34,24 +40,119 @@ const SCHEMA_ENV: &str = "RUSTYCORE_PERIODIC_SAVE_TEST_SCHEMA";
 const SESSION_COUNT: u64 = 8;
 const ROLLBACK_CHAR_GUID: u64 = 8;
 
-fn periodic_save_request(
-    guid: u64,
+struct WaveParams {
     wave: u32,
     spell_state: PlayerSpellStateLikeCpp,
     extra_spell: Option<PlayerSpellSaveLikeCpp>,
+    item_state: PlayerItemSaveStateLikeCpp,
+    removed_temp_item: bool,
+    equip_set_state: PlayerEquipmentSetStateLikeCpp,
     currency_kind: PlayerCurrencySaveKindLikeCpp,
     tutorials_persisted: bool,
-) -> PlayerCharacterSaveRequestLikeCpp {
+}
+
+fn periodic_save_request(guid: u64, params: &WaveParams) -> PlayerCharacterSaveRequestLikeCpp {
+    let wave = params.wave;
     let mut spells = vec![PlayerSpellSaveLikeCpp {
         spell_id: 1000 + guid as i32,
         active: true,
         disabled: false,
         dependent: false,
         favorite: wave % 2 == 0,
-        state: spell_state,
+        state: params.spell_state,
     }];
-    if let Some(extra) = extra_spell {
+    if let Some(extra) = params.extra_spell {
         spells.push(extra);
+    }
+
+    let primary_item_guid = 50_000 + guid * 10;
+    let temp_item_guid = 50_000 + guid * 10 + 1;
+    let mut inventory_items = vec![PlayerItemSaveLikeCpp {
+        state: params.item_state,
+        item_guid: primary_item_guid,
+        item_entry: 6948,
+        owner_guid: guid,
+        creator_guid: 0,
+        gift_creator_guid: 0,
+        count: wave,
+        expiration: 0,
+        charges: "0 0 0 0 0".into(),
+        dynamic_flags: 1,
+        enchantments: String::new(),
+        durability: 100 - wave * 5,
+        played_time: 30 * wave,
+        text: String::new(),
+        battle_pet_species_id: 0,
+        battle_pet_breed_data: 0,
+        battle_pet_level: 0,
+        battle_pet_display_id: 0,
+        random_properties_id: 0,
+        property_seed: 0,
+        context: 0,
+        bag_guid: 0,
+        slot: 23,
+        gems: None,
+        transmog: None,
+        wrapped: false,
+    }];
+    if wave == 1 {
+        inventory_items.push(PlayerItemSaveLikeCpp {
+            state: PlayerItemSaveStateLikeCpp::New,
+            item_guid: temp_item_guid,
+            item_entry: 159,
+            owner_guid: guid,
+            creator_guid: 0,
+            gift_creator_guid: 0,
+            count: 2,
+            expiration: 0,
+            charges: "0 0 0 0 0".into(),
+            dynamic_flags: 0,
+            enchantments: String::new(),
+            durability: 0,
+            played_time: 0,
+            text: String::new(),
+            battle_pet_species_id: 0,
+            battle_pet_breed_data: 0,
+            battle_pet_level: 0,
+            battle_pet_display_id: 0,
+            random_properties_id: 0,
+            property_seed: 0,
+            context: 0,
+            bag_guid: 0,
+            slot: 24,
+            gems: None,
+            transmog: None,
+            wrapped: false,
+        });
+    } else if params.removed_temp_item {
+        inventory_items.push(PlayerItemSaveLikeCpp {
+            state: PlayerItemSaveStateLikeCpp::Removed,
+            item_guid: temp_item_guid,
+            item_entry: 159,
+            owner_guid: guid,
+            creator_guid: 0,
+            gift_creator_guid: 0,
+            count: 0,
+            expiration: 0,
+            charges: String::new(),
+            dynamic_flags: 0,
+            enchantments: String::new(),
+            durability: 0,
+            played_time: 0,
+            text: String::new(),
+            battle_pet_species_id: 0,
+            battle_pet_breed_data: 0,
+            battle_pet_level: 0,
+            battle_pet_display_id: 0,
+            random_properties_id: 0,
+            property_seed: 0,
+            context: 0,
+            bag_guid: 0,
+            slot: 24,
+            gems: None,
+            transmog: None,
+            wrapped: false,
+        });
     }
 
     let base_x = -8900.0_f32 + (guid as f32) * 10.0 + (wave as f32) * 2.5;
@@ -92,7 +193,7 @@ fn periodic_save_request(
             death_expire_time: 0,
         },
         item_durability: None,
-        inventory_items: None,
+        inventory_items: Some(inventory_items),
         currencies: Some(PlayerCurrencySaveRequestLikeCpp {
             player_guid: guid,
             rows: vec![PlayerCurrencySaveRowLikeCpp {
@@ -103,7 +204,7 @@ fn periodic_save_request(
                 increased_cap_quantity: 0,
                 earned_quantity: 10 * wave + guid as u32,
                 flags: 0,
-                kind: currency_kind,
+                kind: params.currency_kind,
             }],
         }),
         resurrection_sickness: None,
@@ -123,12 +224,37 @@ fn periodic_save_request(
         spell_cooldowns: None,
         spell_charges: None,
         action_buttons: None,
-        equipment_sets: None,
+        equipment_sets: Some(vec![PlayerEquipmentSetSaveLikeCpp {
+            set_guid: 90_000 + guid,
+            set_id: 0,
+            set_type: PlayerEquipmentSetTypeLikeCpp::Equipment,
+            state: params.equip_set_state,
+            name: format!("Wave{wave}Set{guid}"),
+            icon: "INV_Misc_QuestionMark".into(),
+            ignore_mask: wave,
+            assigned_spec_index: -1,
+            pieces: vec![0; 19],
+            appearances: Vec::new(),
+            enchants: [0, 0],
+        }]),
         void_storage: None,
-        quest_statuses: None,
+        quest_statuses: Some(vec![PlayerQuestStatusPersistenceRequestLikeCpp::Save {
+            owner_guid: guid,
+            status: QuestStatusPersistenceLikeCpp {
+                quest_id: 783,
+                status: 3,
+                explored: wave >= 2,
+                accept_time_secs: 1_795_900_000,
+                end_time_secs: 0,
+                objectives: vec![QuestObjectiveCountPersistenceLikeCpp {
+                    objective_index: 0,
+                    count: (wave as i32) * 2 + guid as i32,
+                }],
+            },
+        }]),
         tutorials: Some(PlayerTutorialsSaveLikeCpp {
             tutorials: [wave, guid as u32, 0, 0, 0, 0, 0, 0],
-            already_persisted: tutorials_persisted,
+            already_persisted: params.tutorials_persisted,
         }),
         instance_lock_times: Vec::new(),
         played_time: PlayerPlayedTimeSaveLikeCpp {
@@ -140,7 +266,23 @@ fn periodic_save_request(
             standing: 3000 + (wave as i32) * 100 + (guid as i32),
             flags: 1,
         }],
-        cuf_profiles: None,
+        cuf_profiles: Some(vec![PlayerCufProfileSlotSaveLikeCpp {
+            profile_id: 0,
+            profile: Some(PlayerCufProfileSaveLikeCpp {
+                profile_name: format!("Primary{wave}"),
+                frame_height: 36,
+                frame_width: 72 + (wave as u16) * 4,
+                sort_by: 0,
+                health_text: 1,
+                bool_options: 1,
+                top_point: 0,
+                bottom_point: 0,
+                left_point: 0,
+                top_offset: 0,
+                bottom_offset: 0,
+                left_offset: 0,
+            }),
+        }]),
     }
 }
 
@@ -176,6 +318,103 @@ async fn create_disposable_schema(pool: &MySqlPool) -> Result<()> {
             legacyRaidDifficulty TINYINT UNSIGNED NOT NULL DEFAULT 3,
             totaltime INT UNSIGNED NOT NULL DEFAULT 0,
             leveltime INT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_inventory (
+            guid BIGINT UNSIGNED NOT NULL,
+            bag BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            item BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (item),
+            KEY idx_guid (guid)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE item_instance (
+            guid BIGINT UNSIGNED PRIMARY KEY,
+            itemEntry INT UNSIGNED NOT NULL DEFAULT 0,
+            owner_guid BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            creatorGuid BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            giftCreatorGuid BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            count INT UNSIGNED NOT NULL DEFAULT 1,
+            duration INT NOT NULL DEFAULT 0,
+            charges TINYTEXT NOT NULL,
+            flags INT UNSIGNED NOT NULL DEFAULT 0,
+            enchantments TEXT NOT NULL,
+            durability SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            playedTime INT UNSIGNED NOT NULL DEFAULT 0,
+            text TEXT NOT NULL,
+            battlePetSpeciesId INT UNSIGNED NOT NULL DEFAULT 0,
+            battlePetBreedData INT UNSIGNED NOT NULL DEFAULT 0,
+            battlePetLevel SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            battlePetDisplayId INT UNSIGNED NOT NULL DEFAULT 0,
+            randomPropertiesId INT NOT NULL DEFAULT 0,
+            randomPropertiesSeed INT NOT NULL DEFAULT 0,
+            context TINYINT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB",
+        "CREATE TABLE item_instance_gems (
+            itemGuid BIGINT UNSIGNED PRIMARY KEY
+        ) ENGINE=InnoDB",
+        "CREATE TABLE item_instance_transmog (
+            itemGuid BIGINT UNSIGNED PRIMARY KEY
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_queststatus (
+            guid BIGINT UNSIGNED NOT NULL,
+            quest INT UNSIGNED NOT NULL,
+            status TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            explored TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            acceptTime BIGINT NOT NULL DEFAULT 0,
+            endTime BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (guid, quest)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_queststatus_objectives (
+            guid BIGINT UNSIGNED NOT NULL,
+            quest INT UNSIGNED NOT NULL,
+            objective TINYINT UNSIGNED NOT NULL,
+            data INT NOT NULL DEFAULT 0,
+            PRIMARY KEY (guid, quest, objective)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_equipmentsets (
+            guid BIGINT UNSIGNED NOT NULL,
+            setguid BIGINT UNSIGNED PRIMARY KEY,
+            setindex TINYINT UNSIGNED NOT NULL,
+            name VARCHAR(31) NOT NULL,
+            iconname VARCHAR(100) NOT NULL,
+            ignore_mask INT UNSIGNED NOT NULL DEFAULT 0,
+            AssignedSpecIndex INT NOT NULL DEFAULT -1,
+            item0 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item1 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item2 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item3 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item4 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item5 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item6 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item7 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item8 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item9 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item10 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item11 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item12 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item13 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item14 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item15 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item16 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item17 BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            item18 BIGINT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_cuf_profiles (
+            guid BIGINT UNSIGNED NOT NULL,
+            id TINYINT UNSIGNED NOT NULL,
+            name VARCHAR(12) NOT NULL,
+            frameHeight SMALLINT UNSIGNED NOT NULL,
+            frameWidth SMALLINT UNSIGNED NOT NULL,
+            sortBy TINYINT UNSIGNED NOT NULL,
+            healthText TINYINT UNSIGNED NOT NULL,
+            boolOptions INT UNSIGNED NOT NULL,
+            topPoint TINYINT UNSIGNED NOT NULL,
+            bottomPoint TINYINT UNSIGNED NOT NULL,
+            leftPoint TINYINT UNSIGNED NOT NULL,
+            topOffset SMALLINT UNSIGNED NOT NULL,
+            bottomOffset SMALLINT UNSIGNED NOT NULL,
+            leftOffset SMALLINT UNSIGNED NOT NULL,
+            PRIMARY KEY (guid, id)
         ) ENGINE=InnoDB",
         "CREATE TABLE character_spell (
             guid BIGINT UNSIGNED NOT NULL,
@@ -274,11 +513,16 @@ async fn save_waves_epoch(
         .map(|guid| {
             periodic_save_request(
                 guid,
-                1,
-                PlayerSpellStateLikeCpp::New,
-                None,
-                PlayerCurrencySaveKindLikeCpp::New,
-                false,
+                &WaveParams {
+                    wave: 1,
+                    spell_state: PlayerSpellStateLikeCpp::New,
+                    extra_spell: None,
+                    item_state: PlayerItemSaveStateLikeCpp::New,
+                    removed_temp_item: false,
+                    equip_set_state: PlayerEquipmentSetStateLikeCpp::New,
+                    currency_kind: PlayerCurrencySaveKindLikeCpp::New,
+                    tutorials_persisted: false,
+                },
             )
         })
         .collect();
@@ -290,7 +534,7 @@ async fn save_waves_epoch(
     }
 
     // Negative control: force character 8's wave 2 transaction to roll back on
-    // the final tutorial write while characters 1..=7 commit concurrently.
+    // the tutorial write while characters 1..=7 commit concurrently.
     sqlx::query(
         "CREATE TRIGGER fail_char8_wave2 BEFORE UPDATE ON account_tutorial
          FOR EACH ROW
@@ -307,18 +551,23 @@ async fn save_waves_epoch(
         .map(|guid| {
             periodic_save_request(
                 guid,
-                2,
-                PlayerSpellStateLikeCpp::Changed,
-                Some(PlayerSpellSaveLikeCpp {
-                    spell_id: 2000 + guid as i32,
-                    active: true,
-                    disabled: false,
-                    dependent: false,
-                    favorite: false,
-                    state: PlayerSpellStateLikeCpp::New,
-                }),
-                PlayerCurrencySaveKindLikeCpp::Changed,
-                true,
+                &WaveParams {
+                    wave: 2,
+                    spell_state: PlayerSpellStateLikeCpp::Changed,
+                    extra_spell: Some(PlayerSpellSaveLikeCpp {
+                        spell_id: 2000 + guid as i32,
+                        active: true,
+                        disabled: false,
+                        dependent: false,
+                        favorite: false,
+                        state: PlayerSpellStateLikeCpp::New,
+                    }),
+                    item_state: PlayerItemSaveStateLikeCpp::Changed,
+                    removed_temp_item: false,
+                    equip_set_state: PlayerEquipmentSetStateLikeCpp::Changed,
+                    currency_kind: PlayerCurrencySaveKindLikeCpp::Changed,
+                    tutorials_persisted: true,
+                },
             )
         })
         .collect();
@@ -336,8 +585,7 @@ async fn save_waves_epoch(
         }
     }
 
-    // Verify character 8's wave 2 rolled back atomically: all wave 1 rows remain intact
-    // and wave 2's extra spell 2008 was NOT leaked.
+    // Verify character 8's wave 2 rolled back atomically across every table.
     let (char8_level, char8_money): (u8, u64) =
         sqlx::query_as("SELECT level, money FROM characters WHERE guid = 8")
             .fetch_one(db.pool())
@@ -351,10 +599,25 @@ async fn save_waves_epoch(
         leaked_spell == 0,
         "rolled-back wave 2 must not leak partial spell insert"
     );
+    let char8_quest_obj: i32 = sqlx::query_scalar(
+        "SELECT data FROM character_queststatus_objectives WHERE guid = 8 AND quest = 783 AND objective = 0",
+    )
+    .fetch_one(db.pool())
+    .await?;
+    ensure!(
+        char8_quest_obj == 10,
+        "rolled-back wave 2 must keep wave 1 quest objective count (10), got {char8_quest_obj}"
+    );
+    let char8_item_count: u32 =
+        sqlx::query_scalar("SELECT count FROM item_instance WHERE guid = 50080")
+            .fetch_one(db.pool())
+            .await?;
+    ensure!(
+        char8_item_count == 1,
+        "rolled-back wave 2 must keep wave 1 item count (1), got {char8_item_count}"
+    );
 
-    // Wave 3: remove fault and commit all 8 sessions concurrently.
-    // For character 8, spell 2008 is still New because wave 2 rolled back;
-    // for characters 1..=7, spell 2000+guid was committed in wave 2 so wave 3 updates it.
+    // Wave 3: remove fault and commit all 8 sessions concurrently (also deleting temp item).
     sqlx::query("DROP TRIGGER fail_char8_wave2")
         .execute(db.pool())
         .await?;
@@ -368,18 +631,23 @@ async fn save_waves_epoch(
             };
             periodic_save_request(
                 guid,
-                3,
-                PlayerSpellStateLikeCpp::Changed,
-                Some(PlayerSpellSaveLikeCpp {
-                    spell_id: 2000 + guid as i32,
-                    active: true,
-                    disabled: false,
-                    dependent: false,
-                    favorite: true,
-                    state: extra_state,
-                }),
-                PlayerCurrencySaveKindLikeCpp::Changed,
-                true,
+                &WaveParams {
+                    wave: 3,
+                    spell_state: PlayerSpellStateLikeCpp::Changed,
+                    extra_spell: Some(PlayerSpellSaveLikeCpp {
+                        spell_id: 2000 + guid as i32,
+                        active: true,
+                        disabled: false,
+                        dependent: false,
+                        favorite: true,
+                        state: extra_state,
+                    }),
+                    item_state: PlayerItemSaveStateLikeCpp::Changed,
+                    removed_temp_item: true,
+                    equip_set_state: PlayerEquipmentSetStateLikeCpp::Changed,
+                    currency_kind: PlayerCurrencySaveKindLikeCpp::Changed,
+                    tutorials_persisted: true,
+                },
             )
         })
         .collect();
@@ -425,6 +693,71 @@ async fn restart_verify_epoch(db: Arc<CharacterDatabase>) -> Result<()> {
         );
         ensure!(level == 13 && xp == 300 + guid as u32 && money == 1_000 * guid + 750);
         ensure!(totaltime == 690 + guid as u32 && leveltime == 210);
+
+        // Inventory: primary item updated to count=3, durability=85; temp item deleted cleanly.
+        let primary_item_guid = 50_000 + guid * 10;
+        let temp_item_guid = 50_000 + guid * 10 + 1;
+        let (count, durability): (u32, u16) =
+            sqlx::query_as("SELECT count, durability FROM item_instance WHERE guid = ?")
+                .bind(primary_item_guid)
+                .fetch_one(db.pool())
+                .await?;
+        ensure!(count == 3 && durability == 85);
+        let temp_left: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM character_inventory WHERE guid = ? AND item = ?",
+        )
+        .bind(guid)
+        .bind(temp_item_guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(
+            temp_left == 0,
+            "removed temp item must not remain in inventory"
+        );
+        let temp_instance_left: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM item_instance WHERE guid = ?")
+                .bind(temp_item_guid)
+                .fetch_one(db.pool())
+                .await?;
+        ensure!(
+            temp_instance_left == 0,
+            "removed temp item_instance must be deleted"
+        );
+
+        // Quest status & objectives.
+        let (q_status, q_explored): (u8, u8) = sqlx::query_as(
+            "SELECT status, explored FROM character_queststatus WHERE guid = ? AND quest = 783",
+        )
+        .bind(guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(q_status == 3 && q_explored == 1);
+        let q_obj: i32 = sqlx::query_scalar(
+            "SELECT data FROM character_queststatus_objectives WHERE guid = ? AND quest = 783 AND objective = 0",
+        )
+        .bind(guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(q_obj == 6 + guid as i32);
+
+        // Equipment set.
+        let (set_name, ignore_mask): (String, u32) = sqlx::query_as(
+            "SELECT name, ignore_mask FROM character_equipmentsets WHERE guid = ? AND setguid = ?",
+        )
+        .bind(guid)
+        .bind(90_000 + guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(set_name == format!("Wave3Set{guid}") && ignore_mask == 3);
+
+        // CUF profile.
+        let (cuf_name, frame_width): (String, u16) = sqlx::query_as(
+            "SELECT name, frameWidth FROM character_cuf_profiles WHERE guid = ? AND id = 0",
+        )
+        .bind(guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(cuf_name == "Primary3" && frame_width == 84);
 
         let spell_count: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM character_spell WHERE guid = ?")
