@@ -6,7 +6,6 @@ use wow_world_core::session::PlayerStatApplicationCause;
 
 pub(super) struct AuraStatApplication {
     pub cause: Option<PlayerStatApplicationCause>,
-    pub is_ability: bool,
     pub total_stat_percentage_effects: Vec<(u32, i32, i32, i32)>,
 }
 
@@ -192,7 +191,6 @@ fn select_aura_stat_application_from_effects<'a>(
 
     Ok(Some(AuraStatApplication {
         cause,
-        is_ability,
         total_stat_percentage_effects,
     }))
 }

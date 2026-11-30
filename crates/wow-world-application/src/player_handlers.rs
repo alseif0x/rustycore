@@ -41,6 +41,7 @@ pub use wow_world_inventory::vendor::item_purchase_contents_from_extended_cost;
 /// Borrowed inputs of one player query handler invocation.
 pub struct PlayerHandlerCxLikeCpp<'a> {
     hub: HubMut<'a>,
+    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(dead_code))]
     quest_state: &'a mut SessionQuestState,
     inventory: &'a mut InventoryState,
     lifecycle: &'a SessionLifecycleState,
@@ -324,6 +325,7 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
 
     /// C++ `Player::SetChosenTitle`; the represented fixture fallback stays available.
     fn represented_set_chosen_title_like_cpp(&mut self, title_id: i32) {
+        #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
         let canonical = self
             .hub
             .core

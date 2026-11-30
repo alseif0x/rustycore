@@ -12,9 +12,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use wow_data::reputation::ReputationRankLikeCpp;
 
+#[cfg(test)]
+use wow_spell_acquisition::SpellAcquisitionPlanLikeCpp;
 use wow_spell_acquisition::{
     SpellAcquisitionIndeterminateLikeCpp, SpellAcquisitionOutcomeLikeCpp,
-    SpellAcquisitionPlanLikeCpp, SpellAcquisitionRootLikeCpp,
+    SpellAcquisitionRootLikeCpp,
 };
 use wow_world_core::session::RepresentedPlayerSkillLikeCpp;
 use wow_world_player_conditions::TrainerAdmissionProofLikeCpp;

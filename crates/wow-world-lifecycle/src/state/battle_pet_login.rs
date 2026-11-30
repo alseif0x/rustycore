@@ -1,7 +1,6 @@
-use wow_world_core::session::{
-    HubRef,
-    battle_pet_adapter::{BATTLE_PET_SLOT_COUNT_LIKE_CPP, RepresentedBattlePetSlotLikeCpp},
-};
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_world_core::session::battle_pet_adapter::RepresentedBattlePetSlotLikeCpp;
+use wow_world_core::session::{HubRef, battle_pet_adapter::BATTLE_PET_SLOT_COUNT_LIKE_CPP};
 
 use super::SessionLifecycleState;
 
