@@ -9,7 +9,11 @@ Instance enter/leave and reconnect/logout integrity [#45](https://github.com/als
 closed after [#1512](https://github.com/alseif0x/rustycore/pull/1512) merged at
 `ad58236ad` and the [branch audit](https://github.com/alseif0x/rustycore/actions/runs/45020876206) passed.
 The two-client instance and four-client movement workloads below record the completed
-stability runs under [#46](https://github.com/alseif0x/rustycore/issues/46). Save and recovery under load
+stability runs under [#46](https://github.com/alseif0x/rustycore/issues/46) (closed after
+[#1528](https://github.com/alseif0x/rustycore/pull/1528) and
+[#1529](https://github.com/alseif0x/rustycore/pull/1529) merged at `326eb8377` and
+[Rust CI #46521033794](https://github.com/alseif0x/rustycore/actions/runs/46521033794) passed;
+related risk issues #1339, #1341, #1342 and #1354 are closed). Save and recovery under load
 remain with [#47](https://github.com/alseif0x/rustycore/issues/47).
 Use the [master index](https://github.com/alseif0x/rustycore/issues/49) for the remaining dependencies.
 
@@ -19,6 +23,58 @@ auction packet layouts and house selection (#1494). The [inspect](../audits/insp
 and [auction](../audits/auction-packets-54261.md) audits record the client build and limits of
 those results. Auction transactions, the full quest lifecycle and real-client creature acceptance
 have separate open issues (#39, #41, #1342).
+
+## Periodic-save parity, concurrency and warning audit (#47), 2026-11-30
+
+On 2026-11-30 branch `47-periodic-save-under-load` (based on `3.4.3` at `326eb8377`)
+restored C++ `Player::LoadFromDB` first-save timer randomization
+(`Player.cpp:17628-17630`, `m_nextSave = urand(m_nextSave / 2, m_nextSave * 3 / 2)`)
+at `461e166b5`. `SessionLifecycleState::randomize_first_player_save_timer_like_cpp`
+staggers initial periodic saves across `[interval / 2, interval * 3 / 2]`, clears any
+stale `pending_periodic_player_save_like_cpp` flag across character switches on the same
+session, keeps `interval == 0` disabled, clamps `interval == 1` to `(1, 1)` so autosave
+is not disabled, and avoids `u32` overflow on `interval * 3 / 2`. Subsequent saves
+continue to reset to exact `CONFIG_INTERVAL_SAVE` (`Player.cpp:19326`).
+
+On Linux aarch64, clean code candidate `7f49a2b13` passed:
+
+- `./tools/validation-v2 final --base origin/3.4.3 --architecture --timings`
+  (verified green manifest `20261130T223954.986808Z-3373338-final.json`): 4,698 library
+  tests passed and 10 ignored across `wow-database` (433 passed, 9 ignored), `wow-world`
+  (4,215 passed, 1 ignored), `wow-world-application` (31 passed) and
+  `wow-world-lifecycle` (19 passed, including 4 new `periodic_save_tests`), plus
+  architecture policy, self-test, `session-ownership-check --syntax-only` and
+  `wow_world_test_census`. Elapsed wall time was 21m33s (`22:39:54Z` to `23:01:27Z`)
+  with cold downstream test targets on a new worktree and `VALIDATION_V2_CARGO_JOBS=1`,
+  exceeding the ten-minute ordinary warm budget.
+- `cargo test --locked -p wow-world --test production_login_player_owner`: all 46
+  production-linked tests passed in 0.10s (`wow-world` without `cfg(test)`), including
+  the two new `save::periodic` regressions exercising `MapManager::begin_tick_like_cpp`
+  and `SessionPhaseRequestLikeCpp::PlayerRecovery`, first-save window bounds and exact
+  post-save interval reset, in-flight canonical Player mutations with lock-free
+  `MapManager::try_lock`, rollback retention and recovery commit.
+- `RUSTYCORE_PERIODIC_SAVE_TEST_SOCKET=<disposable> cargo test --locked -p wow-database --test periodic_save_under_load -- --ignored --exact concurrent_periodic_saves_survive_process_restart --nocapture`:
+  passed in 0.24s across two child OS processes against an isolated disposable InnoDB
+  socket (`save_waves` 0.17s, `restart_verify` 0.01s; shared QA MariaDB untouched). Eight
+  parallel sessions ran three concurrent waves of `save_character_like_cpp`; a trigger
+  rolled back character 8 during wave 2 without leaking partial rows or affecting the
+  other seven sessions; and the fresh restart process verified all eight characters'
+  committed wave-3 state persisted with `online = 1` and no logout save.
+
+A full workspace `--lib --bins` warning audit at `461e166b5` using
+`tools/architecture/warning_units.py` measured 362 compiler warnings (0 errors, 0
+unattributed: 178 `unused_imports`, 74 `dead_code`, 48 `unused_variables`, 36
+`unsafe_code`, 16 `unused_mut`, 4 `unused_assignments`, 3 `unexpected_cfgs`, 2
+`unused_macros`, 1 `unused_attributes`). Commit `7f49a2b13` reduced
+`wow-world-lifecycle` from 5 to 0 warnings (`--lib` and `--lib --tests`) and
+`wow-world-application` from 8 to 2 warnings (leaving 351 workspace warnings; the two
+`wow-database` warnings sit on `persistence-boundary-policy.json`-indexed items and were
+kept untouched).
+
+Remaining boundary for #47: live multi-client periodic-save QA on an isolated realm with
+an abrupt `world-server` stop and restart without logout, remaining workspace compiler
+warnings, and the Part-1 end-to-end playable exit once open Part-1 functional milestones
+and the #584 → #583 → #153 architecture chain complete.
 
 ## Four-client movement and relogin stability (#46), 2026-11-27
 
