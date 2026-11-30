@@ -70,6 +70,68 @@ Final acceptance at clean commit `e4d1bb46a` passed all 281 bot tests and
 16 Python driver and verifier tests. Including the `validation-v2 final`
 profile (17.606 seconds), these local checks took 55 seconds on aarch64.
 
+### Repeat with fresh end-of-run queue counters
+
+The [second four-client run](https://github.com/alseif0x/rustycore/issues/46#issuecomment-7224946192)
+used the same server and bot executables, with the sampler from `e3638c3fa`.
+All 20 rounds completed on one isolated world process in 7,261.503 seconds.
+The 640 heartbeats reached all three peers in order (1,920 deliveries).
+For each heartbeat, its three peer frames were byte-identical. The
+movement payload matched the sender's bytes apart from the four-byte
+movement time that `WorldSession::AdjustClientMovementTime` adjusts.
+All 80 logouts completed and the next logins restored all 76 positions
+available for comparison. MariaDB showed 40 position changes per character
+between consecutive samples taken while that character was online.
+
+All four registry counters were zero in every one of the 243 server emissions
+from launch through the independent closing observation. The campaign's last
+emission came 29.019 seconds after the final round summary. A separate reader
+matched a new emission from the same process at 17:55:20.653888 UTC, 28.917
+seconds after the runner exited. These counters measure failed command sends
+and retries on the instrumented paths. Across 486 samples, server RSS peaked at
+928,044 KiB and increased by 316 KiB in the final 30 minutes.
+
+The server also logged 183,846 creature movement commands that passed the
+recipient's visibility checks and reached packet dispatch. All four accounts
+received such commands in every round. The visibility gate filtered another
+564 commands because the creature was absent from that recipient's visible
+set. The trace records the server's dispatch decision. The full server log
+contained zero disconnect warnings for overflow of the separate durable
+creature-command backlog. Peer movement delivery above was verified
+separately from the captured packets. The repeat's
+scenario report SHA-256 is
+`e799628a29a9de8a7e8361931602d2f1b9b45ed5927e982aac6a215ffb9ab647`.
+
+### Paired C++ movement capture, 2026-11-28
+
+Two build-54261 protocol clients repeated the first two Northshire movements
+of characters 15 and 16 from the first Rust round. The C++ world on aarch64
+reported `a5f8da2ebf54+` (Release, executable SHA-256
+`80f143841b5a7b443022480500760ce336dc83052f05ddd7e3b7be6a6605b02a`).
+The reference checkout had local changes in DB2 loading, LFG and spells.
+The movement handler, packet writer, session clock and packet logger matched
+the pinned revision. The Rust server and client hashes appear above.
+
+The [paired frames](../architecture/captures/46-paired-movement-54261.tsv)
+record all four requests and their four peer updates from each backend.
+Each client's two heartbeats (`0x3A10`) arrived on its instance connection.
+The other client received exactly one update (`0x2DE0`) per heartbeat,
+in sender order. The sender received no echo of its heartbeat. All 54 payload
+bytes matched across backends for each request. For each update, all 50
+bytes outside the movement clock matched. The four-byte little-endian clock
+starts at payload offset 17 for these GUIDs. `WorldSession::HandleMovementOpcode`
+calls `AdjustClientMovementTime` before broadcasting. The table retains each
+observed clock value. The C++ inputs were four seconds apart and the Rust
+inputs came from the longer soak. Clock synchronization was outside this comparison.
+
+Frame indices are zero-based PKT records for C++ and native capture sequence
+numbers for Rust. The opcode is separate from the hexadecimal payload.
+Both C++ clients confirmed logout on the realm connection, and their saved
+positions matched the second heartbeat. The two C++ processes exited, all
+four loopback ports closed and the four copied schemas and temporary SQL
+account were removed. The private C++ capture SHA-256 is
+`638a54d415af8a94e687a4ff40e3263c0c20b435a839993967418f1f08f225a4`.
+
 ## Two-client instance stability (#46), 2026-11-22
 
 On aarch64 the debug server from clean candidate `a7cf2210b` passed the
