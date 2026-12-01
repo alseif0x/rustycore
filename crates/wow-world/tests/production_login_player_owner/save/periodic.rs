@@ -436,3 +436,209 @@ async fn production_periodic_save_preserves_in_flight_mutations_and_recovers_aft
         Some(wow_entities::PlayerSpellLoadState::Unchanged)
     );
 }
+
+#[tokio::test]
+async fn production_four_sessions_stagger_first_periodic_save_and_preserve_concurrent_updates() {
+    let manager = Arc::new(std::sync::Mutex::new(wow_map::MapManager::new(300_000, 10)));
+    let registry = Arc::new(PlayerRegistry::new());
+    let maps = Arc::new(MapStore::from_entries([MapEntry {
+        id: 0,
+        instance_type: 0,
+        expansion_id: 0,
+        parent_map_id: -1,
+        cosmetic_parent_map_id: -1,
+        flags1: 0,
+        flags2: 0,
+    }]));
+    let port = Arc::new(LoginPort {
+        retain_after_save: AtomicBool::new(false),
+        finalization_probe: std::sync::Mutex::new(None),
+        save_probe: std::sync::Mutex::new(None),
+        reached_pet_load: AtomicBool::new(false),
+        reached_inventory_load: AtomicBool::new(false),
+        stop_at_pet_load: false,
+        manager: Arc::clone(&manager),
+        full_login: AtomicBool::new(true),
+        seed_self_res_spells_on_customizations_load: AtomicBool::new(false),
+        unit_flags2_load_probe: std::sync::Mutex::new(None),
+        events: std::sync::Mutex::new(Vec::new()),
+    });
+    let dispatch = wow_world::session::registry::build_dispatch_table();
+    let catalogs = make_catalogs(&maps);
+
+    const INTERVAL_MS: u32 = 10_000;
+    const STEP_MS: u32 = 50;
+    let guids = [
+        ObjectGuid::create_player(1, 101),
+        ObjectGuid::create_player(1, 102),
+        ObjectGuid::create_player(1, 103),
+        ObjectGuid::create_player(1, 104),
+    ];
+
+    let mut sessions = Vec::with_capacity(guids.len());
+    let mut _send_rxs = Vec::with_capacity(guids.len());
+    for (idx, guid) in guids.iter().copied().enumerate() {
+        let (_, packet_rx) = flume::bounded(8);
+        let (send_tx, send_rx) = flume::unbounded();
+        let mut session = WorldSession::new(
+            (idx as u32) + 1,
+            format!("periodic-load-{idx}"),
+            0,
+            2,
+            2,
+            54261,
+            vec![],
+            "enUS".into(),
+            packet_rx,
+            send_tx,
+            Arc::clone(&dispatch),
+        );
+        session.set_map_store(Arc::clone(&maps));
+        session.set_canonical_map_manager(Arc::clone(&manager));
+        session.set_player_registry(Arc::clone(&registry));
+        session.set_player_lifecycle_port_like_cpp(port.clone());
+        session.set_player_save_interval_ms_like_cpp(INTERVAL_MS);
+        session.set_player_loading(Some(guid));
+        module_hook::run_login(&mut session, &maps).await;
+        assert_eq!(session.state(), SessionState::LoggedIn);
+        sessions.push((guid, session));
+        _send_rxs.push(send_rx);
+    }
+
+    let probe = Arc::new(SaveProbe {
+        requests: Mutex::new(Vec::new()),
+        released: AtomicBool::new(true),
+        outcome: PersistenceOutcomeLikeCpp::Applied { rows: 1 },
+    });
+    *port.save_probe.lock().unwrap() = Some(Arc::clone(&probe));
+
+    let map_key = wow_map::MapKey {
+        map_id: 0,
+        instance_id: 0,
+    };
+    let mut first_fires = std::collections::BTreeMap::<i64, u32>::new();
+    let mut second_fires = std::collections::BTreeMap::<i64, u32>::new();
+    let mut epoch = 0_u64;
+    let mut elapsed = 0_u32;
+
+    while elapsed < 25_000 && second_fires.len() < guids.len() {
+        epoch += 1;
+        elapsed += STEP_MS;
+
+        let (plan, admissions, map_incarnation) = {
+            let mut owner = manager.lock().unwrap();
+            let wow_map::MapTickBeginLikeCpp::Started(plan) = owner.begin_tick_like_cpp(STEP_MS)
+            else {
+                panic!("expected canonical map tick to start");
+            };
+            let map_incarnation = owner
+                .map_incarnation_like_cpp(map_key)
+                .expect("map 0 incarnation");
+            let mut admissions = Vec::with_capacity(sessions.len());
+            for &(guid, _) in &sessions {
+                let (handle, residence_revision) = owner
+                    .current_player_admission_like_cpp(guid)
+                    .expect("logged-in player admission");
+                admissions.push((guid, handle, residence_revision));
+            }
+            (plan, admissions, map_incarnation)
+        };
+
+        for ((guid, session), (_, handle, residence_revision)) in
+            sessions.iter_mut().zip(admissions.into_iter())
+        {
+            let before = probe.requests.lock().unwrap().len();
+            let registration = registry
+                .session_phase_address_like_cpp(*guid)
+                .expect("registered session phase address")
+                .registration();
+            let permit = SessionPhasePermitLikeCpp::new_like_cpp();
+            let (response_tx, response_rx) = flume::bounded(1);
+            let request = SessionPhaseRequestLikeCpp::PlayerRecovery(RunPlayerRecoveryRequest {
+                admission: PlayerRecoveryAdmission {
+                    coordinator_id: 1,
+                    tick_epoch: epoch,
+                    map_tick_epoch: plan.epoch_like_cpp(),
+                    registration,
+                    handle,
+                    map_key,
+                    map_incarnation,
+                    residence_revision,
+                    diff_ms: plan.effective_diff_ms(),
+                    unix_time_ns: u128::from(epoch) * 50_000_000,
+                },
+                permit,
+                response_tx,
+            });
+            assert!(
+                session
+                    .run_requested_session_phase_like_cpp(request, &catalogs)
+                    .await
+                    .is_none()
+            );
+            let reply = response_rx
+                .try_recv()
+                .expect("player recovery pass should send completion reply");
+            assert_eq!(reply.outcome, SessionPhasePassOutcomeLikeCpp::Ran);
+            assert_eq!(reply.status, Some(PlayerRecoveryStatus::Completed));
+
+            let requests = probe.requests.lock().unwrap();
+            if requests.len() > before {
+                assert_eq!(requests.len(), before + 1);
+                let saved = &requests[before];
+                assert_eq!(saved.player_guid, guid.counter() as u64);
+                let counter = guid.counter();
+                if let std::collections::btree_map::Entry::Vacant(slot) = first_fires.entry(counter)
+                {
+                    assert!(
+                        (5_000..=15_000).contains(&elapsed),
+                        "session {counter} first save fired at {elapsed} ms, outside [5000, 15000]"
+                    );
+                    slot.insert(elapsed);
+                    drop(requests);
+                    // Mutate canonical state after first save so the second save proves
+                    // independent per-session progression is persisted without cross-talk.
+                    let mut owner = manager.lock().unwrap();
+                    let player = owner
+                        .find_map_mut(0, 0)
+                        .unwrap()
+                        .map_mut()
+                        .get_typed_player_mut(*guid)
+                        .unwrap();
+                    let offset = (counter - 100) as f32;
+                    player.unit_mut().set_level((10 + (counter - 100)) as u8);
+                    player.unit_mut().world_mut().relocate(Position::new(
+                        offset * 10.0,
+                        offset * 20.0,
+                        offset * 30.0,
+                        0.5,
+                    ));
+                } else {
+                    let first = first_fires[&counter];
+                    assert_eq!(
+                        elapsed - first,
+                        INTERVAL_MS,
+                        "session {counter} second save must fire at exact CONFIG_INTERVAL_SAVE"
+                    );
+                    let offset = (counter - 100) as f32;
+                    assert_eq!(saved.character.level, (10 + (counter - 100)) as u8);
+                    assert_eq!(saved.character.position.x, offset * 10.0);
+                    assert_eq!(saved.character.position.y, offset * 20.0);
+                    assert_eq!(saved.character.position.z, offset * 30.0);
+                    second_fires.insert(counter, elapsed);
+                }
+            }
+        }
+
+        resume_tick_without_pools(&manager, plan);
+    }
+
+    assert_eq!(first_fires.len(), guids.len());
+    assert_eq!(second_fires.len(), guids.len());
+    let unique_first_ticks: std::collections::BTreeSet<u32> =
+        first_fires.values().copied().collect();
+    assert!(
+        unique_first_ticks.len() >= 2,
+        "4 sessions with 10000 ms interval should stagger across distinct ticks, got {first_fires:?}"
+    );
+}
