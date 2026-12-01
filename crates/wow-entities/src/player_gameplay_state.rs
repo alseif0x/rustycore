@@ -47,6 +47,8 @@ pub struct PlayerGameplayState {
     pub social: PlayerSocialState,
     /// C++ `UF::ActivePlayerData::KnownTitles`, represented as bit indices.
     pub known_title_ids: BTreeSet<u32>,
+    /// C++ `Player::m_declinedname` (`Player.h:2958`, `Player::_LoadDeclinedNames`).
+    pub declined_names: Option<[String; 5]>,
     pub customizations: Vec<PlayerCustomizationChoice>,
     pub gray_level: u8,
     pub liquid_status: u32,

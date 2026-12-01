@@ -389,6 +389,12 @@ pub(super) fn player_login_auxiliary_load_statement_like_cpp(
             statement.set_u64(0, player_guid);
             statement
         }
+        PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames { player_guid } => {
+            let mut statement =
+                PreparedStatement::for_statement(CharStatements::SEL_CHARACTER_DECLINEDNAMES);
+            statement.set_u64(0, player_guid);
+            statement
+        }
         PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData { player_guid } => {
             let mut statement =
                 PreparedStatement::new(CharStatements::SEL_CHARACTER_ACHIEVEMENT_DATA.sql());

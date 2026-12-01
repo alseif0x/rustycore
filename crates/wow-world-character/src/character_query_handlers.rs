@@ -350,11 +350,16 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
                         battlenet_account_id: core.battlenet_account_id(),
                         race: hub.player_race_like_cpp(),
                         class: hub.player_class_like_cpp(),
-                        sex: hub.player_gender_like_cpp(),
+                        // C++ `QueryPackets.cpp:181`: `Sex = player->GetNativeGender()`.
+                        sex: hub.player_native_gender_like_cpp(),
                         level: hub.player_level_like_cpp(),
+                        declined_names: hub.player_declined_names_like_cpp(),
                     })
                 });
-            let (name, race, sex, class, level, account_id, battlenet_account_id, is_deleted) =
+            // C++ `QueryPackets.cpp:202` sets `IsDeleted = characterInfo->IsDeleted`
+            // unconditionally from `sCharacterCache`, even when the target is connected.
+            let is_deleted = row.is_deleted;
+            let (name, race, sex, class, level, account_id, battlenet_account_id, declined_names) =
                 if let Some(connected) = connected {
                     (
                         connected.name,
@@ -364,7 +369,7 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
                         connected.level,
                         connected.account_id,
                         connected.battlenet_account_id,
-                        false,
+                        connected.declined_names.unwrap_or_default(),
                     )
                 } else {
                     (
@@ -375,7 +380,7 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
                         row.level,
                         row.account_id,
                         row.battlenet_account_id,
-                        row.is_deleted,
+                        Default::default(),
                     )
                 };
             let account_guid = ObjectGuid::new(
@@ -406,6 +411,7 @@ impl<'a> CharacterQueryHandlerCxLikeCpp<'a> {
                     bnet_account_id: bnet_guid,
                     virtual_realm_address: vra,
                     is_deleted,
+                    declined_names,
                     ..Default::default()
                 }),
             });

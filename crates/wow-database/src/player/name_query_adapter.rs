@@ -77,7 +77,17 @@ impl MariaDbPlayerNameQueryPersistenceAdapterLikeCpp {
                     sex: characters.read::<u8>(4),
                     class: characters.read::<u8>(5),
                     level: characters.read::<u8>(6),
-                    is_deleted: characters.try_read::<u64>(7).unwrap_or(0) != 0,
+                    // `characters.deleteDate` is nullable signed `BIGINT` in the 3.4.3 schema
+                    // (and `INT`/`BIGINT UNSIGNED` in some legacy schemas); `sqlx` rejects
+                    // decoding signed `BIGINT` directly as `u64`, so try `i64` first before
+                    // unsigned/32-bit fallbacks (C++ `CharacterCache.cpp:85`: `fields[7] != 0`).
+                    is_deleted: characters
+                        .try_read::<i64>(7)
+                        .map(|value| value != 0)
+                        .or_else(|| characters.try_read::<u64>(7).map(|value| value != 0))
+                        .or_else(|| characters.try_read::<i32>(7).map(|value| value != 0))
+                        .or_else(|| characters.try_read::<u32>(7).map(|value| value != 0))
+                        .unwrap_or(false),
                 });
                 if !characters.next_row() {
                     break;

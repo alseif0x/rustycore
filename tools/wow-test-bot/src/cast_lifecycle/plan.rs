@@ -168,6 +168,10 @@ pub(crate) enum Action {
     LogoutCancel {},
     ResetInstances {},
     RequestRaidInfo {},
+    /// CMSG_QUERY_PLAYER_NAMES (0x3772) sent on the Realm connection.
+    QueryPlayerNames {
+        players: Vec<Guid>,
+    },
     InstanceLockResponse {
         accept: bool,
     },
@@ -835,6 +839,7 @@ pub(super) fn validate_plan(plan: &Plan) -> Result<()> {
             | Action::ResetInstances {}
             | Action::InstanceLockResponse { .. }
             | Action::RequestRaidInfo {}
+            | Action::QueryPlayerNames { .. }
             | Action::SetDifficultyId { .. }
             | Action::SetDungeonDifficulty { .. }
             | Action::PartyInviteResponse { .. }
@@ -1043,6 +1048,7 @@ pub(super) fn supported_exact_packet_opcode(opcode: u16) -> bool {
             | SMSG_INSTANCE_SAVE_CREATED
             | SMSG_CALENDAR_RAID_LOCKOUT_ADDED
             | SMSG_INSTANCE_INFO
+            | SMSG_QUERY_PLAYER_NAMES_RESPONSE
             | SMSG_LOGIN_VERIFY_WORLD
             | SMSG_INSTANCE_RESET_FAILED
             | SMSG_RESET_FAILED_NOTIFY

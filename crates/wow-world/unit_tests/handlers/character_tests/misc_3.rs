@@ -318,7 +318,6 @@ async fn query_player_names_uses_typed_port_and_preserves_exact_mixed_packet_lik
         .to_bytes()
     );
 }
-
 #[tokio::test]
 async fn query_player_names_connected_target_overlays_live_identity_like_cpp() {
     let found = ObjectGuid::create_player(1, 41);
@@ -373,6 +372,7 @@ async fn query_player_names_connected_target_overlays_live_identity_like_cpp() {
                     account_id,
                     bnet_account_id,
                     virtual_realm_address: session.core.virtual_realm_address(),
+                    is_deleted: true,
                     ..Default::default()
                 }),
             }],

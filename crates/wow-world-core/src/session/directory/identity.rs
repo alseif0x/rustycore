@@ -19,6 +19,10 @@ pub struct PlayerDirectoryIdentityLikeCpp {
     pub race: u8,
     pub class: u8,
     pub sex: u8,
+    /// C++ `Player::GetNativeGender` (`Player.h:1176`) used by `PlayerGuidLookupData::Initialize`.
+    pub native_sex: u8,
+    /// C++ `Player::GetDeclinedNames` (`QueryPackets.cpp:185-186`) for connected name queries.
+    pub declined_names: Option<[String; 5]>,
     pub active_expansion: u8,
     pub cannot_earn_achievements: bool,
     pub timezone_offset_minutes: i32,
@@ -72,6 +76,8 @@ impl PlayerDirectoryIdentityLikeCpp {
             race,
             class,
             sex,
+            native_sex: sex,
+            declined_names: None,
             active_expansion,
         }
     }

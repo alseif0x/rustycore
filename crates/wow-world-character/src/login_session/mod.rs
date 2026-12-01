@@ -95,7 +95,8 @@ pub use initial_packets::{
 pub use inventory_load::void_storage_login_context_like_cpp;
 pub use inventory_load::{LoginInventorySnapshotLikeCpp, load_inventory_for_login_like_cpp};
 pub use lifecycle::{
-    enqueue_character_rename_like_cpp, handle_hearth_and_resurrect, update_realm_characters,
+    enqueue_character_rename_like_cpp, handle_hearth_and_resurrect,
+    load_player_declined_names_for_login_like_cpp, update_realm_characters,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use lifecycle::{

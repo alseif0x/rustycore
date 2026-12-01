@@ -201,6 +201,53 @@ pub async fn load_player_customizations_like_cpp<H: CharacterLoginHostLikeCpp>(
     customizations
 }
 
+/// C++ `CharacterHandler.cpp:188-193` + `Player::_LoadDeclinedNames` (`Player.cpp:16856-16864`).
+///
+/// Only queries `CHAR_SEL_CHARACTER_DECLINEDNAMES` when `CONFIG_DECLINED_NAMES_USED`
+/// is enabled. Always clears any prior declined-name state on the canonical Player first.
+pub async fn load_player_declined_names_for_login_like_cpp<H: CharacterLoginHostLikeCpp>(
+    host: &mut H,
+    player_lifecycle_port: &Arc<dyn wow_persistence::PlayerLifecyclePortLikeCpp>,
+    guid: ObjectGuid,
+    declined_names_used: bool,
+) {
+    host.hub_mut().set_player_declined_names_like_cpp(None);
+    if !declined_names_used {
+        return;
+    }
+
+    match player_lifecycle_port
+        .load_login_auxiliary_like_cpp(
+            wow_persistence::PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames {
+                player_guid: guid.counter() as u64,
+            },
+        )
+        .await
+    {
+        wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
+            wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(Some(row)),
+        ) => {
+            host.hub_mut()
+                .set_player_declined_names_like_cpp(Some(row.names));
+        }
+        wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
+            wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(None),
+        ) => {}
+        wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed { reason } => {
+            warn!(
+                player_guid = guid.counter(),
+                "Failed to load character declined names: {reason}"
+            );
+        }
+        wow_persistence::PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(_) => {
+            warn!(
+                player_guid = guid.counter(),
+                "Player lifecycle port returned the wrong auxiliary login data for declined names"
+            );
+        }
+    }
+}
+
 pub fn load_default_graveyard_homebind_like_cpp<H: CharacterLoginHostLikeCpp>(
     host: &H,
     race: u8,

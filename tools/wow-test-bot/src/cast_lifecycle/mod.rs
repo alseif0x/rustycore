@@ -42,6 +42,8 @@ const CMSG_LOGOUT_CANCEL: u16 = 0x34D8;
 const CMSG_RESET_INSTANCES: u16 = 0x366A;
 const CMSG_INSTANCE_LOCK_RESPONSE: u16 = 0x350B;
 const CMSG_REQUEST_RAID_INFO: u16 = 0x36D2;
+const CMSG_QUERY_PLAYER_NAMES: u16 = 0x3772;
+const SMSG_QUERY_PLAYER_NAMES_RESPONSE: u16 = 0x301B;
 const SMSG_INSTANCE_INFO: u16 = 0x2634;
 const SMSG_PENDING_RAID_LOCK: u16 = 0x26F8;
 const SMSG_INSTANCE_SAVE_CREATED: u16 = 0x2780;
@@ -198,6 +200,7 @@ pub(super) async fn execute(
                 .await
             }
             Action::RequestRaidInfo {}
+            | Action::QueryPlayerNames { .. }
             | Action::InstanceLockResponse { .. }
             | Action::PartyInvite { .. }
             | Action::PartyInviteResponse { .. }
@@ -674,6 +677,7 @@ fn action_name(action: &Action) -> &'static str {
         Action::ResetInstances {} => "reset_instances",
         Action::InstanceLockResponse { .. } => "instance_lock_response",
         Action::RequestRaidInfo {} => "request_raid_info",
+        Action::QueryPlayerNames { .. } => "query_player_names",
         Action::SetDifficultyId { .. } => "set_difficulty_id",
         Action::SetDungeonDifficulty { .. } => "set_dungeon_difficulty",
         Action::PartyInvite { .. } => "party_invite",

@@ -30,21 +30,22 @@ use wow_persistence::{
     PlayerCharacterSaveRequestLikeCpp, PlayerCharacterSaveResultLikeCpp,
     PlayerCorpseLocationLoadRow, PlayerCriteriaProgressLoadRowLikeCpp,
     PlayerCufProfileLoadRowLikeCpp, PlayerCurrencyLoadRowLikeCpp, PlayerCurrencySaveRequestLikeCpp,
-    PlayerCustomizationLoadRowLikeCpp, PlayerDurabilityRepairSaveLikeCpp,
-    PlayerEquipmentInventoryLoadRowLikeCpp, PlayerEquipmentSetLoadRowLikeCpp,
-    PlayerGlyphLoadRowLikeCpp, PlayerGuildMembershipLoadRowLikeCpp,
-    PlayerHomebindLocationLoadRowLikeCpp, PlayerHomebindPersistenceRequestLikeCpp,
-    PlayerInitialWorldStateRowsLikeCpp, PlayerInitialWorldStateTemplateRowLikeCpp,
-    PlayerInitialWorldStateValueRowLikeCpp, PlayerInitialWorldStatesLoadOutcomeLikeCpp,
-    PlayerInstanceTimeRestrictionLoadRowLikeCpp, PlayerLifecyclePortLikeCpp,
-    PlayerLoginAdmissionLoadOutcomeLikeCpp, PlayerLoginAdmissionLoadRequestLikeCpp,
-    PlayerLoginAdmissionLoadedLikeCpp, PlayerLoginAuxiliaryLoadOutcomeLikeCpp,
-    PlayerLoginAuxiliaryLoadRequestLikeCpp, PlayerLoginAuxiliaryLoadedLikeCpp,
-    PlayerLoginItemRepairRequestLikeCpp, PlayerLoginPetTalentResetOutcomeLikeCpp,
-    PlayerLoginTransportLoadOutcomeLikeCpp, PlayerLoginTransportLoadRequestLikeCpp,
-    PlayerMailLoadRowLikeCpp, PlayerMoneyTransactionOutcomeLikeCpp,
-    PlayerMoneyTransactionRequestLikeCpp, PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp,
-    PlayerOnlineMarkRequestLikeCpp, PlayerPetAuraEffectLoadRowLikeCpp, PlayerPetAuraLoadRowLikeCpp,
+    PlayerCustomizationLoadRowLikeCpp, PlayerDeclinedNamesLoadRowLikeCpp,
+    PlayerDurabilityRepairSaveLikeCpp, PlayerEquipmentInventoryLoadRowLikeCpp,
+    PlayerEquipmentSetLoadRowLikeCpp, PlayerGlyphLoadRowLikeCpp,
+    PlayerGuildMembershipLoadRowLikeCpp, PlayerHomebindLocationLoadRowLikeCpp,
+    PlayerHomebindPersistenceRequestLikeCpp, PlayerInitialWorldStateRowsLikeCpp,
+    PlayerInitialWorldStateTemplateRowLikeCpp, PlayerInitialWorldStateValueRowLikeCpp,
+    PlayerInitialWorldStatesLoadOutcomeLikeCpp, PlayerInstanceTimeRestrictionLoadRowLikeCpp,
+    PlayerLifecyclePortLikeCpp, PlayerLoginAdmissionLoadOutcomeLikeCpp,
+    PlayerLoginAdmissionLoadRequestLikeCpp, PlayerLoginAdmissionLoadedLikeCpp,
+    PlayerLoginAuxiliaryLoadOutcomeLikeCpp, PlayerLoginAuxiliaryLoadRequestLikeCpp,
+    PlayerLoginAuxiliaryLoadedLikeCpp, PlayerLoginItemRepairRequestLikeCpp,
+    PlayerLoginPetTalentResetOutcomeLikeCpp, PlayerLoginTransportLoadOutcomeLikeCpp,
+    PlayerLoginTransportLoadRequestLikeCpp, PlayerMailLoadRowLikeCpp,
+    PlayerMoneyTransactionOutcomeLikeCpp, PlayerMoneyTransactionRequestLikeCpp,
+    PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp, PlayerOnlineMarkRequestLikeCpp,
+    PlayerPetAuraEffectLoadRowLikeCpp, PlayerPetAuraLoadRowLikeCpp,
     PlayerPetDeclinedNamesLoadRowLikeCpp, PlayerPetSaveTransactionLikeCpp,
     PlayerPetSpellChargeLoadRowLikeCpp, PlayerPetSpellCooldownLoadRowLikeCpp,
     PlayerPetSpellLoadRowLikeCpp, PlayerPetStableLoadRowLikeCpp,
@@ -863,6 +864,18 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                         }
                     }
                     PlayerLoginAuxiliaryLoadedLikeCpp::Customizations(rows)
+                }
+                PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames { .. } => {
+                    let row = (!result.is_empty()).then(|| PlayerDeclinedNamesLoadRowLikeCpp {
+                        names: [
+                            result.read_string(0),
+                            result.read_string(1),
+                            result.read_string(2),
+                            result.read_string(3),
+                            result.read_string(4),
+                        ],
+                    });
+                    PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(row)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData { .. } => {
                     let mut completed_achievements = Vec::new();

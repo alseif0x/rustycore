@@ -39,6 +39,8 @@ impl WorldSession {
         let race = crate::session::hub_ref(self).player_race_like_cpp();
         let class = crate::session::hub_ref(self).player_class_like_cpp();
         let gender = crate::session::hub_ref(self).player_gender_like_cpp();
+        let native_gender = crate::session::hub_ref(self).player_native_gender_like_cpp();
+        let declined_names = crate::session::hub_ref(self).player_declined_names_like_cpp();
         let level = crate::session::hub_ref(self).player_level_like_cpp();
         let Some(is_alive) = crate::session::hub_ref(self).resolved_player_is_alive_like_cpp()
         else {
@@ -66,6 +68,8 @@ impl WorldSession {
             self.core.locale.clone(),
             self.core.player_handle_like_cpp,
         );
+        identity.native_sex = native_gender;
+        identity.declined_names = declined_names;
         identity.cannot_earn_achievements = self.core.account_state.cannot_earn_achievements;
         identity.timezone_offset_minutes = self.core.account_state.timezone_offset_minutes;
         reg.register_or_replace(

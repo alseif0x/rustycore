@@ -330,31 +330,117 @@ fn query_pet_name_response_writes_name_timestamp_and_declined_like_cpp() {
 }
 
 #[test]
-fn query_player_names_response_found() {
+fn query_player_names_read_enforces_cpp_array_capacity_50() {
+    let mut ok_pkt = WorldPacket::new_empty();
+    ok_pkt.write_uint32(50);
+    for counter in 1..=50_i64 {
+        ok_pkt.write_packed_guid(&ObjectGuid::create_player(1, counter));
+    }
+    let parsed =
+        QueryPlayerNames::read(&mut ok_pkt).expect("50 GUIDs fit C++ Array<ObjectGuid, 50>");
+    assert_eq!(parsed.players.len(), 50);
+    assert_eq!(parsed.players[0], ObjectGuid::create_player(1, 1));
+    assert_eq!(parsed.players[49], ObjectGuid::create_player(1, 50));
+
+    let mut overflow_pkt = WorldPacket::new_empty();
+    overflow_pkt.write_uint32(51);
+    let err = QueryPlayerNames::read(&mut overflow_pkt)
+        .err()
+        .expect("51 GUIDs must be rejected like C++ PacketArrayMaxCapacityException");
+    assert!(matches!(
+        err,
+        PacketError::InvalidArrayCapacity {
+            requested: 51,
+            max: 50
+        }
+    ));
+}
+
+#[test]
+fn query_player_names_response_found_matches_cpp_exact_wire_bytes() {
     let guid = ObjectGuid::create_player(1, 42);
+    let account_id = ObjectGuid::new((HighGuid::WowAccount as i64) << 58, 22);
+    let bnet_account_id = ObjectGuid::new((HighGuid::BNetAccount as i64) << 58, 77);
+    let declined_names = [
+        "Gen".to_string(),
+        "Dat".to_string(),
+        "Acc".to_string(),
+        "Ins".to_string(),
+        "Pre".to_string(),
+    ];
     let data = PlayerGuidLookupData {
+        is_deleted: true,
         name: "TestPlayer".to_string(),
-        race: 1,
-        sex: 0,
-        class: 1,
-        level: 10,
+        race: 10,
+        sex: 1,
+        class: 3,
+        level: 80,
         guid_actual: guid,
-        account_id: ObjectGuid::EMPTY,
-        bnet_account_id: ObjectGuid::EMPTY,
+        account_id,
+        bnet_account_id,
+        guild_club_member_id: 0,
         virtual_realm_address: 0x0100_0001,
-        ..Default::default()
+        declined_names: declined_names.clone(),
     };
+    let missing_guid = ObjectGuid::create_player(1, 99);
     let resp = QueryPlayerNamesResponse {
-        players: vec![NameCacheLookupResult {
-            player: guid,
-            result: 0,
-            data: Some(data),
-        }],
+        players: vec![
+            NameCacheLookupResult {
+                player: guid,
+                result: 0,
+                data: Some(data),
+            },
+            NameCacheLookupResult {
+                player: missing_guid,
+                result: 1,
+                data: None,
+            },
+        ],
     };
     let bytes = resp.to_bytes();
-    assert!(
-        bytes.len() > 20,
-        "Response too small: {} bytes",
-        bytes.len()
-    );
+
+    // Expected exact C++ byte stream from QueryPackets.cpp:209-271:
+    // Opcode (u16 LE) + count (u32 LE = 2)
+    let mut expected = Vec::new();
+    expected.extend_from_slice(&(ServerOpcodes::QueryPlayerNamesResponse as u16).to_le_bytes());
+    expected.extend_from_slice(&2_u32.to_le_bytes());
+
+    // Entry 0: Result=0, packed Player GUID, bits: HasData=1, HasUnused920=0 -> 0x80
+    expected.push(0);
+    let mut tmp = WorldPacket::new_empty();
+    tmp.write_packed_guid(&guid);
+    expected.extend_from_slice(tmp.data());
+    expected.push(0x80);
+
+    // PlayerGuidLookupData bit block (MSB-first):
+    // IsDeleted=1 (1b), Name.len=10=0b001010 (6b), 5x declined len=3=0b0000011 (35b)
+    // Total = 42 bits -> 6 bytes padded with 6 trailing zero bits:
+    // b0: 1_001010_0 = 0x94
+    // b1: 000011_00 = 0x0C
+    // b2: 00011_000 = 0x18
+    // b3: 0011_0000 = 0x30
+    // b4: 011_00000 = 0x60
+    // b5: 11_000000 = 0xC0
+    expected.extend_from_slice(&[0x94, 0x0C, 0x18, 0x30, 0x60, 0xC0]);
+    for dn in &declined_names {
+        expected.extend_from_slice(dn.as_bytes());
+    }
+    let mut guids_pkt = WorldPacket::new_empty();
+    guids_pkt.write_packed_guid(&account_id);
+    guids_pkt.write_packed_guid(&bnet_account_id);
+    guids_pkt.write_packed_guid(&guid);
+    expected.extend_from_slice(guids_pkt.data());
+    expected.extend_from_slice(&0_u64.to_le_bytes()); // GuildClubMemberID
+    expected.extend_from_slice(&0x0100_0001_u32.to_le_bytes()); // VirtualRealmAddress
+    expected.extend_from_slice(&[10, 1, 3, 80, 0]); // Race, Sex, ClassID, Level, Unused915
+    expected.extend_from_slice(b"TestPlayer");
+
+    // Entry 1: Result=1, packed Player GUID, bits: HasData=0, HasUnused920=0 -> 0x00
+    expected.push(1);
+    let mut tmp2 = WorldPacket::new_empty();
+    tmp2.write_packed_guid(&missing_guid);
+    expected.extend_from_slice(tmp2.data());
+    expected.push(0x00);
+
+    assert_eq!(bytes, expected);
 }

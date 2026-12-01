@@ -16,6 +16,9 @@ pub enum PlayerLoginAuxiliaryLoadRequestLikeCpp {
     Customizations {
         player_guid: u64,
     },
+    DeclinedNames {
+        player_guid: u64,
+    },
     AchievementData {
         player_guid: u64,
     },
@@ -325,6 +328,12 @@ impl PlayerLoginAuxiliaryLoadRequestLikeCpp {
 pub struct PlayerCustomizationLoadRowLikeCpp {
     pub option_id: u32,
     pub choice_id: u32,
+}
+
+/// C++ `CHAR_SEL_CHARACTER_DECLINEDNAMES` row installed by `Player::_LoadDeclinedNames`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerDeclinedNamesLoadRowLikeCpp {
+    pub names: [String; 5],
 }
 
 /// One dated `character_achievement` row loaded for the canonical Player.
@@ -721,6 +730,7 @@ pub struct PlayerTraitConfigLoadRowLikeCpp {
 pub enum PlayerLoginAuxiliaryLoadedLikeCpp {
     Mail(Vec<PlayerMailLoadRowLikeCpp>),
     Customizations(Vec<PlayerCustomizationLoadRowLikeCpp>),
+    DeclinedNames(Option<PlayerDeclinedNamesLoadRowLikeCpp>),
     AchievementData(PlayerAchievementDataLoadLikeCpp),
     InstanceTimeRestrictions(Vec<PlayerInstanceTimeRestrictionLoadRowLikeCpp>),
     SpellCooldowns(Vec<PlayerSpellCooldownLoadRowLikeCpp>),

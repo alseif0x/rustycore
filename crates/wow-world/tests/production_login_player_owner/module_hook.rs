@@ -16,6 +16,7 @@ pub(super) fn empty_auxiliary_load(
     let loaded = match request {
         Request::Mail { .. } => Loaded::Mail(vec![]),
         Request::Customizations { .. } => Loaded::Customizations(vec![]),
+        Request::DeclinedNames { .. } => Loaded::DeclinedNames(None),
         Request::AchievementData { .. } => {
             Loaded::AchievementData(wow_persistence::PlayerAchievementDataLoadLikeCpp {
                 completed_achievements: Vec::new(),
@@ -80,7 +81,7 @@ pub(super) struct Fixture {
     pub(super) session: WorldSession,
     pub(super) port: Arc<LoginPort>,
     pub(super) send_rx: flume::Receiver<Vec<u8>>,
-    manager: Arc<std::sync::Mutex<wow_map::MapManager>>,
+    pub(super) manager: Arc<std::sync::Mutex<wow_map::MapManager>>,
     pub(super) maps: Arc<MapStore>,
 }
 
@@ -140,6 +141,15 @@ pub(super) fn fixture() -> Fixture {
 
 /// Run the production login to its end.
 pub(super) async fn run_login(session: &mut WorldSession, maps: &Arc<MapStore>) {
+    run_login_with_features(session, maps, SupportFeaturePolicyLikeCpp::default()).await;
+}
+
+/// Run the production login to its end with an explicit feature policy.
+pub(super) async fn run_login_with_features(
+    session: &mut WorldSession,
+    maps: &Arc<MapStore>,
+    features: SupportFeaturePolicyLikeCpp,
+) {
     let maps = Arc::clone(maps);
     let bootstrap = PlayerBootstrapCatalogsLikeCpp {
         create_info: Arc::new(PlayerCreateInfoStoreLikeCpp::from_rows_like_cpp(
@@ -188,7 +198,6 @@ pub(super) async fn run_login(session: &mut WorldSession, maps: &Arc<MapStore>) 
         Arc::new(|_, _, _| PlayerGridLoadOutcomeLikeCpp::default());
     let generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
     let rest = PlayerRestRatePolicyLikeCpp::default();
-    let features = SupportFeaturePolicyLikeCpp::default();
     session
         .handle_continue_player_login_with_catalogs_like_cpp(
             &generator,

@@ -85,6 +85,9 @@ impl ServerPacket for QueryPetNameResponse {
 
 // ── CMSG_QUERY_PLAYER_NAMES (0x3772) ──────────────────────────────
 
+/// Trinity `WorldPackets::Query::QueryPlayerNames::Players` capacity (`Array<ObjectGuid, 50>`).
+pub const MAX_QUERY_PLAYER_NAMES_LIKE_CPP: usize = 50;
+
 /// Client request for one or more player names.
 pub struct QueryPlayerNames {
     pub players: Vec<ObjectGuid>,
@@ -95,8 +98,13 @@ impl ClientPacket for QueryPlayerNames {
 
     fn read(packet: &mut WorldPacket) -> Result<Self, PacketError> {
         let count = packet.read_uint32()? as usize;
-        // Sanity limit to prevent OOM
-        let count = count.min(100); // Sanity cap
+        // C++ `QueryPackets.h:116`: `Array<ObjectGuid, 50> Players`.
+        if count > MAX_QUERY_PLAYER_NAMES_LIKE_CPP {
+            return Err(PacketError::InvalidArrayCapacity {
+                requested: count,
+                max: MAX_QUERY_PLAYER_NAMES_LIKE_CPP,
+            });
+        }
         let mut players = Vec::with_capacity(count);
         for _ in 0..count {
             players.push(packet.read_packed_guid()?);
@@ -166,7 +174,7 @@ impl ServerPacket for QueryPlayerNamesResponse {
                 for dn in &data.declined_names {
                     pkt.write_bits(dn.len() as u32, 7);
                 }
-                // FlushBits is implicit — next byte write will flush
+                pkt.flush_bits();
 
                 // Declined name strings
                 for dn in &data.declined_names {
