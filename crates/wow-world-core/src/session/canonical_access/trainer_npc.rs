@@ -4,7 +4,7 @@
 //! Selected canonical inputs for NPC interaction checks.
 
 use crate::session::{HubRef, SessionCore};
-use wow_core::{ObjectGuid, Position};
+use wow_core::Position;
 use wow_data::progression_rewards::{
     FactionStore, FactionTemplateStore, FriendshipRepReactionStore,
 };

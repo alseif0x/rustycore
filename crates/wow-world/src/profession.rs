@@ -8,12 +8,15 @@
 use crate::session::WorldSession;
 pub(crate) use wow_world_spell::{
     DEFAULT_MAX_PRIMARY_TRADE_SKILLS_LIKE_CPP, MAX_PRIMARY_TRADE_SKILLS_CONFIG_LIKE_CPP,
-    NO_PRIMARY_PROFESSION_EQUIPMENT_SLOT_LIKE_CPP, PlannedPrimaryProfessionLikeCpp,
-    PlayerSkillProfessionSnapshotLikeCpp, PrimaryProfessionCapacityAnalysisLikeCpp,
-    PrimaryProfessionCapacityPlanErrorLikeCpp, PrimaryProfessionCapacityPlanLikeCpp,
-    PrimaryProfessionEquipmentSlotLikeCpp, PrimaryProfessionSlotNormalizationLikeCpp,
-    PrimaryProfessionSlotNormalizationReasonLikeCpp, analyze_primary_professions_like_cpp,
+    PlayerSkillProfessionSnapshotLikeCpp, PrimaryProfessionCapacityPlanErrorLikeCpp,
+    PrimaryProfessionCapacityPlanLikeCpp, analyze_primary_professions_like_cpp,
     plan_primary_professions_like_cpp,
+};
+#[cfg(test)]
+pub(crate) use wow_world_spell::{
+    NO_PRIMARY_PROFESSION_EQUIPMENT_SLOT_LIKE_CPP, PlannedPrimaryProfessionLikeCpp,
+    PrimaryProfessionCapacityAnalysisLikeCpp, PrimaryProfessionEquipmentSlotLikeCpp,
+    PrimaryProfessionSlotNormalizationLikeCpp, PrimaryProfessionSlotNormalizationReasonLikeCpp,
 };
 
 impl WorldSession {

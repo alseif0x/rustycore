@@ -414,7 +414,7 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
         display_id: i32,
         mounted: bool,
     ) -> bool {
-        let mut canonical = self
+        let canonical = self
             .core
             .with_owned_player_mut_like_cpp(|player| {
                 player.set_mount_presentation_like_cpp(
@@ -423,6 +423,8 @@ impl PlayerAuraRemovalAccessLikeCpp<'_> {
                 );
             })
             .is_some();
+        #[cfg(any(test, feature = "test-fixtures"))]
+        let mut canonical = canonical;
         #[cfg(any(test, feature = "test-fixtures"))]
         if !canonical
             && self.core.player_handle_like_cpp.is_none()

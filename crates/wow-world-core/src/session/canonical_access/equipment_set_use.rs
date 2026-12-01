@@ -8,6 +8,7 @@ use crate::session::{
     PacketPublicationAccessLikeCpp, PlayerRegistryControlBindingLikeCpp,
     PlayerRegistrySyncAccessLikeCpp, PlayerStatsAccessLikeCpp, SessionCatalogs, SessionWorldConfig,
 };
+#[cfg(any(test, feature = "test-fixtures"))]
 use wow_core::Position;
 
 /// Read the canonical combat state used while selecting an equipment-set move.

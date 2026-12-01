@@ -16,13 +16,15 @@ mod state_5;
 pub use state_1::*;
 #[allow(unused_imports)]
 pub use state_2::*;
+#[cfg(test)]
+pub(in crate::packets::update) use state_3::VALUES_TYPE_ACTIVE_PLAYER;
 #[allow(unused_imports)]
 pub use state_3::*;
+
 pub(in crate::packets::update) use state_3::{
-    MAX_ACTION_BUTTONS, VALUES_TYPE_ACTIVE_PLAYER, VALUES_TYPE_PLAYER,
-    debug_player_create_values_len_like_cpp, write_active_player_movement_block,
-    write_full_active_player_values_update_block, write_full_player_values_update_block,
-    write_player_values_update_block,
+    MAX_ACTION_BUTTONS, VALUES_TYPE_PLAYER, debug_player_create_values_len_like_cpp,
+    write_active_player_movement_block, write_full_active_player_values_update_block,
+    write_full_player_values_update_block, write_player_values_update_block,
 };
 #[allow(unused_imports)]
 pub use state_4::*;

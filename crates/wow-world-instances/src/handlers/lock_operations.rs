@@ -279,6 +279,8 @@ fn recent_instances_snapshot_like_cpp(
     if player.owner_handle_absent_like_cpp() {
         return Some(instances.represented_recent_instances_snapshot_for_handler_like_cpp());
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = instances;
     None
 }
 
@@ -294,6 +296,8 @@ fn forget_recent_instance_like_cpp(
     if player.owner_handle_absent_like_cpp() {
         return instances.forget_represented_recent_instance_for_handler_like_cpp(map_id);
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = instances;
     false
 }
 

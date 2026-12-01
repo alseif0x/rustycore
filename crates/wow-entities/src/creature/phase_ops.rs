@@ -462,7 +462,7 @@ impl Creature {
             .map(|(slot, _)| slot)
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    #[cfg(test)]
     pub fn creature_spell_due_in_ms_for_test(&self, slot: usize) -> Option<u64> {
         self.runtime_like_cpp()
             .creature_spell_due_at_ms_like_cpp
@@ -613,12 +613,12 @@ impl Creature {
             .invalidate_runtime_rng_authority_like_cpp();
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    #[cfg(test)]
     pub fn seed_runtime_rng_like_cpp(&mut self, seed: u64) {
         self.runtime_like_cpp_mut().seed_runtime_rng_like_cpp(seed);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    #[cfg(test)]
     pub fn backdate_runtime_clock_for_test(&mut self, elapsed: std::time::Duration) {
         self.runtime_like_cpp_mut()
             .set_runtime_elapsed_ms_like_cpp(elapsed.as_millis().min(u128::from(u64::MAX)) as u64);

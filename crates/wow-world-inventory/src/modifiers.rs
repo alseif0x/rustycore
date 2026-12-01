@@ -2,17 +2,15 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 #[cfg(any(test, feature = "test-fixtures"))]
-use crate::RepresentedItemModsReapplyEventLikeCpp;
 use crate::{
-    RepresentedItemBonusActionLikeCpp, RepresentedItemSetAuraRefreshEventLikeCpp,
-    RepresentedItemSetSpellEventLikeCpp,
+    RepresentedItemBonusActionLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
+    RepresentedItemSetAuraRefreshEventLikeCpp, RepresentedItemSetSpellEventLikeCpp,
 };
 use wow_constants::InventoryType;
 use wow_core::ObjectGuid;
-use wow_entities::{
-    ApplyEnchantmentEffectAction, PlayerItemBonusStateLikeCpp, PlayerItemLevelCapsLikeCpp,
-    PlayerItemSetEffectLikeCpp,
-};
+use wow_entities::{ApplyEnchantmentEffectAction, PlayerItemBonusStateLikeCpp};
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_entities::{PlayerItemLevelCapsLikeCpp, PlayerItemSetEffectLikeCpp};
 use wow_world_core::session::{HubMut, HubRef};
 
 mod item_mods;

@@ -2,9 +2,11 @@
 
 use crate::SessionSpellState;
 use std::time::Instant;
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_entities::SpellCastState;
 use wow_entities::{
     CastExecutionStateLikeCpp,
-    PendingSpellCastRequestLikeCpp as RepresentedPendingSpellCastRequestLikeCpp, SpellCastState,
+    PendingSpellCastRequestLikeCpp as RepresentedPendingSpellCastRequestLikeCpp,
 };
 use wow_world_core::session::HubRef;
 

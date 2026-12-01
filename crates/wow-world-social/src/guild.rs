@@ -102,6 +102,8 @@ pub fn player_guild_state_snapshot_like_cpp(
     if canonical.is_none() && hub.core.player_handle_like_cpp.is_none() {
         return Some(social.represented_guild_state_for_test_like_cpp());
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = social;
     canonical
 }
 

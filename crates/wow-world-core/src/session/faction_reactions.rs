@@ -3,7 +3,9 @@
 
 //! Canonical faction-reaction inputs and Hub adapters shared with World.
 
-use crate::session::{HubRef, NpcInteractionAccessLikeCpp};
+#[cfg(any(test, feature = "test-fixtures"))]
+use crate::session::HubRef;
+use crate::session::NpcInteractionAccessLikeCpp;
 use wow_data::progression_rewards::{
     FactionStore, FactionTemplateStore, FriendshipRepReactionStore,
 };

@@ -816,19 +816,6 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             None => return,
         };
 
-        macro_rules! send_result {
-            ($result:expr) => {
-                self.publication_like_cpp()
-                    .send_packet_realm(&PartyCommandResult {
-                        name: target_name.clone(),
-                        command: 0, // Invite
-                        result: $result,
-                        result_data: 0,
-                        result_guid: ObjectGuid::EMPTY,
-                    });
-            };
-        }
-
         // 2. Target must exist in the player registry (lookup by name — robust against GUID mismatch).
         let registry = match self.hub.shared().core.player_registry() {
             Some(r) => r,

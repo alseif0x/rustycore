@@ -68,10 +68,12 @@ where
     let Some(source_position) = hub.player_position_like_cpp() else {
         return vec![player_guid];
     };
-    let mut source_instance_id = hub
+    let source_instance_id = hub
         .core
         .current_canonical_player_map_key_like_cpp()
         .map(|key| key.instance_id);
+    #[cfg(any(test, feature = "test-fixtures"))]
+    let mut source_instance_id = source_instance_id;
     // Old packet fixtures have no canonical map resident. They must still
     // provide an explicit routing-directory placement; never invent an
     // instance identifier for them.

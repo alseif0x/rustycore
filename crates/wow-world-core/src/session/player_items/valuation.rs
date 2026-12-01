@@ -3,7 +3,7 @@
 use crate::session::ItemValuationCatalogsLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::sync::Arc;
-use wow_constants::{InventoryType, ItemBonusType, ItemClass, ItemFlags2};
+use wow_constants::{InventoryType, ItemClass, ItemFlags2};
 use wow_entities::Item;
 
 fn item_price_base_with_catalogs_like_cpp(

@@ -122,7 +122,6 @@ impl Wdc4Reader {
         ensure!(common_end <= data.len(), "truncated common data");
         let common_raw = &data[offset..common_end];
         let common_data = split_common_data(common_raw, &field_info);
-        offset = common_end;
 
         // Now read section data
         let has_id_list = (header.flags & 0x04) != 0;

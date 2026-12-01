@@ -10,7 +10,7 @@ use std::{
     sync::{Arc, RwLock, Weak},
 };
 
-use wow_core::{ObjectGuid, guid::HighGuid};
+use wow_core::ObjectGuid;
 use wow_data::{DungeonEncounterEntry, DungeonEncounterStore};
 use wow_persistence::{InstanceLockPersistenceMutationLikeCpp, InstanceLockPersistencePlanLikeCpp};
 

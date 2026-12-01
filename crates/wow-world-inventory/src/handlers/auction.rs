@@ -25,10 +25,9 @@ use wow_packet::packets::misc::{
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
 use crate::state::InventoryState;
-use crate::{
-    RepresentedAuctionPlaceBidLikeCpp, RepresentedAuctionRemoveItemLikeCpp,
-    RepresentedAuctionReplicateRequestLikeCpp, RepresentedAuctionSellItemLikeCpp,
-};
+#[cfg(any(test, feature = "test-fixtures"))]
+use crate::{RepresentedAuctionPlaceBidLikeCpp, RepresentedAuctionReplicateRequestLikeCpp};
+use crate::{RepresentedAuctionRemoveItemLikeCpp, RepresentedAuctionSellItemLikeCpp};
 
 const SILVER_LIKE_CPP: u64 = 100;
 const MIN_AUCTION_TIME_MINUTES_LIKE_CPP: u32 = 12 * 60;

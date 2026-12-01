@@ -35,9 +35,9 @@ use crate::session::persistence_capabilities::{
     PlayerSaveToDbSnapshotLikeCpp, character_power_snapshot_values_like_cpp,
     loaded_character_power_snapshot_like_cpp,
 };
-use crate::session::{
-    RepresentedPlayerSkillStateLikeCpp, SessionCore, represented_player_skill_record_like_cpp,
-};
+#[cfg(any(test, feature = "test-fixtures"))]
+use crate::session::represented_player_skill_record_like_cpp;
+use crate::session::{RepresentedPlayerSkillStateLikeCpp, SessionCore};
 
 mod currency;
 mod ghost_wisp;

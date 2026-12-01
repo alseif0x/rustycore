@@ -195,7 +195,7 @@ fn capture_aura(
         if aura_type != *expected_aura_type || effect_info.effect_aura != aura_type {
             return None;
         }
-        let base_amount = if let Some(metadata) = metadata {
+        let base_amount = if metadata.is_some() {
             *stored_base_amounts.get(&index)?
         } else {
             if *recalculable {

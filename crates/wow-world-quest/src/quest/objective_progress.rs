@@ -174,7 +174,7 @@ pub fn invalidate_player_quest_status_authority_like_cpp(
     }
 
     #[cfg(not(any(test, feature = "test-fixtures")))]
-    let _ = (canonical, world_test_consumer);
+    let _ = (canonical, quest_state, world_test_consumer);
 
     owner.invalidate_spell_hit_aura_authority_like_cpp();
 }
@@ -219,6 +219,8 @@ pub fn update_objective_count_like_cpp(
     {
         quest_state.apply_player_quest_core_compatibility_like_cpp(&state);
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = (quest_state, world_test_consumer);
     canonical.flatten()
 }
 
@@ -264,6 +266,8 @@ pub fn update_storing_flag_like_cpp(
     {
         quest_state.apply_player_quest_core_compatibility_like_cpp(&state);
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = (quest_state, world_test_consumer);
     canonical.flatten()
 }
 
@@ -304,6 +308,8 @@ pub fn mark_quest_incomplete_if_complete_like_cpp(
     {
         quest_state.apply_player_quest_core_compatibility_like_cpp(&state);
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = (quest_state, world_test_consumer);
     canonical.unwrap_or(false)
 }
 
@@ -319,7 +325,7 @@ pub(super) fn current_quest_gameplay_snapshot_like_cpp(
         }
     }
     #[cfg(not(any(test, feature = "test-fixtures")))]
-    let _ = fixture_fallback;
+    let _ = (quest_state, fixture_fallback);
 
     owner.player_quest_gameplay_snapshot_like_cpp()
 }

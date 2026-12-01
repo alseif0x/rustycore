@@ -146,6 +146,8 @@ pub fn set_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
         quest_state.fixture_set_represented_quest_completed_bit_like_cpp(quest_bit, true);
         return changed;
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = quest_state;
     canonical_changed
 }
 
@@ -177,6 +179,8 @@ pub fn clear_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
         quest_state.fixture_set_represented_quest_completed_bit_like_cpp(quest_bit, false);
         return changed;
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = quest_state;
     canonical_changed
 }
 
