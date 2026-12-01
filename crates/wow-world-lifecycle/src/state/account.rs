@@ -12,10 +12,7 @@ use wow_world_core::session::HubMut;
 use super::SessionLifecycleState;
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::RepresentedAtLoginFlagRemovalLikeCpp;
-use crate::{
-    AccountDataLikeCpp, AccountHeirloomSaveRowLikeCpp, AccountMountSaveRowLikeCpp,
-    AccountToySaveRowLikeCpp, FinalizationOutcome, GLOBAL_CACHE_MASK_LIKE_CPP,
-};
+use crate::{AccountDataLikeCpp, FinalizationOutcome, GLOBAL_CACHE_MASK_LIKE_CPP};
 
 impl SessionLifecycleState {
     pub fn tutorial_values_like_cpp(&self) -> &[u32; 8] {

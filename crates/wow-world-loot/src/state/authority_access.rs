@@ -1,6 +1,6 @@
 use super::LootState;
 use wow_core::ObjectGuid;
-use wow_loot::{OwnedLootAuthority, OwnedLootAuthorityStamp};
+use wow_loot::OwnedLootAuthority;
 use wow_world_core::session::{HubMut, HubRef};
 
 impl LootState {

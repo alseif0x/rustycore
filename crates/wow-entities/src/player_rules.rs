@@ -94,6 +94,7 @@ pub const fn valid_player_rest_state_like_cpp(rest_state: u8) -> bool {
     )
 }
 
+#[cfg(test)]
 pub(crate) const fn is_use_equipped_weapon(
     mainhand: bool,
     is_in_feral_form: bool,

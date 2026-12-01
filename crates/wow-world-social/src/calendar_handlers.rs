@@ -72,6 +72,8 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
                     max_rank_order,
                 },
             );
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = (min_level, max_level, max_rank_order);
         true
     }
 
@@ -122,6 +124,18 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
                 max_size,
             },
         );
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = (
+            guild_id,
+            club_id,
+            event_type,
+            texture_id,
+            time_packed,
+            invite_count,
+            title,
+            description,
+            max_size,
+        );
         true
     }
 
@@ -129,6 +143,8 @@ impl<'a> CalendarHandlerCxLikeCpp<'a> {
         #[cfg(any(test, feature = "test-fixtures"))]
         self.social
             .record_calendar_remove_event_for_test_like_cpp(event_id);
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = event_id;
     }
 
     pub async fn handle_calendar_get_num_pending(&mut self, _pkt: wow_packet::WorldPacket) {

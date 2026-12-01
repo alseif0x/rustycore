@@ -48,11 +48,11 @@ pub(super) struct Wdc4Header {
     pub(super) record_count: u32,
     pub(super) field_count: u32,
     pub(super) record_size: u32,
-    pub(super) string_table_size: u32,
+    pub(super) _string_table_size: u32,
     pub(super) table_hash: u32,
     pub(super) _layout_hash: u32,
     pub(super) min_id: u32,
-    pub(super) max_id: u32,
+    pub(super) _max_id: u32,
     pub(super) _locale: u32,
     pub(super) flags: u16,
     pub(super) id_index: u16,
@@ -88,7 +88,7 @@ pub(super) struct FieldStorageInfo {
     /// Common: default_value.
     /// Bitpacked/None: bitpacking_offset_bits.
     pub(super) val1: u32,
-    pub(super) val2: u32,
+    pub(super) _val2: u32,
     pub(super) val3: u32,
 }
 
@@ -100,11 +100,11 @@ pub(super) fn parse_header(data: &[u8]) -> Result<Wdc4Header> {
         record_count: read_u32_le(data, 4),
         field_count: read_u32_le(data, 8),
         record_size: read_u32_le(data, 12),
-        string_table_size: read_u32_le(data, 16),
+        _string_table_size: read_u32_le(data, 16),
         table_hash: read_u32_le(data, 20),
         _layout_hash: read_u32_le(data, 24),
         min_id: read_u32_le(data, 28),
-        max_id: read_u32_le(data, 32),
+        _max_id: read_u32_le(data, 32),
         _locale: read_u32_le(data, 36),
         flags: read_u16_le(data, 40),
         id_index: read_u16_le(data, 42),
@@ -139,7 +139,7 @@ pub(super) fn parse_field_storage_info(data: &[u8]) -> Result<FieldStorageInfo> 
         additional_data_size: read_u32_le(data, 4),
         compression: CompressionType::from_u32(read_u32_le(data, 8))?,
         val1: read_u32_le(data, 12),
-        val2: read_u32_le(data, 16),
+        _val2: read_u32_le(data, 16),
         val3: read_u32_le(data, 20),
     })
 }

@@ -322,6 +322,8 @@ impl SessionSpellState {
                 auras.apply_transform_aura_like_cpp(spell_id, new_is_positive, current_is_positive);
             });
         }
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = mutated;
         true
     }
 
@@ -358,6 +360,8 @@ impl SessionSpellState {
                 auras.remove_transform_aura_like_cpp(spell_id);
             });
         }
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = mutated;
         true
     }
 

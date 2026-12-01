@@ -8,7 +8,7 @@
 //! Session-independent: moved out of `wow-world` under #1263 F5.
 
 use wow_constants::EnchantmentSlot;
-use wow_entities::{INVENTORY_SLOT_BAG_END, Item, SocketedGem};
+use wow_entities::{INVENTORY_SLOT_BAG_END, SocketedGem};
 use wow_packet::packets::update::ItemEnchantmentValuesUpdate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

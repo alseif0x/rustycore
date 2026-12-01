@@ -162,7 +162,7 @@ impl QuestRewardCx<'_> {
             player.send_packet_realm_like_cpp(&packet);
         }
         let installed = {
-            let mut player = self.xp_gain_access_like_cpp();
+            let player = self.xp_gain_access_like_cpp();
             player.set_player_xp_like_cpp(
                 current_xp.saturating_add(total_xp),
                 #[cfg(any(test, feature = "test-fixtures"))]
@@ -205,7 +205,7 @@ impl QuestRewardCx<'_> {
                 break;
             }
             let removed = {
-                let mut player = self.xp_gain_access_like_cpp();
+                let player = self.xp_gain_access_like_cpp();
                 player.set_player_xp_like_cpp(
                     current_xp - next_level_xp,
                     #[cfg(any(test, feature = "test-fixtures"))]
@@ -269,7 +269,7 @@ impl QuestRewardCx<'_> {
                 fixtures,
             );
             {
-                let mut player = self.xp_gain_access_like_cpp();
+                let player = self.xp_gain_access_like_cpp();
                 player.set_player_next_level_xp_like_cpp(
                     next_level_xp,
                     #[cfg(any(test, feature = "test-fixtures"))]
@@ -296,7 +296,7 @@ impl QuestRewardCx<'_> {
             ) != old_level
         };
         {
-            let mut player = self.xp_gain_access_like_cpp();
+            let player = self.xp_gain_access_like_cpp();
             player.sync_represented_xp_level_to_canonical_and_client_like_cpp(
                 level_changed,
                 rest_info_mask,

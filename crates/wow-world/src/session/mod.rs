@@ -268,13 +268,10 @@ pub(crate) use item_modifiers::void_withdrawal_post_store_item_values_update_lik
 mod loot_delivery_contracts;
 pub(crate) use loot_delivery_contracts::DurableItemLootCompletionLikeCpp;
 pub(crate) use loot_delivery_contracts::DurableItemLootPersistenceGuardLikeCpp;
-pub(crate) use loot_delivery_contracts::DurableLootItemFanoutLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyDeliveryAddressLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyViewerFanoutLikeCpp;
-pub(crate) use loot_delivery_contracts::RepresentedLootRollVote;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use wow_world_loot::RepresentedLootRollCriteriaEvent;
-pub(crate) use wow_world_loot::RepresentedLootRollState;
 mod map_admission;
 pub use map_admission::{MMapRuntimeConfigLikeCpp, WaypointPathResolverLikeCpp};
 pub use map_admission::{PlayerGridLoadOutcomeLikeCpp, PlayerGridLoadResolverLikeCpp};

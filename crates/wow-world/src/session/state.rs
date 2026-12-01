@@ -11,17 +11,9 @@ use super::AreaTriggerScriptDispatcherLikeCpp;
 use super::AtomicUsize;
 #[cfg(test)]
 use super::BTreeMap;
-use super::BTreeSet;
-use super::ClientOpcodes;
 use super::HashMap;
-use super::Instant;
-use super::OwnedLootAuthority;
-use super::RepresentedAdventureMapStartQuestLikeCpp;
 #[cfg(test)]
 use super::RepresentedAreaZoneCriteriaLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
-use super::RepresentedLootRollCriteriaEvent;
-use super::{RepresentedLootRollState, RepresentedPendingBind};
 
 pub(crate) use wow_world_spell::SessionSpellState;
 
@@ -68,9 +60,6 @@ mod interaction;
 pub(crate) use interaction::InteractionState;
 
 pub(crate) use wow_world_quest::SessionQuestState;
-pub(crate) use wow_world_quest::{
-    RepresentedQuestCompleteStatusUpdateLikeCpp, RepresentedQuestObjectiveProgressEventLikeCpp,
-};
 pub(crate) use wow_world_social::SessionSocialLimits;
 
 /// The session's view of the world it is in: the active area trigger, the taxi

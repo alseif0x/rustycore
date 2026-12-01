@@ -34,14 +34,6 @@ mod tests;
 
 // ── ClientPlayerMovement (CMSG_MOVE_*) ───────────────────────────
 
-/// Macro to implement ClientPacket for all movement opcodes.
-macro_rules! impl_movement_client_packet {
-    ($opcode:ident) => {
-        // We can't use a macro for const OPCODE easily with multiple,
-        // so we implement a shared read function instead.
-    };
-}
-
 // ── Movement ACK client packets ──────────────────────────────────
 
 // ── MoveTeleport (SMSG_MOVE_TELEPORT) ────────────────────────────

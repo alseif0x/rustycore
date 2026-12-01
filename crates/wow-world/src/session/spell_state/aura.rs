@@ -5,7 +5,6 @@
 //! queries moved to `wow_world_spell` (#1363 slice 12b3).
 
 use super::*;
-use wow_world_spell::shapeshift_form_of_spell_like_cpp;
 
 #[path = "aura/effect_queries.rs"]
 mod effect_queries;

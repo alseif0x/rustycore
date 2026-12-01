@@ -70,9 +70,6 @@ impl AuraRemovalCxLikeCpp<'_> {
         } else {
             select_aura_stat_application(spell_store, spell_id, effect_mask, false)?
         };
-        let is_ability = stat_application
-            .as_ref()
-            .is_some_and(|selection| selection.is_ability);
         let total_stat_percentage_effects =
             stat_application.as_ref().map_or(&[][..], |selection| {
                 selection.total_stat_percentage_effects.as_slice()

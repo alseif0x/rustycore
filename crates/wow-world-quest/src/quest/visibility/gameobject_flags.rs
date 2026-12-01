@@ -270,31 +270,6 @@ impl QuestObjectiveProgressCx<'_, '_> {
         }
     }
 
-    /// C++ `GameObject::ActivateToQuest` with its native per-type gates.
-    ///
-    /// Delegates to the shared read-only provider so World and App use one
-    /// authority for the dialog, condition and quest-loot gates.
-    pub(super) fn represented_gameobject_activate_to_quest_like_cpp(
-        &self,
-        eligibility: &QuestEligibilityCx<'_>,
-        gameobject_entry: u32,
-        state: &RepresentedGameObjectUseState,
-    ) -> bool {
-        let owner = self.reward.player.quest_objective_access_like_cpp();
-        let inventory_access = self.reward.player.inventory_like_cpp();
-        represented_gameobject_activate_to_quest_like_cpp(
-            &owner,
-            self.reward.catalogs,
-            self.reward.quest_state,
-            self.reward.inventory,
-            &inventory_access,
-            eligibility,
-            gameobject_entry,
-            state,
-            self.reward.world_test_consumer,
-        )
-    }
-
     pub(in crate::quest) fn represented_gameobject_dynamic_flags_for_player_like_cpp(
         &self,
         eligibility: &QuestEligibilityCx<'_>,

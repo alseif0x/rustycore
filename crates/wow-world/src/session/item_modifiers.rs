@@ -4,11 +4,10 @@
 //! Item modifiers: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
+use super::Arc;
+use super::PlayerStatsStore;
 use super::ShieldBlockRegularGameTableLikeCpp;
 use super::WorldSession;
-use super::{Arc, BANK_SLOT_BAG_START};
-use super::{BANK_SLOT_BAG_END, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START};
-use super::{PlayerStatsStore, REAGENT_BAG_SLOT_END, REAGENT_BAG_SLOT_START};
 #[cfg(test)]
 pub(crate) use wow_world_inventory::RepresentedItemSetAuraRefreshEventLikeCpp;
 #[cfg(test)]
@@ -73,8 +72,6 @@ pub(crate) fn void_withdrawal_post_store_item_values_update_like_cpp(
 
 pub(crate) use wow_world_inventory::item_storage_fields_values_update_like_cpp;
 pub(in crate::session) use wow_world_inventory::represented_player_stat_changes_like_cpp;
-
-pub(in crate::session) use wow_world_core::session::RepresentedScalingStatContextLikeCpp;
 
 #[cfg(test)]
 pub(crate) use wow_world_core::session::player_class_mask_for_transmog_like_cpp;

@@ -3,6 +3,7 @@
 
 //! Selected canonical access for the complete Player XP grant operation.
 
+#[cfg(any(test, feature = "test-fixtures"))]
 use std::collections::HashMap;
 
 use crate::session::state::{SessionCatalogs, SessionCore, SessionWorldConfig};
@@ -200,6 +201,8 @@ impl SessionCore {
                     self.resolved_player_next_level_xp_with_fixture_like_cpp(fixture_next_level_xp)
                 });
         }
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = catalogs;
         canonical
     }
 

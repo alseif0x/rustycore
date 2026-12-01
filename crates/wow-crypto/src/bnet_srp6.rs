@@ -100,7 +100,6 @@ pub struct BnetSrp6 {
     hash_fn: SrpHashFunction,
     n: BigUint,
     g: BigUint,
-    k: BigUint,
     v: BigUint,
     salt: Vec<u8>,
     b: BigUint,     // server secret
@@ -136,7 +135,6 @@ impl BnetSrp6 {
             hash_fn,
             n,
             g,
-            k,
             v,
             salt: salt.to_vec(),
             b,

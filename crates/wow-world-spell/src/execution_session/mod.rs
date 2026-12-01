@@ -96,9 +96,11 @@ pub struct ServerNormalPreGoPlanLikeCpp {
 pub use cast_state::*;
 pub use checks::*;
 pub use destinations::*;
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use execution::spell_go_original_cast_id_like_cpp;
 pub use execution::*;
 pub use execution_support::validate_server_normal_spell_execution_availability_like_cpp;
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use execution_support::validate_spell_effect_routes_like_cpp;
 pub use farsight::*;
 pub use item_effects::*;

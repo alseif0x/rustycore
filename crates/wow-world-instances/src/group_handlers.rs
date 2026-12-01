@@ -378,7 +378,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         let Some(registry) = self.hub.shared().core.player_registry().cloned() else {
             return GroupPublicationTailLikeCpp::None;
         };
-        let vra = self.hub.shared().core.virtual_realm_address();
+        let _vra = self.hub.shared().core.virtual_realm_address();
 
         let Some(group_guid) = current_group_guid_like_cpp(
             &group_reg,
@@ -458,7 +458,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         let Some(registry) = self.hub.shared().core.player_registry().cloned() else {
             return GroupPublicationTailLikeCpp::None;
         };
-        let vra = self.hub.shared().core.virtual_realm_address();
+        let _vra = self.hub.shared().core.virtual_realm_address();
 
         let Some(group_guid) = current_group_guid_like_cpp(
             &group_reg,
@@ -815,19 +815,6 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             Some(g) => g,
             None => return,
         };
-
-        macro_rules! send_result {
-            ($result:expr) => {
-                self.publication_like_cpp()
-                    .send_packet_realm(&PartyCommandResult {
-                        name: target_name.clone(),
-                        command: 0, // Invite
-                        result: $result,
-                        result_data: 0,
-                        result_guid: ObjectGuid::EMPTY,
-                    });
-            };
-        }
 
         // 2. Target must exist in the player registry (lookup by name — robust against GUID mismatch).
         let registry = match self.hub.shared().core.player_registry() {

@@ -185,6 +185,7 @@ fn finalization_identity_is_current<H: SessionLifecycleHostLikeCpp>(host: &H) ->
     state.finalization_identity_is_current(hub)
 }
 
+#[cfg(any(test, feature = "test-fixtures"))]
 pub async fn execute_finalization_step<H: SessionLifecycleHostLikeCpp>(
     host: &mut H,
     step: FinalizationStep,

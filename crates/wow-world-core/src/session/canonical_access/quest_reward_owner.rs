@@ -625,6 +625,8 @@ impl PlayerLevelTransitionAccessLikeCpp<'_> {
                 *self.player_character_points = points;
             }
         }
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = points;
     }
 
     fn represented_spent_talent_points_count_like_cpp(

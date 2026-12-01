@@ -1073,11 +1073,11 @@ where
         let mut goober_users_cleared = false;
         let mut goober_state_reset = false;
         let mut goober_nodespawn_return = false;
-        let mut non_consumed_chest_or_goober_return = false;
+        let mut non_consumed_chest_or_goober_return;
         let mut non_consumed_restock_armed = false;
-        let mut non_consumed_set_ready = false;
+        let mut non_consumed_set_ready;
         let mut non_consumed_update_visibility_represented = false;
-        let mut non_consumed_update_dynamic_flags_represented = false;
+        let mut non_consumed_update_dynamic_flags_represented;
         let mut non_consumed_source_missing = false;
         let mut summoned_expired_delete = false;
         let mut summoned_expired_respawn_time_zeroed = false;

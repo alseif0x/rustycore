@@ -22,11 +22,6 @@ mod runtime_adapter;
 pub(crate) use application::*;
 pub(crate) use effect_learning::*;
 pub(crate) use wow_spell_acquisition::*;
-pub(crate) use wow_world_application::{
-    TrainerAcquisitionCompletionLikeCpp, TrainerAcquisitionPublicationLikeCpp,
-    TrainerAcquisitionResultLikeCpp, TrainerAcquisitionRuntimeLikeCpp,
-    execute_trainer_acquisition_like_cpp,
-};
 
 #[cfg(test)]
 #[path = "../../unit_tests/spell_acquisition/tests/mod.rs"]

@@ -4,7 +4,7 @@
 
 //! Selected quest eligibility predicates used by quest-dialog visibility.
 
-use crate::quest::{QuestObjectiveProgressCx, QuestRewardCx, SessionQuestState};
+use crate::quest::SessionQuestState;
 use wow_data::quest::QuestTemplate;
 use wow_world_core::session::{QuestEligibilityAccessLikeCpp, SessionCatalogs};
 use wow_world_player_conditions::PlayerConditionProjectionCxLikeCpp;
@@ -45,110 +45,6 @@ impl<'a> QuestEligibilityCx<'a> {
         }
         canonical
     }
-}
-
-impl QuestObjectiveProgressCx<'_, '_> {
-    pub(super) fn satisfy_quest_level_represented_like_cpp(&self, quest: &QuestTemplate) -> bool {
-        satisfy_quest_level_like_cpp(&self.reward, quest)
-    }
-
-    pub(super) fn satisfy_quest_race_class_represented_like_cpp(
-        &self,
-        quest: &QuestTemplate,
-    ) -> bool {
-        satisfy_quest_race_class_like_cpp(&self.reward, quest)
-    }
-
-    pub(super) fn can_see_start_quest_represented_bounded_like_cpp(
-        &self,
-        quest: &QuestTemplate,
-    ) -> bool {
-        can_see_start_quest_like_cpp(&self.reward, quest)
-    }
-}
-
-fn satisfy_quest_level_like_cpp(reward: &QuestRewardCx<'_>, quest: &QuestTemplate) -> bool {
-    let level = reward.player_level_like_cpp();
-    if quest.min_level > 0 && i32::from(level) < quest.min_level {
-        return false;
-    }
-
-    if quest.max_level > 0 && level > quest.max_level {
-        return false;
-    }
-
-    true
-}
-
-fn satisfy_quest_race_class_like_cpp(reward: &QuestRewardCx<'_>, quest: &QuestTemplate) -> bool {
-    quest.is_available_for(
-        reward.player.player_race_like_cpp(),
-        reward.player.player_class_like_cpp(),
-        reward
-            .player_level_like_cpp()
-            .max(quest.min_level.max(1).min(i32::from(u8::MAX)) as u8),
-    )
-}
-
-fn quest_status_like_cpp(reward: &QuestRewardCx<'_>, quest_id: u32) -> Option<u8> {
-    let state = reward.quest_gameplay_snapshot_like_cpp()?;
-    if state.rewarded_quest_ids_like_cpp().contains(&quest_id) {
-        return Some(wow_conditions::QUEST_STATUS_REWARDED_LIKE_CPP);
-    }
-
-    Some(
-        state
-            .statuses_like_cpp()
-            .get(&quest_id)
-            .map(|quest| quest.status)
-            .unwrap_or(wow_conditions::QUEST_STATUS_NONE_LIKE_CPP),
-    )
-}
-
-fn can_see_start_quest_like_cpp(reward: &QuestRewardCx<'_>, quest: &QuestTemplate) -> bool {
-    if reward.catalogs.disable_mgr().is_some_and(|disable_mgr| {
-        disable_mgr.is_disabled_for_like_cpp(wow_data::DISABLE_TYPE_QUEST, quest.id, None, 0, None)
-    }) {
-        return false;
-    }
-
-    if quest_status_like_cpp(reward, quest.id) != Some(wow_conditions::QUEST_STATUS_NONE_LIKE_CPP) {
-        return false;
-    }
-
-    let Some(recurrence) = reward.quest_gameplay_snapshot_like_cpp() else {
-        return false;
-    };
-    if quest.is_seasonal_like_cpp() && !recurrence.seasonal_quests_like_cpp().is_empty() {
-        if let Some(bucket) = recurrence
-            .seasonal_quests_like_cpp()
-            .get(&quest.event_id_for_quest_like_cpp())
-        {
-            if !bucket.is_empty() && bucket.contains_key(&quest.id) {
-                return false;
-            }
-        }
-    }
-
-    if quest.prev_quest_id != 0 {
-        let prev_id = quest.prev_quest_id.unsigned_abs();
-        if quest.prev_quest_id > 0 {
-            if !recurrence.rewarded_quest_ids_like_cpp().contains(&prev_id) {
-                return false;
-            }
-        } else if !recurrence
-            .statuses_like_cpp()
-            .get(&prev_id)
-            .is_some_and(|status| status.status == wow_conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP)
-        {
-            return false;
-        }
-    }
-
-    satisfy_quest_race_class_like_cpp(reward, quest)
-        && i32::from(reward.player_level_like_cpp())
-            .saturating_add(reward.quest_state.quest_high_level_hide_diff_like_cpp() as i32)
-            >= quest.min_level
 }
 
 pub(super) fn satisfy_quest_exclusive_group_like_cpp(

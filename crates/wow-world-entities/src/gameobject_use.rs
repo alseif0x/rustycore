@@ -1,5 +1,5 @@
 use wow_core::ObjectGuid;
-use wow_world_core::session::{HubMut, HubRef, RepresentedGameObjectAccessLikeCpp};
+use wow_world_core::session::{HubRef, RepresentedGameObjectAccessLikeCpp};
 
 use crate::{RepresentedGameObjectUseEffect, WorldEntitiesState};
 

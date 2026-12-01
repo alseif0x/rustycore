@@ -4,6 +4,7 @@
 //! canonical owner of this state is unchanged.
 
 use crate::SessionSpellState;
+#[cfg(any(test, feature = "test-fixtures"))]
 use crate::records::{
     RepresentedCharacterSpellChargeLikeCpp, RepresentedCharacterSpellCooldownLikeCpp,
 };

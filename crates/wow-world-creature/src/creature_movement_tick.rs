@@ -60,8 +60,8 @@ pub fn step_creature_movement_on_view_like_cpp(
         let source_map_id = creature.map_id();
         let source_instance_id = creature.instance_id();
         let phase_shift = creature.phase_shift().clone();
-        let filter_context = creature.path_query_filter_context_like_cpp();
-        let owner_capabilities = creature.detour_owner_capabilities_like_cpp();
+        let _filter_context = creature.path_query_filter_context_like_cpp();
+        let _owner_capabilities = creature.detour_owner_capabilities_like_cpp();
         let should_try_pathfinding =
             mmap_config.should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
 
@@ -147,12 +147,12 @@ pub fn step_creature_movement_on_view_like_cpp(
             // C++ builds the Detour filter from the owner in
             // `PathGenerator::CreateFilter`, so it must be sampled from this
             // creature rather than assumed.
-            let filter_context = creature.path_query_filter_context_like_cpp();
-            let owner_capabilities = creature.detour_owner_capabilities_like_cpp();
+            let _filter_context = creature.path_query_filter_context_like_cpp();
+            let _owner_capabilities = creature.detour_owner_capabilities_like_cpp();
             // C++ `RandomMovementGenerator` keeps one `PathGenerator` for the
             // generator's lifetime, so its corridor is available to the next
             // query (`RandomMovementGenerator.cpp:140-143`).
-            let previous_poly_refs = creature.active_random_path_poly_refs_like_cpp().to_vec();
+            let _previous_poly_refs = creature.active_random_path_poly_refs_like_cpp().to_vec();
             let should_try_pathfinding = mmap_config
                 .should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
             let movement = creature.update_default_random_movement_after_spline_like_cpp(
@@ -220,8 +220,8 @@ pub fn step_creature_movement_on_view_like_cpp(
             let phase_shift = creature.phase_shift().clone();
             // Same owner-derived filter as the random generator: C++ constructs
             // one `PathGenerator` per query and always runs `CreateFilter`.
-            let filter_context = creature.path_query_filter_context_like_cpp();
-            let owner_capabilities = creature.detour_owner_capabilities_like_cpp();
+            let _filter_context = creature.path_query_filter_context_like_cpp();
+            let _owner_capabilities = creature.detour_owner_capabilities_like_cpp();
             let should_try_pathfinding = mmap_config
                 .should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
             let (_action, launched_spline) = creature
@@ -297,11 +297,11 @@ pub fn step_creature_movement_on_view_like_cpp(
             let source_map_id = creature.map_id();
             let source_instance_id = creature.instance_id();
             let phase_shift = creature.phase_shift().clone();
-            let filter_context = creature.path_query_filter_context_like_cpp();
-            let owner_capabilities = creature.detour_owner_capabilities_like_cpp();
+            let _filter_context = creature.path_query_filter_context_like_cpp();
+            let _owner_capabilities = creature.detour_owner_capabilities_like_cpp();
             // C++ chase keeps its `PathGenerator` between updates, so its
             // corridor is reusable (`ChaseMovementGenerator.cpp:174-175`).
-            let previous_poly_refs = creature.active_chase_path_poly_refs_like_cpp().to_vec();
+            let _previous_poly_refs = creature.active_chase_path_poly_refs_like_cpp().to_vec();
             let should_try_pathfinding = mmap_config
                 .should_try_pathfinding_like_cpp(source_map_id, owner_ignores_pathfinding);
 

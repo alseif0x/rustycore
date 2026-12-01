@@ -13,10 +13,6 @@
 use super::*;
 #[cfg(test)]
 pub(crate) use crate::session::hub_support::RepresentedPlayerGearStatsLikeCpp;
-use crate::session::hub_support::{
-    SPELL_SCHOOL_MASK_ALL_LIKE_CPP, SPELL_SCHOOL_MASK_NORMAL_LIKE_CPP,
-    SPELL_SCHOOL_MASK_SPELL_LIKE_CPP,
-};
 
 impl WorldSession {
     pub(in crate::handlers) fn stats_application_cx_like_cpp(

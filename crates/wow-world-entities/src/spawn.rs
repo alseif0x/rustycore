@@ -1,13 +1,19 @@
+#[cfg(any(test, feature = "test-fixtures"))]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "test-fixtures"))]
 use wow_data::character_progression::PowerTypeStore;
+#[cfg(any(test, feature = "test-fixtures"))]
 use wow_data::{
     CreatureAddonStoreLikeCpp, CreatureBaseStatsStoreLikeCpp, CreatureDifficultyStoreLikeCpp,
     CreatureEquipmentStoreLikeCpp,
 };
-use wow_world_core::session::{HubMut, HubRef};
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_world_core::session::HubRef;
 
-use crate::{CreatureSpawnCatalogsLikeCpp, WorldEntitiesState};
+#[cfg(any(test, feature = "test-fixtures"))]
+use crate::CreatureSpawnCatalogsLikeCpp;
+use crate::WorldEntitiesState;
 
 impl WorldEntitiesState {
     #[cfg(any(test, feature = "test-fixtures"))]

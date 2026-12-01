@@ -596,15 +596,6 @@ impl crate::session::HubRef<'_> {
             .map(|taxi| taxi.is_in_flight_like_cpp())
     }
 
-    pub(crate) fn player_transport_info_like_cpp(
-        &self,
-    ) -> Option<wow_packet::packets::movement::TransportInfo> {
-        self.core.player_transport_info_with_fixture_like_cpp(
-            #[cfg(any(test, feature = "test-fixtures"))]
-            &self.fixtures.vehicles.player_transport_login_state_like_cpp,
-        )
-    }
-
     pub fn player_transport_state_like_cpp(
         &self,
     ) -> Option<Option<wow_entities::PlayerTransportState>> {

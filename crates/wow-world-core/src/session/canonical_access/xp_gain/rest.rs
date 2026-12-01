@@ -179,11 +179,13 @@ impl CoreXPGainAccessLikeCpp<'_> {
     }
 }
 
+#[cfg(any(test, feature = "test-fixtures"))]
 fn can_gain_rest_bonus_from_next_level_xp_like_cpp(next_level_xp: Option<u32>) -> Option<bool> {
     let next_level_xp = next_level_xp?;
     Some(next_level_xp != 0 && next_level_xp != u32::MAX)
 }
 
+#[cfg(any(test, feature = "test-fixtures"))]
 fn rest_bonus_cap_from_next_level_xp_like_cpp(next_level_xp: Option<u32>) -> Option<f32> {
     Some(next_level_xp? as f32 * (1.5 / 2.0))
 }

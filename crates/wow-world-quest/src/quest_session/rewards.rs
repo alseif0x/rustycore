@@ -133,7 +133,7 @@ pub fn set_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
 
     #[cfg(any(test, feature = "test-fixtures"))]
     let world_test = host.world_test_consumer_like_cpp();
-    let (quest_state, mut hub) = host.split_quest_state_mut();
+    let (quest_state, hub) = host.split_quest_state_mut();
     let canonical_changed = hub
         .core
         .mutate_canonical_player_like_cpp(|player| {
@@ -146,6 +146,8 @@ pub fn set_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
         quest_state.fixture_set_represented_quest_completed_bit_like_cpp(quest_bit, true);
         return changed;
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = quest_state;
     canonical_changed
 }
 
@@ -164,7 +166,7 @@ pub fn clear_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
 
     #[cfg(any(test, feature = "test-fixtures"))]
     let world_test = host.world_test_consumer_like_cpp();
-    let (quest_state, mut hub) = host.split_quest_state_mut();
+    let (quest_state, hub) = host.split_quest_state_mut();
     let canonical_changed = hub
         .core
         .mutate_canonical_player_like_cpp(|player| {
@@ -177,6 +179,8 @@ pub fn clear_loaded_quest_completed_bit_like_cpp<H: QuestSessionHostLikeCpp>(
         quest_state.fixture_set_represented_quest_completed_bit_like_cpp(quest_bit, false);
         return changed;
     }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = quest_state;
     canonical_changed
 }
 

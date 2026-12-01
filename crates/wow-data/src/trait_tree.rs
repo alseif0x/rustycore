@@ -1246,7 +1246,6 @@ fn f32_field(reader: &Wdc4Reader, record_idx: usize, field: usize) -> f32 {
 }
 
 trait FromEntries<T> {
-    fn from_entries(entries: impl IntoIterator<Item = T>) -> Self;
     fn from_entries_with_table_hash_like_cpp(
         entries: impl IntoIterator<Item = T>,
         table_hash: u32,
@@ -1257,10 +1256,6 @@ trait FromEntries<T> {
 macro_rules! impl_from_entries {
     ($store:ident, $entry:ty) => {
         impl FromEntries<$entry> for $store {
-            fn from_entries(entries: impl IntoIterator<Item = $entry>) -> Self {
-                Self::from_entries(entries)
-            }
-
             fn from_entries_with_table_hash_like_cpp(
                 entries: impl IntoIterator<Item = $entry>,
                 table_hash: u32,

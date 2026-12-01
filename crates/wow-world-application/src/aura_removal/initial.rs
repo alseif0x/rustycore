@@ -33,9 +33,5 @@ pub(super) fn remove_initial_phase_like_cpp(
     // C++ AuraEffect::HandleAuraTransform removal clears only the transform
     // owned by the application that is already gone (2129–2131).
     let _ = spell.remove_represented_transform_aura_with_access_like_cpp(player, &aura);
-    Ok(RemovedAuraLikeCpp {
-        aura,
-        mounted_aura,
-        was_mounted,
-    })
+    Ok(RemovedAuraLikeCpp { aura, was_mounted })
 }

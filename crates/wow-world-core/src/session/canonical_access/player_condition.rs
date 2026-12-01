@@ -8,8 +8,11 @@ use std::collections::HashMap;
 #[cfg(any(test, feature = "test-fixtures"))]
 use wow_constants::UnitFlags;
 use wow_constants::{TypeId, TypeMask, UnitStandStateType};
+#[cfg(any(test, feature = "test-fixtures"))]
 use wow_core::Position;
-use wow_entities::{Player, PlayerTaxiState, PlayerWorldLocalState, WorldObject};
+use wow_entities::{Player, WorldObject};
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_entities::{PlayerTaxiState, PlayerWorldLocalState};
 
 /// Fixture values read by PlayerCondition evaluation when its source World
 /// consumer enables the corresponding test fallback.
@@ -366,6 +369,8 @@ impl PlayerConditionAccessLikeCpp<'_> {
         if canonical.is_none() && consumer_test && self.core.player_handle_like_cpp.is_none() {
             return Some(*self.fixtures.primary_specialization_id);
         }
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        let _ = consumer_test;
         canonical
     }
 

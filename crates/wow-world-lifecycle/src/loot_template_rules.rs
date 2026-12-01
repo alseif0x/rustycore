@@ -7,7 +7,9 @@
 
 use rand::Rng;
 use std::collections::HashMap;
-use wow_constants::{ItemFieldFlags, ItemFlags, ItemUpdateState};
+use wow_constants::ItemFlags;
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_constants::{ItemFieldFlags, ItemUpdateState};
 use wow_core::ObjectGuid;
 use wow_loot::{LootConditionRowLikeCpp, LootEntry, LootEntryFlags};
 

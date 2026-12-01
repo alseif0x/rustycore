@@ -26,7 +26,6 @@ use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
-use wow_packet::ClientPacket;
 use wow_packet::WorldPacket;
 use wow_packet::packets::movement::{MoveSplineDone, MovementAckMessage, MovementSpeedAck};
 

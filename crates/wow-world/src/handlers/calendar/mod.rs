@@ -11,6 +11,7 @@
 
 // The scenario module drives the moved handlers with the typed packets, so the
 // packet types stay visible through the parent module's glob import.
+#[cfg(test)]
 use wow_packet::packets::misc::{
     CalendarAddEvent, CalendarCommandResult, CalendarCommunityInvite, CalendarComplain,
     CalendarCopyEvent, CalendarEventSignUp, CalendarGetEvent, CalendarInvite,

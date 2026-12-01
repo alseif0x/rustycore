@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use wow_packet::ServerPacket;
 #[path = "save/logout.rs"]
 mod logout;
+#[path = "save/periodic.rs"]
+mod periodic;
 
 fn character_save_outcome(report: wow_world::FinalizationReport) -> PlayerSaveOutcomeLikeCpp {
     match report.outcome(wow_world::FinalizationStep::CharacterSave) {

@@ -1,3 +1,4 @@
+#[cfg(any(test, feature = "test-fixtures"))]
 use crate::session::movement_protocol::UnitMoveTypeLikeCpp;
 use crate::session::react_state_from_db_like_cpp;
 use crate::session::state::SessionCore;
@@ -394,15 +395,6 @@ impl crate::session::HubMut<'_> {
         let _ = self.update_player_pet_lifecycle_state_like_cpp(|state| {
             state.stable.current_pet_index = None;
         });
-    }
-
-    pub(crate) fn propagate_represented_player_speed_to_pet_like_cpp(
-        &mut self,
-        move_type: UnitMoveTypeLikeCpp,
-        rate: f32,
-    ) {
-        let (_presentation, mut control) = self.aura_removal_mount_accesses_like_cpp();
-        control.propagate_represented_player_speed_to_pet_like_cpp(move_type, rate);
     }
 }
 

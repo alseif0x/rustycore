@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use tracing::warn;
 use wow_constants::ClientOpcodes;
-use wow_core::{ObjectGuid, Position};
+use wow_core::Position;
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,

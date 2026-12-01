@@ -193,6 +193,11 @@ pub async fn handle_continue_player_login_with_catalogs_like_cpp<H: ContinueLogi
         .set_total_played_time_like_cpp(base_row.total_played_time.unwrap_or(0));
     host.lifecycle_mut()
         .set_level_played_time_like_cpp(base_row.level_played_time.unwrap_or(0));
+    // C++ `Player::LoadFromDB` (`Player.cpp:17628-17630`): stagger the first
+    // periodic save across `[interval / 2, interval * 3 / 2]` and clear any
+    // pending periodic-save flag from a previous character on this session.
+    host.lifecycle_mut()
+        .randomize_first_player_save_timer_like_cpp();
     if !host.set_player_gold_like_cpp(base_row.money.unwrap_or(0)) {
         host.core_mut()
             .kick("WorldSession::HandlePlayerLogin canonical Player money hydration failed");

@@ -54,7 +54,7 @@ pub(super) fn register_tradeable_item_like_cpp<H: crate::CharacterLoginHostLikeC
     if !loading_owner_is_current {
         return false;
     }
-    let (_, mut hub) = host.split_inventory_mut();
+    let (_, hub) = host.split_inventory_mut();
     hub.core
         .mutate_canonical_player_like_cpp(|player| {
             if player.guid() != player_guid {

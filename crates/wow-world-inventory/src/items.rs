@@ -9,8 +9,6 @@ use std::sync::Arc;
 use crate::RepresentedItemModsReapplyEventLikeCpp;
 use crate::RepresentedItemSetSpellEventLikeCpp;
 use crate::{RepresentedAuctionRemoveItemLikeCpp, RepresentedAuctionSellItemLikeCpp};
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_constants::unit::WeaponAttackType;
 use wow_constants::{InventoryResult, ItemClass, ItemFlags, ItemModifier, ItemQuality};
 use wow_core::ObjectGuid;
 #[cfg(any(test, feature = "test-fixtures"))]

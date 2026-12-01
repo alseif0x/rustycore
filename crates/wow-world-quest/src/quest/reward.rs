@@ -131,7 +131,7 @@ impl<'a> QuestRewardCx<'a> {
 
         #[cfg(not(any(test, feature = "test-fixtures")))]
         {
-            let _ = (removed, world_test_consumer);
+            let _ = (quest_state, removed, world_test_consumer);
         }
     }
 

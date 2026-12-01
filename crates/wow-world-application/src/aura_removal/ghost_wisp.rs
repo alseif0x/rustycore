@@ -635,7 +635,7 @@ impl AuraRemovalCxLikeCpp<'_> {
             .player
             .player_shape_display_state()
             .ok_or("Canonical Player disappeared during display restoration")?;
-        let mut transforms = snapshot
+        let transforms = snapshot
             .applied_aura_types
             .get(&wow_data::spell::aura_types::SPELL_AURA_TRANSFORM)
             .into_iter()

@@ -7,6 +7,7 @@ pub use wow_world_core::canonical_player_access::{
     canonical_player_reputation_state_flags_like_cpp, canonical_player_unit_flags2_like_cpp,
 };
 
+#[cfg(test)]
 pub(crate) use wow_world_core::canonical_player_access::set_player_visible_item_values_like_cpp;
 
 #[cfg(test)]

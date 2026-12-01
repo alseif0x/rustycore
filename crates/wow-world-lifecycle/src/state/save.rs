@@ -66,9 +66,50 @@ impl SessionLifecycleState {
         self.pending_periodic_player_save_like_cpp
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
+    /// C++ `Player::GetSaveTimer` (`Player.h:2429`).
     pub fn next_player_save_ms_like_cpp(&self) -> u32 {
         self.next_player_save_ms_like_cpp
+    }
+
+    /// C++ `Player::LoadFromDB` (`Player.cpp:17628-17630`):
+    /// `m_nextSave = urand(m_nextSave / 2, m_nextSave * 3 / 2);`
+    ///
+    /// Returns `(0, 0)` when `interval_ms == 0` (autosave disabled). Clamps the
+    /// lower bound to `1` for `interval_ms == 1` so a 1 ms interval never
+    /// silently disables autosave, and saturates the upper bound at `u32::MAX`.
+    pub fn first_player_save_delay_bounds_like_cpp(interval_ms: u32) -> (u32, u32) {
+        if interval_ms == 0 {
+            return (0, 0);
+        }
+        let min = (interval_ms / 2).max(1);
+        let max = u32::try_from((u64::from(interval_ms) * 3) / 2).unwrap_or(u32::MAX);
+        (min, max)
+    }
+
+    /// Deterministic core of `randomize_first_player_save_timer_like_cpp`.
+    /// Always clears any stale pending flag before arming the new login window.
+    pub fn randomize_first_player_save_timer_with_like_cpp(
+        &mut self,
+        choose_inclusive: impl FnOnce(u32, u32) -> u32,
+    ) {
+        self.pending_periodic_player_save_like_cpp = false;
+        let (min, max) =
+            Self::first_player_save_delay_bounds_like_cpp(self.player_save_interval_ms_like_cpp);
+        if max == 0 {
+            self.next_player_save_ms_like_cpp = 0;
+            return;
+        }
+        self.next_player_save_ms_like_cpp = choose_inclusive(min, max).clamp(min, max);
+    }
+
+    /// C++ `Player::LoadFromDB` (`Player.cpp:17628-17630`): randomize the first
+    /// periodic save across `[interval / 2, interval * 3 / 2]` to avoid a
+    /// synchronized save storm after mass login.
+    pub fn randomize_first_player_save_timer_like_cpp(&mut self) {
+        use rand::Rng as _;
+        self.randomize_first_player_save_timer_with_like_cpp(|min, max| {
+            rand::thread_rng().gen_range(min..=max)
+        });
     }
 
     /// C++ `CollectionMgr::SaveAccountHeirlooms`.
@@ -191,3 +232,7 @@ impl SessionLifecycleState {
         false
     }
 }
+
+#[cfg(test)]
+#[path = "../../unit_tests/periodic_save.rs"]
+mod periodic_save_tests;

@@ -810,7 +810,7 @@ pub async fn continue_pending_trade_commit_like_cpp<H: TradeCommitHostLikeCpp>(
 ) {
     let own_tracker = host.trade_money_tracker_like_cpp();
     let outcome = {
-        let mut cx = host.trade_commit_cx_like_cpp();
+        let cx = host.trade_commit_cx_like_cpp();
         let Ok(slot) = cx.social.pending_trade_commit_like_cpp.get_mut() else {
             return;
         };

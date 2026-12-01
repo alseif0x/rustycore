@@ -4,9 +4,7 @@
 use crate::RepresentedItemBonusActionLikeCpp;
 use wow_constants::{SpellItemEnchantmentFlags, item::EnchantmentSlot};
 use wow_core::ObjectGuid;
-use wow_entities::{
-    ApplyEnchantmentArgs, ApplyEnchantmentPlan, EQUIPMENT_SLOT_END, PlayerEnchantTimeUpdate,
-};
+use wow_entities::{ApplyEnchantmentArgs, ApplyEnchantmentPlan, PlayerEnchantTimeUpdate};
 use wow_packet::packets::item::ItemEnchantTimeUpdate;
 use wow_world_core::session::{HubMut, HubRef, SKILL_ENCHANTING_LIKE_CPP};
 

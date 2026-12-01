@@ -633,7 +633,6 @@ impl PlayerRegistry {
     }
 
     /// Resolve an owned command address for the current incarnation of `guid`.
-    #[must_use]
     /// The phase rail of the current incarnation of `guid`, with the
     /// registration that rail belonged to when it was resolved (#787).
     #[must_use]

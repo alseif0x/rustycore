@@ -2,7 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use tracing::trace;
-use wow_constants::{ClientOpcodes, MovementFlag, ServerOpcodes};
+use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::ObjectGuid;
 
 pub type TeleportToOptionsLikeCpp = u32;

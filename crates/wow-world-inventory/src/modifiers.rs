@@ -2,17 +2,15 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 #[cfg(any(test, feature = "test-fixtures"))]
-use crate::RepresentedItemModsReapplyEventLikeCpp;
 use crate::{
-    RepresentedItemBonusActionLikeCpp, RepresentedItemSetAuraRefreshEventLikeCpp,
-    RepresentedItemSetSpellEventLikeCpp,
+    RepresentedItemBonusActionLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
+    RepresentedItemSetAuraRefreshEventLikeCpp, RepresentedItemSetSpellEventLikeCpp,
 };
 use wow_constants::InventoryType;
 use wow_core::ObjectGuid;
-use wow_entities::{
-    ApplyEnchantmentEffectAction, PlayerItemBonusStateLikeCpp, PlayerItemLevelCapsLikeCpp,
-    PlayerItemSetEffectLikeCpp,
-};
+use wow_entities::{ApplyEnchantmentEffectAction, PlayerItemBonusStateLikeCpp};
+#[cfg(any(test, feature = "test-fixtures"))]
+use wow_entities::{PlayerItemLevelCapsLikeCpp, PlayerItemSetEffectLikeCpp};
 use wow_world_core::session::{HubMut, HubRef};
 
 mod item_mods;
@@ -200,16 +198,6 @@ impl crate::InventoryState {
         None
     }
 
-    pub(crate) fn remove_player_item_set_item_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-        item_guid: ObjectGuid,
-    ) -> Option<Option<usize>> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.remove_player_item_set_item_with_access_like_cpp(&access, item_set_id, item_guid)
-    }
-
     pub(crate) fn remove_player_item_set_item_with_access_like_cpp(
         &mut self,
         access: &wow_world_core::session::OwnedItemModifiersAccessLikeCpp<'_>,
@@ -231,16 +219,6 @@ impl crate::InventoryState {
         None
     }
 
-    pub(crate) fn remove_player_item_set_bonus_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-        spell_entry_id: u32,
-    ) -> Option<bool> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.remove_player_item_set_bonus_with_access_like_cpp(&access, item_set_id, spell_entry_id)
-    }
-
     pub(crate) fn remove_player_item_set_bonus_with_access_like_cpp(
         &mut self,
         access: &wow_world_core::session::OwnedItemModifiersAccessLikeCpp<'_>,
@@ -260,15 +238,6 @@ impl crate::InventoryState {
             );
         }
         None
-    }
-
-    pub(crate) fn drop_player_empty_item_set_effect_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-    ) -> Option<bool> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.drop_player_empty_item_set_effect_with_access_like_cpp(&access, item_set_id)
     }
 
     pub(crate) fn drop_player_empty_item_set_effect_with_access_like_cpp(

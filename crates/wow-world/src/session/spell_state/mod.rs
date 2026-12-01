@@ -4,9 +4,6 @@
 
 use super::*;
 
-#[cfg(any(test, feature = "test-fixtures"))]
-pub(crate) use wow_world_spell::PlayerSpellAndTraitTestFixtureLikeCpp;
-
 mod acquisition;
 mod aura;
 mod aura_application;

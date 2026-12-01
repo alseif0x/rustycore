@@ -31,8 +31,7 @@ use wow_world_core::loot_persistence::{
     DurableLootMoneyPersistenceTrackerLikeCpp,
 };
 use wow_world_core::session::mailbox::{
-    ApplyLootMoneyLikeCppCommand, KickLikeCppCommand, NotifyLootMoneyRemovedLikeCppCommand,
-    SessionCommand,
+    KickLikeCppCommand, NotifyLootMoneyRemovedLikeCppCommand, SessionCommand,
 };
 
 use crate::loot_delivery_contracts::{
@@ -69,7 +68,7 @@ pub type LootMoneyPersistenceWorkerHandleLikeCpp =
 /// to that recipient's delivery only after the payout is known to have committed.
 pub fn spawn_group_loot_money_persistence_like_cpp(
     lifecycle: &SessionLifecycleState,
-    player_present: bool,
+    _player_present: bool,
     mut payouts: Vec<(ObjectGuid, u64)>,
     claim: LootClaimLease,
     mut deliveries: Vec<(LootMoneyDeliveryAddressLikeCpp, SessionCommand)>,

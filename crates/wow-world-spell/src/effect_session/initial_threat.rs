@@ -14,11 +14,10 @@
 
 use wow_constants::UnitState;
 use wow_core::ObjectGuid;
-use wow_entities::{AuraThreatSnapshotLikeCpp, RepresentedAuraEffectAmountLikeCpp};
+use wow_entities::RepresentedAuraEffectAmountLikeCpp;
 use wow_world_core::session::SessionHubHostLikeCpp;
 
 use super::SpellEffectHostLikeCpp;
-use crate::AuraHostLikeCpp;
 
 /// Represented single-target `Spell::HandleThreatSpells` pass. This runs
 /// once after all spell effects, unlike damage/heal threat which is
@@ -266,23 +265,6 @@ fn has_spell_attribute<H: SpellEffectHostLikeCpp>(
             attribute,
         )
     })
-}
-
-pub(crate) fn canonical_threat_aura_snapshot_for_difficulty_like_cpp<H: AuraHostLikeCpp>(
-    host: &H,
-    spell_id: i32,
-    difficulty: u8,
-    effect_mask: u32,
-    represented_effect_amounts: &[RepresentedAuraEffectAmountLikeCpp],
-) -> AuraThreatSnapshotLikeCpp {
-    let (state, hub) = host.split_world_entities_ref();
-    state.canonical_threat_aura_snapshot_for_difficulty_like_cpp(
-        hub,
-        spell_id,
-        difficulty,
-        effect_mask,
-        represented_effect_amounts,
-    )
 }
 
 fn sync_canonical_threat_relevant_aura_like_cpp<H: SessionHubHostLikeCpp>(

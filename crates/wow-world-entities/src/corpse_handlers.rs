@@ -123,7 +123,7 @@ fn clear_represented_resurrection_request_like_cpp<H: CorpseHostLikeCpp>(host: &
     let world_test = host.test_fixtures_ref_like_cpp().is_some();
     #[cfg(not(any(test, feature = "test-fixtures")))]
     let world_test = false;
-    let mut hub = host.hub_mut();
+    let hub = host.hub_mut();
     let canonical = hub
         .core
         .with_owned_player_mut_like_cpp(Player::clear_resurrection_request_like_cpp)
