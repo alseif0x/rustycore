@@ -8,13 +8,13 @@ import verify_periodic_save_under_load as verifier
 def _sample_inputs():
     targets = {guid: verifier.target_position(guid) for guid in verifier.CHARACTERS}
     log_lines = [
-        "2026-11-30T23:00:00.000Z INFO world_server: command queue totals command_full=0 command_disconnected=0 command_stale=0 retry_full=0",
-        "2026-11-30T23:00:08.500Z INFO wow_world_lifecycle: guid=15 statement_count=18 Player::SaveToDB represented save committed in one CharacterDatabase transaction",
-        "2026-11-30T23:00:11.200Z INFO wow_world_lifecycle: guid=16 statement_count=18 Player::SaveToDB represented save committed in one CharacterDatabase transaction",
-        "2026-11-30T23:00:15.400Z INFO wow_world_lifecycle: guid=17 statement_count=18 Player::SaveToDB represented save committed in one CharacterDatabase transaction",
-        "2026-11-30T23:00:19.800Z INFO wow_world_lifecycle: guid=18 statement_count=18 Player::SaveToDB represented save committed in one CharacterDatabase transaction",
-        "2026-11-30T23:00:23.500Z INFO wow_world_lifecycle: guid=15 statement_count=18 Player::SaveToDB represented save committed in one CharacterDatabase transaction",
-        "2026-11-30T23:00:30.000Z INFO world_server: command queue totals command_full=0 command_disconnected=0 command_stale=0 retry_full=0",
+        "2026-11-30T23:00:00.000Z  INFO world_server::runtime::map::update_loop: Instance soak command queue totals command_full=0 command_disconnected=0 command_stale=0 retry_full=0",
+        "2026-11-30T23:00:08.500Z  INFO wow_world_lifecycle::player_save: Player::SaveToDB represented save committed in one CharacterDatabase transaction guid=15 statement_count=18",
+        "2026-11-30T23:00:11.200Z  INFO wow_world_lifecycle::player_save: Player::SaveToDB represented save committed in one CharacterDatabase transaction guid=16 statement_count=18",
+        "2026-11-30T23:00:15.400Z  INFO wow_world_lifecycle::player_save: Player::SaveToDB represented save committed in one CharacterDatabase transaction guid=17 statement_count=18",
+        "2026-11-30T23:00:19.800Z  INFO wow_world_lifecycle::player_save: Player::SaveToDB represented save committed in one CharacterDatabase transaction guid=18 statement_count=18",
+        "2026-11-30T23:00:23.500Z  INFO wow_world_lifecycle::player_save: Player::SaveToDB represented save committed in one CharacterDatabase transaction guid=15 statement_count=18",
+        "2026-11-30T23:00:30.000Z  INFO world_server::runtime::map::update_loop: Instance soak command queue totals command_full=0 command_disconnected=0 command_stale=0 retry_full=0",
     ]
     baseline_db = {
         guid: {
@@ -52,15 +52,20 @@ class PeriodicSaveUnderLoadVerifierTests(unittest.TestCase):
     def test_plans_hold_online_without_logout_then_verify_after_restart(self):
         for guid in verifier.CHARACTERS:
             phase1 = verifier.build_online_periodic_save_plan(guid, 15_000)
-            self.assertEqual(phase1["finish_policy"], "expect_server_disconnect")
+            self.assertEqual(phase1["finish_policy"], "disconnect")
             waits = [a["milliseconds"] for a in phase1["actions"] if a["action"] == "wait"]
             self.assertGreaterEqual(sum(waits), 37_500)
+            moves = [a for a in phase1["actions"] if a["action"] == "movement"]
+            self.assertEqual(len(moves), 1)
+            self.assertEqual(moves[0]["kind"], "heartbeat")
+            self.assertEqual(phase1["expect"][0]["opcode"], verifier.INSTANCE_INFO)
 
             target = verifier.target_position(guid)
             phase2 = verifier.build_post_restart_verify_plan(guid, target)
             self.assertEqual(phase2["finish_policy"], "logout")
+            self.assertEqual(phase2["expect"][0]["event"], "packet")
             self.assertEqual(phase2["expect"][0]["opcode"], verifier.LOGOUT_COMPLETE)
-            self.assertEqual(phase2["expected_login_position"]["x"], target[0])
+            self.assertEqual(phase2["expect"][0]["body_hex"], "")
 
     def test_valid_staggered_four_client_run_passes(self):
         result = verifier.verify_periodic_save_run(**_sample_inputs())

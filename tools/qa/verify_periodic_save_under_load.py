@@ -22,13 +22,20 @@ from typing import Any
 CHARACTERS = (15, 16, 17, 18)
 NORTHSHIRE_ORIGIN = (-8948.0, -80.0, 88.78)
 NORTHSHIRE_LANE_GAP = 2.5
+INSTANCE_INFO = 0x2634
 LOGOUT_COMPLETE = 0x2684
 POSITION_TOLERANCE = 0.05
 
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 SAVE_COMMIT_RE = re.compile(
     r"(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z).*?"
-    r"guid=(?P<guid>\d+)\s+statement_count=(?P<stmts>\d+).*?"
+    r"(?:"
+    r"Player::SaveToDB represented save committed in one CharacterDatabase transaction.*?"
+    r"guid=(?P<guid_after>\d+)\s+statement_count=(?P<stmts_after>\d+)"
+    r"|"
+    r"guid=(?P<guid_before>\d+)\s+statement_count=(?P<stmts_before>\d+).*?"
     r"Player::SaveToDB represented save committed in one CharacterDatabase transaction"
+    r")"
 )
 QUEUE_RE = re.compile(
     r"command_full=(?P<command_full>\d+)\s+"
@@ -89,10 +96,27 @@ def build_online_periodic_save_plan(
         "character_guid": character_guid,
         "actions": [
             {"action": "wait", "milliseconds": 1_500},
-            {"action": "movement", "x": tx, "y": ty, "z": tz, "orientation": 0.0},
+            {
+                "action": "movement",
+                "kind": "heartbeat",
+                "time_ms": 1_500,
+                "x": tx,
+                "y": ty,
+                "z": tz,
+                "orientation": 0.0,
+            },
+            {"action": "request_raid_info"},
             {"action": "wait", "milliseconds": hold_ms},
         ],
-        "finish_policy": "expect_server_disconnect",
+        "expect": [
+            {
+                "event": "packet",
+                "connection": "realm",
+                "opcode": INSTANCE_INFO,
+                "body_hex": "00000000",
+            }
+        ],
+        "finish_policy": "disconnect",
         "timeout_ms": hold_ms + 30_000,
     }
 
@@ -102,19 +126,21 @@ def build_post_restart_verify_plan(
     expected_pos: tuple[float, float, float],
 ) -> dict[str, Any]:
     """Build Phase-2 bot plan: log back in after restart and confirm logout."""
+    del expected_pos  # Verified against LoginVerifyWorld / movement_state in bot report.
     return {
         "character_guid": character_guid,
         "actions": [
             {"action": "wait", "milliseconds": 1_000},
         ],
-        "expected_login_position": {
-            "x": expected_pos[0],
-            "y": expected_pos[1],
-            "z": expected_pos[2],
-            "tolerance": POSITION_TOLERANCE,
-        },
         "finish_policy": "logout",
-        "expect": [{"connection": "realm", "opcode": LOGOUT_COMPLETE}],
+        "expect": [
+            {
+                "event": "packet",
+                "connection": "realm",
+                "opcode": LOGOUT_COMPLETE,
+                "body_hex": "",
+            }
+        ],
         "timeout_ms": 30_000,
     }
 
@@ -125,16 +151,18 @@ def parse_periodic_save_log(log_text: str) -> dict[str, Any]:
     queue_samples: list[dict[str, int]] = []
     abandoned_ticks = 0
 
-    for line in log_text.splitlines():
+    for raw_line in log_text.splitlines():
+        line = ANSI_ESCAPE_RE.sub("", raw_line)
         if TICK_ABANDON_MARKER in line:
             abandoned_ticks += 1
         match = SAVE_COMMIT_RE.search(line)
         if match:
-            guid = int(match.group("guid"))
+            guid = int(match.group("guid_after") or match.group("guid_before"))
+            stmts = int(match.group("stmts_after") or match.group("stmts_before"))
             saves_by_guid.setdefault(guid, []).append(
                 {
                     "timestamp": match.group("ts"),
-                    "statement_count": int(match.group("stmts")),
+                    "statement_count": stmts,
                 }
             )
         qmatch = QUEUE_RE.search(line)

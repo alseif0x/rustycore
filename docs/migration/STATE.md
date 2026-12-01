@@ -87,7 +87,45 @@ On Linux aarch64, clean code candidate `f09fb1244` passed:
   and the fresh restart process verified all eight characters' committed wave-3 state
   persisted with `online = 1` and no logout save.
 - `python3 -m unittest discover -s tools/qa -p 'test_periodic_save_under_load.py' -v`:
-  all 7 unit tests passed in 0.002s for the live QA plan builder and verifier.
+  all 7 unit tests passed in 0.001s for the live QA plan builder and verifier.
+
+### Isolated four-client live periodic-save and abrupt-restart QA (#47), 2026-12-01
+
+Four authenticated build-54261 clients (`TESTBOT2..TESTBOT5`, GUIDs 15, 16, 17, 18) ran
+in parallel against an isolated debug `world-server` built from `be4d6eeae` (code SHA
+`f09fb1244`, executable SHA-256
+`a077892cdbd104b46c8e472cc09b88c658f9391abdec8de3c8267d0d60a64155`), `bnet-server`
+(`8930b2bcf985af69b6018455f6f7cf8ef49b24b0cd9a33531e12da72aff28079`) and `wow-test-bot`
+(`b6fff265a8ae2ceedad3a407f9147182f12ea1f8f45711e30b92cf6591cdca2a`) on isolated ports
+(`15880`/`15881`/`15885`/`15886`) against four temporary cloned and migrated schemas
+(`rc47_{auth,characters,world,hotfixes}`, dropped on completion; live services and
+schemas untouched), with `PlayerSaveInterval = 20000` ms (`[10s, 30s]` C++
+`Player::LoadFromDB` first-save randomization window).
+
+All four characters started at Northshire `(-8949.95, -132.493, 83.5312)` on map 0,
+logged in (`08:53:17.935553Z`), moved to four distinct target coordinates
+(`x = -8945.95`, `y = -132.493 / -129.993 / -127.493 / -124.993`, `z = 83.5312`), and
+stayed online without logging out:
+
+- Each character fired two online `Player::SaveToDB` periodic commits before restart
+  (`{15: 2, 16: 2, 17: 2, 18: 2}`), with staggered first-save offsets inside
+  `[10s, 30s]`: GUID 16 at `+19.179s`, GUID 15 at `+22.145s`, GUID 18 at `+26.011s`,
+  and GUID 17 at `+27.468s` (8.289s spread, zero synchronized save storm).
+- Pre-restart DB snapshot (`rc47_characters`, while all four bots remained connected):
+  `online = 1` for all four characters, `totaltime` advanced for every character
+  (`14412 → 14455`, `11584 → 11625`, `10369 → 10419`, `7696 → 7743`), and every row
+  persisted its moved target coordinates.
+- At `08:54:06.805829Z`, `world-server` #1 (PID 3470276, RSS `873,164 → 912,720 KiB`)
+  was terminated abruptly with `SIGKILL` (zero graceful shutdown / zero logout save).
+  After restarting `world-server` #2 (PID 3470490) against the same `rc47_characters`
+  schema, all four clients logged back in and received `SMSG_LOGIN_VERIFY_WORLD` at
+  their exact periodically-saved target coordinates (`0.0000` error across all 4 GUIDs),
+  followed by confirmed realm logout.
+- Both 30-second command-queue samples reported zero rejections (`command_full=0`,
+  `command_disconnected=0`, `command_stale=0`, `retry_full=0`) and zero abandoned
+  canonical map ticks (`abandoned_ticks = 0`). Verified by
+  `tools/qa/verify_periodic_save_under_load.py` (`passed = true`); private report
+  SHA-256 `f0cbde021c7fbd01cb7886301d5584c159d6f143d7168a74c8f4952eeb9529dc`.
 
 A full workspace `--lib --bins` warning audit using
 `tools/architecture/warning_units.py` measured **362** compiler warnings at `461e166b5`
@@ -109,13 +147,10 @@ base and 8 head-only exposed pre-existing test-only import rows in
 `wow-world/src/session/mod.rs` (left un-gated to preserve `session/mod.rs`'s
 `test_lines` hotspot budget).
 
-Remaining boundary for #47 (bounded hold awaiting operator runtime/publication
-authorization): live multi-client periodic-save QA on an isolated realm with a
-temporary QA DB clone and an abrupt `world-server` stop/restart without logout (using
-`tools/qa/verify_periodic_save_under_load.py`), remaining hotspot-gated / `world-server`
-/ `bnet-server` / `unsafe_code` warnings outside this slice, and the Part-1 end-to-end
-playable exit once open Part-1 functional milestones and the #584 → #583 → #153
-architecture chain complete.
+Remaining boundary for #47: remaining hotspot-gated / `world-server` / `bnet-server` /
+`unsafe_code` warnings outside this slice, and the Part-1 end-to-end playable exit once
+open Part-1 functional milestones and the #584 → #583 → #153 architecture chain
+complete.
 
 ## Four-client movement and relogin stability (#46), 2026-11-27
 
