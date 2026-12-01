@@ -24,52 +24,58 @@ and [auction](../audits/auction-packets-54261.md) audits record the client build
 those results. Auction transactions, the full quest lifecycle and real-client creature acceptance
 have separate open issues (#39, #41, #1342).
 
-## Periodic-save parity, concurrency and warning audit (#47), 2026-11-30
+## Periodic-save parity, concurrency and warning audit (#47), 2026-11-30 / 2026-12-01
 
-On 2026-11-30 branch `47-periodic-save-under-load` (based on `3.4.3` at `326eb8377`)
-restored C++ `Player::LoadFromDB` first-save timer randomization
-(`Player.cpp:17628-17630`, `m_nextSave = urand(m_nextSave / 2, m_nextSave * 3 / 2)`)
-at `461e166b5`. `SessionLifecycleState::randomize_first_player_save_timer_like_cpp`
-staggers initial periodic saves across `[interval / 2, interval * 3 / 2]`, clears any
-stale `pending_periodic_player_save_like_cpp` flag across character switches on the same
+On branch `47-periodic-save-under-load` (based on `3.4.3` at `326eb8377`), commit
+`461e166b5` restored C++ `Player::LoadFromDB` first-save timer randomization
+(`Player.cpp:17628-17630`, `m_nextSave = urand(m_nextSave / 2, m_nextSave * 3 / 2)`).
+`SessionLifecycleState::randomize_first_player_save_timer_like_cpp` staggers initial
+periodic saves across `[interval / 2, interval * 3 / 2]`, clears any stale
+`pending_periodic_player_save_like_cpp` flag across character switches on the same
 session, keeps `interval == 0` disabled, clamps `interval == 1` to `(1, 1)` so autosave
 is not disabled, and avoids `u32` overflow on `interval * 3 / 2`. Subsequent saves
 continue to reset to exact `CONFIG_INTERVAL_SAVE` (`Player.cpp:19326`).
 
 Subsequent commits on the same branch expanded the disposable-MariaDB cross-process
-load harness to 15 InnoDB tables (`b6f7f280b`), added the live periodic-save QA plan
-builder, log/DB/relogin verifier and offline unit tests in
-`tools/qa/verify_periodic_save_under_load.py` and
+load harness to 15 InnoDB tables (`b6f7f280b`), added a four-session staggered
+periodic-save production regression sharing one `MapManager` and `PlayerRegistry`
+(`8e5f4b9f2`), added the live periodic-save QA plan builder, log/DB/relogin verifier
+and offline unit tests in `tools/qa/verify_periodic_save_under_load.py` and
 `tools/qa/test_periodic_save_under_load.py` (`9ac287363`), cleaned safe compiler
-warnings across `wow-world` and extracted `wow-world-*` crates (`7f49a2b13`,
-`48111ce07`), and kept hotspot line counts below baseline while retiring the two
-obsolete dead-import rows (`PlayerRegistry`, `GroupRegistry` in `handlers/group.rs`)
-from `tools/architecture/session-ownership-policy.json` (`21c705079`).
+warnings across foundational and `wow-world-*` crates (`7f49a2b13`, `48111ce07`,
+`68a10572c`, `0b9845d63`, `f09fb1244`), and kept hotspot line counts below baseline
+while retiring the two obsolete dead-import rows (`PlayerRegistry`, `GroupRegistry` in
+`handlers/group.rs`) from `tools/architecture/session-ownership-policy.json`
+(`21c705079`).
 
-On Linux aarch64, clean code candidate `21c705079` passed:
+On Linux aarch64, clean code candidate `f09fb1244` passed:
 
 - `./tools/validation-v2 final --base origin/3.4.3 --architecture --timings`
-  (verified green manifest `20261130T233702.237241Z-3393839-final.json`, elapsed
-  357.861s / 5m58s from `23:37:02Z` to `23:43:00Z` with warm worktree cache,
-  `VALIDATION_V2_CARGO_JOBS=1` and per-worktree LLD, within the 600s ordinary warm
-  budget): 4,991 library tests passed and 10 ignored across 14 executed library suites
-  (including `wow-database` 433 passed / 9 ignored, `wow-world` 4,215 passed / 1
-  ignored, `wow-world-application` 31 passed, `wow-world-lifecycle` 19 passed with 4
-  new `periodic_save_tests`, and the touched `wow-world-*` crates), plus `git diff
-  --check`, `net_move.py check`, `session_method_index.py check`, `ignored_sources.py
-  check`, `wow_world_test_census.py check`, `cargo fmt --all --check`,
-  `check_architecture.py check` + `self-test` (`session/mod.rs` shrank 181,765 →
-  181,730 lines; `handlers/character/mod.rs` shrank 21,205 → 21,201 lines), and
+  (verified green manifest `20261201T010341.255774Z-3412562-final.json`): **9,126**
+  library tests passed, 0 failed and 16 ignored across 25 executed library suites, plus
+  `git diff --check`, `net_move.py check` (net growth `-162 <= 1040.8`, 0 duplicate
+  bodies), `session_method_index.py check`, `ignored_sources.py check`,
+  `wow_world_test_census.py check`, `cargo fmt --all --check`, `check_architecture.py
+  check` + `self-test` (`session/mod.rs` shrank 181,765 → 181,730 lines;
+  `handlers/character/mod.rs` shrank 21,205 → 21,201 lines), and
   `session-ownership-check check --syntax-only` (790 exact direct-registry rows).
-- `cargo test --locked -p wow-world --test production_login_player_owner`: all 46
-  production-linked tests passed in 0.12s (`wow-world` without `cfg(test)`), including
-  the two new `save::periodic` regressions exercising `MapManager::begin_tick_like_cpp`
+  Elapsed wall time was **780.89s / 13m01s** (`01:03:41Z` to `01:16:42Z` with
+  `VALIDATION_V2_CARGO_JOBS=1` and per-worktree LLD), exceeding the 600s ordinary warm
+  budget because the workspace warning cleanup touched ten foundational crates
+  (`wow-ai`, `wow-crypto`, `wow-data`, `wow-entities`, `wow-instances`, `wow-map`,
+  `wow-movement`, `wow-packet`, `wow-recastdetour`, `wow-world-core`), expanding `final`
+  to rebuild and run 25 library test suites sequentially. (The narrower `21c705079`
+  candidate earlier completed `final --architecture --timings` in 357.861s / 5m58s.)
+- `cargo test --locked -p wow-world --test production_login_player_owner`: all **47**
+  production-linked tests passed in 0.43s (`wow-world` without `cfg(test)`), including
+  all three `save::periodic` regressions exercising `MapManager::begin_tick_like_cpp`
   and `SessionPhaseRequestLikeCpp::PlayerRecovery`, first-save window bounds and exact
-  post-save interval reset, in-flight canonical Player mutations with lock-free
+  post-save interval reset, four-session staggering with independent concurrent
+  progression on one `MapManager`, in-flight canonical Player mutations with lock-free
   `MapManager::try_lock`, rollback retention and recovery commit.
 - `RUSTYCORE_PERIODIC_SAVE_TEST_SOCKET=<disposable> cargo test --locked -p wow-database --test periodic_save_under_load -- --ignored --exact concurrent_periodic_saves_survive_process_restart --nocapture`:
   passed in 0.36s across two child OS processes against an isolated disposable MariaDB
-  10.11.14 InnoDB socket (`save_waves` 0.27s, `restart_verify` 0.02s; shared QA MariaDB
+  10.11.14 InnoDB socket (`save_waves` 0.26s, `restart_verify` 0.02s; shared QA MariaDB
   untouched) covering 15 InnoDB tables (`characters`, `character_inventory`,
   `item_instance`, `item_instance_gems`, `item_instance_transmog`,
   `character_queststatus`, `character_queststatus_objectives`,
@@ -81,30 +87,35 @@ On Linux aarch64, clean code candidate `21c705079` passed:
   and the fresh restart process verified all eight characters' committed wave-3 state
   persisted with `online = 1` and no logout save.
 - `python3 -m unittest discover -s tools/qa -p 'test_periodic_save_under_load.py' -v`:
-  all 7 unit tests passed in 0.001s for the live QA plan builder and verifier.
+  all 7 unit tests passed in 0.002s for the live QA plan builder and verifier.
 
 A full workspace `--lib --bins` warning audit using
-`tools/architecture/warning_units.py` measured 362 compiler warnings at `461e166b5`
-(0 errors, 0 unattributed) and 265 compiler warnings at `21c705079` (net -97 warnings:
-`unused_imports` 178 → 110, `dead_code` 74 → 73, `unused_variables` 48 → 33,
-`unused_mut` 16 → 3; `unsafe_code` 36, `unused_assignments` 4, `unexpected_cfgs` 3,
-`unused_macros` 2 and `unused_attributes` 1 unchanged). `wow-world-lifecycle` dropped
-from 5 to 0 warnings (`--lib` and `--lib --tests`), `wow-world-application` dropped
-from 8 to 3 (`--lib`; 2 in `--lib --tests`), and the two `wow-database` warnings sit on
+`tools/architecture/warning_units.py` measured **362** compiler warnings at `461e166b5`
+(0 errors, 0 unattributed) and **155** compiler warnings at `f09fb1244` (net **−207**
+warnings, −57.2%): `unused_imports` 178 → 76 (74 in `wow_world`, 2 in `world_server`),
+`dead_code` 74 → 42 (31 in `world_server`, 7 in `bnet-server`, 2 in `wow_database`, 1
+in `wow_world`, 1 in `wow_world_application`), `unused_variables` 48 → 0, `unused_mut`
+16 → 1 (generated `world-modules/src/main.rs`), `unused_assignments` 4 → 0,
+`unexpected_cfgs` 3 → 0, `unused_macros` 2 → 0, `unused_attributes` 1 → 0, and
+`unsafe_code` 36 → 36 (35 in `wow_recastdetour` FFI, 1 in `wow_core`). Zero compiler
+warnings remain in `wow-ai`, `wow-crypto`, `wow-data`, `wow-entities`, `wow-instances`,
+`wow-map`, `wow-movement`, `wow-packet`, `wow-world-character`, `wow-world-core`,
+`wow-world-creature`, `wow-world-entities`, `wow-world-instances`,
+`wow-world-inventory`, `wow-world-lifecycle`, `wow-world-loot-ops`, `wow-world-quest`,
+`wow-world-social`, and `wow-world-spell`, and the two `wow-database` warnings sit on
 `persistence-boundary-policy.json`-indexed items and were kept untouched.
-`warning_units.py compare` reported `base 362 head 265`, 106 warnings eliminated from
-base and 9 head-only shifted/exposed pre-existing test-only import rows (1 shortened
-message in `wow-world-entities/src/spawn.rs` after deleting dead `HubMut` beside
-test-only `HubRef`, and 8 test-only imports in `wow-world/src/session/mod.rs` exposed
-after removing dead submodule `super::` imports and left un-gated to preserve
-`session/mod.rs`'s `test_lines` hotspot budget).
+`warning_units.py compare` reported `base 362 head 155`, 215 warnings eliminated from
+base and 8 head-only exposed pre-existing test-only import rows in
+`wow-world/src/session/mod.rs` (left un-gated to preserve `session/mod.rs`'s
+`test_lines` hotspot budget).
 
 Remaining boundary for #47 (bounded hold awaiting operator runtime/publication
 authorization): live multi-client periodic-save QA on an isolated realm with a
 temporary QA DB clone and an abrupt `world-server` stop/restart without logout (using
-`tools/qa/verify_periodic_save_under_load.py`), remaining workspace compiler warnings
-outside this slice, and the Part-1 end-to-end playable exit once open Part-1 functional
-milestones and the #584 → #583 → #153 architecture chain complete.
+`tools/qa/verify_periodic_save_under_load.py`), remaining hotspot-gated / `world-server`
+/ `bnet-server` / `unsafe_code` warnings outside this slice, and the Part-1 end-to-end
+playable exit once open Part-1 functional milestones and the #584 → #583 → #153
+architecture chain complete.
 
 ## Four-client movement and relogin stability (#46), 2026-11-27
 
