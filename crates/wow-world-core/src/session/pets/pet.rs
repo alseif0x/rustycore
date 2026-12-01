@@ -1,3 +1,5 @@
+#[cfg(any(test, feature = "test-fixtures"))]
+use crate::session::movement_protocol::UnitMoveTypeLikeCpp;
 use crate::session::react_state_from_db_like_cpp;
 use crate::session::state::SessionCore;
 use std::sync::Arc;

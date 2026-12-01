@@ -1,3 +1,5 @@
+#[cfg(test)]
+use std::f32::consts::TAU;
 use std::f32::consts::{FRAC_PI_4, FRAC_PI_8};
 
 use wow_core::{ObjectGuid, Position};
