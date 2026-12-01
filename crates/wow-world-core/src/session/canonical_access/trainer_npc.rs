@@ -209,17 +209,4 @@ impl NpcInteractionAccessLikeCpp<'_> {
         }
         canonical.map(|taxi| taxi.is_in_flight_like_cpp())
     }
-
-    pub(crate) fn resolved_player_is_alive_like_cpp(&self) -> Option<bool> {
-        self.core
-            .resolved_player_vitals_with_fixture_like_cpp(
-                #[cfg(any(test, feature = "test-fixtures"))]
-                self.fixtures.player_health,
-                #[cfg(any(test, feature = "test-fixtures"))]
-                self.fixtures.player_max_health,
-                #[cfg(any(test, feature = "test-fixtures"))]
-                self.fixtures.player_alive,
-            )
-            .map(|(_, _, alive)| alive)
-    }
 }

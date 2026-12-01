@@ -589,6 +589,7 @@ impl SessionSpellState {
         );
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) fn send_aura_application_update_with_provenance(
         &self,
         hub: HubRef<'_>,

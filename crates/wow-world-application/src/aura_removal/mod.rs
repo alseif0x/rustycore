@@ -74,6 +74,5 @@ pub struct AuraRemovalCxLikeCpp<'a> {
 
 struct RemovedAuraLikeCpp {
     aura: wow_entities::AuraApplicationLikeCpp,
-    mounted_aura: bool,
     was_mounted: bool,
 }

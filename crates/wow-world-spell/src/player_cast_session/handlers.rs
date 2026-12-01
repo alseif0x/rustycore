@@ -26,18 +26,6 @@ use crate::spell_click_session::{
     represented_handle_spell_click_plan_like_cpp,
 };
 
-fn player_has_aura_spell_like_cpp<H: PlayerCastHostLikeCpp>(
-    host: &H,
-    spell_id: i32,
-) -> Option<bool> {
-    let hub = host.hub_ref();
-    if hub.player_aura_authority_ready_like_cpp() != Some(true) {
-        return None;
-    }
-    hub.resolved_player_visible_auras_like_cpp()
-        .map(|auras| auras.values().any(|aura| aura.spell_id == spell_id))
-}
-
 fn player_has_aura_type_like_cpp<H: PlayerCastHostLikeCpp>(
     host: &H,
     aura_type: i32,

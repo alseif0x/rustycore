@@ -2,6 +2,7 @@ mod effect_queries;
 mod player_effect_projection;
 mod spell_hit_authority;
 
+#[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use effect_queries::{
     aura_effect_amounts_by_spell_from_snapshot_like_cpp,
     aura_effects_with_misc_values_from_snapshot_like_cpp,

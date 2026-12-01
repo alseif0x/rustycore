@@ -106,6 +106,7 @@ impl crate::session::HubRef<'_> {
     }
 }
 impl crate::session::HubMut<'_> {
+    #[cfg(any(test, feature = "test-fixtures"))]
     fn set_player_movement_speed_rate_like_cpp_inner(
         &mut self,
         move_type: UnitMoveTypeLikeCpp,

@@ -226,6 +226,7 @@ impl InstanceState {
     /// mirror that stands in for it. C++ writes these through
     /// `Player::SetDungeonDifficultyID` and its two siblings
     /// (`Player.h:1964-1966`), never through a borrowed field.
+    #[cfg(any(test, feature = "test-fixtures"))]
     fn set_player_difficulty_like_cpp(
         &mut self,
         hub: &mut HubMut<'_>,

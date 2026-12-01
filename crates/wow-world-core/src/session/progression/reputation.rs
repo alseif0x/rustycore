@@ -352,14 +352,6 @@ impl crate::session::HubRef<'_> {
         }
         None
     }
-
-    /// Clone the Player's reputation state for a read that outlives the
-    /// canonical borrow. This is a read snapshot, never a writable mirror.
-    pub(in crate::session) fn cloned_reputation_state_like_cpp(
-        &self,
-    ) -> Option<wow_entities::PlayerReputationStateLikeCpp> {
-        self.with_reputation_mgr_like_cpp(|manager| manager.cloned_state_like_cpp())
-    }
 }
 
 impl crate::session::state::SessionWorldConfig {

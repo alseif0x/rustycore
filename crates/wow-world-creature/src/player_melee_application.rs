@@ -157,6 +157,7 @@ pub fn take_canonical_player_attack_swings_like_cpp(
 /// Source `Unit::Kill` (Unit.cpp:10457,10611) admits a living victim once and
 /// enters JUST_DIED on a lethal hit. This scalar transition does not execute
 /// the remaining Player death participants.
+#[cfg(test)]
 pub(crate) fn apply_player_melee_to_canonical_player_like_cpp(
     victim: &mut wow_entities::Player,
     swings: &[RepresentedMeleeSwingLikeCpp],

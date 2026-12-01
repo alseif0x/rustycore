@@ -198,16 +198,6 @@ impl crate::InventoryState {
         None
     }
 
-    pub(crate) fn remove_player_item_set_item_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-        item_guid: ObjectGuid,
-    ) -> Option<Option<usize>> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.remove_player_item_set_item_with_access_like_cpp(&access, item_set_id, item_guid)
-    }
-
     pub(crate) fn remove_player_item_set_item_with_access_like_cpp(
         &mut self,
         access: &wow_world_core::session::OwnedItemModifiersAccessLikeCpp<'_>,
@@ -229,16 +219,6 @@ impl crate::InventoryState {
         None
     }
 
-    pub(crate) fn remove_player_item_set_bonus_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-        spell_entry_id: u32,
-    ) -> Option<bool> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.remove_player_item_set_bonus_with_access_like_cpp(&access, item_set_id, spell_entry_id)
-    }
-
     pub(crate) fn remove_player_item_set_bonus_with_access_like_cpp(
         &mut self,
         access: &wow_world_core::session::OwnedItemModifiersAccessLikeCpp<'_>,
@@ -258,15 +238,6 @@ impl crate::InventoryState {
             );
         }
         None
-    }
-
-    pub(crate) fn drop_player_empty_item_set_effect_like_cpp(
-        &mut self,
-        hub: &mut HubMut<'_>,
-        item_set_id: u32,
-    ) -> Option<bool> {
-        let access = hub.core.owned_item_modifiers_access_like_cpp();
-        self.drop_player_empty_item_set_effect_with_access_like_cpp(&access, item_set_id)
     }
 
     pub(crate) fn drop_player_empty_item_set_effect_with_access_like_cpp(

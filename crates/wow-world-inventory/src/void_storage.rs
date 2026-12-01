@@ -51,6 +51,7 @@ impl crate::InventoryState {
         })
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) fn represented_void_storage_next_free_slot_like_cpp(
         &self,
         hub: HubRef<'_>,

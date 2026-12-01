@@ -510,7 +510,3 @@ impl CreatureAI {
         self.boss_id.map(BossAiRef::new)
     }
 }
-
-pub(crate) fn position_dist(a: &Position, b: &Position) -> f32 {
-    a.distance(b)
-}
