@@ -27183,6 +27183,17 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
+          "name": "quest_objective_operation_once_like_cpp",
+          "visibility": "private",
+          "signature": "async fn quest_objective_operation_once_like_cpp (& mut self , item_guid_generator : & wow_core :: ObjectGuidGenerator , operation : QuestObjectiveOperationLikeCpp < '_ > ,) -> (bool , Option < wow_world_quest :: QuestObjectiveCompletionSpellLikeCpp > , bool , bool , bool ,)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": []
+        },
+        {
+          "module": "crate::session",
+          "trait_path": null,
+          "kind": "method",
           "name": "quest_xp_gain_context_like_cpp",
           "visibility": "private",
           "signature": "fn quest_xp_gain_context_like_cpp (& mut self ,) -> (wow_world_quest :: QuestRewardCx < '_ > , wow_world_quest :: QuestXpGainFixtureRefsLikeCpp < '_ > ,)",
@@ -31991,6 +32002,20 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
+          "name": "set_creature_spawn_catalogs_like_cpp",
+          "visibility": "pub",
+          "signature": "fn set_creature_spawn_catalogs_like_cpp (& mut self , catalogs : Arc < wow_world_entities :: CreatureSpawnCatalogsLikeCpp > ,)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "setter",
+            "visible"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": null,
+          "kind": "method",
           "name": "set_creature_template_lifecycle_store_like_cpp",
           "visibility": "pub",
           "signature": "fn set_creature_template_lifecycle_store_like_cpp (& mut self , store : Arc < CreatureTemplateLifecycleStoreLikeCpp > ,)",
@@ -34433,6 +34458,20 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
+          "name": "set_quest_enable_quest_tracker_like_cpp",
+          "visibility": "pub",
+          "signature": "fn set_quest_enable_quest_tracker_like_cpp (& mut self , enabled : bool)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "setter",
+            "visible"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": null,
+          "kind": "method",
           "name": "set_quest_faction_reward_store",
           "visibility": "pub",
           "signature": "fn set_quest_faction_reward_store (& mut self , store : Arc < QuestFactionRewardStore >)",
@@ -34450,6 +34489,20 @@
           "name": "set_quest_high_level_hide_diff_like_cpp",
           "visibility": "pub",
           "signature": "fn set_quest_high_level_hide_diff_like_cpp (& mut self , value : u32)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "setter",
+            "visible"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": null,
+          "kind": "method",
+          "name": "set_quest_ignore_raid_like_cpp",
+          "visibility": "pub",
+          "signature": "fn set_quest_ignore_raid_like_cpp (& mut self , ignore : bool)",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -47677,7 +47730,7 @@
         "source_class": "production"
       },
       "signature": "async fn create_session (account : AccountInfo , pkt_rx : flume :: Receiver < wow_packet :: WorldPacket > , send_tx : flume :: Sender < Vec < u8 > > , send_write_fence_like_cpp : wow_network :: SocketWriteFenceLikeCpp , socket_timeouts : SocketTimeoutsLikeCpp , resources : Arc < SessionResources > , session_mgr : Arc < SessionManager > , live_terrain : Arc < wow_world :: terrain :: LiveTerrainHeights > , canonical_map_manager : SharedCanonicalMapManager , canonical_spawn_metadata : SharedCanonicalSpawnMetadataLikeCpp , instance_port : u16 , max_expansion : u8 , mmap_runtime_config : MMapRuntimeConfigLikeCpp , mmap_pathfinder : Option < Arc < WorldMMapPathfinderWorkerLikeCpp > > , active_session_registry : Arc < ActiveWorldSessionRegistryLikeCpp > , creature_aggro_config : wow_world :: session :: CreatureAggroConfigLikeCpp , world_runtime_state : Arc < WorldRuntimeStateLikeCpp > , battle_pet_account_registry : Arc < BattlePetAccountRegistryLikeCpp > ,)",
-      "body_fingerprint": "fnv1a64x2:770a68ed084c2f5c0f7ce7363614865f:len=4976",
+      "body_fingerprint": "fnv1a64x2:21936fb9710ad5106e612247418908e3:len=5100",
       "session_helper_bodies": [
         {
           "module": "crate::session_factory",
@@ -48134,6 +48187,14 @@
         {
           "module": "crate::session_factory",
           "callee": "session.set_creature_aggro_config_like_cpp",
+          "argument_count": 1,
+          "cfg": [],
+          "source_class": "production",
+          "count": 1
+        },
+        {
+          "module": "crate::session_factory",
+          "callee": "session.set_creature_spawn_catalogs_like_cpp",
           "argument_count": 1,
           "cfg": [],
           "source_class": "production",
@@ -55422,6 +55483,71 @@
           "package": "wow-world-core",
           "module": "crate::session::canonical_access::quest_objectives",
           "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::current_player_is_in_raid_group_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "member",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "self . core . directory . group_registry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::quest_objectives",
+          "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::current_player_is_in_raid_group_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "local_alias",
+          "symbol": "group_guid",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_guid:GroupRegistry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::quest_objectives",
+          "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::current_player_is_in_raid_group_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "local_alias",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_registry:GroupRegistry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::quest_objectives",
+          "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::current_player_is_in_raid_group_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "local_alias",
+          "symbol": "player_guid",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_guid:GroupRegistry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::quest_objectives",
+          "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::current_player_is_in_raid_group_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "get",
+          "symbol": "get",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "get(& group_guid)",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::session::canonical_access::quest_objectives",
+          "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
           "enclosing": "impl QuestObjectiveAccessLikeCpp::player_registry_sync_participants_like_cpp",
           "registry": "PlayerRegistry",
           "operation": "accessor",
@@ -55461,7 +55587,7 @@
           "package": "wow-world-core",
           "module": "crate::session::canonical_access::quest_objectives",
           "source": "crates/wow-world-core/src/session/canonical_access/quest_objectives.rs",
-          "enclosing": "impl QuestObjectiveAccessLikeCpp::quest_credit_race_like_cpp",
+          "enclosing": "impl QuestObjectiveAccessLikeCpp::quest_credit_effective_team_like_cpp",
           "registry": "PlayerRegistry",
           "operation": "accessor",
           "symbol": "player_registry",

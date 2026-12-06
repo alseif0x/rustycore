@@ -25,6 +25,7 @@ async fn talked_to_creature_tracking_event_objective_auto_rewards_like_cpp() {
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -72,7 +73,7 @@ async fn talked_to_creature_tracking_event_objective_auto_rewards_like_cpp() {
             visible_gameobjects_or_spellclicks_refresh_unrepresented: true,
             spell_area_runtime_unrepresented: true,
             tracking_event_auto_reward_unrepresented: false,
-            quest_tracker_complete_time_unrepresented: true,
+            quest_tracker_complete_time_unrepresented: false,
             script_status_change_unrepresented: true,
         }]
     );
@@ -81,7 +82,6 @@ async fn talked_to_creature_tracking_event_objective_auto_rewards_like_cpp() {
         vec![
             ServerOpcodes::QuestUpdateAddCredit,
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );

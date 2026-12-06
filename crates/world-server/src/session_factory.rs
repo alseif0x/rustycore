@@ -422,6 +422,9 @@ pub(super) async fn create_session(
     // #1445: the hook ports dispatch to the compositor's immutable module
     // registry, the same `Arc` the dispatch catalogs carry.
     session.install_module_hooks_like_cpp(Arc::clone(&resources.core.handler_catalogs.modules));
+    session.set_creature_spawn_catalogs_like_cpp(Arc::clone(
+        &resources.core.handler_catalogs.creature_spawns,
+    ));
     session
         .set_chat_listen_ranges_like_cpp(resources.core.handler_catalogs.chat_policy.listen_ranges);
 
