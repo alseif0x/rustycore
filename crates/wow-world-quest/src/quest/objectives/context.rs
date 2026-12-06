@@ -7,9 +7,7 @@
 use super::super::QuestRewardCx;
 #[cfg(any(test, feature = "test-fixtures"))]
 use super::super::QuestRewardReputationFixtureRefsLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_core::ObjectGuid;
-use wow_core::ObjectGuidGenerator;
+use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_world_entities::WorldEntitiesState;
 use wow_world_loot::LootState;
 
