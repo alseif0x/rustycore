@@ -9,6 +9,7 @@ use wow_core::{ObjectGuid, ObjectGuidGenerator};
 use wow_world_core::session::QuestObjectiveAccessLikeCpp;
 use wow_world_loot::LootState;
 
+mod area_trigger;
 mod completion_refresh;
 mod context;
 #[cfg(any(test, feature = "test-fixtures"))]

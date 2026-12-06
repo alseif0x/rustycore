@@ -40,7 +40,7 @@ impl WorldSession {
             cfg!(test),
             &self.module_hooks,
         );
-        operation
+        let rewarded = operation
             .reward_quest_with_generator_like_cpp(
                 item_guid_generator,
                 quest,
@@ -63,6 +63,16 @@ impl WorldSession {
                 #[cfg(any(test, feature = "test-fixtures"))]
                 &mut fixtures.reputation,
             )
-            .await
+            .await;
+        if rewarded {
+            wow_world_spell::execute_quest_reward_spells_like_cpp(
+                self,
+                item_guid_generator,
+                quest,
+                quest_giver_guid,
+            )
+            .await;
+        }
+        rewarded
     }
 }

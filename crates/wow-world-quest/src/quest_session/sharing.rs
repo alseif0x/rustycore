@@ -804,23 +804,18 @@ pub async fn handle_push_quest_to_party<H: QuestHandlerSessionHostLikeCpp>(
         }
 
         if prerequisite_failure_reason.is_none() && quest.breadcrumb_for_quest_id != 0 {
-            // C++ `SatisfyQuestBreadcrumbQuest` depends on
-            // `CanTakeQuest(target,false)`. Do not fake it here; keep the
-            // success path blocked until real/represented CanTakeQuest is available.
-            blocked_by_unsupported_success_path = true;
-            host.quest_state_mut().record_represented_push_quest_to_party_outcome_like_cpp(
-                world_test,
-                RepresentedPushQuestToPartyOutcomeLikeCpp {
-                    sender_guid,
-                    quest_id: packet.quest_id,
-                    target_guid: Some(receiver_guid),
-                    reason: RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverEligibilityUnrepresented,
-                    quest_pool_active_check_unrepresented: false,
-                    group_runtime_unrepresented: false,
-                    receiver_fanout_unrepresented: true,
-                },
-            );
-            continue;
+            let mut visited = std::collections::HashSet::new();
+            visited.insert(quest.id);
+            if represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
+                &quest_store,
+                quest,
+                &receiver,
+                &mut visited,
+            ) {
+                prerequisite_failure_reason = Some(
+                    RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestBreadcrumbQuestPrerequisite,
+                );
+            }
         }
 
         if prerequisite_failure_reason.is_none()
@@ -1165,6 +1160,85 @@ fn represented_satisfy_quest_dependent_breadcrumb_quests_failed_like_cpp(
         quest,
         receiver_active_quest_statuses,
     )
+}
+
+/// Recursive C++ `Player::SatisfyQuestBreadcrumbQuest` (`Player.cpp:15173-15195`)
+/// evaluated against a party-push receiver's `PlayerQuestSharingSnapshot`.
+fn represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
+    quest_store: &wow_data::quest::QuestStore,
+    quest: &wow_data::quest::QuestTemplate,
+    receiver: &wow_world_core::player_directory::PlayerQuestSharingSnapshot,
+    visited: &mut std::collections::HashSet<u32>,
+) -> bool {
+    if quest.breadcrumb_for_quest_id == 0 {
+        return false;
+    }
+    let target_id = quest.breadcrumb_for_quest_id.unsigned_abs();
+    if !visited.insert(target_id) {
+        return true;
+    }
+    let Some(target) = quest_store.get(target_id) else {
+        return true;
+    };
+    if !represented_can_take_quest_after_expansion_like_cpp(quest_store, target, receiver) {
+        return true;
+    }
+    if target.is_df_quest_like_cpp() && receiver.df_quests.contains(&target.id) {
+        return true;
+    }
+    if !target.is_df_quest_like_cpp()
+        && target.is_daily_like_cpp()
+        && receiver.daily_quests_completed.contains(&target.id)
+    {
+        return true;
+    }
+    if !target.is_available_for(receiver.race, receiver.class, receiver.level) {
+        return true;
+    }
+    if i32::from(receiver.active_expansion) < target.expansion {
+        return true;
+    }
+    if target.prev_quest_id > 0 {
+        if !receiver
+            .rewarded_quests
+            .contains(&target.prev_quest_id.unsigned_abs())
+        {
+            return true;
+        }
+    } else if target.prev_quest_id < 0 {
+        if receiver
+            .active_quest_statuses
+            .get(&target.prev_quest_id.unsigned_abs())
+            .copied()
+            != Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP)
+        {
+            return true;
+        }
+    }
+    if represented_satisfy_quest_dependent_previous_quests_failed_like_cpp(
+        quest_store,
+        target,
+        &receiver.rewarded_quests,
+    ) {
+        return true;
+    }
+    if represented_satisfy_quest_dependent_breadcrumb_quests_failed_like_cpp(
+        target,
+        &receiver.active_quest_statuses,
+    ) {
+        return true;
+    }
+    if target.breadcrumb_for_quest_id != 0
+        && represented_satisfy_quest_breadcrumb_quest_failed_like_cpp(
+            quest_store,
+            target,
+            receiver,
+            visited,
+        )
+    {
+        return true;
+    }
+    false
 }
 
 fn represented_can_take_quest_after_expansion_like_cpp(

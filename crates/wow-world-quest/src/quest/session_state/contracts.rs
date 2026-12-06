@@ -83,6 +83,7 @@ pub enum RepresentedPushQuestToPartyOutcomeReasonLikeCpp {
     ReceiverSatisfyQuestReputationHighFaction,
     ReceiverSatisfyQuestPreviousQuestPrerequisite,
     ReceiverSatisfyQuestDependentPreviousQuestsPrerequisite,
+    ReceiverSatisfyQuestBreadcrumbQuestPrerequisite,
     ReceiverSatisfyQuestDependentBreadcrumbQuestsPrerequisite,
     ReceiverSatisfyQuestExpansionRequiredExpansion,
     ReceiverCanTakeQuestInvalid,

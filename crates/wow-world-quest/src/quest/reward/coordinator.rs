@@ -186,13 +186,30 @@ impl QuestRewardCx<'_> {
 
         self.apply_represented_quest_reward_skill_like_cpp(quest);
 
+        // C++ `Player::RewardQuest` (`Player.cpp:14758-14766`):
+        // below max level grants XP; at max level converts XP to `GetRewMoneyMaxLevel()`.
+        let is_max_level = {
+            let xp_access = self.xp_gain_access_like_cpp();
+            xp_access.player_is_max_level_like_cpp(
+                #[cfg(any(test, feature = "test-fixtures"))]
+                &*self.player_level,
+            )
+        };
+        let (xp, max_level_bonus_money) = if is_max_level {
+            (0u32, quest.reward_bonus_money)
+        } else {
+            (self.quest_xp_reward_like_cpp(quest), 0u32)
+        };
+        let total_reward_money = quest
+            .reward_money_difficulty
+            .saturating_add(max_level_bonus_money);
+
         // C++ `ModifyMoney` is another in-memory mutation whose row is part of
         // the closing character save. Record the operation's money instead of
         // committing it on its own: the transaction below makes the whole
         // reward durable at once, so a money failure can no longer leave the
         // earlier grants written and the quest retryable.
-        if !self.record_quest_reward_money_like_cpp(&mut plan, quest.reward_money_difficulty as i32)
-        {
+        if !self.record_quest_reward_money_like_cpp(&mut plan, total_reward_money as i32) {
             reward_abort!();
         }
 
@@ -206,7 +223,6 @@ impl QuestRewardCx<'_> {
             self.world_test_consumer,
         );
 
-        let xp = self.quest_xp_reward_like_cpp(quest);
         let objective_access = self.player.quest_objective_access_like_cpp();
         let rewarded_slot = super::super::objective_progress::find_quest_slot_like_cpp(
             &objective_access,
@@ -252,6 +268,15 @@ impl QuestRewardCx<'_> {
                 .quest_objective_access_like_cpp()
                 .set_quest_slot_like_cpp(slot, 0);
         }
+        // C++ `Player::RewardQuest` (`Player.cpp:14869-14870`): set QuestUniqueBitFlag.
+        if let Some(v2_store) = self.catalogs.quests.v2_store.as_deref() {
+            let quest_bit = v2_store.get_quest_unique_bit_flag_like_cpp(quest_id);
+            if quest_bit != 0 {
+                let _ = self
+                    .player
+                    .set_quest_completed_bit_like_cpp(quest_bit, true);
+            }
+        }
         let committed_money_change = committed_money
             .as_ref()
             .map(|money| (money.money_before, money.money_after));
@@ -274,7 +299,7 @@ impl QuestRewardCx<'_> {
             registry_vehicle_and_pet,
         );
 
-        let money = quest.reward_money_difficulty;
+        let money = total_reward_money;
         tracing::info!(
             account = self.player.account_id_like_cpp(),
             quest_id,

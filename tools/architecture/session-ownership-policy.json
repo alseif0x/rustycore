@@ -10596,6 +10596,20 @@
         },
         {
           "module": "crate::handlers::leaf_session_hosts",
+          "trait_path": "wow_world_instances :: AreaTriggerHostLikeCpp",
+          "kind": "method",
+          "name": "handle_area_trigger_quest_explore_like_cpp",
+          "visibility": "private",
+          "signature": "fn handle_area_trigger_quest_explore_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator , trigger_id : u32 ,) -> wow_handler :: HandlerFuture < 'a , () >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::leaf_session_hosts",
           "trait_path": "wow_world_inventory :: AddToyHostLikeCpp",
           "kind": "method",
           "name": "can_use_inventory_item_represented_like_cpp",

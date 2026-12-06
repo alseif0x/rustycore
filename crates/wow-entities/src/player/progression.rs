@@ -819,6 +819,39 @@ impl Player {
         &self.gameplay_state.skills
     }
 
+    /// C++ `Player::UpdateSkillPro(skill, 1000, step)` (`Player.cpp:5510-5570`, `14751-14752`):
+    /// advances an existing known skill by `step` clamped at `max_value` and marks it dirty.
+    pub fn update_skill_pro_quest_reward_like_cpp(
+        &mut self,
+        skill_id: u16,
+        step: u16,
+    ) -> Option<u16> {
+        if skill_id == 0 || step == 0 {
+            return None;
+        }
+        let target_id = u32::from(skill_id);
+        let record = self.gameplay_state.skills.iter_mut().find(|row| {
+            row.skill_line_id == target_id && row.state != PlayerSkillLoadState::Deleted
+        })?;
+        let cap = if record.max_value > 0 {
+            record.max_value
+        } else {
+            u16::MAX
+        };
+        if record.current_value >= cap {
+            return None;
+        }
+        let next = record.current_value.saturating_add(step).min(cap);
+        if next == record.current_value {
+            return None;
+        }
+        record.current_value = next;
+        if record.state == PlayerSkillLoadState::Unchanged {
+            record.state = PlayerSkillLoadState::Changed;
+        }
+        Some(next)
+    }
+
     /// Replace represented keyed rows on their Player owner. C++ SetSkill
     /// (Player.cpp:5753-5766) distinguishes deleted durable rows from cleared
     /// non-durable slots. Preserve Rust's existing malformed-row/completeness

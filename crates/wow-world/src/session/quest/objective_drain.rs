@@ -194,6 +194,8 @@ pub(crate) enum QuestObjectiveOperationLikeCpp<'q> {
         quest: &'q wow_data::quest::QuestTemplate,
         ignored_objective_id: u32,
     },
+    /// Area-trigger explore and `QUEST_OBJECTIVE_AREATRIGGER` credit (`MiscHandler.cpp:512-555`).
+    AreaTriggerExplore { trigger_id: u32 },
 }
 
 impl WorldSession {
@@ -444,56 +446,7 @@ impl WorldSession {
                 fixtures.vehicle_and_pet.3,
             ),
         );
-        let result = match operation {
-            QuestObjectiveOperationLikeCpp::Drain => {
-                progress
-                    .drain_represented_quest_objective_progress_like_cpp()
-                    .await;
-                true
-            }
-            QuestObjectiveOperationLikeCpp::StoringValue {
-                objective_type,
-                object_id,
-                add_count,
-                credit_guid,
-            } => {
-                progress
-                    .update_storing_value_quest_objective_progress_like_cpp(
-                        objective_type,
-                        object_id,
-                        add_count,
-                        credit_guid,
-                    )
-                    .await;
-                true
-            }
-            #[cfg(test)]
-            QuestObjectiveOperationLikeCpp::StoringFlag {
-                objective_type,
-                object_id,
-                add_count,
-            } => {
-                progress
-                    .update_storing_flag_quest_objective_progress_like_cpp(
-                        objective_type,
-                        object_id,
-                        add_count,
-                    )
-                    .await;
-                true
-            }
-            QuestObjectiveOperationLikeCpp::Complete {
-                quest,
-                ignored_objective_id,
-            } => {
-                progress
-                    .complete_represented_quest_after_objective_like_cpp(
-                        quest,
-                        ignored_objective_id,
-                    )
-                    .await
-            }
-        };
+        let result = run_quest_objective_operation_like_cpp(&mut progress, operation).await;
         let deferred = progress.take_deferred_completion_spell_like_cpp();
         let completion_state_refreshed = progress.take_completion_state_refreshed_like_cpp();
         let update_zone_auras = progress.take_update_zone_auras_like_cpp();
@@ -505,5 +458,63 @@ impl WorldSession {
             update_zone_auras,
             update_phase_shift,
         )
+    }
+}
+
+async fn run_quest_objective_operation_like_cpp(
+    progress: &mut wow_world_quest::QuestObjectiveProgressCx<'_, '_>,
+    operation: QuestObjectiveOperationLikeCpp<'_>,
+) -> bool {
+    match operation {
+        QuestObjectiveOperationLikeCpp::Drain => {
+            progress
+                .drain_represented_quest_objective_progress_like_cpp()
+                .await;
+            true
+        }
+        QuestObjectiveOperationLikeCpp::StoringValue {
+            objective_type,
+            object_id,
+            add_count,
+            credit_guid,
+        } => {
+            progress
+                .update_storing_value_quest_objective_progress_like_cpp(
+                    objective_type,
+                    object_id,
+                    add_count,
+                    credit_guid,
+                )
+                .await;
+            true
+        }
+        #[cfg(test)]
+        QuestObjectiveOperationLikeCpp::StoringFlag {
+            objective_type,
+            object_id,
+            add_count,
+        } => {
+            progress
+                .update_storing_flag_quest_objective_progress_like_cpp(
+                    objective_type,
+                    object_id,
+                    add_count,
+                )
+                .await;
+            true
+        }
+        QuestObjectiveOperationLikeCpp::Complete {
+            quest,
+            ignored_objective_id,
+        } => {
+            progress
+                .complete_represented_quest_after_objective_like_cpp(quest, ignored_objective_id)
+                .await
+        }
+        QuestObjectiveOperationLikeCpp::AreaTriggerExplore { trigger_id } => {
+            progress
+                .handle_area_trigger_quest_explore_like_cpp(trigger_id)
+                .await
+        }
     }
 }

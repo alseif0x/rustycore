@@ -99,6 +99,7 @@ pub use cast_prerequisites::*;
 pub use cast_state::*;
 pub use channel_and_missile::*;
 pub use checks::*;
+pub use completion::execute_quest_reward_spells_like_cpp;
 pub use destinations::*;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use execution::spell_go_original_cast_id_like_cpp;
