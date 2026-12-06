@@ -16,7 +16,7 @@
 //! - **Rust:** run the world server with `RUSTYCORE_PACKET_DUMP_DIR=<dir>`, run
 //!   the same flow, collect the dump directory.
 //!
-//! See `crates/capture-diff/scripts/` and `README.md` for the one-command flow.
+//! See `crates/capture-diff/README.md` for CLI usage and flow contracts.
 
 // Product names (RustyCore, TrinityCore) appear throughout the docs as prose.
 #![allow(clippy::doc_markdown)]

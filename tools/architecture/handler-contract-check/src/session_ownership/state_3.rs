@@ -19,8 +19,6 @@ pub(super) fn collect_units(
             source: &unit.source,
         })
         .collect();
-    let registry_accesses = inventory_registry_accesses(&registry_sources)
-        .map_err(|error| format!("cannot inventory direct registry accesses:\n{error}"))?;
     let bridge_sources: Vec<_> = units
         .iter()
         .filter(|unit| {
@@ -53,9 +51,52 @@ pub(super) fn collect_units(
             source: &unit.source,
         })
         .collect();
-    let bridge_accesses = inventory_bridge_accesses(&bridge_sources)
-        .map_err(|error| format!("cannot inventory legacy/canonical bridges:\n{error}"))?;
 
+    let run_parallel = units.len() >= 16 && crate::parallel::worker_count(3) > 1;
+    let (registry_accesses, bridge_accesses, builder) = if run_parallel {
+        let mut registry_result = None;
+        let mut bridge_result = None;
+        let mut builder_result = None;
+        std::thread::scope(|scope| {
+            let registry_handle = std::thread::Builder::new()
+                .name("arch-registry".to_owned())
+                .stack_size(crate::parallel::WORKER_STACK_BYTES)
+                .spawn_scoped(scope, || {
+                    inventory_registry_accesses(&registry_sources).map_err(|error| {
+                        format!("cannot inventory direct registry accesses:\n{error}")
+                    })
+                })
+                .expect("failed to spawn registry inventory thread");
+            let bridge_handle = std::thread::Builder::new()
+                .name("arch-bridge".to_owned())
+                .stack_size(crate::parallel::WORKER_STACK_BYTES)
+                .spawn_scoped(scope, || {
+                    inventory_bridge_accesses(&bridge_sources).map_err(|error| {
+                        format!("cannot inventory legacy/canonical bridges:\n{error}")
+                    })
+                })
+                .expect("failed to spawn bridge inventory thread");
+            builder_result = Some(collect_syntax_builder(&units));
+            registry_result = Some(registry_handle.join().expect("registry thread panicked"));
+            bridge_result = Some(bridge_handle.join().expect("bridge thread panicked"));
+        });
+        (
+            registry_result.unwrap()?,
+            bridge_result.unwrap()?,
+            builder_result.unwrap()?,
+        )
+    } else {
+        let registry_accesses = inventory_registry_accesses(&registry_sources)
+            .map_err(|error| format!("cannot inventory direct registry accesses:\n{error}"))?;
+        let bridge_accesses = inventory_bridge_accesses(&bridge_sources)
+            .map_err(|error| format!("cannot inventory legacy/canonical bridges:\n{error}"))?;
+        let builder = collect_syntax_builder(&units)?;
+        (registry_accesses, bridge_accesses, builder)
+    };
+    builder.finish(registry_accesses, persistence_accesses, bridge_accesses)
+}
+
+fn collect_syntax_builder(units: &[SourceUnit]) -> Result<BaselineBuilder, String> {
     let mut parsed_units = Vec::new();
     for unit in units {
         if unit.availability.source_class().is_none() {
@@ -65,17 +106,7 @@ pub(super) fn collect_units(
             .map_err(|error| format!("cannot parse {}: {error}", unit.source_path.display()))?;
         parsed_units.push((unit, syntax));
     }
-    let identity_sources: Vec<_> = parsed_units
-        .iter()
-        .map(|(unit, _)| BridgeSource {
-            package: unit.role.package_name(),
-            module: &unit.logical_module_path,
-            source_path: &unit.repository_relative_path,
-            inherited_cfg: &unit.cfg,
-            source: &unit.source,
-        })
-        .collect();
-    let mut owner_types = core_owner::resolve_owner_types(&parsed_units, &identity_sources)?;
+    let mut owner_types = core_owner::resolve_owner_types(&parsed_units)?;
     let mut builder = BaselineBuilder::default();
     builder.session_core_owner_impl_providers = std::mem::take(&mut owner_types.impl_providers);
     for (unit, syntax) in parsed_units {
@@ -99,7 +130,7 @@ pub(super) fn collect_units(
         );
     }
     core_owner::install_resolved_field_bindings(owner_types, &mut builder);
-    builder.finish(registry_accesses, persistence_accesses, bridge_accesses)
+    Ok(builder)
 }
 
 pub(crate) fn repository_relative_path(
@@ -134,10 +165,15 @@ pub(super) fn repository_units(
 ) -> Result<Vec<SourceUnit>, String> {
     let package_root = repository_root.join(package_root);
     let crate_root = repository_root.join(crate_root);
-    let (mounts, _) = audit_package_source_mounts(&package_root, &[crate_root])?;
-    let spliced_contexts = crate::ownership::spliced_child_contexts(&mounts)?;
+    let mut details = audit_package_source_graph_details(&package_root, &[crate_root])?;
+    let spliced_contexts = spliced_child_contexts_from_graph(&details);
+    let parents_with_path: BTreeSet<PathBuf> = details
+        .explicit_path_mounts
+        .iter()
+        .map(|edge| edge.parent.clone())
+        .collect();
     let mut units = Vec::new();
-    for (source_path, contexts) in mounts {
+    for (source_path, contexts) in details.mounts {
         // Filtered by context, not by file: see the workspace collector for why
         // a file reached both through `#[path]` and ordinarily keeps the
         // ordinary mount.
@@ -154,7 +190,14 @@ pub(super) fn repository_units(
         if contexts.is_empty() {
             continue;
         }
-        let source = read_spliced_source(&source_path, &package_root)?;
+        let source = if parents_with_path.contains(&source_path) {
+            read_spliced_source(&source_path, &package_root)?
+        } else {
+            details
+                .sources
+                .remove(&source_path)
+                .ok_or_else(|| format!("missing cached source for {}", source_path.display()))?
+        };
         for SourceMountContext {
             logical_module_path,
             cfg,
@@ -227,114 +270,93 @@ pub(super) fn collect_repository_baseline_with_persistence(
     repository_root: &Path,
     with_persistence: bool,
 ) -> Result<SessionSyntaxBaseline, String> {
-    let mut units = repository_units(
-        repository_root,
-        PackageRole::World,
-        WORLD_PACKAGE_ROOT,
-        WORLD_CRATE_ROOT,
-    )?;
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldCore,
-        WORLD_CORE_PACKAGE_ROOT,
-        WORLD_CORE_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldSocial,
-        WORLD_SOCIAL_PACKAGE_ROOT,
-        WORLD_SOCIAL_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldSpell,
-        WORLD_SPELL_PACKAGE_ROOT,
-        WORLD_SPELL_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldInteraction,
-        WORLD_INTERACTION_PACKAGE_ROOT,
-        WORLD_INTERACTION_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldInstances,
-        WORLD_INSTANCES_PACKAGE_ROOT,
-        WORLD_INSTANCES_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldVisibility,
-        WORLD_VISIBILITY_PACKAGE_ROOT,
-        WORLD_VISIBILITY_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldLoot,
-        WORLD_LOOT_PACKAGE_ROOT,
-        WORLD_LOOT_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldEntities,
-        WORLD_ENTITIES_PACKAGE_ROOT,
-        WORLD_ENTITIES_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldInventory,
-        WORLD_INVENTORY_PACKAGE_ROOT,
-        WORLD_INVENTORY_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldLifecycle,
-        WORLD_LIFECYCLE_PACKAGE_ROOT,
-        WORLD_LIFECYCLE_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldCharacter,
-        WORLD_CHARACTER_PACKAGE_ROOT,
-        WORLD_CHARACTER_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldQuest,
-        WORLD_QUEST_PACKAGE_ROOT,
-        WORLD_QUEST_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldLootOps,
-        WORLD_LOOT_OPS_PACKAGE_ROOT,
-        WORLD_LOOT_OPS_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::WorldApplication,
-        WORLD_APPLICATION_PACKAGE_ROOT,
-        WORLD_APPLICATION_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::Server,
-        SERVER_PACKAGE_ROOT,
-        SERVER_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::Network,
-        NETWORK_PACKAGE_ROOT,
-        NETWORK_CRATE_ROOT,
-    )?);
-    units.extend(repository_units(
-        repository_root,
-        PackageRole::Social,
-        SOCIAL_PACKAGE_ROOT,
-        SOCIAL_CRATE_ROOT,
-    )?);
+    const PACKAGES: &[(PackageRole, &str, &str)] = &[
+        (PackageRole::World, WORLD_PACKAGE_ROOT, WORLD_CRATE_ROOT),
+        (
+            PackageRole::WorldCore,
+            WORLD_CORE_PACKAGE_ROOT,
+            WORLD_CORE_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldSocial,
+            WORLD_SOCIAL_PACKAGE_ROOT,
+            WORLD_SOCIAL_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldSpell,
+            WORLD_SPELL_PACKAGE_ROOT,
+            WORLD_SPELL_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldInteraction,
+            WORLD_INTERACTION_PACKAGE_ROOT,
+            WORLD_INTERACTION_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldInstances,
+            WORLD_INSTANCES_PACKAGE_ROOT,
+            WORLD_INSTANCES_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldVisibility,
+            WORLD_VISIBILITY_PACKAGE_ROOT,
+            WORLD_VISIBILITY_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldLoot,
+            WORLD_LOOT_PACKAGE_ROOT,
+            WORLD_LOOT_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldEntities,
+            WORLD_ENTITIES_PACKAGE_ROOT,
+            WORLD_ENTITIES_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldInventory,
+            WORLD_INVENTORY_PACKAGE_ROOT,
+            WORLD_INVENTORY_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldLifecycle,
+            WORLD_LIFECYCLE_PACKAGE_ROOT,
+            WORLD_LIFECYCLE_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldCharacter,
+            WORLD_CHARACTER_PACKAGE_ROOT,
+            WORLD_CHARACTER_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldQuest,
+            WORLD_QUEST_PACKAGE_ROOT,
+            WORLD_QUEST_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldLootOps,
+            WORLD_LOOT_OPS_PACKAGE_ROOT,
+            WORLD_LOOT_OPS_CRATE_ROOT,
+        ),
+        (
+            PackageRole::WorldApplication,
+            WORLD_APPLICATION_PACKAGE_ROOT,
+            WORLD_APPLICATION_CRATE_ROOT,
+        ),
+        (PackageRole::Server, SERVER_PACKAGE_ROOT, SERVER_CRATE_ROOT),
+        (
+            PackageRole::Network,
+            NETWORK_PACKAGE_ROOT,
+            NETWORK_CRATE_ROOT,
+        ),
+        (PackageRole::Social, SOCIAL_PACKAGE_ROOT, SOCIAL_CRATE_ROOT),
+    ];
+    let units: Vec<SourceUnit> =
+        crate::parallel::par_try_map(PACKAGES, |&(role, pkg_root, crate_root)| {
+            repository_units(repository_root, role, pkg_root, crate_root)
+        })?
+        .into_iter()
+        .flatten()
+        .collect();
     let persistence_accesses = if with_persistence {
         collect_workspace_persistence_baseline(repository_root)?
     } else {
@@ -617,8 +639,8 @@ pub(super) fn check_repository_scoped(
         .iter()
         .filter(|access| access.source_class == "test_fixture")
         .count();
-    debug_assert_eq!(production_persistence_rows, semantic_production_rows);
-    debug_assert_eq!(test_persistence_rows, semantic_test_rows);
+    assert_eq!(production_persistence_rows, semantic_production_rows);
+    assert_eq!(test_persistence_rows, semantic_test_rows);
     Ok(format!(
         "session ownership: PASS ({production_session_fields} production + {test_session_fields} \
          test-fixture WorldSession fields; {} impl owners / {} exact associated \

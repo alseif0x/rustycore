@@ -61,7 +61,6 @@ members = [
     "crates/world-server",
     # Tooling
     "crates/capture-diff",
-    "tools/xtask",
     "crates/wow-util-collections",
 ]
 exclude = [
@@ -241,6 +240,19 @@ split-debuginfo = "unpacked"
 # paid once and refunded on every run. At opt-level 0 the crypto, protobuf and
 # sqlx stacks are slow enough to distort debugging.
 [profile.dev.package."*"]
+opt-level = 2
+
+# Optimize heavy startup/data workspace crates in dev so debug `world-server`
+# boots in seconds instead of minutes while gameplay crates stay fast to rebuild.
+[profile.dev.package.wow-core]
+opt-level = 2
+[profile.dev.package.wow-data]
+opt-level = 2
+[profile.dev.package.wow-database]
+opt-level = 2
+[profile.dev.package.wow-conditions]
+opt-level = 2
+[profile.dev.package.wow-recastdetour]
 opt-level = 2
 
 # Build scripts and proc macros (prost-build) execute during the build itself,

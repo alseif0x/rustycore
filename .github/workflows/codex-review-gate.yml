@@ -3,7 +3,6 @@ name: Codex Review Gate
 on:
   pull_request:
     branches:
-      - "3.4.3"
       - "forever"
     types:
       - opened

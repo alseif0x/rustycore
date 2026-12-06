@@ -1,108 +1,78 @@
 ---
 name: design-rustycore-architecture
-description: Design, audit, or challenge RustyCore architecture and plans when ownership, runtime, dependency, or extension boundaries are in question. Compare alternatives against current evidence and the user's goals. Not for routine fixes or implementing an already approved behavior-preserving refactor.
+description: "Design, audit, or challenge RustyCore Forever architecture and plans when ownership, runtime, dependency, or #583 extension boundaries are in question. Compare alternatives against current evidence and goals. Not for routine fixes or implementing an already approved refactor."
 ---
 
 # Design RustyCore Architecture
 
 Evaluate architecture by the capabilities it enables and the risks it controls. This is a
-decision method, not a fixed crate map, technology choice, issue sequence, or current-state audit.
+decision method, not a fixed crate map, technology choice, or status log. Project-wide rules,
+build-70170 fidelity, safety, and Git gates live in [AGENTS.md](../../../AGENTS.md).
 
-## 1. Start with the requested outcome
+## 1. Start with the outcome and evidence
 
-Identify the capability, scope, and acceptance the user needs. Distinguish analysis from execution.
-Do not measure success solely by fields moved, file sizes, crate counts, or closed issues.
-Physical navigability is a separate acceptance criterion, not proof of semantic modularity.
-Preserve useful completed work without treating its design as beyond challenge.
+- Define the capability, scope, and acceptance needed; distinguish analysis from execution.
+- Do not measure success by fields moved, file counts, or crate counts alone; physical
+  navigability is an independent criterion, not proof of semantic modularity.
+- Inspect current callers, owners, manifests, and tests before relying on summaries. For
+  Forever (`1.60.1.70170`) protocol, login, and lifecycle behavior, treat
+  [forever-login.md](../../../docs/operations/forever-login.md) and real build-70170 captures
+  as primary authority (3.4.3 compatibility is not a Forever requirement); use
+  `/home/server/woltk-trinity-legacy` (3.4.3) and `/home/server/azerothcore-wotlk-reference`
+  (3.3.5a) as inherited/complementary gameplay references only. Distinguish `implemented`,
+  `production-integrated`, and `parity-proven`.
+- Keep dated architecture snapshots and campaign plans in project docs (`docs/architecture/`),
+  never embedded in this skill.
 
-## 2. Establish relevant evidence
+## 2. Compare meaningful alternatives
 
-Read `AGENTS.md` completely and follow its kickoff. Consult relevant parts of `docs/migration/STATE.md`,
-the active issue/checkpoint, `PORT_PLAN.md`, and affected ADRs; inspect the actual callers, owners,
-manifests, and tests before relying on their claims. A bounded question does not require a fresh
-whole-workspace inventory or a complete historical-log read.
+- For any consequential decision, compare retaining/improving the current design against
+  credible alternatives across: capability benefits, complexity, migration cost, failure risks,
+  and what evidence would falsify the recommendation.
+- Measure representative paths when performance matters. Neither ECS nor a specific crate
+  layout or topology is an end in itself.
+- Uncertain ownership is a subject for analysis, not a ban on proposals: state assumptions and
+  settle ownership and execution contracts before enabling new writers or concurrency.
 
-For affected base-server behavior, locate exact C++ owners and call paths under
-the versioned references in AGENTS.md; start with the 3.4.3 fork and use its
-complementary-source policy for missing or suspect gameplay. Use target-build
-captures to resolve incomplete, ambiguous or version-dependent behavior. Existing
-Rust and old tests are not parity proof. Distinguish implemented, integrated, and parity-proven.
-Keep architecture snapshots and campaign plans in project documents with a date, audited commit,
-and coverage limits, not embedded in this skill.
+## 3. Ownership, concurrency, and durability contracts
 
-## 3. Compare meaningful alternatives
+- Keep one canonical authority per mutable state and one execution owner per transition. Trace
+  readers, writers, lifetime, persistence, and publication together; any temporary mirror needs
+  an explicit sync direction and retirement condition.
+- Separate domain rules from transport, SQL, and composition. Prefer private modules while
+  boundaries evolve; justify crates, traits, and tasks by a concrete contract, not diagram
+  compliance. Never expose internals solely to relocate code or tests.
+- Never hold synchronous locks or map/entity guards across `.await`, or run I/O or packet
+  delivery under a map lock. An intentional async operation gate may span `.await` only with an
+  explicit owner, lock order, cancellation/recovery contract, and blocking scope.
+- Never drop a persistence/COMMIT fence merely to satisfy a blanket lock rule; preserve coherent
+  mutation, commit classification, publication, and backpressure semantics when changing owners.
 
-For a consequential decision, compare retaining or improving the existing design with credible
-alternatives. Explain capability benefits, complexity, migration cost, failure risks, and what
-evidence would change the recommendation. Measure representative paths when performance matters.
-Neither ECS nor a particular library, crate layout, or deployment topology is an end in itself.
+## 4. Modularity and `#583` module boundary criteria
 
-Uncertain ownership is a subject for analysis, not a reason to forbid proposals. State assumptions;
-resolve ownership and execution contracts before enabling new writers or concurrency. Existing
-approved decisions govern execution until an authorized replacement; they are not correctness proof.
+- Apply both semantic and physical criteria from
+  [structure-and-conventions.md](../../../docs/architecture/structure-and-conventions.md) to
+  production code, tests, and fixtures. Do not replace one monolith with a distributed God object
+  or a giant fixture file. Plan legacy-file retirement inside the approved macro.
+- Distinguish three surfaces: internal organization, external extension contracts (`#583`), and
+  private runtime storage.
+- For external extensibility, define acceptance via a useful independent module exercising the
+  public contract (`wow-module-api` / `wow-script`) without patching core or importing core
+  storage, `WorldSession`, `<Domain>State`, entity guards, SQL connections, or packet writers.
+  In-process `modules/` composed via `tools/modules/compose.py` + `modules.lock.toml` are trusted
+  native code, not a sandbox or hot-reload boundary.
+- Specify before-decision hooks, confirmed-result notifications, composition order, conflict and
+  failure handling, and module-state lifetime/persistence.
+- Zero optional modules must preserve base behavior and required first-party scripts; optional
+  modules cannot bypass core integrity invariants. Never claim isolation or hot-reload without
+  implementation and evidence.
 
-## 4. Preserve invariants, not physical layouts
+## 5. Proportional cuts and handoff
 
-Keep one canonical authority per mutable state and one execution owner per transition. Trace the
-affected readers, writers, lifetime, persistence, and publication together; temporary mirrors need
-an explicit sync direction and retirement condition. Semantic ownership does not require a fixed
-class, struct, crate, or storage backend. Preserve C++ phase order and base behavior; handle proven
-legacy defects through the project's fidelity policy, separately from behavior-preserving changes.
-
-Keep domain rules separate from transport, SQL, and composition. Prefer private modules while
-boundaries evolve; justify crates, traits, and tasks by a useful contract, not diagram compliance.
-Do not expose internals just to relocate code or tests.
-
-Never carry synchronous locks or map/entity state guards across `.await`, or perform I/O or packet
-delivery under a map lock. An intentional asynchronous operation gate may span `.await` when its
-owner, lock order, cancellation/recovery, and blocking scope are explicit; do not remove a persistence
-fence merely to satisfy a blanket lock rule. Preserve coherent mutation/commit/publication and
-backpressure semantics when changing an owner.
-
-## 5. Demonstrate modularity when it is the goal
-
-For module boundaries, source decomposition or refactor plans, read
-`docs/architecture/module-design-guidelines.md` completely. Apply its independent semantic and
-physical criteria to production, tests and fixtures; the project document owns the current
-budgets and exception policy. Prefer a responsibility-oriented module tree inside justified crate
-boundaries. Do not substitute a distributed God object for a giant file, or keep giant files merely
-because the logical aggregate is valid. Treat example skeletons as guides, not mandatory layers.
-Plan legacy file retirement inside the approved macro without adding routine approval gates.
-
-Distinguish internal organization, external extension contracts, and private runtime storage.
-For external extensibility, define acceptance through a useful independent module exercising the
-public contract without patching core implementation or importing its storage, entity guards, SQL
-connections, or packet writers. In design-only work, propose this acceptance; exercise it during
-authorized implementation, not as a prerequisite to discussing alternatives.
-Define the relevant before-decision hooks, confirmed-result notifications, or scoped behavior
-capabilities, including composition order, conflicts, failures, and module-state lifetime/persistence.
-
-Zero optional modules must preserve base behavior and required first-party scripts. Optional
-customization needs an explicit behavior contract and cannot bypass core integrity invariants.
-Address API compatibility and install/update/removal where relevant. A narrow API does not sandbox
-trusted native code; do not promise isolation or hot
-reload without an implementation and evidence. Do not freeze a universal plugin framework from a demo.
-
-## 6. Deliver complete capabilities with proportional evidence
-
-Honor the approved delivery size, including macrodeliverables, with coherent internal commits and
-checkpoints rather than automatic micro-issues, micro-PRs, or repeated approvals. Select cuts by
-complete operations and their dependency/bridge retirement, not a mandatory mechanical-move sequence.
-Keep restructuring and intentional behavior changes distinguishable; do not silently expand or
-reduce accepted scope.
-
-Define focused positive/negative and affected integration/failure coverage for the boundary;
-execute it at completed-delivery acceptance under `AGENTS.md`'s cadence, not per internal slice.
-Retain `AGENTS.md` and explicit issue acceptance gates for capture, live QA, and
-final validation; do not repeat exhaustive audits after every helper or equate partial tests with
-terminal acceptance. Report the verdict, supporting anchors, tradeoffs, remaining risks, and next
-step concisely, with detail proportional to the decision.
-
-## 7. Preserve authority and completion boundaries
-
-Review-only requests remain read-only. Reuse approval within its stated scope; pause an unresolved
-mutation while continuing safe investigation. Changes to plans, behavior, or external systems need
-the applicable authority; this skill grants no new push, merge, deployment, or destructive permissions.
-Once design and implementation are approved, use `$refactor-rustycore-safely` for behavior-preserving
-restructuring without requesting the same approval again. Continue authorized work through acceptance,
-not merely to the next internal checkpoint; distinguish local completion from publication.
+- Select delivery cuts by complete operations and bridge/legacy retirement, keeping refactors
+  distinct from intentional behavior changes.
+- Define focused positive/negative, integration, failure, and build-70170 capture/fixture
+  acceptance criteria for the boundary; report verdict, supporting anchors, tradeoffs, remaining
+  risks, and next step concisely.
+- Once design and scope are approved, execute behavior-preserving restructuring with
+  [develop-rustycore](../develop-rustycore/SKILL.md) without re-requesting the same approval.

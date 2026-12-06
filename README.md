@@ -116,15 +116,15 @@ python3 tools/wow-test-bot/forever_bnet_smoke.py \
 The fixture is loopback-only and the test realm stays offline. No character is
 created and no world is joined. There is no published default password.
 
-The current modular integration also passes `validation-v2 final`. Its verified
-manifest and focused test results are linked from [Current state](docs/migration/STATE.md).
+The current modular integration also passes `./tools/validate-full`. Verified
+milestones and focused test results are tracked in [Current state](docs/migration/STATE.md).
 
 ## Documentation
 
 - [Forever runbook](docs/operations/forever-login.md) — isolated fixture, protocol evidence and current blockers
 - [Current state](docs/migration/STATE.md) — implementation status and acceptance evidence
 - [Extractor guide](https://github.com/alseif0x/rustycore-extractors/blob/forever/README.md) — build, extract and verify resources
-- [Validation V2](docs/operations/validation-v2.md) — local checks and acceptance profiles
+- [Development and validation](docs/operations/development-and-validation.md) — `./tools/validate-full`, local checks, and isolation rules
 - [Documentation map](docs/README.md) — maintained project references
 - [Inherited server setup](docs/wiki/server/setup.md) — 3.4.3 foundation, not a verified Forever world setup
 

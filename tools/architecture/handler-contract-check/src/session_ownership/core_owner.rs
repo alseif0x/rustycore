@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bridge_access::{
     BridgeSource, SuppliedTypeIdentity, TypeIdentityError, TypeIdentityKind, TypeIdentityQuery,
-    resolve_supplied_type_identities,
+    resolve_supplied_type_identities_parsed,
 };
 
 pub(super) const SESSION_CORE_NAME: &str = "SessionCore";
@@ -217,8 +217,7 @@ enum QueryTarget {
 /// excludes generic/wrapper self types; only direct nominal paths and aliases
 /// whose declarations or imports lead back to `SessionCore` enter the query.
 pub(super) fn resolve_owner_types(
-    units: &[(SourceUnit, syn::File)],
-    sources: &[BridgeSource<'_>],
+    units: &[(&SourceUnit, syn::File)],
 ) -> Result<ResolvedOwnerTypes, String> {
     let aliases = session_core_aliases(units);
     let mut owned_queries = Vec::new();
@@ -242,6 +241,21 @@ pub(super) fn resolve_owner_types(
         });
     }
 
+    let identity_sources: Vec<_> = units
+        .iter()
+        .map(|(unit, syntax)| {
+            (
+                BridgeSource {
+                    package: unit.role.package_name(),
+                    module: &unit.logical_module_path,
+                    source_path: &unit.repository_relative_path,
+                    inherited_cfg: &unit.cfg,
+                    source: &unit.source,
+                },
+                syntax,
+            )
+        })
+        .collect();
     let queries = owned_queries
         .iter()
         .map(|query| TypeIdentityQuery {
@@ -251,7 +265,7 @@ pub(super) fn resolve_owner_types(
             cfg: &query.cfg,
         })
         .collect::<Vec<_>>();
-    let results = resolve_supplied_type_identities(sources, &queries)
+    let results = resolve_supplied_type_identities_parsed(&identity_sources, &queries)
         .map_err(|error| format!("cannot resolve SessionCore nominal ownership: {error}"))?;
     if results.len() != owned_queries.len() {
         return Err(format!(
@@ -496,7 +510,7 @@ fn last_type_path_ident(ty: &Type) -> Option<String> {
         .map(|segment| segment.ident.to_string())
 }
 
-fn session_core_aliases(units: &[(SourceUnit, syn::File)]) -> BTreeSet<String> {
+fn session_core_aliases(units: &[(&SourceUnit, syn::File)]) -> BTreeSet<String> {
     let mut aliases = BTreeSet::from([SESSION_CORE_NAME.to_owned()]);
     loop {
         let previous_len = aliases.len();
