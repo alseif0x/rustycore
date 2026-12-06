@@ -52,6 +52,38 @@ impl wow_world_spell::SpellExecutionHostLikeCpp for WorldSession {
         )
     }
 
+    fn check_client_reagents_like_cpp(
+        &mut self,
+        spell_info: &wow_data::SpellInfo,
+        cast_id: ObjectGuid,
+        visual: &wow_packet::packets::spell::SpellCastVisual,
+        metadata: wow_entities::SpellCastMetadata,
+    ) -> bool {
+        wow_world_application::check_client_reagents_like_cpp(
+            self, spell_info, cast_id, visual, metadata,
+        )
+    }
+
+    fn take_client_reagents_like_cpp(
+        &mut self,
+        spell_info: &wow_data::SpellInfo,
+        cast_id: ObjectGuid,
+        visual: &wow_packet::packets::spell::SpellCastVisual,
+        metadata: wow_entities::SpellCastMetadata,
+    ) -> bool {
+        wow_world_application::take_client_reagents_like_cpp(
+            self, spell_info, cast_id, visual, metadata,
+        )
+    }
+
+    fn apply_client_spell_cooldown_like_cpp(
+        &mut self,
+        spell_info: &wow_data::SpellInfo,
+        metadata: wow_entities::SpellCastMetadata,
+    ) -> bool {
+        wow_world_application::apply_client_spell_cooldown_like_cpp(self, spell_info, metadata)
+    }
+
     fn take_server_normal_cast_item_like_cpp(
         &mut self,
         spell_info: &wow_data::SpellInfo,

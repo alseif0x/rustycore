@@ -23,6 +23,7 @@ impl SpellStore {
             spell_misc_attributes: HashMap::new(),
             spell_misc_attributes_by_difficulty: HashMap::new(),
             spell_interrupt_flags: HashMap::new(),
+            spell_cast_interrupt_flags: HashMap::new(),
             spell_interrupt_rows_by_id: BTreeMap::new(),
             spell_hit_categories_by_difficulty: HashMap::new(),
             spell_categories_loaded: false,
@@ -39,6 +40,7 @@ impl SpellStore {
             power_costs_by_difficulty_like_cpp: HashMap::new(),
             power_cost_payload_loaded_like_cpp: false,
             spell_focus_requirements_like_cpp: HashMap::new(),
+            spell_facing_caster_flags_like_cpp: HashMap::new(),
         }
     }
     pub(super) fn make_pair64_like_cpp(low: i32, high: i32) -> u64 {
@@ -466,6 +468,7 @@ impl SpellStore {
             let row = SpellHitMiscRowLikeCpp {
                 record_id: misc.id,
                 school_mask: misc.school_mask,
+                range_index: misc.range_index,
                 speed: misc.speed,
                 launch_delay: misc.launch_delay,
             };
@@ -570,10 +573,11 @@ impl SpellStore {
         spell_interrupts_store: &crate::spell_db2::SpellInterruptsStore,
     ) {
         for interrupts in spell_interrupts_store.entries_like_cpp() {
-            self.store_signed_interrupt_row_by_id_like_cpp(
+            self.store_signed_interrupt_row_with_cast_flags_by_id_like_cpp(
                 interrupts.id,
                 interrupts.spell_id,
                 interrupts.difficulty_id,
+                u32::from(interrupts.interrupt_flags as u16),
                 interrupts.aura_interrupt_flags,
                 interrupts.channel_interrupt_flags,
             );
@@ -583,11 +587,30 @@ impl SpellStore {
     /// Apply one file/hotfix `SpellInterrupts` row. DB2 stores the bit fields
     /// as signed integers, while C++ preserves their complete `uint32` bit
     /// pattern in `SpellInfo`.
+    #[cfg(test)]
     pub(in crate::spell) fn store_signed_interrupt_row_by_id_like_cpp(
         &mut self,
         row_id: u32,
         spell_id: u32,
         difficulty_id: u8,
+        aura_interrupt_flags: [i32; 2],
+        channel_interrupt_flags: [i32; 2],
+    ) -> bool {
+        self.store_signed_interrupt_row_with_cast_flags_by_id_like_cpp(
+            row_id,
+            spell_id,
+            difficulty_id,
+            0,
+            aura_interrupt_flags,
+            channel_interrupt_flags,
+        )
+    }
+    pub(in crate::spell) fn store_signed_interrupt_row_with_cast_flags_by_id_like_cpp(
+        &mut self,
+        row_id: u32,
+        spell_id: u32,
+        difficulty_id: u8,
+        cast_interrupt_flags: u32,
         aura_interrupt_flags: [i32; 2],
         channel_interrupt_flags: [i32; 2],
     ) -> bool {
@@ -598,6 +621,7 @@ impl SpellStore {
             row_id,
             SpellInterruptRowLikeCpp {
                 key: (spell_id, difficulty_id),
+                cast_interrupt_flags,
                 flags: (
                     aura_interrupt_flags.map(|flag| flag as u32),
                     channel_interrupt_flags.map(|flag| flag as u32),
@@ -611,8 +635,11 @@ impl SpellStore {
     /// records resolve to the same spell/difficulty key.
     pub(in crate::spell) fn rebuild_interrupt_flags_from_rows_like_cpp(&mut self) {
         self.spell_interrupt_flags.clear();
+        self.spell_cast_interrupt_flags.clear();
         for row in self.spell_interrupt_rows_by_id.values() {
             self.spell_interrupt_flags.insert(row.key, row.flags);
+            self.spell_cast_interrupt_flags
+                .insert(row.key, row.cast_interrupt_flags);
         }
     }
     /// Import world-DB `serverside_spell` interrupt masks into the same
@@ -636,6 +663,10 @@ impl SpellStore {
                 info.row.difficulty_id as u8,
                 info.row.aura_interrupt_flags,
                 info.row.channel_interrupt_flags,
+            );
+            self.spell_cast_interrupt_flags.insert(
+                (spell_id, info.row.difficulty_id as u8),
+                info.row.interrupt_flags,
             );
         }
         self.apply_interrupt_flag_corrections_like_cpp();
@@ -755,29 +786,43 @@ impl SpellStore {
     ) {
         // C++'s DB2 iteration assigns this DIFFICULTY_NONE slot in record-ID
         // order, so a duplicated SpellID resolves to the highest record ID.
-        let mut effective_by_spell: HashMap<i32, (u32, u16)> = HashMap::new();
+        let mut effective_by_spell: HashMap<i32, (u32, u16, u8)> = HashMap::new();
         for entry in spell_casting_requirements_store.entries_like_cpp() {
             effective_by_spell
                 .entry(entry.spell_id)
                 .and_modify(|current| {
                     if entry.id > current.0 {
-                        *current = (entry.id, entry.requires_spell_focus);
+                        *current = (
+                            entry.id,
+                            entry.requires_spell_focus,
+                            entry.facing_caster_flags,
+                        );
                     }
                 })
-                .or_insert((entry.id, entry.requires_spell_focus));
+                .or_insert((
+                    entry.id,
+                    entry.requires_spell_focus,
+                    entry.facing_caster_flags,
+                ));
         }
 
         self.spell_focus_requirements_like_cpp = effective_by_spell
             .iter()
-            .map(|(&spell_id, &(_, requires_spell_focus))| {
+            .map(|(&spell_id, &(_, requires_spell_focus, _))| {
                 (spell_id, u32::from(requires_spell_focus))
+            })
+            .collect();
+        self.spell_facing_caster_flags_like_cpp = effective_by_spell
+            .iter()
+            .filter_map(|(&spell_id, &(_, _, facing_caster_flags))| {
+                (facing_caster_flags != 0).then_some((spell_id, facing_caster_flags))
             })
             .collect();
 
         for spell in self.spells.values_mut() {
             spell.requires_spell_focus = effective_by_spell
                 .get(&spell.spell_id)
-                .map_or(0, |(_, requires_spell_focus)| {
+                .map_or(0, |(_, requires_spell_focus, _)| {
                     u32::from(*requires_spell_focus)
                 });
         }
@@ -894,6 +939,85 @@ impl SpellStore {
             *visited_entry = true;
 
             difficulty_id = difficulty_store?.fallback_difficulty_id_like_cpp(difficulty_id)?;
+        }
+    }
+    /// Resolve C++ `SpellInfo::InterruptFlags` (`SpellInterrupts.InterruptFlags`)
+    /// through the map difficulty fallback chain.
+    pub fn cast_interrupt_flags_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> u32 {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            if let Some(&flags) = self
+                .spell_cast_interrupt_flags
+                .get(&(spell_id, difficulty_id))
+            {
+                return flags;
+            }
+            let visited_entry = &mut visited[usize::from(difficulty_id)];
+            if *visited_entry {
+                return 0;
+            }
+            *visited_entry = true;
+            let Some(next) = difficulty_store
+                .and_then(|store| store.fallback_difficulty_id_like_cpp(difficulty_id))
+            else {
+                return if difficulty_id != 0 {
+                    self.spell_cast_interrupt_flags
+                        .get(&(spell_id, 0))
+                        .copied()
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+            };
+            difficulty_id = next;
+        }
+    }
+    /// C++ `SpellInfo::FacingCasterFlags` from `SpellCastingRequirements.db2`.
+    pub fn facing_caster_flags_like_cpp(&self, spell_id: i32) -> u8 {
+        self.spell_facing_caster_flags_like_cpp
+            .get(&spell_id)
+            .copied()
+            .unwrap_or(0)
+    }
+    /// Resolve `SpellMisc.RangeIndex` through the map difficulty fallback chain.
+    pub fn range_index_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<u16> {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            if let Some(misc) = self
+                .spell_hit_misc_by_difficulty
+                .get(&(spell_id, difficulty_id))
+            {
+                return Some(misc.range_index);
+            }
+            let visited_entry = &mut visited[usize::from(difficulty_id)];
+            if *visited_entry {
+                return None;
+            }
+            *visited_entry = true;
+            let Some(next) = difficulty_store
+                .and_then(|store| store.fallback_difficulty_id_like_cpp(difficulty_id))
+            else {
+                return if difficulty_id != 0 {
+                    self.spell_hit_misc_by_difficulty
+                        .get(&(spell_id, 0))
+                        .map(|misc| misc.range_index)
+                } else {
+                    None
+                };
+            };
+            difficulty_id = next;
         }
     }
     /// C++ `SpellInfo::HasAuraInterruptFlag` for the two

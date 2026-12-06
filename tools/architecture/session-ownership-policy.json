@@ -38564,6 +38564,19 @@
           "module": "crate::session",
           "trait_path": "PlayerMovementHostLikeCpp",
           "kind": "method",
+          "name": "interrupt_active_spell_cast_on_movement_like_cpp",
+          "visibility": "private",
+          "signature": "fn interrupt_active_spell_cast_on_movement_like_cpp (& mut self) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "PlayerMovementHostLikeCpp",
+          "kind": "method",
           "name": "remove_auras_with_interrupt_flags_like_cpp",
           "visibility": "private",
           "signature": "fn remove_auras_with_interrupt_flags_like_cpp (& mut self , flags : u32 , flags2 : u32) -> usize",
@@ -38944,6 +38957,19 @@
           "name": "check_power",
           "visibility": "private",
           "signature": "fn check_power (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "Runtime",
+          "kind": "method",
+          "name": "check_cast_prerequisites_like_cpp",
+          "visibility": "private",
+          "signature": "fn check_cast_prerequisites_like_cpp (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp , target_guid : ObjectGuid , dst_pos : Option < wow_core :: Position > , cast_time_ms : u32 , metadata : SpellCastMetadata ,) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -41172,9 +41198,48 @@
           "module": "crate::session",
           "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
           "kind": "method",
+          "name": "apply_client_spell_cooldown_like_cpp",
+          "visibility": "private",
+          "signature": "fn apply_client_spell_cooldown_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
+          "name": "check_client_reagents_like_cpp",
+          "visibility": "private",
+          "signature": "fn check_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
           "name": "server_normal_pre_go_like_cpp",
           "visibility": "private",
           "signature": "fn server_normal_pre_go_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> Result < wow_world_spell :: ServerNormalPreGoPlanLikeCpp , wow_world_spell :: ServerNormalPreGoFailureLikeCpp , >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
+          "name": "take_client_reagents_like_cpp",
+          "visibility": "private",
+          "signature": "fn take_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": [

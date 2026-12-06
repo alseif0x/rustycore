@@ -730,6 +730,7 @@ impl SpellEffectInfo {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct SpellInterruptRowLikeCpp {
     pub(super) key: (i32, u8),
+    pub(super) cast_interrupt_flags: u32,
     pub(super) flags: ([u32; 2], [u32; 2]),
 }
 

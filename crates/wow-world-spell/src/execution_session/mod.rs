@@ -56,6 +56,7 @@ pub use target_resolution::{
     normalize_hearthstone_spell_start_target_data_like_cpp,
 };
 
+mod cast_prerequisites;
 mod cast_state;
 mod checks;
 mod completion;
@@ -93,6 +94,7 @@ pub struct ServerNormalPreGoPlanLikeCpp {
     pub take_cast_item_before_effects: bool,
 }
 
+pub use cast_prerequisites::*;
 pub use cast_state::*;
 pub use checks::*;
 pub use destinations::*;
@@ -132,6 +134,39 @@ pub trait SpellExecutionHostLikeCpp:
         visual: &wow_packet::packets::spell::SpellCastVisual,
         metadata: SpellCastMetadata,
     ) -> Result<ServerNormalPreGoPlanLikeCpp, ServerNormalPreGoFailureLikeCpp>;
+    /// Check reagent/currency costs for a normal client cast during prepare.
+    /// Sends `SMSG_CAST_FAILED(Reagents)` and returns `false` on shortage.
+    fn check_client_reagents_like_cpp(
+        &mut self,
+        _spell_info: &wow_data::SpellInfo,
+        _cast_id: ObjectGuid,
+        _visual: &wow_packet::packets::spell::SpellCastVisual,
+        _metadata: SpellCastMetadata,
+    ) -> bool {
+        true
+    }
+    /// Atomically re-check and debit reagent/currency costs for a normal client
+    /// cast before `SMSG_SPELL_GO`. Sends `SMSG_CAST_FAILED(Reagents)` and
+    /// returns `false` if reagents were removed mid-cast.
+    fn take_client_reagents_like_cpp(
+        &mut self,
+        _spell_info: &wow_data::SpellInfo,
+        _cast_id: ObjectGuid,
+        _visual: &wow_packet::packets::spell::SpellCastVisual,
+        _metadata: SpellCastMetadata,
+    ) -> bool {
+        true
+    }
+    /// Record per-spell/category cooldown or consume a spell charge in native
+    /// `SpellHistory` for a normal client cast. Returns `true` when handled via
+    /// canonical `SpellHistory`, or `false` when the fallback recorder should run.
+    fn apply_client_spell_cooldown_like_cpp(
+        &mut self,
+        _spell_info: &wow_data::SpellInfo,
+        _metadata: SpellCastMetadata,
+    ) -> bool {
+        false
+    }
     /// Source `TakeCastItem`, called at its actual hit-delay phase. The World
     /// adapter re-reads the retained physical item here, after any intervening
     /// effects, and recomputes charge/count consumption.

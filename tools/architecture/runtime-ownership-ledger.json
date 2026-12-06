@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 14951,
-          "test_lines": 168583,
-          "total_lines": 183534,
+          "production_lines": 15003,
+          "test_lines": 169835,
+          "total_lines": 184838,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-11-26 #1339. The shell registers recipient eligibility and local time and supplies the configured announcement range. Login and late award fixtures exercise that handoff.",
+          "latest_growth_review": "2026-12-06 #30. Added thin 1-line Runtime/SpellExecutionHost/PlayerMovementHost thunks (+52 prod lines) delegating C++ CheckCast prerequisites, client reagents, SpellHistory cooldowns/charges, and movement cast interruption to wow-world-spell/wow-world-application, plus focused unit coverage in player_cast_lifecycle/cast_prerequisites.rs (+1252 test lines).",
           "open_retirement_issues": [
             584
           ],

@@ -221,6 +221,7 @@ impl SpellStore {
             SpellHitMiscRowLikeCpp {
                 record_id: u32::MAX,
                 school_mask,
+                range_index: 0,
                 speed: 0.0,
                 launch_delay: 0.0,
             },
@@ -268,6 +269,43 @@ impl SpellStore {
             (spell_id, difficulty_id),
             (aura_interrupt_flags, channel_interrupt_flags),
         );
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_cast_interrupt_flags_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        cast_interrupt_flags: u32,
+    ) {
+        self.spell_cast_interrupt_flags
+            .insert((spell_id, difficulty_id), cast_interrupt_flags);
+    }
+    #[allow(dead_code)]
+    pub fn insert_facing_caster_flags_like_cpp(&mut self, spell_id: i32, facing_caster_flags: u8) {
+        if facing_caster_flags == 0 {
+            self.spell_facing_caster_flags_like_cpp.remove(&spell_id);
+        } else {
+            self.spell_facing_caster_flags_like_cpp
+                .insert(spell_id, facing_caster_flags);
+        }
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_range_index_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        range_index: u16,
+    ) {
+        self.spell_hit_misc_by_difficulty
+            .entry((spell_id, difficulty_id))
+            .and_modify(|row| row.range_index = range_index)
+            .or_insert(SpellHitMiscRowLikeCpp {
+                record_id: u32::MAX,
+                school_mask: 0,
+                range_index,
+                speed: 0.0,
+                launch_delay: 0.0,
+            });
     }
     #[allow(dead_code)]
     pub fn insert_spell_shapeshift_masks_like_cpp(

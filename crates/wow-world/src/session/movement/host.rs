@@ -58,6 +58,10 @@ impl PlayerMovementHostLikeCpp for WorldSession {
         wow_world_spell::remove_auras_with_interrupt_flags_like_cpp(self, flags, flags2)
     }
 
+    fn interrupt_active_spell_cast_on_movement_like_cpp(&mut self) -> bool {
+        wow_world_spell::interrupt_active_player_cast_on_movement_like_cpp(self)
+    }
+
     fn update_zone_represented_like_cpp(&mut self, new_zone: u32, new_area: u32) -> bool {
         wow_world_instances::update_zone_represented_like_cpp(self, new_zone, new_area)
     }

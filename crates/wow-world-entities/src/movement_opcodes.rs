@@ -320,6 +320,9 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: PlayerMovementHostLi
             .set_player_movement_flags_like_cpp(info.flags);
         host.hub_mut()
             .set_player_movement_jump_like_cpp(info.jump.clone());
+        if info.flags.intersects(MovementFlag::MASK_MOVING) {
+            host.interrupt_active_spell_cast_on_movement_like_cpp();
+        }
 
         // TrinityCore returns before `UpdatePosition` and publication for
         // a passenger whose seat permits independent turning. Only the

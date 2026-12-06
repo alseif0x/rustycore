@@ -46,6 +46,11 @@ pub trait PlayerMovementHostLikeCpp: SessionHubHostLikeCpp {
         effect: RepresentedAuraEffectLikeCpp,
     ) -> Option<f32>;
     fn remove_auras_with_interrupt_flags_like_cpp(&mut self, flags: u32, flags2: u32) -> usize;
+    /// Interrupt an active timed player cast when movement begins and the spell
+    /// carries `SpellInterruptFlags::Movement` without a `CastWhileWalking` aura.
+    fn interrupt_active_spell_cast_on_movement_like_cpp(&mut self) -> bool {
+        false
+    }
     fn update_zone_represented_like_cpp(&mut self, new_zone: u32, new_area: u32) -> bool;
     fn check_area_explore_and_outdoor_represented_with_catalogs_like_cpp(
         &mut self,

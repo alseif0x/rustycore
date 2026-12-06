@@ -49,9 +49,10 @@ pub use player_cast_session::{
     tick_pending_spell_cast_request_with_generator_like_cpp,
 };
 pub use player_spell_costs::{
-    apply_server_normal_cooldown_at_cast_start_like_cpp, server_normal_cast_cost_facts_like_cpp,
+    apply_client_spell_cooldown_like_cpp, apply_server_normal_cooldown_at_cast_start_like_cpp,
+    check_client_reagents_like_cpp, server_normal_cast_cost_facts_like_cpp,
     server_normal_cooldown_facts_like_cpp, server_normal_pre_go_like_cpp,
-    take_server_normal_cast_item_like_cpp,
+    take_client_reagents_like_cpp, take_server_normal_cast_item_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use session_lifecycle::{
