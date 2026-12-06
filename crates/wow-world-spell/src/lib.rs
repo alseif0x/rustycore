@@ -100,7 +100,7 @@ pub use execution_session::{
     cast_all_obtain_spells_like_cpp, check_client_cast_prerequisites_like_cpp,
     check_represented_cast_preparation_like_cpp, check_represented_caster_death_like_cpp,
     client_spell_on_cooldown_like_cpp, consume_add_farsight_set_seer_outcome_like_cpp,
-    execute_server_triggered_spell_like_cpp,
+    execute_quest_reward_spells_like_cpp, execute_server_triggered_spell_like_cpp,
     execute_spell_with_visual_and_target_data_and_generator_like_cpp,
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
     finish_or_cancel_active_channel_like_cpp, interrupt_active_player_cast_on_movement_like_cpp,

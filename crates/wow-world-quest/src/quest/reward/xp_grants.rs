@@ -425,7 +425,7 @@ impl QuestRewardCx<'_> {
         }
     }
 
-    fn xp_gain_access_like_cpp(&self) -> CoreXPGainAccessLikeCpp<'_> {
+    pub(super) fn xp_gain_access_like_cpp(&self) -> CoreXPGainAccessLikeCpp<'_> {
         self.player
             .xp_gain_access_like_cpp(self.catalogs, self.config)
     }

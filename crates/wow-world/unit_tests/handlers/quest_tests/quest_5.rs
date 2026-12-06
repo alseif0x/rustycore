@@ -335,8 +335,8 @@ async fn push_quest_to_party_dependent_breadcrumb_active_status_emits_prerequisi
     assert!(!session.represented_push_quest_to_party_outcomes_like_cpp().iter().any(|outcome| matches!(outcome.reason, RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestDependentBreadcrumbQuestsPrerequisite)));
 }
 #[tokio::test]
-async fn push_quest_to_party_breadcrumb_for_quest_remains_unrepresented_without_prerequisite_pair_like_cpp()
- {
+async fn push_quest_to_party_breadcrumb_for_quest_evaluates_recursive_target_eligibility_like_cpp()
+{
     let (mut session, sender_rx) = make_session();
     let sender_guid = session.player_guid().expect("test sender guid");
     let receiver_guid = ObjectGuid::create_player(1, 474);
@@ -350,24 +350,60 @@ async fn push_quest_to_party_breadcrumb_for_quest_remains_unrepresented_without_
     session.set_quest_store(Arc::new(quest_store));
     session.set_quest_pool_store(Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
-    let (_player_registry, receiver_session, receiver_rx) =
+    let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
     receiver_session.sync_player_registry_state_like_cpp();
 
+    // Target quest 9991 is takeable -> breadcrumb push succeeds!
     run_push_quest_to_party(&mut session, shared_quest_id).await;
-
-    assert!(sender_rx.try_recv().is_err());
-    assert!(receiver_rx.try_recv().is_err());
+    assert_eq!(
+        recv_push_quest_result_response(&sender_rx),
+        (
+            receiver_guid,
+            QUEST_PUSH_REASON_SUCCESS_LIKE_CPP,
+            String::new()
+        )
+    );
     assert!(
         session
             .represented_push_quest_to_party_outcomes_like_cpp()
             .iter()
             .any(|outcome| matches!(
                 outcome.reason,
-                RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverEligibilityUnrepresented
+                RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSuccessQuestDetailsPrompted
             ))
     );
-    assert!(!session.represented_push_quest_to_party_outcomes_like_cpp().iter().any(|outcome| matches!(outcome.reason, RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestDependentBreadcrumbQuestsPrerequisite | RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestDependentPreviousQuestsPrerequisite | RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestPreviousQuestPrerequisite)));
+
+    // Once receiver already rewarded target quest 9991, SatisfyQuestBreadcrumbQuest fails
+    // with the exact C++ PREREQUISITE / PREREQUISITE_TO_RECIPIENT pair!
+    add_rewarded_quest(&mut receiver_session, 9991);
+    receiver_session.sync_player_registry_state_like_cpp();
+    run_push_quest_to_party(&mut session, shared_quest_id).await;
+    assert_eq!(
+        recv_push_quest_result_response(&sender_rx),
+        (
+            receiver_guid,
+            QUEST_PUSH_REASON_PREREQUISITE_LIKE_CPP,
+            String::new()
+        )
+    );
+    assert_eq!(
+        recv_push_quest_result_response(&receiver_rx),
+        (
+            sender_guid,
+            QUEST_PUSH_REASON_PREREQUISITE_TO_RECIPIENT_LIKE_CPP,
+            "Quest 7611".to_string()
+        )
+    );
+    assert!(
+        session
+            .represented_push_quest_to_party_outcomes_like_cpp()
+            .iter()
+            .any(|outcome| matches!(
+                outcome.reason,
+                RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSatisfyQuestBreadcrumbQuestPrerequisite
+            ))
+    );
 }
 #[tokio::test]
 async fn push_quest_to_party_reputation_precedes_previous_prerequisite_like_cpp() {

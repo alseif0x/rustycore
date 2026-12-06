@@ -58,6 +58,23 @@ impl wow_world_instances::AreaTriggerHostLikeCpp for WorldSession {
             entered,
         )
     }
+
+    fn handle_area_trigger_quest_explore_like_cpp<'a>(
+        &'a mut self,
+        item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+        trigger_id: u32,
+    ) -> wow_handler::HandlerFuture<'a, ()> {
+        Box::pin(async move {
+            let _ = self
+                .quest_objective_operation_like_cpp(
+                    item_guid_generator,
+                    crate::session::quest::QuestObjectiveOperationLikeCpp::AreaTriggerExplore {
+                        trigger_id,
+                    },
+                )
+                .await;
+        })
+    }
 }
 
 impl GroupSessionHostLikeCpp for WorldSession {

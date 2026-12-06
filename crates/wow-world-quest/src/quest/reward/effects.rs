@@ -11,6 +11,16 @@ impl QuestRewardCx<'_> {
         &mut self,
         quest: &wow_data::quest::QuestTemplate,
     ) {
+        if quest.reward_skill_line_id != 0 && quest.reward_skill_points != 0 {
+            if let (Ok(skill_id), Ok(step)) = (
+                u16::try_from(quest.reward_skill_line_id),
+                u16::try_from(quest.reward_skill_points),
+            ) {
+                let _ = self
+                    .player
+                    .apply_quest_reward_skill_like_cpp(skill_id, step);
+            }
+        }
         #[cfg(any(test, feature = "test-fixtures"))]
         if self.world_test_consumer && quest.reward_skill_line_id != 0 {
             self.quest_state
@@ -19,14 +29,23 @@ impl QuestRewardCx<'_> {
                     quest.reward_skill_points,
                 );
         }
-        #[cfg(not(any(test, feature = "test-fixtures")))]
-        let _ = quest;
     }
 
     pub fn apply_represented_quest_title_and_talent_rewards_like_cpp(
         &mut self,
         quest: &wow_data::quest::QuestTemplate,
     ) {
+        if quest.reward_title_id != 0 {
+            if self
+                .player
+                .apply_quest_reward_title_like_cpp(quest.reward_title_id)
+            {
+                let _ =
+                    self.send_packet_like_cpp(&wow_packet::packets::character::TitleEarnedPkt {
+                        index: quest.reward_title_id,
+                    });
+            }
+        }
         #[cfg(any(test, feature = "test-fixtures"))]
         if self.world_test_consumer && quest.reward_title_id != 0 {
             self.quest_state.fixture_record_quest_reward_title_like_cpp(

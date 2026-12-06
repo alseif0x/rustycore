@@ -57,9 +57,9 @@ pub fn represented_quest_is_important_like_cpp<H: QuestSessionHostLikeCpp>(
     .is_important()
 }
 
-/// C++ anchor: `Player::CanTakeQuest` (Player.cpp:14090–14102).
-/// This keeps the current represented Rust gate order; `SatisfyQuestTimed`
-/// remains unrepresented, so this is not a full-parity claim.
+/// C++ anchor: `Player::CanTakeQuest` (Player.cpp:14090–14102), including
+/// `SatisfyQuestTimed` (Player.cpp:15327–15340) and recursive
+/// `SatisfyQuestBreadcrumbQuest` (Player.cpp:15173–15195).
 pub fn can_take_quest<H: QuestSessionHostLikeCpp>(
     host: &H,
     quest: &wow_data::quest::QuestTemplate,

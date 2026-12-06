@@ -163,6 +163,8 @@ where
     };
     result.health_after =
         finish_native_player_death_like_cpp(host, operation, pvp_death, catalogs).await?;
+    // #32: resync CC unit flags after native death's own RemoveAllAurasOnDeath phase.
+    wow_world_spell::sync_player_cc_unit_flags_like_cpp(host);
     host.core()
         .with_owned_player_mut_like_cpp(|player| {
             player.retire_completed_native_death_operation(operation)

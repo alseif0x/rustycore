@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 #[derive(Default)]
 pub struct QuestCatalogsLikeCpp {
+    pub area_trigger_store: Option<Arc<wow_data::QuestAreaTriggerStoreLikeCpp>>,
     pub faction_reward_store: Option<Arc<wow_data::progression_rewards::QuestFactionRewardStore>>,
     pub info_store: Option<Arc<wow_data::progression_rewards::QuestInfoStore>>,
     pub money_reward_store: Option<Arc<wow_data::progression_rewards::QuestMoneyRewardStore>>,

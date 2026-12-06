@@ -998,6 +998,8 @@ mod item_2;
 mod item_3;
 #[path = "quest_tests/item_4.rs"]
 mod item_4;
+#[path = "quest_tests/lifecycle_41.rs"]
+mod lifecycle_41;
 #[path = "quest_tests/native_quest_log.rs"]
 mod native_quest_log;
 #[path = "quest_tests/quest_1.rs"]

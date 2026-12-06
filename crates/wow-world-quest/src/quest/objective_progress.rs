@@ -310,6 +310,49 @@ pub fn update_storing_flag_like_cpp(
     canonical.flatten()
 }
 
+pub fn mark_quest_explored_like_cpp(
+    owner: &QuestObjectiveAccessLikeCpp<'_>,
+    quest_state: &mut SessionQuestState,
+    quest_id: u32,
+    failed_status: u8,
+    mark_default: bool,
+    world_test_consumer: bool,
+) -> bool {
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if world_test_consumer && owner.owner_handle_absent_like_cpp() {
+        let mut state = quest_state.player_quest_gameplay_fixture_like_cpp();
+        let Some(status) = state.status_mut_like_cpp(quest_id) else {
+            quest_state.apply_player_quest_gameplay_fixture_like_cpp(state);
+            return false;
+        };
+        if status.explored || status.status == failed_status {
+            quest_state.apply_player_quest_gameplay_fixture_like_cpp(state);
+            return false;
+        }
+        status.explored = true;
+        if mark_default {
+            state.mark_status_save_like_cpp(
+                quest_id,
+                wow_entities::PlayerQuestStatusSaveTypeLikeCpp::Default,
+            );
+        }
+        quest_state.apply_player_quest_gameplay_fixture_like_cpp(state);
+        return true;
+    }
+
+    let canonical = owner.mark_quest_explored_like_cpp(quest_id, failed_status, mark_default);
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if world_test_consumer
+        && canonical.is_some()
+        && let Some(state) = owner.player_quest_gameplay_snapshot_like_cpp()
+    {
+        quest_state.apply_player_quest_core_compatibility_like_cpp(&state);
+    }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = (quest_state, world_test_consumer);
+    canonical.unwrap_or(false)
+}
+
 pub fn mark_quest_incomplete_if_complete_like_cpp(
     owner: &QuestObjectiveAccessLikeCpp<'_>,
     quest_state: &mut SessionQuestState,

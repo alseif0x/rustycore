@@ -126,7 +126,14 @@ pub async fn handle_quest_giver_request_reward_with_generator_like_cpp<
 
     // Build rewards block for the offer-reward dialog
     let mut rewards = QuestRewardsBlock::default();
-    rewards.money = quest.reward_money_difficulty as i32;
+    let max_level_bonus_money = if host.hub_ref().player_is_max_level_like_cpp() {
+        quest.reward_bonus_money
+    } else {
+        0
+    };
+    rewards.money = quest
+        .reward_money_difficulty
+        .saturating_add(max_level_bonus_money) as i32;
     for i in 0..4 {
         rewards.items[i] = (quest.reward_items[i], quest.reward_amounts[i]);
     }
@@ -319,6 +326,55 @@ pub async fn handle_quest_giver_choose_reward_with_generator_like_cpp<
             ),
         )
         .await;
+
+        // C++ `Player::RewardQuest` (`Player.cpp:14882-14885`): recalculate
+        // phase shift when `QUEST_FLAGS_UPDATE_PHASESHIFT` is set.
+        if (quest.flags & wow_constants::quest::QUEST_FLAGS_UPDATE_PHASESHIFT_LIKE_CPP) != 0 {
+            if let Ok((phase_shift, true)) =
+                crate::update_phase_shift_on_condition_change_like_cpp(host)
+            {
+                if let Some(player_guid) = host.player_guid() {
+                    if let Ok(packet) =
+                        wow_world_core::phasing::phase_shift_change_for_player_like_cpp(
+                            player_guid,
+                            &phase_shift,
+                        )
+                    {
+                        host.send_packet(&packet);
+                    }
+                }
+            }
+        }
+
+        // C++ `Player::RewardQuest` (`Player.cpp:14889-14903`, `Player::GetNextQuest`
+        // `Player.cpp:14047-14071`): offer the next quest in the chain if this
+        // quest giver starts it and the player passes `CanTakeQuest`.
+        if quest.reward_next_quest != 0 {
+            if let Some(next_quest) = quest_store.get(quest.reward_next_quest) {
+                let giver_starts_next = if Some(guid) == host.player_guid() {
+                    (quest.flags & QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP) != 0
+                } else if guid.is_creature() {
+                    let entry = guid.entry();
+                    quest_store
+                        .quests_for_starter(entry)
+                        .iter()
+                        .any(|q| q.id == next_quest.id)
+                } else if guid.is_game_object() {
+                    let entry = guid.entry();
+                    quest_store
+                        .quests_for_gameobject_starter(entry)
+                        .iter()
+                        .any(|q| q.id == next_quest.id)
+                } else {
+                    false
+                };
+                if giver_starts_next && crate::can_take_quest(host, next_quest) {
+                    crate::send_represented_quest_giver_quest_details_like_cpp(
+                        host, guid, next_quest, false,
+                    );
+                }
+            }
+        }
     }
 }
 

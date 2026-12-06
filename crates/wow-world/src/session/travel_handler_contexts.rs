@@ -38,6 +38,7 @@ impl TravelHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
             wow_world_instances::handle_area_trigger_with_catalogs_like_cpp(
                 self,
                 catalogs.area_triggers.as_ref(),
+                catalogs.id_generators.item.as_ref(),
                 pkt,
             )
             .await

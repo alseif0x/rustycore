@@ -824,6 +824,43 @@ impl QuestRewardPlayerAccessLikeCpp<'_> {
             .is_some()
     }
 
+    /// C++ `Player::SetQuestCompletedBit` (`Player.cpp:14869-14870`, `16004-16018`).
+    pub fn set_quest_completed_bit_like_cpp(&self, quest_bit: u32, completed: bool) -> bool {
+        self.core
+            .mutate_canonical_player_like_cpp(|player| {
+                player.set_quest_completed_bit_like_cpp(quest_bit, completed)
+            })
+            .unwrap_or(false)
+    }
+
+    /// C++ `Player::UpdateSkillPro(skill, 1000, step)` (`Player.cpp:14751-14752`).
+    pub fn apply_quest_reward_skill_like_cpp(&self, skill_id: u16, step: u16) -> bool {
+        self.core
+            .mutate_canonical_player_like_cpp(|player| {
+                player
+                    .update_skill_pro_quest_reward_like_cpp(skill_id, step)
+                    .is_some()
+            })
+            .unwrap_or(false)
+    }
+
+    /// C++ `Player::SetTitle` (`Player.cpp:14783-14787`, `25512-25535`): returns
+    /// `true` when the title was newly learned and `SMSG_TITLE_EARNED` should be sent.
+    pub fn apply_quest_reward_title_like_cpp(&self, title_id: u32) -> bool {
+        if title_id == 0 {
+            return false;
+        }
+        self.core
+            .mutate_canonical_player_like_cpp(|player| {
+                if player.has_title_like_cpp(title_id) {
+                    return false;
+                }
+                player.learn_title_like_cpp(title_id);
+                true
+            })
+            .unwrap_or(false)
+    }
+
     pub fn clear_quest_reward_end_time_like_cpp(&mut self, quest_id: u32) -> bool {
         self.core
             .mutate_canonical_player_like_cpp(|player| {

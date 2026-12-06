@@ -375,6 +375,34 @@ impl QuestObjectiveAccessLikeCpp<'_> {
             Some(old_status)
         })
     }
+
+    /// C++ `Player::AreaExploredOrEventHappens` (`Player.cpp:16020-16034`):
+    /// marks `status.explored = true` if the quest is active, not failed, and
+    /// not yet explored, dirtying its status save row.
+    pub fn mark_quest_explored_like_cpp(
+        &self,
+        quest_id: u32,
+        failed_status: u8,
+        mark_default: bool,
+    ) -> Option<bool> {
+        self.core.with_owned_player_mut_like_cpp(|player| {
+            let quests = &mut player.gameplay_state_mut().quests;
+            let Some(status) = quests.status_mut_like_cpp(quest_id) else {
+                return false;
+            };
+            if status.explored || status.status == failed_status {
+                return false;
+            }
+            status.explored = true;
+            if mark_default {
+                quests.mark_status_save_like_cpp(
+                    quest_id,
+                    wow_entities::PlayerQuestStatusSaveTypeLikeCpp::Default,
+                );
+            }
+            true
+        })
+    }
 }
 
 impl<'a> QuestObjectiveAccessLikeCpp<'a> {

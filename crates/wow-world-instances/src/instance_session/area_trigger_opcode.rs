@@ -30,11 +30,22 @@ pub trait AreaTriggerHostLikeCpp:
         trigger_id: u32,
         entered: bool,
     ) -> Option<bool>;
+
+    /// C++ `HandleAreaTriggerOpcode` quest explore / `QUEST_OBJECTIVE_AREATRIGGER`
+    /// hook (`MiscHandler.cpp:512-555`).
+    fn handle_area_trigger_quest_explore_like_cpp<'a>(
+        &'a mut self,
+        _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+        _trigger_id: u32,
+    ) -> wow_handler::HandlerFuture<'a, ()> {
+        Box::pin(async {})
+    }
 }
 
 pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCpp>(
     host: &mut H,
     catalogs: &H::AreaTriggerCatalogsLikeCpp,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
     mut pkt: wow_packet::WorldPacket,
 ) {
     let Ok(trigger_id) = pkt.read_uint32() else {
@@ -115,6 +126,14 @@ pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCp
                 "Area trigger script dispatch is unrepresented; preserving prior continuation"
             ),
         }
+    }
+
+    // C++ `HandleAreaTriggerOpcode` (`MiscHandler.cpp:512-555`): advance
+    // `areatrigger_involvedrelation` explore/areatrigger objectives when alive
+    // and entering the trigger.
+    if entered && host.hub_ref().resolved_player_is_alive_like_cpp() == Some(true) {
+        host.handle_area_trigger_quest_explore_like_cpp(item_guid_generator, trigger_id)
+            .await;
     }
 
     if crate::handle_represented_tavern_area_trigger_with_catalog_like_cpp(

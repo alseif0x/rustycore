@@ -93,7 +93,7 @@ mod player_cast;
 mod player_items;
 mod progression;
 mod publication;
-mod quest;
+pub(crate) mod quest;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use quest::quest_reward_fixture_refs_like_cpp;
 pub mod registry;

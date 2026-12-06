@@ -743,6 +743,20 @@ pub mod response_codes {
     pub const CHAR_LOGIN_LOCKED_BY_BILLING: u8 = 21;
 }
 
+/// C++ `WorldPackets::Character::TitleEarned` (`CharacterPackets.cpp:616-621`, `SMSG_TITLE_EARNED`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TitleEarnedPkt {
+    pub index: u32,
+}
+
+impl ServerPacket for TitleEarnedPkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::TitleEarned;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.index);
+    }
+}
+
 #[cfg(test)]
 #[path = "character/tests/mod.rs"]
 mod tests;

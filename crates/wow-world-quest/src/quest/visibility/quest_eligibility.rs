@@ -167,6 +167,18 @@ pub(super) fn satisfy_quest_reputation_like_cpp(
 
 impl QuestEligibilityCx<'_> {
     pub fn can_take_quest_like_cpp(&self, quest: &QuestTemplate) -> bool {
+        let mut visited = std::collections::HashSet::new();
+        self.can_take_quest_with_visited_like_cpp(quest, &mut visited)
+    }
+
+    fn can_take_quest_with_visited_like_cpp(
+        &self,
+        quest: &QuestTemplate,
+        visited: &mut std::collections::HashSet<u32>,
+    ) -> bool {
+        if !visited.insert(quest.id) {
+            return false;
+        }
         if self.catalogs.disable_mgr().is_some_and(|disable_mgr| {
             disable_mgr.is_disabled_for_like_cpp(
                 wow_data::DISABLE_TYPE_QUEST,
@@ -202,6 +214,22 @@ impl QuestEligibilityCx<'_> {
                 account = self.player.account_id_like_cpp(),
                 quest_id = quest.id,
                 "CanTakeQuest: already active"
+            );
+            return false;
+        }
+
+        // C++ `Player::SatisfyQuestTimed` (Player.cpp:15327-15340):
+        // a player can hold at most one active timed quest at a time.
+        if quest.limit_time_secs > 0
+            && recurrence
+                .statuses_like_cpp()
+                .values()
+                .any(|status| status.end_time_secs > 0)
+        {
+            tracing::debug!(
+                account = self.player.account_id_like_cpp(),
+                quest_id = quest.id,
+                "CanTakeQuest: player already has an active timed quest (SatisfyQuestTimed)"
             );
             return false;
         }
@@ -286,6 +314,36 @@ impl QuestEligibilityCx<'_> {
                     account = self.player.account_id_like_cpp(),
                     quest_id = quest.id,
                     "CanTakeQuest: dependent previous quests not satisfied"
+                );
+                return false;
+            }
+        }
+
+        // C++ `Player::SatisfyQuestBreadcrumbQuest` (Player.cpp:15173-15195):
+        // breadcrumb quests are available only while their target quest is takeable.
+        if quest.breadcrumb_for_quest_id != 0 {
+            let breadcrumb_target_id = quest.breadcrumb_for_quest_id.unsigned_abs();
+            let Some(target_quest) = self
+                .catalogs
+                .quests
+                .store
+                .as_ref()
+                .and_then(|store| store.get(breadcrumb_target_id))
+            else {
+                tracing::debug!(
+                    account = self.player.account_id_like_cpp(),
+                    quest_id = quest.id,
+                    breadcrumb_target_id,
+                    "CanTakeQuest: breadcrumb target quest missing"
+                );
+                return false;
+            };
+            if !self.can_take_quest_with_visited_like_cpp(target_quest, visited) {
+                tracing::debug!(
+                    account = self.player.account_id_like_cpp(),
+                    quest_id = quest.id,
+                    breadcrumb_target_id,
+                    "CanTakeQuest: breadcrumb target quest not takeable (SatisfyQuestBreadcrumbQuest)"
                 );
                 return false;
             }

@@ -144,3 +144,68 @@ pub(super) fn record_player_spell_cooldowns_like_cpp<H: SpellExecutionHostLikeCp
         }
     }
 }
+
+/// C++ `Player::RewardQuest` (`Player.cpp:14833-14858`): cast `RewardSpell` (or
+/// fallback `RewardDisplaySpell[0..3]`) with `TRIGGERED_FULL_MASK` after the
+/// quest reward commits. Only casts spells present in `SpellStore`, keeping
+/// synthetic quest-reward fixtures untouched.
+pub async fn execute_quest_reward_spells_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    quest: &wow_data::quest::QuestTemplate,
+    quest_giver_guid: ObjectGuid,
+) {
+    let Some(creature_spawn_catalogs) = host.split_spell_state_ref().0.creature_spawns.clone()
+    else {
+        return;
+    };
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
+        return;
+    };
+
+    let spell_ids: Vec<i32> = if quest.reward_spell > 0 {
+        i32::try_from(quest.reward_spell).into_iter().collect()
+    } else {
+        quest
+            .reward_display_spell
+            .into_iter()
+            .filter(|&id| id > 0)
+            .filter_map(|id| i32::try_from(id).ok())
+            .collect()
+    };
+    if spell_ids.is_empty() {
+        return;
+    }
+
+    let player_cast_complete =
+        (quest.flags & wow_constants::quest::QUEST_FLAGS_PLAYER_CAST_COMPLETE_LIKE_CPP) != 0;
+    for spell_id in spell_ids {
+        if spell_store.get(spell_id).is_none() {
+            continue;
+        }
+        let caster_guid = if !player_cast_complete && quest_giver_guid.is_creature() {
+            quest_giver_guid
+        } else {
+            player_guid
+        };
+        let mut metadata = wow_entities::SpellCastMetadata::default();
+        metadata.caster_guid_override = Some(caster_guid);
+        metadata.trigger_cast_flags_like_cpp = wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP;
+        let _ =
+            crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs.as_ref(),
+                spell_id,
+                player_guid,
+                ObjectGuid::EMPTY,
+                wow_packet::packets::spell::SpellCastVisual::default(),
+                wow_packet::packets::spell::SpellTargetData::default(),
+                metadata,
+            )
+            .await;
+    }
+}
