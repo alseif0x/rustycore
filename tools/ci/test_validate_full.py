@@ -140,7 +140,7 @@ class FullValidationTests(unittest.TestCase):
             all_checks.splitlines()[1:],
         )
         inventory = parts["inventory"]
-        self.assertIn("Session ownership syntax inventory (Forever bounded hold)", inventory)
+        self.assertIn("Full persistence inventory", inventory)
         self.assertNotIn("Workspace test targets", inventory)
         compositor = parts["compositor"]
         self.assertLess(compositor.index("cargo fetch --locked"), compositor.index("check_sql_compositor.py"))

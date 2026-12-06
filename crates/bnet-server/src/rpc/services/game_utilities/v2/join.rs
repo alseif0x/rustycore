@@ -19,6 +19,18 @@ use wow_proto::bgs::protocol::game_utilities::v1::{ClientRequest, ClientResponse
 use wow_proto::bgs::protocol::{Attribute, Variant};
 use wow_proto::status;
 
+fn log_join_requested(build: u32, realm_address: u32) {
+    println!("Forever realm join requested: build={build} realm=0x{realm_address:08X}");
+}
+
+fn log_join_prepared(address_bytes: usize) {
+    println!("Forever realm join prepared: address_bytes={address_bytes}");
+}
+
+fn log_join_persisted(ok: bool) {
+    println!("Forever realm join persistence returned: ok={ok}");
+}
+
 pub(super) async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
     session: &mut RpcSession<S>,
     request: &ClientRequest,
@@ -40,10 +52,7 @@ pub(super) async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
         .client_build_variant()
         .ok_or_else(|| RpcStatusError::new(status::ERROR_WOW_SERVICES_DENIED_REALM_LIST_TICKET))?;
     let realm_address = parse_realm_address(&request.attribute)?;
-    println!(
-        "Forever realm join requested: build={} realm=0x{realm_address:08X}",
-        session.build
-    );
+    log_join_requested(session.build, realm_address);
 
     // The realm manager remains the sole authority for current realm state.
     // Drop its read guard before generating/persisting secrets or awaiting DB.
@@ -62,10 +71,7 @@ pub(super) async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
             .map_err(join_status)?
             .server_addresses
     };
-    println!(
-        "Forever realm join prepared: address_bytes={}",
-        server_addresses.len()
-    );
+    log_join_prepared(server_addresses.len());
 
     let mut server_secret = vec![0_u8; 32];
     rand::Rng::fill(&mut rand::thread_rng(), server_secret.as_mut_slice());
@@ -92,10 +98,7 @@ pub(super) async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
         .execute(&stmt)
         .await
         .map_err(Into::into);
-    println!(
-        "Forever realm join persistence returned: ok={}",
-        persisted.is_ok()
-    );
+    log_join_persisted(persisted.is_ok());
     finish_join(
         persisted,
         &RealmJoinTicket {

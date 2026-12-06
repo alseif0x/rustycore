@@ -159,9 +159,9 @@ async fn admitted(
         bail!("nonordinary target RBAC policy required");
     }
     socket.complete_encryption(rows).await?;
+    let build_digest_verified = runtime.build != 70450;
     println!(
-        "Forever continued session and encryption ACK accepted (build digest verified={}); initializing real account state.",
-        runtime.build != 70450
+        "Forever continued session and encryption ACK accepted (build digest verified={build_digest_verified}); initializing real account state."
     );
     let mut session = Session::after_encryption(
         Identity {

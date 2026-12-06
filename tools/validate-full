@@ -332,11 +332,7 @@ def workspace_plan(base, head, part):
             ("Handler contracts", ["cargo", "run", *native, "--bin", "handler-contract-check", "--", "check"]),
         ])
     if part in ("inventory", "all"):
-        # Forever bounded hold (see docs/migration/EXISTING-CODE-DEFECTS.md):
-        # run syntax-only ownership inventory until the 5 pre-existing Forever
-        # persistence-grammar items and post-#1485 snapshot delta are audited.
-        checks.append(("Session ownership syntax inventory (Forever bounded hold)",
-                       ["cargo", "run", *native, "--bin", "session-ownership-check", "--", "check", "--syntax-only"]))
+        checks.append(("Full persistence inventory", ["cargo", "run", *native, "--bin", "session-ownership-check", "--", "check"]))
     return checks
 
 

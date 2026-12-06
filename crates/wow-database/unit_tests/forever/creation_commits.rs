@@ -11,26 +11,26 @@ struct FutureSteps<C, L, K> {
 
 impl<C, L, K> CommitSteps for FutureSteps<C, L, K>
 where
-    C: Future<Output = Result<(), SqlTransactionCommitError>> + Send,
-    L: Future<Output = Result<(), SqlTransactionCommitError>> + Send,
-    K: Future<Output = Result<(), SqlTransactionCommitError>> + Send,
+    C: Future<Output = Result<(), CommitPhaseError>> + Send,
+    L: Future<Output = Result<(), CommitPhaseError>> + Send,
+    K: Future<Output = Result<(), CommitPhaseError>> + Send,
 {
-    fn character(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send {
+    fn character(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send {
         self.character.take().unwrap()
     }
-    fn login(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send {
+    fn login(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send {
         self.login.take().unwrap()
     }
-    fn cleanup(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send {
+    fn cleanup(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send {
         self.cleanup.take().unwrap()
     }
 }
 
 async fn commit(
     ids: &mut CreationIds,
-    character: impl Future<Output = Result<(), SqlTransactionCommitError>> + Send,
-    login: impl Future<Output = Result<(), SqlTransactionCommitError>> + Send,
-    cleanup: impl Future<Output = Result<(), SqlTransactionCommitError>> + Send,
+    character: impl Future<Output = Result<(), CommitPhaseError>> + Send,
+    login: impl Future<Output = Result<(), CommitPhaseError>> + Send,
+    cleanup: impl Future<Output = Result<(), CommitPhaseError>> + Send,
 ) -> Result<(), CreateError> {
     super::commit(
         ids,
@@ -43,20 +43,20 @@ async fn commit(
     .await
 }
 
-fn failure(unknown: bool) -> SqlTransactionCommitError {
+fn failure(unknown: bool) -> CommitPhaseError {
     let error = DatabaseError::Transaction("synthetic commit failure".into());
-    if unknown {
+    CommitPhaseError::from(if unknown {
         SqlTransactionCommitError::CommitOutcomeUnknown(error)
     } else {
         SqlTransactionCommitError::DefinitelyRolledBack(error)
-    }
+    })
 }
 
 async fn phase(
     events: &Mutex<Vec<&'static str>>,
     name: &'static str,
-    outcome: Result<(), SqlTransactionCommitError>,
-) -> Result<(), SqlTransactionCommitError> {
+    outcome: Result<(), CommitPhaseError>,
+) -> Result<(), CommitPhaseError> {
     events.lock().unwrap().push(name);
     outcome
 }

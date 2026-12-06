@@ -119,14 +119,9 @@ def select_checks(paths: set[str] | list[str], base: str, root: Path | None = No
         checks.append(("Handler registration and composition contract",
                        checker("check", binary="handler-contract-check"), "command"))
 
-    # Forever bounded hold: exhaustive `session-ownership-check check` currently
-    # fails on 5 pre-existing Forever items plus post-#1485 snapshot drift (see
-    # docs/migration/EXISTING-CODE-DEFECTS.md). Keep exhaustive enforcement on
-    # persistence rule edits and snapshot fallback; checker-only edits run full
-    # handler-contract-check + --syntax-only + snapshot policy consistency and
-    # explicitly report that exhaustive inventory is not claimed.
+    checker_changed = any(path.startswith(CHECKER_SOURCE) for path in values)
     persistence_rules_changed = bool(values & {PERSISTENCE_POLICY, WORKFLOWS})
-    exhaustive = persistence_rules_changed
+    exhaustive = checker_changed or persistence_rules_changed
     snapshot_changed = SNAPSHOT in values
     if snapshot_changed and not exhaustive:
         checks.append(("Snapshot source proof", py(SNAPSHOT_HELPER, "--base", base), "snapshot"))

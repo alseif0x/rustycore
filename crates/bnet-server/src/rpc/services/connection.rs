@@ -30,7 +30,7 @@ async fn handle_connect<S: AsyncRead + AsyncWrite + Unpin>(
 ) -> Result<Option<Vec<u8>>> {
     let request = ConnectRequest::decode(payload)?;
 
-    let response = session.connect(&request);
+    let response = session.establish_connection(&request);
 
     tracing::debug!("ConnectionService: Connect handled");
     Ok(Some(response.encode_to_vec()))

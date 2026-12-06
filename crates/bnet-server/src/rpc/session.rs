@@ -137,7 +137,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RpcSession<S> {
     }
 
     /// Establish the connection identity before serializing the Connect reply.
-    pub(super) fn connect(&mut self, request: &ConnectRequest) -> ConnectResponse {
+    pub(super) fn establish_connection(&mut self, request: &ConnectRequest) -> ConnectResponse {
         self.identity.connect(request)
     }
 
