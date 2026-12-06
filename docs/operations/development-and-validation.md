@@ -61,7 +61,7 @@ CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=2 \
 ```
 
 - **Docs-only or script-only follow-ups.** After code acceptance is green on a branch, a docs-only follow-up needs `--quick` (plus any touched script unit tests), citing both the validated code SHA and the follow-up SHA.
-- **Direct architecture checks.** `./tools/validate-full` invokes architecture checks automatically when Rust or policy paths change (exhaustive `session-ownership-check check` is under a recorded Forever bounded hold in [EXISTING-CODE-DEFECTS.md](../migration/EXISTING-CODE-DEFECTS.md); `--syntax-only` and snapshot-policy consistency remain enforced). To run them directly:
+- **Direct architecture checks.** `./tools/validate-full` invokes architecture checks automatically when Rust or policy paths change. To run them directly:
 
 ```bash
 python3 tools/architecture/check_architecture.py check

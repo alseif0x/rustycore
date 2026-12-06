@@ -80,6 +80,9 @@ pub(super) async fn respond(
         .context("negative build minor")?;
     let revision = u32::try_from(build.try_read::<i32>(2).context("build revision")?)
         .context("negative build revision")?;
+    let version_build = runtime.build;
+    let content_set = runtime.policy.content_set;
+    let super_district = runtime.super_district;
     let entry = json!({
         "wowRealmAddress": 0x02010001,
         "cfgTimezonesID": 1,
@@ -89,15 +92,15 @@ pub(super) async fn respond(
             "versionMajor": major,
             "versionMinor": minor,
             "versionRevision": revision,
-            "versionBuild": runtime.build,
+            "versionBuild": version_build,
         },
         "cfgRealmsID": 1,
         "flags": 0,
         "name": realm_name,
         "cfgConfigsID": if icon == 16 { 2 } else if icon >= 14 { 1 } else { icon + 1 },
         "cfgLanguagesID": 1,
-        "cfgContentSetID": runtime.policy.content_set,
-        "superDistrictID": runtime.super_district,
+        "cfgContentSetID": content_set,
+        "superDistrictID": super_district,
         "useBleepChance": 0.0,
     });
     let now = i64::try_from(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())?;
@@ -126,14 +129,11 @@ pub(super) async fn respond(
 }
 
 fn population_state(population: f32) -> u8 {
-    if population > 0.95 {
-        6
-    } else if population > 0.66 {
-        3
-    } else if population > 0.33 {
-        2
-    } else {
-        1
+    match population {
+        p if p > 0.95 => 6,
+        p if p > 0.66 => 3,
+        p if p > 0.33 => 2,
+        _ => 1,
     }
 }
 

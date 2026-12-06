@@ -5,12 +5,28 @@ use super::{CreateError, CreationIds};
 use crate::SqlTransactionCommitError;
 use std::future::Future;
 
+/// Outcome classification for a single creation commit phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CommitPhaseError {
+    DefinitelyRolledBack,
+    CommitOutcomeUnknown,
+}
+
+impl From<SqlTransactionCommitError> for CommitPhaseError {
+    fn from(error: SqlTransactionCommitError) -> Self {
+        match error {
+            SqlTransactionCommitError::DefinitelyRolledBack(_) => Self::DefinitelyRolledBack,
+            SqlTransactionCommitError::CommitOutcomeUnknown(_) => Self::CommitOutcomeUnknown,
+        }
+    }
+}
+
 /// Three sequential effects sharing a physical writer. Each effect is polled
 /// only after its predecessor has finished; no aliasing writer futures exist.
 pub(super) trait CommitSteps: Send {
-    fn character(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send;
-    fn login(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send;
-    fn cleanup(&mut self) -> impl Future<Output = Result<(), SqlTransactionCommitError>> + Send;
+    fn character(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send;
+    fn login(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send;
+    fn cleanup(&mut self) -> impl Future<Output = Result<(), CommitPhaseError>> + Send;
 }
 
 pub(super) struct DatabaseCommits<'a> {
@@ -30,17 +46,25 @@ fn consumed_phase() -> SqlTransactionCommitError {
 }
 
 impl CommitSteps for DatabaseCommits<'_> {
-    async fn character(&mut self) -> Result<(), SqlTransactionCommitError> {
+    async fn character(&mut self) -> Result<(), CommitPhaseError> {
         let batch = self.character.take().ok_or_else(consumed_phase)?;
-        self.writer.commit(batch).await
+        self.writer
+            .commit(batch)
+            .await
+            .map_err(CommitPhaseError::from)
     }
-    async fn login(&mut self) -> Result<(), SqlTransactionCommitError> {
+    async fn login(&mut self) -> Result<(), CommitPhaseError> {
         let (batch, transaction) = self.login.take().ok_or_else(consumed_phase)?;
-        super::writer::commit_auth(batch, transaction).await
+        super::writer::commit_auth(batch, transaction)
+            .await
+            .map_err(CommitPhaseError::from)
     }
-    async fn cleanup(&mut self) -> Result<(), SqlTransactionCommitError> {
+    async fn cleanup(&mut self) -> Result<(), CommitPhaseError> {
         let batch = self.cleanup.take().ok_or_else(consumed_phase)?;
-        self.writer.commit(batch).await
+        self.writer
+            .commit(batch)
+            .await
+            .map_err(CommitPhaseError::from)
     }
 }
 
@@ -60,11 +84,11 @@ pub(super) async fn commit(
     ids.recovery_required = true;
     match steps.character().await {
         Ok(()) => {}
-        Err(SqlTransactionCommitError::DefinitelyRolledBack(_)) => {
+        Err(CommitPhaseError::DefinitelyRolledBack) => {
             ids.recovery_required = false;
             return Err(CreateError::Database);
         }
-        Err(SqlTransactionCommitError::CommitOutcomeUnknown(_)) => {
+        Err(CommitPhaseError::CommitOutcomeUnknown) => {
             return Err(CreateError::CommitUnknown);
         }
     }

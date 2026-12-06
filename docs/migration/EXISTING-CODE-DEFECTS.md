@@ -27,9 +27,6 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 
 ## Verified open discrepancies
 
-- **Exhaustive `session-ownership-check check` persistence inventory (Forever bounded hold).**
-  Because post-merge `audit` previously triggered only on `3.4.3`, `tools/architecture/persistence-access-snapshot.json` remained frozen at `#1485` (`a680ab432`) and five pre-existing Forever items block exhaustive persistence inventory: `crates/wow-database/src/forever/create/commits.rs` (`trait CommitSteps`), `crates/world-server/src/forever/connection.rs` (`admitted`, `handle` `println!`), `crates/world-server/src/forever/game_utilities.rs` (`respond` `json!`), and `crates/bnet-server/src/rpc/services/connection.rs` (`generic handle_connect`). Meanwhile, `./tools/validate-full` enforces `session-ownership-check check --syntax-only` and `print-persistence-policy --from-snapshot` without claiming exhaustive inventory. **Closing action:** adapt those five items to explicit typed persistence adapters, semantically audit the post-`#1485` snapshot delta, verify `session-ownership-check check` passes cleanly, and re-enable exhaustive inventory in `tools/validate-full` and `tools/ci/full_policy.py`. **Forbidden meanwhile:** blindly regenerating `persistence-access-snapshot.json` or claiming exhaustive persistence inventory passed on `forever`.
-
 - **Shared `SPELL_AURA_DUMMY` constant mismatch (`#32`/`#49`).**
   `crates/wow-data/src/spell/aura_types.rs` defines `SPELL_AURA_DUMMY = 0`, whereas C++ `SpellAuraDefines.h:95–99` defines `SPELL_AURA_NONE = 0` and `SPELL_AURA_DUMMY = 4`. Reconciling production consumers belongs to `#32`.
 
