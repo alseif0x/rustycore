@@ -692,6 +692,7 @@ pub(super) struct SpellHitCategoriesRowLikeCpp {
     pub(super) prevention_type: u32,
     pub(super) defense_type: i8,
     pub(super) spell_mechanic: i8,
+    pub(super) dispel_type: i8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

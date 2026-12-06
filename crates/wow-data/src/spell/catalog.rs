@@ -738,6 +738,7 @@ pub(super) struct SpellInterruptRowLikeCpp {
 pub(super) struct SpellHitEffectMechanicRowLikeCpp {
     pub(super) record_id: u32,
     pub(super) mechanic: i32,
+    pub(super) aura_period: i32,
 }
 
 /// Represented C++ `SpellInfo::IsPositive` (`NegativeEffects.none()`).

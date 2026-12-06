@@ -27,7 +27,29 @@ pub const SPELL_AURA_MOD_DAMAGE_TAKEN: i32 = 14;
 pub const SPELL_AURA_MOD_STEALTH: i32 = 16;
 pub const SPELL_AURA_MOD_STEALTH_DETECT: i32 = 17;
 pub const SPELL_AURA_MOD_INVISIBILITY: i32 = 18;
+/// C++ `AuraType::SPELL_AURA_OBS_MOD_HEALTH` (`SpellAuraDefines.h:115`).
+pub const SPELL_AURA_OBS_MOD_HEALTH: i32 = 20;
+/// C++ `AuraType::SPELL_AURA_OBS_MOD_POWER` (`SpellAuraDefines.h:116`).
+pub const SPELL_AURA_OBS_MOD_POWER: i32 = 21;
 pub const SPELL_AURA_MOD_RESISTANCE: i32 = 22;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_TRIGGER_SPELL` (`SpellAuraDefines.h:118`).
+pub const SPELL_AURA_PERIODIC_TRIGGER_SPELL: i32 = 23;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_ENERGIZE` (`SpellAuraDefines.h:119`).
+pub const SPELL_AURA_PERIODIC_ENERGIZE: i32 = 24;
+/// C++ `AuraType::SPELL_AURA_MOD_PACIFY` (`SpellAuraDefines.h:120`).
+pub const SPELL_AURA_MOD_PACIFY: i32 = 25;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_LEECH` (`SpellAuraDefines.h:148`).
+pub const SPELL_AURA_PERIODIC_LEECH: i32 = 53;
+/// C++ `AuraType::SPELL_AURA_MOD_PACIFY_SILENCE` (`SpellAuraDefines.h:155`).
+pub const SPELL_AURA_MOD_PACIFY_SILENCE: i32 = 60;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_HEALTH_FUNNEL` (`SpellAuraDefines.h:157`).
+pub const SPELL_AURA_PERIODIC_HEALTH_FUNNEL: i32 = 62;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_MANA_LEECH` (`SpellAuraDefines.h:159`).
+pub const SPELL_AURA_PERIODIC_MANA_LEECH: i32 = 64;
+/// C++ `AuraType::SPELL_AURA_POWER_BURN` (`SpellAuraDefines.h:257`).
+pub const SPELL_AURA_POWER_BURN: i32 = 162;
+/// C++ `AuraType::SPELL_AURA_PERIODIC_TRIGGER_SPELL_WITH_VALUE` (`SpellAuraDefines.h:322`).
+pub const SPELL_AURA_PERIODIC_TRIGGER_SPELL_WITH_VALUE: i32 = 227;
 /// C++ `AuraType::SPELL_AURA_MOD_BASE_RESISTANCE` (`SpellAuraDefines.h:178`):
 /// flat resistance added through the `TOTAL_VALUE` unit modifier, the same
 /// route as `SPELL_AURA_MOD_RESISTANCE`.

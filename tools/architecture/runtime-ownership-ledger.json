@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 15016,
-          "test_lines": 170842,
-          "total_lines": 185858,
+          "production_lines": 15024,
+          "test_lines": 171799,
+          "total_lines": 186823,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-06 #35. Added 1-line CombatSessionHostLikeCpp::on_player_direct_damage_pushback_like_cpp delegation thunk in session/combat/host.rs (+13 prod lines) delegating direct melee damage pushback/interruption to wow-world-spell, plus focused #35 unit coverage in player_cast_lifecycle/channels_and_missiles.rs (+1007 test lines). Previous review: 2026-12-06 #30 (+52 prod lines / +1252 test lines).",
+          "latest_growth_review": "2026-12-06 #32. Wired wow_world_spell::tick_periodic_auras_like_cpp and sync_player_cc_unit_flags_like_cpp into session/driver/player_recovery.rs (+8 prod lines, zero new WorldSession trait methods), plus focused #32 unit coverage in player_cast_lifecycle/periodic_auras_cc_dispel.rs (+957 test lines). Previous review: 2026-12-06 #35 (+13 prod lines / +1007 test lines).",
           "open_retirement_issues": [
             584
           ],

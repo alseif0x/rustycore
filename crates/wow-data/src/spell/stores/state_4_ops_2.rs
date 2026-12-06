@@ -214,6 +214,7 @@ impl SpellStore {
                 prevention_type: 0,
                 defense_type,
                 spell_mechanic,
+                dispel_type: 0,
             },
         );
         self.spell_hit_misc_by_difficulty.insert(
@@ -238,6 +239,7 @@ impl SpellStore {
                         SpellHitEffectMechanicRowLikeCpp {
                             record_id: u32::MAX,
                             mechanic,
+                            aura_period: 0,
                         },
                     )
                 })
@@ -349,6 +351,46 @@ impl SpellStore {
                 duration_index,
                 speed: 0.0,
                 launch_delay: 0.0,
+            });
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_dispel_type_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        dispel_type: i8,
+    ) {
+        self.spell_hit_categories_by_difficulty
+            .entry((spell_id, difficulty_id))
+            .and_modify(|row| row.dispel_type = dispel_type)
+            .or_insert(SpellHitCategoriesRowLikeCpp {
+                record_id: u32::MAX,
+                category_id: 0,
+                start_recovery_category_id: 0,
+                charge_category_id: 0,
+                prevention_type: 0,
+                defense_type: 0,
+                spell_mechanic: 0,
+                dispel_type,
+            });
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_effect_aura_period_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+        aura_period: i32,
+    ) {
+        self.spell_hit_effect_mechanics_by_difficulty
+            .entry((spell_id, difficulty_id))
+            .or_default()
+            .entry(effect_index)
+            .and_modify(|row| row.aura_period = aura_period)
+            .or_insert(SpellHitEffectMechanicRowLikeCpp {
+                record_id: u32::MAX,
+                mechanic: 0,
+                aura_period,
             });
     }
     #[allow(dead_code)]

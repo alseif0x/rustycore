@@ -61,7 +61,15 @@ pub(super) async fn run_current_player_ticks(
         }
     }
 
+    wow_world_spell::tick_periodic_auras_like_cpp(
+        session,
+        diff_ms,
+        catalogs.id_generators.item.as_ref(),
+        catalogs.creature_spawns.as_ref(),
+    )
+    .await;
     run_legacy_aura_sweep(session);
+    wow_world_spell::sync_player_cc_unit_flags_like_cpp(session);
     if !coordinated {
         advance_player_save_timer(session, diff_ms);
         let binding = capture_player_binding(session);

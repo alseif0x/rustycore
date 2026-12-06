@@ -197,6 +197,34 @@ pub mod cast_prerequisites {
     pub const SPELL_PREVENTION_TYPE_PACIFY: u32 = 2;
 }
 
+/// C++ `DispelType` & `SpellInfo::GetDispelMask` (`SharedDefines.h:2590-2606`).
+pub mod dispel_types {
+    pub const DISPEL_NONE: u32 = 0;
+    pub const DISPEL_MAGIC: u32 = 1;
+    pub const DISPEL_CURSE: u32 = 2;
+    pub const DISPEL_DISEASE: u32 = 3;
+    pub const DISPEL_POISON: u32 = 4;
+    pub const DISPEL_STEALTH: u32 = 5;
+    pub const DISPEL_INVISIBILITY: u32 = 6;
+    pub const DISPEL_ALL: u32 = 7;
+    pub const DISPEL_SPE_NPC_ONLY: u32 = 8;
+    pub const DISPEL_ENRAGE: u32 = 9;
+
+    pub const DISPEL_ALL_MASK: u32 =
+        (1 << DISPEL_MAGIC) | (1 << DISPEL_CURSE) | (1 << DISPEL_DISEASE) | (1 << DISPEL_POISON);
+
+    /// C++ `SpellInfo::GetDispelMask(DispelType)` (`SpellInfo.cpp`).
+    pub const fn dispel_mask_for_type_like_cpp(dispel_type: u32) -> u32 {
+        if dispel_type == DISPEL_ALL {
+            DISPEL_ALL_MASK
+        } else if dispel_type < 32 {
+            1u32 << dispel_type
+        } else {
+            0
+        }
+    }
+}
+
 pub mod aura_types;
 pub mod spell_effect_types;
 #[cfg(test)]

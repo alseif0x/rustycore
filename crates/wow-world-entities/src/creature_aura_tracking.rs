@@ -12,6 +12,21 @@ impl WorldEntitiesState {
         self.represented_creature_auras_like_cpp.is_empty()
     }
 
+    pub fn active_represented_creature_auras_like_cpp(
+        &self,
+    ) -> Vec<RepresentedCreatureAuraLikeCpp> {
+        self.represented_creature_auras_like_cpp.clone()
+    }
+
+    pub fn remove_represented_creature_aura_slot_like_cpp(
+        &mut self,
+        target_guid: wow_core::ObjectGuid,
+        slot: u8,
+    ) {
+        self.represented_creature_auras_like_cpp
+            .retain(|tracked| !(tracked.target_guid == target_guid && tracked.slot == slot));
+    }
+
     pub fn expired_represented_creature_auras_like_cpp(
         &self,
     ) -> Vec<RepresentedCreatureAuraLikeCpp> {
