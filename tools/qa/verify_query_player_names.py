@@ -321,7 +321,7 @@ def build_querier_plan(
     expected_response_body_hex: str,
     *,
     wait_before_query_ms: int = 2_000,
-    response_timeout_ms: int = 10_000,
+    wait_after_query_ms: int = 2_000,
 ) -> dict[str, Any]:
     """Build querier bot plan: send `CMSG_QUERY_PLAYER_NAMES` and assert exact Realm bytes."""
     require(1 <= len(target_guids) <= MAX_QUERY_PLAYER_NAMES, "invalid target_guids length")
@@ -333,12 +333,7 @@ def build_querier_plan(
                 "action": "query_player_names",
                 "players": [{"low": low, "high": high} for low, high in target_guids],
             },
-            {
-                "action": "wait_for_packet",
-                "connection": "realm",
-                "opcode": SMSG_QUERY_PLAYER_NAMES_RESPONSE,
-                "timeout_ms": response_timeout_ms,
-            },
+            {"action": "wait", "milliseconds": wait_after_query_ms},
         ],
         "expect": [
             {
@@ -355,7 +350,7 @@ def build_querier_plan(
             },
         ],
         "finish_policy": "logout",
-        "timeout_ms": wait_before_query_ms + response_timeout_ms + 20_000,
+        "timeout_ms": wait_before_query_ms + wait_after_query_ms + 35_000,
     }
 
 
