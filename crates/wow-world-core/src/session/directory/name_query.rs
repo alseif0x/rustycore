@@ -12,6 +12,7 @@ pub struct PlayerNameQuerySnapshotLikeCpp {
     pub class: u8,
     pub sex: u8,
     pub level: u8,
+    pub declined_names: Option<[String; 5]>,
 }
 
 impl PlayerRegistry {
@@ -31,8 +32,10 @@ impl PlayerRegistry {
             battlenet_account_id: entry.identity.battlenet_account_id,
             race: entry.identity.race,
             class: entry.identity.class,
-            sex: entry.identity.sex,
+            // C++ `QueryPackets.cpp:181`: `Sex = player->GetNativeGender()`.
+            sex: entry.identity.native_sex,
             level: entry.placement.level,
+            declined_names: entry.identity.declined_names.clone(),
         })
     }
 }

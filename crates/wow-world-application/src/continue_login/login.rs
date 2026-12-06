@@ -429,6 +429,13 @@ pub async fn handle_continue_player_login_with_catalogs_like_cpp<H: ContinueLogi
     let loaded_equipped_item_guids = inventory.loaded_equipped_item_guids;
     let loaded_item_time_updates = inventory.loaded_item_time_updates;
     let loaded_non_equipped_enchantment_updates = inventory.loaded_non_equipped_enchantment_updates;
+    load_player_declined_names_for_login_like_cpp(
+        host,
+        &player_lifecycle_port,
+        guid,
+        feature_policy.declined_names_used,
+    )
+    .await;
     load_cuf_profiles_for_login_like_cpp(host, &player_lifecycle_port, guid).await;
 
     if !load_character_currencies_for_login_like_cpp(host, &player_lifecycle_port, guid).await {

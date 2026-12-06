@@ -556,6 +556,8 @@ mod cleanup;
 mod finalization;
 #[path = "production_login_player_owner/module_hook.rs"]
 mod module_hook;
+#[path = "production_login_player_owner/query_player_names.rs"]
+mod query_player_names;
 #[path = "production_login_player_owner/save.rs"]
 mod save;
 #[path = "production_login_player_owner/teleport_admission.rs"]

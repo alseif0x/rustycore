@@ -48,6 +48,16 @@ pub(super) fn build_action_packet(action: &Action) -> (u16, Vec<u8>) {
 pub(super) fn build_realm_action_packet(action: &Action) -> Result<(u16, Vec<u8>)> {
     match action {
         Action::RequestRaidInfo {} => Ok((CMSG_REQUEST_RAID_INFO, Vec::new())),
+        Action::QueryPlayerNames { players } => {
+            let count =
+                u32::try_from(players.len()).context("query_player_names count must fit u32")?;
+            let mut body = Vec::with_capacity(4 + players.len() * 18);
+            body.extend(count.to_le_bytes());
+            for player in players {
+                body.extend(player.packed());
+            }
+            Ok((CMSG_QUERY_PLAYER_NAMES, body))
+        }
         Action::InstanceLockResponse { accept } => Ok((
             CMSG_INSTANCE_LOCK_RESPONSE,
             vec![if *accept { 0x80 } else { 0 }],

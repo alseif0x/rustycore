@@ -24,6 +24,79 @@ and [auction](../audits/auction-packets-54261.md) audits record the client build
 those results. Auction transactions, the full quest lifecycle and real-client creature acceptance
 have separate open issues (#39, #41, #1342).
 
+## `CMSG_QUERY_PLAYER_NAMES` parity and paired 54261 capture (#486), 2026-12-01 / 2026-12-06
+
+On branch `486-query-player-names-parity` (based on `3.4.3` at `bf026d625`), commit
+`1842c0f9c` completed C++ `QueryHandler.cpp:36-55` / `QueryPackets.cpp:167-271` /
+`CharacterCache.cpp:74-88` parity for `CMSG_QUERY_PLAYER_NAMES` (`0x3772`) and
+`SMSG_QUERY_PLAYER_NAMES_RESPONSE` (`0x301B`):
+
+- Login loads `CHAR_SEL_CHARACTER_DECLINEDNAMES` gated on `CONFIG_DECLINED_NAMES_USED`
+  (`CharacterHandler.cpp:188-193`, `Player::_LoadDeclinedNames`), stores declined names on
+  the canonical `Player`, and projects both `declined_names` and `Player::GetNativeGender`
+  (`native_sex`, `QueryPackets.cpp:181`) into `PlayerRegistry`.
+- `handle_query_player_names` overlays connected targets from `PlayerRegistry` while taking
+  `IsDeleted` unconditionally from `CharacterCache` (`QueryPackets.cpp:202`), decodes
+  nullable signed `BIGINT` `characters.deleteDate` in `MariaDbPlayerNameQueryPersistenceAdapterLikeCpp`,
+  enforces C++ `Array<ObjectGuid, 50>` capacity (`QueryPackets.h:116`), and flushes the
+  declined-name length bit block explicitly before declined strings.
+- Commit `4e86d8c61` added the live-capture plan builder, Realm byte verifier, and offline
+  unit tests in `tools/qa/verify_query_player_names.py` and
+  `tools/qa/test_query_player_names.py` (6/6 passed in 0.004s).
+
+On Linux aarch64, clean candidate `4e86d8c61` passed:
+
+- `./tools/validation-v2 final --base origin/3.4.3 --architecture --timings --logs`
+  (verified green manifest `20261205T225353.392362Z-3746151-final.json`, `dirty=false`):
+  **6,873** library tests passed, 0 failed and 10 ignored across 8 library suites, plus
+  `wow-test-bot` check/fmt, `check_architecture.py check --self-test`,
+  `session-ownership-check --syntax-only`, `session_method_index`,
+  `wow_world_test_census`, `net_move` (`NOT-APPLICABLE`, 0 duplicate bodies), and
+  `cargo fmt --all --check`. Elapsed wall time was **1,339.76s / 22m20s**
+  (`22:53:53Z` to `23:16:13Z` with `VALIDATION_V2_CARGO_JOBS=1`), exceeding the 600s
+  ordinary warm target because foundational changes in `wow-entities`/`wow-packet`/
+  `wow-persistence` triggered downstream checks across 20+ crates and standalone
+  `wow-test-bot`.
+- `cargo test --locked -p wow-world --test production_login_player_owner`: **49/49**
+  production-linked tests passed in 0.48s, including cross-account connected target
+  identity (`account=1, bnet=902` queried by `account=100, bnet=100`), `native_sex` vs
+  display gender, `CONFIG_DECLINED_NAMES_USED` gating, and unconditional `IsDeleted`.
+
+### Isolated paired Rust vs C++ 3.4.3 two-account live capture (#486), 2026-12-06
+
+Two authenticated build-54261 clients (`TESTBOT1` `guid=14`, `account=8 != bnet=7`,
+online target with 5 seeded `character_declinedname` rows; `TESTBOT2` `guid=15`,
+`account=9, bnet=9`, querier) ran against isolated loopback ports (`16819`/`16881`/`16885`/`16886`
+for Rust debug `world-server` `52fbbc129a3c38ad1a6101327ba572d716435394089db25c9eff134ead8bf452`
+and `bnet-server` `e1857de5d940056dd007be0aa193e5f8fc7321544e8b25c70e675c33e3f392b6`,
+then `17819`/`17881`/`17885`/`17886` for C++ `a5f8da2eb` `worldserver`
+`80f143841b5a7b443022480500760ce336dc83052f05ddd7e3b7be6a6605b02a` and `bnetserver`
+`c5e1d819ecc66448ef696a0c1eb990b4f543f61971a464a4ba2fd9f26114eefb`, `wow-test-bot`
+`a51d4cf3843b8baf178ee771b012bcc50fa7672a009249ba16e5ddfb28f2da0b`) on four temporary
+cloned schemas (`DeclinedNames = 1`; live services and schemas untouched, all temporary
+processes, schemas and SQL user removed and verified absent on completion).
+
+`TESTBOT2` queried `[14 (connected, acc=8 != bnet=7, declined), 17 (offline with DB
+declined rows), 18 (deleted with recent BIGINT deleteDate), 99999 (missing)]` on the
+Realm connection (`connection_id = 0`). Both servers returned all four entries in exact
+request order on Realm (`VRA = 0x01010001`), with both bots completing confirmed Realm
+logout (`SMSG_LOGOUT_COMPLETE`):
+
+- Request (`0x3772`, Realm): **26/26 bytes identical** between Rust and C++.
+- Response (`0x301B`, Realm): entries 0 (`Lfgtank` connected with `account=8`, `bnet=7`,
+  and 5 declined names), 1 (`Lfglock` offline with empty declined names), and 2 (`Lfghunt`
+  deleted with `IsDeleted=true`) matched **100% byte-for-byte** between Rust and C++.
+- Entry 3 (`99999`, missing): both returned `Result = 1` for the same packed GUID. C++
+  `QueryHandler.cpp:41-45` leaves `lookupData.Data.emplace()` un-reset (`HasData = 1` +
+  29 zeroed bytes with `Sex = 2`, 233 bytes total), whereas Rust intentionally follows
+  `QueryPackets.h:148` (`!= 0 - only guid`, `HasData = 0`, 204 bytes total).
+- Paired payload record:
+  [486-paired-query-player-names-54261.tsv](../architecture/captures/486-paired-query-player-names-54261.tsv);
+  private report SHA-256 `d3740394e8cbb2eccdc06f40dcc47099afe1d25dafeb7e731e9f18d28d7eb258`.
+- Retained scope boundary: cache invalidation for unrepresented admin paths (character
+  undelete and barber customization) remains tied to those future implementations rather
+  than blocking `#486` query parity.
+
 ## Periodic-save parity, concurrency and warning audit (#47), 2026-11-30 / 2026-12-01
 
 On branch `47-periodic-save-under-load` (based on `3.4.3` at `326eb8377`), commit

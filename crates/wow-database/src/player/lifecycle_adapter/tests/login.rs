@@ -82,6 +82,11 @@ fn player_login_auxiliary_requests_map_to_exact_character_statements_like_cpp() 
             vec![crate::SqlParam::U64(77)],
         ),
         (
+            PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames { player_guid: 77 },
+            CharStatements::SEL_CHARACTER_DECLINEDNAMES.sql(),
+            vec![crate::SqlParam::U64(77)],
+        ),
+        (
             PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData { player_guid: 77 },
             CharStatements::SEL_CHARACTER_ACHIEVEMENT_DATA.sql(),
             vec![

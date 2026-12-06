@@ -263,6 +263,7 @@ fn character_base_load_names_the_characters_database_like_cpp() {
 fn every_player_login_auxiliary_load_names_the_characters_database_like_cpp() {
     for request in [
         PlayerLoginAuxiliaryLoadRequestLikeCpp::Customizations { player_guid: 1 },
+        PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames { player_guid: 1 },
         PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData { player_guid: 1 },
         PlayerLoginAuxiliaryLoadRequestLikeCpp::InstanceTimeRestrictions { account_id: 2 },
         PlayerLoginAuxiliaryLoadRequestLikeCpp::SpellCooldowns { player_guid: 1 },

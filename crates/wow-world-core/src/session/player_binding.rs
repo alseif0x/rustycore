@@ -435,4 +435,32 @@ impl crate::session::HubRef<'_> {
             &self.fixtures.identity.player_gender,
         )
     }
+
+    /// C++ `Player::GetNativeGender` (`Player.h:1176`), falling back to the
+    /// fixture/bootstrap gender when no canonical Player is attached.
+    pub fn player_native_gender_like_cpp(&self) -> u8 {
+        if let Some(native_gender) = self
+            .core
+            .with_owned_player_like_cpp(|player| player.data().native_sex)
+        {
+            return native_gender;
+        }
+        self.player_gender_like_cpp()
+    }
+
+    /// C++ `Player::GetDeclinedNames` (`Player.h:2044`) from the canonical Player.
+    pub fn player_declined_names_like_cpp(&self) -> Option<[String; 5]> {
+        self.core
+            .with_owned_player_like_cpp(|player| player.gameplay_state().declined_names.clone())
+            .flatten()
+    }
+}
+
+impl crate::session::HubMut<'_> {
+    /// Install or clear C++ `Player::m_declinedname` (`Player::_LoadDeclinedNames`).
+    pub fn set_player_declined_names_like_cpp(&mut self, declined_names: Option<[String; 5]>) {
+        let _ = self.core.with_owned_player_mut_like_cpp(|player| {
+            player.gameplay_state_mut().declined_names = declined_names;
+        });
+    }
 }
