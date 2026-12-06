@@ -178,6 +178,7 @@ pub fn present_committed_creature_melee_hit_at_stage_like_cpp<H: CombatSessionHo
     if command.damage > 0 && command.over_damage < 0 {
         host.core()
             .send_player_health_update_like_cpp(command.victim_guid, canonical_health);
+        host.on_player_direct_damage_pushback_like_cpp(command.attacker_guid, command.damage);
     }
     Ok(())
 }

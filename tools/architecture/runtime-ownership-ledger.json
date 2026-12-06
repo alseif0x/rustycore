@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 15003,
-          "test_lines": 169835,
-          "total_lines": 184838,
+          "production_lines": 15016,
+          "test_lines": 170842,
+          "total_lines": 185858,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-06 #30. Added thin 1-line Runtime/SpellExecutionHost/PlayerMovementHost thunks (+52 prod lines) delegating C++ CheckCast prerequisites, client reagents, SpellHistory cooldowns/charges, and movement cast interruption to wow-world-spell/wow-world-application, plus focused unit coverage in player_cast_lifecycle/cast_prerequisites.rs (+1252 test lines).",
+          "latest_growth_review": "2026-12-06 #35. Added 1-line CombatSessionHostLikeCpp::on_player_direct_damage_pushback_like_cpp delegation thunk in session/combat/host.rs (+13 prod lines) delegating direct melee damage pushback/interruption to wow-world-spell, plus focused #35 unit coverage in player_cast_lifecycle/channels_and_missiles.rs (+1007 test lines). Previous review: 2026-12-06 #30 (+52 prod lines / +1252 test lines).",
           "open_retirement_issues": [
             584
           ],
@@ -787,15 +787,15 @@
         },
         {
           "path": "crates/wow-map/src/map/mod.rs",
-          "production_lines": 18458,
-          "test_lines": 20721,
-          "total_lines": 39179,
+          "production_lines": 18606,
+          "test_lines": 20715,
+          "total_lines": 39321,
           "owner": "wow-map canonical MapManager/runtime.",
           "open_retirement_issues": [
             584
           ],
           "retirement_condition": "Map runtime/storage/visibility/respawn submodules have one writer and clock per transition; physical splitting is not combined with authority flips. #578 adds the generation-checked active/detached Player owner and stale-handle tests, then moves vitals, powers, progression and money behind that owner. Explicit fail-closed money resolution across durable COMMIT/publication paths raises the reviewed production/test ceilings while deleting the production money field.",
-          "latest_growth_review": "2026-11-22 #46: The map keeps the exact chest pool and original deadline until a durable acknowledgement, discards stale lifetime records and resumes the C++ full or partial restock transition. Tests cover admission before expiry, in-flight payout, rejection, replacement, and consumable respawn. Previous review: 2026-11-22 #46 at 32ea0410e: The GameObject update records the actual consumable respawn or non-consumable restock deadline with its admitted generation. Tests check the deadline and reject the previous generation. Previous review: 2026-11-22 #46: The canonical move-list drain restores a blocked creature to its spawn or queues removal, updates observer visibility and emits ordered combat effects. Physical cell relocation is a private module. Map tests exercise both outcomes and a controlled creature. #584 remains open. | 2026-10-29 #43 reviewed acceptance repair at dd54ae2cd (UNVALIDATED): production 17737 -> 17909 (+172), tests 20106 -> 20361 (+255), total 37843 -> 38270. Production is player_corpses.rs +8 for native bones scale/birth scope, send_object_updates.rs +34 for immutable owned-item durability snapshots, visibility.rs +27 for module wiring and one-GUID destroy-intent extraction, and visibility/corpse.rs +103 for canonical cell/seer/shared-vision/phase/range recipients. Tests are mount +2, aura visibility +94, durability updates +98, corpses +25 and visibility +36. Delivery stays outside Map guards; existing runtime/storage/visibility/respawn owners and #584 C2/C4 exits remain."
+          "latest_growth_review": "2026-12-06 #35: Extracted private submodule map/area_dynamic_object.rs (+148 prod lines; test lines tightened 20721 -> 20715) for map-owned AreaSpell DynamicObject creation (EffectPersistentAA), DynamicObject::Delay, removal, and radius unit collection; map/mod.rs stays under its physical source ceiling. Previous review: 2026-11-22 #46: The map keeps the exact chest pool and original deadline until a durable acknowledgement, discards stale lifetime records and resumes the C++ full or partial restock transition. Tests cover admission before expiry, in-flight payout, rejection, replacement, and consumable respawn. Previous review: 2026-11-22 #46 at 32ea0410e: The GameObject update records the actual consumable respawn or non-consumable restock deadline with its admitted generation. Tests check the deadline and reject the previous generation. Previous review: 2026-11-22 #46: The canonical move-list drain restores a blocked creature to its spawn or queues removal, updates observer visibility and emits ordered combat effects. Physical cell relocation is a private module. Map tests exercise both outcomes and a controlled creature. #584 remains open. | 2026-10-29 #43 reviewed acceptance repair at dd54ae2cd (UNVALIDATED): production 17737 -> 17909 (+172), tests 20106 -> 20361 (+255), total 37843 -> 38270. Production is player_corpses.rs +8 for native bones scale/birth scope, send_object_updates.rs +34 for immutable owned-item durability snapshots, visibility.rs +27 for module wiring and one-GUID destroy-intent extraction, and visibility/corpse.rs +103 for canonical cell/seer/shared-vision/phase/range recipients. Tests are mount +2, aura visibility +94, durability updates +98, corpses +25 and visibility +36. Delivery stays outside Map guards; existing runtime/storage/visibility/respawn owners and #584 C2/C4 exits remain."
         },
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",

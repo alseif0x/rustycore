@@ -50,15 +50,68 @@ pub fn take_ready_player_cast_like_cpp<H: SpellExecutionHostLikeCpp>(
         .flatten()
 }
 
-/// Called every ~100ms. Checks if an in-progress spell cast has completed.
-///
-/// If `active_spell_cast` is set and its cast time has elapsed, this method
-/// executes the spell (applies effects, cooldowns, etc.) and clears the cast state.
+fn take_ready_delayed_impacts_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+) -> Vec<wow_entities::PendingDelayedSpellImpactLikeCpp> {
+    let current_revision = host.core().player_handle_like_cpp.and_then(|handle| {
+        let manager = host.core().canonical_map_manager.as_ref()?.lock().ok()?;
+        manager
+            .player_active_residence_revision_like_cpp(handle)
+            .map(|(_, rev)| rev)
+    });
+    let ready = host
+        .mutate_cast_execution_like_cpp(
+            wow_entities::CastExecutionStateLikeCpp::take_ready_delayed_impacts,
+        )
+        .unwrap_or_default();
+    ready
+        .into_iter()
+        .filter(|impact| {
+            impact.prepared_residence_revision.is_none()
+                || impact.prepared_residence_revision == current_revision
+        })
+        .collect()
+}
+
+/// Called every ~100ms. Drives ready delayed missile impacts, active channel
+/// expiry/target tracking, ground-AOE `DynamicObject` lifetime/target updates,
+/// and completed cast execution.
 pub async fn tick_active_spell_cast_with_generator_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
     creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
 ) {
+    // 1. Fire any in-flight missiles whose `m_delayMoment` has arrived (`SPELL_STATE_DELAYED`).
+    for impact in take_ready_delayed_impacts_like_cpp(host) {
+        let target_data = crate::spell_cast_adapter::present_targets(impact.target_data);
+        let spell_visual = crate::spell_cast_adapter::present_visual(impact.spell_visual);
+        if let Err(error) =
+            crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                impact.spell_id,
+                impact.target_guid,
+                impact.cast_id,
+                spell_visual,
+                target_data,
+                impact.metadata,
+            )
+            .await
+        {
+            warn!(
+                account = host.core().account_id,
+                spell_id = impact.spell_id,
+                "Delayed missile spell execution failed: {}",
+                error
+            );
+        }
+    }
+
+    // 2. Drive active channeled spell completion/target-loss and ground-AOE DynamicObjects.
+    crate::tick_active_channel_and_area_spells_like_cpp(host, creature_spawn_catalogs).await;
+
+    // 3. Complete any ready preparing cast (`SPELL_STATE_PREPARING`).
     let Some(cast_state) = take_ready_player_cast_like_cpp(host) else {
         return;
     };

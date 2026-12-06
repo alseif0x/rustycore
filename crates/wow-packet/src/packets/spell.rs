@@ -24,6 +24,11 @@ use crate::world_packet::{PacketError, WorldPacket};
 use crate::{ClientPacket, ServerPacket};
 mod cast_interruption;
 pub use cast_interruption::{SpellFailedOtherPkt, SpellFailurePkt};
+mod channel_and_delay;
+pub use channel_and_delay::{
+    SpellChannelStartInterruptImmunities, SpellChannelStartPkt, SpellChannelUpdatePkt,
+    SpellDelayedPkt, SpellTargetedHealPrediction,
+};
 
 mod cast_payload;
 #[cfg(test)]
@@ -506,10 +511,12 @@ pub struct CastSpellRequest {
     pub move_update: Option<MovementInfo>,
     /// C++ `SpellCastTargets::HasTraj()` input: `HandleCastSpellOpcode` copies
     /// `MissileTrajectory.Speed` into `m_targets`, and `HasTraj()` is
-    /// `m_speed != 0`. The pitch/speed values themselves are not retained.
+    /// `m_speed != 0`.
     pub has_trajectory_like_cpp: bool,
     /// C++ `SpellCastTargets::m_pitch` from `MissileTrajectory.Pitch`.
     pub trajectory_pitch_like_cpp: f32,
+    /// C++ `SpellCastTargets::m_speed` from `MissileTrajectory.Speed`.
+    pub trajectory_speed_like_cpp: f32,
 }
 
 impl ClientPacket for CastSpellRequest {
@@ -584,6 +591,7 @@ impl ClientPacket for CastSpellRequest {
             move_update,
             has_trajectory_like_cpp: speed != 0.0,
             trajectory_pitch_like_cpp: pitch,
+            trajectory_speed_like_cpp: speed,
         })
     }
 }

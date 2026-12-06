@@ -89,11 +89,15 @@ impl crate::session::HubRef<'_> {
         let canonical = self.core.canonical_map_manager.as_ref()?;
         let mut manager = canonical.lock().ok()?;
         let managed = manager.find_map_mut(map_key.map_id, map_key.instance_id)?;
-        Some(
-            managed
-                .map_mut()
-                .remove_all_dynamic_objects_for_caster_like_cpp(player_guid),
-        )
+        let map = managed.map_mut();
+        if let Some(player) = map.get_typed_player_mut(player_guid) {
+            let spells = &mut player.unit_mut().subsystems_mut().spells;
+            spells.clear_current_spell(wow_entities::CurrentSpellSlot::Channeled);
+            spells.execution.active_channel = None;
+            spells.execution.delayed_impacts.clear();
+            spells.execution.active_area_spells.clear();
+        }
+        Some(map.remove_all_dynamic_objects_for_caster_like_cpp(player_guid))
     }
 
     pub fn remove_all_area_triggers_for_current_player_like_cpp(

@@ -38,6 +38,8 @@ pub const SPELL_AURA_MOD_RESISTANCE_PCT: i32 = 101;
 /// C++ `AuraType::SPELL_AURA_MOD_BASE_RESISTANCE_PCT`
 /// (`SpellAuraDefines.h:237`): `BASE_PCT` resistance multiplier.
 pub const SPELL_AURA_MOD_BASE_RESISTANCE_PCT: i32 = 142;
+/// C++ `AuraType::SPELL_AURA_REDUCE_PUSHBACK` (`SpellAuraDefines.h:244`).
+pub const SPELL_AURA_REDUCE_PUSHBACK: i32 = 149;
 /// C++ `AuraType::SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT`
 /// (`SpellAuraDefines.h:277`): percentage of the `MiscValueB` stat added as
 /// resistance for the schools in `MiscValue`.

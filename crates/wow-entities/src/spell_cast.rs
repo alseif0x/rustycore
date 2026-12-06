@@ -69,12 +69,23 @@ pub struct SpellCastMetadata {
     pub server_normal_cast_like_cpp: bool,
     /// C++ `SpellCastTargets::HasTraj()`, which is `m_speed != 0` after
     /// `HandleCastSpellOpcode` copies the request's `MissileTrajectory.Speed`.
-    /// Retained so publication can recognise a trajectory cast; the pitch and
-    /// speed pair and `Spell::m_delayMoment` are not represented.
     pub request_has_trajectory_like_cpp: bool,
     /// C++ `SpellCastTargets::m_pitch`, written back by `SendSpellGo` as
     /// `MissileTrajectory.Pitch` under `CAST_FLAG_ADJUST_MISSILE`.
     pub request_trajectory_pitch_like_cpp: f32,
+    /// C++ `SpellCastTargets::m_speed`, used by `CalculateDelayMomentForDst`
+    /// when `HasTraj()` is true (`Spell.cpp:851-856`).
+    pub request_trajectory_speed_like_cpp: f32,
+    /// C++ `Spell::m_delayMoment` (`Spell.cpp:4856`), written into
+    /// `MissileTrajectory.TravelTime` when `CAST_FLAG_ADJUST_MISSILE` is set.
+    pub missile_travel_time_ms_like_cpp: u32,
+    /// C++ `Spell::m_delayAtDamageCount` (`Spell.h:693-700`), capped at 2
+    /// pushbacks per cast (`Spell::IsDelayableNoMore`).
+    pub delay_at_damage_count: u8,
+    /// True when executing the deferred impact phase of a missile spell
+    /// (`SPELL_STATE_DELAYED` -> `Spell::handle_delayed`) after `SMSG_SPELL_GO`
+    /// and costs/cooldowns were already published at launch.
+    pub delayed_missile_impact_like_cpp: bool,
     /// Optional remaining-time override for the race-selected spirit-healer
     /// sickness aura. Its maximum duration continues to come from SpellDuration.
     pub resurrection_sickness_remaining_ms: Option<u32>,
@@ -106,6 +117,10 @@ impl Default for SpellCastMetadata {
             server_normal_cast_like_cpp: false,
             request_has_trajectory_like_cpp: false,
             request_trajectory_pitch_like_cpp: 0.0,
+            request_trajectory_speed_like_cpp: 0.0,
+            missile_travel_time_ms_like_cpp: 0,
+            delay_at_damage_count: 0,
+            delayed_missile_impact_like_cpp: false,
             resurrection_sickness_remaining_ms: None,
         }
     }
@@ -162,11 +177,106 @@ pub struct SpellCastState {
     pub metadata: SpellCastMetadata,
 }
 
+/// Active channeled spell owned by `Unit`'s spell subsystem (`CURRENT_CHANNELED_SPELL`,
+/// `SPELL_STATE_CASTING` in `Spell.cpp:3967-3999`, `4254-4290`, `5185-5295`, `7784-7828`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveChannelStateLikeCpp {
+    pub spell_id: i32,
+    pub cast_id: ObjectGuid,
+    pub target_guid: ObjectGuid,
+    pub target_data: SpellCastTargetsLikeCpp,
+    pub spell_visual: SpellCastVisualLikeCpp,
+    pub metadata: SpellCastMetadata,
+    pub started_at: Instant,
+    /// Original channel duration (`m_channeledDuration`) used for 25% pushback math.
+    pub total_duration_ms: u32,
+    /// Effective channel end offset from `started_at`; reduced on `DelayedChannel()`.
+    pub effective_duration_ms: u32,
+    /// C++ `Spell::m_delayAtDamageCount` (capped at 2).
+    pub delay_at_damage_count: u8,
+    pub channel_interrupt_flags: [u32; 2],
+    pub channel_objects: Vec<ObjectGuid>,
+    /// Optional ground-AOE `DynamicObject` spawned by this channeled spell.
+    pub dynamic_object_guid: Option<ObjectGuid>,
+    /// Whether single-target alive tracking stops the channel if `target_guid` dies/leaves.
+    pub requires_alive_unit_target: bool,
+}
+
+impl ActiveChannelStateLikeCpp {
+    pub fn remaining_ms(&self) -> u32 {
+        self.effective_duration_ms
+            .saturating_sub(self.started_at.elapsed().as_millis() as u32)
+    }
+
+    pub fn is_expired(&self) -> bool {
+        self.remaining_ms() == 0
+    }
+
+    /// C++ `Spell::DelayedChannel` (`Spell.cpp:7784-7828`): max 2 pushbacks,
+    /// base 25% of `total_duration_ms` reduced by `delay_reduce_pct` (0..=100).
+    /// Returns `Some((actual_delay_ms, new_remaining_ms))` when applied.
+    pub fn apply_damage_pushback_like_cpp(&mut self, delay_reduce_pct: i32) -> Option<(u32, u32)> {
+        if self.delay_at_damage_count >= 2 {
+            return None;
+        }
+        self.delay_at_damage_count += 1;
+
+        if delay_reduce_pct >= 100 {
+            return None;
+        }
+        let base_delay = (self.total_duration_ms / 4) as i64;
+        let scaled = base_delay - (base_delay * i64::from(delay_reduce_pct)) / 100;
+        let delay_ms = scaled.max(0) as u32;
+        if delay_ms == 0 {
+            return None;
+        }
+        let remaining = self.remaining_ms();
+        let actual_delay = delay_ms.min(remaining);
+        self.effective_duration_ms = self.effective_duration_ms.saturating_sub(actual_delay);
+        let new_remaining = self.remaining_ms();
+        Some((actual_delay, new_remaining))
+    }
+}
+
+/// In-flight missile / delayed spell (`SPELL_STATE_DELAYED`, `Spell.cpp:3854-3868`, `4031-4130`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingDelayedSpellImpactLikeCpp {
+    pub spell_id: i32,
+    pub caster_guid: ObjectGuid,
+    pub target_guid: ObjectGuid,
+    pub cast_id: ObjectGuid,
+    pub spell_visual: SpellCastVisualLikeCpp,
+    pub target_data: SpellCastTargetsLikeCpp,
+    pub metadata: SpellCastMetadata,
+    pub prepared_residence_revision: Option<u64>,
+    pub fire_at: Instant,
+    pub travel_time_ms: u32,
+}
+
+/// Canonical tracking state for an active area-spell `DynamicObject`
+/// (`SPELL_EFFECT_PERSISTENT_AREA_AURA`, `SpellEffects.cpp:1441-1486`).
+/// The `DynamicObject` entity itself remains owned by `Map::entity_world`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveAreaSpellLikeCpp {
+    pub dynamic_object_guid: ObjectGuid,
+    pub spell_id: i32,
+    pub cast_id: ObjectGuid,
+    pub caster_guid: ObjectGuid,
+    pub center: Position,
+    pub radius: f32,
+    pub expires_at: Instant,
+    /// Units currently inside this area spell's radius (updated on tick for enter/leave).
+    pub inside_targets: Vec<ObjectGuid>,
+}
+
 /// Existing represented cast execution policy, owned by Unit's spell subsystem.
 /// Timestamp semantics are retained until convergence with full SpellHistory policy.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CastExecutionStateLikeCpp {
     pub active: Option<SpellCastState>,
+    pub active_channel: Option<ActiveChannelStateLikeCpp>,
+    pub delayed_impacts: Vec<PendingDelayedSpellImpactLikeCpp>,
+    pub active_area_spells: Vec<ActiveAreaSpellLikeCpp>,
     pub last_cast_time: Option<Instant>,
     pub last_cast_time_per_spell: std::collections::HashMap<i32, Instant>,
 }
@@ -196,11 +306,112 @@ impl CastExecutionStateLikeCpp {
         Some(cast)
     }
 
+    pub fn take_interrupted_channel(
+        &mut self,
+        spell_id: Option<i32>,
+    ) -> Option<ActiveChannelStateLikeCpp> {
+        if !self
+            .active_channel
+            .as_ref()
+            .is_some_and(|channel| spell_id.is_none_or(|id| channel.spell_id == id))
+        {
+            return None;
+        }
+        self.active_channel.take()
+    }
+
+    pub fn take_expired_channel(&mut self) -> Option<ActiveChannelStateLikeCpp> {
+        if self
+            .active_channel
+            .as_ref()
+            .is_some_and(ActiveChannelStateLikeCpp::is_expired)
+        {
+            self.active_channel.take()
+        } else {
+            None
+        }
+    }
+
+    /// C++ `Spell::Delayed` (`Spell.cpp:7748-7782`): max 2 pushbacks,
+    /// base 500ms reduced by `delay_reduce_pct` (0..=100), clamped so remaining
+    /// time never exceeds `cast_time_ms`. Returns `Some(actual_delay_ms)`.
+    pub fn delay_active_cast_like_cpp(&mut self, delay_reduce_pct: i32) -> Option<u32> {
+        let cast = self.active.as_mut()?;
+        if cast.cast_time_ms == 0 {
+            return None;
+        }
+        if cast.metadata.delay_at_damage_count >= 2 {
+            return None;
+        }
+        cast.metadata.delay_at_damage_count += 1;
+
+        if delay_reduce_pct >= 100 {
+            return None;
+        }
+        let base_delay: i64 = 500;
+        let scaled = base_delay - (base_delay * i64::from(delay_reduce_pct)) / 100;
+        let delay_ms = scaled.max(0) as u32;
+        if delay_ms == 0 {
+            return None;
+        }
+        let elapsed_ms = cast.cast_start_time.elapsed().as_millis() as u32;
+        let remaining_ms = cast.cast_time_ms.saturating_sub(elapsed_ms);
+        let actual_delay = if remaining_ms.saturating_add(delay_ms) > cast.cast_time_ms {
+            cast.cast_time_ms.saturating_sub(remaining_ms)
+        } else {
+            delay_ms
+        };
+        if actual_delay == 0 {
+            return None;
+        }
+        cast.cast_start_time += std::time::Duration::from_millis(u64::from(actual_delay));
+        Some(actual_delay)
+    }
+
+    /// C++ `Spell::DelayedChannel` (`Spell.cpp:7784-7828`) on the active channel.
+    /// Returns `Some((actual_delay_ms, new_remaining_ms, dynamic_object_guid))`.
+    pub fn delay_active_channel_like_cpp(
+        &mut self,
+        delay_reduce_pct: i32,
+    ) -> Option<(u32, u32, Option<ObjectGuid>)> {
+        let channel = self.active_channel.as_mut()?;
+        let (actual_delay, new_remaining) =
+            channel.apply_damage_pushback_like_cpp(delay_reduce_pct)?;
+        Some((actual_delay, new_remaining, channel.dynamic_object_guid))
+    }
+
+    pub fn take_ready_delayed_impacts(&mut self) -> Vec<PendingDelayedSpellImpactLikeCpp> {
+        let now = Instant::now();
+        let mut ready = Vec::new();
+        let mut pending = Vec::with_capacity(self.delayed_impacts.len());
+        for impact in self.delayed_impacts.drain(..) {
+            if impact.fire_at <= now {
+                ready.push(impact);
+            } else {
+                pending.push(impact);
+            }
+        }
+        self.delayed_impacts = pending;
+        ready
+    }
+
     pub fn remaining_cast_ms(&self) -> u32 {
         self.active.as_ref().map_or(0, |cast| {
             cast.cast_time_ms
                 .saturating_sub(cast.cast_start_time.elapsed().as_millis() as u32)
         })
+    }
+
+    pub fn remaining_channel_ms(&self) -> u32 {
+        self.active_channel
+            .as_ref()
+            .map_or(0, ActiveChannelStateLikeCpp::remaining_ms)
+    }
+
+    /// Remaining time of either an active preparing cast or an active channel,
+    /// used by `Player::RequestSpellCast` (`<= 400ms` spell-queue window).
+    pub fn remaining_blocking_cast_or_channel_ms(&self) -> u32 {
+        self.remaining_cast_ms().max(self.remaining_channel_ms())
     }
 
     /// Retains the existing Instant-based cooldown policy; this is not a claim
@@ -340,6 +551,7 @@ mod tests {
             active: Some(cast(stamp, 1_500)),
             last_cast_time: Some(stamp - Duration::from_secs(5)),
             last_cast_time_per_spell: [(133, stamp)].into_iter().collect(),
+            ..Default::default()
         };
         let before = execution.clone();
         assert!(
@@ -407,6 +619,7 @@ mod tests {
                 active: Some(cast(stamp, 1_500)),
                 last_cast_time: Some(stamp),
                 last_cast_time_per_spell: [(133, stamp)].into_iter().collect(),
+                ..Default::default()
             };
             let before = execution.clone();
             assert!(!execution.interrupt_active_cast(Some(134)));

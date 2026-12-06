@@ -58,6 +58,7 @@ pub use target_resolution::{
 
 mod cast_prerequisites;
 mod cast_state;
+mod channel_and_missile;
 mod checks;
 mod completion;
 mod destinations;
@@ -96,6 +97,7 @@ pub struct ServerNormalPreGoPlanLikeCpp {
 
 pub use cast_prerequisites::*;
 pub use cast_state::*;
+pub use channel_and_missile::*;
 pub use checks::*;
 pub use destinations::*;
 #[cfg(any(test, feature = "test-fixtures"))]

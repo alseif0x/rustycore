@@ -469,6 +469,7 @@ impl SpellStore {
                 record_id: misc.id,
                 school_mask: misc.school_mask,
                 range_index: misc.range_index,
+                duration_index: misc.duration_index,
                 speed: misc.speed,
                 launch_delay: misc.launch_delay,
             };
@@ -1020,6 +1021,62 @@ impl SpellStore {
             difficulty_id = next;
         }
     }
+    /// C++ `SpellMisc.Speed` and `SpellMisc.LaunchDelay` resolved via
+    /// difficulty fallback (`Spell.cpp:855-870`, `2455-2478`).
+    pub fn speed_and_launch_delay_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> (f32, f32) {
+        self.hit_misc_for_difficulty_like_cpp(spell_id, requested_difficulty_id, difficulty_store)
+            .map_or((0.0, 0.0), |misc| (misc.speed, misc.launch_delay))
+    }
+
+    /// C++ `SpellMisc.DurationIndex` resolved via difficulty fallback.
+    pub fn duration_index_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<u16> {
+        self.hit_misc_for_difficulty_like_cpp(spell_id, requested_difficulty_id, difficulty_store)
+            .map(|misc| misc.duration_index)
+    }
+
+    fn hit_misc_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> Option<&SpellHitMiscRowLikeCpp> {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            if let Some(misc) = self
+                .spell_hit_misc_by_difficulty
+                .get(&(spell_id, difficulty_id))
+            {
+                return Some(misc);
+            }
+            let visited_entry = &mut visited[usize::from(difficulty_id)];
+            if *visited_entry {
+                return None;
+            }
+            *visited_entry = true;
+            let Some(next) = difficulty_store
+                .and_then(|store| store.fallback_difficulty_id_like_cpp(difficulty_id))
+            else {
+                return if difficulty_id != 0 {
+                    self.spell_hit_misc_by_difficulty.get(&(spell_id, 0))
+                } else {
+                    None
+                };
+            };
+            difficulty_id = next;
+        }
+    }
+
     /// C++ `SpellInfo::HasAuraInterruptFlag` for the two
     /// `SpellAuraInterruptFlags` words loaded from difficulty zero.
     ///

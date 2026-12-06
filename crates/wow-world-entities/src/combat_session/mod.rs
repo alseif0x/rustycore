@@ -49,6 +49,14 @@ pub trait CombatSessionHostLikeCpp: WorldEntitiesHostLikeCpp + PlayerMovementHos
     fn represented_player_is_polymorphed_like_cpp(&self) -> Option<bool>;
     /// The World realm flag `SessionWorldView::is_ffa_pvp_realm_like_cpp`.
     fn is_ffa_pvp_realm_like_cpp(&self) -> bool;
+    /// C++ `Unit::DealDamage` cast/channel pushback & interruption hook when
+    /// direct nonlethal melee damage lands on the logged-in player (`Unit.cpp:1058-1103`).
+    fn on_player_direct_damage_pushback_like_cpp(
+        &mut self,
+        _attacker_guid: wow_core::ObjectGuid,
+        _damage_taken: u32,
+    ) {
+    }
 }
 
 fn broadcast_player_combat_packet_to_visible_set_instance_like_cpp<H: CombatSessionHostLikeCpp>(

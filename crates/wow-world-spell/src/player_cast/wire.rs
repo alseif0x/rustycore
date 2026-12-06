@@ -161,7 +161,7 @@ impl SessionSpellState {
     }
 
     /// C++ `Unit::GetSchoolImmunityMask` over the represented aura owner.
-    fn represented_school_immunity_mask_like_cpp(&self, hub: HubRef<'_>) -> u32 {
+    pub(crate) fn represented_school_immunity_mask_like_cpp(&self, hub: HubRef<'_>) -> u32 {
         hub.core
             .with_owned_player_like_cpp(|player| {
                 player.unit().subsystems().auras.aura_school_mask_like_cpp(
@@ -292,7 +292,7 @@ impl SessionSpellState {
                     cast_flags |= cast_flags_like_cpp::ADJUST_MISSILE;
                     cast_data.missile_trajectory =
                         wow_packet::packets::spell::MissileTrajectoryResult {
-                            travel_time: 0,
+                            travel_time: metadata.missile_travel_time_ms_like_cpp,
                             pitch: metadata.request_trajectory_pitch_like_cpp,
                         };
                 }
