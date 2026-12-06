@@ -174,7 +174,7 @@ pub(super) struct SourceDerivationEvidence {
     pub(super) changed_paths: Vec<String>,
 }
 
-/// Schema emitted by `capture-cpp.sh` and `capture-rust.sh`.
+/// Schema for C++ and Rust raw capture provenance manifests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RawCaptureManifest {

@@ -1,34 +1,22 @@
 #!/usr/bin/env python3
-"""Hermetic contract tests for the Validation V2 GitHub workflows."""
+"""Hermetic contract tests for the RustyCore Forever GitHub validation workflows."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-import subprocess
-import tempfile
+import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUST_CI = ROOT / ".github" / "workflows" / "rust-ci.yml"
-CODEX_REVIEW = ROOT / ".github" / "workflows" / "codex-review-gate.yml"
-DETERMINISM = ROOT / ".github" / "workflows" / "validation-determinism.yml"
-
-
-def step_block(workflow: str, name: str) -> str:
-    """Return one named Actions step without requiring a YAML dependency."""
-    lines = workflow.splitlines()
-    marker = f"      - name: {name}"
-    try:
-        start = next(index for index, line in enumerate(lines) if line == marker)
-    except StopIteration as error:
-        raise AssertionError(f"workflow step not found: {name}") from error
-    end = len(lines)
-    for index in range(start + 1, len(lines)):
-        if lines[index].startswith("      - "):
-            end = index
-            break
-    return "\n".join(lines[start:end]) + "\n"
+WORKFLOWS = ROOT / ".github" / "workflows"
+RUST_CI = WORKFLOWS / "rust-ci.yml"
+FULL_VALIDATION = WORKFLOWS / "validate-full.yml"
+ISSUE_STATE_DRIFT = WORKFLOWS / "issue-state-drift.yml"
+WOW_DATABASE_LIVE = WORKFLOWS / "wow-database-live.yml"
+QA_ARTIFACT = WORKFLOWS / "qa-world-server-artifact.yml"
+CODEX_REVIEW_GATE = WORKFLOWS / "codex-review-gate.yml"
+EXTRACTOR_REPO = "repository: alseif0x/rustycore-extractors"
+EXTRACTOR_REF = "ref: d8f4044f63f4d47fcb44d655d11cea90889ec8ea"
 
 
 def run_blocks(workflow: str) -> list[str]:
@@ -53,246 +41,123 @@ def run_blocks(workflow: str) -> list[str]:
     return blocks
 
 
-def git(repo: Path, *arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", *arguments],
-        cwd=repo,
-        check=check,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+class ValidationWorkflowContractTests(unittest.TestCase):
+    def test_rust_ci_contract(self) -> None:
+        workflow = RUST_CI.read_text(encoding="utf-8")
+        triggers = workflow.split("permissions:", 1)[0]
+        self.assertNotIn("pull_request:", triggers)
+        self.assertNotIn("pull_request_target:", triggers)
+        self.assertNotIn("github.event.pull_request", workflow)
+        self.assertIn('  push:\n    branches:\n      - "forever"', triggers)
+        self.assertIn('  schedule:\n    - cron: "0 6 * * 1"', triggers)
+        self.assertIn("  workflow_dispatch:\n", triggers)
 
+        # Legacy validation-v2 job must be removed; rust-ci delegates solely to validate-full.yml.
+        self.assertNotIn("validation-v2", workflow)
+        self.assertNotIn("  validation:\n", workflow)
+        audit_job = workflow.split("  audit:\n", 1)[1]
+        self.assertIn("uses: ./.github/workflows/validate-full.yml", audit_job)
+        self.assertIn("whole_workspace: true", audit_job)
+        self.assertIn("base: ${{ github.event.before || github.sha }}", audit_job)
+        self.assertNotIn("concurrency:", audit_job)
 
-def git_output(repo: Path, *arguments: str) -> str:
-    return git(repo, *arguments).stdout.strip()
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
+    def test_full_validation_contract(self) -> None:
+        workflow = FULL_VALIDATION.read_text(encoding="utf-8")
+        triggers = workflow.split("permissions:", 1)[0]
+        self.assertIn("  workflow_call:\n", triggers)
+        self.assertIn('  pull_request:\n    branches: ["forever"]', triggers)
+        pull_request = triggers.split("  pull_request:\n", 1)[1].split("\n\nconcurrency:", 1)[0]
+        self.assertNotIn("paths:", pull_request)
+        self.assertNotIn("pull_request_target:", workflow)
 
-def commit(repo: Path, message: str, filename: str, contents: str) -> str:
-    (repo / filename).write_text(contents, encoding="utf-8")
-    git(repo, "add", filename)
-    git(repo, "commit", "-qm", message)
-    return git_output(repo, "rev-parse", "HEAD")
+        self.assertIn("permissions:\n  contents: read", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertNotIn("secrets.", workflow)
+        first_party = "github.event.pull_request.user.login != 'alseif0x'"
+        self.assertEqual(workflow.count(first_party), 2)
 
+        # Forever sibling checkout and #1510 cache workspace alignment.
+        self.assertIn("working-directory: rustycore", workflow)
+        self.assertIn("path: rustycore", workflow)
+        self.assertIn(EXTRACTOR_REPO, workflow)
+        self.assertIn(EXTRACTOR_REF, workflow)
+        self.assertIn("path: rustycore-extractors", workflow)
+        self.assertIn("rust-src-dir: rustycore", workflow)
+        self.assertIn("rustycore -> target", workflow)
+        self.assertIn("$GITHUB_WORKSPACE/rustycore/.protoc-version", workflow)
+        self.assertIn('git -C "$GITHUB_WORKSPACE/rustycore"', workflow)
 
-def invoke_base_check(script: str, repo: Path, base: str, env_file: Path) -> subprocess.CompletedProcess[str]:
-    environment = os.environ.copy()
-    environment["MANUAL_BASE"] = base
-    environment["GITHUB_ENV"] = str(env_file)
-    return subprocess.run(
-        ["bash", "-c", script],
-        cwd=repo,
-        env=environment,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+        concurrency = triggers.split("\nconcurrency:\n", 1)[1]
+        direct_pr = "github.event_name == 'pull_request' &&" in concurrency
+        workflow_file_guard = "contains(github.workflow_ref, '/.github/workflows/validate-full.yml@')" in concurrency
+        self.assertTrue(direct_pr and workflow_file_guard)
+        self.assertIn("format('full-validation-pr-{0}', github.event.pull_request.number)", concurrency)
+        self.assertIn("format('full-validation-run-{0}', github.run_id)", concurrency)
+        cancel = concurrency.split("cancel-in-progress:", 1)[1]
+        self.assertTrue(direct_pr and workflow_file_guard and "github.run_id" not in cancel)
 
-
-def test_manual_base_validation() -> None:
-    workflow = RUST_CI.read_text(encoding="utf-8")
-    script = next(
-        block for block in run_blocks(step_block(workflow, "Validate manual final base"))
-        if "git merge-base --is-ancestor" in block
-    )
-    assert "${{" not in script
-    with tempfile.TemporaryDirectory(prefix="validation-workflow-base-") as raw_directory:
-        directory = Path(raw_directory)
-        repo = directory / "repo"
-        repo.mkdir()
-        git(repo, "init", "-q")
-        git(repo, "config", "user.email", "validation-workflows@example.invalid")
-        git(repo, "config", "user.name", "Validation workflows")
-        first = commit(repo, "first", "state.txt", "first\n")
-        head = commit(repo, "second", "state.txt", "second\n")
-
-        valid_env = directory / "valid.env"
-        valid = invoke_base_check(script, repo, first, valid_env)
-        assert valid.returncode == 0, valid.stderr
-        assert valid_env.read_text(encoding="utf-8") == f"VALIDATION_V2_BASE_SHA={first}\n"
-
-        same_env = directory / "same.env"
-        same = invoke_base_check(script, repo, head, same_env)
-        assert same.returncode != 0
-        assert "must differ from HEAD" in same.stdout
-        assert not same_env.exists()
-
-        missing_env = directory / "missing.env"
-        missing = invoke_base_check(script, repo, "", missing_env)
-        assert missing.returncode != 0
-        assert "requires an explicit base input" in missing.stdout
-        assert not missing_env.exists()
-
-        invalid_env = directory / "invalid.env"
-        invalid = invoke_base_check(script, repo, "not-a-revision", invalid_env)
-        assert invalid.returncode != 0
-        assert "must resolve to a commit" in invalid.stdout
-        assert not invalid_env.exists()
-
-        git(repo, "checkout", "-qb", "side", first)
-        side = commit(repo, "side", "side.txt", "side\n")
-        git(repo, "checkout", "-q", "-")
-        assert git_output(repo, "rev-parse", "HEAD") == head
-        non_ancestor_env = directory / "non-ancestor.env"
-        non_ancestor = invoke_base_check(script, repo, side, non_ancestor_env)
-        assert non_ancestor.returncode != 0
-        assert "must be an ancestor of HEAD" in non_ancestor.stdout
-        assert not non_ancestor_env.exists()
-
-        marker = directory / "command-substitution-ran"
-        injection_env = directory / "injection.env"
-        injection = invoke_base_check(
-            script,
-            repo,
-            f"$(touch {marker})",
-            injection_env,
+        self.assertIn("  verdict:\n    name: Full validation\n", workflow)
+        self.assertIn("    needs: validate\n", workflow)
+        self.assertIn(
+            "if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.user.login != 'alseif0x') }}",
+            workflow,
         )
-        assert injection.returncode != 0
-        assert not marker.exists()
-        assert not injection_env.exists()
+        self.assertIn("OUTCOME: ${{ needs.validate.result }}", workflow)
+        self.assertIn('run: test "$OUTCOME" = success', workflow)
+        self.assertIn('["tests","production","compositor","policy","inventory"]', workflow)
+        self.assertIn('if [[ "$WHOLE_WORKSPACE" == true ]]; then scope+=(--workspace); fi', workflow)
+        self.assertIn("if: inputs.whole_workspace", workflow)
+        self.assertIn("if-no-files-found: error", workflow)
 
-        # Distinct commits can still have identical trees (e.g. a reverted change).
-        identical = git_output(repo, "commit-tree", f"{head}^{{tree}}", "-p", head, "-m", "same tree")
-        git(repo, "checkout", "-q", "--detach", identical)
-        empty_env = directory / "empty.env"
-        empty = invoke_base_check(script, repo, head, empty_env)
-        assert empty.returncode != 0
-        assert "no changed paths" in empty.stdout
-        assert not empty_env.exists()
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
+    def test_removed_determinism_workflow_is_absent(self) -> None:
+        self.assertFalse((WORKFLOWS / "validation-determinism.yml").exists())
 
-def test_rust_ci_contract() -> None:
-    workflow = RUST_CI.read_text(encoding="utf-8")
-    assert "login != 'alseif0x'" in workflow
-    assert "uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5" in workflow
-    assert (
-        '  pull_request:\n    branches:\n      - "3.4.3"\n      - "forever"\n'
-        '  push:\n    branches:\n      - "3.4.3"\n'
-    ) in workflow
-    assert "uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659" in workflow
-    assert "uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" in workflow
-    assert "working-directory: rustycore" in workflow
-    assert "base:\n        description: Explicit ancestor base required for a manual final run" in workflow
-    assert "required: false\n        type: string" in workflow
+    def test_issue_state_drift_checks_out_forever(self) -> None:
+        workflow = ISSUE_STATE_DRIFT.read_text(encoding="utf-8")
+        self.assertIn('ref: "forever"', workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
-    checkout = workflow.index("- name: Check out exact validation SHA")
-    extractor = workflow.index("- name: Check out pinned read-only extractor sibling")
-    manual_base = workflow.index("- name: Validate manual final base")
-    toolchain = workflow.index("- name: Install pinned Rust")
-    fetch = workflow.index("- name: Prepare locked offline inputs")
-    assert checkout < extractor < manual_base < toolchain < fetch
-    extractor_step = step_block(workflow, "Check out pinned read-only extractor sibling")
-    assert "repository: alseif0x/rustycore-extractors" in extractor_step
-    assert "ref: d8f4044f63f4d47fcb44d655d11cea90889ec8ea" in extractor_step
-    assert "path: rustycore-extractors" in extractor_step
-    assert "persist-credentials: false" in extractor_step
-    assert "path: rustycore\n" in step_block(workflow, "Check out exact validation SHA")
-    assert "rust-src-dir: rustycore" in step_block(workflow, "Install pinned Rust")
-    assert "            rustycore -> target\n" in step_block(
-        workflow, "Restore Validation V2 Cargo cache"
-    )
+    def test_codex_review_gate_targets_forever(self) -> None:
+        workflow = CODEX_REVIEW_GATE.read_text(encoding="utf-8")
+        self.assertIn('      - "forever"', workflow)
+        self.assertNotIn('      - "3.4.3"', workflow)
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
-    profile_expression = "${{ github.event_name == 'pull_request' && 'final' || github.event.inputs.profile || 'audit' }}"
-    head_expression = "${{ github.event.pull_request.head.sha || github.sha }}"
-    base_expression = (
-        "${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.profile != 'final') "
-        "&& (github.event.pull_request.base.sha || github.event.before || github.sha) || '' }}"
-    )
-    assert workflow.count(f"VALIDATION_V2_PROFILE: {profile_expression}") == 1
-    assert workflow.count(f"VALIDATION_V2_HEAD: {head_expression}") == 1
-    assert workflow.count(f"VALIDATION_V2_BASE_SHA: {base_expression}") == 1
-    assert "    env:\n      VALIDATION_V2_PROFILE: " + profile_expression + \
-        "\n      VALIDATION_V2_HEAD: " + head_expression + \
-        "\n      VALIDATION_V2_BASE_SHA: " + base_expression + "\n\n    steps:" in workflow
-    assert "ref: ${{ env.VALIDATION_V2_HEAD }}" in step_block(workflow, "Check out exact validation SHA")
-    assert "EXPECTED_HEAD" not in workflow
+    def test_wow_database_live_uses_rust_cache_and_forever_layout(self) -> None:
+        workflow = WOW_DATABASE_LIVE.read_text(encoding="utf-8")
+        self.assertIn('      - "forever"', workflow)
+        self.assertNotIn('      - "3.4.3"', workflow)
+        self.assertIn("uses: Swatinem/rust-cache@", workflow)
+        self.assertIn("working-directory: rustycore", workflow)
+        self.assertIn(EXTRACTOR_REPO, workflow)
+        self.assertIn(EXTRACTOR_REF, workflow)
+        self.assertIn("rustycore -> target", workflow)
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
-    validation_step = step_block(workflow, "Run canonical Validation V2 profile")
-    validation_run = next(iter(run_blocks(validation_step)))
-    assert "${{" not in validation_run
-    assert "VALIDATION_V2_PROFILE:" not in validation_step
-    assert profile_expression not in validation_step
-    assert ': "${VALIDATION_V2_BASE_SHA:?validation base SHA is required}"' in validation_run
-    assert 'test "$(git rev-parse HEAD)" = "$VALIDATION_V2_HEAD"' in validation_run
-    assert 'args=("$VALIDATION_V2_PROFILE" --base "$VALIDATION_V2_BASE_SHA" --timings --logs)' in validation_run
-    assert 'if [ "$VALIDATION_V2_PROFILE" = "final" ]; then' in validation_step
-    assert "args+=(--require-changes)" in validation_run
-
-    manual_step = step_block(workflow, "Validate manual final base")
-    manual_run = next(iter(run_blocks(manual_step)))
-    assert "${{" not in manual_run
-    assert "--end-of-options" in manual_run
-    assert "git merge-base --is-ancestor \"$base_commit\" \"$head_commit\"" in manual_run
-    assert "printf 'VALIDATION_V2_BASE_SHA=%s\\n' \"$base_commit\" >> \"$GITHUB_ENV\"" in manual_run
-    assert manual_run.index('git diff --quiet "$base_commit" "$head_commit" --') < manual_run.index("printf 'VALIDATION_V2_BASE_SHA=")
-    assert "VALIDATED_MANUAL_BASE_SHA" not in workflow
-
-    verifier = step_block(workflow, "Verify Validation V2 manifest verdict")
-    verifier_run = next(iter(run_blocks(verifier)))
-    upload = step_block(workflow, "Upload Validation V2 manifest")
-    assert "if: always()" in verifier
-    assert (
-        'if [ "$VALIDATION_V2_PROFILE" = "final" ]; then\n'
-        "  args+=(--require-changes)\n"
-        "fi"
-    ) in verifier_run
-    assert './tools/validation-v2 "${args[@]}"' in verifier_run
-    assert '--require-profile "$VALIDATION_V2_PROFILE"' in verifier
-    assert '--require-head "$VALIDATION_V2_HEAD"' in verifier
-    assert '--require-base "$VALIDATION_V2_BASE_SHA"' in verifier
-    assert "if: always()" in upload
-    assert "name: validation-v2-${{ env.VALIDATION_V2_PROFILE }}-${{ github.sha }}-${{ github.run_attempt }}" in upload
-    assert "validation-v2-manifest.json" in upload
-    assert "validation-v2-manifest-logs/" in upload
-    assert "rustycore/target/cargo-timings/*.html" in upload
-    assert "target/**" not in upload
-    assert "if-no-files-found: error" in upload
-
-    for block in run_blocks(workflow):
-        assert "${{" not in block
-
-
-def test_determinism_contract() -> None:
-    workflow = DETERMINISM.read_text(encoding="utf-8")
-    assert "workflow_dispatch:\n" in workflow
-    assert "inputs:" not in workflow
-    assert "inputs.profile" not in workflow
-    assert "      VALIDATION_V2_HEAD: ${{ github.sha }}" in workflow
-    assert "ref: ${{ env.VALIDATION_V2_HEAD }}" in step_block(workflow, "Check out exact SHA")
-    assert "./tools/validation-v2 self-test" in workflow
-    assert (
-        './tools/validation-v2 verify --manifest "$VALIDATION_V2_MANIFEST" '
-        '--require-profile self-test --require-head "$VALIDATION_V2_HEAD"'
-    ) in workflow
-    assert "--base" not in workflow
-    assert "--timings" not in workflow
-    assert "cargo fetch" not in workflow
-    assert "quick" not in workflow
-    assert "final" not in workflow
-    assert workflow.count("          - ") >= 20
-    assert "uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5" in workflow
-    assert "uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659" in workflow
-    assert "name: determinism-${{ matrix.run }}" in workflow
-
-    for block in run_blocks(workflow):
-        assert "${{" not in block
-
-
-def test_codex_review_branch_contract() -> None:
-    workflow = CODEX_REVIEW.read_text(encoding="utf-8")
-    assert (
-        '  pull_request:\n    branches:\n      - "3.4.3"\n      - "forever"\n'
-    ) in workflow
-    assert "if: github.event.pull_request.user.login != 'alseif0x'" in workflow
-
-
-def main() -> None:
-    test_manual_base_validation()
-    test_rust_ci_contract()
-    test_codex_review_branch_contract()
-    test_determinism_contract()
-    print("validation workflow tests passed")
+    def test_qa_artifact_uses_forever_layout_and_parallel_jobs(self) -> None:
+        workflow = QA_ARTIFACT.read_text(encoding="utf-8")
+        self.assertIn('      - "forever"', workflow)
+        self.assertNotIn('      - "3.4.3"', workflow)
+        self.assertNotIn('CARGO_BUILD_JOBS: "1"', workflow)
+        self.assertIn('CARGO_BUILD_JOBS: "2"', workflow)
+        self.assertIn("working-directory: rustycore", workflow)
+        self.assertIn(EXTRACTOR_REPO, workflow)
+        self.assertIn(EXTRACTOR_REF, workflow)
+        self.assertIn("rustycore -> target", workflow)
+        self.assertIn("path: rustycore/qa-artifact/", workflow)
+        for block in run_blocks(workflow):
+            self.assertNotIn("${{", block)
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

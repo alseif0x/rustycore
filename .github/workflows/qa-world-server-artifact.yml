@@ -3,7 +3,7 @@ name: QA runtime artifacts
 on:
   pull_request:
     branches:
-      - "3.4.3"
+      - "forever"
     types:
       - opened
       - synchronize
@@ -20,7 +20,11 @@ concurrency:
 jobs:
   build:
     name: Build replica ${{ matrix.replica }}
+    defaults:
+      run:
+        working-directory: rustycore
     if: >-
+      github.event_name == 'pull_request' &&
       github.event.pull_request.user.login != 'alseif0x' &&
       contains(github.event.pull_request.labels.*.name, 'qa-artifact')
     runs-on: ubuntu-24.04
@@ -37,6 +41,15 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          path: rustycore
+          persist-credentials: false
+
+      - name: Check out pinned read-only extractor sibling
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: alseif0x/rustycore-extractors
+          ref: d8f4044f63f4d47fcb44d655d11cea90889ec8ea
+          path: rustycore-extractors
           persist-credentials: false
 
       - name: Install Rust
@@ -46,14 +59,15 @@ jobs:
         with:
           cache: false
           rustflags: ""
+          rust-src-dir: rustycore
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
-          shared-key: qa-world-server-${{ matrix.replica }}
+          shared-key: qa-world-server-forever-${{ matrix.replica }}
           workspaces: |
-            . -> target
-            tools/wow-test-bot -> target
+            rustycore -> target
+            rustycore/tools/wow-test-bot -> target
 
       - name: Install protoc
         run: |
@@ -79,7 +93,7 @@ jobs:
 
       - name: Build no-LTO release artifacts
         env:
-          CARGO_BUILD_JOBS: "1"
+          CARGO_BUILD_JOBS: "2"
           CARGO_PROFILE_RELEASE_INCREMENTAL: "false"
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -108,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: world-server-qa-${{ matrix.replica }}-${{ github.event.pull_request.head.sha }}
-          path: qa-artifact/
+          path: rustycore/qa-artifact/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
@@ -116,6 +130,7 @@ jobs:
   verify:
     name: Verify replica hashes
     if: >-
+      github.event_name == 'pull_request' &&
       github.event.pull_request.user.login != 'alseif0x' &&
       contains(github.event.pull_request.labels.*.name, 'qa-artifact')
     needs: build

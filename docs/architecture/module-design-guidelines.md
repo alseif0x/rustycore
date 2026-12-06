@@ -318,10 +318,10 @@ or provenance drift fails closed; an upstream update or reviewed local patch mus
 entry's hash in the same reviewed change. This is the mechanical form of
 structure-and-conventions §10, not a crate-wide waiver for handwritten wrappers.
 
-`check` and `self-test` enforce physical and logical guards. `validation-v2 final` includes
+`check` and `self-test` enforce physical and logical guards. `./tools/validate-full` includes
 the cheap physical scan for every nonempty diff, including tooling-only or generation-input
 changes; workspace Rust additionally retains its independent logical ratchet. Changes to
-the physical module/policy run its adversarial unit suite during `quick`; changes to the
+the physical module/policy run its adversarial unit suite during `--quick`; changes to the
 shared checker/scanner run the existing architecture self-test. Macro closeout must also
 run `physical-files --terminal`; it is deliberately not the daily migration gate. All
 remaining core physical splits belong to #584; #583 applies the policy to its own

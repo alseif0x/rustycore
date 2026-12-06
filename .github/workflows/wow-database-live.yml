@@ -3,7 +3,7 @@ name: wow-database live MariaDB
 on:
   pull_request:
     branches:
-      - "3.4.3"
+      - "forever"
     paths:
       - ".github/workflows/wow-database-live.yml"
       - "rust-toolchain.toml"
@@ -23,6 +23,9 @@ concurrency:
 jobs:
   live-db-migrations:
     name: Migration and module SQL harness against MariaDB 10.6
+    defaults:
+      run:
+        working-directory: rustycore
     if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'alseif0x'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -42,13 +45,32 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          path: rustycore
+          persist-credentials: false
+
+      - name: Check out pinned read-only extractor sibling
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: alseif0x/rustycore-extractors
+          ref: d8f4044f63f4d47fcb44d655d11cea90889ec8ea
+          path: rustycore-extractors
+          persist-credentials: false
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659
         with:
           cache: false
           rustflags: ""
+          rust-src-dir: rustycore
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          shared-key: wow-database-live-forever
+          workspaces: |
+            rustycore -> target
 
       - name: Install MySQL-compatible client
         run: |

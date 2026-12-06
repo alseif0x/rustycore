@@ -1,8 +1,9 @@
 # RustyCore DB Bootstrap Runbook
 
-> Canonical source: `/home/server/woltk-trinity-legacy/sql/`.
-> Scope: WotLK Classic 3.4.3 RustyCore using the same four TrinityCore databases as C++:
-> `auth`, `characters`, `world`, and `hotfixes`.
+> **Forever (`1.60.1.70170`) isolation note:** For Forever build-70170 BNet login and world-probe exercises, do **not** run against shared/live schemas below; provision the disposable Docker Auth DB (`auth_forever_70170`) and isolated loopback fixture under `target/forever-login` per [forever-login.md](forever-login.md). See [development-and-validation.md](development-and-validation.md#forever-runtime-and-database-isolation).
+
+> Canonical inherited source: `/home/server/woltk-trinity-legacy/sql/`.
+> Scope: Inherited WotLK Classic four-database layout (`auth`, `characters`, `world`, and `hotfixes`).
 
 This runbook describes the operator path for preparing a MariaDB/MySQL instance
 that RustyCore can boot against. It is intentionally conservative: C++ SQL
@@ -45,7 +46,7 @@ Typical ports:
 | World socket | 8085 |
 | Instance socket | 8086 |
 
-Use the deployment's process manager (`systemd`, `pm2`, shell session, etc.) to
+Use the deployment's process manager (`systemd`, shell session, etc.) to
 stop the C++ services, then verify listeners are gone before starting Rust.
 
 ## 2. Create User and Databases
@@ -169,12 +170,11 @@ WHERE id = 1;
 
 SELECT build, win64AuthSeed
 FROM auth.build_info
-WHERE build = 51943;
+WHERE build = <target_build>;
 ```
 
-`51943` is the historical client fixture used in this example, not an instruction
-to overwrite a realm's current build. Match the actual approved client and realm;
-the maintained bot wrapper currently defaults to `54261` unless overridden.
+Match `<target_build>` to the approved client and realm (`70170` for Forever isolated fixtures in
+[forever-login.md](forever-login.md); `54261` for inherited 3.4.3 bot runs).
 `win64AuthSeed` must be present for the selected build. Do not dump or commit session
 keys or live secrets.
 
@@ -186,7 +186,8 @@ manager with explicitly selected configs; the first foreground server does not
 return while serving. These commands do not install or restart managed services:
 
 ```bash
-PROTOC=/home/ubuntu/.local/protoc/bin/protoc cargo build --locked -p bnet-server -p world-server --release
+CARGO_BUILD_JOBS=2 PROTOC=/home/ubuntu/.local/protoc/bin/protoc \
+  cargo build --locked -p bnet-server -p world-server --release
 # Terminal A:
 ./target/release/bnet-server --config /absolute/path/to/bnetserver.conf
 # Terminal B:

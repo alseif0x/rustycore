@@ -2,12 +2,12 @@
 set -euo pipefail
 
 # Local Codex review, extracted verbatim from tools/pr-preflight.sh when #331
-# retired that wrapper. Validation lives in tools/validation-v2; this reviews.
+# retired that wrapper. Validation lives in tools/validate-full; this reviews.
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 POLICY_FILE="$REPO_ROOT/tools/codex-review-policy.md"
 SCHEMA_FILE="$REPO_ROOT/tools/codex-review-schema.json"
-DEFAULT_BASE="origin/3.4.3"
+DEFAULT_BASE="origin/forever"
 CODEX_REVIEW_TIMEOUT_SECONDS="${CODEX_REVIEW_TIMEOUT_SECONDS:-1800}"
 DRY_RUN=0
 
@@ -22,9 +22,9 @@ Commands:
   review [BASE]       Review the clean committed diff against BASE.
   review-uncommitted  Review staged, unstaged, and untracked changes.
 
-BASE defaults to origin/3.4.3. This is optional local advice: the required
+BASE defaults to origin/forever. This is optional local advice: the required
 remote gate for external authors is the Codex Review Gate workflow, and
-validation is ./tools/validation-v2.
+validation is ./tools/validate-full.
 USAGE
 }
 

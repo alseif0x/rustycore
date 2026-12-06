@@ -185,7 +185,6 @@ Anything outside these checks is convention, not an enforced standard.
 ## 11. Changing this standard
 
 Explain the reason and impact in a documentation change. Update
-[wow-world-distribution-plan.md](wow-world-distribution-plan.md) when phases or budgets change and
-[workspace-structure-programme.md](workspace-structure-programme.md) when phase order or status
-changes. Do not create competing documents: this is the structural standard, the distribution
-plan governs `wow-world`, and the workspace programme orders the full-workspace work.
+[ownership-and-boundaries.md](ownership-and-boundaries.md) when dependency or ownership rules change
+and [refactor-completion-plan.md](refactor-completion-plan.md) when active architecture milestones
+change. Do not create competing structural standards.

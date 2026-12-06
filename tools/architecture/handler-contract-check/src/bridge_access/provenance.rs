@@ -21,12 +21,12 @@ mod source_graph;
 mod type_identity;
 use scope::{LocalBinding, ModuleScope, collect_use_specs};
 pub(super) use source_graph::ModuleIndex;
-#[cfg(test)]
-pub(crate) use type_identity::resolve_supplied_type_identity;
 pub(crate) use type_identity::{
     SuppliedTypeIdentity, TypeIdentityError, TypeIdentityKind, TypeIdentityQuery,
-    resolve_supplied_type_identities,
+    resolve_supplied_type_identities_parsed,
 };
+#[cfg(test)]
+pub(crate) use type_identity::{resolve_supplied_type_identities, resolve_supplied_type_identity};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum ResolverMode {
@@ -1033,6 +1033,16 @@ pub(super) fn build_module_index(sources: &[(BridgeSource<'_>, syn::File)]) -> M
     let mut index = ModuleIndex::default();
     for (source, syntax) in sources {
         index.add_source(*source, syntax.clone());
+    }
+    index
+}
+
+pub(super) fn build_module_index_from_refs(
+    sources: &[(BridgeSource<'_>, &syn::File)],
+) -> ModuleIndex {
+    let mut index = ModuleIndex::default();
+    for (source, syntax) in sources {
+        index.add_source(*source, (*syntax).clone());
     }
     index
 }
