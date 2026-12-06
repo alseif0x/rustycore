@@ -1,6 +1,0 @@
-refine	check	total	covered	gaps	status	notes
-#REFINE.050	cpp_file_coverage	1646	1646	0	pass	C++ files under src/server excluding PrecompiledHeaders compared to cpp-files-by-module.md
-#REFINE.051	opcode_coverage	2102	2102	996	inventory_complete_with_missing_rust	All rows are inventoried; gaps are Rust constant/dispatch/parser/serializer gaps, not unknown opcodes.
-#REFINE.052	sql_db2_coverage	2106	2106	1894	inventory_complete_with_missing_rust	Prepared statements, inline SQL and DB2 stores are registered; gaps are implementation gaps.
-#REFINE.053	scripts_coverage	725	725	0	pass	C++ scripts tree compared to r3 scripts registry.
-#REFINE.054	rust_dirty_backlog	1	1	0	clean_before_r5_generation	attic_files=23; git_status=clean

@@ -1,5 +1,5 @@
 # Project defaults; do not override operator permissions, credentials or providers.
-# Codex sessions only (Claude Code, DSH and OpenCode do not read this file).
+# Codex sessions only (other agent clients do not read this file).
 model = "gpt-6.1-sol"
 model_reasoning_effort = "medium"
 

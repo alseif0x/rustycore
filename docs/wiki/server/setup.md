@@ -19,7 +19,7 @@ schemas; `rustycore-db` is the separate migration authority.
 ```bash
 git clone --branch 3.4.3 https://github.com/alseif0x/rustycore.git
 cd rustycore
-PROTOC=/path/to/protoc cargo build --locked -j 1 -p bnet-server -p world-server --release
+PROTOC=/path/to/protoc cargo build --locked -j 2 -p bnet-server -p world-server --release
 ```
 
 ## Configure and run

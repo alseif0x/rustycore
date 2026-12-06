@@ -16,6 +16,8 @@ mod bridge_access;
 mod dispatcher;
 mod module_policy;
 mod ownership;
+mod ownership_text;
+mod parallel;
 mod persistence_access;
 mod persistence_policy;
 mod registrations;

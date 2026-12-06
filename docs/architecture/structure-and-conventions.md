@@ -36,12 +36,12 @@ reasoned change to this standard.
 
 | layer | crates | may depend on |
 |---|---|---|
-| 0 foundation | `wow-core`, `wow-constants`, `wow-config`, `wow-crypto`, `wow-logging`, `wow-math`, `wow-proto`, `wow-collections` (utility) | 0 |
+| 0 foundation | `wow-core`, `wow-constants`, `wow-config`, `wow-crypto`, `wow-logging`, `wow-math`, `wow-proto`, `wow-util-collections`, `wow-module-api` | 0 |
 | 1 data and durability | `wow-data` (catalogs only), `wow-persistence`, `wow-database` | 0 |
-| 2 model and state | `wow-entities`, `wow-map`, `wow-movement`, `wow-packet`, `wow-network` | 0–1 |
-| 3 domain rules | `wow-<domain>`: `combat`, `conditions`, `spell`, `spell-acquisition`, `loot`, `quest`, `items`, `pets`, `social`, `economy`, `instances`, `battlegrounds`, `dungeon-finding`, `progression`, `ai`, `account-collections`, `anticheat` | 0–2, never layer 4 |
-| 4 application | `wow-world` | 0–3 |
-| 5 composition | `world-server`, `bnet-server`, `world-modules` | 0–4 |
+| 2 model and state | `wow-entities`, `wow-map`, `wow-movement`, `wow-packet`, `wow-handler`, `wow-network`, `wow-session` | 0–1 |
+| 3 domain rules | Shared domain crates (`wow-combat`, `wow-conditions`, `wow-spell`, `wow-spell-acquisition`, `wow-loot`, `wow-social`, `wow-instances`, `wow-chat`, `wow-progression`, `wow-ai`, `wow-anticheat`, `wow-script`) and internal world-domain crates (`wow-world-core`, `wow-world-entities`, `wow-world-character`, `wow-world-creature`, `wow-world-interaction`, `wow-world-instances`, `wow-world-inventory`, `wow-world-lifecycle`, `wow-world-loot`, `wow-world-loot-ops`, `wow-world-player-conditions`, `wow-world-quest`, `wow-world-social`, `wow-world-spell`, `wow-world-visibility`) | 0–2 (and acyclic 3 per `dependency-policy.json`), never layer 4 |
+| 4 application | `wow-world-application`, `wow-world` | 0–3 |
+| 5 composition | `world-server`, `bnet-server`, `world-modules`, `rustycore-db` | 0–4 |
 
 Upward dependencies and cycles are prohibited. Domain crates must not know `WorldSession`, the
 transport, or the database. Shared types belong to their semantic owner; only genuinely universal
@@ -171,10 +171,10 @@ blindly or raise them merely to pass a phase.
 
 - `[workspace.lints]` plus crate-level policy enforce rustc/Clippy, `unsafe`, and public API
   documentation rules.
-- `cargo xtask check-layers` checks allowed layer edges; `cargo xtask structure-audit` checks
-  sizes, largest files, stubs, and crates without consumers.
-- `cargo-machete` and `cargo-deny` monitor unused dependencies, licenses, advisories, and
-  duplicate versions.
+- `./tools/validate-full` and `python3 tools/architecture/check_architecture.py check` enforce
+  allowed layer/dependency edges (`dependency-policy.json`), physical file budgets
+  (`physical-file-policy.json`), logical hotspot ceilings (`runtime-ownership-ledger.json`), and
+  handler/session ownership contracts.
 - Decide optional subsystem features once and document them here. The base build must not require
   optional features.
 - Mark vendored code (for example, `wow-recastdetour`) as exempt from size and naming budgets;
@@ -184,8 +184,8 @@ Anything outside these checks is convention, not an enforced standard.
 
 ## 11. Changing this standard
 
-Explain the reason and impact in a documentation change. Update
-[wow-world-distribution-plan.md](wow-world-distribution-plan.md) when phases or budgets change and
-[workspace-structure-programme.md](workspace-structure-programme.md) when phase order or status
-changes. Do not create competing documents: this is the structural standard, the distribution
-plan governs `wow-world`, and the workspace programme orders the full-workspace work.
+Explain the reason and impact in a documentation change. Keep
+[ownership-and-boundaries.md](ownership-and-boundaries.md),
+[module-design-guidelines.md](module-design-guidelines.md), and
+[refactor-completion-plan.md](refactor-completion-plan.md) aligned when layer rules, budgets, or
+architecture priorities change. Do not create competing structural standards.

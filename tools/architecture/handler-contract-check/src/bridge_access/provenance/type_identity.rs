@@ -9,10 +9,12 @@ use syn::{PathArguments, Type};
 use crate::bridge_access::BridgeSource;
 use crate::ownership::{cfg_context_allows_production, cfg_context_allows_test};
 
+#[cfg(test)]
+use super::build_module_index;
 use super::scope::{collect_scope, type_identity_package_for_external_root};
 use super::source_graph::ModuleIndex;
 use super::{
-    ModuleIdentity, Provenance, Resolution, Resolver, ResolverMode, build_module_index,
+    ModuleIdentity, Provenance, Resolution, Resolver, ResolverMode, build_module_index_from_refs,
     canonical_cfg, combine_cfg, uncovered_cfg,
 };
 
@@ -249,6 +251,86 @@ pub(crate) fn resolve_supplied_type_identity(
         .expect("a singleton identity batch returns one result")
 }
 
+/// Resolve several type uses against already-parsed syntax trees without
+/// re-parsing every source file.
+pub(crate) fn resolve_supplied_type_identities_parsed(
+    sources: &[(BridgeSource<'_>, &syn::File)],
+    queries: &[TypeIdentityQuery<'_>],
+) -> Result<Vec<Result<Vec<SuppliedTypeIdentity>, TypeIdentityError>>, TypeIdentityError> {
+    if queries.is_empty() {
+        return Ok(Vec::new());
+    }
+    if sources.is_empty() {
+        return Ok(queries
+            .iter()
+            .map(|query| {
+                Err(TypeIdentityError::Missing(format!(
+                    "no supplied source contains {}::{}",
+                    query.package, query.module
+                )))
+            })
+            .collect());
+    }
+
+    let mut errors = Vec::new();
+    let mut mounts = BTreeSet::new();
+    for (source, syntax) in sources {
+        if source.package.is_empty() || source.module.is_empty() || source.source_path.is_empty() {
+            errors.push("source package/module/path must be non-empty".to_owned());
+            continue;
+        }
+        let mount = (
+            source.package.to_owned(),
+            source.module.to_owned(),
+            source.source_path.to_owned(),
+            source.inherited_cfg.to_vec(),
+        );
+        if !mounts.insert(mount) {
+            errors.push(format!(
+                "duplicate source mount {} {} {}",
+                source.package, source.module, source.source_path
+            ));
+            continue;
+        }
+        for validation in [
+            cfg_context_allows_production(source.inherited_cfg, &syntax.attrs),
+            cfg_context_allows_test(source.inherited_cfg, &syntax.attrs),
+        ] {
+            if let Err(error) = validation {
+                errors.push(format!("invalid cfg for {}: {error}", source.source_path));
+            }
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort();
+        errors.dedup();
+        return Err(TypeIdentityError::InvalidSources(errors.join("; ")));
+    }
+
+    let index = build_module_index_from_refs(sources);
+    let mut scope_errors = Vec::new();
+    let mut resolver = Resolver::new_type_identity(&index, &mut scope_errors);
+    if !scope_errors.is_empty() {
+        scope_errors.sort();
+        scope_errors.dedup();
+        return Err(TypeIdentityError::InvalidSources(errors_or_scope(
+            scope_errors,
+        )));
+    }
+
+    Ok(queries
+        .iter()
+        .map(|query| resolve_query(&index, &mut resolver, query))
+        .collect())
+}
+
+fn errors_or_scope(mut scope_errors: Vec<String>) -> String {
+    scope_errors.sort();
+    scope_errors.dedup();
+    scope_errors.join("; ")
+}
+
+#[cfg(test)]
 /// Resolve several type uses against one parsed graph and one shared resolver memo.
 pub(crate) fn resolve_supplied_type_identities(
     sources: &[BridgeSource<'_>],

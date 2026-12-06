@@ -1,6 +1,12 @@
 """Offline regression tests for the #47 periodic-save-under-load QA verifier."""
 
+from pathlib import Path
+import sys
 import unittest
+
+_QA_DIR = str(Path(__file__).resolve().parent)
+if _QA_DIR not in sys.path:
+    sys.path.insert(0, _QA_DIR)
 
 import verify_periodic_save_under_load as verifier
 

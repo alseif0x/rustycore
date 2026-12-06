@@ -310,11 +310,9 @@ also start empty; each needs path, responsibility, measured count/ceiling, issue
 review checkpoint and bounded review/expiry dates. Completed checkpoints and expired dates
 invalidate the exception; merely leaving its issue open does not renew it.
 
-`check` and `self-test` enforce physical and logical guards. `validation-v2 final` includes
-the cheap physical scan for every nonempty diff, including tooling-only or generation-input
-changes; workspace Rust additionally retains its independent logical ratchet. Changes to
-the physical module/policy run its adversarial unit suite during `quick`; changes to the
-shared checker/scanner run the existing architecture self-test. Macro closeout must also
+`check` and `self-test` enforce physical and logical guards. `./tools/validate-full` includes
+the physical scan and workspace Rust logical ratchet automatically for changed paths, and runs
+architecture self-tests when checker/policy files change. Macro closeout must also
 run `physical-files --terminal`; it is deliberately not the daily migration gate. All
 remaining core physical splits belong to #584; #583 applies the policy to its own
 product and #153 verifies both without inheriting implementation.

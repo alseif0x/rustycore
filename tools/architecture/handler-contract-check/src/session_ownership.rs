@@ -26,9 +26,9 @@ use crate::bridge_access::{
     validate_curated_bridge_anchors,
 };
 use crate::ownership::{
-    SourceMountContext, audit_package_source_mounts, cfg_context_allows_production,
-    cfg_context_allows_test, extend_cfg_context, read_spliced_source, workspace_dependency_aliases,
-    workspace_source_mounts,
+    SourceMountContext, audit_package_source_graph_details, cfg_context_allows_production,
+    cfg_context_allows_test, extend_cfg_context, read_spliced_source,
+    spliced_child_contexts_from_graph, workspace_dependency_aliases, workspace_source_mounts,
 };
 use crate::persistence_access::{
     ClassifiedPersistenceSource, PersistenceAccessBaseline, compare_persistence_access_baseline,

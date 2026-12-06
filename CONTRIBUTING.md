@@ -56,35 +56,35 @@ While developing, run the test that exercises your change. For a library regress
 the package and test filter that own it. Confirm that the intended test ran.
 
 ```bash
-PROTOC=/path/to/protoc cargo test --locked -j 1 -p <package> --lib <test-filter>
+PROTOC=/path/to/protoc CARGO_BUILD_JOBS=2 cargo test --locked -p <package> --lib <test-filter>
 ```
 
-Use `--bin <name>` or `--test <name>` for a binary or integration target. For a type or interface
-question, a scoped `cargo check` can give the answer before linking. Keep the same checkout
-and target directory across edits. Use the pinned [protoc version](.protoc-version).
+Use `--bin <name>` or `--test <name>` for a binary or integration target, and drop
+`CARGO_BUILD_JOBS` to `1` if available RAM is tight. For a type or interface question, a
+scoped `cargo check` can give the answer before linking. Keep the same primary checkout and
+warm `target/` cache across edits, and use the pinned [protoc version](.protoc-version).
 
-On the completed candidate, run the path-scoped final once and add the checks the issue
-requires. It includes formatting and whitespace checks. The optional quick profile gives
-hygiene feedback while editing. [Validation V2](docs/operations/validation-v2.md) ·
-[Local-first development](docs/operations/local-first-development.md)
+On the committed candidate before publication, run `./tools/validate-full` once and add any
+issue-specific checks (use `--working` for fast local iteration, or `--quick` for docs-only
+and QA-script-only follow-up commits after code validation is already green). See
+[Development and validation](docs/operations/development-and-validation.md).
 
 ```bash
-VALIDATION_V2_CARGO_JOBS=1 ./tools/validation-v2 final --base origin/3.4.3
+CARGO_BUILD_JOBS=2 ./tools/validate-full
 ```
 
-The final profile belongs on the committed candidate before publication; follow the runner's
-documented rules for unrelated documentation and evidence reuse. Prepare offline dependencies
-using its [fresh-clone instructions](docs/operations/validation-v2.md#fresh-clone).
-Do not claim a test,
-capture, build, or live scenario that was not actually run. Runtime and durability claims need the
-appropriate authorized integration or live evidence; library tests alone are not enough.
+For local runtime QA, reuse the persistent `qa_*` sandbox (`tools/qa/sandbox.py` and
+`tools/qa/reset_qa_sandbox.sh`) rather than cloning databases per run, and never touch live
+services or schemas without explicit operator authorization. Do not claim a test, capture,
+build, or live scenario that was not actually run; runtime and durability claims need the
+appropriate authorized integration or live evidence, not library tests alone.
 
 ## Pull requests
 
 Select `3.4.3` explicitly as the base for this client version. GitHub defaults to `forever`.
 External PRs need `Full validation` and `Codex reviewer verdict`. For PRs authored by
 `alseif0x`, both jobs skip and the maintainer supplies local acceptance evidence.
-[Local and hosted checks](docs/operations/local-first-development.md)
+[Development and validation](docs/operations/development-and-validation.md)
 
 Open or update one PR for the issue-linked branch. A useful PR description includes:
 
