@@ -53,6 +53,76 @@ impl<'a> QuestObjectiveRegistryFixtureRefsLikeCpp<'a> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuestObjectiveCompletionSpellLikeCpp {
+    pub quest_id: u32,
+    pub objective_id: u32,
+    pub spell_id: u32,
+    pub target_guid: ObjectGuid,
+    pub completion_state_changed: bool,
+}
+
+pub fn completion_spell_for_objective_like_cpp(
+    store: &wow_data::quest::QuestStore,
+    quest_id: u32,
+    objective_id: u32,
+    target_guid: Option<ObjectGuid>,
+    completion_state_changed: bool,
+) -> Option<QuestObjectiveCompletionSpellLikeCpp> {
+    let spell_id = store
+        .get(quest_id)
+        .and_then(|quest| {
+            quest
+                .objectives
+                .iter()
+                .find(|objective| objective.id == objective_id)
+        })
+        .and_then(|objective| objective.completion_effect.as_ref())
+        .and_then(|effect| effect.spell_id)
+        .filter(|spell_id| *spell_id != 0)?;
+    Some(QuestObjectiveCompletionSpellLikeCpp {
+        quest_id,
+        objective_id,
+        spell_id,
+        target_guid: target_guid?,
+        completion_state_changed,
+    })
+}
+
+pub fn objective_updates_phase_shift_like_cpp(
+    store: &wow_data::quest::QuestStore,
+    quest_id: u32,
+    objective_id: u32,
+) -> bool {
+    store
+        .get(quest_id)
+        .and_then(|quest| {
+            quest
+                .objectives
+                .iter()
+                .find(|objective| objective.id == objective_id)
+        })
+        .and_then(|objective| objective.completion_effect.as_ref())
+        .is_some_and(|effect| effect.update_phase_shift)
+}
+
+pub fn objective_updates_zone_auras_like_cpp(
+    store: &wow_data::quest::QuestStore,
+    quest_id: u32,
+    objective_id: u32,
+) -> bool {
+    store
+        .get(quest_id)
+        .and_then(|quest| {
+            quest
+                .objectives
+                .iter()
+                .find(|objective| objective.id == objective_id)
+        })
+        .and_then(|objective| objective.completion_effect.as_ref())
+        .is_some_and(|effect| effect.update_zone_auras)
+}
+
 /// A borrowed view of the reward operation, the existing loot publication state
 /// and the represented world entities the completion visibility refresh scans.
 ///
@@ -76,4 +146,8 @@ pub struct QuestObjectiveProgressCx<'cx, 'session> {
     pub(in crate::quest) player_game_master_fixture: &'cx bool,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub(super) registry_fixtures: QuestObjectiveRegistryFixtureRefsLikeCpp<'cx>,
+    pub(super) deferred_completion_spell: Option<QuestObjectiveCompletionSpellLikeCpp>,
+    pub(super) completion_state_refreshed: bool,
+    pub(super) update_zone_auras: bool,
+    pub(super) update_phase_shift: bool,
 }

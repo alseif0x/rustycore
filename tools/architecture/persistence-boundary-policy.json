@@ -22151,6 +22151,36 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::player::quest_adapter:crates/wow-database/src/player/quest_adapter.rs::fn quest_tracker_completion_statement_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/quest_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::quest_adapter"
+      ],
+      "enclosings": [
+        "fn quest_tracker_completion_statement_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Player quest capability (#169, #1368) currently owns the complete wow-database workflow fn quest_tracker_completion_statement_like_cpp in crates/wow-database/src/player/quest_adapter.rs.",
+      "connection_affinity": "Pure Characters PreparedStatement construction for quest tracker completion; performs no I/O or transaction management.",
+      "current_order": "Builds CHAR_UPD_QUEST_TRACK_COMPLETE_TIME with player GUID and quest ID in C++ parameter order.",
+      "failure_and_unknown_commit": "Statement construction acknowledges no write; persist_tracker_completion_like_cpp owns execution and error propagation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::player::quest_adapter:crates/wow-database/src/player/quest_adapter.rs::impl MariaDbPlayerQuestPersistenceAdapterLikeCpp::new",
       "source_class": "production",
       "packages": [
@@ -22446,6 +22476,36 @@
       "connection_affinity": "Each typed quest operation uses the configured Characters adapter; every status, delete or lockout write owns one Characters transaction.",
       "current_order": "Preserve C++ statement order: active status before objectives and rewarded migration, active before objective deletion, and lockout deletion before request projection; the seven typed loads remain separate caller-ordered reads.",
       "failure_and_unknown_commit": "Reads return Loaded or Failed; writes normalize Applied, definite rollback and unknown COMMIT separately, and no SQLx/driver error crosses the port.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::quest_adapter:crates/wow-database/src/player/quest_adapter.rs::impl wow_persistence::PlayerQuestPersistencePortLikeCpp for MariaDbPlayerQuestPersistenceAdapterLikeCpp::persist_tracker_completion_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/quest_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::quest_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerQuestPersistencePortLikeCpp for MariaDbPlayerQuestPersistenceAdapterLikeCpp::persist_tracker_completion_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Player quest capability (#169, #1368) currently owns the complete wow-database workflow impl wow_persistence::PlayerQuestPersistencePortLikeCpp for MariaDbPlayerQuestPersistenceAdapterLikeCpp::persist_tracker_completion_like_cpp in crates/wow-database/src/player/quest_adapter.rs.",
+      "connection_affinity": "Executes one non-transactional Characters update through the configured adapter handle when CONFIG_QUEST_ENABLE_QUEST_TRACKER is enabled.",
+      "current_order": "Builds and executes the quest tracker completion update once for the completed quest.",
+      "failure_and_unknown_commit": "Returns normalized persistence failure on driver error without leaking SQLx errors across the port.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -23784,6 +23844,36 @@
       "connection_affinity": "The typed adapter is instantiated against exactly one of characters, hotfix, login, world per value/transaction; the list denotes supported logical databases, not a simultaneous distributed workflow.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::quest::catalog_adapter:crates/wow-database/src/quest/catalog_adapter.rs::fn quest_objective_completion_effect_from_row_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/quest/catalog_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::quest::catalog_adapter"
+      ],
+      "enclosings": [
+        "fn quest_objective_completion_effect_from_row_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "MariaDB adapter for the complete SQLx-free quest catalog capability (#574, #1368) currently owns the complete wow-database workflow fn quest_objective_completion_effect_from_row_like_cpp in crates/wow-database/src/quest/catalog_adapter.rs.",
+      "connection_affinity": "Pure World SqlResult row decoding subordinate to the startup quest catalog loader; no connection or transaction is acquired.",
+      "current_order": "Decodes one quest_objectives_completion_effect row into typed catalog data before startup publication.",
+      "failure_and_unknown_commit": "Decode errors abort startup catalog loading; read-only row decoding has no unknown-COMMIT state.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -34136,6 +34226,7 @@
         "crates/wow-database/src/player/spell_acquisition_adapter.rs",
         "crates/wow-database/src/player_trade_adapter.rs",
         "crates/wow-database/src/query_holder.rs",
+        "crates/wow-database/src/quest/catalog_adapter.rs",
         "crates/wow-database/src/quest/item_catalog_adapter.rs",
         "crates/wow-database/src/represented_group_persistence_adapter.rs",
         "crates/wow-database/src/respawn_persistence_adapter.rs",

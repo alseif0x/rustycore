@@ -253,6 +253,7 @@ fn quest_template_with_objective_count(id: u32, objective_count: usize) -> Quest
             flags: 0,
             flags2: 0,
             progress_bar_weight: 0.0,
+            completion_effect: None,
             description: String::new(),
         })
         .collect();
@@ -964,7 +965,7 @@ fn assert_complete_status_update_like_cpp(
             visible_gameobjects_or_spellclicks_refresh_unrepresented: true,
             spell_area_runtime_unrepresented: true,
             tracking_event_auto_reward_unrepresented,
-            quest_tracker_complete_time_unrepresented: true,
+            quest_tracker_complete_time_unrepresented: false,
             script_status_change_unrepresented: true,
         }]
     );

@@ -23,6 +23,26 @@ impl SessionCore {
 }
 
 impl QuestObjectiveAccessLikeCpp<'_> {
+    pub fn current_map_difficulty_id_like_cpp(&self) -> u8 {
+        self.core.current_map_difficulty_id_like_cpp()
+    }
+
+    pub fn current_player_is_in_raid_group_like_cpp(&self) -> bool {
+        let (Some(player_guid), Some(group_guid), Some(group_registry)) = (
+            self.core.player_guid(),
+            self.core
+                .player_group_owner_access_like_cpp()
+                .canonical_group_guid_like_cpp()
+                .flatten(),
+            self.core.directory.group_registry.as_ref(),
+        ) else {
+            return false;
+        };
+        group_registry
+            .get(&group_guid)
+            .is_some_and(|group| group.is_raid_group() && group.members.contains(&player_guid))
+    }
+
     /// Read the canonical Player-owned QuestLog rows for CREATE and visibility.
     pub fn quest_log_values_snapshot_like_cpp(
         &self,
@@ -88,9 +108,24 @@ impl QuestObjectiveAccessLikeCpp<'_> {
             .map(|access| access.entry)
     }
 
-    /// Resolve the credited player's race for a represented PvP objective kill.
-    pub fn quest_credit_race_like_cpp(&self, credit_guid: ObjectGuid) -> Option<u8> {
-        self.core.player_registry()?.quest_credit_race(credit_guid)
+    /// Resolve the credited player's effective team for a PvP objective kill.
+    pub fn quest_credit_effective_team_like_cpp(
+        &self,
+        credit_guid: ObjectGuid,
+    ) -> Option<wow_constants::Team> {
+        self.core
+            .player_registry()?
+            .quest_credit_effective_team(credit_guid)
+    }
+
+    /// Resolve this Player's effective team, including mercenary mode.
+    pub fn player_effective_team_like_cpp(&self) -> Option<wow_constants::Team> {
+        self.core.with_owned_player_like_cpp(|player| {
+            crate::session::state::hub_support::player_effective_team_for_race_and_flags_cpp(
+                player.race_like_cpp(),
+                player.data().player_flags_ex,
+            )
+        })
     }
 
     /// Read one selected spell-click creature while its canonical map guard is held.
@@ -280,7 +315,7 @@ impl QuestObjectiveAccessLikeCpp<'_> {
         })
     }
 
-    /// Revert one canonical completed quest when its threshold objective regresses.
+    /// Revert one canonical completed quest when a required objective regresses.
     pub fn mark_quest_incomplete_if_complete_like_cpp(
         &self,
         quest_id: u32,

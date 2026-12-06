@@ -61,6 +61,7 @@ async fn money_changed_tracking_event_objective_auto_rewards_like_cpp() {
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -107,7 +108,7 @@ async fn money_changed_tracking_event_objective_auto_rewards_like_cpp() {
             visible_gameobjects_or_spellclicks_refresh_unrepresented: true,
             spell_area_runtime_unrepresented: true,
             tracking_event_auto_reward_unrepresented: false,
-            quest_tracker_complete_time_unrepresented: true,
+            quest_tracker_complete_time_unrepresented: false,
             script_status_change_unrepresented: true,
         }]
     );
@@ -115,7 +116,6 @@ async fn money_changed_tracking_event_objective_auto_rewards_like_cpp() {
         drain_server_opcodes(&send_rx),
         vec![
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );
@@ -138,6 +138,7 @@ async fn apply_player_money_change_sets_gold_and_drains_objective_queue_like_cpp
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -182,7 +183,6 @@ async fn apply_player_money_change_sets_gold_and_drains_objective_queue_like_cpp
         drain_server_opcodes(&send_rx),
         vec![
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );
@@ -204,6 +204,7 @@ async fn money_changed_loss_marks_complete_money_objective_incomplete_like_cpp()
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -264,6 +265,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
             flags: 0,
             flags2: 0,
             progress_bar_weight: 0.0,
+            completion_effect: None,
             description: String::new(),
         });
 
@@ -321,9 +323,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
         drain_server_opcodes(&send_rx),
         vec![
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );
@@ -347,6 +347,7 @@ async fn currency_tracking_event_objective_auto_rewards_like_cpp() {
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_currency_types_store(Arc::new(wow_data::CurrencyTypesStore::from_entries([
@@ -395,7 +396,6 @@ async fn currency_tracking_event_objective_auto_rewards_like_cpp() {
         vec![
             ServerOpcodes::SetCurrency,
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );
@@ -419,6 +419,7 @@ async fn have_currency_tracking_event_objective_auto_rewards_like_cpp() {
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -455,7 +456,6 @@ async fn have_currency_tracking_event_objective_auto_rewards_like_cpp() {
         vec![
             ServerOpcodes::QuestUpdateAddCredit,
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );
@@ -479,6 +479,7 @@ async fn obtain_currency_tracking_event_objective_auto_rewards_like_cpp() {
         flags: 0,
         flags2: 0,
         progress_bar_weight: 0.0,
+        completion_effect: None,
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
@@ -515,7 +516,6 @@ async fn obtain_currency_tracking_event_objective_auto_rewards_like_cpp() {
         vec![
             ServerOpcodes::QuestUpdateAddCredit,
             ServerOpcodes::QuestGiverQuestComplete,
-            ServerOpcodes::QuestUpdateComplete,
             ServerOpcodes::UpdateObject,
         ]
     );

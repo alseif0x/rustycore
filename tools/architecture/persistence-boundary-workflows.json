@@ -2,692 +2,6 @@
   "schema_version": 2,
   "workflows": [
     {
-      "package": "wow-database",
-      "module": "crate::loot_money_criteria",
-      "source": "crates/wow-database/src/loot_money_criteria.rs",
-      "enclosing": "fn advance",
-      "logical_databases": ["characters"],
-      "boundary": "Criterion 4093 and its five character awards in the loot-money transaction (#1339).",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "The caller lends the active Characters writer transaction after locking the character row.",
-      "current_order": "Lock criterion and award rows, accumulate the eligible base share with saturation, write changed progress, insert missing reached awards and return the absolute result.",
-      "failure_and_unknown_commit": "An error aborts the caller's payout transaction. The caller reconciles an unknown commit by its existing receipt or consumed item source before publication."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::loot_money_criteria",
-      "source": "crates/wow-database/src/loot_money_criteria.rs",
-      "enclosing": "module",
-      "logical_databases": ["characters"],
-      "boundary": "Shared criterion operation for stored-item and group loot-money adapters (#1339).",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "All statements use the transaction that owns the payout.",
-      "current_order": "The character lock precedes criterion mutation. Receipt settlement and packet delivery follow at the caller.",
-      "failure_and_unknown_commit": "This helper cannot commit independently. Character balance, source consumption and achievement changes share the same commit or rollback."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "fn condition_id",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure decoding of the current SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
-      "current_order": "Obtains native fields and accepts exactly one integer ID column that round-trips through the C++ uint32 conversion.",
-      "failure_and_unknown_commit": "Missing, NULL, unsupported, non-integer, extra-column or non-round-tripping values return an error to the full loader; the decoder performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "fn load_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Four independent reads use the supplied HotfixDatabase handle; the helper opens no transaction.",
-      "current_order": "Reads PlayerCondition official then custom, followed by UnitCondition official then custom; fully decodes each ID batch and preserves its row order.",
-      "failure_and_unknown_commit": "Any query or ID decode error aborts the full result without returning accumulated rows; empty batches are allowed and the enclosing port maps the error to Failed. No COMMIT occurs."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "fn query_statement",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure PreparedStatement construction for one selected Hotfix condition table.",
-      "current_order": "Selects the exact player_condition or unit_condition ID query and binds the requested official flag at parameter zero.",
-      "failure_and_unknown_commit": "No query, acknowledgement or COMMIT occurs here; load_rows owns the later query and error propagation."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "impl MariaDbConditionPresencePersistenceAdapter::new",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Stores the provided Arc<HotfixDatabase> as the configured adapter handle.",
-      "current_order": "Construction retains the supplied handle; condition queries run only when the port load is invoked.",
-      "failure_and_unknown_commit": "Construction performs no I/O or COMMIT and classifies no persistence outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "impl wow_persistence::ConditionPresencePersistencePort for MariaDbConditionPresencePersistenceAdapter::load_condition_presence_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the adapter configured HotfixDatabase handle for the complete condition-presence load; no transaction is added.",
-      "current_order": "Invokes load_rows once, preserving Player official/custom then Unit official/custom query order, and returns the complete typed presence vectors.",
-      "failure_and_unknown_commit": "A completed load returns Loaded, including empty vectors; query or decode errors return Failed for the whole load. Reads have no unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "module",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Hotfix query and result vocabulary belongs to the private condition-presence adapter; module declarations acquire no connection.",
-      "current_order": "Declares exact ID queries and the Player official/custom then Unit official/custom QUERY_PLAN; module scope itself performs no reads.",
-      "failure_and_unknown_commit": "Declarations perform no I/O or COMMIT; load_rows and the typed port retain query/decode failure handling."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::condition_presence_adapter",
-      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
-      "enclosing": "struct MariaDbConditionPresencePersistenceAdapter",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Retains one configured Arc<HotfixDatabase> for condition-presence reads.",
-      "current_order": "The handle is supplied by construction and used by the condition-presence port; the struct introduces no execution order.",
-      "failure_and_unknown_commit": "Storing the handle performs no I/O, acknowledgement or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter",
-      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
-      "enclosing": "fn decode_character_aura_effect_row",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure decoding of one already-fetched Characters aura-effect SqlResult row.",
-      "current_order": "Reads caster GUID, item GUID, spell, effect mask, effect index, amount and base amount in projection order; correlation and application remain caller-owned.",
-      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura-effect rows. The decoder performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter",
-      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
-      "enclosing": "fn decode_character_aura_row",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure decoding of one already-fetched Characters aura SqlResult row.",
-      "current_order": "Reads the twelve projected aura columns, including item GUID and cast-item metadata, in source order; correlation and application remain caller-owned.",
-      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura rows. The decoder performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::quest_adapter",
-      "source": "crates/wow-database/src/player/quest_adapter.rs",
-      "enclosing": "fn full_save_quest_status_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free Player quest capability (#169)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure Characters statement construction subordinate to the existing full character-save transaction; this helper begins and commits no transaction.",
-      "current_order": "Delete emits active-status deletion then objective deletion by owner and quest. Save emits the supplied active-status row, deletes that quest objectives, then inserts nonzero objective counts in request order; rewarded-set maintenance remains its separate Source operation.",
-      "failure_and_unknown_commit": "The helper returns only statements and acknowledges no write. The enclosing character-save adapter retains definite-rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn load_spell_reagents_currency_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "One independent read uses the supplied HotfixDatabase; the helper does not create a transaction.",
-      "current_order": "Prepares SPELL_REAGENTS_CURRENCY_SQL, binds the supplied official flag, and decodes ID and SpellID as required u32 plus CurrencyTypesID and CurrencyCount as required u16 in database row order.",
-      "failure_and_unknown_commit": "Empty results return an empty vector; query or required-field errors abort the full batch and propagate to the typed startup Failed outcome. No COMMIT occurs."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn required_i16_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies i16::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and signed 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn required_i32_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies i32::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and signed 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn required_spell_id_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure spell-ID decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Uses a typed u32 read and casts it to i32 with as when available; otherwise delegates to required_i32_like_cpp.",
-      "failure_and_unknown_commit": "Fallback decode errors propagate to the enclosing full loader; this helper performs no I/O, acknowledgement or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn required_u16_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies u16::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and unsigned 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "fn required_u32_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Returns a typed u32 read when available; otherwise reads through raw_i64_like_cpp and applies u32::try_from.",
-      "failure_and_unknown_commit": "Missing or unsupported fallback values and unsigned 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellAcquisitionStartupPersistencePortLikeCpp for MariaDbSpellAcquisitionStartupPersistenceAdapterLikeCpp::load_spell_reagents_currency_overlay_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the configured HotfixDatabase for one caller-selected official/custom reagent-currency batch; no transaction is added.",
-      "current_order": "Passes the supplied official flag to load_spell_reagents_currency_like_cpp unchanged; the caller retains ordering between official and custom invocations.",
-      "failure_and_unknown_commit": "classify_like_cpp returns Loaded for the complete batch, including empty, and Failed for query or required-field errors. Read-only loading has no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
-      "enclosing": "fn query_rows",
-      "logical_databases": [
-        "world"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "One independent read uses the supplied WorldDatabase and WorldStatements selector; no transaction is opened.",
-      "current_order": "Executes the selected source statement once, obtains native fields for each row, and appends only successfully decoded typed rows in result order with table and row context.",
-      "failure_and_unknown_commit": "Query, native-field or row decode errors abort the whole result without returning accumulated rows; the outer startup port maps the error to Failed. Empty results succeed and no COMMIT occurs."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
-      "enclosing": "fn serverside_effects",
-      "logical_databases": [
-        "world"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the supplied configured WorldDatabase through the shared checked query helper.",
-      "current_order": "Loads exactly SEL_SERVERSIDE_SPELL_EFFECT and decodes serverside_spell_effect rows through decode_effect; the startup caller retains family order.",
-      "failure_and_unknown_commit": "The complete decoded vector or an error is returned to the outer typed Loaded/Failed classifier; no partial batch or COMMIT outcome is returned."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
-      "enclosing": "fn serverside_spells",
-      "logical_databases": [
-        "world"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the supplied configured WorldDatabase through the shared checked query helper.",
-      "current_order": "Loads exactly SEL_SERVERSIDE_SPELL and decodes serverside_spell rows through decode_spell; the startup caller retains family order.",
-      "failure_and_unknown_commit": "The complete decoded vector or an error is returned to the outer typed Loaded/Failed classifier; no partial batch or COMMIT outcome is returned."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
-      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
-      "enclosing": "module",
-      "logical_databases": [
-        "world"
-      ],
-      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Private World statement and native-field vocabulary remains subordinate to the spell-acquisition startup adapter; module scope acquires no connection.",
-      "current_order": "Declares checked decoders and exact serverside effect/spell read wrappers; the enclosing startup caller retains their invocation order.",
-      "failure_and_unknown_commit": "Declarations and pure decoders perform no I/O or COMMIT; checked query errors propagate to the existing full-load typed classifier."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::core_db2_hotfix_adapter",
-      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_aura_options_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
-      "current_order": "Prepares HotfixStatements::base(SPELL_AURA_OPTIONS_SQL), reads official rows before custom rows, and decodes the spell_aura_options native projection through decode::spell_aura_options in result order.",
-      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::core_db2_hotfix_adapter",
-      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_class_options_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
-      "current_order": "Prepares HotfixStatements::base(SPELL_CLASS_OPTIONS_SQL), reads official rows before custom rows, and decodes the spell_class_options native projection through decode::spell_class_options in result order.",
-      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::core_db2_hotfix_adapter",
-      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_label_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
-      "current_order": "Prepares HotfixStatements::base(SPELL_LABEL_SQL), reads official rows before custom rows, and decodes the spell_label native projection through decode::spell_label in result order.",
-      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::core_db2_hotfix_adapter",
-      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_levels_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
-      "current_order": "Prepares HotfixStatements::base(SPELL_LEVELS_SQL), reads official rows before custom rows, and decodes the spell_levels native projection through decode::spell_levels in result order.",
-      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::core_db2_hotfix_adapter",
-      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
-      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_procs_per_minute_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
-      "current_order": "Prepares HotfixStatements::base(SPELL_PROCS_PER_MINUTE_SQL), reads official rows before custom rows, and decodes the spell_procs_per_minute native projection through decode::spell_procs_per_minute in result order.",
-      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::spell::world_catalog_adapter",
-      "source": "crates/wow-database/src/spell/world_catalog_adapter.rs",
-      "enclosing": "fn query_checked_proc_rows",
-      "logical_databases": [
-        "world"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "One independent read uses the configured WorldDatabase and SEL_SPELL_PROC; no transaction is opened.",
-      "current_order": "Executes the existing spell_proc statement, extracts each native row and appends its checked proc projection in database order with row context.",
-      "failure_and_unknown_commit": "Query, native-field or proc decode errors abort the complete batch and propagate to the existing typed Failed classifier; an empty result succeeds. No COMMIT occurs."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::static_data_overlay_adapter",
-      "source": "crates/wow-database/src/static_data_overlay_adapter.rs",
-      "enclosing": "impl MariaDbStaticDataOverlayPersistenceAdapterLikeCpp::customization_display_info_rows",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for the complete SQLx-free static data overlay capability (#574)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the adapter configured HotfixDatabase handle for two independent reads; the World handle is unused by this method.",
-      "current_order": "Prepares SEL_CHR_CUSTOMIZATION_DISPLAY_INFO with official=true then false and reads ID, ShapeshiftFormID and DisplayID through the existing getters, appending rows in that order.",
-      "failure_and_unknown_commit": "A query error aborts the complete helper result and the enclosing load port maps it to Failed; empty batches are allowed. This read-only helper performs no COMMIT."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "module",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Module imports acquire no connection; its statement builders are pure.",
-      "current_order": "The save coordinator deletes effects before aura rows for selected spell families, then inserts selected aura rows and effects after action buttons and before equipment sets.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs in module declarations or statement builders."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete_effects",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn bind_key",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
-      "current_order": "Binds (player guid, caster GUID, item GUID, spell) for the by-key aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete_by_spell",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_BY_SPELL for (player guid, spell); the character save uses this broad spell key for selected lifecycle families.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn bind_spell_key",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
-      "current_order": "Binds (player guid, spell) for the by-spell aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete_effects_by_spell",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_SPELL for (player guid, spell); the character save orders this before the matching aura delete.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn insert_aura",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds INS_AURA keyed by (player guid, caster GUID, item GUID, spell, effect mask), followed by the aura payload columns.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn insert_effect",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds INS_AURA_EFFECT keyed by (player guid, caster GUID, item GUID, spell, effect mask), followed by effect index and values.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::pet_save",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
-      "enclosing": "module",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement builders for the two Player pet-save plan variants (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Module imports acquire no connection; statement builders return plans for the lifecycle adapter.",
-      "current_order": "The AurasSpellsAndHistory and PetRow variants produce distinct ordered statement vectors.",
-      "failure_and_unknown_commit": "No I/O, acknowledgement or commit classification occurs in module declarations or statement builders."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::pet_save",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
-      "enclosing": "fn player_pet_save_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement builder for Player pet-save transaction variants (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure plan construction; one returned vector is appended by one lifecycle-adapter transaction invocation.",
-      "current_order": "AurasSpellsAndHistory deletes pet aura effects then auras by pet number (the DB guid/id); inserts each aura with matching effects and appends unmatched supplied effects; applies supplied spell operations; replaces cooldowns then charges. PetRow deletes character_pet by id, then inserts the pet row.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs here; the lifecycle adapter owns each transaction outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::pet_save",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
-      "enclosing": "fn pet_number_statement",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement binding helper for Player pet saves (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement construction; callers append the result to the current pet-save plan.",
-      "current_order": "Binds the pet number (the DB guid/id) for the selected delete statement: aura/effect rows, cooldowns, charges, or character_pet by id.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::pet_save",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
-      "enclosing": "fn insert_pet_aura",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement binding helper for Player pet aura saves (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement construction; the lifecycle adapter supplies the transaction.",
-      "current_order": "Builds pet_aura with identity (pet number, caster GUID, spell, effect mask), followed by aura state.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::pet_save",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
-      "enclosing": "fn insert_pet_aura_effect",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement binding helper for Player pet aura-effect saves (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement construction; the lifecycle adapter supplies the transaction.",
-      "current_order": "Builds pet_aura_effect with identity (pet number, caster GUID, spell, effect mask), followed by effect index and values.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_plan",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_plan.rs",
-      "enclosing": "fn append_player_item_save_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement builder for item rows embedded in the Player full-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement construction; the complete item statement sequence is appended to the one character-save transaction.",
-      "current_order": "New/changed items replace the inventory link, insert/update item_instance by item guid, update wrapped gift ownership when applicable, then replace gem and transmog rows by item guid. Removed items delete the character_inventory link, item_instance row, gem/transmog rows, and wrapped gift row when applicable.",
-      "failure_and_unknown_commit": "No I/O or commit classification occurs here; save_character_like_cpp owns transaction outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter",
-      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_pet_save_transaction_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB transaction owner for one Player pet-save request (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each invocation uses one transaction on the configured Characters pool for the supplied pet-save plan.",
-      "current_order": "Appends the selected pet_save plan in order and commits it; Applied reports the statement count.",
-      "failure_and_unknown_commit": "Confirmed commit maps to Applied, DefinitelyRolledBack to Failed, and CommitOutcomeUnknown to Unknown."
-    },
-    {
       "package": "bnet-server",
       "module": "crate",
       "source": "crates/bnet-server/src/main.rs",
@@ -1585,23 +899,6 @@
     },
     {
       "package": "world-server",
-      "module": "crate::account_lookup",
-      "source": "crates/world-server/src/account_lookup.rs",
-      "enclosing": "impl wow_network::world_socket::AccountLookup for DbAccountLookup::lookup_account",
-      "logical_databases": [
-        "login"
-      ],
-      "boundary": "world-server bootstrap/data-source boundary",
-      "target_issues": [
-        153
-      ],
-      "stable_boundary": false,
-      "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
-      "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
-    },
-    {
-      "package": "world-server",
       "module": "crate",
       "source": "crates/world-server/src/lib.rs",
       "enclosing": "module",
@@ -1624,7 +921,24 @@
       "package": "world-server",
       "module": "crate::account_lookup",
       "source": "crates/world-server/src/account_lookup.rs",
-      "enclosing": "struct DbAccountLookup",
+      "enclosing": "impl wow_network::world_socket::AccountLookup for DbAccountLookup::lookup_account",
+      "logical_databases": [
+        "login"
+      ],
+      "boundary": "world-server bootstrap/data-source boundary",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The workflow acquires or uses the login adapter as currently coded; no wider transaction is inferred.",
+      "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
+      "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::account_lookup",
+      "source": "crates/world-server/src/account_lookup.rs",
+      "enclosing": "module",
       "logical_databases": [
         "login"
       ],
@@ -1641,7 +955,7 @@
       "package": "world-server",
       "module": "crate::account_lookup",
       "source": "crates/world-server/src/account_lookup.rs",
-      "enclosing": "module",
+      "enclosing": "struct DbAccountLookup",
       "logical_databases": [
         "login"
       ],
@@ -7159,6 +6473,51 @@
       "package": "wow-database",
       "module": "crate::group_loot_money_adapter",
       "source": "crates/wow-database/src/group_loot_money_adapter.rs",
+      "enclosing": "fn arm_world_chest_money",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB transaction for durable world-chest restock state",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Owns one explicit Characters transaction for the source-head lock, deadline update and optional REP_RESPAWN write.",
+      "current_order": "Lock the exact source head and validate its observed generation; set the restock deadline by generation/null-deadline CAS, optionally write the matching C++ respawn row in the same transaction, then commit once. A newer generation or retirement marker returns false and rolls back without publishing a timer.",
+      "failure_and_unknown_commit": "Pre-COMMIT errors are rolled back; a non-error stale-generation result is an acknowledged no-op. COMMIT errors are recorded as unknown and returned as errors, so the shared respawn writer retries the same generation/deadline and withholds the map acknowledgement. Cancellation yields no success acknowledgement; no separate cancellation reconciliation is claimed."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::group_loot_money_adapter",
+      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
+      "enclosing": "fn bind_world_chest_money",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB transaction for durable world-chest generation and loot-scope binding",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Owns one explicit Characters transaction while resolving the source head and immutable binding for the requested shared or personal loot scope.",
+      "current_order": "Resolve or advance the exact source generation, lock and reuse its scoped binding or insert an opaque claim id and re-read it, then commit before returning the binding. A future restock deadline rolls back and returns None.",
+      "failure_and_unknown_commit": "Query, validation and decode failures roll back and propagate. A COMMIT error is an unknown result returned as an error; the chest reattach caller defers publication, and a later bind reads the committed binding if it landed. Cancellation cannot publish a binding before the transaction returns successfully."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::group_loot_money_adapter",
+      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
+      "enclosing": "fn retire_world_instance_chest_money",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB transaction for retiring durable chest sources before instance-id reuse",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Owns one explicit Characters transaction for every chest source head at the exact realm, map and retiring instance id.",
+      "current_order": "Set each matching head's deadline to the idempotent retirement marker and commit once; keep binding rows so late claims remain recognizable and fail closed.",
+      "failure_and_unknown_commit": "SQL failures roll back. A COMMIT error is recorded as unknown and returned as Failed to the shared respawn writer, which retries and withholds the instance-id release event until success. Cancellation emits no release acknowledgement."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::group_loot_money_adapter",
+      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
       "logical_databases": [
         "characters"
       ],
@@ -7199,6 +6558,21 @@
       "connection_affinity": "Composition supplies one process-wide Characters adapter before sessions are accepted.",
       "current_order": "Construction performs no query.",
       "failure_and_unknown_commit": "Construction is infallible and opens no transaction."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::group_loot_money_adapter",
+      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
+      "enclosing": "impl MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::retire_unregistered_instance_chest_money_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Startup transaction for retiring chest sources from unregistered instance maps",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the adapter's configured Characters pool for one explicit transaction spanning source-head enumeration and all selected retirements.",
+      "current_order": "List saved source map-instance pairs in database order, apply the caller's map-type/active-pair predicate, retire each selected pair, then commit once and return the affected-head count.",
+      "failure_and_unknown_commit": "Enumeration, predicate-selected update or count errors roll back. A COMMIT error is returned as an error with unknown durability; the startup caller fails before admission, and zero-deadline retirement is safe to repeat. Cancellation publishes no completed startup result."
     },
     {
       "package": "wow-database",
@@ -7249,6 +6623,21 @@
       "package": "wow-database",
       "module": "crate::group_loot_money_adapter",
       "source": "crates/wow-database/src/group_loot_money_adapter.rs",
+      "enclosing": "impl wow_persistence::GroupLootMoneyPersistencePortLikeCpp for MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::bind_world_chest_money",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Typed Characters port for durable world-chest money binding",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Clones the configured Characters handle and delegates the complete operation to the single-transaction bind helper; this port method opens no additional connection or transaction.",
+      "current_order": "Preserve the helper's source-head, generation and loot-scope binding order, and return a binding only after the helper's COMMIT succeeds.",
+      "failure_and_unknown_commit": "Maps adapter errors to String without claiming rollback for an unknown COMMIT. The world-loot reattach caller logs the error and defers the loot window; no SQLx error or uncommitted binding crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::group_loot_money_adapter",
+      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
       "logical_databases": [
         "characters"
       ],
@@ -7289,81 +6678,6 @@
       "connection_affinity": "The private attempt adapter uses one Characters transaction; the public wrapper retains the process-wide deadlock retry lock and delegates reconciliation to the same configured adapter.",
       "current_order": "Sort recipients by GUID, lock each Character row, derive capped outcomes, update changed balances, COMMIT once, and reconcile changed rows in proposed-outcome order when needed.",
       "failure_and_unknown_commit": "Pre-COMMIT deadlocks are definite rollback and retryable behind the adapter boundary; other failures are definite rollback, while a non-deadlock COMMIT error remains unknown until full reconciliation."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::group_loot_money_adapter",
-      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
-      "enclosing": "fn arm_world_chest_money",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB transaction for durable world-chest restock state",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Owns one explicit Characters transaction for the source-head lock, deadline update and optional REP_RESPAWN write.",
-      "current_order": "Lock the exact source head and validate its observed generation; set the restock deadline by generation/null-deadline CAS, optionally write the matching C++ respawn row in the same transaction, then commit once. A newer generation or retirement marker returns false and rolls back without publishing a timer.",
-      "failure_and_unknown_commit": "Pre-COMMIT errors are rolled back; a non-error stale-generation result is an acknowledged no-op. COMMIT errors are recorded as unknown and returned as errors, so the shared respawn writer retries the same generation/deadline and withholds the map acknowledgement. Cancellation yields no success acknowledgement; no separate cancellation reconciliation is claimed."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::group_loot_money_adapter",
-      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
-      "enclosing": "fn bind_world_chest_money",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB transaction for durable world-chest generation and loot-scope binding",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Owns one explicit Characters transaction while resolving the source head and immutable binding for the requested shared or personal loot scope.",
-      "current_order": "Resolve or advance the exact source generation, lock and reuse its scoped binding or insert an opaque claim id and re-read it, then commit before returning the binding. A future restock deadline rolls back and returns None.",
-      "failure_and_unknown_commit": "Query, validation and decode failures roll back and propagate. A COMMIT error is an unknown result returned as an error; the chest reattach caller defers publication, and a later bind reads the committed binding if it landed. Cancellation cannot publish a binding before the transaction returns successfully."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::group_loot_money_adapter",
-      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
-      "enclosing": "fn retire_world_instance_chest_money",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB transaction for retiring durable chest sources before instance-id reuse",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Owns one explicit Characters transaction for every chest source head at the exact realm, map and retiring instance id.",
-      "current_order": "Set each matching head's deadline to the idempotent retirement marker and commit once; keep binding rows so late claims remain recognizable and fail closed.",
-      "failure_and_unknown_commit": "SQL failures roll back. A COMMIT error is recorded as unknown and returned as Failed to the shared respawn writer, which retries and withholds the instance-id release event until success. Cancellation emits no release acknowledgement."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::group_loot_money_adapter",
-      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
-      "enclosing": "impl MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::retire_unregistered_instance_chest_money_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Startup transaction for retiring chest sources from unregistered instance maps",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Uses the adapter's configured Characters pool for one explicit transaction spanning source-head enumeration and all selected retirements.",
-      "current_order": "List saved source map-instance pairs in database order, apply the caller's map-type/active-pair predicate, retire each selected pair, then commit once and return the affected-head count.",
-      "failure_and_unknown_commit": "Enumeration, predicate-selected update or count errors roll back. A COMMIT error is returned as an error with unknown durability; the startup caller fails before admission, and zero-deadline retirement is safe to repeat. Cancellation publishes no completed startup result."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::group_loot_money_adapter",
-      "source": "crates/wow-database/src/group_loot_money_adapter.rs",
-      "enclosing": "impl wow_persistence::GroupLootMoneyPersistencePortLikeCpp for MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::bind_world_chest_money",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Typed Characters port for durable world-chest money binding",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Clones the configured Characters handle and delegates the complete operation to the single-transaction bind helper; this port method opens no additional connection or transaction.",
-      "current_order": "Preserve the helper's source-head, generation and loot-scope binding order, and return a binding only after the helper's COMMIT succeeds.",
-      "failure_and_unknown_commit": "Maps adapter errors to String without claiming rollback for an unknown COMMIT. The world-loot reattach caller logs the error and defers the loot window; no SQLx error or uncommitted binding crosses the port."
     },
     {
       "package": "wow-database",
@@ -7694,6 +7008,111 @@
       "connection_affinity": "The adapter owns exactly one shared Hotfix database handle.",
       "current_order": "The handle surface introduces no runtime order beyond the port method.",
       "failure_and_unknown_commit": "The handle surface performs no I/O and implies no commit outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "fn condition_id",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of the current SqlResult row from the configured Hotfix read; no connection or transaction is acquired.",
+      "current_order": "Obtains native fields and accepts exactly one integer ID column that round-trips through the C++ uint32 conversion.",
+      "failure_and_unknown_commit": "Missing, NULL, unsupported, non-integer, extra-column or non-round-tripping values return an error to the full loader; the decoder performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "fn load_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Four independent reads use the supplied HotfixDatabase handle; the helper opens no transaction.",
+      "current_order": "Reads PlayerCondition official then custom, followed by UnitCondition official then custom; fully decodes each ID batch and preserves its row order.",
+      "failure_and_unknown_commit": "Any query or ID decode error aborts the full result without returning accumulated rows; empty batches are allowed and the enclosing port maps the error to Failed. No COMMIT occurs."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "fn query_statement",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure PreparedStatement construction for one selected Hotfix condition table.",
+      "current_order": "Selects the exact player_condition or unit_condition ID query and binds the requested official flag at parameter zero.",
+      "failure_and_unknown_commit": "No query, acknowledgement or COMMIT occurs here; load_rows owns the later query and error propagation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "impl MariaDbConditionPresencePersistenceAdapter::new",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Stores the provided Arc<HotfixDatabase> as the configured adapter handle.",
+      "current_order": "Construction retains the supplied handle; condition queries run only when the port load is invoked.",
+      "failure_and_unknown_commit": "Construction performs no I/O or COMMIT and classifies no persistence outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "impl wow_persistence::ConditionPresencePersistencePort for MariaDbConditionPresencePersistenceAdapter::load_condition_presence_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the adapter configured HotfixDatabase handle for the complete condition-presence load; no transaction is added.",
+      "current_order": "Invokes load_rows once, preserving Player official/custom then Unit official/custom query order, and returns the complete typed presence vectors.",
+      "failure_and_unknown_commit": "A completed load returns Loaded, including empty vectors; query or decode errors return Failed for the whole load. Reads have no unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Hotfix query and result vocabulary belongs to the private condition-presence adapter; module declarations acquire no connection.",
+      "current_order": "Declares exact ID queries and the Player official/custom then Unit official/custom QUERY_PLAN; module scope itself performs no reads.",
+      "failure_and_unknown_commit": "Declarations perform no I/O or COMMIT; load_rows and the typed port retain query/decode failure handling."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::condition_presence_adapter",
+      "source": "crates/wow-database/src/hotfix/condition_presence_adapter.rs",
+      "enclosing": "struct MariaDbConditionPresencePersistenceAdapter",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "Private wow-database MariaDB adapter for effective PlayerCondition and UnitCondition ID presence (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Retains one configured Arc<HotfixDatabase> for condition-presence reads.",
+      "current_order": "The handle is supplied by construction and used by the condition-presence port; the struct introduces no execution order.",
+      "failure_and_unknown_commit": "Storing the handle performs no I/O, acknowledgement or COMMIT."
     },
     {
       "package": "wow-database",
@@ -8059,21 +7478,6 @@
       "package": "wow-database",
       "module": "crate::hotfix::skill_catalog_adapter",
       "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
-      "enclosing": "fn trait_catalog_value_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free effective skill-catalog Hotfix capability (#523)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Decoding consumes a row from the adapter's one Hotfix handle and opens no connection or transaction.",
-      "current_order": "Convert one value in null, signed integer, unsigned integer, real, string, then lossy UTF-8 byte order.",
-      "failure_and_unknown_commit": "An unsupported SQL value returns an error to the enclosing loader, which returns Failed without publishing a partial batch."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::skill_catalog_adapter",
-      "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
       "enclosing": "fn skill_line_ability_row_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -8104,6 +7508,21 @@
       "package": "wow-database",
       "module": "crate::hotfix::skill_catalog_adapter",
       "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
+      "enclosing": "fn trait_catalog_value_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free effective skill-catalog Hotfix capability (#523)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Decoding consumes a row from the adapter's one Hotfix handle and opens no connection or transaction.",
+      "current_order": "Convert one value in null, signed integer, unsigned integer, real, string, then lossy UTF-8 byte order.",
+      "failure_and_unknown_commit": "An unsupported SQL value returns an error to the enclosing loader, which returns Failed without publishing a partial batch."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::skill_catalog_adapter",
+      "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
       "enclosing": "impl MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp::new",
       "logical_databases": [
         "hotfix"
@@ -8119,21 +7538,6 @@
       "package": "wow-database",
       "module": "crate::hotfix::skill_catalog_adapter",
       "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
-      "enclosing": "impl wow_persistence::SkillCatalogHotfixPersistencePortLikeCpp for MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp::load_skill_line_hotfix_rows_like_cpp",
-      "logical_databases": [
-        "hotfix"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free effective skill-catalog Hotfix capability (#523)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Both SkillLine overlay reads use one Hotfix handle sequentially and imply no transaction.",
-      "current_order": "Query and fully decode official SkillLine rows before custom rows, matching DB2StorageBase::LoadFromDB.",
-      "failure_and_unknown_commit": "Any query, missing/non-integer field or invalid ID becomes one Failed outcome; no partial batch crosses the port."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::hotfix::skill_catalog_adapter",
-      "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
       "enclosing": "impl wow_persistence::SkillCatalogHotfixPersistencePortLikeCpp for MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp::load_skill_line_ability_hotfix_rows_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -8144,6 +7548,21 @@
       "connection_affinity": "Both overlay reads use one Hotfix handle sequentially and imply no transaction.",
       "current_order": "Query and fully decode official SkillLineAbility rows before custom rows in selected-column order.",
       "failure_and_unknown_commit": "Any query, missing/non-integer field or invalid ID becomes Failed; no partial batch crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::skill_catalog_adapter",
+      "source": "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
+      "enclosing": "impl wow_persistence::SkillCatalogHotfixPersistencePortLikeCpp for MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp::load_skill_line_hotfix_rows_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free effective skill-catalog Hotfix capability (#523)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Both SkillLine overlay reads use one Hotfix handle sequentially and imply no transaction.",
+      "current_order": "Query and fully decode official SkillLine rows before custom rows, matching DB2StorageBase::LoadFromDB.",
+      "failure_and_unknown_commit": "Any query, missing/non-integer field or invalid ID becomes one Failed outcome; no partial batch crosses the port."
     },
     {
       "package": "wow-database",
@@ -8567,18 +7986,33 @@
     },
     {
       "package": "wow-database",
-      "module": "crate::map_corpse_adapter",
-      "source": "crates/wow-database/src/map_corpse_adapter.rs",
-      "enclosing": "fn map_corpse_load_statements_like_cpp",
+      "module": "crate::loot_money_criteria",
+      "source": "crates/wow-database/src/loot_money_criteria.rs",
+      "enclosing": "fn advance",
       "logical_databases": [
         "characters"
       ],
-      "boundary": "wow-database MariaDB adapter for SQLx-free canonical-map corpse hydration (#392)",
+      "boundary": "Criterion 4093 and its five character awards in the loot-money transaction (#1339).",
       "target_issues": [],
       "stable_boundary": true,
-      "connection_affinity": "Pure Characters-database statement construction; all three statements share the exact map and instance identity binds.",
-      "current_order": "Builds the base corpse, phase and customization statements in C++ Map::LoadCorpseData order.",
-      "failure_and_unknown_commit": "No I/O occurs here; the adapter classifies the later base and auxiliary query outcomes."
+      "connection_affinity": "The caller lends the active Characters writer transaction after locking the character row.",
+      "current_order": "Lock criterion and award rows, accumulate the eligible base share with saturation, write changed progress, insert missing reached awards and return the absolute result.",
+      "failure_and_unknown_commit": "An error aborts the caller's payout transaction. The caller reconciles an unknown commit by its existing receipt or consumed item source before publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::loot_money_criteria",
+      "source": "crates/wow-database/src/loot_money_criteria.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Shared criterion operation for stored-item and group loot-money adapters (#1339).",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "All statements use the transaction that owns the payout.",
+      "current_order": "The character lock precedes criterion mutation. Receipt settlement and packet delivery follow at the caller.",
+      "failure_and_unknown_commit": "This helper cannot commit independently. Character balance, source consumption and achievement changes share the same commit or rollback."
     },
     {
       "package": "wow-database",
@@ -8614,31 +8048,16 @@
       "package": "wow-database",
       "module": "crate::map_corpse_adapter",
       "source": "crates/wow-database/src/map_corpse_adapter.rs",
-      "enclosing": "impl wow_persistence::MapCorpsePersistencePortLikeCpp for MariaDbMapCorpsePersistenceAdapterLikeCpp::delete_corpse_like_cpp",
+      "enclosing": "fn map_corpse_load_statements_like_cpp",
       "logical_databases": [
         "characters"
       ],
-      "boundary": "wow-database MariaDB adapter for C++ Corpse::SaveToDB/DeleteFromDB (#43)",
+      "boundary": "wow-database MariaDB adapter for SQLx-free canonical-map corpse hydration (#392)",
       "target_issues": [],
       "stable_boundary": true,
-      "connection_affinity": "One Characters-database transaction; no cross-database affinity.",
-      "current_order": "Commits the three Corpse::DeleteFromDB statements as one transaction, as C++ Map::ConvertCorpseToBones does; the caller runs it after releasing the Map guard.",
-      "failure_and_unknown_commit": "A failed or unknown commit returns Failed with the driver reason; the Map has already converted the corpse, matching the C++ asynchronous commit."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::map_corpse_adapter",
-      "source": "crates/wow-database/src/map_corpse_adapter.rs",
-      "enclosing": "impl wow_persistence::MapCorpsePersistencePortLikeCpp for MariaDbMapCorpsePersistenceAdapterLikeCpp::save_corpse_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "wow-database MariaDB adapter for C++ Corpse::SaveToDB/DeleteFromDB (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "One Characters-database transaction; no cross-database affinity.",
-      "current_order": "Commits delete-then-insert of the corpse, phases and customizations as one transaction exactly like C++ Corpse::SaveToDB; the caller runs it after Map::AddCorpse/AddToMap with no Map guard held.",
-      "failure_and_unknown_commit": "A failed or unknown commit returns Failed with the driver reason and the in-memory corpse stays, matching the C++ asynchronous commit."
+      "connection_affinity": "Pure Characters-database statement construction; all three statements share the exact map and instance identity binds.",
+      "current_order": "Builds the base corpse, phase and customization statements in C++ Map::LoadCorpseData order.",
+      "failure_and_unknown_commit": "No I/O occurs here; the adapter classifies the later base and auxiliary query outcomes."
     },
     {
       "package": "wow-database",
@@ -8659,6 +8078,21 @@
       "package": "wow-database",
       "module": "crate::map_corpse_adapter",
       "source": "crates/wow-database/src/map_corpse_adapter.rs",
+      "enclosing": "impl wow_persistence::MapCorpsePersistencePortLikeCpp for MariaDbMapCorpsePersistenceAdapterLikeCpp::delete_corpse_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for C++ Corpse::SaveToDB/DeleteFromDB (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "One Characters-database transaction; no cross-database affinity.",
+      "current_order": "Commits the three Corpse::DeleteFromDB statements as one transaction, as C++ Map::ConvertCorpseToBones does; the caller runs it after releasing the Map guard.",
+      "failure_and_unknown_commit": "A failed or unknown commit returns Failed with the driver reason; the Map has already converted the corpse, matching the C++ asynchronous commit."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::map_corpse_adapter",
+      "source": "crates/wow-database/src/map_corpse_adapter.rs",
       "enclosing": "impl wow_persistence::MapCorpsePersistencePortLikeCpp for MariaDbMapCorpsePersistenceAdapterLikeCpp::load_map_corpses_like_cpp",
       "logical_databases": [
         "characters"
@@ -8669,6 +8103,21 @@
       "connection_affinity": "All reads use the configured Characters adapter; the read-only workflow claims no transaction or cross-database affinity.",
       "current_order": "Queries base corpses first, skips auxiliaries for an empty base result, then queries phases before customizations exactly like C++.",
       "failure_and_unknown_commit": "A base failure returns Failed with no rows; phase and customization failures are classified independently and do not discard successfully loaded base rows."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::map_corpse_adapter",
+      "source": "crates/wow-database/src/map_corpse_adapter.rs",
+      "enclosing": "impl wow_persistence::MapCorpsePersistencePortLikeCpp for MariaDbMapCorpsePersistenceAdapterLikeCpp::save_corpse_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for C++ Corpse::SaveToDB/DeleteFromDB (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "One Characters-database transaction; no cross-database affinity.",
+      "current_order": "Commits delete-then-insert of the corpse, phases and customizations as one transaction exactly like C++ Corpse::SaveToDB; the caller runs it after Map::AddCorpse/AddToMap with no Map guard held.",
+      "failure_and_unknown_commit": "A failed or unknown commit returns Failed with the driver reason and the in-memory corpse stays, matching the C++ asynchronous commit."
     },
     {
       "package": "wow-database",
@@ -10387,6 +9836,36 @@
       "package": "wow-database",
       "module": "crate::player::lifecycle_adapter",
       "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
+      "enclosing": "fn decode_character_aura_effect_row",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one already-fetched Characters aura-effect SqlResult row.",
+      "current_order": "Reads caster GUID, item GUID, spell, effect mask, effect index, amount and base amount in projection order; correlation and application remain caller-owned.",
+      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura-effect rows. The decoder performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter",
+      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
+      "enclosing": "fn decode_character_aura_row",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure decoding of one already-fetched Characters aura SqlResult row.",
+      "current_order": "Reads the twelve projected aura columns, including item GUID and cast-item metadata, in source order; correlation and application remain caller-owned.",
+      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura rows. The decoder performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter",
+      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
       "enclosing": "fn player_currency_save_statements_like_cpp",
       "logical_databases": [
         "characters"
@@ -10671,6 +10150,21 @@
       "connection_affinity": "Executes one non-transactional prepared write through the configured Characters adapter, preserving the pre-cut checked payout boundary.",
       "current_order": "Executes the absolute money statement and returns its classified result before the caller exposes the durable payout.",
       "failure_and_unknown_commit": "Successful execution maps to Applied and a driver error to Failed; this non-transactional path does not claim a COMMIT-unknown state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter",
+      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_pet_save_transaction_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB transaction owner for one Player pet-save request (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each invocation uses one transaction on the configured Characters pool for the supplied pet-save plan.",
+      "current_order": "Appends the selected pet_save plan in order and commits it; Applied reports the statement count.",
+      "failure_and_unknown_commit": "Confirmed commit maps to Applied, DefinitelyRolledBack to Failed, and CommitOutcomeUnknown to Unknown."
     },
     {
       "package": "wow-database",
@@ -11176,6 +10670,96 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::pet_save",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+      "enclosing": "fn insert_pet_aura",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement binding helper for Player pet aura saves (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement construction; the lifecycle adapter supplies the transaction.",
+      "current_order": "Builds pet_aura with identity (pet number, caster GUID, spell, effect mask), followed by aura state.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::pet_save",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+      "enclosing": "fn insert_pet_aura_effect",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement binding helper for Player pet aura-effect saves (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement construction; the lifecycle adapter supplies the transaction.",
+      "current_order": "Builds pet_aura_effect with identity (pet number, caster GUID, spell, effect mask), followed by effect index and values.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::pet_save",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+      "enclosing": "fn pet_number_statement",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement binding helper for Player pet saves (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement construction; callers append the result to the current pet-save plan.",
+      "current_order": "Binds the pet number (the DB guid/id) for the selected delete statement: aura/effect rows, cooldowns, charges, or character_pet by id.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs here."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::pet_save",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+      "enclosing": "fn player_pet_save_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement builder for Player pet-save transaction variants (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure plan construction; one returned vector is appended by one lifecycle-adapter transaction invocation.",
+      "current_order": "AurasSpellsAndHistory deletes pet aura effects then auras by pet number (the DB guid/id); inserts each aura with matching effects and appends unmatched supplied effects; applies supplied spell operations; replaces cooldowns then charges. PetRow deletes character_pet by id, then inserts the pet row.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs here; the lifecycle adapter owns each transaction outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::pet_save",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement builders for the two Player pet-save plan variants (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Module imports acquire no connection; statement builders return plans for the lifecycle adapter.",
+      "current_order": "The AurasSpellsAndHistory and PetRow variants produce distinct ordered statement vectors.",
+      "failure_and_unknown_commit": "No I/O, acknowledgement or commit classification occurs in module declarations or statement builders."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_plan",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_plan.rs",
+      "enclosing": "fn append_player_item_save_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement builder for item rows embedded in the Player full-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement construction; the complete item statement sequence is appended to the one character-save transaction.",
+      "current_order": "New/changed items replace the inventory link, insert/update item_instance by item guid, update wrapped gift ownership when applicable, then replace gem and transmog rows by item guid. Removed items delete the character_inventory link, item_instance row, gem/transmog rows, and wrapped gift row when applicable.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs here; save_character_like_cpp owns transaction outcome."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::player::lifecycle_adapter::save_plan",
       "source": "crates/wow-database/src/player/lifecycle_adapter/save_plan.rs",
       "enclosing": "fn build_tutorials_save_statement_like_cpp",
@@ -11248,6 +10832,141 @@
       "connection_affinity": "Module declarations import concrete statement vocabulary; they acquire no pool or transaction.",
       "current_order": "Imports introduce no execution order; each relocated builder retains its separately annotated statement and bind order.",
       "failure_and_unknown_commit": "No I/O or commit classification occurs in module imports; the unchanged lifecycle adapter retains outcome handling."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn bind_key",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
+      "current_order": "Binds (player guid, caster GUID, item GUID, spell) for the by-key aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn bind_spell_key",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
+      "current_order": "Binds (player guid, spell) for the by-spell aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn delete",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds DEL_CHAR_AURA_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn delete_by_spell",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds DEL_CHAR_AURA_BY_SPELL for (player guid, spell); the character save uses this broad spell key for selected lifecycle families.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn delete_effects",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn delete_effects_by_spell",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_SPELL for (player guid, spell); the character save orders this before the matching aura delete.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn insert_aura",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds INS_AURA keyed by (player guid, caster GUID, item GUID, spell, effect mask), followed by the aura payload columns.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "fn insert_effect",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
+      "current_order": "Builds INS_AURA_EFFECT keyed by (player guid, caster GUID, item GUID, spell, effect mask), followed by effect index and values.",
+      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Module imports acquire no connection; its statement builders are pure.",
+      "current_order": "The save coordinator deletes effects before aura rows for selected spell families, then inserts selected aura rows and effects after action buttons and before equipment sets.",
+      "failure_and_unknown_commit": "No I/O or commit classification occurs in module declarations or statement builders."
     },
     {
       "package": "wow-database",
@@ -11344,21 +11063,6 @@
       "package": "wow-database",
       "module": "crate::player::name_query_adapter",
       "source": "crates/wow-database/src/player/name_query_adapter.rs",
-      "enclosing": "impl MariaDbPlayerNameQueryPersistenceAdapterLikeCpp::new",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "wow-database MariaDB adapter for SQLx-free player-name reads (#487)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Stores one Character database handle and the shared process-local identity cache; no Login handle is retained.",
-      "current_order": "Construction stores the handle and cache only and performs no query.",
-      "failure_and_unknown_commit": "Construction is infallible and opens no transaction."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::name_query_adapter",
-      "source": "crates/wow-database/src/player/name_query_adapter.rs",
       "enclosing": "impl MariaDbPlayerNameQueryPersistenceAdapterLikeCpp::load_character_identity_cache_like_cpp",
       "logical_databases": [
         "characters",
@@ -11370,6 +11074,21 @@
       "connection_affinity": "The startup projection uses one Character and one Login handle sequentially and implies no cross-database transaction.",
       "current_order": "Read and decode Character identity rows first, then Login account mappings, and replace the shared cache only after both queries succeed.",
       "failure_and_unknown_commit": "Either query error aborts startup before cache replacement; reads have no COMMIT outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::name_query_adapter",
+      "source": "crates/wow-database/src/player/name_query_adapter.rs",
+      "enclosing": "impl MariaDbPlayerNameQueryPersistenceAdapterLikeCpp::new",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for SQLx-free player-name reads (#487)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Stores one Character database handle and the shared process-local identity cache; no Login handle is retained.",
+      "current_order": "Construction stores the handle and cache only and performs no query.",
+      "failure_and_unknown_commit": "Construction is infallible and opens no transaction."
     },
     {
       "package": "wow-database",
@@ -11436,6 +11155,21 @@
       "package": "wow-database",
       "module": "crate::player::quest_adapter",
       "source": "crates/wow-database/src/player/quest_adapter.rs",
+      "enclosing": "fn full_save_quest_status_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Player quest capability (#169)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure Characters statement construction subordinate to the existing full character-save transaction; this helper begins and commits no transaction.",
+      "current_order": "Delete emits active-status deletion then objective deletion by owner and quest. Save emits the supplied active-status row, deletes that quest objectives, then inserts nonzero objective counts in request order; rewarded-set maintenance remains its separate Source operation.",
+      "failure_and_unknown_commit": "The helper returns only statements and acknowledges no write. The enclosing character-save adapter retains definite-rollback and unknown-COMMIT classification."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::quest_adapter",
+      "source": "crates/wow-database/src/player/quest_adapter.rs",
       "enclosing": "fn load_rows_like_cpp",
       "logical_databases": [
         "characters"
@@ -11491,6 +11225,21 @@
       "connection_affinity": "Each typed quest operation uses the configured Characters adapter; every status, delete or lockout write owns one Characters transaction.",
       "current_order": "Preserve C++ statement order: active status before objectives and rewarded migration, active before objective deletion, and lockout deletion before request projection; the seven typed loads remain separate caller-ordered reads.",
       "failure_and_unknown_commit": "Reads return Loaded or Failed; writes normalize Applied, definite rollback and unknown COMMIT separately, and no SQLx/driver error crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::quest_adapter",
+      "source": "crates/wow-database/src/player/quest_adapter.rs",
+      "enclosing": "fn quest_tracker_completion_statement_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Player quest capability (#169, #1368)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure Characters PreparedStatement construction for quest tracker completion; performs no I/O or transaction management.",
+      "current_order": "Builds CHAR_UPD_QUEST_TRACK_COMPLETE_TIME with player GUID and quest ID in C++ parameter order.",
+      "failure_and_unknown_commit": "Statement construction acknowledges no write; persist_tracker_completion_like_cpp owns execution and error propagation."
     },
     {
       "package": "wow-database",
@@ -11641,6 +11390,21 @@
       "connection_affinity": "Each typed quest operation uses the configured Characters adapter; every status, delete or lockout write owns one Characters transaction.",
       "current_order": "Preserve C++ statement order: active status before objectives and rewarded migration, active before objective deletion, and lockout deletion before request projection; the seven typed loads remain separate caller-ordered reads.",
       "failure_and_unknown_commit": "Reads return Loaded or Failed; writes normalize Applied, definite rollback and unknown COMMIT separately, and no SQLx/driver error crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::quest_adapter",
+      "source": "crates/wow-database/src/player/quest_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerQuestPersistencePortLikeCpp for MariaDbPlayerQuestPersistenceAdapterLikeCpp::persist_tracker_completion_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Player quest capability (#169, #1368)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Executes one non-transactional Characters update through the configured adapter handle when CONFIG_QUEST_ENABLE_QUEST_TRACKER is enabled.",
+      "current_order": "Builds and executes the quest tracker completion update once for the completed quest.",
+      "failure_and_unknown_commit": "Returns normalized persistence failure on driver error without leaking SQLx errors across the port."
     },
     {
       "package": "wow-database",
@@ -12339,6 +12103,21 @@
       "package": "wow-database",
       "module": "crate::quest::catalog_adapter",
       "source": "crates/wow-database/src/quest/catalog_adapter.rs",
+      "enclosing": "fn quest_objective_completion_effect_from_row_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "MariaDB adapter for the complete SQLx-free quest catalog capability (#574, #1368)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure World SqlResult row decoding subordinate to the startup quest catalog loader; no connection or transaction is acquired.",
+      "current_order": "Decodes one quest_objectives_completion_effect row into typed catalog data before startup publication.",
+      "failure_and_unknown_commit": "Decode errors abort startup catalog loading; read-only row decoding has no unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::quest::catalog_adapter",
+      "source": "crates/wow-database/src/quest/catalog_adapter.rs",
       "enclosing": "fn read_u32",
       "logical_databases": [
         "world"
@@ -12894,6 +12673,21 @@
       "package": "wow-database",
       "module": "crate::respawn_persistence_adapter",
       "source": "crates/wow-database/src/respawn_persistence_adapter.rs",
+      "enclosing": "fn delete_respawn_statement",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB adapter for SQLx-free respawn persistence (#493)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure DEL_RESPAWN prepared-statement construction for the Characters adapter; it acquires no connection and opens no transaction.",
+      "current_order": "Bind object type, spawn id, map id and instance id in the C++ Map::DeleteRespawnInfoFromDB order; the shared world-server writer preserves latest-per-key mutation ordering.",
+      "failure_and_unknown_commit": "Statement construction performs no I/O or COMMIT. Execution errors are retried by the world-server mailbox; this helper makes no durability claim."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::respawn_persistence_adapter",
+      "source": "crates/wow-database/src/respawn_persistence_adapter.rs",
       "enclosing": "fn load_all_statement_like_cpp",
       "logical_databases": [
         "characters"
@@ -12934,21 +12728,6 @@
       "connection_affinity": "Pure REP_RESPAWN prepared-statement construction for the Characters adapter; it acquires no connection and opens no transaction.",
       "current_order": "Bind object type, spawn id, respawn time, map id and instance id in the C++ Map::SaveRespawnInfoDB order; the shared world-server writer owns execution ordering and retry.",
       "failure_and_unknown_commit": "Statement construction performs no I/O or COMMIT. Execution failures and uncertain outcomes are classified by the respawn port and its latest-per-key writer."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::respawn_persistence_adapter",
-      "source": "crates/wow-database/src/respawn_persistence_adapter.rs",
-      "enclosing": "fn delete_respawn_statement",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "wow-database MariaDB adapter for SQLx-free respawn persistence (#493)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure DEL_RESPAWN prepared-statement construction for the Characters adapter; it acquires no connection and opens no transaction.",
-      "current_order": "Bind object type, spawn id, map id and instance id in the C++ Map::DeleteRespawnInfoFromDB order; the shared world-server writer preserves latest-per-key mutation ordering.",
-      "failure_and_unknown_commit": "Statement construction performs no I/O or COMMIT. Execution errors are retried by the world-server mailbox; this helper makes no durability claim."
     },
     {
       "package": "wow-database",
@@ -13929,6 +13708,21 @@
       "package": "wow-database",
       "module": "crate::spell::acquisition_startup_adapter",
       "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn load_spell_reagents_currency_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "One independent read uses the supplied HotfixDatabase; the helper does not create a transaction.",
+      "current_order": "Prepares SPELL_REAGENTS_CURRENCY_SQL, binds the supplied official flag, and decodes ID and SpellID as required u32 plus CurrencyTypesID and CurrencyCount as required u16 in database row order.",
+      "failure_and_unknown_commit": "Empty results return an empty vector; query or required-field errors abort the full batch and propagate to the typed startup Failed outcome. No COMMIT occurs."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
       "enclosing": "fn load_spell_reagents_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -13969,6 +13763,81 @@
       "connection_affinity": "The adapter owns and reuses its HotfixDatabase handle for ordered official/custom overlay reads; no wider transaction is inferred.",
       "current_order": "Each caller awaits the official overlay before the custom overlay and applies RecordRemoved only after both complete; helper decoding does not publish partial state.",
       "failure_and_unknown_commit": "Each read-only semantic operation returns Loaded (including empty) or Failed; callers stop before later reads or publication, and no transaction or unknown-commit outcome is invented."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn required_i16_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
+      "current_order": "Reads through raw_i64_like_cpp and applies i16::try_from to the required value.",
+      "failure_and_unknown_commit": "Missing or unsupported values and signed 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn required_i32_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
+      "current_order": "Reads through raw_i64_like_cpp and applies i32::try_from to the required value.",
+      "failure_and_unknown_commit": "Missing or unsupported values and signed 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn required_spell_id_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure spell-ID decoding of an already-fetched Hotfix SqlResult column.",
+      "current_order": "Uses a typed u32 read and casts it to i32 with as when available; otherwise delegates to required_i32_like_cpp.",
+      "failure_and_unknown_commit": "Fallback decode errors propagate to the enclosing full loader; this helper performs no I/O, acknowledgement or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn required_u16_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
+      "current_order": "Reads through raw_i64_like_cpp and applies u16::try_from to the required value.",
+      "failure_and_unknown_commit": "Missing or unsupported values and unsigned 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "fn required_u32_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
+      "current_order": "Returns a typed u32 read when available; otherwise reads through raw_i64_like_cpp and applies u32::try_from.",
+      "failure_and_unknown_commit": "Missing or unsupported fallback values and unsigned 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT."
     },
     {
       "package": "wow-database",
@@ -14065,6 +13934,21 @@
       "package": "wow-database",
       "module": "crate::spell::acquisition_startup_adapter",
       "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellAcquisitionStartupPersistencePortLikeCpp for MariaDbSpellAcquisitionStartupPersistenceAdapterLikeCpp::load_spell_reagents_currency_overlay_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the configured HotfixDatabase for one caller-selected official/custom reagent-currency batch; no transaction is added.",
+      "current_order": "Passes the supplied official flag to load_spell_reagents_currency_like_cpp unchanged; the caller retains ordering between official and custom invocations.",
+      "failure_and_unknown_commit": "classify_like_cpp returns Loaded for the complete batch, including empty, and Failed for query or required-field errors. Read-only loading has no COMMIT or unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter.rs",
       "enclosing": "impl wow_persistence::SpellAcquisitionStartupPersistencePortLikeCpp for MariaDbSpellAcquisitionStartupPersistenceAdapterLikeCpp::load_spell_reagents_overlay_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -14125,6 +14009,66 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
+      "enclosing": "fn query_rows",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "One independent read uses the supplied WorldDatabase and WorldStatements selector; no transaction is opened.",
+      "current_order": "Executes the selected source statement once, obtains native fields for each row, and appends only successfully decoded typed rows in result order with table and row context.",
+      "failure_and_unknown_commit": "Query, native-field or row decode errors abort the whole result without returning accumulated rows; the outer startup port maps the error to Failed. Empty results succeed and no COMMIT occurs."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
+      "enclosing": "fn serverside_effects",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the supplied configured WorldDatabase through the shared checked query helper.",
+      "current_order": "Loads exactly SEL_SERVERSIDE_SPELL_EFFECT and decodes serverside_spell_effect rows through decode_effect; the startup caller retains family order.",
+      "failure_and_unknown_commit": "The complete decoded vector or an error is returned to the outer typed Loaded/Failed classifier; no partial batch or COMMIT outcome is returned."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
+      "enclosing": "fn serverside_spells",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the supplied configured WorldDatabase through the shared checked query helper.",
+      "current_order": "Loads exactly SEL_SERVERSIDE_SPELL and decodes serverside_spell rows through decode_spell; the startup caller retains family order.",
+      "failure_and_unknown_commit": "The complete decoded vector or an error is returned to the outer typed Loaded/Failed classifier; no partial batch or COMMIT outcome is returned."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::acquisition_startup_adapter::checked_rows",
+      "source": "crates/wow-database/src/spell/acquisition_startup_adapter/checked_rows.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Private World statement and native-field vocabulary remains subordinate to the spell-acquisition startup adapter; module scope acquires no connection.",
+      "current_order": "Declares checked decoders and exact serverside effect/spell read wrappers; the enclosing startup caller retains their invocation order.",
+      "failure_and_unknown_commit": "Declarations and pure decoders perform no I/O or COMMIT; checked query errors propagate to the existing full-load typed classifier."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::spell::core_db2_hotfix_adapter",
       "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
       "enclosing": "fn query_official_then_custom_like_cpp",
@@ -14152,6 +14096,21 @@
       "connection_affinity": "Every workflow uses only the Hotfix connection; reads are independent startup queries and imply no transaction or cross-database atomicity.",
       "current_order": "Each row family is queried with official rows first and custom rows second; world-server preserves SpellName, the existing key seed, then Categories, Misc, Effect, Shapeshift, Interrupts, CastTimes, Cooldowns, CastingRequirements, Power and PowerDifficulty before hydration.",
       "failure_and_unknown_commit": "A query error becomes a typed Failed outcome before the affected immutable store is published; an empty result remains a successful Loaded empty set and no concrete row or driver error crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::core_db2_hotfix_adapter",
+      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_aura_options_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
+      "current_order": "Prepares HotfixStatements::base(SPELL_AURA_OPTIONS_SQL), reads official rows before custom rows, and decodes the spell_aura_options native projection through decode::spell_aura_options in result order.",
+      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
     },
     {
       "package": "wow-database",
@@ -14232,6 +14191,21 @@
       "package": "wow-database",
       "module": "crate::spell::core_db2_hotfix_adapter",
       "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_class_options_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
+      "current_order": "Prepares HotfixStatements::base(SPELL_CLASS_OPTIONS_SQL), reads official rows before custom rows, and decodes the spell_class_options native projection through decode::spell_class_options in result order.",
+      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::core_db2_hotfix_adapter",
+      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
       "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_cooldowns_rows_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -14307,6 +14281,36 @@
       "package": "wow-database",
       "module": "crate::spell::core_db2_hotfix_adapter",
       "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_label_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
+      "current_order": "Prepares HotfixStatements::base(SPELL_LABEL_SQL), reads official rows before custom rows, and decodes the spell_label native projection through decode::spell_label in result order.",
+      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::core_db2_hotfix_adapter",
+      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_levels_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
+      "current_order": "Prepares HotfixStatements::base(SPELL_LEVELS_SQL), reads official rows before custom rows, and decodes the spell_levels native projection through decode::spell_levels in result order.",
+      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::core_db2_hotfix_adapter",
+      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
       "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_misc_rows_like_cpp",
       "logical_databases": [
         "hotfix"
@@ -14362,6 +14366,21 @@
       "connection_affinity": "Every workflow uses only the Hotfix connection; reads are independent startup queries and imply no transaction or cross-database atomicity.",
       "current_order": "Each row family is queried with official rows first and custom rows second; world-server preserves SpellName, the existing key seed, then Categories, Misc, Effect, Shapeshift, Interrupts, CastTimes, Cooldowns, CastingRequirements, Power and PowerDifficulty before hydration.",
       "failure_and_unknown_commit": "A query error becomes a typed Failed outcome before the affected immutable store is published; an empty result remains a successful Loaded empty set and no concrete row or driver error crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::core_db2_hotfix_adapter",
+      "source": "crates/wow-database/src/spell/core_db2_hotfix_adapter.rs",
+      "enclosing": "impl wow_persistence::SpellCoreDb2HotfixPersistencePortLikeCpp for MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::load_spell_procs_per_minute_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for SQLx-free core SpellInfo Hotfix DB2 overlays (#509)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Independent reads use the configured HotfixDatabase through query_official_then_custom_like_cpp; no transaction or cross-database atomicity is added.",
+      "current_order": "Prepares HotfixStatements::base(SPELL_PROCS_PER_MINUTE_SQL), reads official rows before custom rows, and decodes the spell_procs_per_minute native projection through decode::spell_procs_per_minute in result order.",
+      "failure_and_unknown_commit": "Any query, native-field or checked row decode error maps to Failed for the whole family; complete empty batches return Loaded(empty). Reads have no COMMIT or unknown-COMMIT state."
     },
     {
       "package": "wow-database",
@@ -14587,6 +14606,21 @@
       "connection_affinity": "Every workflow uses only the World connection; the ten reads are independent startup queries and imply no transaction or cross-database atomicity.",
       "current_order": "Each family executes its exact C++ World query and fully decodes the typed rows before wow-data validation and immutable publication; world-server preserves the pre-cut invocation order.",
       "failure_and_unknown_commit": "A query error becomes a typed Failed outcome before the affected immutable catalog is published; an empty result remains a successful Loaded empty set and no concrete row or driver error crosses the port."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::spell::world_catalog_adapter",
+      "source": "crates/wow-database/src/spell/world_catalog_adapter.rs",
+      "enclosing": "fn query_checked_proc_rows",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "One independent read uses the configured WorldDatabase and SEL_SPELL_PROC; no transaction is opened.",
+      "current_order": "Executes the existing spell_proc statement, extracts each native row and appends its checked proc projection in database order with row context.",
+      "failure_and_unknown_commit": "Query, native-field or proc decode errors abort the complete batch and propagate to the existing typed Failed classifier; an empty result succeeds. No COMMIT occurs."
     },
     {
       "package": "wow-database",
@@ -14998,6 +15032,21 @@
       "connection_affinity": "The workflow uses the existing Hotfix adapter handle; no wider transaction is inferred.",
       "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::static_data_overlay_adapter",
+      "source": "crates/wow-database/src/static_data_overlay_adapter.rs",
+      "enclosing": "impl MariaDbStaticDataOverlayPersistenceAdapterLikeCpp::customization_display_info_rows",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for the complete SQLx-free static data overlay capability (#574)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the adapter configured HotfixDatabase handle for two independent reads; the World handle is unused by this method.",
+      "current_order": "Prepares SEL_CHR_CUSTOMIZATION_DISPLAY_INFO with official=true then false and reads ID, ShapeshiftFormID and DisplayID through the existing getters, appending rows in that order.",
+      "failure_and_unknown_commit": "A query error aborts the complete helper result and the enclosing load port maps it to Failed; empty batches are allowed. This read-only helper performs no COMMIT."
     },
     {
       "package": "wow-database",
