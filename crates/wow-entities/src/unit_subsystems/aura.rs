@@ -10,8 +10,10 @@ use std::collections::BTreeMap;
 
 mod application_order;
 mod duration;
+mod periodic;
 
 pub use duration::legacy_aura_duration_pair;
+pub use periodic::PeriodicAuraTickStateLikeCpp;
 
 /// Minimal bridge for TrinityCore `Unit` aura containers.
 ///
@@ -78,6 +80,9 @@ pub struct AuraSubsystem {
     pub proc_depth: u16,
     pub proc_chain_length: i32,
     pub diminishing: [DiminishingReturnState; DIMINISHING_MAX],
+    /// Canonical periodic tick timer per `(aura_slot, effect_index)`
+    /// (`AuraEffect::Update`, `SpellAuraEffects.cpp:1080-1102`).
+    periodic_ticks_like_cpp: HashMap<(u8, u32), PeriodicAuraTickStateLikeCpp>,
     /// C++ `Unit::m_transformSpell`: the spell id of the active transform aura
     /// (`AuraEffect::HandleAuraTransform`), or zero when none is active.
     ///
@@ -439,11 +444,53 @@ impl AuraSubsystem {
         // Aura base's cast metadata.
         self.remove_aura_cast_provenance_like_cpp(aura.slot);
         self.aura_persistence_metadata_by_slot.remove(&aura.slot);
+        let refresh_same_aura = self
+            .runtime_applications_like_cpp
+            .get(&aura.slot)
+            .is_some_and(|prev| {
+                prev.spell_id == aura.spell_id && prev.caster_guid == aura.caster_guid
+            });
+        let slot = aura.slot;
+        let duration_total = aura.duration_total;
         self.note_player_phase_change(&aura, 1);
         if let Some(previous) = self.runtime_applications_like_cpp.insert(aura.slot, aura) {
             self.note_player_phase_change(&previous, -1);
         }
+        if refresh_same_aura {
+            for ((tick_slot, _), state) in self.periodic_ticks_like_cpp.iter_mut() {
+                if *tick_slot == slot {
+                    state.refresh_duration(duration_total);
+                }
+            }
+        } else {
+            self.clear_periodic_ticks_for_slot_like_cpp(slot);
+        }
         self.invalidate_spell_hit_aura_authority_like_cpp();
+    }
+
+    pub fn clear_periodic_ticks_for_slot_like_cpp(&mut self, slot: u8) {
+        self.periodic_ticks_like_cpp
+            .retain(|(tick_slot, _), _| *tick_slot != slot);
+    }
+
+    /// Advance the canonical periodic tick timer for `(slot, effect_index)` by
+    /// `diff_ms`, initializing it lazily on first tick from `(period_ms, duration_total_ms)`.
+    pub fn advance_periodic_aura_tick_like_cpp(
+        &mut self,
+        slot: u8,
+        effect_index: u32,
+        period_ms: u32,
+        duration_total_ms: i32,
+        diff_ms: u32,
+    ) -> u32 {
+        if period_ms == 0 {
+            return 0;
+        }
+        let state = self
+            .periodic_ticks_like_cpp
+            .entry((slot, effect_index))
+            .or_insert_with(|| PeriodicAuraTickStateLikeCpp::new(period_ms, duration_total_ms));
+        state.advance(diff_ms)
     }
 
     pub fn remove_runtime_application_like_cpp(
@@ -452,6 +499,7 @@ impl AuraSubsystem {
     ) -> Option<AuraApplicationLikeCpp> {
         let removed = self.runtime_applications_like_cpp.remove(&slot);
         self.aura_persistence_metadata_by_slot.remove(&slot);
+        self.clear_periodic_ticks_for_slot_like_cpp(slot);
         if let Some(aura) = &removed {
             self.note_player_phase_change(aura, -1);
             self.invalidate_spell_hit_aura_authority_like_cpp();
@@ -1043,6 +1091,7 @@ impl AuraSubsystem {
     pub fn clear_visible(&mut self, slot: u8) -> Option<AuraRef> {
         self.invalidate_spell_hit_aura_authority_like_cpp();
         self.remove_aura_cast_provenance_like_cpp(slot);
+        self.clear_periodic_ticks_for_slot_like_cpp(slot);
         self.visible_auras_to_update.remove(&slot);
         self.visible_aura_applications_like_cpp.remove(&slot);
         self.visible_auras.remove(&slot)

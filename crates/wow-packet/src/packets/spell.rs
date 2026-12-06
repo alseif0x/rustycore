@@ -29,6 +29,10 @@ pub use channel_and_delay::{
     SpellChannelStartInterruptImmunities, SpellChannelStartPkt, SpellChannelUpdatePkt,
     SpellDelayedPkt, SpellTargetedHealPrediction,
 };
+mod periodic_and_dispel;
+pub use periodic_and_dispel::{
+    SpellDispellData, SpellDispellLogPkt, SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt,
+};
 
 mod cast_payload;
 #[cfg(test)]

@@ -449,6 +449,7 @@ impl SpellStore {
                 prevention_type: categories.prevention_type as u32,
                 defense_type: categories.defense_type,
                 spell_mechanic: categories.mechanic,
+                dispel_type: categories.dispel_type,
             };
             self.spell_hit_categories_by_difficulty
                 .entry((spell_id, categories.difficulty_id))
@@ -498,6 +499,7 @@ impl SpellStore {
             let row = SpellHitEffectMechanicRowLikeCpp {
                 record_id: effect.id,
                 mechanic: effect.effect_mechanic,
+                aura_period: effect.effect_aura_period,
             };
             self.spell_hit_effect_mechanics_by_difficulty
                 .entry((spell_id, difficulty_id))
@@ -1071,6 +1073,82 @@ impl SpellStore {
                     self.spell_hit_misc_by_difficulty.get(&(spell_id, 0))
                 } else {
                     None
+                };
+            };
+            difficulty_id = next;
+        }
+    }
+
+    /// C++ `SpellCategories.DispelType` resolved via difficulty fallback.
+    pub fn dispel_type_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> u32 {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            if let Some(cat) = self
+                .spell_hit_categories_by_difficulty
+                .get(&(spell_id, difficulty_id))
+            {
+                return u32::try_from(cat.dispel_type).unwrap_or(0);
+            }
+            let visited_entry = &mut visited[usize::from(difficulty_id)];
+            if *visited_entry {
+                return 0;
+            }
+            *visited_entry = true;
+            let Some(next) = difficulty_store
+                .and_then(|store| store.fallback_difficulty_id_like_cpp(difficulty_id))
+            else {
+                return if difficulty_id != 0 {
+                    self.spell_hit_categories_by_difficulty
+                        .get(&(spell_id, 0))
+                        .and_then(|cat| u32::try_from(cat.dispel_type).ok())
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+            };
+            difficulty_id = next;
+        }
+    }
+
+    /// C++ `SpellEffect.EffectAuraPeriod` (ms) resolved via difficulty fallback.
+    pub fn effect_aura_period_for_difficulty_like_cpp(
+        &self,
+        spell_id: i32,
+        requested_difficulty_id: u8,
+        effect_index: u32,
+        difficulty_store: Option<&crate::difficulty::DifficultyStore>,
+    ) -> i32 {
+        let mut difficulty_id = requested_difficulty_id;
+        let mut visited = [false; 256];
+        loop {
+            if let Some(row) = self
+                .spell_hit_effect_mechanics_by_difficulty
+                .get(&(spell_id, difficulty_id))
+                .and_then(|map| map.get(&effect_index))
+            {
+                return row.aura_period;
+            }
+            let visited_entry = &mut visited[usize::from(difficulty_id)];
+            if *visited_entry {
+                return 0;
+            }
+            *visited_entry = true;
+            let Some(next) = difficulty_store
+                .and_then(|store| store.fallback_difficulty_id_like_cpp(difficulty_id))
+            else {
+                return if difficulty_id != 0 {
+                    self.spell_hit_effect_mechanics_by_difficulty
+                        .get(&(spell_id, 0))
+                        .and_then(|map| map.get(&effect_index))
+                        .map_or(0, |row| row.aura_period)
+                } else {
+                    0
                 };
             };
             difficulty_id = next;

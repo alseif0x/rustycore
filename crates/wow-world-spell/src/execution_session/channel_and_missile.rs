@@ -1061,4 +1061,5 @@ pub fn teardown_player_spells_on_death_or_transfer_like_cpp<H: SpellExecutionHos
     {
         let _ = map.remove_all_dynamic_objects_for_caster_like_cpp(player_guid);
     }
+    crate::clear_non_death_persistent_player_auras_on_death_like_cpp(host);
 }

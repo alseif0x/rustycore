@@ -540,6 +540,22 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                         .await;
                 }
             }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DISPEL => {
+                let dispel_target = if target_guid.is_empty() {
+                    player_guid
+                } else {
+                    target_guid
+                };
+                let _ = crate::apply_dispel_effect_like_cpp(
+                    host,
+                    spell_id,
+                    caster_guid,
+                    dispel_target,
+                    u32::try_from(direct_effect_misc_value_1).unwrap_or(0),
+                    direct_effect_base_points,
+                    spell_difficulty_id,
+                );
+            }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_INSTAKILL => {
                 apply_instakill_like_cpp(host, item_guid_generator, spell_id, target_guid).await?;
             }
@@ -1108,18 +1124,43 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     .fold(0u32, |mask, candidate| {
                         mask | 1u32.checked_shl(candidate.effect_index).unwrap_or(0)
                     });
+                let creature_aura_duration_ms = {
+                    let hub = host.hub_ref();
+                    let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+                    let duration_index = hub
+                        .catalogs
+                        .spell_store()
+                        .and_then(|store| {
+                            store.duration_index_for_difficulty_like_cpp(
+                                spell_id,
+                                spell_difficulty_id,
+                                difficulties,
+                            )
+                        })
+                        .unwrap_or(0);
+                    let db2_ms = wow_data::spell_duration_ms_like_cpp(
+                        u32::from(duration_index),
+                        hub.catalogs.spell_catalogs.spell_duration_store.as_deref(),
+                    );
+                    if db2_ms > 0 {
+                        db2_ms as u32
+                    } else {
+                        REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP
+                    }
+                };
                 host.apply_creature_aura_with_provenance_like_cpp(
                     spell_id,
                     original_aura_caster_guid.unwrap_or(caster_guid),
                     target_guid,
                     effect_mask,
-                    REPRESENTED_CREATURE_AURA_DURATION_MS_LIKE_CPP,
+                    creature_aura_duration_ms,
                     wow_entities::AuraCastProvenanceLikeCpp {
                         cast_id,
                         spell_visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
                         caster_level: None,
                     },
                 )?;
+                crate::sync_creature_cc_unit_flags_like_cpp(host, target_guid);
                 continue;
             }
             if effect.is_mounted_aura_like_cpp() {
@@ -1439,6 +1480,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     },
                     true,
                 )?;
+                crate::sync_player_cc_unit_flags_like_cpp(host);
             } else {
                 return Err("represented generic multi-effect aura grouping is unavailable");
             }
