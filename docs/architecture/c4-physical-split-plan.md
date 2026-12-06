@@ -28,8 +28,8 @@ completion claim. It does not close C4.
 - **`--terminal`.** This rejects any legacy row whose file is still over 2000 lines.
 
 `tools/architecture/session_method_index.py` (`shim_row_errors`) also requires every
-`crates/wow-world/src/handlers/*_test_shims.rs` file to have a `legacy` row. validation-v2
-runs that check only when a `crates/wow-world/src/` path or an index file changes.
+`crates/wow-world/src/handlers/*_test_shims.rs` file to have a `legacy` row. `./tools/validate-full`
+runs that check when a `crates/wow-world/src/` path or an index file changes.
 
 ## Classification of the 140 rows
 
@@ -98,7 +98,7 @@ R1/R2 apply, and the test count must be the same before and after.
 | C4-4 | `crates/wow-map/src/map/{spawn_groups,game_object,relocation}.rs` (2384 / 2311 / 2176) | 871 | M | Each is a single `impl Map` block. Move `update_game_object_with_optional_pool_update_like_cpp` (941 lines), the summon/owner-slot functions (about 720) and the move-list family (about 350) into child `impl` modules. Review `pub(super)` visibility. |
 | C4-5 | `crates/capture-diff/scripts/{detour-chase,creature-spell-casting}-fixture-common.sh` (3605 / 2144) | 1749 | M | Split into sourced sub-libraries: snapshot, journal, restore and validate. Update the sourcing in `capture-*.sh`/`recover-*.sh` and the `sed`/`bash -n` path pins in `crates/capture-diff/tests/*_fixture_common.sh`. These scripts carry runtime-authorization safeguards, so make no behaviour change. |
 | C4-6a | `crates/wow-entities/src/player/mod.rs` (4726) | 2726 | L | Move the lifecycle/load records, the item position/args/swap/destroy plan types and the enchantment types plus functions (about 1490 lines) to `records.rs`, `items/plans.rs` and `items/enchantment*.rs`. |
-| C4-6b | `crates/wow-entities/src/player/items/storage.rs` (3298) | 1298 | L | Split by phase: admission (`can_store`/`can_bank`/`can_use`), swap plans, destroy/remove, store/bag-object, and buyback/durations/send-new-item. This overlaps `player-inventory-storage-plan.md`, so coordinate the two. |
+| C4-6b | `crates/wow-entities/src/player/items/storage.rs` (3298) | 1298 | L | Split by phase: admission (`can_store`/`can_bank`/`can_use`), swap plans, destroy/remove, store/bag-object, and buyback/durations/send-new-item. |
 | C4-7a | `crates/wow-map/src/map/mod.rs` (5133), first half | ~1900 | L | Move the outcome/status DTOs and the relocation-plan types into `map/outcomes*.rs` and `map/plans.rs`, re-exported with `pub use`. |
 | C4-7b | `crates/wow-map/src/map/mod.rs`, second half | ~1233 | L | Split the 1460-line `impl Map` into child `impl` modules. |
 | C4-8 | `crates/world-server/src/app.rs` (5622, B) | 3622 | L (multi-PR) | One `async fn run_inner` of about 5590 lines. Stage it into typed results, as its module doc requires: config/catalog bootstrap, dependency construction, then task supervision/shutdown. Keep the C++ `Main.cpp` order. |

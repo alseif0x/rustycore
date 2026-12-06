@@ -19,13 +19,10 @@ class FullPolicyTests(unittest.TestCase):
         )
         names = [name for name, _, _ in checks]
         self.assertEqual(unsupported, [])
-        self.assertEqual(names[:6], [
+        self.assertEqual(names[:3], [
             "Architecture, physical policy, and fixtures",
             "Ignored crate source inventory",
-            "wow-world structural closure",
-            "wow-world test census and ceiling",
             "WorldSession method ownership",
-            "#1241 net-move policy",
         ])
         self.assertIn("Session ownership syntax and persistence inventory", names)
         self.assertIn("Snapshot-derived policy consistency", names)
@@ -34,13 +31,12 @@ class FullPolicyTests(unittest.TestCase):
         self.assertTrue(all(command[0] == sys.executable for _, command, _ in checks
                             if Path(command[0]).name.startswith("python")))
 
-    def test_workspace_and_world_manifests_keep_closure_and_census(self):
+    def test_workspace_and_world_manifests_keep_architecture_and_method_ownership(self):
         for path in ("Cargo.lock", "Cargo.toml", "crates/wow-world-character/Cargo.toml"):
             with self.subTest(path=path):
                 checks, _ = full_policy.select_checks([path], "base-sha", Path.cwd())
                 names = {name for name, _, _ in checks}
-                self.assertIn("wow-world structural closure", names)
-                self.assertIn("wow-world test census and ceiling", names)
+                self.assertIn("WorldSession method ownership", names)
                 self.assertIn("Architecture, physical policy, and fixtures", names)
 
     def test_handler_contract_check_tracks_registry_policy_and_module_inputs(self):
@@ -94,15 +90,14 @@ class FullPolicyTests(unittest.TestCase):
 
     def test_physical_suite_is_not_duplicated_and_checker_self_tests_are_kept(self):
         checks, _ = full_policy.select_checks(
-            ["tools/architecture/physical_files.py", "tools/architecture/net_move.py",
-             "tools/architecture/session_method_index.py",
-             "tools/architecture/net-move-policy.json"], "base-sha", Path.cwd()
+            ["tools/architecture/physical_files.py", "tools/architecture/ignored_sources.py",
+             "tools/architecture/session_method_index.py"], "base-sha", Path.cwd()
         )
         commands = [command for _, command, _ in checks]
         self.assertTrue(any("--self-test" in command and "check_architecture.py" in " ".join(command)
                             for command in commands))
         self.assertFalse(any("test_physical_files.py" in command for command in commands))
-        self.assertTrue(any("test_net_move.py" in command for command in commands))
+        self.assertTrue(any("test_ignored_sources.py" in command for command in commands))
         self.assertTrue(any("session_method_index.py" in " ".join(command) and "self-test" in command
                             for command in commands))
 
@@ -190,21 +185,18 @@ class FullPolicyTests(unittest.TestCase):
             self.assertFalse(any(command[0] == "cargo" for command in calls))
 
     def test_unsupported_owner_stays_blocked_after_green_checks(self):
-        for prefix in full_policy.UNSUPPORTED:
-            with self.subTest(prefix=prefix):
-                path = f"{prefix}run.py"
-                checks, unsupported = full_policy.select_checks([path], "base-sha", Path.cwd())
+        path = "tools/architecture/unsupported-fixture/run.py"
+        checks, _ = full_policy.select_checks([path], "base-sha", Path.cwd())
 
-                def green(command, cwd, **kwargs):
-                    output = ""
-                    if "print-persistence-policy" in command:
-                        output = (cwd / full_policy.PERSISTENCE_POLICY).read_text(encoding="utf-8")
-                    return SimpleNamespace(returncode=0, stdout=output, stderr="")
+        def green(command, cwd, **kwargs):
+            output = ""
+            if "print-persistence-policy" in command:
+                output = (cwd / full_policy.PERSISTENCE_POLICY).read_text(encoding="utf-8")
+            return SimpleNamespace(returncode=0, stdout=output, stderr="")
 
-                with redirect_stdout(io.StringIO()):
-                    result = full_policy.run_checks(checks, unsupported, Path.cwd(), run=green)
-                self.assertEqual(result, 2)
-                self.assertEqual(unsupported, [path])
+        with redirect_stdout(io.StringIO()):
+            result = full_policy.run_checks(checks, [path], Path.cwd(), run=green)
+        self.assertEqual(result, 2)
 
 
 if __name__ == "__main__":

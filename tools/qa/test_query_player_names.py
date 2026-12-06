@@ -4,9 +4,14 @@
 from __future__ import annotations
 
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+_QA_DIR = str(Path(__file__).resolve().parent)
+if _QA_DIR not in sys.path:
+    sys.path.insert(0, _QA_DIR)
 
 from verify_query_player_names import (
     CMSG_QUERY_PLAYER_NAMES,

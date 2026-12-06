@@ -57,12 +57,6 @@ Thumbs.db
 !.claude/agents/
 .claude/agents/*
 !.claude/agents/rustycore-worker.md
-# OpenCode installs plugin dependencies under .opencode/; only the versioned config is tracked.
-.opencode/node_modules/
-.opencode/package.json
-.opencode/package-lock.json
-.opencode/bun.lock
-.opencode/bun.lockb
 .openclaw/
 .trae/
 memory/
@@ -79,15 +73,10 @@ skills-lock.json
 .agents/skills/**
 !.agents/skills/**/
 !.agents/skills/*/SKILL.md
-!.agents/skills/*/agents/openai.yaml
-!.agents/skills/*/references/**/*.md
-!.agents/skills/orchestrate-rustycore/routes/*.md
 # Claude Code discovers project skills under .claude/skills/; track only the relative
 # symlinks to the shared .agents/skills tree.
 !.claude/skills/
 .claude/skills/*
-!.claude/skills/orchestrate-rustycore
-!.claude/skills/refactor-rustycore-safely
 !.claude/skills/design-rustycore-architecture
 !.claude/skills/develop-rustycore
 

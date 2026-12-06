@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate an immutable candidate against its integration base."""
+"""Single local and CI validator for RustyCore."""
 import argparse
 import ast
 import atexit
@@ -12,21 +12,23 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 
 
 HERE = Path(__file__).resolve().parent
 GLOBAL_BUILD = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".protoc-version"}
+REPO_CONFIG_FILES = {".gitignore", ".gitattributes"}
+REPO_CONFIG_PREFIXES = (".agents/", ".claude/", ".codex/", ".github/workflows/", "docs/")
 MODULE_INPUTS = {"modules.lock.toml", "crates/world-server/src/app.rs",
                  "crates/world-server/src/entry.rs", "crates/world-server/src/lib.rs"}
 FULL_TOOLS = {"tools/validate-full", "tools/ci/full_policy.py", "tools/ci/full_snapshot.py",
               "tools/ci/test_validate_full.py", "tools/ci/test_full_policy.py"}
 WORKFLOW_CONTRACT_TOOLS = {"tools/test_validation_workflows.py"}
-LOCAL_VALIDATION_TOOLS = {"tools/validation-v2", "tools/test_validation_v2.py"}
 DOCUMENT_LINK_TOOLS = {"tools/ci/check_doc_links.py", "tools/ci/test_check_doc_links.py"}
 ROOT_MARKDOWN = {"AGENTS.md", "CLAUDE.md", "CLAUDE_PLAN_AUTONOMO.md", "CONTRIBUTING.md",
                  "MIGRATION_STATUS.md", "README.md"}
-ESTABLISHED_MARKDOWN_PREFIXES = (".agents/", ".claude/", ".github/", ".opencode/", "docs/")
-WORKSPACE_SOURCES = ("crates/", "tools/xtask/")
+ESTABLISHED_MARKDOWN_PREFIXES = (".agents/", ".claude/", ".github/", "docs/")
+WORKSPACE_SOURCES = ("crates/",)
 SQL_CHECKER = "tools/modules/check_sql_compositor.py"
 CAPTURE_FLOWS = Path("crates/capture-diff/flows")
 AUDITED_FLOWS = {"loot-single-item-claim", "creature-spell-casting"}
@@ -57,7 +59,7 @@ def established_markdown(path):
         return True
     if path.startswith(("crates/capture-diff/", "crates/wow-world/_attic/", "tools/wow-test-bot/")):
         return path.endswith(".md")
-    if path.startswith(("tools/architecture/", "tools/modules/")):
+    if path.startswith(("tools/architecture/", "tools/modules/", "tools/qa/")):
         return path.endswith("/README.md")
     return False
 
@@ -78,11 +80,12 @@ def workspace_input(path):
     return path.startswith(WORKSPACE_SOURCES)
 
 
-def rust_commands(files):
+def resolve_affected_packages(files):
+    """Return (wide, inputs, direct_names, affected_names) for changed workspace sources."""
     wide = global_build(files)
     inputs = {p for p in files if workspace_input(p)}
     if not inputs and not wide:
-        return []
+        return wide, inputs, set(), set()
     metadata = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked", "--all-features"))
     root = Path.cwd()
     members = set(metadata["workspace_members"])
@@ -108,8 +111,15 @@ def rust_commands(files):
             break
         affected.update(consumers)
     names = {packages[k]["name"] for k in affected & members}
-    tests = {name for name in names if name != "world-modules"}
     direct = {packages[k]["name"] for k in selected}
+    return wide, inputs, direct, names
+
+
+def rust_commands(files):
+    wide, inputs, direct, names = resolve_affected_packages(files)
+    if not names:
+        return []
+    tests = {name for name in names if name != "world-modules"}
     commands = []
     if tests:
         # Build the test graph once. This executes integration targets and
@@ -117,9 +127,59 @@ def rust_commands(files):
         commands.append(("Affected test targets", ["cargo", "test", "--locked", "--all-targets", *switches(tests)]))
     commands.append(("Production feature configuration", ["cargo", "check", "--locked", *switches(names)]))
     if wide or any(Path(p).name == "Cargo.toml" for p in inputs):
-        for name in sorted(names):
-            commands.append((f"Isolated features of {name}", ["cargo", "check", "--locked", "--tests", "-p", name]))
+        commands.append(("Affected test compilation", ["cargo", "check", "--locked", "--tests", *switches(names)]))
     commands.append(("Member formatting", ["cargo", "fmt", "--check", *switches(direct)]))
+    return commands
+
+
+def check_inline_syntax(existing):
+    """Validate JSON, TOML, and Python syntax for changed files in-process."""
+    for path in existing:
+        if path.endswith(".json"):
+            json.loads(Path(path).read_text(encoding="utf-8"))
+        if path.endswith(".toml"):
+            tomllib.loads(Path(path).read_text(encoding="utf-8"))
+        if path.endswith(".py") or path == "tools/validate-full":
+            ast.parse(Path(path).read_text(encoding="utf-8"), filename=path)
+
+
+def quick_plan(files, base):
+    """Fast local hygiene pass: diff whitespace, syntax, changed doc links, cargo fmt."""
+    commands = [("Diff hygiene", ["git", "diff", "--check", base, "--"])]
+    existing = [p for p in sorted(files) if Path(p).is_file()]
+    check_inline_syntax(existing)
+    for path in existing:
+        if path.endswith(".sh"):
+            commands.append((f"Shell syntax of {path}", ["bash", "-n", path]))
+    changed_md = [p for p in existing if p.endswith(".md")]
+    if changed_md:
+        commands.append(("Changed Markdown links", [sys.executable, str(HERE / "ci/check_doc_links.py"),
+                                                  *changed_md]))
+    commands.append(("Workspace formatting", ["cargo", "fmt", "--all", "--check"]))
+    return commands
+
+
+def working_plan(files, base):
+    """Fast local dev loop: --quick plus scoped cargo check/test without slow policy scans."""
+    commands = quick_plan(files, base)
+    wide, _, direct, names = resolve_affected_packages(files)
+    if names:
+        test_targets = {name for name in (names if wide else direct) if name != "world-modules"}
+        if test_targets:
+            commands.append(("Scoped test targets", ["cargo", "test", "--locked", "--all-targets",
+                                                     *switches(test_targets)]))
+        commands.append(("Affected production check", ["cargo", "check", "--locked", *switches(names)]))
+    for manifest in ("tools/wow-test-bot/Cargo.toml", "tools/architecture/handler-contract-check/Cargo.toml"):
+        directory = Path(manifest).parent
+        if any(Path(p).is_relative_to(directory) for p in files):
+            commands.append((f"Tests for {directory.name}", ["cargo", "test", "--locked", "--all-targets",
+                                                             "--manifest-path", manifest]))
+    if any(p.startswith("tools/qa/") for p in files):
+        commands.append(("QA tooling unit tests", [sys.executable, "-m", "unittest", "discover",
+                                                   "-s", "tools/qa", "-p", "test_*.py"]))
+    if files & FULL_TOOLS:
+        commands.append(("Validator unit tests", [sys.executable, "-m", "unittest", "discover",
+                                                  "-s", "tools/ci", "-p", "test_*.py"]))
     return commands
 
 
@@ -132,26 +192,15 @@ def build_plan(files, base, head):
     if documents:
         commands.append(("Repository Markdown links", [sys.executable, str(HERE / "ci/check_doc_links.py"),
                                                         *documents]))
+    check_inline_syntax(existing)
     for path in existing:
-        if path.endswith(".json"):
-            json.loads(Path(path).read_text(encoding="utf-8"))
-        if path.endswith(".py") or path == "tools/validate-full":
-            ast.parse(Path(path).read_text(encoding="utf-8"), filename=path)
         if path.endswith(".sh"):
             commands.append((f"Shell syntax of {path}", ["bash", "-n", path]))
-    route_inputs = {"opencode.json", ".opencode/model-route"}
-    if route_inputs & files:
-        commands.append(("OpenCode project configuration", [sys.executable, ".opencode/model-route", "status"]))
-    plugin = ".opencode/plugins/project-environment.js"
-    if plugin in existing:
-        commands.append(("OpenCode environment plugin syntax", ["node", "--experimental-default-type=module", "--check", plugin]))
     workflows = [p for p in existing if p.startswith(".github/workflows/")]
     if workflows:
         commands.append(("Workflow syntax", ["actionlint", *workflows]))
     if workflows or files & WORKFLOW_CONTRACT_TOOLS:
         commands.append(("Workflow contracts", [sys.executable, "tools/test_validation_workflows.py"]))
-    if files & LOCAL_VALIDATION_TOOLS:
-        commands.append(("Local validation regressions", [sys.executable, "tools/test_validation_v2.py"]))
     if files & DOCUMENT_LINK_TOOLS:
         commands.append(("Markdown link checker regression tests",
                          [sys.executable, "tools/ci/test_check_doc_links.py"]))
@@ -178,6 +227,9 @@ def build_plan(files, base, head):
     if registry in files and not any(argv[:2] == ["cargo", "test"] and "world-server" in argv for _, argv in commands):
         commands.append(("Production handler registry", ["cargo", "test", "--locked", "-p", "world-server",
                                                         "--test", "production_handler_registry_contract"]))
+    if any(p.startswith("tools/qa/") for p in files):
+        commands.append(("QA tooling unit tests", [sys.executable, "-m", "unittest", "discover",
+                                                   "-s", "tools/qa", "-p", "test_*.py"]))
     if any(p.startswith("tools/modules/") for p in files) or "modules.lock.toml" in files:
         commands.append(("Module manager regression tests", [sys.executable, "tools/modules/test_rustycore_module.py"]))
     if (global_build(files) or files & MODULE_INPUTS
@@ -185,16 +237,22 @@ def build_plan(files, base, head):
         if not metadata_runs:
             commands.append(("Fetch locked inputs for the offline SQL compositor", ["cargo", "fetch", "--locked"]))
         commands.append(("Composed SQL launcher", [sys.executable, SQL_CHECKER,
-                                                   "--jobs", os.environ.get("CARGO_BUILD_JOBS", "1")]))
+                                                   "--jobs", os.environ.get("CARGO_BUILD_JOBS", "2")]))
     for path in files:
         standalone_doc = established_markdown(path)
-        if (path in GLOBAL_BUILD | MODULE_INPUTS or standalone_doc
-                or path in workflows or path in route_inputs or (path == plugin and path in existing)
-                or path.startswith(WORKSPACE_SOURCES + (".cargo/", "proto/", "tools/architecture/", "tools/wow-test-bot/", "tools/modules/"))):
+        if (path in GLOBAL_BUILD | MODULE_INPUTS | REPO_CONFIG_FILES or standalone_doc
+                or path in workflows
+                or path.startswith(WORKSPACE_SOURCES + REPO_CONFIG_PREFIXES
+                                   + (".cargo/", "proto/", "tools/architecture/",
+                                      "tools/wow-test-bot/", "tools/modules/", "tools/qa/"))):
             continue
         if path.startswith("tools/full-validation/") or path in FULL_TOOLS:
             continue
-        if path in WORKFLOW_CONTRACT_TOOLS | DOCUMENT_LINK_TOOLS | LOCAL_VALIDATION_TOOLS:
+        if path in WORKFLOW_CONTRACT_TOOLS | DOCUMENT_LINK_TOOLS:
+            continue
+        if not Path(path).exists() and not Path(path).is_symlink():
+            # Deleting retired non-crate files is checked by diff hygiene, link checks,
+            # workflow contracts, and architecture policy without blocking cleanup PRs.
             continue
         unsupported.add(path)
     if files & FULL_TOOLS or any(p.startswith("tools/full-validation/") for p in files):
@@ -270,15 +328,45 @@ def build_part(argv):
     return "production"
 
 
+def resolve_local_base(requested_base):
+    """Resolve --base for --quick/--working, defaulting to origin/3.4.3 or HEAD."""
+    if requested_base:
+        return output("git", "rev-parse", "--verify", "--end-of-options", requested_base + "^{commit}").decode().strip()
+    for candidate in ("origin/3.4.3", "HEAD"):
+        probe = subprocess.run(
+            ["git", "rev-parse", "--quiet", "--verify", "--end-of-options", candidate + "^{commit}"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+        if probe.returncode == 0 and probe.stdout.strip():
+            return probe.stdout.strip()
+    return output("git", "rev-parse", "HEAD").decode().strip()
+
+
+def working_tree_files(base):
+    """Return tracked diffs against base plus untracked non-ignored files."""
+    tracked = {os.fsdecode(p) for p in output("git", "diff", "--name-only", "--no-renames", "-z", base, "--").split(b"\0") if p}
+    untracked = {os.fsdecode(p) for p in output("git", "ls-files", "-z", "--others", "--exclude-standard").split(b"\0") if p}
+    return tracked | untracked
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="integration ancestor SHA")
+    parser.add_argument("--base", help="integration ancestor SHA (required for PR/--workspace; optional for --quick/--working)")
+    parser.add_argument("--quick", action="store_true", help="fast local hygiene pass (diff --check, syntax, changed doc links, cargo fmt)")
+    parser.add_argument("--working", action="store_true", help="fast local dev loop (--quick + scoped cargo check/test, no policy scans)")
     parser.add_argument("--workspace", action="store_true", help="audit all workspace targets, captures and persistence")
     parser.add_argument("--plan", action="store_true", help="show commands without executing them")
     parser.add_argument("--report", type=Path, help="write timings and outcome JSON outside the source tree")
     parser.add_argument("--part", choices=("all", "build", "tests", "production", "compositor", "policy", "inventory"), default="all",
                         help="an individual part supplies partial evidence only")
     args = parser.parse_args()
+    modes = sum(bool(flag) for flag in (args.quick, args.working, args.workspace))
+    if modes > 1:
+        parser.error("--quick, --working, and --workspace are mutually exclusive")
+    if (args.quick or args.working) and args.part != "all":
+        parser.error("--part cannot be combined with --quick or --working")
+    if not (args.quick or args.working) and not args.base:
+        parser.error("--base is required unless using --quick or --working")
     if args.part == "inventory" and not args.workspace:
         parser.error("--part inventory requires --workspace")
     report_path = args.report.resolve() if args.report else None
@@ -287,39 +375,60 @@ def main():
         ignored = subprocess.run(["git", "check-ignore", "--quiet", "--", str(report_path)])
         if ignored.returncode:
             raise ValueError("Write the report outside the source tree or in an ignored output directory")
+
+    local_loop = args.quick or args.working
+    mode = "quick" if args.quick else "working" if args.working else "workspace" if args.workspace else "full"
+
     # The SQL compositor temporarily materialises a launcher in the checkout.
     # Concurrent acceptance in the same worktree could inspect that transient tree.
     if not args.plan:
         lock_path = os.fsdecode(output("git", "rev-parse", "--git-path", "validate-full.lock")).rstrip("\n")
         hold_lock(lock_path)
         if args.workspace:
-            hold_lock(os.environ.get("VALIDATION_V2_HEAVY_LOCK", "/tmp/rustycore-validation-v2-heavy.lock"))
-        write_report(report_path, {"status": "incomplete", "part": args.part, "workspace": args.workspace})
+            hold_lock(os.environ.get(
+                "VALIDATE_FULL_HEAVY_LOCK",
+                os.environ.get("VALIDATION_V2_HEAVY_LOCK", "/tmp/rustycore-validate-full-heavy.lock"),
+            ))
+        write_report(report_path, {"status": "incomplete", "mode": mode, "part": args.part, "workspace": args.workspace})
+
     head, dirty = snapshot()
-    base = output("git", "rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
-    subprocess.run(["git", "merge-base", "--is-ancestor", base, head], check=True)
-    if dirty:
-        raise ValueError("Full validation requires a clean, committed checkout")
-    files = {os.fsdecode(p) for p in output("git", "diff", "--name-only", "--no-renames", "-z", base, head, "--").split(b"\0") if p}
-    if not files and not args.workspace:
-        raise ValueError("Empty candidate diff")
-    os.environ.setdefault("CARGO_BUILD_JOBS", "1")
+    os.environ.setdefault("CARGO_BUILD_JOBS", "2")
     os.environ.setdefault("CARGO_TARGET_DIR", str(Path.cwd() / "target"))
     start = time.monotonic()
-    if args.workspace:
-        partition = "build" if args.part in {"tests", "production", "compositor"} else args.part
-        commands, unsupported = workspace_plan(base, head, partition), set()
+
+    if local_loop:
+        base = resolve_local_base(args.base)
+        files = working_tree_files(base)
+        commands = quick_plan(files, base) if args.quick else working_plan(files, base)
+        unsupported = set()
     else:
-        commands, unsupported = build_plan(files, base, head) if args.part != "policy" else ([], set())
-        if args.part in {"all", "policy"}:
-            commands.append(("Ownership and persistence contracts", [sys.executable, str(HERE / "ci/full_policy.py"), "--base", base]))
-    # Cargo tests and the production graph can run on independent machines.
-    # Both partitions come from the same plan as the serial local command.
-    if args.part in {"tests", "production", "compositor"}:
-        commands = [(name, argv) for name, argv in commands if build_part(argv) == args.part]
-    report = {"base": base, "head": head, "workspace": args.workspace, "part": args.part,
+        base = output("git", "rev-parse", "--verify", "--end-of-options", args.base + "^{commit}").decode().strip()
+        subprocess.run(["git", "merge-base", "--is-ancestor", base, head], check=True)
+        if dirty:
+            raise ValueError("Full validation requires a clean, committed checkout")
+        files = {os.fsdecode(p) for p in output("git", "diff", "--name-only", "--no-renames", "-z", base, head, "--").split(b"\0") if p}
+        if not files and not args.workspace:
+            raise ValueError("Empty candidate diff")
+        if args.workspace:
+            partition = "build" if args.part in {"tests", "production", "compositor"} else args.part
+            commands, unsupported = workspace_plan(base, head, partition), set()
+        else:
+            commands, unsupported = build_plan(files, base, head) if args.part != "policy" else ([], set())
+            if args.part in {"all", "policy"}:
+                commands.append(("Ownership and persistence contracts", [sys.executable, str(HERE / "ci/full_policy.py"), "--base", base]))
+        # Cargo tests and the production graph can run on independent machines.
+        # Both partitions come from the same plan as the serial local command.
+        if args.part in {"tests", "production", "compositor"}:
+            commands = [(name, argv) for name, argv in commands if build_part(argv) == args.part]
+
+    report = {"base": base, "head": head, "mode": mode, "workspace": args.workspace, "part": args.part,
               "uncovered": sorted(unsupported), "commands": []}
-    scope = "workspace audit" if args.workspace else "change acceptance"
+    scope = {
+        "quick": "quick hygiene",
+        "working": "working dev loop",
+        "workspace": "workspace audit",
+        "full": "change acceptance",
+    }[mode]
     print(f"Full validation | {scope} | {args.part} | {base}..{head}", flush=True)
     for title, command in commands:
         print(f"{title}: {shlex.join(command)}", flush=True)
@@ -339,7 +448,7 @@ def main():
         if result.returncode:
             code = result.returncode
             break
-    if snapshot() != (head, b""):
+    if not local_loop and snapshot() != (head, b""):
         print("Candidate changed during validation", file=sys.stderr)
         code = 1
     report.update(seconds=round(time.monotonic() - start, 3), exit=code, status="failed" if code else "passed")

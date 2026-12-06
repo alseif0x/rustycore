@@ -29,7 +29,7 @@ Check every relevant change for:
   automation entering the patch.
 
 For build and workflow changes, also verify exact command equivalence between local and GitHub
-execution, the `rust-toolchain.toml` compiler and locked dependency use, protoc 28.3 handling, shell quoting and exit-code
+execution, the `rust-toolchain.toml` compiler and locked dependency use, pinned `.protoc-version` handling, shell quoting and exit-code
 propagation, shallow-checkout behavior, and that safe default modes never start services or mutate
 databases. For PRs authored by exactly `alseif0x` this review is optional local evidence; external PRs retain
 the configured GitHub reviewer verdict.

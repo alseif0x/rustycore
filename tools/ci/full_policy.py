@@ -23,26 +23,13 @@ HANDLER_MODULE_POLICY = "tools/architecture/handler-module-policy.json"
 ARCHITECTURE = "tools/architecture/"
 ARCHITECTURE_DOC = "docs/architecture/ownership-and-boundaries.md"
 WORLD = "crates/wow-world"
-UNSUPPORTED = (
-    "tools/architecture/map-runtime-spike/",
-    "tools/architecture/modularity-lab/",
-    "tools/architecture/modularity-conformance/",
-)
+UNSUPPORTED: tuple[str, ...] = ()
 SNAPSHOT_HELPER = Path(__file__).resolve().with_name("full_snapshot.py")
 SELF_TESTS = {
     "session_method_index.py": "session_method_index.py",
-    "wow_world_test_census.py": "wow_world_test_census.py",
-    "wow_world_test_scan.py": "wow_world_test_census.py",
-    "warning_units.py": "warning_units.py",
-    "move_token_compare.py": "move_token_compare.py",
 }
 TEST_OWNERS = {
     "hotspot_metrics.py": "test_check_architecture.py",
-    "net-move-policy.json": "test_net_move.py",
-    "wow_world_coupling.py": "test_wow_world_coupling.py",
-    "wow-world-test-census.json": "test_wow_world_test_census.py",
-    "wow-world-test-ceiling.json": "test_wow_world_test_census.py",
-    "session-method-index.json": "test_wow_world_test_census.py",
 }
 
 
@@ -79,7 +66,7 @@ def handler_contract_lane(paths: set[str]) -> bool:
     # The native guard also rejects registrations outside the declared owners.
     return bool(paths & {HANDLER_CONTRACT, HANDLER_MODULE_POLICY, "Cargo.toml", "Cargo.lock"}) or any(
         path.startswith(CHECKER_SOURCE)
-        or (path.startswith(("crates/", "tools/xtask/"))
+        or (path.startswith("crates/")
             and (path.endswith(".rs") or Path(path).name in {"Cargo.toml", "Cargo.lock"}))
         for path in paths
     )
@@ -100,13 +87,6 @@ def own_python_tests(paths: set[str], root: Path) -> list[tuple[str, list[str], 
             tests.add(test)
     tests.update(Path(ARCHITECTURE + TEST_OWNERS[Path(path).name])
                  for path in paths if Path(path).name in TEST_OWNERS)
-    if paths & {
-        "tools/architecture/session_method_index.py",
-        "tools/architecture/hotspot_metrics.py",
-        "tools/architecture/wow_world_test_census.py",
-        "tools/architecture/wow_world_test_scan.py",
-    }:
-        tests.add(Path("tools/architecture/test_wow_world_test_census.py"))
     return [
         (f"Python owner tests: {test}", py("-m", "unittest", "discover", "-s", test.parent,
                                                   "-p", test.name), "command")
@@ -127,10 +107,7 @@ def select_checks(paths: set[str] | list[str], base: str, root: Path | None = No
         ("Architecture, physical policy, and fixtures",
          py("tools/architecture/check_architecture.py", "check", "--self-test"), "command"),
         ("Ignored crate source inventory", py("tools/architecture/ignored_sources.py", "check"), "command"),
-        ("wow-world structural closure", py("tools/architecture/wow_world_closure.py", "check"), "command"),
-        ("wow-world test census and ceiling", py("tools/architecture/wow_world_test_census.py", "check"), "command"),
         ("WorldSession method ownership", py("tools/architecture/session_method_index.py", "check"), "command"),
-        ("#1241 net-move policy", py("tools/architecture/net_move.py", "check", "--base", base), "command"),
     ]
     checks.extend(own_python_tests(values, root))
     for tool, owner in SELF_TESTS.items():

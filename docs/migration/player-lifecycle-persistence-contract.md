@@ -8,7 +8,7 @@ The executable fixture is
 This remains a bounded compatibility contract, not a current full-persistence
 audit. The #187/#200/#286 notes below retain their implementation history;
 current ownership and remaining work follow [STATE.md](STATE.md) and
-[#578 C0–C4](../architecture/session-578-checkpoint.md). Do not recompute the full
+[refactor-completion-plan.md](../architecture/refactor-completion-plan.md). Do not recompute the full
 persistence inventory for a metadata-only refresh of this document.
 
 ## C++ anchors

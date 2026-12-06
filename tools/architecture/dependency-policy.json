@@ -66,8 +66,7 @@
     ],
     "tooling": [
       "capture-diff",
-      "wow-world-test-support",
-      "xtask"
+      "wow-world-test-support"
     ]
   },
   "allowed_category_dependencies": {

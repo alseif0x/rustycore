@@ -43,8 +43,8 @@ The [documentation map](docs/README.md) routes each question to its maintained s
 - [Server setup](docs/wiki/server/setup.md) — requirements, configuration, and startup.
 - [Client setup](docs/wiki/client/setup.md) — endpoints and the login/world-entry smoke path.
 - [Database bootstrap](docs/operations/db-bootstrap.md) — schemas, TDB content, and migrations.
-- [Validation V2](docs/operations/validation-v2.md) — focused, final, and exhaustive checks.
-- [Live client debugging](docs/operations/live-client-debug.md) — authorized runtime evidence.
+- [Development and validation](docs/operations/development-and-validation.md) — `./tools/validate-full` modes, LLD linking, and the local `qa_*` sandbox.
+- [Live client debugging](docs/operations/live-client-debug.md) — sandbox packet captures and runtime troubleshooting.
 
 ## Roadmap
 
@@ -78,10 +78,10 @@ cd rustycore
 ```
 
 Install a `protoc` release matching `.protoc-version` (`28.3`), then point `PROTOC` at it.
-Build the two server binaries with one Cargo job:
+Build the two server binaries (default `CARGO_BUILD_JOBS=2`; drop to `1` if RAM is tight):
 
 ```bash
-PROTOC=/path/to/protoc cargo build --locked --release -j1 \
+CARGO_BUILD_JOBS=2 PROTOC=/path/to/protoc cargo build --locked --release \
   -p bnet-server -p world-server
 ```
 
@@ -117,13 +117,13 @@ lives in the root [`Cargo.toml`](Cargo.toml).
 
 | Area | Crates |
 | --- | --- |
-| Services | `bnet-server`, `world-server`, `rustycore-db` |
+| Services | `bnet-server`, `world-server`, `rustycore-db`, `world-modules` |
 | Protocol and transport | `wow-packet`, `wow-proto`, `wow-handler`, `wow-network`, `wow-session` |
-| World and gameplay | `wow-world`, `wow-map`, `wow-entities`, `wow-data`, `wow-movement`, `wow-combat` |
-| Persistence and data | `wow-database`, `wow-persistence`, `wow-config`, `wow-core` |
-| Extensions | `wow-module-api`, `world-modules`, `wow-script`, `wow-scripts`, `wow-ai` |
-| Supporting libraries | `wow-constants`, `wow-crypto`, `wow-chat`, `wow-loot`, `wow-instances`, `wow-social` |
-| Tools | `capture-diff` and the tools under `tools/` |
+| World and domain crates | `wow-world`, `wow-world-application`, `wow-world-*` domain crates, `wow-map`, `wow-entities`, `wow-data`, `wow-movement`, `wow-combat`, `wow-spell`, `wow-spell-acquisition`, `wow-conditions`, `wow-progression`, `wow-recastdetour` |
+| Persistence and foundation | `wow-database`, `wow-persistence`, `wow-config`, `wow-core`, `wow-constants`, `wow-crypto`, `wow-logging`, `wow-math`, `wow-util-collections` |
+| Extensions and scripts | `wow-module-api`, `wow-script`, `wow-ai` |
+| Supporting libraries | `wow-chat`, `wow-loot`, `wow-instances`, `wow-social`, `wow-anticheat` |
+| Tools | `capture-diff` and validation/QA tools under `tools/` (`./tools/validate-full`, `tools/qa/`, `tools/wow-test-bot/`) |
 
 ## Contributing
 

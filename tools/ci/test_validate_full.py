@@ -326,10 +326,15 @@ class FullValidationTests(unittest.TestCase):
     def test_established_markdown_path_coverage_is_complete(self):
         repository = RUNNER.parent.parent
         paths = subprocess.check_output(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=repository
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+            cwd=repository,
         ).split(b"\0")
         is_established = runpy.run_path(str(RUNNER))["established_markdown"]
-        unowned = [path.decode() for path in paths if path and not is_established(path.decode())]
+        unowned = [
+            path.decode()
+            for path in paths
+            if path and (repository / path.decode()).is_file() and not is_established(path.decode())
+        ]
         self.assertEqual(unowned, [])
 
     def test_established_markdown_uses_repository_wide_link_check(self):
@@ -357,6 +362,57 @@ class FullValidationTests(unittest.TestCase):
 
         plan = self.build("--plan")
         self.assertIn("Markdown link checker regression tests:", plan)
+        self.assertNotIn("Coverage required", plan)
+
+    def test_quick_mode_runs_fast_hygiene_on_dirty_tree(self):
+        self.write("README.md", "# Root\n")
+        self.write("docs/unchanged.md", "[Broken](does-not-exist.md)\n")
+        self.commit()
+        base = self.run_cmd("git", "rev-parse", "HEAD").strip()
+
+        # Dirty working tree with a changed doc and valid Python file passes --quick.
+        self.write("docs/changed.md", "[Root](../README.md)\n")
+        self.write("tools/helper.py", "x = 1\n")
+        result = self.run_cmd(RUNNER, "--quick", "--base", base)
+        self.assertIn("Changed Markdown links:", result)
+        self.assertIn("docs/changed.md", result)
+        self.assertNotIn("docs/unchanged.md", result)
+        self.assertIn("Workspace formatting:", result)
+        self.assertNotIn("full_policy.py", result)
+
+    def test_working_mode_runs_scoped_rust_tests_without_policy_scans(self):
+        path = self.root / "crates/domain/src/lib.rs"
+        path.write_text(path.read_text() + "// dirty local edit\n")
+        plan = self.run_cmd(RUNNER, "--working", "--base", self.base, "--plan")
+        self.assertIn("Scoped test targets: cargo test --locked --all-targets -p domain", plan)
+        self.assertIn("Affected production check: cargo check --locked -p domain -p server", plan)
+        self.assertNotIn("full_policy.py", plan)
+
+    def test_cargo_toml_edit_batches_test_compilation_in_one_invocation(self):
+        manifest = self.root / "crates/domain/Cargo.toml"
+        manifest.write_text(manifest.read_text() + "# manifest touch\n")
+        self.commit()
+        plan = self.build("--plan")
+        test_checks = [line for line in plan.splitlines() if "cargo check --locked --tests" in line]
+        self.assertEqual(len(test_checks), 1, plan)
+        self.assertIn("-p domain -p server", test_checks[0])
+
+    def test_qa_directory_changes_discover_unittest_suite(self):
+        self.write("tools/qa/sandbox.py", "print('ok')\n")
+        self.commit()
+        plan = self.build("--plan")
+        self.assertIn("QA tooling unit tests:", plan)
+        self.assertIn("unittest discover -s tools/qa -p 'test_*.py'", plan)
+        self.assertNotIn("Coverage required", plan)
+
+    def test_repo_configs_and_retired_file_deletions_are_covered(self):
+        self.write("tools/retired-tool.sh", "#!/usr/bin/env bash\n")
+        self.commit()
+        (self.root / "tools/retired-tool.sh").unlink()
+        self.write(".gitignore", "target/\n")
+        self.write(".codex/config.toml", 'model = "test"\n')
+        self.commit()
+        plan = self.build("--plan")
         self.assertNotIn("Coverage required", plan)
 
 

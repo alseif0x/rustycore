@@ -26,7 +26,7 @@ needs Full validation and Codex reviewer verdict. Final publication evidence nam
 HEAD. Add focused evidence for changed behavior AND explicit issue acceptance; internal macro
 checkpoints are not separate PRs. A skipped hosted job is not a test result. -->
 
-- [ ] `./tools/validation-v2 final --base origin/3.4.3`
+- [ ] `./tools/validate-full --base origin/3.4.3`
 - [ ] Focused tests:
 - [ ] Capture-diff (only packet/metadata/connection/order changes): not needed / result
 - [ ] Runtime QA (only lifecycle/runtime changes): not needed / result
