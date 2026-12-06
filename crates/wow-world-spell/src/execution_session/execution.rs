@@ -193,20 +193,42 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         "Executing spell effect"
     );
 
-    let Some(represented_focus_object) = prepare_represented_spell_execution_like_cpp(
-        host,
-        &spell_info,
-        &target_data,
-        player_guid,
-        target_guid,
-        selected_execution_effects,
-        spell_id,
-        cast_id,
-        &spell_visual,
-        metadata,
-    )?
-    else {
-        return Ok(());
+    let is_delayed_impact = metadata.delayed_missile_impact_like_cpp;
+    let spell_difficulty_id = metadata
+        .actual_spell_difficulty_id_like_cpp
+        .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
+
+    if is_delayed_impact {
+        if !super::channel_and_missile::delayed_missile_target_still_valid_like_cpp(
+            host,
+            spell_id,
+            spell_difficulty_id,
+            caster_guid,
+            target_guid,
+        ) {
+            return Ok(());
+        }
+    }
+
+    let represented_focus_object = if is_delayed_impact {
+        None
+    } else {
+        let Some(focus) = prepare_represented_spell_execution_like_cpp(
+            host,
+            &spell_info,
+            &target_data,
+            player_guid,
+            target_guid,
+            selected_execution_effects,
+            spell_id,
+            cast_id,
+            &spell_visual,
+            metadata,
+        )?
+        else {
+            return Ok(());
+        };
+        focus
     };
 
     // C++ `Spell::SelectSpellTargets` resolves implicit destinations in
@@ -231,131 +253,204 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         target_guid,
     );
 
+    let spell_visual_id = spell_visual.spell_visual_id;
     let mut deferred_server_normal_cast_item_use = false;
     let mut take_server_normal_cast_item_before_effects = false;
-    if metadata.server_normal_cast_like_cpp {
-        match host.server_normal_pre_go_like_cpp(&spell_info, cast_id, &spell_visual, metadata) {
-            Ok(plan) => {
-                metadata = plan.metadata;
-                deferred_server_normal_cast_item_use = plan.take_cast_item;
-                take_server_normal_cast_item_before_effects = plan.take_cast_item_before_effects;
-            }
-            Err(failure) => {
-                if std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() {
-                    tracing::info!(
-                        spell_id,
-                        caster_guid = ?caster_guid,
-                        ?failure,
-                        "RUST_STUCK server_normal_pre_go_failure"
-                    );
+
+    if !is_delayed_impact {
+        if metadata.server_normal_cast_like_cpp {
+            match host.server_normal_pre_go_like_cpp(&spell_info, cast_id, &spell_visual, metadata)
+            {
+                Ok(plan) => {
+                    metadata = plan.metadata;
+                    deferred_server_normal_cast_item_use = plan.take_cast_item;
+                    take_server_normal_cast_item_before_effects =
+                        plan.take_cast_item_before_effects;
                 }
-                let (reason, fail_arg1, fail_arg2, unavailable) =
-                    server_normal_pre_go_failure_publication_like_cpp(failure);
-                if !matches!(failure, super::ServerNormalPreGoFailureLikeCpp::Power) {
-                    host.send_packet(&wow_packet::packets::spell::CastFailed {
+                Err(failure) => {
+                    if std::env::var_os("RUSTYCORE_DEATH_TIMER_TRACE").is_some() {
+                        tracing::info!(
+                            spell_id,
+                            caster_guid = ?caster_guid,
+                            ?failure,
+                            "RUST_STUCK server_normal_pre_go_failure"
+                        );
+                    }
+                    let (reason, fail_arg1, fail_arg2, unavailable) =
+                        server_normal_pre_go_failure_publication_like_cpp(failure);
+                    if !matches!(failure, super::ServerNormalPreGoFailureLikeCpp::Power) {
+                        host.send_packet(&wow_packet::packets::spell::CastFailed {
+                            cast_id,
+                            spell_id,
+                            visual: spell_visual.clone(),
+                            reason,
+                            fail_arg1,
+                            fail_arg2,
+                        });
+                    }
+                    publish_player_cast_interrupted_frames_like_cpp(
+                        host,
+                        metadata,
                         cast_id,
                         spell_id,
-                        visual: spell_visual.clone(),
-                        reason,
-                        fail_arg1,
-                        fail_arg2,
-                    });
+                        &spell_visual,
+                    );
+                    if let Some(reason) = unavailable {
+                        return Err(reason);
+                    }
+                    return Ok(());
                 }
-                publish_player_cast_interrupted_frames_like_cpp(
-                    host,
-                    metadata,
-                    cast_id,
-                    spell_id,
-                    &spell_visual,
-                );
-                if let Some(reason) = unavailable {
-                    return Err(reason);
-                }
-                return Ok(());
             }
         }
-    }
 
-    // Send SMSG_SPELL_GO
-    use wow_packet::packets::spell::SpellGoPkt;
-
-    let spell_visual_id = spell_visual.spell_visual_id;
-    // C++ `SendSpellGo` samples the power that remains after the debit
-    // above. Triggered consumers keep their own explicit metadata flags;
-    // normal client defaults are never imposed on them.
-    let go_phase = crate::PlayerCastPublicationPhaseLikeCpp::Go;
-    let publishes_player_cast =
-        metadata.client_cast_id.is_some() || metadata.server_normal_cast_like_cpp;
-    let (cast_data, cast_flags) = if publishes_player_cast {
-        player_cast_publication_like_cpp(host, &spell_info, &metadata, go_phase)
-    } else {
-        (Default::default(), metadata.cast_flags)
-    };
-    let send_spell_go =
-        if server_triggered_resurrection_sickness || server_triggered_player_ghost_wisp {
-            super::resurrection_sickness::should_send_resurrection_sickness_spell_go(
+        let is_channeled = host
+            .hub_ref()
+            .catalogs
+            .spell_store()
+            .is_some_and(|store| store.is_channeled_like_cpp(spell_id));
+        let travel_time_ms = if !is_channeled {
+            super::channel_and_missile::calculate_missile_travel_time_ms_like_cpp(
                 host,
                 spell_id,
-                spell_visual.spell_visual_id,
-            )?
-        } else {
-            true
-        };
-    if send_spell_go {
-        let go_caster_guid = if metadata.server_normal_cast_like_cpp {
-            metadata.cast_item_guid.unwrap_or(caster_guid)
-        } else {
-            caster_guid
-        };
-        let go_pkt = SpellGoPkt {
-            cast_data,
-            caster: go_caster_guid,
-            cast_id,
-            original_cast_id: spell_go_original_cast_id_like_cpp(
-                metadata,
-                cast_id,
-                selected_full_server_aura,
-            ),
-            spell_id,
-            visual: spell_visual,
-            cast_flags,
-            cast_flags_ex: metadata.cast_flags_ex,
-            cast_time_ms: wow_world_core::session::game_time_ms_like_cpp(),
-            target: spell_go_target_data,
-            hit_targets,
-            miss_targets: Vec::new(),
-        };
-        if publishes_player_cast {
-            publish_player_cast_frame_like_cpp(
-                host,
-                metadata,
-                wow_packet::ServerPacket::to_bytes(&go_pkt),
-            );
-        } else {
-            host.send_packet(&go_pkt);
-        }
-        if caster_guid != player_guid && caster_guid.is_any_type_creature() {
-            host.broadcast_creature_packet_to_visible_set_like_cpp(
+                spell_difficulty_id,
                 caster_guid,
-                wow_packet::ServerPacket::to_bytes(&go_pkt),
+                target_guid,
+                &target_data,
+                metadata,
+            )
+        } else {
+            0
+        };
+        metadata.missile_travel_time_ms_like_cpp = travel_time_ms;
+
+        // Send SMSG_SPELL_GO
+        use wow_packet::packets::spell::SpellGoPkt;
+
+        // C++ `SendSpellGo` samples the power that remains after the debit
+        // above. Triggered consumers keep their own explicit metadata flags;
+        // normal client defaults are never imposed on them.
+        let go_phase = crate::PlayerCastPublicationPhaseLikeCpp::Go;
+        let publishes_player_cast =
+            metadata.client_cast_id.is_some() || metadata.server_normal_cast_like_cpp;
+        let (cast_data, cast_flags) = if publishes_player_cast {
+            player_cast_publication_like_cpp(host, &spell_info, &metadata, go_phase)
+        } else {
+            (Default::default(), metadata.cast_flags)
+        };
+        let send_spell_go =
+            if server_triggered_resurrection_sickness || server_triggered_player_ghost_wisp {
+                super::resurrection_sickness::should_send_resurrection_sickness_spell_go(
+                    host,
+                    spell_id,
+                    spell_visual.spell_visual_id,
+                )?
+            } else {
+                true
+            };
+        if send_spell_go {
+            let go_caster_guid = if metadata.server_normal_cast_like_cpp {
+                metadata.cast_item_guid.unwrap_or(caster_guid)
+            } else {
+                caster_guid
+            };
+            let go_pkt = SpellGoPkt {
+                cast_data,
+                caster: go_caster_guid,
+                cast_id,
+                original_cast_id: spell_go_original_cast_id_like_cpp(
+                    metadata,
+                    cast_id,
+                    selected_full_server_aura,
+                ),
+                spell_id,
+                visual: spell_visual.clone(),
+                cast_flags,
+                cast_flags_ex: metadata.cast_flags_ex,
+                cast_time_ms: wow_world_core::session::game_time_ms_like_cpp(),
+                target: spell_go_target_data,
+                hit_targets,
+                miss_targets: Vec::new(),
+            };
+            if publishes_player_cast {
+                publish_player_cast_frame_like_cpp(
+                    host,
+                    metadata,
+                    wow_packet::ServerPacket::to_bytes(&go_pkt),
+                );
+            } else {
+                host.send_packet(&go_pkt);
+            }
+            if caster_guid != player_guid && caster_guid.is_any_type_creature() {
+                host.broadcast_creature_packet_to_visible_set_like_cpp(
+                    caster_guid,
+                    wow_packet::ServerPacket::to_bytes(&go_pkt),
+                );
+            }
+        }
+        if take_server_normal_cast_item_before_effects && deferred_server_normal_cast_item_use {
+            metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
+        }
+        // #1444 H3: TrinityCore `Spell::_cast` raises `OnPlayerSpellCast` for a
+        // player caster (`Spell.cpp:3671`). Modules observe a cast that already
+        // happened, so it is raised once SMSG_SPELL_GO is out and before the
+        // effects apply; a creature or GameObject caster raises nothing.
+        if caster_guid == player_guid && host.spell_cast_hook_wanted_like_cpp() {
+            host.spell_cast_hook_like_cpp(&crate::SpellCastHookEventLikeCpp {
+                guid: player_guid,
+                spell_id: spell_id as u32,
+                cast_id,
+                target_guid,
+                triggered: metadata.trigger_cast_flags_like_cpp != 0,
+            });
+        }
+
+        // C++ `Spell::cast` (`Spell.cpp:3854-3868`): projectile/delayed spells
+        // enter `SPELL_STATE_DELAYED` after `SendSpellGo`, `TakeCastItem`, and
+        // `SendSpellCooldown`, deferring effect hits until `m_delayMoment`.
+        if travel_time_ms > 0 && !is_channeled {
+            if deferred_server_normal_cast_item_use && !take_server_normal_cast_item_before_effects
+            {
+                metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
+            }
+            super::completion::record_player_spell_cooldowns_like_cpp(
+                host,
+                spell_id,
+                caster_guid,
+                player_guid,
+                &spell_info,
+                metadata,
+                selected_full_server_aura,
+            );
+            super::channel_and_missile::enqueue_delayed_missile_impact_like_cpp(
+                host,
+                spell_id,
+                caster_guid,
+                target_guid,
+                cast_id,
+                spell_visual,
+                target_data,
+                metadata,
+                travel_time_ms,
+            );
+            return Ok(());
+        }
+
+        // C++ `Spell::handle_immediate` (`Spell.cpp:3967-3999`): start channeling
+        // after `SendSpellGo` and before immediate/area effects apply.
+        if is_channeled && caster_guid == player_guid {
+            let _ = super::channel_and_missile::start_channeled_spell_like_cpp(
+                host,
+                &spell_info,
+                spell_id,
+                spell_difficulty_id,
+                caster_guid,
+                target_guid,
+                cast_id,
+                &spell_visual,
+                &target_data,
+                metadata,
             );
         }
-    }
-    if take_server_normal_cast_item_before_effects && deferred_server_normal_cast_item_use {
-        metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
-    }
-    // #1444 H3: TrinityCore `Spell::_cast` raises `OnPlayerSpellCast` for a
-    // player caster (`Spell.cpp:3671`). Modules observe a cast that already
-    // happened, so it is raised once SMSG_SPELL_GO is out and before the
-    // effects apply; a creature or GameObject caster raises nothing.
-    if caster_guid == player_guid && host.spell_cast_hook_wanted_like_cpp() {
-        host.spell_cast_hook_like_cpp(&crate::SpellCastHookEventLikeCpp {
-            guid: player_guid,
-            spell_id: spell_id as u32,
-            cast_id,
-            target_guid,
-            triggered: metadata.trigger_cast_flags_like_cpp != 0,
-        });
     }
     apply_post_spell_go_target_effects_like_cpp(
         host,
@@ -428,6 +523,23 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
             .unwrap_or(&target_data);
         match direct_effect_type {
             x if wow_data::spell::spell_effect_types::is_cpp_null_or_unused_noop(x) => {}
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA => {
+                if super::channel_and_missile::apply_persistent_area_aura_effect_like_cpp(
+                    host,
+                    &spell_info,
+                    direct_effect_index,
+                    spell_id,
+                    cast_id,
+                    caster_guid,
+                    spell_visual_id,
+                    direct_effect_target_data,
+                    &target_data,
+                    spell_difficulty_id,
+                ) {
+                    host.force_update_visibility_with_catalogs_like_cpp(creature_spawn_catalogs)
+                        .await;
+                }
+            }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_INSTAKILL => {
                 apply_instakill_like_cpp(host, item_guid_generator, spell_id, target_guid).await?;
             }

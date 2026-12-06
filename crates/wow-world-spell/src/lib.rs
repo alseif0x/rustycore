@@ -91,7 +91,8 @@ pub use effect_session::{
 };
 pub use execution_session::take_spell_power_like_cpp;
 pub use execution_session::{
-    ServerNormalPreGoFailureLikeCpp, ServerNormalPreGoPlanLikeCpp, SpellExecutionHostLikeCpp,
+    DamagePushbackOutcomeLikeCpp, ServerNormalPreGoFailureLikeCpp, ServerNormalPreGoPlanLikeCpp,
+    SpellExecutionHostLikeCpp, apply_damage_pushback_and_interrupt_like_cpp,
     apply_durability_damage_effect_like_cpp,
     apply_inventory_item_obtain_spells_with_generator_like_cpp, apply_proficiency_effect_like_cpp,
     cast_all_obtain_spells_like_cpp, check_client_cast_prerequisites_like_cpp,
@@ -100,11 +101,13 @@ pub use execution_session::{
     execute_server_triggered_spell_like_cpp,
     execute_spell_with_visual_and_target_data_and_generator_like_cpp,
     execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp,
-    interrupt_active_player_cast_on_movement_like_cpp,
+    finish_or_cancel_active_channel_like_cpp, interrupt_active_player_cast_on_movement_like_cpp,
     normalize_caster_only_stuck_target_data_like_cpp,
     normalize_hearthstone_spell_start_target_data_like_cpp,
     player_can_cast_spell_while_moving_like_cpp, player_cast_publication_like_cpp,
     publish_player_cast_frame_like_cpp, represented_nearby_entry_destination_like_cpp,
+    teardown_player_spells_on_death_or_transfer_like_cpp,
+    tick_active_channel_and_area_spells_like_cpp,
     validate_server_normal_spell_execution_availability_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]

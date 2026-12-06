@@ -657,13 +657,17 @@ fn check_map_target_range_facing_los_like_cpp<H: SpellExecutionHostLikeCpp>(
     None
 }
 
-/// Interrupt an active timed player cast when movement begins and the spell
-/// carries `SpellInterruptFlags::Movement` without an active
+/// Interrupt an active timed player cast or channeled spell when movement begins
+/// and the spell carries `SpellInterruptFlags::Movement` (for casts) or
+/// `SpellAuraInterruptFlags::Moving` (for channels) without an active
 /// `CastWhileWalking` aura (C++ `WorldSession::HandleMovementOpcode` ->
 /// `Unit::InterruptNonMeleeSpells` / `Spell::CheckMovement`).
 pub fn interrupt_active_player_cast_on_movement_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
 ) -> bool {
+    let mut interrupted_any = false;
+
+    // 1. Active preparing cast (`SpellInterruptFlags::Movement`).
     let active_info = host
         .mutate_cast_execution_like_cpp(|state| {
             state.active.as_ref().map(|cast| {
@@ -675,41 +679,58 @@ pub fn interrupt_active_player_cast_on_movement_like_cpp<H: SpellExecutionHostLi
             })
         })
         .flatten();
-    let Some((spell_id, cast_time_ms, actual_difficulty_id)) = active_info else {
-        return false;
-    };
-    if cast_time_ms == 0 {
-        return false;
+    if let Some((spell_id, cast_time_ms, actual_difficulty_id)) = active_info
+        && cast_time_ms > 0
+    {
+        let difficulty_id = actual_difficulty_id
+            .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
+        let has_movement_interrupt = {
+            let hub = host.hub_ref();
+            let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
+            hub.catalogs.spell_store().is_some_and(|store| {
+                store.cast_interrupt_flags_for_difficulty_like_cpp(
+                    spell_id,
+                    difficulty_id,
+                    difficulties,
+                ) & cast_prerequisites::SPELL_INTERRUPT_FLAG_MOVEMENT
+                    != 0
+            })
+        };
+        if has_movement_interrupt
+            && !player_can_cast_spell_while_moving_like_cpp(host, spell_id, difficulty_id)
+            && let Some(cast) = host
+                .mutate_cast_execution_like_cpp(|state| state.take_interrupted_cast(None))
+                .flatten()
+        {
+            let (spell_state, mut hub) = host.split_spell_state_mut();
+            spell_state.publish_player_cast_interruption_like_cpp(&mut hub, cast);
+            interrupted_any = true;
+        }
     }
 
-    let difficulty_id =
-        actual_difficulty_id.unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
-    let has_movement_interrupt = {
-        let hub = host.hub_ref();
-        let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
-        hub.catalogs.spell_store().is_some_and(|store| {
-            store.cast_interrupt_flags_for_difficulty_like_cpp(
-                spell_id,
-                difficulty_id,
-                difficulties,
-            ) & cast_prerequisites::SPELL_INTERRUPT_FLAG_MOVEMENT
-                != 0
+    // 2. Active channeled spell (`SpellAuraInterruptFlags::Moving`).
+    let channel_info = host
+        .mutate_cast_execution_like_cpp(|state| {
+            state.active_channel.as_ref().map(|ch| {
+                (
+                    ch.spell_id,
+                    ch.channel_interrupt_flags[0],
+                    ch.metadata.actual_spell_difficulty_id_like_cpp,
+                )
+            })
         })
-    };
-    if !has_movement_interrupt {
-        return false;
-    }
-    if player_can_cast_spell_while_moving_like_cpp(host, spell_id, difficulty_id) {
-        return false;
+        .flatten();
+    if let Some((spell_id, channel_flags0, actual_difficulty_id)) = channel_info
+        && channel_flags0 & cast_prerequisites::SPELL_AURA_INTERRUPT_FLAG_MOVING != 0
+    {
+        let difficulty_id = actual_difficulty_id
+            .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
+        if !player_can_cast_spell_while_moving_like_cpp(host, spell_id, difficulty_id)
+            && super::channel_and_missile::finish_or_cancel_active_channel_like_cpp(host, None)
+        {
+            interrupted_any = true;
+        }
     }
 
-    let Some(cast) = host
-        .mutate_cast_execution_like_cpp(|state| state.take_interrupted_cast(None))
-        .flatten()
-    else {
-        return false;
-    };
-    let (spell_state, mut hub) = host.split_spell_state_mut();
-    spell_state.publish_player_cast_interruption_like_cpp(&mut hub, cast);
-    true
+    interrupted_any
 }

@@ -123,11 +123,15 @@ pub mod attributes {
     pub const SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM: u32 = 0x0008_0000;
     /// C++ `SPELL_ATTR2_NO_INITIAL_THREAT` (`SharedDefines.h`).
     pub const SPELL_ATTR2_NO_INITIAL_THREAT: u32 = 0x0040_0000;
+    /// C++ `SPELL_ATTR3_TREAT_AS_PERIODIC` (`SharedDefines.h:567`).
+    pub const SPELL_ATTR3_TREAT_AS_PERIODIC: u32 = 0x0200_0000;
     /// C++ `SPELL_ATTR3_CAN_PROC_FROM_PROCS` (`SharedDefines.h`).
     pub const SPELL_ATTR3_CAN_PROC_FROM_PROCS: u32 = 0x0400_0000;
     /// C++ `SPELL_ATTR3_IGNORE_CASTER_MODIFIERS` (`SharedDefines.h:571`):
     /// `Unit::SpellDamagePctDone`/`SpellHealingPctDone` return `1.0f`.
     pub const SPELL_ATTR3_IGNORE_CASTER_MODIFIERS: u32 = 0x2000_0000;
+    /// C++ `SPELL_ATTR6_NO_PUSHBACK` (`SharedDefines.h:668`).
+    pub const SPELL_ATTR6_NO_PUSHBACK: u32 = 0x0000_8000;
     /// C++ `SPELL_ATTR6_IGNORE_CASTER_DAMAGE_MODIFIERS` (`SharedDefines.h:682`):
     /// `Unit::SpellDamagePctDone` returns `1.0f`.
     pub const SPELL_ATTR6_IGNORE_CASTER_DAMAGE_MODIFIERS: u32 = 0x2000_0000;
@@ -137,6 +141,11 @@ pub mod attributes {
     /// C++ `SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE` (`SharedDefines.h:675`): an
     /// absorb that `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` cannot reduce.
     pub const SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE: u32 = 0x0040_0000;
+    /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
+    pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
+    /// C++ `SPELL_ATTR9_SPECIAL_DELAY_CALCULATION` (`SharedDefines.h:768`):
+    /// missile `Speed` is a fixed delay in seconds rather than yards/sec.
+    pub const SPELL_ATTR9_SPECIAL_DELAY_CALCULATION: u32 = 0x0000_0010;
     /// C++ `SPELL_ATTR4_AURA_EXPIRES_OFFLINE` (`SharedDefines.h`).
     pub const SPELL_ATTR4_AURA_EXPIRES_OFFLINE: u32 = 0x0000_0004;
     /// C++ `SPELL_ATTR4_NO_HELPFUL_THREAT` (`SharedDefines.h`).
@@ -156,11 +165,26 @@ pub mod shapeshift_form_flags {
     pub const CAN_ONLY_CAST_SHAPESHIFT_SPELLS: i32 = 0x0000_0400;
 }
 
-/// Constants used by C++ `Spell::CheckCast`, `Spell::CheckRange`, and
-/// movement cast interruption (`SpellDefines.h`, `SpellInfo.h`, `SharedDefines.h`).
+/// Constants used by C++ `Spell::CheckCast`, `Spell::CheckRange`,
+/// movement/damage cast interruption, and channel pushback
+/// (`SpellDefines.h`, `SpellInfo.h`, `SharedDefines.h`).
 pub mod cast_prerequisites {
-    /// C++ `SpellInterruptFlags::Movement` (`SpellDefines.h`).
+    /// C++ `SpellInterruptFlags::Movement` (`SpellDefines.h:55`).
     pub const SPELL_INTERRUPT_FLAG_MOVEMENT: u32 = 0x0000_0001;
+    /// C++ `SpellInterruptFlags::DamagePushbackPlayerOnly` (`SpellDefines.h:56`).
+    pub const SPELL_INTERRUPT_FLAG_DAMAGE_PUSHBACK_PLAYER_ONLY: u32 = 0x0000_0002;
+    /// C++ `SpellInterruptFlags::DamageCancelsPlayerOnly` (`SpellDefines.h:59`).
+    pub const SPELL_INTERRUPT_FLAG_DAMAGE_CANCELS_PLAYER_ONLY: u32 = 0x0000_0010;
+    /// C++ `SpellInterruptFlags::ZeroDamageCancels` (`SpellDefines.h:63`).
+    pub const SPELL_INTERRUPT_FLAG_ZERO_DAMAGE_CANCELS: u32 = 0x0000_0100;
+    /// C++ `SpellInterruptFlags::DamagePushback` (`SpellDefines.h:64`).
+    pub const SPELL_INTERRUPT_FLAG_DAMAGE_PUSHBACK: u32 = 0x0000_0200;
+    /// C++ `SpellInterruptFlags::DamageCancels` (`SpellDefines.h:65`).
+    pub const SPELL_INTERRUPT_FLAG_DAMAGE_CANCELS: u32 = 0x0000_0400;
+    /// C++ `SpellAuraInterruptFlags::Moving` (`SpellDefines.h:76`).
+    pub const SPELL_AURA_INTERRUPT_FLAG_MOVING: u32 = 0x0000_0008;
+    /// C++ `SpellAuraInterruptFlags::DamageChannelDuration` (`SpellDefines.h:87`).
+    pub const SPELL_AURA_INTERRUPT_FLAG_DAMAGE_CHANNEL_DURATION: u32 = 0x0000_4000;
     /// C++ `SPELL_RANGE_MELEE` (`SpellInfo.h`).
     pub const SPELL_RANGE_MELEE: u8 = 1;
     /// C++ `SPELL_RANGE_RANGED` (`SpellInfo.h`).

@@ -222,6 +222,7 @@ impl SpellStore {
                 record_id: u32::MAX,
                 school_mask,
                 range_index: 0,
+                duration_index: 0,
                 speed: 0.0,
                 launch_delay: 0.0,
             },
@@ -303,6 +304,49 @@ impl SpellStore {
                 record_id: u32::MAX,
                 school_mask: 0,
                 range_index,
+                duration_index: 0,
+                speed: 0.0,
+                launch_delay: 0.0,
+            });
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_speed_and_launch_delay_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        speed: f32,
+        launch_delay: f32,
+    ) {
+        self.spell_hit_misc_by_difficulty
+            .entry((spell_id, difficulty_id))
+            .and_modify(|row| {
+                row.speed = speed;
+                row.launch_delay = launch_delay;
+            })
+            .or_insert(SpellHitMiscRowLikeCpp {
+                record_id: u32::MAX,
+                school_mask: 0,
+                range_index: 0,
+                duration_index: 0,
+                speed,
+                launch_delay,
+            });
+    }
+    #[allow(dead_code)]
+    pub fn insert_spell_duration_index_like_cpp(
+        &mut self,
+        spell_id: i32,
+        difficulty_id: u8,
+        duration_index: u16,
+    ) {
+        self.spell_hit_misc_by_difficulty
+            .entry((spell_id, difficulty_id))
+            .and_modify(|row| row.duration_index = duration_index)
+            .or_insert(SpellHitMiscRowLikeCpp {
+                record_id: u32::MAX,
+                school_mask: 0,
+                range_index: 0,
+                duration_index,
                 speed: 0.0,
                 launch_delay: 0.0,
             });

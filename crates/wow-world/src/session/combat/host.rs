@@ -27,4 +27,17 @@ impl wow_world_entities::CombatSessionHostLikeCpp for WorldSession {
     fn is_ffa_pvp_realm_like_cpp(&self) -> bool {
         self.view.is_ffa_pvp_realm_like_cpp
     }
+    fn on_player_direct_damage_pushback_like_cpp(
+        &mut self,
+        attacker_guid: wow_core::ObjectGuid,
+        damage_taken: u32,
+    ) {
+        let _ = wow_world_spell::apply_damage_pushback_and_interrupt_like_cpp(
+            self,
+            attacker_guid,
+            damage_taken,
+            None,
+            false,
+        );
+    }
 }

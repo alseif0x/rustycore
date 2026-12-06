@@ -54,7 +54,8 @@ pub use quest_objectives::{
 };
 
 pub use spell_cast::{
-    CastExecutionStateLikeCpp, PendingSpellCastRequestLikeCpp,
+    ActiveAreaSpellLikeCpp, ActiveChannelStateLikeCpp, CastExecutionStateLikeCpp,
+    PendingDelayedSpellImpactLikeCpp, PendingSpellCastRequestLikeCpp,
     SpellCastBattlePetItemModifiersLikeCpp, SpellCastLocationLikeCpp, SpellCastMetadata,
     SpellCastState, SpellCastTargetsLikeCpp, SpellCastVisualLikeCpp,
     TRIGGERED_CAST_DIRECTLY_LIKE_CPP, TRIGGERED_FULL_MASK_LIKE_CPP,

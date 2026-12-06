@@ -141,8 +141,21 @@ where
             host.core()
                 .send_player_health_update_like_cpp(handle.guid(), result.health_after);
         }
+        // Unit.cpp:1058–1103: nonlethal direct damage triggers cast/channel
+        // pushback (`SMSG_SPELL_DELAYED` / `SMSG_SPELL_CHANNEL_UPDATE`) or
+        // damage-cancel interruption.
+        let _ = wow_world_spell::apply_damage_pushback_and_interrupt_like_cpp(
+            host,
+            context.attacker_guid(),
+            result.applied_damage,
+            None,
+            false,
+        );
         return Ok(result);
     };
+    // #35 teardown: cancel active cast/channel, clear delayed missiles, and
+    // remove caster-owned area DynamicObjects on lethal death.
+    wow_world_spell::teardown_player_spells_on_death_or_transfer_like_cpp(host);
     let catalogs = ResurrectionOperationCatalogs {
         item_guid_generator,
         creature_spawns,

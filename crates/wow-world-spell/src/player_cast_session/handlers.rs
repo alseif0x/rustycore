@@ -312,6 +312,7 @@ pub async fn handle_cast_spell_with_catalogs_like_cpp<H: PlayerCastHostLikeCpp>(
             // `CAST_FLAG_ADJUST_MISSILE` in `Spell::SendSpellGo`.
             request_has_trajectory_like_cpp: req.has_trajectory_like_cpp,
             request_trajectory_pitch_like_cpp: req.trajectory_pitch_like_cpp,
+            request_trajectory_speed_like_cpp: req.trajectory_speed_like_cpp,
             ..Default::default()
         },
     };

@@ -10,6 +10,7 @@
 //! and bridge are unchanged; this module keeps the shared types, the
 //! constructors and the helpers the phases build on.
 
+mod area_dynamic_object;
 mod cell_relocation;
 mod chest_money;
 mod entity_world;

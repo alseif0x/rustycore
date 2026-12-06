@@ -22,6 +22,7 @@ impl SessionSpellState {
                 active: self.active_spell_cast.clone(),
                 last_cast_time: self.last_spell_cast_time,
                 last_cast_time_per_spell: self.last_spell_cast_time_per_spell.clone(),
+                ..Default::default()
             }));
         }
         hub.core
@@ -37,6 +38,7 @@ impl SessionSpellState {
             active: self.active_spell_cast.clone(),
             last_cast_time: self.last_spell_cast_time,
             last_cast_time_per_spell: self.last_spell_cast_time_per_spell.clone(),
+            ..Default::default()
         };
         let result = f(&mut state);
         self.active_spell_cast = state.active;
@@ -104,6 +106,9 @@ impl SessionSpellState {
     }
 
     pub fn remaining_active_spell_cast_ms_like_cpp(&self, hub: HubRef<'_>) -> Option<u32> {
-        self.with_cast_execution_like_cpp(hub, CastExecutionStateLikeCpp::remaining_cast_ms)
+        self.with_cast_execution_like_cpp(
+            hub,
+            CastExecutionStateLikeCpp::remaining_blocking_cast_or_channel_ms,
+        )
     }
 }

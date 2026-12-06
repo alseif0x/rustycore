@@ -298,21 +298,21 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
     }
 
     fn interrupt_current_channeled_spell_like_cpp(&mut self, spell_id: i32) -> bool {
-        let Ok(spell_id) = u32::try_from(spell_id) else {
+        let Ok(spell_id_u32) = u32::try_from(spell_id) else {
             return false;
         };
-        if spell_id == 0 {
+        if spell_id_u32 == 0 {
             return false;
         }
 
-        let interrupted = self
+        let interrupted_slot = self
             .hub
             .core
             .mutate_canonical_player_like_cpp(|player| {
                 let unit = player.unit_mut();
                 if unit
                     .current_spell(wow_entities::CurrentSpellSlot::Channeled)
-                    .is_none_or(|current| current.spell_id != spell_id)
+                    .is_none_or(|current| current.spell_id != spell_id_u32)
                 {
                     return false;
                 }
@@ -321,15 +321,69 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
             })
             .unwrap_or(false);
 
-        if interrupted {
-            let _ = interrupt_player_cast_like_cpp(
-                &mut self.hub,
-                self.spell_state,
-                Some(spell_id as i32),
-            );
+        let interrupted_channel =
+            mutate_cast_execution_like_cpp(&mut self.hub, self.spell_state, |state| {
+                state.take_interrupted_channel(Some(spell_id))
+            })
+            .flatten();
+
+        if let Some(channel) = interrupted_channel {
+            if let Some(dyn_guid) = channel.dynamic_object_guid {
+                if let Some(handle) = self.hub.core.player_handle_like_cpp
+                    && let Some(mut manager) = self
+                        .hub
+                        .core
+                        .canonical_map_manager
+                        .as_ref()
+                        .and_then(|m| m.lock().ok())
+                    && let Some(wow_map::PlayerResidenceLikeCpp::Active(key)) =
+                        manager.player_residence_like_cpp(handle)
+                    && let Some(map) = manager
+                        .find_map_mut(key.map_id, key.instance_id)
+                        .map(|e| e.map_mut())
+                {
+                    let _ = map.remove_area_dynamic_object_like_cpp(dyn_guid);
+                }
+                let _ = mutate_cast_execution_like_cpp(&mut self.hub, self.spell_state, |state| {
+                    state
+                        .active_area_spells
+                        .retain(|area| area.dynamic_object_guid != dyn_guid);
+                });
+            }
+            if let Some(caster_guid) = self.hub.core.player_guid() {
+                use wow_packet::ServerPacket;
+                use wow_packet::packets::spell::SpellChannelUpdatePkt;
+                let revision = self.hub.core.player_handle_like_cpp.and_then(|handle| {
+                    let manager = self.hub.core.canonical_map_manager.as_ref()?.lock().ok()?;
+                    manager
+                        .player_active_residence_revision_like_cpp(handle)
+                        .map(|(_, rev)| rev)
+                });
+                let frame_meta = wow_entities::SpellCastMetadata {
+                    prepared_residence_revision: channel
+                        .metadata
+                        .prepared_residence_revision
+                        .or(revision),
+                    ..channel.metadata
+                };
+                self.spell_state.publish_player_cast_frame_like_cpp(
+                    &mut self.hub,
+                    frame_meta,
+                    SpellChannelUpdatePkt {
+                        caster_guid,
+                        time_remaining_ms: 0,
+                    }
+                    .to_bytes(),
+                );
+            }
+            return true;
         }
 
-        interrupted
+        if interrupted_slot {
+            let _ = interrupt_player_cast_like_cpp(&mut self.hub, self.spell_state, Some(spell_id));
+        }
+
+        interrupted_slot
     }
 
     pub fn cancel_client_cast_request_like_cpp(&mut self, spell_id: Option<i32>) {
@@ -346,6 +400,8 @@ impl<'a> SpellHandlerCxLikeCpp<'a> {
         if let Some(cast) = cast {
             self.spell_state
                 .publish_player_cast_interruption_like_cpp(&mut self.hub, cast);
+        } else if let Some(id) = spell_id {
+            let _ = self.interrupt_current_channeled_spell_like_cpp(id);
         }
         if had_active {
             cancel_pending_spell_cast_request_like_cpp(&mut self.hub, self.spell_state);

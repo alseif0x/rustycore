@@ -16,6 +16,9 @@ use wow_packet::ServerPacket;
 #[path = "player_cast_lifecycle/cast_prerequisites.rs"]
 mod cast_prerequisites;
 
+#[path = "player_cast_lifecycle/channels_and_missiles.rs"]
+mod channels_and_missiles;
+
 #[path = "player_cast_lifecycle/dead_caster.rs"]
 mod dead_caster;
 

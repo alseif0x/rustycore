@@ -128,6 +128,7 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_KILL_CREDIT2
             | effect_types::SPELL_EFFECT_SCHOOL_DAMAGE
             | effect_types::SPELL_EFFECT_ENVIRONMENTAL_DAMAGE
+            | effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA
     )
 }
 

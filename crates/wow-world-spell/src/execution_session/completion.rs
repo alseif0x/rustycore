@@ -75,6 +75,30 @@ pub(super) fn complete_spell_execution_like_cpp<H: SpellExecutionHostLikeCpp>(
     // bookkeeping without changing already stored history; this gate is
     // scoped to the selected healer auras, not every FULL-mask cast or every
     // cast carrying generic ignore-GCD metadata.
+    if !metadata.delayed_missile_impact_like_cpp {
+        record_player_spell_cooldowns_like_cpp(
+            host,
+            spell_id,
+            caster_guid,
+            player_guid,
+            &spell_info,
+            metadata,
+            selected_full_server_aura,
+        );
+    }
+
+    Ok(())
+}
+
+pub(super) fn record_player_spell_cooldowns_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    spell_id: i32,
+    caster_guid: ObjectGuid,
+    player_guid: ObjectGuid,
+    spell_info: &wow_data::SpellInfo,
+    metadata: SpellCastMetadata,
+    selected_full_server_aura: bool,
+) {
     if caster_guid == player_guid && !selected_full_server_aura {
         // This represented cooldown state belongs to the session player.
         // A triggered creature cast (for example innkeeper bind spell
@@ -99,10 +123,10 @@ pub(super) fn complete_spell_execution_like_cpp<H: SpellExecutionHostLikeCpp>(
             })
             .is_none()
         {
-            return Ok(());
+            return;
         }
         if !metadata.server_normal_cast_like_cpp
-            && !host.apply_client_spell_cooldown_like_cpp(&spell_info, metadata)
+            && !host.apply_client_spell_cooldown_like_cpp(spell_info, metadata)
         {
             let actual_spell_difficulty_id = metadata
                 .actual_spell_difficulty_id_like_cpp
@@ -119,6 +143,4 @@ pub(super) fn complete_spell_execution_like_cpp<H: SpellExecutionHostLikeCpp>(
             );
         }
     }
-
-    Ok(())
 }

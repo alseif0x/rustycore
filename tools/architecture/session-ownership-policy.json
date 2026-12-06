@@ -39987,6 +39987,19 @@
           "module": "crate::session",
           "trait_path": "wow_world_entities :: CombatSessionHostLikeCpp",
           "kind": "method",
+          "name": "on_player_direct_damage_pushback_like_cpp",
+          "visibility": "private",
+          "signature": "fn on_player_direct_damage_pushback_like_cpp (& mut self , attacker_guid : wow_core :: ObjectGuid , damage_taken : u32 ,)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_entities :: CombatSessionHostLikeCpp",
+          "kind": "method",
           "name": "represented_player_is_polymorphed_like_cpp",
           "visibility": "private",
           "signature": "fn represented_player_is_polymorphed_like_cpp (& self) -> Option < bool >",
