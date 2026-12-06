@@ -5,8 +5,9 @@
 //! Prepare represented casts before target snapshots and SpellGo publication.
 
 use super::{
-    SpellExecutionHostLikeCpp, check_represented_cast_preparation_like_cpp,
-    check_represented_caster_death_like_cpp, publish_player_cast_interrupted_frames_like_cpp,
+    SpellExecutionHostLikeCpp, check_client_cast_prerequisites_like_cpp,
+    check_represented_cast_preparation_like_cpp, check_represented_caster_death_like_cpp,
+    publish_player_cast_interrupted_frames_like_cpp,
     represented_gameobject_summon_missing_nearby_entry_destination_like_cpp,
     take_spell_power_like_cpp,
 };
@@ -64,6 +65,28 @@ pub(super) fn prepare_represented_spell_execution_like_cpp<H: SpellExecutionHost
         return Ok(None);
     };
 
+    let dst_pos = target_data.dst_location.as_ref().map(|loc| loc.position);
+    if !check_client_cast_prerequisites_like_cpp(
+        host,
+        spell_info,
+        cast_id,
+        spell_visual,
+        target_guid,
+        dst_pos,
+        spell_info.cast_time_ms,
+        false,
+        metadata,
+    ) {
+        publish_player_cast_interrupted_frames_like_cpp(
+            host,
+            metadata,
+            cast_id,
+            spell_id,
+            spell_visual,
+        );
+        return Ok(None);
+    }
+
     if represented_gameobject_summon_missing_nearby_entry_destination_like_cpp(
         host,
         spell_id,
@@ -107,22 +130,26 @@ pub(super) fn prepare_represented_spell_execution_like_cpp<H: SpellExecutionHost
         spell_has_no_unrepresented_runtime_hooks,
     )?;
 
-    if metadata.from_client
-        && !take_spell_power_like_cpp(host, spell_info, cast_id, spell_id, spell_visual)
-    {
-        if metadata.restore_last_spell_cast_time_on_power_failure {
-            let _ = host.mutate_cast_execution_like_cpp(|state| {
-                state.last_cast_time = metadata.previous_last_spell_cast_time_on_power_failure;
-            });
+    if metadata.from_client {
+        // Check & debit reagents before power so a late reagent shortage never
+        // drains mana while rejecting the cast.
+        if !host.take_client_reagents_like_cpp(spell_info, cast_id, spell_visual, metadata)
+            || !take_spell_power_like_cpp(host, spell_info, cast_id, spell_id, spell_visual)
+        {
+            if metadata.restore_last_spell_cast_time_on_power_failure {
+                let _ = host.mutate_cast_execution_like_cpp(|state| {
+                    state.last_cast_time = metadata.previous_last_spell_cast_time_on_power_failure;
+                });
+            }
+            publish_player_cast_interrupted_frames_like_cpp(
+                host,
+                metadata,
+                cast_id,
+                spell_id,
+                spell_visual,
+            );
+            return Ok(None);
         }
-        publish_player_cast_interrupted_frames_like_cpp(
-            host,
-            metadata,
-            cast_id,
-            spell_id,
-            spell_visual,
-        );
-        return Ok(None);
     }
 
     Ok(Some(represented_focus_object))

@@ -489,4 +489,22 @@ impl LiveTerrainHeights {
             ),
         )
     }
+
+    /// C++ `WorldObject::IsWithinLOS` static-VMAP portion from an object to a
+    /// world position (such as a ground-targeted spell destination).
+    #[must_use]
+    pub fn is_within_los_to_position_like_cpp(
+        &self,
+        map_id: u32,
+        source: &wow_entities::WorldObject,
+        position: wow_core::Position,
+    ) -> bool {
+        self.terrain_for_map(map_id).line_of_sight(
+            wow_entities::LineOfSightQuery::to_position_like_cpp(
+                source,
+                position,
+                wow_entities::LineOfSightOptions::default(),
+            ),
+        )
+    }
 }

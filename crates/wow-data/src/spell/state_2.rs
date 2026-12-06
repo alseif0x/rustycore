@@ -698,6 +698,7 @@ pub(super) struct SpellHitCategoriesRowLikeCpp {
 pub(super) struct SpellHitMiscRowLikeCpp {
     pub(super) record_id: u32,
     pub(super) school_mask: u8,
+    pub(super) range_index: u16,
     pub(super) speed: f32,
     pub(super) launch_delay: f32,
 }

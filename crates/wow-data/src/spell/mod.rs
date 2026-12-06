@@ -67,10 +67,18 @@ pub use state_1::*;
 pub use state_2::*;
 
 pub mod attributes {
+    /// C++ `SPELL_ATTR0_USES_RANGED_SLOT` (`SharedDefines.h`).
+    pub const SPELL_ATTR0_USES_RANGED_SLOT: u32 = 0x0000_0002;
     /// C++ `SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA` (`SharedDefines.h:717`).
     pub const SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA: u32 = 0x0800_0000;
     /// C++ `SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA`.
     pub const SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA: u32 = 0x0000_0002;
+    /// C++ `SPELL_ATTR5_ALLOW_WHILE_STUNNED` (`SharedDefines.h`).
+    pub const SPELL_ATTR5_ALLOW_WHILE_STUNNED: u32 = 0x0000_0008;
+    /// C++ `SPELL_ATTR5_ALLOW_WHILE_FLEEING` (`SharedDefines.h`).
+    pub const SPELL_ATTR5_ALLOW_WHILE_FLEEING: u32 = 0x0002_0000;
+    /// C++ `SPELL_ATTR5_ALLOW_WHILE_CONFUSED` (`SharedDefines.h`).
+    pub const SPELL_ATTR5_ALLOW_WHILE_CONFUSED: u32 = 0x0004_0000;
     /// C++ `SPELL_ATTR0_IS_ABILITY` (`SharedDefines.h`).
     pub const SPELL_ATTR0_IS_ABILITY: u32 = 0x0000_0010;
     /// C++ `SPELL_ATTR0_PASSIVE` (`SharedDefines.h`).
@@ -107,6 +115,8 @@ pub mod attributes {
     pub const SPELL_ATTR7_ALWAYS_CAST_LOG: u32 = 0x8000_0000;
     /// C++ `SPELL_ATTR8_AURA_POINTS_ON_CLIENT` (`SharedDefines.h`).
     pub const SPELL_ATTR8_AURA_POINTS_ON_CLIENT: u32 = 0x0000_1000;
+    /// C++ `SPELL_ATTR2_ALLOW_DEAD_TARGET` (`SharedDefines.h`).
+    pub const SPELL_ATTR2_ALLOW_DEAD_TARGET: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT` (`SharedDefines.h`).
     pub const SPELL_ATTR2_IGNORE_LINE_OF_SIGHT: u32 = 0x0000_0004;
     /// C++ `SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM` (`SharedDefines.h`).
@@ -144,6 +154,23 @@ pub mod shapeshift_form_flags {
     pub const STANCE: i32 = 0x0000_0001;
     /// C++ `SpellShapeshiftFormFlags::CanOnlyCastShapeshiftSpells` (`DBCEnums.h`).
     pub const CAN_ONLY_CAST_SHAPESHIFT_SPELLS: i32 = 0x0000_0400;
+}
+
+/// Constants used by C++ `Spell::CheckCast`, `Spell::CheckRange`, and
+/// movement cast interruption (`SpellDefines.h`, `SpellInfo.h`, `SharedDefines.h`).
+pub mod cast_prerequisites {
+    /// C++ `SpellInterruptFlags::Movement` (`SpellDefines.h`).
+    pub const SPELL_INTERRUPT_FLAG_MOVEMENT: u32 = 0x0000_0001;
+    /// C++ `SPELL_RANGE_MELEE` (`SpellInfo.h`).
+    pub const SPELL_RANGE_MELEE: u8 = 1;
+    /// C++ `SPELL_RANGE_RANGED` (`SpellInfo.h`).
+    pub const SPELL_RANGE_RANGED: u8 = 2;
+    /// C++ `SPELL_FACING_FLAG_INFRONT` (`SpellInfo.h`).
+    pub const SPELL_FACING_FLAG_INFRONT: u8 = 1;
+    /// C++ `SPELL_PREVENTION_TYPE_SILENCE` (`SharedDefines.h`).
+    pub const SPELL_PREVENTION_TYPE_SILENCE: u32 = 1;
+    /// C++ `SPELL_PREVENTION_TYPE_PACIFY` (`SharedDefines.h`).
+    pub const SPELL_PREVENTION_TYPE_PACIFY: u32 = 2;
 }
 
 pub mod aura_types;

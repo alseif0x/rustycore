@@ -642,6 +642,7 @@ pub struct SpellStore {
     pub(super) spell_misc_attributes: HashMap<i32, [u32; 15]>,
     pub(super) spell_misc_attributes_by_difficulty: HashMap<(i32, u8), [u32; 15]>,
     pub(super) spell_interrupt_flags: HashMap<(i32, u8), ([u32; 2], [u32; 2])>,
+    pub(super) spell_cast_interrupt_flags: HashMap<(i32, u8), u32>,
     pub(super) spell_interrupt_rows_by_id: BTreeMap<u32, SpellInterruptRowLikeCpp>,
     pub(super) spell_hit_categories_by_difficulty: HashMap<(i32, u8), SpellHitCategoriesRowLikeCpp>,
     /// Completeness provenance for the category component populated from a
@@ -664,6 +665,7 @@ pub struct SpellStore {
         HashMap<(i32, u8), Vec<SpellPowerCostInfoLikeCpp>>,
     pub(super) power_cost_payload_loaded_like_cpp: bool,
     pub(super) spell_focus_requirements_like_cpp: HashMap<i32, u32>,
+    pub(super) spell_facing_caster_flags_like_cpp: HashMap<i32, u8>,
 }
 
 /// Effective DB2 authorities consumed together by C++

@@ -108,6 +108,21 @@ pub trait Runtime {
         visual: &SpellCastVisualLikeCpp,
         metadata: wow_entities::SpellCastMetadata,
     ) -> bool;
+    /// C++ `Spell::CheckCast` prerequisites (caster CC flags, movement gate,
+    /// target alive, range, facing, LOS, and client reagents).
+    #[allow(clippy::too_many_arguments)]
+    fn check_cast_prerequisites_like_cpp(
+        &mut self,
+        _spell: &SpellInfo,
+        _cast: ObjectGuid,
+        _visual: &SpellCastVisualLikeCpp,
+        _target_guid: ObjectGuid,
+        _dst_pos: Option<wow_core::Position>,
+        _cast_time_ms: u32,
+        _metadata: wow_entities::SpellCastMetadata,
+    ) -> bool {
+        true
+    }
     /// Detailed server-normal precondition result. Ordinary C++ cast
     /// rejection remains `Ok(false)`; unavailable canonical inputs are errors.
     fn check_preconditions_outcome(
@@ -249,19 +264,29 @@ pub fn prepare(runtime: &mut impl Runtime, request: PendingSpellCastRequestLikeC
         // this server identity has already been published.
         None => return cancel_like_cpp(runtime, server_id, spell.spell_id, visual),
     }
-    if !runtime.check_preconditions(&spell, server_id, &visual, metadata)
-        || !runtime.check_power(&spell, server_id, &visual)
-    {
-        return false;
-    }
     metadata.client_cast_id = Some(request.cast_id);
     metadata.prepared_residence_revision = revision;
     metadata.original_cast_id = ObjectGuid::EMPTY;
     metadata.from_client = true;
-    metadata.client_started_global_cooldown = spell.cooldown_ms != 0;
     // C++ `Spell::prepare` stores `m_casttime = GetSpellCastTime(...)`, which
-    // already includes the caster's `ModCastingSpeed`.
+    // already includes the caster's `ModCastingSpeed`, before `CheckCast(true)`.
     let cast_time_ms = (spell.cast_time_ms as f32 * runtime.cast_time_multiplier()).max(0.0) as u32;
+    let dst_pos = request.target_data.dst_location.map(|loc| loc.position);
+    if !runtime.check_preconditions(&spell, server_id, &visual, metadata)
+        || !runtime.check_cast_prerequisites_like_cpp(
+            &spell,
+            server_id,
+            &visual,
+            request.target_guid,
+            dst_pos,
+            cast_time_ms,
+            metadata,
+        )
+        || !runtime.check_power(&spell, server_id, &visual)
+    {
+        return false;
+    }
+    metadata.client_started_global_cooldown = spell.cooldown_ms != 0;
     let cast = SpellCastState {
         spell_id: spell.spell_id,
         target_guid: request.target_guid,

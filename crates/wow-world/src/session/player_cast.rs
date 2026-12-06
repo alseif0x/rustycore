@@ -202,15 +202,7 @@ impl Runtime for WorldSession {
     }
 
     fn on_cooldown(&self, spell: &wow_data::SpellInfo) -> Option<bool> {
-        if spell.recovery_time_ms == 0 {
-            return Some(false);
-        }
-        let (state, hub) = crate::session::split_spell_state_ref(self);
-        Some(
-            state
-                .spell_last_cast_time_like_cpp(hub, spell.spell_id)?
-                .is_some_and(|at| at.elapsed().as_millis() < u128::from(spell.recovery_time_ms)),
-        )
+        wow_world_spell::client_spell_on_cooldown_like_cpp(self, spell)
     }
 
     fn server_normal_on_cooldown(
@@ -389,6 +381,30 @@ impl Runtime for WorldSession {
     ) -> bool {
         self.check_preconditions_outcome(spell, cast, visual, metadata)
             .unwrap_or(false)
+    }
+
+    fn check_cast_prerequisites_like_cpp(
+        &mut self,
+        spell: &wow_data::SpellInfo,
+        cast: ObjectGuid,
+        visual: &SpellCastVisualLikeCpp,
+        target_guid: ObjectGuid,
+        dst_pos: Option<wow_core::Position>,
+        cast_time_ms: u32,
+        metadata: SpellCastMetadata,
+    ) -> bool {
+        let presented = crate::spell_cast_adapter::present_visual(visual.clone());
+        wow_world_spell::check_client_cast_prerequisites_like_cpp(
+            self,
+            spell,
+            cast,
+            &presented,
+            target_guid,
+            dst_pos,
+            cast_time_ms,
+            true,
+            metadata,
+        )
     }
 
     fn check_preconditions_outcome(
