@@ -243,6 +243,19 @@ split-debuginfo = "unpacked"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Optimize heavy startup/data workspace crates in dev so debug `world-server`
+# boots in seconds instead of minutes while gameplay crates stay fast to rebuild.
+[profile.dev.package.wow-core]
+opt-level = 2
+[profile.dev.package.wow-data]
+opt-level = 2
+[profile.dev.package.wow-database]
+opt-level = 2
+[profile.dev.package.wow-conditions]
+opt-level = 2
+[profile.dev.package.wow-recastdetour]
+opt-level = 2
+
 # Build scripts and proc macros (prost-build) execute during the build itself,
 # so optimising them shortens the very build that compiles them.
 [profile.dev.build-override]

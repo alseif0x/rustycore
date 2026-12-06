@@ -67,8 +67,21 @@ Update the owning current document instead of creating another competing plan or
 - "Test environment" is not blanket permission for destructive actions, publication or deployment.
 - A stop condition pauses the affected mutation, not safe investigation. Resume when evidence
   resolves it within scope; do not force changes through unresolved behavior or overlapping work.
+- Keep development agile and lean: work in the primary checkout (`/home/server/rustycore`)
+  on feature branches with one warm `target/` cache instead of creating extra worktrees unless
+  strictly needed for parallel work.
+- Reuse the persistent local QA sandbox (`qa_auth`, `qa_characters`, `qa_world`, `qa_hotfixes`
+  with `/home/server/trinity-legacy-install/etc/qa-{bnetserver,worldserver}.conf` and
+  `tools/qa/reset_qa_sandbox.sh`) instead of dumping/cloning 4 databases per run; reuse an
+  already-running loopback QA server across consecutive checks when practical.
+- Never touch live services (`/home/server/rustycore/target/deploy/live/*`, ports
+  1119/8081/8085/8086) or live schemas (`auth`, `characters`, `world`, `hotfixes`) without
+  explicit operator authorization.
 - Distinguish local completion from publication. No push without explicit authorization;
   push/PR creation does not authorize merge, deployment, restart or destructive database work.
+- Keep documentation proportional: put detailed per-PR evidence on the PR/issue and update
+  `docs/migration/STATE.md` only for real milestones or integration checkpoints, not long essays
+  for every small fix.
 - Do not claim an issue complete from a partial slice, or manual-test-ready without actually
   installing/restarting the target build and exercising the required client/runtime scenario.
 - Follow real dependencies. Safe inspection and explicitly allowed isolated experiments may
@@ -188,8 +201,9 @@ For a Rust regression use the correct package, target (`--lib`, `--bin` or `--te
 features and filter. Confirm the case ran. Use a scoped compile when that answers the
 question. A focused Cargo test already compiles its target. Skip the preliminary check of
 that same target unless you need a separate compile-only result. Keep one incremental cache
-for the development branch across edits and checkpoints. Keep these commands sequential
-with `CARGO_BUILD_JOBS=1`. This is coding feedback.
+for the development branch across edits and checkpoints. Keep Cargo commands sequential across
+invocations and default to `CARGO_BUILD_JOBS=2` on this 4-vCPU / 23 GiB host (drop to `1` if
+available RAM is tight). This is coding feedback.
 Report implementation/unvalidated work separately from accepted evidence. At final
 acceptance, fix findings and rerun affected evidence as needed. An explicit user
 request for an earlier diagnostic run remains authoritative. Do not claim unexecuted
@@ -269,11 +283,13 @@ loop for consumers that can be found by inspection. A zero-test filter proves no
 The parent owns validation scheduling, or assigns one exclusive validation executor.
 Run heavyweight builds, tests, exhaustive scans and live QA sequentially, including
 across worktrees; no worker starts its own parallel campaign. Check for active work
-and available RAM/disk before launching. On this shared host start Cargo with one job
-(`VALIDATION_V2_CARGO_JOBS=1` for the runner); increase only with demonstrated headroom.
-Do not kill unrelated processes to obtain resources. Agent-count limits are not resource locks.
-Live runtime QA (`tools/qa-runtime.sh`) uses a debug `world-server` candidate built from the committed
-head; release builds are reserved for deployment or a documented need for release speed.
+and available RAM/disk before launching. On this 4-vCPU / 23 GiB host default to two Cargo jobs
+(`VALIDATION_V2_CARGO_JOBS=2` when RAM headroom is healthy; fall back to `1` under memory
+pressure). Do not kill unrelated processes to obtain resources. Agent-count limits are not
+resource locks.
+Live runtime QA uses a debug `world-server` candidate built from the committed head against
+the persistent `qa_*` sandbox (reusing the loopback server across sequential checks when
+practical); release builds are reserved for deployment or a documented need for release speed.
 Architecture checkers build in the checkout-local `target/arch-tools` and print a
 scan-root banner naming the checkout.
 
@@ -298,9 +314,12 @@ Use [validation-v2](docs/operations/validation-v2.md) and
 ~~~
 
 At completed-delivery acceptance, select the real library/binary/integration target
-and set `PROTOC`, `CARGO_BUILD_JOBS=1` and the per-worktree `CARGO_TARGET_DIR` for
-any required direct Cargo checks or tests. Level 2 does not run those Cargo checks;
-level 3/final and the issue-specific acceptance campaign do.
+and set `PROTOC`, `CARGO_BUILD_JOBS=2` (or `1` under tight RAM) and the checkout
+`CARGO_TARGET_DIR` for any required direct Cargo checks or tests. Level 2 does not run those
+Cargo checks; level 3/final and the issue-specific acceptance campaign do. Never re-run full
+`final` for docs-only or QA-script-only follow-up commits after code `final` is already green;
+run level 2 (`quick`) plus the affected script tests and cite both the validated code SHA and
+the follow-up SHA.
 
 Choose the real library/binary/integration target; do not assume every crate has a library.
 Run affected production-linked integration targets explicitly when required; library tests
