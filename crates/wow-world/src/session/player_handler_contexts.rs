@@ -18,14 +18,8 @@ impl PlayerHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
     ) -> PlayerHandlerCxLikeCpp<'a> {
         let (quest_state, inventory, lifecycle, visibility, instances, hub) =
             crate::session::split_player_handler_states_mut(self);
-        PlayerHandlerCxLikeCpp::new(
-            hub,
-            quest_state,
-            inventory,
-            lifecycle,
-            visibility,
-            instances,
-        )
+        PlayerHandlerCxLikeCpp::new(hub, quest_state, inventory, lifecycle, visibility, instances)
+            .with_item_guid_generator_like_cpp(_catalogs.id_generators.item.as_ref())
     }
 
     fn force_update_visibility_after_far_sight_like_cpp<'a>(

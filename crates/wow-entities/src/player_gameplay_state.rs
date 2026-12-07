@@ -81,6 +81,8 @@ pub struct PlayerGameplayState {
     pub multi_action_bars: u8,
     pub pet_guid: Option<ObjectGuid>,
     pub mails: Vec<PlayerMailRecord>,
+    /// C++ `Player::mMitems`: attached item instances keyed by item low GUID.
+    pub mail_items: HashMap<u64, crate::Item>,
     /// C++ `Player::_CUFProfiles`; five stable slots plus load authority.
     pub cuf_profiles: Vec<Option<PlayerCufProfile>>,
     pub cuf_profiles_loaded: bool,

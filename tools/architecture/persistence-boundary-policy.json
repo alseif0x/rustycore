@@ -15804,6 +15804,546 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_return_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_return_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_return_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_send_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_send_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_send_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_state_update_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_state_update_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_state_update_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_take_item_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_take_item_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_take_item_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_take_money_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_take_money_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_take_money_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn push_ins_mail",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn push_ins_mail"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn push_ins_mail in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn stmt",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn stmt"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn stmt in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl MariaDbPlayerMailPersistenceAdapterLikeCpp::commit_statements",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::commit_statements"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl MariaDbPlayerMailPersistenceAdapterLikeCpp::commit_statements in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl MariaDbPlayerMailPersistenceAdapterLikeCpp::new",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::new"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl MariaDbPlayerMailPersistenceAdapterLikeCpp::new in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::next_mail_id_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::next_mail_id_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::next_mail_id_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_return_mail_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_return_mail_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_return_mail_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_send_mail_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_send_mail_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_send_mail_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_item_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_item_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_item_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_money_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_money_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_money_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_update_mail_state_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_update_mail_state_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_update_mail_state_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow module in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::struct MariaDbPlayerMailPersistenceAdapterLikeCpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "struct MariaDbPlayerMailPersistenceAdapterLikeCpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow struct MariaDbPlayerMailPersistenceAdapterLikeCpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::map_corpse_adapter:crates/wow-database/src/map_corpse_adapter.rs::fn corpse_delete_statements_like_cpp",
       "source_class": "production",
       "packages": [
@@ -34204,6 +34744,7 @@
         "crates/wow-database/src/hotfix/skill_catalog_adapter.rs",
         "crates/wow-database/src/hotfix_delivery_metadata_adapter.rs",
         "crates/wow-database/src/instance_lock_persistence_adapter.rs",
+        "crates/wow-database/src/mail_adapter.rs",
         "crates/wow-database/src/map_corpse_adapter.rs",
         "crates/wow-database/src/migration.rs",
         "crates/wow-database/src/migration/tests/module_ops.rs",

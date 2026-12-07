@@ -833,12 +833,16 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                     if !result.is_empty() {
                         loop {
                             rows.push(PlayerMailLoadRowLikeCpp {
-                                mail_id: result.try_read(0).unwrap_or(0),
+                                mail_id: result.try_read::<u64>(0).unwrap_or_else(|| u64::from(result.try_read::<u32>(0).unwrap_or(0))),
                                 message_type: result.try_read(1).unwrap_or(0),
                                 sender: result.try_read(2).unwrap_or(0),
                                 receiver: result.try_read(3).unwrap_or(0),
+                                subject: result.try_read(4).unwrap_or_default(),
+                                body: result.try_read(5).unwrap_or_default(),
                                 expire_time: result.try_read(6).unwrap_or(0),
                                 deliver_time: result.try_read(7).unwrap_or(0),
+                                money: result.try_read(8).unwrap_or(0),
+                                cod: result.try_read(9).unwrap_or(0),
                                 checked_flags: result.try_read(10).unwrap_or(0),
                                 stationery_id: result.try_read(11).unwrap_or(0),
                                 template_id: result.try_read(12).unwrap_or(0),

@@ -64,6 +64,19 @@ impl SessionLifecycleState {
         self.persistence_ports_like_cpp.player.player_trade.clone()
     }
 
+    pub fn set_player_mail_persistence_port_like_cpp(
+        &mut self,
+        port: Arc<dyn wow_persistence::PlayerMailPersistencePortLikeCpp>,
+    ) {
+        self.persistence_ports_like_cpp.player.player_mail = Some(port);
+    }
+
+    pub fn player_mail_persistence_port_like_cpp(
+        &self,
+    ) -> Option<Arc<dyn wow_persistence::PlayerMailPersistencePortLikeCpp>> {
+        self.persistence_ports_like_cpp.player.player_mail.clone()
+    }
+
     pub fn set_player_inventory_persistence_port_like_cpp(
         &mut self,
         port: Arc<dyn wow_persistence::PlayerInventoryPersistencePortLikeCpp>,

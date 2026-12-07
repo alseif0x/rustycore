@@ -40,13 +40,14 @@ pub use wow_world_inventory::vendor::item_purchase_contents_from_extended_cost;
 
 /// Borrowed inputs of one player query handler invocation.
 pub struct PlayerHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(dead_code))]
     quest_state: &'a mut SessionQuestState,
-    inventory: &'a mut InventoryState,
-    lifecycle: &'a SessionLifecycleState,
+    pub(crate) inventory: &'a mut InventoryState,
+    pub(crate) lifecycle: &'a SessionLifecycleState,
     visibility: &'a mut VisibilityState,
     instances: &'a InstanceState,
+    item_guid_generator: Option<&'a wow_core::ObjectGuidGenerator>,
 }
 
 impl<'a> PlayerHandlerCxLikeCpp<'a> {
@@ -65,10 +66,24 @@ impl<'a> PlayerHandlerCxLikeCpp<'a> {
             lifecycle,
             visibility,
             instances,
+            item_guid_generator: None,
         }
     }
 
-    fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
+    #[must_use]
+    pub fn with_item_guid_generator_like_cpp(
+        mut self,
+        generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> Self {
+        self.item_guid_generator = Some(generator);
+        self
+    }
+
+    pub(crate) fn item_guid_generator_like_cpp(&self) -> Option<&'a wow_core::ObjectGuidGenerator> {
+        self.item_guid_generator
+    }
+
+    pub(crate) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
         self.hub.shared().core.packet_publication_access_like_cpp()
     }
 
@@ -528,6 +543,142 @@ where
     })
 }
 
+fn handle_send_mail_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_send_mail(pkt)
+            .await;
+    })
+}
+
+fn handle_get_mail_list_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_get_mail_list(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_mark_as_read_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_mark_as_read(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_delete_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_delete(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_return_to_sender_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_return_to_sender(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_take_item_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_take_item(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_take_money_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_take_money(pkt)
+            .await;
+    })
+}
+
+fn handle_mail_create_text_item_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: PlayerHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .player_handler_cx_like_cpp(catalogs)
+            .handle_mail_create_text_item(pkt)
+            .await;
+    })
+}
+
 /// Registers the player handlers on the packet registry.
 pub fn register_player_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -549,6 +700,62 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_query_next_mail_time",
         handler: handle_query_next_mail_time_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SendMail,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_send_mail",
+        handler: handle_send_mail_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailGetList,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_get_mail_list",
+        handler: handle_get_mail_list_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailMarkAsRead,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_mark_as_read",
+        handler: handle_mail_mark_as_read_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailDelete,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_delete",
+        handler: handle_mail_delete_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailReturnToSender,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_return_to_sender",
+        handler: handle_mail_return_to_sender_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailTakeItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_take_item",
+        handler: handle_mail_take_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailTakeMoney,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_take_money",
+        handler: handle_mail_take_money_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MailCreateTextItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_mail_create_text_item",
+        handler: handle_mail_create_text_item_thunk::<S, C>,
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::SetSelection,

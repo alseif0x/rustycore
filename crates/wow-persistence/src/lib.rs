@@ -24,6 +24,7 @@ mod hotfix;
 mod hotfix_delivery_metadata;
 mod instance_lock;
 mod loot_money_criteria;
+mod mail;
 mod player;
 mod player_trade;
 mod quest;
@@ -33,6 +34,14 @@ mod static_data_overlay;
 mod stored_item;
 mod vendor_trade;
 mod world;
+
+pub use mail::{
+    MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp, MailRecipientLookupLikeCpp,
+    MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,
+    MailSendPersistenceRequestLikeCpp, MailStateUpdatePersistenceRequestLikeCpp,
+    MailTakeItemPersistenceRequestLikeCpp, MailTakeMoneyPersistenceRequestLikeCpp,
+    PlayerMailPersistencePortLikeCpp,
+};
 
 pub use catalogs::{
     AREA_TRIGGER_SHAPE_DATA_COUNT_LIKE_CPP, AreaTriggerCreatePropertiesOrbitPersistenceRowLikeCpp,

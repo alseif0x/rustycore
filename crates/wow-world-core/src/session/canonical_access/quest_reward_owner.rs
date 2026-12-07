@@ -125,6 +125,30 @@ impl OwnedPlayerCurrencyAccessLikeCpp<'_> {
 }
 
 impl QuestRewardPlayerAccessLikeCpp<'_> {
+    /// Deliver one quest-reward mail onto the canonical `Player` and notify the
+    /// client on the realm socket (`Player::RewardQuest` / `MailDraft::SendMailTo`,
+    /// #37 & #41).
+    pub fn deliver_quest_reward_mail_like_cpp(
+        &self,
+        mail: wow_entities::PlayerMailRecord,
+        notify_delay_secs: f32,
+    ) -> bool {
+        let delivered = self
+            .core
+            .with_owned_player_mut_like_cpp(|player| {
+                player.add_mail_like_cpp(mail);
+            })
+            .is_some();
+        if delivered {
+            self.core
+                .packet_publication_access_like_cpp()
+                .send_packet_realm(&wow_packet::packets::mail::NotifyReceivedMail {
+                    delay: notify_delay_secs,
+                });
+        }
+        delivered
+    }
+
     /// Resolve the selected quest skill through the canonical skill records,
     /// retaining the World fixture fallback only for an absent owner.
     pub fn resolved_quest_skill_value_like_cpp(

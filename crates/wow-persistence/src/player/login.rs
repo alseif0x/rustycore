@@ -360,14 +360,18 @@ pub struct PlayerAchievementDataLoadLikeCpp {
 
 /// C++ `CHAR_SEL_MAIL` projection installed into the canonical Player during
 /// `Player::LoadFromDB`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PlayerMailLoadRowLikeCpp {
-    pub mail_id: u32,
+    pub mail_id: u64,
     pub message_type: u8,
     pub sender: u64,
     pub receiver: u64,
+    pub subject: String,
+    pub body: String,
     pub expire_time: u64,
     pub deliver_time: u64,
+    pub money: u64,
+    pub cod: u64,
     pub checked_flags: u32,
     pub stationery_id: i32,
     pub template_id: u32,

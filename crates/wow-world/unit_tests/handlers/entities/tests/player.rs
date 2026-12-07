@@ -664,6 +664,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 1,
             stationery_id: 41,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 2,
@@ -675,6 +676,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 42,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 3,
@@ -686,6 +688,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 43,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 4,
@@ -697,6 +700,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 44,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 5,
@@ -708,6 +712,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 45,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 6,
@@ -719,6 +724,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 46,
             template_id: None,
+            ..Default::default()
         },
         wow_entities::PlayerMailRecord {
             mail_id: 7,
@@ -730,6 +736,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
             checked_flags: 0,
             stationery_id: 47,
             template_id: None,
+            ..Default::default()
         },
     ]));
 

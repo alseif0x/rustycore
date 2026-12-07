@@ -1526,6 +1526,55 @@
   "handler": "handle_low_level_raid2"
  },
  {
+  "opcode": "MailCreateTextItem",
+  "value": 13627,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_create_text_item"
+ },
+ {
+  "opcode": "MailDelete",
+  "value": 12837,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_delete"
+ },
+ {
+  "opcode": "MailGetList",
+  "value": 13622,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_get_mail_list"
+ },
+ {
+  "opcode": "MailMarkAsRead",
+  "value": 13626,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_mark_as_read"
+ },
+ {
+  "opcode": "MailReturnToSender",
+  "value": 13912,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_return_to_sender"
+ },
+ {
+  "opcode": "MailTakeItem",
+  "value": 13624,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_take_item"
+ },
+ {
+  "opcode": "MailTakeMoney",
+  "value": 13623,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_mail_take_money"
+ },
+ {
   "opcode": "MasterLootItem",
   "value": 12818,
   "status": "LoggedIn",
@@ -2756,6 +2805,13 @@
   "status": "LoggedIn",
   "processing": "ThreadUnsafe",
   "handler": "handle_send_contact_list"
+ },
+ {
+  "opcode": "SendMail",
+  "value": 13819,
+  "status": "LoggedIn",
+  "processing": "ThreadUnsafe",
+  "handler": "handle_send_mail"
  },
  {
   "opcode": "SendTextEmote",

@@ -13,6 +13,7 @@ pub mod conditions;
 pub mod creature;
 pub mod currency;
 pub mod item;
+pub mod mail;
 pub mod movement;
 pub mod object;
 pub mod opcodes;
