@@ -506,9 +506,11 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
     host.split_spell_state_mut()
         .0
         .clear_represented_spell_execute_log_effects_like_cpp();
+    let mut proc_damage_dealt: u32 = 0;
+    let mut proc_heal_dealt: u32 = 0;
     for (
         direct_effect_type,
-        direct_effect_base_points,
+        raw_direct_effect_base_points,
         direct_effect_index,
         direct_effect_misc_value_1,
         direct_effect_trigger_spell,
@@ -516,6 +518,13 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         direct_effect_amplitude,
     ) in direct_spell_effects_like_cpp
     {
+        let direct_effect_base_points = if direct_effect_index == 0 {
+            metadata
+                .triggered_effect_base_points_override_like_cpp
+                .unwrap_or(raw_direct_effect_base_points)
+        } else {
+            raw_direct_effect_base_points
+        };
         let direct_effect_target_data = effect_target_data_like_cpp
             .iter()
             .find(|(effect_index, _)| *effect_index == direct_effect_index)
@@ -602,6 +611,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                         heal_amount,
                     )
                     .await?;
+                    proc_heal_dealt = proc_heal_dealt.saturating_add(heal_amount.max(1));
                 } else {
                     debug!(
                         account = host.core().account_id,
@@ -622,6 +632,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                         heal_amount,
                     )
                     .await?;
+                    proc_heal_dealt = proc_heal_dealt.saturating_add(heal_amount.max(1));
                 } else {
                     debug!(
                         account = host.core().account_id,
@@ -641,6 +652,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     target_guid,
                 )
                 .await?;
+                proc_heal_dealt = proc_heal_dealt.saturating_add(1);
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_HEAL_PCT => {
                 apply_heal_pct_like_cpp(
@@ -651,6 +663,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     target_guid,
                 )
                 .await?;
+                proc_heal_dealt = proc_heal_dealt.saturating_add(1);
             }
             x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_ADD_EXTRA_ATTACKS => {
                 apply_add_extra_attacks_effect_like_cpp(
@@ -994,6 +1007,7 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                         spell_visual_id,
                     )
                     .await?;
+                    proc_damage_dealt = proc_damage_dealt.saturating_add(damage_amount);
                 } else {
                     debug!(
                         account = host.core().account_id,
@@ -1502,6 +1516,26 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         metadata = host.take_server_normal_cast_item_like_cpp(&spell_info, metadata)?;
     }
 
+    let proc_school_mask = host
+        .hub_ref()
+        .catalogs
+        .spell_store()
+        .and_then(|store| {
+            store.hit_metadata_for_difficulty_like_cpp(
+                spell_id,
+                spell_difficulty_id,
+                host.hub_ref()
+                    .catalogs
+                    .difficulty_store()
+                    .map(AsRef::as_ref),
+            )
+        })
+        .map_or(1u8, |m| m.school_mask.max(1));
+    let proc_has_power_cost = spell_info
+        .power_costs
+        .iter()
+        .any(|c| c.mana_cost > 0 || c.power_cost_pct > 0.0 || c.power_cost_max_pct > 0.0);
+
     complete_spell_execution_like_cpp(
         host,
         spell_id,
@@ -1513,6 +1547,76 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         selected_full_server_aura,
         selected_cast_threat_plan,
     )?;
+
+    // Issue #33: dispatch C++ `Unit::ProcSkillsAndAuras` after spell effects and
+    // completion packets have been published.
+    let (type_mask_actor, type_mask_action_target, spell_type_mask, spell_phase_mask) =
+        if proc_damage_dealt > 0 {
+            (
+                [
+                    wow_data::spell::PROC_FLAG_DEAL_HARMFUL_SPELL_LIKE_CPP,
+                    wow_data::spell::PROC_FLAG_2_CAST_SUCCESSFUL_LIKE_CPP,
+                ],
+                [
+                    wow_data::spell::PROC_FLAG_TAKE_HARMFUL_SPELL_LIKE_CPP
+                        | wow_data::spell::PROC_FLAG_TAKE_ANY_DAMAGE_LIKE_CPP,
+                    0,
+                ],
+                wow_data::spell::PROC_SPELL_TYPE_DAMAGE_LIKE_CPP,
+                wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP
+                    | wow_data::spell::PROC_SPELL_PHASE_FINISH_LIKE_CPP,
+            )
+        } else if proc_heal_dealt > 0 {
+            (
+                [
+                    wow_data::spell::PROC_FLAG_DEAL_HELPFUL_SPELL_LIKE_CPP,
+                    wow_data::spell::PROC_FLAG_2_CAST_SUCCESSFUL_LIKE_CPP,
+                ],
+                [wow_data::spell::PROC_FLAG_TAKE_HELPFUL_SPELL_LIKE_CPP, 0],
+                wow_data::spell::PROC_SPELL_TYPE_HEAL_LIKE_CPP,
+                wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP
+                    | wow_data::spell::PROC_SPELL_PHASE_FINISH_LIKE_CPP,
+            )
+        } else {
+            (
+                [
+                    wow_data::spell::PROC_FLAG_DEAL_HELPFUL_SPELL_LIKE_CPP,
+                    wow_data::spell::PROC_FLAG_2_CAST_SUCCESSFUL_LIKE_CPP,
+                ],
+                [0, 0],
+                wow_data::spell::PROC_SPELL_TYPE_NO_DMG_HEAL_LIKE_CPP,
+                wow_data::spell::PROC_SPELL_PHASE_CAST_LIKE_CPP
+                    | wow_data::spell::PROC_SPELL_PHASE_FINISH_LIKE_CPP,
+            )
+        };
+    let proc_event = crate::ProcEventRuntimeInfoLikeCpp {
+        actor_guid: caster_guid,
+        action_target_guid: target_guid,
+        type_mask_actor,
+        type_mask_action_target,
+        spell_type_mask,
+        spell_phase_mask,
+        hit_mask: wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP,
+        school_mask: proc_school_mask,
+        triggering_spell_id: Some(spell_id),
+        triggering_spell_difficulty: spell_difficulty_id,
+        triggering_spell_is_triggered: metadata.trigger_cast_flags_like_cpp != 0,
+        triggering_spell_from_item: metadata.cast_item_entry.is_some()
+            || metadata.cast_item_guid.is_some(),
+        triggering_spell_triggered_by_aura_spell_id: metadata.triggering_aura_spell_id_like_cpp,
+        triggering_spell_proc_chain_length: metadata.proc_chain_length_like_cpp,
+        triggering_spell_has_positive_power_cost: Some(proc_has_power_cost),
+        damage_amount: proc_damage_dealt,
+        heal_amount: proc_heal_dealt,
+        ..Default::default()
+    };
+    let _ = crate::trigger_auras_proc_on_event_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        &proc_event,
+    )
+    .await;
 
     Ok(())
 }

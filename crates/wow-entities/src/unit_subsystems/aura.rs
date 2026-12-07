@@ -11,9 +11,11 @@ use std::collections::BTreeMap;
 mod application_order;
 mod duration;
 mod periodic;
+mod proc_state;
 
 pub use duration::legacy_aura_duration_pair;
 pub use periodic::PeriodicAuraTickStateLikeCpp;
+pub use proc_state::AuraProcRuntimeStateLikeCpp;
 
 /// Minimal bridge for TrinityCore `Unit` aura containers.
 ///
@@ -83,6 +85,9 @@ pub struct AuraSubsystem {
     /// Canonical periodic tick timer per `(aura_slot, effect_index)`
     /// (`AuraEffect::Update`, `SpellAuraEffects.cpp:1080-1102`).
     periodic_ticks_like_cpp: HashMap<(u8, u32), PeriodicAuraTickStateLikeCpp>,
+    /// Canonical per-aura-slot proc state (charges, internal cooldown, rPPM
+    /// timestamps; `SpellAuras.cpp:1750-1792`, `1997-2012`).
+    proc_states_like_cpp: HashMap<u8, AuraProcRuntimeStateLikeCpp>,
     /// C++ `Unit::m_transformSpell`: the spell id of the active transform aura
     /// (`AuraEffect::HandleAuraTransform`), or zero when none is active.
     ///
@@ -464,6 +469,7 @@ impl AuraSubsystem {
             }
         } else {
             self.clear_periodic_ticks_for_slot_like_cpp(slot);
+            self.proc_states_like_cpp.remove(&slot);
         }
         self.invalidate_spell_hit_aura_authority_like_cpp();
     }
@@ -471,6 +477,35 @@ impl AuraSubsystem {
     pub fn clear_periodic_ticks_for_slot_like_cpp(&mut self, slot: u8) {
         self.periodic_ticks_like_cpp
             .retain(|(tick_slot, _), _| *tick_slot != slot);
+    }
+
+    pub fn init_aura_proc_state_like_cpp(&mut self, slot: u8, charges: u8, now: Instant) {
+        self.proc_states_like_cpp
+            .insert(slot, AuraProcRuntimeStateLikeCpp::new(charges, now));
+    }
+
+    pub fn aura_proc_state_like_cpp(&self, slot: u8) -> Option<&AuraProcRuntimeStateLikeCpp> {
+        self.proc_states_like_cpp.get(&slot)
+    }
+
+    pub fn aura_proc_state_mut_or_init_like_cpp(
+        &mut self,
+        slot: u8,
+        default_charges: u8,
+        now: Instant,
+    ) -> &mut AuraProcRuntimeStateLikeCpp {
+        self.proc_states_like_cpp
+            .entry(slot)
+            .or_insert_with(|| AuraProcRuntimeStateLikeCpp::new(default_charges, now))
+    }
+
+    /// C++ `Aura::ModStackAmount(delta)` on a canonical runtime aura slot.
+    /// Returns the new stack count (`0` means the caller should remove the aura).
+    pub fn mod_runtime_aura_stack_count_like_cpp(&mut self, slot: u8, delta: i8) -> Option<u8> {
+        let app = self.runtime_applications_like_cpp.get_mut(&slot)?;
+        let next = i16::from(app.stack_count) + i16::from(delta);
+        app.stack_count = next.clamp(0, i16::from(u8::MAX)) as u8;
+        Some(app.stack_count)
     }
 
     /// Advance the canonical periodic tick timer for `(slot, effect_index)` by
@@ -500,6 +535,7 @@ impl AuraSubsystem {
         let removed = self.runtime_applications_like_cpp.remove(&slot);
         self.aura_persistence_metadata_by_slot.remove(&slot);
         self.clear_periodic_ticks_for_slot_like_cpp(slot);
+        self.proc_states_like_cpp.remove(&slot);
         if let Some(aura) = &removed {
             self.note_player_phase_change(aura, -1);
             self.invalidate_spell_hit_aura_authority_like_cpp();

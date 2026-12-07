@@ -89,6 +89,16 @@ pub struct SpellCastMetadata {
     /// Optional remaining-time override for the race-selected spirit-healer
     /// sickness aura. Its maximum duration continues to come from SpellDuration.
     pub resurrection_sickness_remaining_ms: Option<u32>,
+    /// C++ `Spell::m_triggeredByAuraSpell`: the aura spell ID that triggered
+    /// this cast via proc, preventing an aura from re-proccing off itself
+    /// (`SpellAuras.cpp:1805`).
+    pub triggering_aura_spell_id_like_cpp: Option<i32>,
+    /// C++ `Spell::m_procChainLength` (`Unit.cpp:5387`), capped at
+    /// `ProcChainHardLimit = 10` to prevent infinite proc recursion.
+    pub proc_chain_length_like_cpp: i32,
+    /// C++ `SPELLVALUE_BASE_POINT0` override used by
+    /// `SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE` (`SpellAuraEffects.cpp:5980`).
+    pub triggered_effect_base_points_override_like_cpp: Option<i32>,
 }
 
 impl Default for SpellCastMetadata {
@@ -122,6 +132,9 @@ impl Default for SpellCastMetadata {
             delay_at_damage_count: 0,
             delayed_missile_impact_like_cpp: false,
             resurrection_sickness_remaining_ms: None,
+            triggering_aura_spell_id_like_cpp: None,
+            proc_chain_length_like_cpp: 0,
+            triggered_effect_base_points_override_like_cpp: None,
         }
     }
 }

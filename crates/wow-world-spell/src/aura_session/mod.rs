@@ -28,6 +28,7 @@ mod aura_state;
 mod duration;
 mod mount;
 mod periodic_and_cc;
+mod proc_engine;
 mod publication;
 mod selected_caster;
 pub(crate) mod selected_catalog;
@@ -47,6 +48,7 @@ pub use aura_state::*;
 pub use duration::*;
 pub use mount::*;
 pub use periodic_and_cc::*;
+pub use proc_engine::*;
 pub use publication::*;
 pub(super) use selected_caster::selected_caster_level;
 pub use selected_charges::{

@@ -35,10 +35,12 @@ pub use aura_rows::{CharacterAuraEffectRowLikeCpp, CharacterAuraRowLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::update_represented_flight_flags_for_flight_aura_like_cpp;
 pub use aura_session::{
-    AuraHostLikeCpp, SelectedAuraLifetimeResult, apply_dispel_effect_like_cpp,
+    AuraHostLikeCpp, PROC_CHAIN_HARD_LIMIT_LIKE_CPP, ProcDispatchSummaryLikeCpp,
+    ProcEventRuntimeInfoLikeCpp, SelectedAuraLifetimeResult, apply_dispel_effect_like_cpp,
+    calc_ppm_proc_chance_like_cpp, calc_proc_chance_like_cpp, calc_real_ppm_proc_chance_like_cpp,
     clear_non_death_persistent_player_auras_on_death_like_cpp, insert_player_visible_aura_like_cpp,
-    load_represented_character_auras_like_cpp, next_player_visible_aura_slot_like_cpp,
-    remove_auras_with_interrupt_flags_like_cpp,
+    load_represented_character_auras_like_cpp, melee_hit_mask_from_hit_info_like_cpp,
+    next_player_visible_aura_slot_like_cpp, remove_auras_with_interrupt_flags_like_cpp,
     remove_indoor_outdoor_auras_for_current_position_represented_like_cpp,
     remove_moving_or_turning_interrupt_auras_for_far_teleport_like_cpp,
     remove_represented_auras_due_to_item_spell_like_cpp,
@@ -49,7 +51,10 @@ pub use aura_session::{
     represented_trait_config_aura_source_is_empty_like_cpp, send_aura_update_applied,
     set_player_aura_duration, sync_creature_cc_unit_flags_like_cpp,
     sync_player_cc_unit_flags_like_cpp, tick_auras_expiry_only, tick_periodic_auras_like_cpp,
-    tick_selected_aura_lifetimes, update_player_collision_height_like_cpp,
+    tick_selected_aura_lifetimes, trigger_auras_proc_on_event_like_cpp,
+    trigger_auras_proc_on_event_with_clock_and_roller_like_cpp,
+    trigger_creature_melee_taken_proc_like_cpp, trigger_melee_proc_on_player_session_like_cpp,
+    trigger_player_melee_swings_proc_like_cpp, update_player_collision_height_like_cpp,
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use aura_session::{

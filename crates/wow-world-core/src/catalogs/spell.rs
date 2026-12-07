@@ -216,8 +216,7 @@ impl SpellCatalogsLikeCpp {
     pub fn spell_misc_store(&self) -> Option<&Arc<wow_data::SpellMiscStore>> {
         self.spell_misc_store.as_ref()
     }
-    #[allow(dead_code)]
-    pub(crate) fn spell_proc_store(&self) -> Option<&Arc<wow_data::SpellProcStoreLikeCpp>> {
+    pub fn spell_proc_store(&self) -> Option<&Arc<wow_data::SpellProcStoreLikeCpp>> {
         self.spell_proc_store.as_ref()
     }
     pub fn spell_range_store(&self) -> Option<&Arc<wow_data::SpellRangeStore>> {

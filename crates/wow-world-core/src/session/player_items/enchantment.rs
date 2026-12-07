@@ -109,11 +109,10 @@ impl crate::session::state::SessionCatalogs {
         self.spell_catalogs.spell_enchant_proc_store = Some(store);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn spell_enchant_proc_event_like_cpp(
         &self,
         enchantment_id: u32,
-    ) -> Option<&SpellEnchantProcEntryLikeCpp> {
+    ) -> Option<&wow_data::SpellEnchantProcEntryLikeCpp> {
         self.spell_catalogs
             .spell_enchant_proc_store
             .as_ref()
