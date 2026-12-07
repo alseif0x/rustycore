@@ -47,6 +47,7 @@ pub mod hotfix_delivery_metadata_adapter;
 pub mod instance_lock_persistence_adapter;
 pub mod loader;
 mod loot_money_criteria;
+pub mod mail_adapter;
 pub mod map_corpse_adapter;
 pub mod migration;
 pub mod packet_spoof_ban_adapter;
@@ -136,6 +137,7 @@ pub use player::{CharacterIdentityCacheEntryLikeCpp, CharacterIdentityCacheLikeC
 pub use player::{
     MariaDbPlayerNameQueryPersistenceAdapterLikeCpp, build_player_name_query_port_like_cpp,
 };
+pub use mail_adapter::MariaDbPlayerMailPersistenceAdapterLikeCpp;
 pub use player_trade_adapter::MariaDbPlayerTradePersistenceAdapterLikeCpp;
 pub use query_holder::{SqlQueryHolder, SqlQueryHolderResult};
 pub use quest::MariaDbQuestCatalogPersistenceAdapterLikeCpp;

@@ -1,0 +1,160 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! SQLx-free persistence capability for the durable mail lifecycle (#37).
+//!
+//! C++ anchors (`/home/server/woltk-trinity-legacy`):
+//! - `Mails/Mail.cpp` (`MailDraft::SendMailTo`, `SendReturnToSender`)
+//! - `Handlers/MailHandler.cpp` (`HandleSendMail`, `HandleMailTakeMoney`,
+//!   `HandleMailTakeItem`, `HandleMailReturnToSender`, `HandleMailDelete`,
+//!   `HandleMailMarkAsRead`)
+
+use crate::PersistenceFutureLikeCpp;
+
+/// Lookup projection for an offline mail recipient (`MailHandler.cpp:318-331`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailRecipientLookupLikeCpp {
+    pub guid_low: u64,
+    pub account_id: u32,
+    pub race: u8,
+    pub level: u8,
+    pub mail_count: u64,
+}
+
+/// Exact `CHAR_INS_MAIL` insert row (`Mail.cpp:223-238`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailInsertRowLikeCpp {
+    pub mail_id: u64,
+    pub message_type: u8,
+    pub stationery: i8,
+    pub mail_template_id: u16,
+    pub sender: u64,
+    pub receiver: u64,
+    pub subject: String,
+    pub body: String,
+    pub has_items: bool,
+    pub expire_time: i64,
+    pub deliver_time: i64,
+    pub money: u64,
+    pub cod: u64,
+    pub checked: u8,
+}
+
+/// Attached item row in `mail_items` plus optional inventory transfer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailSendItemTransferLikeCpp {
+    pub item_guid: u64,
+    pub from_owner_guid: u64,
+    pub to_owner_guid: u64,
+    pub delete_from_sender_inventory: bool,
+}
+
+/// Atomic send-mail transaction (`MailHandler.cpp:251-309`, `Mail.cpp:192-248`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailSendPersistenceRequestLikeCpp {
+    pub mail: MailInsertRowLikeCpp,
+    pub items: Vec<MailSendItemTransferLikeCpp>,
+    /// Optional sender post-postage/send-money balance (`CHAR_UPD_CHAR_MONEY`).
+    pub sender_money_after: Option<(u64, u64)>,
+}
+
+/// Atomic take-money transaction (`MailHandler.cpp:549-552`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailTakeMoneyPersistenceRequestLikeCpp {
+    pub mail_id: u64,
+    pub receiver_guid: u64,
+    pub receiver_money_after: u64,
+    pub has_items: bool,
+    pub expire_time: i64,
+    pub deliver_time: i64,
+    pub cod: u64,
+    pub checked: u8,
+}
+
+/// Atomic take-item transaction (`MailHandler.cpp:459-513`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailTakeItemPersistenceRequestLikeCpp {
+    pub mail_id: u64,
+    pub receiver_guid: u64,
+    pub item_guid: u64,
+    pub dest_bag_guid: u64,
+    pub dest_slot: u8,
+    pub has_items_after: bool,
+    pub expire_time: i64,
+    pub deliver_time: i64,
+    pub money_after: u64,
+    pub checked: u8,
+    /// Optional COD payment mail sent back to the original sender + receiver balance after COD debit.
+    pub cod_payment_mail: Option<MailInsertRowLikeCpp>,
+    pub receiver_money_after: Option<u64>,
+}
+
+/// Atomic return-to-sender transaction (`MailHandler.cpp:385-416`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MailReturnPersistenceRequestLikeCpp {
+    pub original_mail_id: u64,
+    pub return_mail: Option<MailInsertRowLikeCpp>,
+    pub item_guids: Vec<u64>,
+}
+
+/// Update or delete mail state (`MailHandler.cpp:348, 367, 626`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MailStateUpdatePersistenceRequestLikeCpp {
+    Update {
+        mail_id: u64,
+        has_items: bool,
+        expire_time: i64,
+        deliver_time: i64,
+        money: u64,
+        cod: u64,
+        checked: u8,
+    },
+    Delete {
+        mail_id: u64,
+    },
+}
+
+/// Classified transactional commit result for mail mutations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MailPersistenceOutcomeLikeCpp {
+    Committed,
+    DefinitelyRolledBack { reason: String },
+    CommitOutcomeUnknown { reason: String },
+}
+
+/// SQLx-free durable mail persistence capability.
+pub trait PlayerMailPersistencePortLikeCpp: Send + Sync {
+    fn next_mail_id_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<u64, String>>;
+
+    fn lookup_recipient_by_name_like_cpp(
+        &self,
+        normalized_name: String,
+    ) -> PersistenceFutureLikeCpp<'_, Result<Option<MailRecipientLookupLikeCpp>, String>>;
+
+    fn persist_send_mail_like_cpp(
+        &self,
+        request: MailSendPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+
+    fn persist_take_money_like_cpp(
+        &self,
+        request: MailTakeMoneyPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+
+    fn persist_take_item_like_cpp(
+        &self,
+        request: MailTakeItemPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+
+    fn persist_return_mail_like_cpp(
+        &self,
+        request: MailReturnPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+
+    fn persist_update_mail_state_like_cpp(
+        &self,
+        request: MailStateUpdatePersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+}

@@ -1,0 +1,168 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Bounded online mail recipient resolution and delivery on [`PlayerRegistry`] (#37).
+//!
+//! C++ anchors (`/home/server/woltk-trinity-legacy`):
+//! - `Mails/Mail.cpp` (`MailDraft::SendMailTo` online receiver `AddNewMailDeliverTime` /
+//!   `AddMail` / `AddMItem` + `SendNotifyReceivedMail`)
+
+use super::*;
+use wow_entities::{Item, PlayerMailRecord};
+use wow_packet::ServerPacket;
+use wow_packet::packets::mail::NotifyReceivedMail;
+
+/// Owned projection for an online mail recipient resolved from [`PlayerRegistry`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnlineMailRecipientLikeCpp {
+    pub guid: ObjectGuid,
+    pub account_id: u32,
+    pub race: u8,
+    pub name: String,
+    pub mail_count: usize,
+    pub registration: PlayerRegistration,
+}
+
+impl PlayerRegistry {
+    /// Resolve one connected mail recipient by case-insensitive character name.
+    #[must_use]
+    pub fn online_mail_recipient_by_name_like_cpp(
+        &self,
+        player_name: &str,
+    ) -> Option<OnlineMailRecipientLikeCpp> {
+        let found = self.entries.iter().find_map(|entry| {
+            entry
+                .identity
+                .player_name
+                .eq_ignore_ascii_case(player_name)
+                .then(|| {
+                    (
+                        *entry.key(),
+                        entry.generation,
+                        entry.identity.account_id,
+                        entry.identity.race,
+                        entry.identity.player_name.clone(),
+                        entry.placement.map_id,
+                        entry.placement.instance_id,
+                    )
+                })
+        })?;
+        let (guid, generation, account_id, race, name, map_id, instance_id) = found;
+        let mail_count = self
+            .canonical_at(guid, map_id, instance_id, |player| {
+                player.mails_like_cpp().len()
+            })
+            .unwrap_or(0);
+        Some(OnlineMailRecipientLikeCpp {
+            guid,
+            account_id,
+            race,
+            name,
+            mail_count,
+            registration: PlayerRegistration { guid, generation },
+        })
+    }
+
+    /// Resolve one connected mail recipient by GUID.
+    #[must_use]
+    pub fn online_mail_recipient_by_guid_like_cpp(
+        &self,
+        guid: ObjectGuid,
+    ) -> Option<OnlineMailRecipientLikeCpp> {
+        let found = {
+            let entry = self.entries.get(&guid)?;
+            (
+                entry.generation,
+                entry.identity.account_id,
+                entry.identity.race,
+                entry.identity.player_name.clone(),
+                entry.placement.map_id,
+                entry.placement.instance_id,
+            )
+        };
+        let (generation, account_id, race, name, map_id, instance_id) = found;
+        let mail_count = self
+            .canonical_at(guid, map_id, instance_id, |player| {
+                player.mails_like_cpp().len()
+            })
+            .unwrap_or(0);
+        Some(OnlineMailRecipientLikeCpp {
+            guid,
+            account_id,
+            race,
+            name,
+            mail_count,
+            registration: PlayerRegistration { guid, generation },
+        })
+    }
+
+    /// Deliver one committed mail (and its attached item instances) onto an
+    /// online recipient's canonical `Player` and notify them via
+    /// `SMSG_NOTIFY_RECEIVED_MAIL` on the realm socket.
+    ///
+    /// Returns `true` when the recipient was online and their canonical
+    /// `Player` received the mail.
+    pub fn deliver_online_mail_like_cpp(
+        &self,
+        receiver_guid: ObjectGuid,
+        mail: PlayerMailRecord,
+        items: Vec<Item>,
+        notify_delay_secs: f32,
+    ) -> bool {
+        let Some((registration, map_id, instance_id)) = self.entries.get(&receiver_guid).map(
+            |entry| {
+                (
+                    PlayerRegistration {
+                        guid: receiver_guid,
+                        generation: entry.generation,
+                    },
+                    entry.placement.map_id,
+                    entry.placement.instance_id,
+                )
+            },
+        ) else {
+            return false;
+        };
+
+        let delivered = self
+            .canonical_at_mut(receiver_guid, map_id, instance_id, |player| {
+                for item in items {
+                    let item_guid = item.object().guid().counter() as u64;
+                    player.add_mail_item_like_cpp(item_guid, item);
+                }
+                player.add_mail_like_cpp(mail);
+            })
+            .is_some();
+
+        if delivered {
+            let bytes = NotifyReceivedMail {
+                delay: notify_delay_secs,
+            }
+            .to_bytes();
+            let _ = self.send_current_realm_packet(registration, bytes);
+        }
+        delivered
+    }
+}
+
+pub fn online_mail_recipient_by_name_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    player_name: &str,
+) -> Option<OnlineMailRecipientLikeCpp> {
+    core.player_registry()?
+        .online_mail_recipient_by_name_like_cpp(player_name)
+}
+
+pub fn deliver_online_mail_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    receiver_guid: ObjectGuid,
+    mail: PlayerMailRecord,
+    items: Vec<Item>,
+    notify_delay_secs: f32,
+) -> bool {
+    core.player_registry().is_some_and(|reg| {
+        reg.deliver_online_mail_like_cpp(receiver_guid, mail, items, notify_delay_secs)
+    })
+}

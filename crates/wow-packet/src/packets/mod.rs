@@ -17,6 +17,7 @@ pub mod inspect;
 pub mod instance;
 pub mod item;
 pub mod loot;
+pub mod mail;
 pub mod misc;
 pub mod movement;
 pub mod party;

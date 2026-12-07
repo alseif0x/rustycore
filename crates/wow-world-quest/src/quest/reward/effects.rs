@@ -86,6 +86,55 @@ impl QuestRewardCx<'_> {
         quest: &wow_data::quest::QuestTemplate,
         quest_giver_guid: wow_core::ObjectGuid,
     ) {
+        if quest.reward_mail_template_id != 0 {
+            static QUEST_REWARD_MAIL_ID_SEQ_LIKE_CPP: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(1_000_000_000);
+
+            let now = wow_core::GameTime::now().as_secs();
+            let delay = u64::from(quest.reward_mail_delay_secs);
+            let deliver_time = now.saturating_add(delay);
+            let expire_time =
+                deliver_time.saturating_add(wow_constants::mail::MAIL_EXPIRE_DEFAULT_SECS_LIKE_CPP);
+            let (message_type, sender) = if quest.reward_mail_sender_entry != 0 {
+                (
+                    wow_constants::mail::mail_message_type::MAIL_CREATURE,
+                    u64::from(quest.reward_mail_sender_entry),
+                )
+            } else if quest_giver_guid.is_game_object() {
+                (
+                    wow_constants::mail::mail_message_type::MAIL_GAMEOBJECT,
+                    u64::from(quest_giver_guid.entry()),
+                )
+            } else {
+                (
+                    wow_constants::mail::mail_message_type::MAIL_CREATURE,
+                    u64::from(quest_giver_guid.entry()),
+                )
+            };
+            let mail_id = QUEST_REWARD_MAIL_ID_SEQ_LIKE_CPP
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let record = wow_entities::PlayerMailRecord {
+                mail_id,
+                message_type,
+                sender,
+                receiver: 0,
+                template_id: Some(quest.reward_mail_template_id),
+                deliver_time,
+                expire_time,
+                checked_flags: wow_constants::mail::mail_check_mask::MAIL_CHECK_MASK_NONE,
+                stationery_id: wow_constants::mail::mail_stationery::MAIL_STATIONERY_DEFAULT,
+                subject: String::new(),
+                body: String::new(),
+                money: 0,
+                cod: 0,
+                items: Vec::new(),
+                state: wow_constants::mail::mail_state::MAIL_STATE_CHANGED,
+            };
+            let _ = self
+                .player
+                .deliver_quest_reward_mail_like_cpp(record, delay as f32);
+        }
+
         #[cfg(any(test, feature = "test-fixtures"))]
         if self.world_test_consumer && quest.reward_mail_template_id != 0 {
             self.quest_state.fixture_record_quest_reward_mail_like_cpp(
@@ -103,8 +152,6 @@ impl QuestRewardCx<'_> {
                 },
             );
         }
-        #[cfg(not(any(test, feature = "test-fixtures")))]
-        let _ = (quest, quest_giver_guid);
     }
 
     pub fn record_represented_quest_reward_spell_casts_like_cpp(

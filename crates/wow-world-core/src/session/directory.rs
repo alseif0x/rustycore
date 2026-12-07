@@ -505,6 +505,8 @@ mod group_state;
 mod identity;
 #[path = "directory/loot.rs"]
 mod loot;
+#[path = "directory/mail.rs"]
+mod mail;
 #[path = "directory/name_query.rs"]
 mod name_query;
 #[path = "directory/recipient_queries.rs"]
@@ -513,6 +515,10 @@ mod recipient_queries;
 #[path = "directory/test_fixtures.rs"]
 mod test_fixtures;
 pub use identity::PlayerDirectoryIdentityLikeCpp;
+pub use mail::{
+    OnlineMailRecipientLikeCpp, deliver_online_mail_from_core_like_cpp,
+    online_mail_recipient_by_name_from_core_like_cpp,
+};
 pub use name_query::PlayerNameQuerySnapshotLikeCpp;
 
 /// Thread-safe directory of active player sessions, keyed by player GUID.

@@ -15,6 +15,7 @@ pub mod creature_create;
 mod dynamic_object;
 mod game_object;
 mod item;
+mod mail;
 mod object;
 mod object_accessor;
 mod pet;
@@ -33,6 +34,7 @@ mod vehicle;
 mod world_object;
 
 pub use character_rules::represented_character_rename_name_result_like_cpp;
+pub use mail::PlayerMailItemRecord;
 pub use player::{
     QuestBoundItemObjectiveProgressLikeCpp, QuestItemObjectiveProgressLikeCpp,
     RepresentedPendingBind, is_buyback_slot,

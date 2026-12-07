@@ -47,6 +47,12 @@ impl crate::session::HubMut<'_> {
                 expire_time: row.expire_time,
                 checked_flags: row.checked_flags,
                 stationery_id: row.stationery_id,
+                subject: row.subject,
+                body: row.body,
+                money: row.money,
+                cod: row.cod,
+                items: Vec::new(),
+                state: wow_constants::mail::mail_state::MAIL_STATE_UNCHANGED,
             })
             .collect();
         if !self.shared().replace_owned_player_mails_like_cpp(mails) {
