@@ -18,6 +18,7 @@
 //! frozen Player-lifecycle order is documented in
 //! `docs/migration/player-lifecycle-persistence-contract.md` (#187).
 
+mod auction;
 mod catalogs;
 mod character_administration;
 mod hotfix;
@@ -35,6 +36,12 @@ mod stored_item;
 mod vendor_trade;
 mod world;
 
+pub use auction::{
+    AuctionBidPersistenceRequestLikeCpp, AuctionBuyoutPersistenceRequestLikeCpp,
+    AuctionCancelPersistenceRequestLikeCpp, AuctionExpirePersistenceRequestLikeCpp,
+    AuctionHousePersistencePortLikeCpp, AuctionPersistenceOutcomeLikeCpp,
+    AuctionSellPersistenceRequestLikeCpp, LoadedAuctionRowLikeCpp,
+};
 pub use mail::{
     MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp, MailRecipientLookupLikeCpp,
     MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,

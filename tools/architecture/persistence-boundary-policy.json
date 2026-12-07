@@ -1926,6 +1926,606 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn auction_bid_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn auction_bid_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn auction_bid_statements_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn auction_buyout_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn auction_buyout_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn auction_buyout_statements_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn auction_cancel_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn auction_cancel_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn auction_cancel_statements_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn auction_expire_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn auction_expire_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn auction_expire_statements_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn auction_sell_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn auction_sell_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn auction_sell_statements_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn push_ins_mail",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn push_ins_mail"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn push_ins_mail in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn push_ins_mail_item",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn push_ins_mail_item"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn push_ins_mail_item in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::fn stmt",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "fn stmt"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow fn stmt in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl MariaDbAuctionHousePersistenceAdapterLikeCpp::commit_statements",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbAuctionHousePersistenceAdapterLikeCpp::commit_statements"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl MariaDbAuctionHousePersistenceAdapterLikeCpp::commit_statements in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl MariaDbAuctionHousePersistenceAdapterLikeCpp::new",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbAuctionHousePersistenceAdapterLikeCpp::new"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl MariaDbAuctionHousePersistenceAdapterLikeCpp::new in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::load_auctions_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::load_auctions_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::load_auctions_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_auction_id_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_auction_id_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_auction_id_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_mail_id_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_mail_id_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_mail_id_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_bid_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_bid_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_bid_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_buyout_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_buyout_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_buyout_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_cancel_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_cancel_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_cancel_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_expire_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_expire_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_expire_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_sell_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_sell_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_sell_like_cpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow module in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::struct MariaDbAuctionHousePersistenceAdapterLikeCpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "struct MariaDbAuctionHousePersistenceAdapterLikeCpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow struct MariaDbAuctionHousePersistenceAdapterLikeCpp in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::battle_pet::account_adapter:crates/wow-database/src/battle_pet/account_adapter/mod.rs::module",
       "source_class": "production",
       "packages": [
@@ -34709,6 +35309,7 @@
         "wow-database"
       ],
       "sources": [
+        "crates/wow-database/src/auction_adapter.rs",
         "crates/wow-database/src/battle_pet/account_adapter/mod.rs",
         "crates/wow-database/src/battle_pet/selection_catalog_adapter.rs",
         "crates/wow-database/src/catalogs/area_trigger_template_adapter.rs",

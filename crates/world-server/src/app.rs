@@ -4175,21 +4175,14 @@ async fn run_inner(
     );
     let spell_store = Arc::new(spell_store);
 
-    // Shared group registry and pending invites
+    // Shared group registry, pending invites, and Auction House manager (#39)
     let group_registry = Arc::new(GroupRegistry::new());
     let pending_invites = Arc::new(PendingInvites::new());
-    let represented_group_persistence_adapter = Arc::new(
-        wow_database::represented_group_persistence_adapter::MariaDbRepresentedGroupPersistenceAdapterLikeCpp::new(
-            Arc::clone(&char_db),
-        ),
-    );
-    let group_load_summary = load_groups_from_character_database_like_cpp(
-        represented_group_persistence_adapter.as_ref(),
-        group_registry.as_ref(),
-        difficulty_store.as_ref(),
-    )
-    .await
-    .context("Failed to load C++ group startup state")?;
+    let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))))));
+    let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });
+    info!("Loaded {loaded_auctions} auctions from character DB");
+    let represented_group_persistence_adapter = Arc::new(wow_database::represented_group_persistence_adapter::MariaDbRepresentedGroupPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
+    let group_load_summary = load_groups_from_character_database_like_cpp(represented_group_persistence_adapter.as_ref(), group_registry.as_ref(), difficulty_store.as_ref()).await.context("Failed to load C++ group startup state")?;
     info!(
         "Loaded C++ group startup state: groups={} member-rows={} members={} skipped-groups={} skipped-members={}",
         group_load_summary.loaded_groups,
@@ -5145,15 +5138,13 @@ async fn run_inner(
             game_event_quest_complete_tx: game_event_quest_complete_tx,
             group_registry: Arc::clone(&group_registry),
             pending_invites: Arc::clone(&pending_invites),
+            auction_house: Arc::clone(&auction_house),
             loot_drop_rates: loot_drop_rates_like_cpp(&world_configs),
             reputation_rates: reputation_rates_like_cpp(&world_configs),
             repair_cost_rate: repair_cost_rate_like_cpp(&world_configs),
             durability_loss_on_death_rate: durability_loss_on_death_rate_like_cpp(&world_configs),
             death_policy: death_policy_like_cpp(&world_configs),
-            group_visibility_mode: world_configs
-                .get_int("CONFIG_GROUP_VISIBILITY")
-                .map(|value| value as i32)
-                .unwrap_or(1),
+            group_visibility_mode: world_configs.get_int("CONFIG_GROUP_VISIBILITY").map(|v| v as i32).unwrap_or(1),
             stats_limits: stats_limits_like_cpp(&world_configs),
             reset_schedule: reset_schedule_like_cpp(&world_configs),
             offhand_check_at_spell_unlearn: world_config_bool(

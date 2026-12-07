@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 mod auction;
+mod auction_ops;
 mod cancel_temp_enchantment;
 mod equipment_sets;
 mod equipment_sets_save;

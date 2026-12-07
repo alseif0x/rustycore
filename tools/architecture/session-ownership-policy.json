@@ -55079,6 +55079,19 @@
         },
         {
           "package": "wow-world-core",
+          "module": "crate::player_directory::mail",
+          "source": "crates/wow-world-core/src/lib.rs",
+          "enclosing": "fn send_online_packet_from_core_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
           "module": "crate::session::admission",
           "source": "crates/wow-world-core/src/session/admission.rs",
           "enclosing": "impl SessionCore::kick_packet_spoof_affected_sessions_like_cpp",

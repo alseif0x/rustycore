@@ -517,7 +517,7 @@ mod test_fixtures;
 pub use identity::PlayerDirectoryIdentityLikeCpp;
 pub use mail::{
     OnlineMailRecipientLikeCpp, deliver_online_mail_from_core_like_cpp,
-    online_mail_recipient_by_name_from_core_like_cpp,
+    online_mail_recipient_by_name_from_core_like_cpp, send_online_packet_from_core_like_cpp,
 };
 pub use name_query::PlayerNameQuerySnapshotLikeCpp;
 

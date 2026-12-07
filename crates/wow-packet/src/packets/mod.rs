@@ -6,6 +6,7 @@
 //! Packet definitions organized by category.
 
 pub mod aura;
+pub mod auction;
 pub mod auth;
 pub mod battlenet;
 pub mod character;

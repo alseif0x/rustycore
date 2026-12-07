@@ -8,6 +8,7 @@
 //! This crate contains all the World of Warcraft protocol enums,
 //! opcodes, and flag types translated from the C# RustyCore source.
 
+pub mod auction;
 pub mod character;
 pub mod conditions;
 pub mod creature;
