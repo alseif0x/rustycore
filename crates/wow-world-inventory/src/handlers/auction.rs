@@ -37,8 +37,8 @@ const LONG_AUCTION_TIME_MINUTES_LIKE_CPP: u32 = 4 * MIN_AUCTION_TIME_MINUTES_LIK
 
 /// Borrowed inputs of one auction handler invocation.
 pub struct AuctionHandlerCxLikeCpp<'a> {
-    inventory: &'a mut InventoryState,
-    hub: HubMut<'a>,
+    pub(super) inventory: &'a mut InventoryState,
+    pub(super) hub: HubMut<'a>,
 }
 
 impl<'a> AuctionHandlerCxLikeCpp<'a> {
@@ -46,7 +46,7 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         Self { inventory, hub }
     }
 
-    fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
+    pub(super) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
         self.hub.shared().core.packet_publication_access_like_cpp()
     }
 
@@ -81,7 +81,12 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
             .send_packet(&AuctionHelloResponse::open(guid, auction_house_id));
     }
 
-    pub async fn handle_auction_list_bidder_items(&mut self, _pkt: wow_packet::WorldPacket) {
+    pub async fn handle_auction_list_bidder_items(&mut self, mut pkt: wow_packet::WorldPacket) {
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self.resolve_house_id_from_packet_like_cpp(&mut pkt);
+            self.send_live_bidder_items_like_cpp(&mgr, house_id);
+            return;
+        }
         use wow_packet::packets::misc::AuctionListBidderItemsResult;
         self.publication_like_cpp()
             .send_packet(&AuctionListBidderItemsResult);
@@ -91,10 +96,13 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
         &mut self,
         _packet: wow_packet::packets::misc::AuctionListItems,
     ) {
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            self.send_live_list_items_like_cpp(&mgr);
+        }
     }
 
     pub async fn handle_auction_place_bid(&mut self, packet: AuctionPlaceBid) {
-        let Some(_auctioneer) = self
+        let Some(auctioneer) = self
             .hub
             .shared()
             .represented_npc_can_interact_with_like_cpp(
@@ -121,10 +129,19 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                 tainted_by_present: packet.tainted_by.is_some(),
                 copper_rejected: packet.bid_amount % SILVER_LIKE_CPP != 0,
             });
+
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self
+                .hub
+                .shared()
+                .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
+            self.execute_live_auction_place_bid_like_cpp(mgr, house_id, &packet)
+                .await;
+        }
     }
 
     pub async fn handle_auction_remove_item(&mut self, packet: AuctionRemoveItem) {
-        let Some(_auctioneer) = self
+        let Some(auctioneer) = self
             .hub
             .shared()
             .represented_npc_can_interact_with_like_cpp(
@@ -148,6 +165,15 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                 auction_id: packet.auction_id,
                 tainted_by_present: packet.tainted_by.is_some(),
             });
+
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self
+                .hub
+                .shared()
+                .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
+            self.execute_live_auction_remove_item_like_cpp(mgr, house_id, &packet)
+                .await;
+        }
     }
 
     pub async fn handle_auction_sell_item(&mut self, packet: AuctionSellItem) {
@@ -191,7 +217,7 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
             return;
         }
 
-        let Some(_auctioneer) = self
+        let Some(auctioneer) = self
             .hub
             .shared()
             .represented_npc_can_interact_with_like_cpp(
@@ -216,12 +242,22 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                 | MEDIUM_AUCTION_TIME_MINUTES_LIKE_CPP
                 | LONG_AUCTION_TIME_MINUTES_LIKE_CPP
         );
+        let runtime_ok = !represented.runtime_rejected;
         self.inventory
             .record_represented_auction_sell_item_like_cpp(represented);
+
+        if runtime_ok && let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self
+                .hub
+                .shared()
+                .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
+            self.execute_live_auction_sell_like_cpp(mgr, house_id, &packet)
+                .await;
+        }
     }
 
     pub async fn handle_auction_replicate_items(&mut self, packet: AuctionReplicateItems) {
-        let Some(_auctioneer) = self
+        let Some(auctioneer) = self
             .hub
             .shared()
             .represented_npc_can_interact_with_like_cpp(
@@ -250,9 +286,22 @@ impl<'a> AuctionHandlerCxLikeCpp<'a> {
                     tainted_by_present: packet.tainted_by.is_some(),
                 },
             );
+
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self
+                .hub
+                .shared()
+                .auction_house_id_for_faction_template_like_cpp(auctioneer.faction_template_id);
+            self.send_live_replicate_like_cpp(&mgr, house_id, &packet);
+        }
     }
 
-    pub async fn handle_auction_list_owner_items(&mut self, _pkt: wow_packet::WorldPacket) {
+    pub async fn handle_auction_list_owner_items(&mut self, mut pkt: wow_packet::WorldPacket) {
+        if let Some(mgr) = self.auction_house_mgr_like_cpp() {
+            let house_id = self.resolve_house_id_from_packet_like_cpp(&mut pkt);
+            self.send_live_owner_items_like_cpp(&mgr, house_id);
+            return;
+        }
         use wow_packet::packets::misc::AuctionListOwnerItemsResult;
         self.publication_like_cpp()
             .send_packet(&AuctionListOwnerItemsResult);

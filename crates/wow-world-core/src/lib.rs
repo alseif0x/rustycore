@@ -1,5 +1,6 @@
 //! Session-independent world owners shared by `wow-world` and its tests.
 
+pub mod auction;
 pub mod battle_pet_account;
 pub mod canonical_player_access;
 pub mod catalogs;

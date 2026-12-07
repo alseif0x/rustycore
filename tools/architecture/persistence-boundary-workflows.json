@@ -1023,6 +1023,306 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn auction_bid_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn auction_buyout_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn auction_cancel_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn auction_expire_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn auction_sell_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn push_ins_mail",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn push_ins_mail_item",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "fn stmt",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl MariaDbAuctionHousePersistenceAdapterLikeCpp::commit_statements",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl MariaDbAuctionHousePersistenceAdapterLikeCpp::new",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::load_auctions_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_auction_id_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::next_mail_id_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_bid_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_buyout_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_cancel_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_expire_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::persist_auction_sell_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::auction_adapter",
+      "source": "crates/wow-database/src/auction_adapter.rs",
+      "enclosing": "struct MariaDbAuctionHousePersistenceAdapterLikeCpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free Auction House capability (#39)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::battle_pet::account_adapter",
       "source": "crates/wow-database/src/battle_pet/account_adapter/mod.rs",
       "enclosing": "module",
@@ -8013,6 +8313,276 @@
       "connection_affinity": "All statements use the transaction that owns the payout.",
       "current_order": "The character lock precedes criterion mutation. Receipt settlement and packet delivery follow at the caller.",
       "failure_and_unknown_commit": "This helper cannot commit independently. Character balance, source consumption and achievement changes share the same commit or rollback."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn mail_return_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn mail_send_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn mail_state_update_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn mail_take_item_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn mail_take_money_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn push_ins_mail",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "fn stmt",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::commit_statements",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::new",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::next_mail_id_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_return_mail_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_send_mail_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_item_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_money_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_update_mail_state_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::mail_adapter",
+      "source": "crates/wow-database/src/mail_adapter.rs",
+      "enclosing": "struct MariaDbPlayerMailPersistenceAdapterLikeCpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
     },
     {
       "package": "wow-database",
@@ -17305,276 +17875,6 @@
       "connection_affinity": "One adapter owns independent WorldDatabase and CharacterDatabase handles; the sequential reads are not represented as one distributed transaction.",
       "current_order": "World templates are fully decoded before Character saved values; world-server applies the complete World -> Characters catalog only after both reads succeed.",
       "failure_and_unknown_commit": "The read-only capability returns one complete typed catalog or Failed and publishes no partial WorldState manager. No transaction or unknown-commit outcome is invented."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn mail_return_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn mail_send_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn mail_state_update_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn mail_take_item_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn mail_take_money_statements_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn push_ins_mail",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "fn stmt",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::commit_statements",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::new",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::next_mail_id_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_return_mail_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_send_mail_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_item_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_take_money_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::persist_update_mail_state_like_cpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "module",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::mail_adapter",
-      "source": "crates/wow-database/src/mail_adapter.rs",
-      "enclosing": "struct MariaDbPlayerMailPersistenceAdapterLikeCpp",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "MariaDB adapter for the SQLx-free player-mail capability (#37)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
-      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
-      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome."
     }
   ]
 }

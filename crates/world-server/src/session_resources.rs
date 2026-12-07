@@ -337,6 +337,7 @@ pub(super) struct SessionRuntimePolicyCapabilitiesLikeCpp {
     pub(super) group_registry: Arc<GroupRegistry>,
     /// Pending party invites: invited_guid → inviter_guid.
     pub(super) pending_invites: Arc<PendingInvites>,
+    pub(super) auction_house: Arc<wow_world_core::auction::AuctionHouseMgrLikeCpp>,
     pub(super) loot_drop_rates: LootDropRatesLikeCpp,
     pub(super) reputation_rates: ReputationRatesLikeCpp,
     pub(super) repair_cost_rate: f32,
@@ -612,10 +613,8 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         session.set_socket_timeouts_like_cpp(socket_timeouts);
         session.set_packet_spoof_config_like_cpp(self.packet_spoof_config);
         session.set_player_save_interval_ms_like_cpp(self.player_save_interval_ms);
-        session.set_group_registry(
-            Arc::clone(&self.group_registry),
-            Arc::clone(&self.pending_invites),
-        );
+        session.set_group_registry(Arc::clone(&self.group_registry), Arc::clone(&self.pending_invites));
+        wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory.auction_house = Some(Arc::clone(&self.auction_house));
     }
 }
 

@@ -166,3 +166,14 @@ pub fn deliver_online_mail_from_core_like_cpp(
         reg.deliver_online_mail_like_cpp(receiver_guid, mail, items, notify_delay_secs)
     })
 }
+
+pub fn send_online_packet_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+    receiver_guid: ObjectGuid,
+    bytes: Vec<u8>,
+) -> bool {
+    core.player_registry().is_some_and(|reg| {
+        reg.current_registration_like_cpp(receiver_guid)
+            .is_some_and(|registration| reg.send_current_packet(registration, bytes).is_ok())
+    })
+}
