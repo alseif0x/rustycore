@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use sqlx::Row;
 use wow_persistence::{
@@ -23,14 +23,16 @@ use wow_persistence::{
     PersistenceFutureLikeCpp,
 };
 
+use crate::mail_adapter::SharedMailIdGeneratorLikeCpp;
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
 };
 
-const SEED_MAX_AUCTION_ID_SQL: &str = "SELECT COALESCE(MAX(id), 0) FROM auctionhouse";
-const SEED_MAX_MAIL_ID_SQL: &str = "SELECT COALESCE(MAX(id), 0) FROM mail";
+const SEED_MAX_AUCTION_ID_SQL: &str =
+    "SELECT CAST(COALESCE(MAX(id), 0) AS UNSIGNED) FROM auctionhouse";
 const LOAD_AUCTION_ITEMS_SQL: &str =
-    "SELECT ai.auctionId, CAST(ai.itemGuid AS UNSIGNED), ii.itemEntry, ii.count \
+    "SELECT CAST(ai.auctionId AS UNSIGNED), CAST(ai.itemGuid AS UNSIGNED), \
+     CAST(ii.itemEntry AS UNSIGNED), CAST(ii.count AS UNSIGNED) \
      FROM auction_items ai \
      INNER JOIN item_instance ii ON ai.itemGuid = ii.guid";
 
@@ -211,8 +213,7 @@ pub struct MariaDbAuctionHousePersistenceAdapterLikeCpp {
     char_db: Arc<CharacterDatabase>,
     auction_id_seeded: AtomicBool,
     next_auction_id: AtomicU32,
-    mail_id_seeded: AtomicBool,
-    next_mail_id: AtomicU64,
+    mail_ids: Arc<SharedMailIdGeneratorLikeCpp>,
 }
 
 impl MariaDbAuctionHousePersistenceAdapterLikeCpp {
@@ -221,8 +222,22 @@ impl MariaDbAuctionHousePersistenceAdapterLikeCpp {
             char_db,
             auction_id_seeded: AtomicBool::new(false),
             next_auction_id: AtomicU32::new(1),
-            mail_id_seeded: AtomicBool::new(false),
-            next_mail_id: AtomicU64::new(1),
+            mail_ids: Arc::new(SharedMailIdGeneratorLikeCpp::new()),
+        }
+    }
+
+    /// Share the global `mail.id` allocator with [`crate::MariaDbPlayerMailPersistenceAdapterLikeCpp`]
+    /// so player mail and Auction House settlement mail never allocate colliding IDs.
+    #[must_use]
+    pub fn with_shared_mail_ids(
+        char_db: Arc<CharacterDatabase>,
+        mail_ids: Arc<SharedMailIdGeneratorLikeCpp>,
+    ) -> Self {
+        Self {
+            char_db,
+            auction_id_seeded: AtomicBool::new(false),
+            next_auction_id: AtomicU32::new(1),
+            mail_ids,
         }
     }
 
@@ -261,7 +276,10 @@ impl AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapte
                     .fetch_one(self.char_db.pool())
                     .await
                     .map_err(|err| err.to_string())?;
-                let max_id: u64 = row.try_get(0).unwrap_or(0);
+                let max_id: u64 = row
+                    .try_get::<u64, _>(0)
+                    .or_else(|_| row.try_get::<i64, _>(0).map(|v| v.max(0) as u64))
+                    .map_err(|err| format!("failed to decode MAX(auctionhouse.id): {err}"))?;
                 let _ = self.next_auction_id.fetch_max(
                     (max_id as u32).saturating_add(1),
                     Ordering::AcqRel,
@@ -273,20 +291,7 @@ impl AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapte
     }
 
     fn next_mail_id_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<u64, String>> {
-        Box::pin(async move {
-            if !self.mail_id_seeded.load(Ordering::Acquire) {
-                let row = sqlx::query(SEED_MAX_MAIL_ID_SQL)
-                    .fetch_one(self.char_db.pool())
-                    .await
-                    .map_err(|err| err.to_string())?;
-                let max_id: u64 = row.try_get(0).unwrap_or(0);
-                let _ = self
-                    .next_mail_id
-                    .fetch_max(max_id.saturating_add(1), Ordering::AcqRel);
-                self.mail_id_seeded.store(true, Ordering::Release);
-            }
-            Ok(self.next_mail_id.fetch_add(1, Ordering::AcqRel))
-        })
+        Box::pin(async move { self.mail_ids.next_mail_id(&self.char_db).await })
     }
 
     fn load_auctions_like_cpp(
@@ -299,10 +304,22 @@ impl AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapte
                 .map_err(|err| err.to_string())?;
             let mut items_by_auction: HashMap<u32, (u64, u32, u32)> = HashMap::new();
             for row in item_rows {
-                let auction_id: u32 = row.try_get(0).unwrap_or(0);
-                let item_guid: u64 = row.try_get(1).unwrap_or(0);
-                let item_entry: u32 = row.try_get(2).unwrap_or(0);
-                let item_count: u32 = row.try_get(3).unwrap_or(1);
+                let auction_id: u32 = row
+                    .try_get::<u64, _>(0)
+                    .map(|v| v as u32)
+                    .or_else(|_| row.try_get::<u32, _>(0))
+                    .unwrap_or(0);
+                let item_guid: u64 = row.try_get::<u64, _>(1).unwrap_or(0);
+                let item_entry: u32 = row
+                    .try_get::<u64, _>(2)
+                    .map(|v| v as u32)
+                    .or_else(|_| row.try_get::<u32, _>(2))
+                    .unwrap_or(0);
+                let item_count: u32 = row
+                    .try_get::<u64, _>(3)
+                    .map(|v| v as u32)
+                    .or_else(|_| row.try_get::<u32, _>(3))
+                    .unwrap_or(1);
                 items_by_auction.insert(auction_id, (item_guid, item_entry, item_count));
             }
 

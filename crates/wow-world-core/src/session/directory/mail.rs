@@ -145,6 +145,46 @@ impl PlayerRegistry {
         }
         delivered
     }
+
+    /// Snapshot of currently connected player low GUIDs for C++
+    /// `ObjectMgr::ReturnOrDeleteOldMails(true)` (`ObjectMgr.cpp:6394-6395`).
+    #[must_use]
+    pub fn connected_player_guid_lows_like_cpp(&self) -> Vec<u64> {
+        self.entries
+            .iter()
+            .map(|entry| entry.key().counter().max(0) as u64)
+            .collect()
+    }
+
+    /// Deliver committed Auction House settlement mails and direct notifications
+    /// to online recipients (`AuctionHouseMgr.cpp` / `#39`).
+    pub fn deliver_auction_settlement_like_cpp(
+        &self,
+        mails: Vec<crate::auction::AuctionMailDeliveryLikeCpp>,
+        notifications: Vec<crate::auction::AuctionDirectPacketLikeCpp>,
+    ) -> (usize, usize) {
+        let mut delivered_mails = 0usize;
+        for mail in mails {
+            if self.deliver_online_mail_like_cpp(
+                mail.receiver_guid,
+                mail.record,
+                mail.items,
+                mail.notify_delay_secs,
+            ) {
+                delivered_mails += 1;
+            }
+        }
+        let mut delivered_packets = 0usize;
+        for notif in notifications {
+            if self
+                .current_registration_like_cpp(notif.receiver_guid)
+                .is_some_and(|reg| self.send_current_packet(reg, notif.bytes).is_ok())
+            {
+                delivered_packets += 1;
+            }
+        }
+        (delivered_mails, delivered_packets)
+    }
 }
 
 pub fn online_mail_recipient_by_name_from_core_like_cpp(

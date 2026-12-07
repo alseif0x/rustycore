@@ -10,17 +10,23 @@
 //! `SEL_MAIL_COUNT`, `UPD_ITEM_OWNER`, `DEL_CHAR_INVENTORY_ITEM`,
 //! `REP_CHAR_INVENTORY_ITEM`, `UPD_CHAR_MONEY`).
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use sqlx::Row;
 use wow_persistence::{
-    MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp, MailRecipientLookupLikeCpp,
-    MailReturnPersistenceRequestLikeCpp, MailSendPersistenceRequestLikeCpp,
-    MailStateUpdatePersistenceRequestLikeCpp, MailTakeItemPersistenceRequestLikeCpp,
-    MailTakeMoneyPersistenceRequestLikeCpp, PersistenceFutureLikeCpp,
-    PlayerMailPersistencePortLikeCpp,
+    MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,
+    MailRecipientLookupLikeCpp, MailReturnPersistenceRequestLikeCpp,
+    MailSendPersistenceRequestLikeCpp, MailStateUpdatePersistenceRequestLikeCpp,
+    MailTakeItemPersistenceRequestLikeCpp, MailTakeMoneyPersistenceRequestLikeCpp,
+    PersistenceFutureLikeCpp, PlayerMailPersistencePortLikeCpp,
 };
+
+const MAIL_NORMAL_TYPE_LIKE_CPP: u8 = 0;
+const MAIL_CHECK_MASK_RETURNED_LIKE_CPP: u8 = 0x02;
+const MAIL_CHECK_MASK_COD_PAYMENT_LIKE_CPP: u8 = 0x08;
+const MAIL_RETURN_EXPIRE_SECS_LIKE_CPP: i64 = 30 * 86_400;
 
 use crate::{
     CharStatements, CharacterDatabase, PreparedStatement, SqlTransaction, SqlTransactionCommitError,
@@ -28,7 +34,50 @@ use crate::{
 
 const LOOKUP_MAIL_RECIPIENT_SQL: &str =
     "SELECT CAST(guid AS UNSIGNED), account, race, level FROM characters WHERE name = ? LIMIT 1";
-const SEED_MAX_MAIL_ID_SQL: &str = "SELECT COALESCE(MAX(id), 0) FROM mail";
+const SEED_MAX_MAIL_ID_SQL: &str = "SELECT CAST(COALESCE(MAX(id), 0) AS UNSIGNED) FROM mail";
+
+/// Shared atomic mail ID allocator mirroring C++ `ObjectMgr::GenerateMailID()`,
+/// ensuring player mail (`#37`) and Auction House settlement mail (`#39`) never
+/// allocate colliding `mail.id` primary keys in the same process.
+#[derive(Debug)]
+pub struct SharedMailIdGeneratorLikeCpp {
+    next_id: AtomicU64,
+    seeded: AtomicBool,
+}
+
+impl Default for SharedMailIdGeneratorLikeCpp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SharedMailIdGeneratorLikeCpp {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            next_id: AtomicU64::new(1),
+            seeded: AtomicBool::new(false),
+        }
+    }
+
+    pub async fn next_mail_id(&self, char_db: &CharacterDatabase) -> Result<u64, String> {
+        if !self.seeded.load(Ordering::Acquire) {
+            let row = sqlx::query(SEED_MAX_MAIL_ID_SQL)
+                .fetch_one(char_db.pool())
+                .await
+                .map_err(|e| e.to_string())?;
+            let max_id: u64 = row
+                .try_get::<u64, _>(0)
+                .or_else(|_| row.try_get::<i64, _>(0).map(|v| v.max(0) as u64))
+                .map_err(|e| format!("failed to decode MAX(mail.id): {e}"))?;
+            let _ = self
+                .next_id
+                .fetch_max(max_id.saturating_add(1), Ordering::AcqRel);
+            self.seeded.store(true, Ordering::Release);
+        }
+        Ok(self.next_id.fetch_add(1, Ordering::AcqRel))
+    }
+}
 
 fn stmt(kind: CharStatements, bind: impl FnOnce(&mut PreparedStatement)) -> PreparedStatement {
     let mut s = PreparedStatement::for_statement(kind);
@@ -205,19 +254,110 @@ pub(crate) fn mail_state_update_statements_like_cpp(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MailExpiryRowActionLikeCpp {
+    Return,
+    Delete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ExpiredMailRowLikeCpp {
+    pub mail_id: u64,
+    pub message_type: u8,
+    pub sender: u64,
+    pub receiver: u64,
+    pub has_items: bool,
+    pub checked: u8,
+}
+
+/// Builds the exact C++ `ObjectMgr::ReturnOrDeleteOldMails` (`ObjectMgr.cpp:6410-6463`)
+/// statements for a single expired mail row.
+pub(crate) fn mail_expiry_row_statements_like_cpp(
+    row: ExpiredMailRowLikeCpp,
+    item_guids: &[u64],
+    now_unix_secs: i64,
+) -> (MailExpiryRowActionLikeCpp, Vec<PreparedStatement>) {
+    let mut statements = Vec::new();
+    if row.has_items {
+        let non_returnable = row.message_type != MAIL_NORMAL_TYPE_LIKE_CPP
+            || (row.checked
+                & (MAIL_CHECK_MASK_COD_PAYMENT_LIKE_CPP | MAIL_CHECK_MASK_RETURNED_LIKE_CPP))
+                != 0;
+        if non_returnable {
+            for &item_guid in item_guids {
+                statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE, |s| {
+                    s.set_u64(0, item_guid);
+                }));
+                statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE_GEMS, |s| {
+                    s.set_u64(0, item_guid);
+                }));
+                statements.push(stmt(CharStatements::DEL_ITEM_INSTANCE_TRANSMOG, |s| {
+                    s.set_u64(0, item_guid);
+                }));
+            }
+            statements.push(stmt(CharStatements::DEL_MAIL_ITEM_BY_ID, |s| {
+                s.set_u64(0, row.mail_id);
+            }));
+            statements.push(stmt(CharStatements::DEL_MAIL_BY_ID, |s| {
+                s.set_u64(0, row.mail_id);
+            }));
+            return (MailExpiryRowActionLikeCpp::Delete, statements);
+        }
+
+        statements.push(stmt(CharStatements::UPD_MAIL_RETURNED, |s| {
+            s.set_u64(0, row.receiver);
+            s.set_u64(1, row.sender);
+            s.set_i64(2, now_unix_secs.saturating_add(MAIL_RETURN_EXPIRE_SECS_LIKE_CPP));
+            s.set_i64(3, now_unix_secs);
+            s.set_u8(4, MAIL_CHECK_MASK_RETURNED_LIKE_CPP);
+            s.set_u64(5, row.mail_id);
+        }));
+        for &item_guid in item_guids {
+            statements.push(stmt(CharStatements::UPD_MAIL_ITEM_RECEIVER, |s| {
+                s.set_u64(0, row.sender);
+                s.set_u64(1, item_guid);
+            }));
+            statements.push(stmt(CharStatements::UPD_ITEM_OWNER, |s| {
+                s.set_u64(0, row.sender);
+                s.set_u64(1, item_guid);
+            }));
+        }
+        return (MailExpiryRowActionLikeCpp::Return, statements);
+    }
+
+    statements.push(stmt(CharStatements::DEL_MAIL_BY_ID, |s| {
+        s.set_u64(0, row.mail_id);
+    }));
+    (MailExpiryRowActionLikeCpp::Delete, statements)
+}
+
 pub struct MariaDbPlayerMailPersistenceAdapterLikeCpp {
     character_db: Arc<CharacterDatabase>,
-    next_id: AtomicU64,
-    seeded: AtomicBool,
+    mail_ids: Arc<SharedMailIdGeneratorLikeCpp>,
 }
 
 impl MariaDbPlayerMailPersistenceAdapterLikeCpp {
     pub fn new(character_db: Arc<CharacterDatabase>) -> Self {
         Self {
             character_db,
-            next_id: AtomicU64::new(1),
-            seeded: AtomicBool::new(false),
+            mail_ids: Arc::new(SharedMailIdGeneratorLikeCpp::new()),
         }
+    }
+
+    #[must_use]
+    pub fn with_shared_mail_ids(
+        character_db: Arc<CharacterDatabase>,
+        mail_ids: Arc<SharedMailIdGeneratorLikeCpp>,
+    ) -> Self {
+        Self {
+            character_db,
+            mail_ids,
+        }
+    }
+
+    #[must_use]
+    pub fn shared_mail_ids(&self) -> Arc<SharedMailIdGeneratorLikeCpp> {
+        Arc::clone(&self.mail_ids)
     }
 
     async fn commit_statements(
@@ -249,21 +389,7 @@ impl MariaDbPlayerMailPersistenceAdapterLikeCpp {
 
 impl PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp {
     fn next_mail_id_like_cpp(&self) -> PersistenceFutureLikeCpp<'_, Result<u64, String>> {
-        Box::pin(async move {
-            if !self.seeded.load(Ordering::Acquire) {
-                let row = sqlx::query(SEED_MAX_MAIL_ID_SQL)
-                    .fetch_one(self.character_db.pool())
-                    .await
-                    .map_err(|e| e.to_string())?;
-                let max_id: u64 = row
-                    .try_get::<u64, _>(0)
-                    .or_else(|_| row.try_get::<i64, _>(0).map(|v| v.max(0) as u64))
-                    .unwrap_or(0);
-                let _ = self.next_id.fetch_max(max_id.saturating_add(1), Ordering::AcqRel);
-                self.seeded.store(true, Ordering::Release);
-            }
-            Ok(self.next_id.fetch_add(1, Ordering::AcqRel))
-        })
+        Box::pin(async move { self.mail_ids.next_mail_id(&self.character_db).await })
     }
 
     fn lookup_recipient_by_name_like_cpp(
@@ -357,6 +483,127 @@ impl PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLik
                 .await
         })
     }
+
+    fn return_or_delete_old_mails_like_cpp(
+        &self,
+        now_unix_secs: i64,
+        online_receiver_guids: Vec<u64>,
+        server_up: bool,
+    ) -> PersistenceFutureLikeCpp<'_, Result<MailExpirySweepSummaryLikeCpp, String>> {
+        Box::pin(async move {
+            if !server_up {
+                let del_empty = stmt(CharStatements::DEL_EMPTY_EXPIRED_MAIL, |s| {
+                    s.set_i64(0, now_unix_secs);
+                });
+                self.character_db
+                    .execute(&del_empty)
+                    .await
+                    .map_err(|e| e.to_string())?;
+            }
+
+            let sel_expired = stmt(CharStatements::SEL_EXPIRED_MAIL, |s| {
+                s.set_i64(0, now_unix_secs);
+            });
+            let mut expired_res = self
+                .character_db
+                .query(&sel_expired)
+                .await
+                .map_err(|e| e.to_string())?;
+            if expired_res.is_empty() {
+                return Ok(MailExpirySweepSummaryLikeCpp::default());
+            }
+
+            let mut expired_rows = Vec::new();
+            loop {
+                let mail_id = expired_res.try_read::<u64>(0).unwrap_or_else(|| {
+                    expired_res.try_read::<i64>(0).map_or(0, |v| v.max(0) as u64)
+                });
+                let message_type = expired_res.try_read::<u8>(1).unwrap_or(0);
+                let sender = expired_res.try_read::<u64>(2).unwrap_or_else(|| {
+                    expired_res.try_read::<i64>(2).map_or(0, |v| v.max(0) as u64)
+                });
+                let receiver = expired_res.try_read::<u64>(3).unwrap_or_else(|| {
+                    expired_res.try_read::<i64>(3).map_or(0, |v| v.max(0) as u64)
+                });
+                let has_items = expired_res
+                    .try_read::<bool>(4)
+                    .unwrap_or_else(|| expired_res.try_read::<u8>(4).unwrap_or(0) != 0);
+                let checked = expired_res.try_read::<u8>(7).unwrap_or(0);
+                expired_rows.push(ExpiredMailRowLikeCpp {
+                    mail_id,
+                    message_type,
+                    sender,
+                    receiver,
+                    has_items,
+                    checked,
+                });
+                if !expired_res.next_row() {
+                    break;
+                }
+            }
+
+            let sel_items = stmt(CharStatements::SEL_EXPIRED_MAIL_ITEMS, |s| {
+                s.set_i64(0, now_unix_secs);
+            });
+            let mut items_res = self
+                .character_db
+                .query(&sel_items)
+                .await
+                .map_err(|e| e.to_string())?;
+            let mut items_by_mail: HashMap<u64, Vec<u64>> = HashMap::new();
+            if !items_res.is_empty() {
+                loop {
+                    let item_guid = items_res.try_read::<u64>(0).unwrap_or_else(|| {
+                        items_res.try_read::<i64>(0).map_or(0, |v| v.max(0) as u64)
+                    });
+                    let mail_id = items_res.try_read::<u64>(2).unwrap_or_else(|| {
+                        items_res.try_read::<i64>(2).map_or(0, |v| v.max(0) as u64)
+                    });
+                    if item_guid != 0 && mail_id != 0 {
+                        items_by_mail.entry(mail_id).or_default().push(item_guid);
+                    }
+                    if !items_res.next_row() {
+                        break;
+                    }
+                }
+            }
+
+            let online_set: HashSet<u64> = online_receiver_guids.into_iter().collect();
+            let mut summary = MailExpirySweepSummaryLikeCpp::default();
+
+            for row in expired_rows {
+                if server_up && online_set.contains(&row.receiver) {
+                    summary.skipped_online_count = summary.skipped_online_count.saturating_add(1);
+                    continue;
+                }
+                let item_guids = items_by_mail
+                    .get(&row.mail_id)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let (action, statements) =
+                    mail_expiry_row_statements_like_cpp(row, item_guids, now_unix_secs);
+                match self.commit_statements(statements).await {
+                    MailPersistenceOutcomeLikeCpp::Committed => match action {
+                        MailExpiryRowActionLikeCpp::Return => {
+                            summary.returned_count = summary.returned_count.saturating_add(1);
+                        }
+                        MailExpiryRowActionLikeCpp::Delete => {
+                            summary.deleted_count = summary.deleted_count.saturating_add(1);
+                        }
+                    },
+                    MailPersistenceOutcomeLikeCpp::DefinitelyRolledBack { reason }
+                    | MailPersistenceOutcomeLikeCpp::CommitOutcomeUnknown { reason } => {
+                        return Err(format!(
+                            "ReturnOrDeleteOldMails failed for mail {}: {}",
+                            row.mail_id, reason
+                        ));
+                    }
+                }
+            }
+
+            Ok(summary)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -396,5 +643,65 @@ mod tests {
         assert!(send[2].sql().contains("INSERT INTO mail("));
         assert!(send[3].sql().contains("INSERT INTO mail_items("));
         assert!(send[4].sql().contains("UPDATE characters SET money"));
+    }
+
+    #[test]
+    fn mail_expiry_row_statements_match_cpp_return_and_delete() {
+        // 1. Normal player mail with item (not yet returned) -> RETURN to sender
+        let (ret_action, ret_stmts) = mail_expiry_row_statements_like_cpp(
+            ExpiredMailRowLikeCpp {
+                mail_id: 50,
+                message_type: MAIL_NORMAL_TYPE_LIKE_CPP,
+                sender: 10,
+                receiver: 20,
+                has_items: true,
+                checked: 0,
+            },
+            &[9001],
+            1_700_000_000,
+        );
+        assert_eq!(ret_action, MailExpiryRowActionLikeCpp::Return);
+        assert_eq!(ret_stmts.len(), 3);
+        assert!(ret_stmts[0].sql().contains("UPDATE mail SET sender = ?, receiver = ?"));
+        assert!(ret_stmts[1].sql().contains("UPDATE mail_items SET receiver = ?"));
+        assert!(ret_stmts[2].sql().contains("UPDATE item_instance SET owner_guid = ?"));
+
+        // 2. Already-returned or Auction mail with item -> DELETE item_instance + mail_items + mail
+        let (del_action, del_stmts) = mail_expiry_row_statements_like_cpp(
+            ExpiredMailRowLikeCpp {
+                mail_id: 51,
+                message_type: 2, // MAIL_AUCTION
+                sender: 2,
+                receiver: 20,
+                has_items: true,
+                checked: 0,
+            },
+            &[9002],
+            1_700_000_000,
+        );
+        assert_eq!(del_action, MailExpiryRowActionLikeCpp::Delete);
+        assert_eq!(del_stmts.len(), 5);
+        assert!(del_stmts[0].sql().contains("DELETE FROM item_instance WHERE guid = ?"));
+        assert!(del_stmts[1].sql().contains("DELETE FROM item_instance_gems"));
+        assert!(del_stmts[2].sql().contains("DELETE FROM item_instance_transmog"));
+        assert!(del_stmts[3].sql().contains("DELETE FROM mail_items WHERE mail_id = ?"));
+        assert!(del_stmts[4].sql().contains("DELETE FROM mail WHERE id = ?"));
+
+        // 3. Mail without items -> DELETE FROM mail
+        let (empty_action, empty_stmts) = mail_expiry_row_statements_like_cpp(
+            ExpiredMailRowLikeCpp {
+                mail_id: 52,
+                message_type: MAIL_NORMAL_TYPE_LIKE_CPP,
+                sender: 10,
+                receiver: 20,
+                has_items: false,
+                checked: 0,
+            },
+            &[],
+            1_700_000_000,
+        );
+        assert_eq!(empty_action, MailExpiryRowActionLikeCpp::Delete);
+        assert_eq!(empty_stmts.len(), 1);
+        assert!(empty_stmts[0].sql().contains("DELETE FROM mail WHERE id = ?"));
     }
 }

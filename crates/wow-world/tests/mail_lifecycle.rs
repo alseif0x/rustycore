@@ -147,6 +147,16 @@ impl PlayerMailPersistencePortLikeCpp for FakeMailPort {
         let outcome = self.outcome();
         Box::pin(async move { outcome })
     }
+
+    fn return_or_delete_old_mails_like_cpp(
+        &self,
+        _now_unix_secs: i64,
+        _online_receiver_guids: Vec<u64>,
+        _server_up: bool,
+    ) -> PersistenceFutureLikeCpp<'_, Result<wow_persistence::MailExpirySweepSummaryLikeCpp, String>>
+    {
+        Box::pin(async move { Ok(wow_persistence::MailExpirySweepSummaryLikeCpp::default()) })
+    }
 }
 
 struct MailActorHarness {

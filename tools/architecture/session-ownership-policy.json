@@ -52215,7 +52215,7 @@
           "visibility": "",
           "cfg": [],
           "fingerprint": "& player_registry",
-          "count": 3
+          "count": 4
         },
         {
           "package": "world-server",
@@ -52290,6 +52290,19 @@
           "registry": "PlayerRegistry",
           "operation": "argument_escape",
           "symbol": "spawn_group_ready_check_tick_loop",
+          "visibility": "",
+          "cfg": [],
+          "fingerprint": "Arc :: clone (& player_registry)",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::app",
+          "source": "crates/world-server/src/app.rs",
+          "enclosing": "fn run_inner",
+          "registry": "PlayerRegistry",
+          "operation": "argument_escape",
+          "symbol": "spawn_mail_and_auction_expiry_loop_like_cpp",
           "visibility": "",
           "cfg": [],
           "fingerprint": "Arc :: clone (& player_registry)",
@@ -55023,6 +55036,58 @@
           "visibility": "pub",
           "cfg": [],
           "fingerprint": "get(& group_guid)",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::auction_expiry",
+          "source": "crates/wow-world-core/src/auction_expiry.rs",
+          "enclosing": "fn run_mail_and_auction_expiry_tick_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "type_reference",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "& Arc < PlayerRegistry >",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::auction_expiry",
+          "source": "crates/wow-world-core/src/auction_expiry.rs",
+          "enclosing": "fn spawn_mail_and_auction_expiry_loop_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "type_reference",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "Arc < PlayerRegistry >",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::auction_expiry",
+          "source": "crates/wow-world-core/src/auction_expiry.rs",
+          "enclosing": "fn spawn_mail_and_auction_expiry_loop_like_cpp",
+          "registry": "PlayerRegistry",
+          "operation": "argument_escape",
+          "symbol": "run_mail_and_auction_expiry_tick_like_cpp",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "& player_registry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-core",
+          "module": "crate::auction_expiry",
+          "source": "crates/wow-world-core/src/auction_expiry.rs",
+          "enclosing": "module",
+          "registry": "PlayerRegistry",
+          "operation": "import_alias",
+          "symbol": "PlayerRegistry",
+          "visibility": "",
+          "cfg": [],
+          "fingerprint": "crate::session::directory::PlayerRegistry",
           "count": 1
         },
         {
