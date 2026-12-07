@@ -561,6 +561,59 @@ pub async fn tick_periodic_auras_like_cpp<H: SpellExecutionHostLikeCpp>(
     }
 }
 
+async fn dispatch_periodic_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    tick: &DuePeriodicTick,
+    harmful: bool,
+    amount: u32,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+) {
+    let (type_mask_actor, type_mask_action_target, spell_type_mask, damage_amount, heal_amount) =
+        if harmful {
+            (
+                [wow_data::spell::PROC_FLAG_DEAL_HARMFUL_PERIODIC_LIKE_CPP, 0],
+                [
+                    wow_data::spell::PROC_FLAG_TAKE_HARMFUL_PERIODIC_LIKE_CPP
+                        | wow_data::spell::PROC_FLAG_TAKE_ANY_DAMAGE_LIKE_CPP,
+                    0,
+                ],
+                wow_data::spell::PROC_SPELL_TYPE_DAMAGE_LIKE_CPP,
+                amount,
+                0,
+            )
+        } else {
+            (
+                [wow_data::spell::PROC_FLAG_DEAL_HELPFUL_PERIODIC_LIKE_CPP, 0],
+                [wow_data::spell::PROC_FLAG_TAKE_HELPFUL_PERIODIC_LIKE_CPP, 0],
+                wow_data::spell::PROC_SPELL_TYPE_HEAL_LIKE_CPP,
+                0,
+                amount,
+            )
+        };
+    let proc_event = crate::ProcEventRuntimeInfoLikeCpp {
+        actor_guid: tick.caster_guid,
+        action_target_guid: tick.target_guid,
+        type_mask_actor,
+        type_mask_action_target,
+        spell_type_mask,
+        spell_phase_mask: wow_data::spell::PROC_SPELL_PHASE_HIT_LIKE_CPP,
+        hit_mask: wow_data::spell::PROC_HIT_NORMAL_LIKE_CPP,
+        school_mask: tick.school_mask.clamp(1, i32::from(u8::MAX)) as u8,
+        triggering_spell_id: Some(tick.spell_id),
+        damage_amount,
+        heal_amount,
+        ..Default::default()
+    };
+    let _ = crate::trigger_auras_proc_on_event_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        &proc_event,
+    )
+    .await;
+}
+
 async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     tick: &DuePeriodicTick,
@@ -616,6 +669,15 @@ async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    dispatch_periodic_proc_like_cpp(
+                        host,
+                        tick,
+                        true,
+                        dmg.max(0) as u32,
+                        item_guid_generator,
+                        creature_spawn_catalogs,
+                    )
+                    .await;
                 }
             } else {
                 let outcome = host
@@ -676,6 +738,15 @@ async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    dispatch_periodic_proc_like_cpp(
+                        host,
+                        tick,
+                        true,
+                        dmg.max(0) as u32,
+                        item_guid_generator,
+                        creature_spawn_catalogs,
+                    )
+                    .await;
                 }
             }
         }
@@ -720,6 +791,15 @@ async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    dispatch_periodic_proc_like_cpp(
+                        host,
+                        tick,
+                        false,
+                        amount.max(0) as u32,
+                        item_guid_generator,
+                        creature_spawn_catalogs,
+                    )
+                    .await;
                 }
             } else {
                 let outcome = host
@@ -760,6 +840,15 @@ async fn execute_single_periodic_tick_like_cpp<H: SpellExecutionHostLikeCpp>(
                         }],
                     };
                     publish_periodic_aura_log_like_cpp(host, &pkt);
+                    dispatch_periodic_proc_like_cpp(
+                        host,
+                        tick,
+                        false,
+                        amount.max(0) as u32,
+                        item_guid_generator,
+                        creature_spawn_catalogs,
+                    )
+                    .await;
                 }
             }
         }

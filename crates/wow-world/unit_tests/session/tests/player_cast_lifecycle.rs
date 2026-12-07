@@ -22,6 +22,9 @@ mod channels_and_missiles;
 #[path = "player_cast_lifecycle/periodic_auras_cc_dispel.rs"]
 mod periodic_auras_cc_dispel;
 
+#[path = "player_cast_lifecycle/proc_system.rs"]
+mod proc_system;
+
 #[path = "player_cast_lifecycle/dead_caster.rs"]
 mod dead_caster;
 

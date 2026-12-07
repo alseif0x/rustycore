@@ -97,6 +97,8 @@ pub mod attributes {
     pub const SPELL_ATTR0_ALLOW_WHILE_MOUNTED: u32 = 0x0100_0000;
     /// C++ `SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL` (`SharedDefines.h`).
     pub const SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL: u32 = 0x1000_0000;
+    /// C++ `SPELL_ATTR0_PROC_FAILURE_BURNS_CHARGE` (`SharedDefines.h:431`).
+    pub const SPELL_ATTR0_PROC_FAILURE_BURNS_CHARGE: u32 = 0x0000_0001;
     /// C++ `SPELL_ATTR0_NO_AURA_CANCEL` (`SharedDefines.h`).
     pub const SPELL_ATTR0_NO_AURA_CANCEL: u32 = 0x8000_0000;
 
@@ -123,6 +125,14 @@ pub mod attributes {
     pub const SPELL_ATTR2_ALLOW_WHILE_NOT_SHAPESHIFTED_CASTER_FORM: u32 = 0x0008_0000;
     /// C++ `SPELL_ATTR2_NO_INITIAL_THREAT` (`SharedDefines.h`).
     pub const SPELL_ATTR2_NO_INITIAL_THREAT: u32 = 0x0040_0000;
+    /// C++ `SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE` (`SharedDefines.h:528`).
+    pub const SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE: u32 = 0x0080_0000;
+    /// C++ `SPELL_ATTR3_NOT_A_PROC` (`SharedDefines.h:551`).
+    pub const SPELL_ATTR3_NOT_A_PROC: u32 = 0x0000_0200;
+    /// C++ `SPELL_ATTR3_SUPPRESS_CASTER_PROCS` (`SharedDefines.h:558`).
+    pub const SPELL_ATTR3_SUPPRESS_CASTER_PROCS: u32 = 0x0001_0000;
+    /// C++ `SPELL_ATTR3_SUPPRESS_TARGET_PROCS` (`SharedDefines.h:559`).
+    pub const SPELL_ATTR3_SUPPRESS_TARGET_PROCS: u32 = 0x0002_0000;
     /// C++ `SPELL_ATTR3_TREAT_AS_PERIODIC` (`SharedDefines.h:567`).
     pub const SPELL_ATTR3_TREAT_AS_PERIODIC: u32 = 0x0200_0000;
     /// C++ `SPELL_ATTR3_CAN_PROC_FROM_PROCS` (`SharedDefines.h`).
@@ -130,6 +140,8 @@ pub mod attributes {
     /// C++ `SPELL_ATTR3_IGNORE_CASTER_MODIFIERS` (`SharedDefines.h:571`):
     /// `Unit::SpellDamagePctDone`/`SpellHealingPctDone` return `1.0f`.
     pub const SPELL_ATTR3_IGNORE_CASTER_MODIFIERS: u32 = 0x2000_0000;
+    /// C++ `SPELL_ATTR6_DO_NOT_CONSUME_RESOURCES` (`SharedDefines.h:658`).
+    pub const SPELL_ATTR6_DO_NOT_CONSUME_RESOURCES: u32 = 0x0000_0020;
     /// C++ `SPELL_ATTR6_NO_PUSHBACK` (`SharedDefines.h:668`).
     pub const SPELL_ATTR6_NO_PUSHBACK: u32 = 0x0000_8000;
     /// C++ `SPELL_ATTR6_IGNORE_CASTER_DAMAGE_MODIFIERS` (`SharedDefines.h:682`):
@@ -143,6 +155,14 @@ pub mod attributes {
     pub const SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE: u32 = 0x0040_0000;
     /// C++ `SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK` (`SharedDefines.h:696`).
     pub const SPELL_ATTR7_DONT_CAUSE_SPELL_PUSHBACK: u32 = 0x0000_0040;
+    /// C++ `SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS` (`SharedDefines.h:720`).
+    pub const SPELL_ATTR7_CAN_PROC_FROM_SUPPRESSED_TARGET_PROCS: u32 = 0x4000_0000;
+    /// C++ `SPELL_ATTR8_TARGET_PROCS_ON_CASTER` (`SharedDefines.h:741`).
+    pub const SPELL_ATTR8_TARGET_PROCS_ON_CASTER: u32 = 0x0000_4000;
+    /// C++ `SPELL_ATTR12_ENABLE_PROCS_FROM_SUPPRESSED_CASTER_PROCS` (`SharedDefines.h:875`).
+    pub const SPELL_ATTR12_ENABLE_PROCS_FROM_SUPPRESSED_CASTER_PROCS: u32 = 0x0000_0001;
+    /// C++ `SPELL_ATTR12_CAN_PROC_FROM_SUPPRESSED_CASTER_PROCS` (`SharedDefines.h:876`).
+    pub const SPELL_ATTR12_CAN_PROC_FROM_SUPPRESSED_CASTER_PROCS: u32 = 0x0000_0002;
     /// C++ `SPELL_ATTR9_SPECIAL_DELAY_CALCULATION` (`SharedDefines.h:768`):
     /// missile `Speed` is a fixed delay in seconds rather than yards/sec.
     pub const SPELL_ATTR9_SPECIAL_DELAY_CALCULATION: u32 = 0x0000_0010;

@@ -41,14 +41,46 @@ impl WorldSession {
                     });
             }
             SessionCommand::ApplyCreatureMeleeDamageLikeCpp(command) => {
+                let proc_info = (
+                    command.attacker_guid,
+                    command.victim_guid,
+                    command.hit_info,
+                    command.damage,
+                );
                 wow_world_entities::handle_apply_creature_melee_damage_like_cpp_command_like_cpp(
                     self, command,
                 );
+                wow_world_spell::trigger_creature_melee_taken_proc_like_cpp(
+                    self,
+                    catalogs.id_generators.item.as_ref(),
+                    proc_info.0,
+                    proc_info.1,
+                    proc_info.2,
+                    proc_info.3,
+                )
+                .await;
             }
             SessionCommand::ApplyPlayerMeleeResultLikeCpp(command) => {
+                let proc_swings: Vec<(u32, u32)> = command
+                    .swings
+                    .iter()
+                    .map(|s| (s.hit_info, s.damage))
+                    .collect();
+                let proc_attacker = command.attacker_guid;
+                let proc_victim = command.victim_guid;
                 wow_world_entities::handle_apply_player_melee_result_like_cpp_command_like_cpp(
                     self, command,
                 );
+                if let Some(victim_guid) = proc_victim {
+                    wow_world_spell::trigger_player_melee_swings_proc_like_cpp(
+                        self,
+                        catalogs.id_generators.item.as_ref(),
+                        proc_attacker,
+                        victim_guid,
+                        &proc_swings,
+                    )
+                    .await;
+                }
             }
             SessionCommand::CreatureAttackStartLikeCpp(command) => {
                 wow_world_entities::handle_creature_attack_start_like_cpp_command_like_cpp(

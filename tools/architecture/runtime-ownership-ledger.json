@@ -776,10 +776,10 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 15036,
-          "test_lines": 171799,
-          "total_lines": 186835,
+          "test_lines": 172711,
+          "total_lines": 187747,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-06 #41. Extracted free helper run_quest_objective_operation_like_cpp and added QuestObjectiveOperationLikeCpp::AreaTriggerExplore in session/quest/objective_drain.rs plus forwarded item_guid_generator in session/travel_handler_contexts.rs (+12 prod lines, zero new WorldSession inherent methods; session_method_index staying lines tightened 3021 -> 2972). Previous review: 2026-12-06 #32 (+8 prod lines / +957 test lines).",
+          "latest_growth_review": "2026-12-07 #33. Zero production lines added to session/mod.rs; added deterministic proc-system unit tests in unit_tests/session/tests/player_cast_lifecycle/proc_system.rs (+912 test lines) covering chance/PPM/rPPM, ICD, charges/stacks, failure burn, trigger-spell-with-value, trigger-damage, breakable CC, recursion guards, periodic DoT procs, and weapon-enchant combat procs. Previous review: 2026-12-06 #41 (+12 prod lines, zero new WorldSession inherent methods).",
           "open_retirement_issues": [
             584
           ],
