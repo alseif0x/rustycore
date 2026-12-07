@@ -4178,9 +4178,15 @@ async fn run_inner(
     // Shared group registry, pending invites, and Auction House manager (#39)
     let group_registry = Arc::new(GroupRegistry::new());
     let pending_invites = Arc::new(PendingInvites::new());
-    let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))))));
+    let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
+    let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
     let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });
     info!("Loaded {loaded_auctions} auctions from character DB");
+    let player_mail_persistence_port: Arc<dyn wow_persistence::PlayerMailPersistencePortLikeCpp> = player_mail_adapter;
+    match player_mail_persistence_port.return_or_delete_old_mails_like_cpp(wow_core::GameTime::now().as_secs() as i64, Vec::new(), false).await {
+        Ok(s) => info!("Startup ReturnOrDeleteOldMails: returned={} deleted={}", s.returned_count, s.deleted_count),
+        Err(e) => warn!("Startup ReturnOrDeleteOldMails skipped: {e}"),
+    }
     let represented_group_persistence_adapter = Arc::new(wow_database::represented_group_persistence_adapter::MariaDbRepresentedGroupPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let group_load_summary = load_groups_from_character_database_like_cpp(represented_group_persistence_adapter.as_ref(), group_registry.as_ref(), difficulty_store.as_ref()).await.context("Failed to load C++ group startup state")?;
     info!(
@@ -4661,7 +4667,7 @@ async fn run_inner(
             Arc::clone(&battle_pet_purchase_persistence_port),
         )
         .with_player_trade_like_cpp(Arc::new(wow_database::MariaDbPlayerTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))))
-        .with_player_mail_like_cpp(Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)))),
+        .with_player_mail_like_cpp(Arc::clone(&player_mail_persistence_port)),
         wow_world::session::WorldPersistenceCapabilitiesLikeCpp::required_like_cpp(
             Arc::clone(&map_corpse_persistence_port),
             Arc::clone(&group_loot_money_persistence_port),
@@ -5470,6 +5476,7 @@ async fn run_inner(
         Arc::clone(&world_db),
         db_keepalive_interval_minutes_like_cpp(&world_configs),
     );
+    let mail_auction_expiry_handle = wow_world_core::auction_expiry::spawn_mail_and_auction_expiry_loop_like_cpp(Arc::clone(&player_mail_persistence_port), Arc::clone(&auction_house), Arc::clone(&player_registry), world_config_u32(&world_configs, "CleanOldMailsTime", 4));
 
     let startup_script_summary = wow_script::lifecycle::on_startup_like_cpp();
     world_module_hooks.startup_like_cpp(&worldserver_full_version_like_cpp(), u32::from(realm_id));
@@ -5703,6 +5710,7 @@ async fn run_inner(
     }
 
     game_event_quest_complete_handle.abort();
+    mail_auction_expiry_handle.abort();
     if let Some(db_keepalive_handle) = db_keepalive_handle {
         db_keepalive_handle.abort();
     }

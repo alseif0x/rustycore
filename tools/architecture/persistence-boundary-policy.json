@@ -2226,6 +2226,36 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/auction_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::auction_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free Auction House capability (#39) currently owns the complete wow-database workflow impl MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids in crates/wow-database/src/auction_adapter.rs.",
+      "connection_affinity": "Each auction mutation (sell, bid, buyout, cancel, expire) runs in one explicit Character transaction (C++ AuctionHouseMgr.cpp / AuctionHouseHandler.cpp statement order); startup hydration and ID seeding run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for auction insert/item-link/inventory-detach/money/bid/bidder/delete and #37 settlement mail inserts, as pinned by the adapter unit test.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; auction handlers and AuctionHouseMgr mutate live houses, Player inventory/money, and mail queues only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::auction_adapter:crates/wow-database/src/auction_adapter.rs::impl wow_persistence::AuctionHousePersistencePortLikeCpp for MariaDbAuctionHousePersistenceAdapterLikeCpp::load_auctions_like_cpp",
       "source_class": "production",
       "packages": [
@@ -16404,6 +16434,36 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_expiry_row_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "fn mail_expiry_row_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow fn mail_expiry_row_statements_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation and ReturnOrDeleteOldMails expired-row return/delete uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp / ObjectMgr.cpp statement order); shared mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, state update/delete, and ReturnOrDeleteOldMails expiry sweeps, as pinned by adapter tests.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers and expiry sweeps apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::fn mail_return_statements_like_cpp",
       "source_class": "production",
       "packages": [
@@ -16674,6 +16734,66 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl MariaDbPlayerMailPersistenceAdapterLikeCpp::with_shared_mail_ids",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbPlayerMailPersistenceAdapterLikeCpp::with_shared_mail_ids"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl MariaDbPlayerMailPersistenceAdapterLikeCpp::with_shared_mail_ids in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation and ReturnOrDeleteOldMails expired-row return/delete uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp / ObjectMgr.cpp statement order); shared mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, state update/delete, and ReturnOrDeleteOldMails expiry sweeps, as pinned by adapter tests.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers and expiry sweeps apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl SharedMailIdGeneratorLikeCpp::next_mail_id",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl SharedMailIdGeneratorLikeCpp::next_mail_id"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl SharedMailIdGeneratorLikeCpp::next_mail_id in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation and ReturnOrDeleteOldMails expired-row return/delete uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp / ObjectMgr.cpp statement order); shared mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, state update/delete, and ReturnOrDeleteOldMails expiry sweeps, as pinned by adapter tests.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers and expiry sweeps apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::lookup_recipient_by_name_like_cpp",
       "source_class": "production",
       "packages": [
@@ -16879,6 +16999,36 @@
       "connection_affinity": "Each mail mutation uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp statement order); mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
       "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, and state update/delete, as pinned by the adapter test.",
       "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers apply runtime inventory/money/mail state only after a committed outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::mail_adapter:crates/wow-database/src/mail_adapter.rs::impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::return_or_delete_old_mails_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/mail_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::mail_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::return_or_delete_old_mails_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for the SQLx-free player-mail capability (#37) currently owns the complete wow-database workflow impl wow_persistence::PlayerMailPersistencePortLikeCpp for MariaDbPlayerMailPersistenceAdapterLikeCpp::return_or_delete_old_mails_like_cpp in crates/wow-database/src/mail_adapter.rs.",
+      "connection_affinity": "Each mail mutation and ReturnOrDeleteOldMails expired-row return/delete uses one explicit Character transaction (C++ Mail.cpp / MailHandler.cpp / ObjectMgr.cpp statement order); shared mail ID seeding and offline recipient lookup run read-only against CharacterDatabase.",
+      "current_order": "Preserve exact C++ CharStatements order for send, take-money, take-item (with optional COD payment mail), return-to-sender, state update/delete, and ReturnOrDeleteOldMails expiry sweeps, as pinned by adapter tests.",
+      "failure_and_unknown_commit": "Preserve definite rollback versus unknown COMMIT; mail handlers and expiry sweeps apply runtime inventory/money/mail state only after a committed outcome.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true

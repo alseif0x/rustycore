@@ -43,8 +43,8 @@ pub use auction::{
     AuctionSellPersistenceRequestLikeCpp, LoadedAuctionRowLikeCpp,
 };
 pub use mail::{
-    MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp, MailRecipientLookupLikeCpp,
-    MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,
+    MailExpirySweepSummaryLikeCpp, MailInsertRowLikeCpp, MailPersistenceOutcomeLikeCpp,
+    MailRecipientLookupLikeCpp, MailReturnPersistenceRequestLikeCpp, MailSendItemTransferLikeCpp,
     MailSendPersistenceRequestLikeCpp, MailStateUpdatePersistenceRequestLikeCpp,
     MailTakeItemPersistenceRequestLikeCpp, MailTakeMoneyPersistenceRequestLikeCpp,
     PlayerMailPersistencePortLikeCpp,

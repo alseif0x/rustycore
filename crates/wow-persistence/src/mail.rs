@@ -116,6 +116,14 @@ pub enum MailStateUpdatePersistenceRequestLikeCpp {
     },
 }
 
+/// Summary returned by `ObjectMgr::ReturnOrDeleteOldMails` (#37).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MailExpirySweepSummaryLikeCpp {
+    pub returned_count: u32,
+    pub deleted_count: u32,
+    pub skipped_online_count: u32,
+}
+
 /// Classified transactional commit result for mail mutations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MailPersistenceOutcomeLikeCpp {
@@ -157,4 +165,12 @@ pub trait PlayerMailPersistencePortLikeCpp: Send + Sync {
         &self,
         request: MailStateUpdatePersistenceRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'_, MailPersistenceOutcomeLikeCpp>;
+
+    /// Mirrors C++ `ObjectMgr::ReturnOrDeleteOldMails(bool serverUp)` (`ObjectMgr.cpp:6347-6468`).
+    fn return_or_delete_old_mails_like_cpp(
+        &self,
+        now_unix_secs: i64,
+        online_receiver_guids: Vec<u64>,
+        server_up: bool,
+    ) -> PersistenceFutureLikeCpp<'_, Result<MailExpirySweepSummaryLikeCpp, String>>;
 }
