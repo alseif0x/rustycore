@@ -325,3 +325,18 @@ impl ServerPacket for GuildBankRemainingWithdrawMoney {
         pkt.write_int64(self.remaining_withdraw_money);
     }
 }
+
+/// C++ `WorldPackets::Guild::GuildEventBankMoneyChanged` (`GuildPackets.cpp:255-260`,
+/// `SMSG_GUILD_EVENT_BANK_MONEY_CHANGED = 0x29F7`, `CONNECTION_TYPE_REALM`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GuildEventBankMoneyChanged {
+    pub money: u64,
+}
+
+impl ServerPacket for GuildEventBankMoneyChanged {
+    const OPCODE: ServerOpcodes = ServerOpcodes::GuildEventBankMoneyChanged;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint64(self.money);
+    }
+}

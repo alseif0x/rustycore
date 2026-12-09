@@ -65,6 +65,19 @@ fn guild_bank_remaining_withdraw_money_matches_cpp_shape() {
 }
 
 #[test]
+fn guild_event_bank_money_changed_matches_cpp_shape() {
+    let bytes = GuildEventBankMoneyChanged { money: 987_654_321 }.to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        ServerOpcodes::GuildEventBankMoneyChanged as u16
+    );
+    assert_eq!(bytes.len(), 2 + 8);
+
+    let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
+    assert_eq!(pkt.read_uint64().unwrap(), 987_654_321);
+}
+
+#[test]
 fn commerce_token_get_log_reads_cpp_uint32() {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(0x1122_3344);

@@ -8,7 +8,9 @@ use crate::{
     PlayerBuybackClearRequestLikeCpp, PlayerCharacterBaseLoadOutcomeLikeCpp,
     PlayerCharacterBaseLoadRequestLikeCpp, PlayerCharacterSaveRequestLikeCpp,
     PlayerCharacterSaveResultLikeCpp, PlayerCurrencySaveRequestLikeCpp,
-    PlayerDurabilityRepairSaveLikeCpp, PlayerInitialWorldStatesLoadOutcomeLikeCpp,
+    PlayerDurabilityRepairSaveLikeCpp, PlayerGuildBankRepairAllowanceOutcomeLikeCpp,
+    PlayerGuildBankRepairPersistenceOutcomeLikeCpp, PlayerGuildBankRepairPersistenceRequestLikeCpp,
+    PlayerInitialWorldStatesLoadOutcomeLikeCpp,
     PlayerLoginAdmissionLoadOutcomeLikeCpp, PlayerLoginAdmissionLoadRequestLikeCpp,
     PlayerLoginAuxiliaryLoadOutcomeLikeCpp, PlayerLoginAuxiliaryLoadRequestLikeCpp,
     PlayerLoginItemRepairRequestLikeCpp, PlayerLoginPetTalentResetOutcomeLikeCpp,
@@ -275,4 +277,29 @@ pub trait PlayerLifecyclePortLikeCpp: Send + Sync {
         &'a self,
         request: PlayerCharacterSaveRequestLikeCpp,
     ) -> PersistenceFutureLikeCpp<'a, PlayerCharacterSaveResultLikeCpp>;
+
+    /// Load a guild member's guild-bank balance, rank rights, daily cap, and
+    /// today's withdrawn amount for `Player::DurabilityRepairAll(guildBank=true)` (#1412).
+    fn load_guild_bank_repair_allowance_like_cpp<'a>(
+        &'a self,
+        _player_guid: u64,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairAllowanceOutcomeLikeCpp> {
+        Box::pin(async { PlayerGuildBankRepairAllowanceOutcomeLikeCpp::NotInGuild })
+    }
+
+    /// Atomically re-validate `Guild::HandleMemberWithdrawMoney(repair=true)`,
+    /// debit `guild.BankMoney`, record `guild_member_withdraw.money` and
+    /// `guild_bank_eventlog` (`GUILD_BANK_LOG_REPAIR_MONEY`), and update every
+    /// repaired item's `item_instance.durability` in one Characters transaction (#1412).
+    fn persist_guild_bank_repair_like_cpp<'a>(
+        &'a self,
+        _request: PlayerGuildBankRepairPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairPersistenceOutcomeLikeCpp> {
+        Box::pin(async {
+            PlayerGuildBankRepairPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                reason: "guild-bank repair persistence is unsupported by this lifecycle port"
+                    .to_owned(),
+            }
+        })
+    }
 }
