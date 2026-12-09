@@ -59,11 +59,14 @@ impl PlayerCreateData {
         let mut buf = WorldPacket::new_empty();
 
         // C++ refs:
-        // - `Player::BuildValuesCreate` writes TypeId sections in Object, Unit,
-        //   Player, ActivePlayer order.
-        // - `WorldObject::GetUpdateFieldFlagsFor` returns Owner|PartyMember
-        //   for the self receiver, which enables self-only PlayerData fields.
-        let flags: u8 = if is_self { 0x03 } else { 0x00 }; // 0x01=Owner 0x02=PartyMember
+        // - `Player::BuildValuesCreate` (`Player.cpp:3619-3632`) writes TypeId
+        //   sections in Object, Unit, Player, ActivePlayer order.
+        // - `Player::GetUpdateFieldFlagsFor` (`Player.cpp:3610-3617`) combines
+        //   `Unit::GetUpdateFieldFlagsFor` (`Owner`/`Empath`) with `PartyMember`
+        //   for `IsInSameRaidWith(target)`.
+        let flags: u8 = self
+            .update_field_flags
+            .unwrap_or(if is_self { 0x03 } else { 0x00 });
         buf.write_uint8(flags);
 
         let object_start = buf.data().len();
@@ -109,6 +112,8 @@ impl PlayerCreateData {
 
     pub(in crate::packets::update) fn write_unit_data(&self, buf: &mut WorldPacket, flags: u8) {
         let is_owner = flags & 0x01 != 0;
+        let is_owner_or_unit_all = flags & (0x01 | 0x04) != 0;
+        let is_owner_or_empath = flags & (0x01 | 0x08) != 0;
 
         // Health / MaxHealth
         buf.write_int64(self.health);
@@ -172,8 +177,8 @@ impl PlayerCreateData {
         // OverrideDisplayPowerID
         buf.write_int32(0);
 
-        // PowerRegen + PowerRegenInterrupted (Owner|UnitAll only)
-        if is_owner {
+        // PowerRegen + PowerRegenInterrupted (Owner|UnitAll, UpdateFields.cpp:689)
+        if is_owner_or_unit_all {
             for _ in 0..10 {
                 buf.write_float(0.0); // PowerRegenFlatModifier
                 buf.write_float(0.0); // PowerRegenInterruptedFlatModifier
@@ -245,8 +250,8 @@ impl PlayerCreateData {
         buf.write_float(1.0); // NativeXDisplayScale
         buf.write_int32(0); // MountDisplayID
 
-        // MinDamage, MaxDamage, MinOffHandDamage, MaxOffHandDamage (Owner|Empath)
-        if is_owner {
+        // MinDamage, MaxDamage, MinOffHandDamage, MaxOffHandDamage (Owner|Empath, UpdateFields.cpp:735)
+        if is_owner_or_empath {
             buf.write_float(self.min_damage);
             buf.write_float(self.max_damage);
             buf.write_float(0.0); // MinOffHandDamage
@@ -293,8 +298,8 @@ impl PlayerCreateData {
             }
         }
 
-        // Resistances[7] (Owner|Empath): Physical, Holy, Fire, Nature, Frost, Shadow, Arcane
-        if is_owner {
+        // Resistances[7] (Owner|Empath, UpdateFields.cpp:769): Physical, Holy, Fire, Nature, Frost, Shadow, Arcane
+        if is_owner_or_empath {
             buf.write_int32(self.base_armor); // [0] Physical = base armor
             for resistance in self.school_resistances {
                 buf.write_int32(resistance); // [1-6] spell resistances

@@ -166,3 +166,110 @@ fn player_create_and_unit_values_publish_summon_and_empty_clear_like_cpp() {
         assert_eq!(bytes.len(), 16 + expected.len());
     }
 }
+
+#[test]
+fn player_create_respects_party_member_empath_and_unit_all_flags_like_cpp() {
+    let guid = ObjectGuid::create_player(1, 77);
+    let pos = Position::new(1.0, 2.0, 3.0, 0.5);
+    let mut stats = PlayerCombatStats::default();
+    stats.min_damage = 11.0;
+    stats.max_damage = 22.0;
+    stats.base_armor = 100;
+    stats.school_resistances = [1, 2, 3, 4, 5, 6];
+
+    let make_create = |stats: PlayerCombatStats| {
+        UpdateObject::create_player(
+            guid,
+            1,
+            1,
+            0,
+            10,
+            49,
+            &pos,
+            0,
+            12,
+            false,
+            [(0, 0, 0); 19],
+            [ObjectGuid::EMPTY; 141],
+            stats,
+            Vec::new(),
+            0,
+            Vec::new(),
+        )
+    };
+
+    let mut base_create = make_create(stats.clone());
+    let UpdateBlock::CreateObject {
+        create_data: base_data,
+        ..
+    } = &base_create.blocks[0]
+    else {
+        panic!("expected player CreateObject block");
+    };
+
+    // Baseline non-self values create uses flags=0x00 and omits QuestLog and ActivePlayerData.
+    let mut base_values = WorldPacket::new_empty();
+    base_data.write_values_create(&mut base_values, false);
+    assert_eq!(base_values.data()[4], 0x00);
+
+    // Setting PARTY_MEMBER (0x02) + quest_log emits flags=0x02 and QuestLog[25] (1600 bytes)
+    // without emitting ActivePlayerData.
+    let mut party_create = make_create(stats);
+    party_create.set_player_update_field_flags_like_cpp(0x02);
+    party_create.set_player_quest_log_like_cpp(vec![(1234, 1, 0, [0; 24])]);
+    let UpdateBlock::CreateObject {
+        create_data: party_data,
+        ..
+    } = &party_create.blocks[0]
+    else {
+        panic!("expected player CreateObject block");
+    };
+    let mut party_values = WorldPacket::new_empty();
+    party_data.write_values_create(&mut party_values, false);
+    assert_eq!(party_values.data()[4], 0x02);
+    assert_eq!(
+        party_values.data().len(),
+        base_values.data().len() + 25 * (4 + 4 + 24 * 2 + 8),
+        "PARTY_MEMBER adds exactly QuestLog[25] without ActivePlayerData"
+    );
+    assert!(
+        party_values
+            .data()
+            .windows(4)
+            .any(|w| w == 1234u32.to_le_bytes()),
+        "QuestLog entry quest_id must be serialized for PARTY_MEMBER"
+    );
+
+    // EMPATH (0x08) adds 4 damage floats (16 bytes) + Resistances[7] (28 bytes) = 44 bytes.
+    let mut unit_none = WorldPacket::new_empty();
+    base_data.write_unit_data(&mut unit_none, 0x00);
+    let mut unit_empath = WorldPacket::new_empty();
+    base_data.write_unit_data(&mut unit_empath, 0x08);
+    assert_eq!(unit_empath.data().len(), unit_none.data().len() + 44);
+    assert!(
+        unit_empath
+            .data()
+            .windows(4)
+            .any(|w| w == 11.0f32.to_le_bytes()),
+        "EMPATH serializes MinDamage"
+    );
+    assert!(
+        unit_empath
+            .data()
+            .windows(4)
+            .any(|w| w == 100i32.to_le_bytes()),
+        "EMPATH serializes Resistances"
+    );
+
+    // UNIT_ALL (0x04) adds PowerRegenFlatModifier[10] + PowerRegenInterruptedFlatModifier[10] (80 bytes).
+    let mut unit_all = WorldPacket::new_empty();
+    base_data.write_unit_data(&mut unit_all, 0x04);
+    assert_eq!(unit_all.data().len(), unit_none.data().len() + 80);
+
+    // Sanity-check set_player_update_field_flags_like_cpp on the original create packet.
+    base_create.set_player_update_field_flags_like_cpp(0x0A);
+    let UpdateBlock::CreateObject { create_data, .. } = &base_create.blocks[0] else {
+        panic!("expected player CreateObject block");
+    };
+    assert_eq!(create_data.update_field_flags, Some(0x0A));
+}

@@ -582,6 +582,34 @@ impl Unit {
     pub(crate) fn set_type(&mut self, type_id: TypeId, type_mask: TypeMask) {
         self.world.object_mut().set_type(type_id, type_mask);
     }
+
+    /// C++ `Unit::GetUpdateFieldFlagsFor(Player const* target)` (`Unit.cpp:13215-13226`).
+    pub fn update_field_flags_for_like_cpp(
+        &self,
+        target_guid: ObjectGuid,
+    ) -> crate::UpdateFieldVisibilityFlags {
+        let mut flags = crate::UpdateFieldVisibilityFlags::empty();
+        if target_guid.is_empty() {
+            return flags;
+        }
+        if self.world.object().guid() == target_guid
+            || self.subsystems.control.owner_guid == Some(target_guid)
+        {
+            flags |= crate::UpdateFieldVisibilityFlags::OWNER;
+        }
+        if self
+            .world
+            .object()
+            .has_dynamic_flag(crate::UNIT_DYNFLAG_SPECIALINFO_LIKE_CPP)
+            && self
+                .subsystems
+                .auras
+                .has_aura_type_with_caster_like_cpp(crate::SPELL_AURA_EMPATHY_LIKE_CPP, target_guid)
+        {
+            flags |= crate::UpdateFieldVisibilityFlags::EMPATH;
+        }
+        flags
+    }
     pub const fn data(&self) -> &UnitDataValues {
         &self.data
     }

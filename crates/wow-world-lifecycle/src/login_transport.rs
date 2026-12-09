@@ -201,6 +201,10 @@ pub fn player_visibility_create_update_from_snapshot_like_cpp(
     update.set_player_current_power0_like_cpp(i32::from(player.current_power));
     update.set_player_summon_guid_like_cpp(player.summon);
     update.set_player_customizations_like_cpp(player.customizations.as_ref().clone());
+    update.set_player_update_field_flags_like_cpp(player.update_field_flags);
+    if !player.quest_log.is_empty() {
+        update.set_player_quest_log_like_cpp(player.quest_log.clone());
+    }
     if let Some(transport) = player.transport.clone() {
         update.set_player_movement_transport_like_cpp(transport);
     }

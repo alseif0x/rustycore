@@ -478,6 +478,10 @@ pub struct PlayerVisibilityCreateSnapshot {
     pub visible_items: Arc<[(i32, u16, u16); 19]>,
     pub customizations: Arc<Vec<ChrCustomizationChoiceValuesUpdate>>,
     pub party_member_party_type: [u8; 2],
+    /// C++ `Player::GetUpdateFieldFlagsFor(viewer)` bits (`Owner`/`PartyMember`/`Empath`).
+    pub update_field_flags: u8,
+    /// Active quest log rows projected when `PartyMember` is set in `update_field_flags`.
+    pub quest_log: Vec<(u32, u32, i64, [u16; 24])>,
 }
 
 /// Private storage record. Consumers receive only owned projections and
