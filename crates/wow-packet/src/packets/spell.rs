@@ -600,6 +600,35 @@ impl ClientPacket for CastSpellRequest {
     }
 }
 
+/// `CMSG_USE_ITEM` (`0x3298`) payload.
+///
+/// C++ `WorldPackets::Spells::UseItem::Read` (`SpellPackets.cpp:272-278`):
+/// `PackSlot (u8) >> Slot (u8) >> CastItem (PackedGuid) >> Cast (SpellCastRequest)`.
+#[derive(Debug, Clone)]
+pub struct UseItemRequest {
+    pub pack_slot: u8,
+    pub slot: u8,
+    pub cast_item: ObjectGuid,
+    pub cast: CastSpellRequest,
+}
+
+impl ClientPacket for UseItemRequest {
+    const OPCODE: ClientOpcodes = ClientOpcodes::UseItem;
+
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        let pack_slot = pkt.read_uint8()?;
+        let slot = pkt.read_uint8()?;
+        let cast_item = pkt.read_packed_guid()?;
+        let cast = CastSpellRequest::read(pkt)?;
+        Ok(Self {
+            pack_slot,
+            slot,
+            cast_item,
+            cast,
+        })
+    }
+}
+
 /// CMSG_OPEN_ITEM payload.
 ///
 /// C++ `WorldPackets::Spells::OpenItem::Read` reads `Slot` then `PackSlot`.

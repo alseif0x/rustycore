@@ -39594,19 +39594,6 @@
           "module": "crate::session",
           "trait_path": "SpellHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
-          "name": "handle_cast_spell_with_catalogs_like_cpp",
-          "visibility": "private",
-          "signature": "fn handle_cast_spell_with_catalogs_like_cpp < 'a > (& 'a mut self , catalogs : & 'a SessionHandlerCatalogsLikeCpp , pkt : WorldPacket ,) -> HandlerFuture < 'a , () >",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": "SpellHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
-          "kind": "method",
           "name": "handle_open_item",
           "visibility": "private",
           "signature": "fn handle_open_item < 'a > (& 'a mut self , pkt : WorldPacket) -> HandlerFuture < 'a , () >",
@@ -39623,6 +39610,19 @@
           "name": "handle_self_res_with_generator_like_cpp",
           "visibility": "private",
           "signature": "fn handle_self_res_with_generator_like_cpp < 'a > (& 'a mut self , catalogs : & 'a SessionHandlerCatalogsLikeCpp , pkt : WorldPacket ,) -> HandlerFuture < 'a , () >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "SpellHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
+          "kind": "method",
+          "name": "handle_spell_cast_entry_with_catalogs_like_cpp",
+          "visibility": "private",
+          "signature": "fn handle_spell_cast_entry_with_catalogs_like_cpp < 'a > (& 'a mut self , catalogs : & 'a SessionHandlerCatalogsLikeCpp , kind : wow_world_spell :: SpellCastEntryKindLikeCpp , pkt : WorldPacket ,) -> HandlerFuture < 'a , () >",
           "cfg": [],
           "source_class": "production",
           "guards": [

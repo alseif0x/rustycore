@@ -41,19 +41,21 @@ impl SpellHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
         )
     }
 
-    fn handle_cast_spell_with_catalogs_like_cpp<'a>(
+    fn handle_spell_cast_entry_with_catalogs_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a SessionHandlerCatalogsLikeCpp,
+        kind: wow_world_spell::SpellCastEntryKindLikeCpp,
         pkt: WorldPacket,
     ) -> HandlerFuture<'a, ()> {
         Box::pin(async move {
-            wow_world_spell::handle_cast_spell_with_catalogs_like_cpp(
+            wow_world_spell::handle_spell_cast_entry_with_catalogs_like_cpp(
                 self,
                 catalogs.area_triggers.as_ref(),
                 catalogs.creature_spawns.as_ref(),
                 catalogs.progression.as_ref(),
                 &catalogs.player_grid_loader,
                 catalogs.id_generators.item.as_ref(),
+                kind,
                 pkt,
             )
             .await

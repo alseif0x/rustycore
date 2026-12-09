@@ -7,7 +7,8 @@ mod state;
 mod wire;
 
 pub use lifecycle::{
-    Runtime, ServerNormalPrepareOutcomeLikeCpp, prepare, prepare_server_normal, request,
+    Runtime, ServerNormalPrepareOutcomeLikeCpp, prepare, prepare_client_item_use_like_cpp,
+    prepare_server_normal, request,
 };
 pub use normal_costs::{
     PhysicalCastItemLikeCpp, ServerNormalCastCostFactsLikeCpp, ServerNormalCastItemUsePlanLikeCpp,
