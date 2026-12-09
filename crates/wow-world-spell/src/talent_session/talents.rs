@@ -105,7 +105,7 @@ pub fn learn_represented_talent_like_cpp<H: TalentHostLikeCpp>(
 
     if !host
         .hub_ref()
-        .validate_represented_talent_learn_like_cpp(talent_id, rank)
+        .validate_represented_talent_learn_like_cpp(talent_tabs, talent_id, rank)
     {
         return false;
     }

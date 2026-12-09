@@ -649,3 +649,195 @@ async fn confirm_respec_wipe_rejects_mismatched_trainer_class_like_cpp() {
         "C++ Creature::CanResetTalents requires player class to match creature_template.trainer_class"
     );
 }
+
+#[tokio::test]
+async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
+    let (mut session, send_rx) = make_session_with_send_capacity(2);
+    let mut talent = test_talent_entry_like_cpp(101, 0, 50_101);
+    talent.spell_rank[1] = 50_102;
+    talent.spell_rank[2] = 50_103;
+    let mut spell_store = wow_data::SpellStore::new();
+    spell_store.insert(50_101, test_spell_info_like_cpp(50_101));
+    spell_store.insert(50_102, test_spell_info_like_cpp(50_102));
+    spell_store.insert(50_103, test_spell_info_like_cpp(50_103));
+    let talent_tabs = install_test_talent_entries_with_spell_store_like_cpp(
+        &mut session,
+        vec![talent],
+        spell_store,
+    );
+    session.mark_represented_talents_loaded_like_cpp();
+
+    // Learn rank 0 first (1 point spent), then cap remaining character points to 1.
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
+        .await;
+    assert!(!send_rx.try_recv().expect("rank 0 sends").is_empty());
+
+    // Jumping rank 0 -> rank 2 requires 2 additional points; with only 1 available, reject.
+    session.set_player_character_points_like_cpp(1);
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
+        .await;
+    assert!(
+        send_rx.try_recv().is_err(),
+        "upgrading rank 0 -> 2 requires 2 points and must be rejected when only 1 point remains"
+    );
+    assert_eq!(
+        session
+            .represented_update_talent_data_packet_like_cpp()
+            .groups[0]
+            .talents,
+        vec![wow_packet::packets::misc::TalentInfoLikeCpp {
+            talent_id: 101,
+            rank: 0,
+        }]
+    );
+
+    // With 2 points available, upgrading rank 0 -> rank 2 succeeds.
+    session.set_player_character_points_like_cpp(2);
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
+        .await;
+    assert!(!send_rx.try_recv().expect("rank 2 sends").is_empty());
+    assert_eq!(
+        session
+            .represented_update_talent_data_packet_like_cpp()
+            .groups[0]
+            .talents,
+        vec![wow_packet::packets::misc::TalentInfoLikeCpp {
+            talent_id: 101,
+            rank: 2,
+        }]
+    );
+    assert!(!session.known_spells_like_cpp().contains(&50_101));
+    assert!(session.known_spells_like_cpp().contains(&50_103));
+}
+
+#[tokio::test]
+async fn learn_talent_fresh_multi_rank_enforces_rank_plus_one_points_like_cpp() {
+    let (mut session, send_rx) = make_session_with_send_capacity(1);
+    let mut talent = test_talent_entry_like_cpp(101, 0, 50_101);
+    talent.spell_rank[1] = 50_102;
+    talent.spell_rank[2] = 50_103;
+    let mut spell_store = wow_data::SpellStore::new();
+    spell_store.insert(50_101, test_spell_info_like_cpp(50_101));
+    spell_store.insert(50_102, test_spell_info_like_cpp(50_102));
+    spell_store.insert(50_103, test_spell_info_like_cpp(50_103));
+    let talent_tabs = install_test_talent_entries_with_spell_store_like_cpp(
+        &mut session,
+        vec![talent],
+        spell_store,
+    );
+    session.mark_represented_talents_loaded_like_cpp();
+
+    // Fresh learn at rank 2 requires 3 points: reject with 2, succeed with 3.
+    session.set_player_character_points_like_cpp(2);
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
+        .await;
+    assert!(send_rx.try_recv().is_err());
+
+    session.set_player_character_points_like_cpp(3);
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
+        .await;
+    assert!(!send_rx.try_recv().expect("fresh rank 2 sends").is_empty());
+    assert_eq!(
+        session
+            .represented_update_talent_data_packet_like_cpp()
+            .groups[0]
+            .talents,
+        vec![wow_packet::packets::misc::TalentInfoLikeCpp {
+            talent_id: 101,
+            rank: 2,
+        }]
+    );
+}
+
+#[tokio::test]
+async fn learn_talent_rejects_zero_spell_rank_slot_like_cpp() {
+    let (mut session, send_rx) = make_session_with_send_capacity(1);
+    let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
+    session.mark_represented_talents_loaded_like_cpp();
+
+    // Rank 1 has SpellRank[1] == 0: must reject before learning.
+    wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 1))
+        .await;
+    assert!(send_rx.try_recv().is_err());
+    assert!(
+        session
+            .represented_update_talent_data_packet_like_cpp()
+            .groups[0]
+            .talents
+            .is_empty()
+    );
+}
+
+#[test]
+fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_can_reset() {
+    use wow_world_application::{
+        ConfirmRespecWipeAdmissionFailureLikeCpp, admit_confirm_respec_wipe_like_cpp,
+    };
+
+    let (mut session, _send_rx) = make_session_with_send_capacity(1);
+    let missing_guid = test_creature_guid(90);
+    let trainer_guid = test_creature_guid(91);
+    register_test_trainer_with_class(&mut session, trainer_guid, NPCFlags1::TRAINER.bits(), 1);
+    session.set_player_class_like_cpp(1);
+    session.set_player_level_like_cpp(10);
+
+    // 1. Missing trainer + unsupported respec type + level < 15 -> TrainerUnavailable FIRST
+    //    (SkillHandler.cpp:45-50 before :52-56 and :58-59).
+    let res = {
+        let mut hub = crate::session::hub_mut(&mut session);
+        admit_confirm_respec_wipe_like_cpp(
+            &mut hub,
+            missing_guid,
+            wow_packet::packets::talent::SPEC_RESET_PET_TALENTS_LIKE_CPP,
+        )
+    };
+    assert_eq!(
+        res,
+        Err(ConfirmRespecWipeAdmissionFailureLikeCpp::TrainerUnavailable)
+    );
+
+    // 2. Valid trainer + unsupported respec type + level < 15 -> UnsupportedRespecType SECOND
+    //    (SkillHandler.cpp:52-56 before :58-59 CanResetTalents).
+    let res = {
+        let mut hub = crate::session::hub_mut(&mut session);
+        admit_confirm_respec_wipe_like_cpp(
+            &mut hub,
+            trainer_guid,
+            wow_packet::packets::talent::SPEC_RESET_PET_TALENTS_LIKE_CPP,
+        )
+    };
+    assert_eq!(
+        res,
+        Err(ConfirmRespecWipeAdmissionFailureLikeCpp::UnsupportedRespecType)
+    );
+
+    // 3. Valid trainer + SPEC_RESET_TALENTS + level < 15 -> CannotResetTalents THIRD.
+    let res = {
+        let mut hub = crate::session::hub_mut(&mut session);
+        admit_confirm_respec_wipe_like_cpp(&mut hub, trainer_guid, SPEC_RESET_TALENTS_LIKE_CPP)
+    };
+    assert_eq!(
+        res,
+        Err(ConfirmRespecWipeAdmissionFailureLikeCpp::CannotResetTalents)
+    );
+
+    // 4. Valid trainer + SPEC_RESET_TALENTS + level >= 15 + wrong class -> CannotResetTalents.
+    session.set_player_level_like_cpp(15);
+    session.set_player_class_like_cpp(2);
+    let res = {
+        let mut hub = crate::session::hub_mut(&mut session);
+        admit_confirm_respec_wipe_like_cpp(&mut hub, trainer_guid, SPEC_RESET_TALENTS_LIKE_CPP)
+    };
+    assert_eq!(
+        res,
+        Err(ConfirmRespecWipeAdmissionFailureLikeCpp::CannotResetTalents)
+    );
+
+    // 5. Valid trainer + SPEC_RESET_TALENTS + level >= 15 + matching class -> Ok(()).
+    session.set_player_class_like_cpp(1);
+    let res = {
+        let mut hub = crate::session::hub_mut(&mut session);
+        admit_confirm_respec_wipe_like_cpp(&mut hub, trainer_guid, SPEC_RESET_TALENTS_LIKE_CPP)
+    };
+    assert_eq!(res, Ok(()));
+}
