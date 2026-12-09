@@ -11,8 +11,7 @@ use wow_core::ObjectGuid;
 
 use super::*;
 
-/// C++ `Player::m_groupInvite` represented as one pending group pointer per
-/// invited player.
+/// C++ `Player::m_groupInvite` represented as one pending group pointer per invited player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PendingInviteLikeCpp {
     pub leader_guid: ObjectGuid,
@@ -84,8 +83,7 @@ impl PendingInvites {
             .collect()
     }
 
-    /// Explicit fixture/materialization boundary. Production invite changes
-    /// use the atomic `GroupRegistry` transition methods.
+    /// Fixture/materialization boundary; production uses `GroupRegistry` transitions.
     pub fn seed_invite_like_cpp(
         &self,
         invited_guid: ObjectGuid,
@@ -102,6 +100,8 @@ pub enum CreateGroupInviteResultLikeCpp {
     TargetAlreadyInvited,
     TargetAlreadyGrouped,
     InviterNotLeaderOrAssistant,
+    /// Pending invitee of an uncreated group (`GroupHandler.cpp:138-142`, silent).
+    InviterPendingInviteeNotCreated,
     GroupFull,
     MissingInviterGroup,
     WrongCategory,
@@ -130,6 +130,13 @@ pub enum AcceptGroupInviteResultLikeCpp {
 }
 
 impl GroupRegistry {
+    fn group_guid_for_member_in_category(&self, member: ObjectGuid, category: u8) -> Option<u64> {
+        self.groups
+            .iter()
+            .find(|g| g.group_category_like_cpp() == category && g.members.contains(&member))
+            .map(|g| *g.key())
+    }
+
     /// Atomically validate and record the represented C++ group invite.
     pub fn create_invite_like_cpp(
         &self,
@@ -145,40 +152,28 @@ impl GroupRegistry {
         if pending.invites.contains_key(&invitee_guid) {
             return CreateGroupInviteResultLikeCpp::TargetAlreadyInvited;
         }
-        if self.groups.iter().any(|group| {
-            group.group_category_like_cpp() == lookup_group_category
-                && group.members.contains(&invitee_guid)
-        }) {
+        if self
+            .group_guid_for_member_in_category(invitee_guid, lookup_group_category)
+            .is_some()
+        {
             return CreateGroupInviteResultLikeCpp::TargetAlreadyGrouped;
         }
-
-        let resolved_inviter_group_guid = inviter_group_guid
-            .filter(|group_guid| {
-                self.groups.get(group_guid).is_some_and(|group| {
-                    group.group_category_like_cpp() == lookup_group_category
-                        && group.members.contains(&inviter_guid)
-                })
+        let has_member = |guid: &u64| {
+            self.groups.get(guid).is_some_and(|g| {
+                g.group_category_like_cpp() == lookup_group_category
+                    && g.members.contains(&inviter_guid)
             })
-            .or_else(|| {
-                self.groups
-                    .iter()
-                    .find(|group| {
-                        group.group_category_like_cpp() == lookup_group_category
-                            && group.members.contains(&inviter_guid)
-                    })
-                    .map(|group| *group.key())
-            });
+        };
+        let resolved_inviter_group_guid = inviter_group_guid.filter(has_member).or_else(|| {
+            self.group_guid_for_member_in_category(inviter_guid, lookup_group_category)
+        });
         if inviter_group_guid.is_some() && resolved_inviter_group_guid.is_none() {
             return CreateGroupInviteResultLikeCpp::MissingInviterGroup;
         }
-
         let invite = if let Some(group_guid) = resolved_inviter_group_guid {
             let Some(group) = self.groups.get(&group_guid) else {
                 return CreateGroupInviteResultLikeCpp::MissingInviterGroup;
             };
-            if group.group_category_like_cpp() != lookup_group_category {
-                return CreateGroupInviteResultLikeCpp::WrongCategory;
-            }
             if !group.is_leader_like_cpp(inviter_guid) && !group.is_assistant_like_cpp(inviter_guid)
             {
                 return CreateGroupInviteResultLikeCpp::InviterNotLeaderOrAssistant;
@@ -191,14 +186,19 @@ impl GroupRegistry {
                 group_guid,
                 group.group_category_like_cpp(),
             )
-        } else if let Some(invite) = pending.invites.get(&inviter_guid).map(|invite| *invite) {
+        } else if let Some(invite) = pending.invites.get(&inviter_guid).map(|i| *i) {
+            if invite.group_guid.is_some() {
+                return CreateGroupInviteResultLikeCpp::InviterNotLeaderOrAssistant;
+            }
+            if invite.leader_guid != inviter_guid {
+                return CreateGroupInviteResultLikeCpp::InviterPendingInviteeNotCreated;
+            }
             invite
         } else {
             let invite = PendingInviteLikeCpp::new_pending_group(inviter_guid, new_group_category);
             pending.invites.insert(inviter_guid, invite);
             invite
         };
-
         pending.invites.insert(invitee_guid, invite);
         CreateGroupInviteResultLikeCpp::Created(invite)
     }
@@ -292,6 +292,20 @@ impl GroupRegistry {
             .then_some(invite)
     }
 
+    fn member_insert_intent(
+        db_store_id: u32,
+        member_guid: ObjectGuid,
+        subgroup: u8,
+    ) -> GroupPersistenceIntentLikeCpp {
+        GroupPersistenceIntentLikeCpp::InsertMember {
+            db_store_id,
+            member_guid,
+            member_flags: 0,
+            subgroup,
+            roles: 0,
+        }
+    }
+
     /// Atomically consume an invite and create or join its group.
     pub fn accept_invite_like_cpp(
         &self,
@@ -334,18 +348,15 @@ impl GroupRegistry {
             }
             let subgroup = group
                 .member_slot_like_cpp(invitee_guid)
-                .map(|slot| slot.subgroup)
-                .unwrap_or_default();
+                .map_or(0, |s| s.subgroup);
             return AcceptGroupInviteResultLikeCpp::JoinedExisting {
                 group: group.clone(),
                 subgroup,
-                persistence: vec![GroupPersistenceIntentLikeCpp::InsertMember {
-                    db_store_id: group.db_store_id,
-                    member_guid: invitee_guid,
-                    member_flags: 0,
+                persistence: vec![Self::member_insert_intent(
+                    group.db_store_id,
+                    invitee_guid,
                     subgroup,
-                    roles: 0,
-                }],
+                )],
             };
         }
 
@@ -358,6 +369,7 @@ impl GroupRegistry {
         }
 
         let mut group = GroupInfo::new(invite.leader_guid);
+        group.group_category = invite.group_category;
         if !group.add_member(invitee_guid) {
             return AcceptGroupInviteResultLikeCpp::AddFailed;
         }
@@ -365,8 +377,7 @@ impl GroupRegistry {
         let db_store_id = group.db_store_id;
         let subgroup = group
             .member_slot_like_cpp(invitee_guid)
-            .map(|slot| slot.subgroup)
-            .unwrap_or_default();
+            .map_or(0, |s| s.subgroup);
         self.groups.insert(group_guid, group.clone());
         register_group_db_store_id_like_cpp(db_store_id, group_guid);
         pending.invites.remove(&invite.leader_guid);
@@ -392,20 +403,8 @@ impl GroupRegistry {
                 legacy_raid_difficulty_id: group.legacy_raid_difficulty_id,
                 master_looter_guid: group.master_looter_guid,
             },
-            GroupPersistenceIntentLikeCpp::InsertMember {
-                db_store_id,
-                member_guid: group.leader_guid,
-                member_flags: 0,
-                subgroup: 0,
-                roles: 0,
-            },
-            GroupPersistenceIntentLikeCpp::InsertMember {
-                db_store_id,
-                member_guid: invitee_guid,
-                member_flags: 0,
-                subgroup,
-                roles: 0,
-            },
+            Self::member_insert_intent(db_store_id, group.leader_guid, 0),
+            Self::member_insert_intent(db_store_id, invitee_guid, subgroup),
         ];
         AcceptGroupInviteResultLikeCpp::Created {
             group,
