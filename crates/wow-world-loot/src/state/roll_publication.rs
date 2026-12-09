@@ -4,7 +4,8 @@ use super::LootState;
 use crate::RepresentedLootRollCriteriaEvent;
 use crate::{
     LOOT_SLOT_TYPE_ALLOW_LOOT_LIKE_CPP, LOOT_SLOT_TYPE_ROLL_ONGOING_LIKE_CPP,
-    RepresentedLootRollState, loot_roll_broadcast_item_like_cpp,
+    RepresentedGuildNewsItemLootedEvent, RepresentedLootRollState,
+    RepresentedStoreLootItemCriteriaEvent, loot_roll_broadcast_item_like_cpp,
 };
 use wow_core::ObjectGuid;
 use wow_loot::{
@@ -279,5 +280,68 @@ impl LootState {
 
             let _ = registry.send_current_packet(registration, bytes.clone());
         }
+    }
+
+    /// C++ `Player::StoreLootItem` (`Player.cpp:25703-25705`) /
+    /// `HandleAutostoreLootItemOpcode` (`LootHandler.cpp:133-135`):
+    /// emits `LootItem`, `GetLootByType`, and `LootAnyItem` in exact C++ order.
+    pub fn record_represented_store_loot_item_criteria_like_cpp(
+        &mut self,
+        player_guid: ObjectGuid,
+        item_id: u32,
+        count: u32,
+        client_loot_type: u8,
+    ) {
+        const MAX_LOG: usize = 250;
+        let events = &mut self.represented_store_loot_item_criteria_events;
+        if events.len() + 3 > MAX_LOG {
+            let drain_count = (events.len() + 3).saturating_sub(MAX_LOG);
+            events.drain(..drain_count);
+        }
+        events.push(RepresentedStoreLootItemCriteriaEvent::LootItem {
+            player_guid,
+            item_id,
+            count,
+        });
+        events.push(RepresentedStoreLootItemCriteriaEvent::GetLootByType {
+            player_guid,
+            item_id,
+            count,
+            loot_type: client_loot_type,
+        });
+        events.push(RepresentedStoreLootItemCriteriaEvent::LootAnyItem {
+            player_guid,
+            item_id,
+            count,
+        });
+    }
+
+    /// Observe recorded `StoreLootItem` criteria events (ordered as emitted).
+    #[must_use]
+    pub fn represented_store_loot_item_criteria_events_like_cpp(
+        &self,
+    ) -> &[RepresentedStoreLootItemCriteriaEvent] {
+        &self.represented_store_loot_item_criteria_events
+    }
+
+    /// C++ `Guild::AddGuildNews(GUILD_NEWS_ITEM_LOOTED, ...)` (`Player.cpp:25695-25697`).
+    pub fn record_represented_guild_news_item_looted_like_cpp(
+        &mut self,
+        event: RepresentedGuildNewsItemLootedEvent,
+    ) {
+        const MAX_LOG: usize = 250;
+        let events = &mut self.represented_guild_news_item_looted_events;
+        if events.len() >= MAX_LOG {
+            events.remove(0);
+        }
+        events.push(event);
+    }
+
+    /// Observe recorded `GUILD_NEWS_ITEM_LOOTED` events.
+    #[must_use]
+    pub fn represented_guild_news_item_looted_events_like_cpp(
+        &self,
+    ) -> &[RepresentedGuildNewsItemLootedEvent] {
+        &self.represented_guild_news_item_looted_events
     }
 }

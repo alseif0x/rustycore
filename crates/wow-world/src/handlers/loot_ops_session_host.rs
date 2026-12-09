@@ -424,4 +424,107 @@ impl LootSessionHostLikeCpp for WorldSession {
     {
         self.mutate_and_persist_player_gold_exclusive_like_cpp(mutation)
     }
+
+    fn record_guild_item_looted_news_like_cpp(
+        &mut self,
+        player_guid: ObjectGuid,
+        item_id: u32,
+        stored_item_guid: Option<ObjectGuid>,
+    ) {
+        if stored_item_guid.is_none() {
+            return;
+        }
+        let Some(guild_id) = self
+            .resolved_represented_guild_id_like_cpp()
+            .filter(|id| *id != 0)
+        else {
+            return;
+        };
+        let Some(stats_store) = self.catalogs.item_stats_store() else {
+            return;
+        };
+        let Some(rp_template) = stats_store.random_property_template(item_id) else {
+            return;
+        };
+        let dont_display = stats_store.sparse_template(item_id).is_some_and(|sparse| {
+            (sparse.flags[2] & (wow_constants::ItemFlags3::DontDisplayInGuildNews as u32)) != 0
+        });
+        if wow_world_loot::should_emit_guild_news_item_looted_like_cpp(
+            rp_template.quality,
+            rp_template.item_level,
+            dont_display,
+        ) {
+            self.loot
+                .record_represented_guild_news_item_looted_like_cpp(
+                    wow_world_loot::RepresentedGuildNewsItemLootedEvent {
+                        guild_id,
+                        player_guid,
+                        news_type: wow_world_loot::GUILD_NEWS_ITEM_LOOTED_LIKE_CPP,
+                        flags: 0,
+                        item_id,
+                    },
+                );
+        }
+    }
+
+    fn apply_item_looted_spell_with_generator_like_cpp<'a>(
+        &'a mut self,
+        item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+        item_id: u32,
+        stored_item_guid: Option<ObjectGuid>,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        async move {
+            let creature_spawns =
+                wow_world_entities::CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
+            let _ = wow_world_spell::apply_item_looted_spell_with_generator_like_cpp(
+                self,
+                item_guid_generator,
+                &creature_spawns,
+                item_id,
+                stored_item_guid,
+            )
+            .await;
+        }
+    }
+
+    fn trigger_looted_proc_with_generator_like_cpp<'a>(
+        &'a mut self,
+        item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        async move {
+            let Some(player_guid) = self.core.player_guid() else {
+                return;
+            };
+            let creature_spawns =
+                wow_world_entities::CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
+            let event = wow_world_spell::ProcEventRuntimeInfoLikeCpp {
+                actor_guid: player_guid,
+                action_target_guid: ObjectGuid::EMPTY,
+                type_mask_actor: [wow_data::spell::PROC_FLAG_LOOTED_LIKE_CPP, 0],
+                type_mask_action_target: [0, 0],
+                spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_MASK_ALL_LIKE_CPP,
+                spell_phase_mask: 0,
+                hit_mask: 0,
+                school_mask: 0,
+                triggering_spell_id: None,
+                triggering_spell_difficulty: 0,
+                triggering_spell_is_triggered: false,
+                triggering_spell_from_item: false,
+                triggering_spell_triggered_by_aura_spell_id: None,
+                triggering_spell_proc_chain_length: 0,
+                triggering_spell_has_positive_power_cost: None,
+                weapon_speed_ms: None,
+                is_offhand_attack: false,
+                damage_amount: 0,
+                heal_amount: 0,
+            };
+            let _ = wow_world_spell::trigger_auras_proc_on_event_like_cpp(
+                self,
+                item_guid_generator,
+                &creature_spawns,
+                &event,
+            )
+            .await;
+        }
+    }
 }

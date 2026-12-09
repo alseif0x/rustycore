@@ -101,7 +101,7 @@ impl<'a> LootHandlerCxLikeCpp<'a> {
 /// Every method delegates to the existing World operation at the exact point the
 /// World body invoked it, so no World body is duplicated and no step value or
 /// resumption is needed.
-pub trait LootHandlerHostLikeCpp<C> {
+pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
     fn loot_handler_cx_like_cpp<'a>(&'a mut self, catalogs: &'a C) -> LootHandlerCxLikeCpp<'a>;
 
     /// C++ `LootHandler.cpp:142` `WorldSession::HandleLootMoneyOpcode`.

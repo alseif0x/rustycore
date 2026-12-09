@@ -241,4 +241,33 @@ pub trait LootSessionHostLikeCpp: WorldEntitiesHostLikeCpp {
     /// `player.loot_money`: AzerothCore `LootScript::OnLootMoney`, raised once
     /// for the looter after every share committed.
     fn loot_money_hook_like_cpp(&mut self, _event: &crate::LootMoneyHookEventLikeCpp) {}
+
+    /// C++ `Player::StoreLootItem` (`Player.cpp:25695-25697`): guild-news
+    /// emission for epic (`>= MinNewsItemLevel`) or higher looted items.
+    fn record_guild_item_looted_news_like_cpp(
+        &mut self,
+        _player_guid: ObjectGuid,
+        _item_id: u32,
+        _stored_item_guid: Option<ObjectGuid>,
+    ) {
+    }
+
+    /// C++ `Player::ApplyItemLootedSpell` (`Player.cpp:8503-8534, 25714-25717`).
+    fn apply_item_looted_spell_with_generator_like_cpp<'a>(
+        &'a mut self,
+        _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+        _item_id: u32,
+        _stored_item_guid: Option<ObjectGuid>,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        async {}
+    }
+
+    /// C++ `Unit::ProcSkillsAndAuras(player, nullptr, PROC_FLAG_LOOTED, ...)`
+    /// (`LootHandler.cpp:139`).
+    fn trigger_looted_proc_with_generator_like_cpp<'a>(
+        &'a mut self,
+        _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        async {}
+    }
 }

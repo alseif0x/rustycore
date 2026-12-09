@@ -1,7 +1,10 @@
 use super::{LootState, REMOTE_MASTER_LOOT_COMMAND_TIMEOUT};
 use tokio::time::timeout;
 use wow_core::ObjectGuid;
-use wow_loot::{CreatureLoot, LootClaimLease, loot_can_be_opened_by_player_like_cpp};
+use wow_loot::{
+    CreatureLoot, LootClaimLease, creature_loot_is_allowed_to_player_like_cpp,
+    loot_can_be_opened_by_player_like_cpp,
+};
 use wow_packet::packets::loot::LootEntry;
 use wow_world_core::session::HubRef;
 use wow_world_core::session::mailbox::{
@@ -24,6 +27,36 @@ impl LootState {
         }
 
         loot_can_be_opened_by_player_like_cpp(loot, player_guid)
+    }
+
+    /// C++ `Player::isAllowedToLoot` (`Player.cpp:17963-18005`) against the
+    /// creature loot pool, respecting per-player personal-loot money overlays.
+    pub fn represented_creature_loot_is_allowed_to_player_like_cpp(
+        &self,
+        loot_guid: ObjectGuid,
+        creature_is_dead: bool,
+        player_has_pending_bind: bool,
+        loot: &CreatureLoot,
+        player_guid: ObjectGuid,
+    ) -> bool {
+        let effective_coins =
+            self.represented_loot_money_for_player_like_cpp(loot_guid, loot, player_guid);
+        if effective_coins == loot.coins {
+            return creature_loot_is_allowed_to_player_like_cpp(
+                creature_is_dead,
+                player_has_pending_bind,
+                loot,
+                player_guid,
+            );
+        }
+        let mut personal_view = loot.clone();
+        personal_view.coins = effective_coins;
+        creature_loot_is_allowed_to_player_like_cpp(
+            creature_is_dead,
+            player_has_pending_bind,
+            &personal_view,
+            player_guid,
+        )
     }
 
     pub async fn request_represented_remote_master_loot_give_like_cpp(

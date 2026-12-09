@@ -76,6 +76,60 @@ pub enum RepresentedLootRollCriteriaEvent {
     },
 }
 
+/// C++ `GUILD_NEWS_ITEM_LOOTED` (`Guild.h:224`).
+pub const GUILD_NEWS_ITEM_LOOTED_LIKE_CPP: u8 = 3;
+/// C++ `MinNewsItemLevel` (`Guild.h:241`).
+pub const MIN_NEWS_ITEM_LEVEL_LIKE_CPP: u16 = 353;
+/// C++ `ITEM_QUALITY_EPIC` (`SharedDefines.h`).
+pub const ITEM_QUALITY_EPIC_LIKE_CPP: i8 = 4;
+
+/// C++ `Player::StoreLootItem` (`Player.cpp:25703-25705`) /
+/// `HandleAutostoreLootItemOpcode` (`LootHandler.cpp:133-135`) criteria updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepresentedStoreLootItemCriteriaEvent {
+    LootItem {
+        player_guid: ObjectGuid,
+        item_id: u32,
+        count: u32,
+    },
+    GetLootByType {
+        player_guid: ObjectGuid,
+        item_id: u32,
+        count: u32,
+        loot_type: u8,
+    },
+    LootAnyItem {
+        player_guid: ObjectGuid,
+        item_id: u32,
+        count: u32,
+    },
+}
+
+/// C++ `Guild::AddGuildNews(GUILD_NEWS_ITEM_LOOTED, ...)` (`Player.cpp:25695-25697`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RepresentedGuildNewsItemLootedEvent {
+    pub guild_id: u64,
+    pub player_guid: ObjectGuid,
+    pub news_type: u8,
+    pub flags: u32,
+    pub item_id: u32,
+}
+
+/// C++ `Player::StoreLootItem` (`Player.cpp:25695`) guild-news quality/ilvl gate
+/// plus `ITEM_FLAG2_DONT_DISPLAY_IN_GUILD_NEWS` exclusion.
+#[must_use]
+pub const fn should_emit_guild_news_item_looted_like_cpp(
+    quality: i8,
+    item_level: u16,
+    dont_display_in_guild_news: bool,
+) -> bool {
+    if dont_display_in_guild_news {
+        return false;
+    }
+    quality > ITEM_QUALITY_EPIC_LIKE_CPP
+        || (quality == ITEM_QUALITY_EPIC_LIKE_CPP && item_level >= MIN_NEWS_ITEM_LEVEL_LIKE_CPP)
+}
+
 pub fn loot_roll_broadcast_item_like_cpp(entry: &LootEntry, ui_type: u8) -> LootItemData {
     LootItemData {
         item_type: 0,

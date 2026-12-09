@@ -68,6 +68,16 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
         return;
     }
 
+    // C++ `AELootCreatureCheck::IsValidLootTarget` (`LootHandler.cpp:226-228`)
+    // gates `Player::isAllowedToLoot` before interrupting spells or removing
+    // looting auras.
+    let Some(response) = host
+        .loot_unit_loot_response_for_owner_like_cpp(req.unit, player_guid, false)
+        .await
+    else {
+        return;
+    };
+
     host.loot_unit_interrupt_non_melee_spell_cast_like_cpp();
     host.loot_unit_remove_auras_with_looting_interrupt_flags_like_cpp();
 
@@ -90,12 +100,6 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
             });
     }
 
-    let Some(response) = host
-        .loot_unit_loot_response_for_owner_like_cpp(req.unit, player_guid, false)
-        .await
-    else {
-        return;
-    };
     if host
         .loot_unit_loot_ref_like_cpp()
         .has_active_non_item_loot_views_like_cpp()

@@ -12531,9 +12531,51 @@
           "module": "crate::handlers::loot_ops_session_host",
           "trait_path": "LootSessionHostLikeCpp",
           "kind": "method",
+          "name": "apply_item_looted_spell_with_generator_like_cpp",
+          "visibility": "private",
+          "signature": "fn apply_item_looted_spell_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,) -> impl Future < Output = () > + Send + 'a",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
           "name": "loot_money_hook_like_cpp",
           "visibility": "private",
           "signature": "fn loot_money_hook_like_cpp (& mut self , event : & wow_world_loot_ops :: LootMoneyHookEventLikeCpp)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
+          "name": "record_guild_item_looted_news_like_cpp",
+          "visibility": "private",
+          "signature": "fn record_guild_item_looted_news_like_cpp (& mut self , player_guid : ObjectGuid , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,)",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
+          "name": "trigger_looted_proc_with_generator_like_cpp",
+          "visibility": "private",
+          "signature": "fn trigger_looted_proc_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator ,) -> impl Future < Output = () > + Send + 'a",
           "cfg": [],
           "source_class": "production",
           "guards": [

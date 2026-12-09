@@ -371,4 +371,9 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
     for event in &looted_for_hook {
         host.loot_item_hook_like_cpp(event);
     }
+
+    // C++ `WorldSession::HandleAutostoreLootItemOpcode` (`LootHandler.cpp:139`):
+    // `Unit::ProcSkillsAndAuras(player, nullptr, PROC_FLAG_LOOTED, ...)`.
+    host.trigger_looted_proc_with_generator_like_cpp(item_guid_generator)
+        .await;
 }

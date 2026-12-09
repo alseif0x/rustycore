@@ -53,8 +53,10 @@ pub async fn represented_ae_loot_creature_targets_like_cpp<H: LootSessionHostLik
             .cached_loot_for_owner_like_cpp(owner_guid)
             .is_some_and(|loot| {
                 host.loot()
-                    .represented_loot_can_be_opened_by_player_like_cpp(
+                    .represented_creature_loot_is_allowed_to_player_like_cpp(
                         owner_guid,
+                        !creature.is_alive,
+                        host.has_pending_bind_like_cpp(),
                         loot,
                         player_guid,
                     )

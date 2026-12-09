@@ -266,6 +266,101 @@ pub async fn cast_all_obtain_spells_like_cpp<H: PlayerCastHostLikeCpp>(
     Ok(())
 }
 
+/// C++ `Player::ApplyItemLootedSpell(Item* item, bool apply)` (`Player.cpp:8503-8520`)
+/// and `Player::ApplyItemLootedSpell(ItemTemplate const* itemTemplate)` (`Player.cpp:8522-8534`),
+/// invoked from `Player::StoreLootItem` (`Player.cpp:25714-25717`).
+pub async fn apply_item_looted_spell_with_generator_like_cpp<
+    H: PlayerCastHostLikeCpp + crate::SpellExecutionHostLikeCpp,
+>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    item_entry: u32,
+    physical_item_guid: Option<ObjectGuid>,
+) -> Vec<i32> {
+    let Some(player_guid) = host.player_guid() else {
+        return Vec::new();
+    };
+    if host
+        .hub_ref()
+        .catalogs
+        .item_template_flags(item_entry)
+        .is_some_and(|flags| flags.contains(ItemFlags::LEGACY))
+    {
+        return Vec::new();
+    }
+    let Some(effect_store) = host.hub_ref().catalogs.items.effect_store.as_ref() else {
+        return Vec::new();
+    };
+    let looted_effects: Vec<i32> = effect_store
+        .item_effects_for_item_id_like_cpp(item_entry)
+        .into_iter()
+        .filter(|effect| {
+            effect.trigger_type == ItemSpelltriggerType::OnLooted as i8 && effect.spell_id > 0
+        })
+        .map(|effect| effect.spell_id)
+        .collect();
+    if looted_effects.is_empty() {
+        return Vec::new();
+    }
+
+    let mut applied = Vec::new();
+    if let Some(item_guid) = physical_item_guid {
+        // C++ `Player::ApplyItemLootedSpell(Item* item, true)` uses `std::find_if`
+        // for the first `ITEM_SPELLTRIGGER_ON_LOOTED` effect and casts with `item`.
+        let spell_id = looted_effects[0];
+        let (cast_item_entry, cast_item_level) = host
+            .server_normal_physical_item_facts_like_cpp(item_guid)
+            .map(|(entry, ilvl)| (entry, Some(ilvl)))
+            .unwrap_or((item_entry, None));
+        let mut metadata = SpellCastMetadata {
+            cast_item_entry: Some(cast_item_entry),
+            cast_item_guid: Some(item_guid),
+            cast_item_level,
+            ..SpellCastMetadata::default()
+        };
+        metadata.trigger_cast_flags_like_cpp = wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP;
+        let _ = Box::pin(
+            crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+                host,
+                item_guid_generator,
+                creature_spawn_catalogs,
+                spell_id,
+                player_guid,
+                ObjectGuid::EMPTY,
+                wow_packet::packets::spell::SpellCastVisual::default(),
+                wow_packet::packets::spell::SpellTargetData::default(),
+                metadata,
+            ),
+        )
+        .await;
+        applied.push(spell_id);
+    } else {
+        // C++ `Player::ApplyItemLootedSpell(ItemTemplate const*)` iterates all
+        // `ITEM_SPELLTRIGGER_ON_LOOTED` effects and casts triggered on self.
+        for spell_id in looted_effects {
+            let mut metadata = SpellCastMetadata::default();
+            metadata.trigger_cast_flags_like_cpp = wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP;
+            let _ = Box::pin(
+                crate::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    spell_id,
+                    player_guid,
+                    ObjectGuid::EMPTY,
+                    wow_packet::packets::spell::SpellCastVisual::default(),
+                    wow_packet::packets::spell::SpellTargetData::default(),
+                    metadata,
+                ),
+            )
+            .await;
+            applied.push(spell_id);
+        }
+    }
+    applied
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct ObtainPlayerResidenceLikeCpp {
     handle: wow_map::PlayerHandle,
