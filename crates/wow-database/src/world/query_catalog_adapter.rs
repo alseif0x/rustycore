@@ -408,6 +408,59 @@ mod tests {
     }
 
     #[test]
+    fn gameobject_query_row_decodes_unsigned_type_and_display_id_and_fails_closed_like_cpp() {
+        let mut row = vec![
+            Native::UInt32(2846), // entry INT UNSIGNED
+            Native::UInt8(3),     // type TINYINT UNSIGNED (CHEST)
+            Native::UInt32(259),  // displayId INT UNSIGNED
+            Native::Text("Tattered Chest".into()),
+            Native::Text(String::new()),
+            Native::Text(String::new()),
+            Native::Text(String::new()),
+            Native::Float(1.0),
+        ];
+        row.extend(std::iter::repeat_n(
+            Native::Int32(0),
+            WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP,
+        ));
+        row.extend([
+            Native::Int32(0),
+            Native::Null,
+            Native::Null,
+            Native::Text(String::new()),
+        ]);
+
+        let decoded = gameobject_query_template_row_like_cpp(&row[..]).unwrap();
+        assert_eq!(
+            (decoded.entry, decoded.go_type, decoded.display_id),
+            (2846, 3, 259)
+        );
+
+        // High-bit u32 displayId keeps its C++ bit pattern via cast_signed.
+        let mut high_display = row.clone();
+        high_display[2] = Native::UInt32(0x8000_0005);
+        let decoded = gameobject_query_template_row_like_cpp(&high_display[..]).unwrap();
+        assert_eq!(decoded.display_id, 0x8000_0005_u32.cast_signed());
+
+        // Overflowing `type` (> u8::MAX) or DECIMAL `type`/`displayId` must fail closed.
+        let mut bad_type = row.clone();
+        bad_type[1] = Native::UInt32(300);
+        let error = gameobject_query_template_row_like_cpp(&bad_type[..]).unwrap_err();
+        assert!(
+            error.to_string().contains("gameobject_template.type"),
+            "{error}"
+        );
+
+        let mut bad_display = row;
+        bad_display[2] = Native::Unsupported("DECIMAL".into());
+        let error = gameobject_query_template_row_like_cpp(&bad_display[..]).unwrap_err();
+        assert!(
+            error.to_string().contains("gameobject_template.displayId"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn query_catalog_projections_do_not_widen_columns_with_coalesce() {
         // COALESCE(INT UNSIGNED, 0) is DECIMAL in MariaDB, which no C++
         // numeric getter accepts; C++ reads the columns directly (#1430).

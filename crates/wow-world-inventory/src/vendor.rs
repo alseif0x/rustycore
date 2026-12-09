@@ -506,6 +506,14 @@ pub fn loaded_item_refund_decision(
 }
 
 /// Effective `ItemTemplate::GetSellPrice()` for `HandleSellItemOpcode`.
+/// Represented C++ `Player::UpdateCriteria` calls emitted by
+/// `WorldSession::HandleSellItemOpcode` (`Handlers/ItemHandler.cpp:447-448`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RepresentedVendorSaleCriteriaEventLikeCpp {
+    MoneyEarnedFromSales { amount: u64 },
+    SellItemsToVendors { quantity: u64 },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemSellPriceLikeCpp {
     /// No `ItemTemplate` (`pProto == nullptr`): C++ falls through to

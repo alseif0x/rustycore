@@ -209,9 +209,9 @@ pub async fn handle_trainer_buy_spell_with_generator_like_cpp<H>(
             return;
         }
         rejected => {
-            // C++ `Trainer::TeachSpell` logs the CanTeachSpell refusal
-            // (Trainer.cpp:89-94); name the Rust decision that maps to it.
-            tracing::warn!(
+            // C++ `Trainer::TeachSpell` logs the CanTeachSpell refusal at INFO
+            // (`Trainer.cpp:89-94`); name the Rust decision that maps to it.
+            tracing::info!(
                 trainer_id,
                 spell_id,
                 decision = ?rejected,

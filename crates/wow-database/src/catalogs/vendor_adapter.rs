@@ -26,6 +26,17 @@ impl MariaDbVendorCatalogPersistenceAdapterLikeCpp {
     }
 }
 
+fn decode_single_column_outcome_like_cpp<T>(
+    column: &str,
+    decoded: Option<T>,
+) -> VendorCatalogOutcomeLikeCpp<T> {
+    decoded
+        .map(VendorCatalogOutcomeLikeCpp::Loaded)
+        .unwrap_or_else(|| VendorCatalogOutcomeLikeCpp::Failed {
+            reason: format!("failed to decode {column}"),
+        })
+}
+
 impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdapterLikeCpp {
     fn load_vendor_rows_like_cpp(
         &self,
@@ -91,10 +102,9 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
             statement.set_u64(0, spawn_guid);
             match self.world_db.query(&statement).await {
                 Ok(result) if result.is_empty() => VendorCatalogOutcomeLikeCpp::Missing,
-                Ok(result) => result
-                    .try_read(0)
-                    .map(VendorCatalogOutcomeLikeCpp::Loaded)
-                    .unwrap_or(VendorCatalogOutcomeLikeCpp::Missing),
+                Ok(result) => {
+                    decode_single_column_outcome_like_cpp("creature.id", result.try_read(0))
+                }
                 Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -111,10 +121,10 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
             statement.set_u32(0, item_entry);
             match self.world_db.query(&statement).await {
                 Ok(result) if result.is_empty() => VendorCatalogOutcomeLikeCpp::Missing,
-                Ok(result) => result
-                    .try_read(0)
-                    .map(VendorCatalogOutcomeLikeCpp::Loaded)
-                    .unwrap_or(VendorCatalogOutcomeLikeCpp::Missing),
+                Ok(result) => decode_single_column_outcome_like_cpp(
+                    "hotfixes.item_sparse.SellPrice",
+                    result.try_read(0),
+                ),
                 Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -150,5 +160,21 @@ mod tests {
             statement.params(),
             [SqlParam::U32(2456), SqlParam::U32(9000)]
         );
+    }
+
+    #[test]
+    fn decode_failure_on_present_sell_price_row_maps_to_failed_not_missing() {
+        assert_eq!(
+            decode_single_column_outcome_like_cpp::<u64>(
+                "hotfixes.item_sparse.SellPrice",
+                Some(250),
+            ),
+            VendorCatalogOutcomeLikeCpp::Loaded(250)
+        );
+        assert!(matches!(
+            decode_single_column_outcome_like_cpp::<u64>("hotfixes.item_sparse.SellPrice", None),
+            VendorCatalogOutcomeLikeCpp::Failed { reason }
+                if reason.contains("hotfixes.item_sparse.SellPrice")
+        ));
     }
 }

@@ -640,6 +640,7 @@ impl PlayerSpellRuntimeState {
                 return false;
             };
             state.details = Some(details.clone());
+            state.save_state = crate::PlayerTraitConfigSaveState::Unchanged;
         }
         true
     }

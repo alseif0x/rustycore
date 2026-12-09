@@ -185,15 +185,9 @@ impl crate::session::HubRef<'_> {
                             .then_some(candidate)
                     })
                     .collect::<Vec<_>>();
-                let Some(tree_ids) = self.trait_tree_ids_for_config_like_cpp(config) else {
-                    let mut normalized = config.clone();
-                    // C++ `ValidateConfig` returns `Unknown` when no tree
-                    // resolves for the config, and its subsequent granted
-                    // lookup also returns an empty vector. Do not retain
-                    // individually valid rows for an unknown config scope.
-                    normalized.entries = Vec::new();
-                    return Some(normalized);
-                };
+                let tree_ids = self
+                    .trait_tree_ids_for_config_like_cpp(config)
+                    .unwrap_or_default();
                 let result = index.validate_config_like_cpp(
                     &tree_ids,
                     config.config_type,
@@ -292,13 +286,28 @@ impl crate::session::HubRef<'_> {
                                 .and_then(|(present, ids)| present.then_some(ids)),
                             _ => Some(&[] as &[u32]),
                         };
-                        // C++ `Player::_LoadTraits` (Player.cpp:26691-26698) keeps a
-                        // config whose trees do not resolve (`GetTreesForConfig` is
-                        // null, e.g. another class's spec): `ValidateConfig` fails,
-                        // its entries become the (empty) granted set and loading goes
-                        // on. Only such an emptied config is complete (#1431).
+                        // C++ `TraitMgr::ValidateConfig` (`TraitMgr.cpp:559-686`) does not
+                        // consult `GetTreesForConfig` directly — only `FillOwnedCurrenciesMap`
+                        // and `GetGrantedTraitEntriesForConfig` do. When no trees resolve for
+                        // a config (e.g. another class's spec), `Player::_LoadTraits`
+                        // (`Player.cpp:26691-26698`) keeps the config with its valid
+                        // granted-rank-only entries if `ValidateConfig` succeeds, or empties
+                        // it if `ValidateConfig` fails. Any spent (`rank > 0`) or invalid
+                        // entry on an unresolved config therefore fails authority.
                         let Some(tree_ids) = tree_ids else {
-                            return config.entries.is_empty();
+                            return config.entries.iter().all(|entry| {
+                                entry.rank == 0
+                                    && entry.granted_ranks > 0
+                                    && (!index.graph_loaded_like_cpp()
+                                        || index.is_valid_entry_like_cpp(
+                                            &TraitConfigEntryLikeCpp {
+                                                trait_node_id: entry.trait_node_id,
+                                                trait_node_entry_id: entry.trait_node_entry_id,
+                                                rank: entry.rank,
+                                                granted_ranks: entry.granted_ranks,
+                                            },
+                                        ))
+                            });
                         };
                         if !index.graph_loaded_like_cpp() {
                             return true;

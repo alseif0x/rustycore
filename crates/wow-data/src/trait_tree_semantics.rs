@@ -271,9 +271,14 @@ impl TraitTreeSkillLineIndexLikeCpp {
         owned
     }
 
-    /// C++ `TraitMgr::ValidateConfig`, restricted to the immutable catalog and
-    /// a snapshot of canonical Player facts. The caller supplies the trees
-    /// resolved for the config's explicit type.
+    /// C++ `TraitMgr::ValidateConfig` (`TraitMgr.cpp:559-686`), restricted to
+    /// the immutable catalog and a snapshot of canonical Player facts.
+    ///
+    /// C++ `ValidateConfig` does NOT consult `GetTreesForConfig` directly —
+    /// only `FillOwnedCurrenciesMap` does, leaving `grantedCurrencies` empty
+    /// when no trees resolve. Configs with no resolved trees and only valid
+    /// zero-cost / granted-rank entries therefore return `Ok` and are kept by
+    /// `Player::_LoadTraits`.
     pub fn validate_config_like_cpp(
         &self,
         tree_ids: &[u32],
@@ -282,7 +287,7 @@ impl TraitTreeSkillLineIndexLikeCpp {
         entries: &[TraitConfigEntryLikeCpp],
         facts: &TraitPlayerFactsLikeCpp<'_>,
     ) -> TraitConfigValidationResultLikeCpp {
-        if tree_ids.is_empty() || !self.graph_loaded {
+        if !self.graph_loaded {
             return TraitConfigValidationResultLikeCpp::Unknown;
         }
         let tree_ids = tree_ids.iter().copied().collect::<BTreeSet<_>>();
@@ -348,7 +353,7 @@ impl TraitTreeSkillLineIndexLikeCpp {
             let Some(node) = self.nodes.get(&node_id) else {
                 return TraitConfigValidationResultLikeCpp::Unknown;
             };
-            if !tree_ids.contains(&node.trait_tree_id)
+            if (!tree_ids.is_empty() && !tree_ids.contains(&node.trait_tree_id))
                 || !self.entries_for_node_like_cpp(node_id).contains(&entry_id)
             {
                 return TraitConfigValidationResultLikeCpp::Unknown;

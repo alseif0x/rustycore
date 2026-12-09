@@ -111,7 +111,7 @@ mod social;
 mod spellbook;
 mod trait_config;
 mod transport_and_faction;
-pub use trait_config::{PlayerTraitConfigDetails, PlayerTraitConfigState, PlayerTraitEntry};
+pub use trait_config::*;
 mod visibility;
 mod vitals;
 mod void_storage;

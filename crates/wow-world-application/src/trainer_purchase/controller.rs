@@ -274,7 +274,7 @@ impl<'a> AppTrainerListCx<'a> {
         {
             Some(access) => access,
             None => {
-                tracing::warn!(
+                tracing::info!(
                     account = self.account_id,
                     trainer_guid = ?trainer_guid,
                     "Trainer GUID not found or not interactable"
@@ -291,7 +291,7 @@ impl<'a> AppTrainerListCx<'a> {
         let Some(trainer) =
             resolve_creature_trainer_like_cpp(trainer_store.as_ref(), entry, gossip_option)
         else {
-            tracing::warn!(
+            tracing::info!(
                 account = self.account_id,
                 entry = entry,
                 gossip_option = ?gossip_option,
@@ -535,6 +535,7 @@ impl TrainerOfferCxLikeCpp<'_> {
             directly_known: knows_spell(trainer_spell.spell_id),
             required_skill,
             skill_rows,
+            skill_perm_bonuses: std::collections::HashMap::new(),
             required_abilities: trainer_spell.req_ability,
             spell_rows,
             required_level: trainer_spell.req_level,

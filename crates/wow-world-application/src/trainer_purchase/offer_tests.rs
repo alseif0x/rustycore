@@ -96,6 +96,7 @@ mod tests {
             directly_known: false,
             required_skill: None,
             skill_rows,
+            skill_perm_bonuses: HashMap::new(),
             required_abilities: [0; 3],
             spell_rows,
             required_level: 1,
@@ -373,6 +374,88 @@ mod tests {
                         requested_new: 1,
                     }
                 )
+            )
+        );
+    }
+
+    #[test]
+    fn directly_known_short_circuits_before_class_race_like_cpp() {
+        let skill = |_| Some(450);
+        let known = |_| false;
+        let mut input = base_input(&skill, &known);
+        input.directly_known = true;
+        input.class_race = TrainerAdmissionProofLikeCpp::Proven(false);
+        assert_eq!(
+            decide_without_late_work(input),
+            TrainerOfferDecisionLikeCpp::Known(TrainerKnownReasonLikeCpp::DirectSourceSpell)
+        );
+    }
+
+    #[test]
+    fn required_skill_uses_cpp_base_skill_value_with_perm_bonus_and_deleted_zero_rule() {
+        let skill = |_| Some(60);
+        let known = |_| false;
+
+        // PermBonus lifts 60 + 15 = 75 to satisfy req 75 (`Player.cpp:5943-5955`).
+        let mut input = base_input(&skill, &known);
+        input.required_skill = Some((164, 75));
+        input.skill_perm_bonuses.insert(164, 15);
+        let decision = decide_trainer_offer_like_cpp(
+            input,
+            |root| SpellAcquisitionOutcomeLikeCpp::Deterministic(acquisition_plan(root, vec![])),
+            |roots| Ok(capacity_plan(roots.to_vec())),
+        );
+        assert!(matches!(
+            decision,
+            TrainerOfferDecisionLikeCpp::Available(_)
+        ));
+
+        // Negative PermBonus clamps below 0 to 0 (`Player.cpp:5954`).
+        let mut input = base_input(&skill, &known);
+        input.required_skill = Some((164, 1));
+        input.skill_perm_bonuses.insert(164, -100);
+        assert_eq!(
+            decide_without_late_work(input),
+            TrainerOfferDecisionLikeCpp::Unavailable(
+                TrainerUnavailableReasonLikeCpp::RequiredSkill {
+                    skill_id: 164,
+                    required: 1,
+                    actual: 0,
+                }
+            )
+        );
+
+        // `SKILL_DELETED` returns 0 regardless of raw rank or PermBonus (`Player.cpp:5949`).
+        let mut input = base_input(&skill, &known);
+        input.required_skill = Some((164, 1));
+        input.skill_perm_bonuses.insert(164, 15);
+        let row = input.skill_rows.get_mut(&164).unwrap();
+        row.value = 300;
+        row.state = wow_world_core::session::RepresentedPlayerSkillStateLikeCpp::Deleted;
+        assert_eq!(
+            decide_without_late_work(input),
+            TrainerOfferDecisionLikeCpp::Unavailable(
+                TrainerUnavailableReasonLikeCpp::RequiredSkill {
+                    skill_id: 164,
+                    required: 1,
+                    actual: 0,
+                }
+            )
+        );
+
+        // Rank 0 returns 0 even if PermBonus is positive (`Player.cpp:5949`).
+        let mut input = base_input(&skill, &known);
+        input.required_skill = Some((164, 1));
+        input.skill_perm_bonuses.insert(164, 15);
+        input.skill_rows.get_mut(&164).unwrap().value = 0;
+        assert_eq!(
+            decide_without_late_work(input),
+            TrainerOfferDecisionLikeCpp::Unavailable(
+                TrainerUnavailableReasonLikeCpp::RequiredSkill {
+                    skill_id: 164,
+                    required: 1,
+                    actual: 0,
+                }
             )
         );
     }

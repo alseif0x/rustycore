@@ -21,6 +21,16 @@ pub struct RepresentedPlayerSkillLikeCpp {
     pub state: RepresentedPlayerSkillStateLikeCpp,
 }
 
+impl RepresentedPlayerSkillLikeCpp {
+    /// C++ `Player::GetBaseSkillValue` (`Entities/Player/Player.cpp:5943-5955`).
+    pub fn base_skill_value_like_cpp(&self, perm_bonus: i16) -> u16 {
+        if self.state == RepresentedPlayerSkillStateLikeCpp::Deleted || self.value == 0 {
+            return 0;
+        }
+        (i32::from(self.value) + i32::from(perm_bonus)).clamp(0, i32::from(u16::MAX)) as u16
+    }
+}
+
 #[cfg(any(test, feature = "test-fixtures"))]
 pub fn is_non_durable_skill_tombstone_like_cpp(skill: &RepresentedPlayerSkillLikeCpp) -> bool {
     skill.step == 0

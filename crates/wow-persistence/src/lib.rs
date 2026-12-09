@@ -193,6 +193,8 @@ pub use hotfix::{
 pub use hotfix::{
     DifficultyHotfixLoadOutcomeLikeCpp, DifficultyHotfixPersistencePortLikeCpp,
     DifficultyHotfixRowLikeCpp, DifficultyHotfixRowsLikeCpp,
+    ItemSparseSellPriceHotfixLoadOutcomeLikeCpp, ItemSparseSellPriceHotfixPersistencePortLikeCpp,
+    ItemSparseSellPriceHotfixRowLikeCpp, ItemSparseSellPriceHotfixRowsLikeCpp,
 };
 pub use hotfix::{
     LfgDungeonsHotfixLoadOutcomeLikeCpp, LfgDungeonsHotfixPersistencePortLikeCpp,
