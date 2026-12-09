@@ -150,6 +150,7 @@ pub enum UpdateBlock {
         guid: ObjectGuid,
         movement: MovementBlock,
         create_data: CreatureCreateData,
+        extras: Option<Box<UnitCreateExtrasLikeCpp>>,
     },
     CreateGameObject {
         update_type: UpdateType,
@@ -358,8 +359,15 @@ impl ServerPacket for UpdateObject {
                     guid,
                     movement,
                     create_data,
+                    extras,
                 } => {
-                    write_creature_create_block(&mut blocks_buf, guid, movement, create_data);
+                    write_creature_create_block(
+                        &mut blocks_buf,
+                        guid,
+                        movement,
+                        create_data,
+                        extras.as_deref(),
+                    );
                 }
                 UpdateBlock::CreateGameObject {
                     update_type,

@@ -50,11 +50,13 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
     _zone_id: u32,
 ) {
     let map_creatures =
-        super::queries::visible_world_creatures_from_map_like_cpp(host, map_id, position);
+        super::queries::visible_unit_candidates_from_canonical_map_like_cpp(host, map_id, position)
+            .unwrap_or_default();
     if host.core().has_world_map_manager_like_cpp() {
         let mut blocks = Vec::with_capacity(map_creatures.len());
         let mut visible_guids = Vec::with_capacity(map_creatures.len());
-        for creature in &map_creatures {
+        for candidate in &map_creatures {
+            let creature = &candidate.creature;
             let guid = creature.guid();
             // C++ `Player::UpdateVisibilityOf` (Player.cpp) only builds a CREATE block
             // when the object is NOT already in `m_clientGUIDs` (`!HaveAtClient`).
@@ -75,10 +77,11 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
                 create_data.npc_flags,
             );
             create_data.current_area_id = 0;
-            blocks.push(UpdateObject::create_creature_block_with_spline(
+            blocks.push(UpdateObject::create_creature_block_with_extras_like_cpp(
                 create_data,
                 &creature.position(),
                 creature.active_move_spline_like_cpp().cloned(),
+                candidate.extras.clone(),
             ));
         }
 
