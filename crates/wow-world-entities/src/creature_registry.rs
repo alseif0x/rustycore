@@ -212,13 +212,13 @@ fn admit_canonical_creature_map_object_on_locked_map_like_cpp(
             (!provenance.cast_id.is_empty()).then_some((*slot, aura.spell_id, provenance))
         })
         .collect();
+    let entry = creature.entry();
+    let position = creature.position();
     let object = creature.unit().world().clone();
     let _ = map
         .map_mut()
         .add_to_map_like_cpp(AccessorObjectKind::Creature, object);
     creature.unit_mut().world_mut().object_mut().add_to_world();
-    // #1444 H3b: a fresh canonical incarnation is `Creature::AddToWorld`
-    // (AzerothCore `OnCreatureAddWorld`); the lifecycle phase reports it.
     creature
         .runtime_state_mut()
         .module_added_to_world_pending_like_cpp = true;
@@ -228,6 +228,10 @@ fn admit_canonical_creature_map_object_on_locked_map_like_cpp(
     if map.map_mut().insert_map_object_record(record).is_err() {
         return Deferred;
     }
+    // #1462: report `creature.added_to_world` directly from canonical admission
+    // (independent of update selection); no-op when no creature module is loaded.
+    map.map_mut()
+        .record_creature_added_to_world_event_like_cpp(guid, entry, position);
     // Fresh admission installs this candidate as the incarnation's single
     // authority; read the installed object back so the caller receives exactly
     // that allocation and the health timeline the map now owns.

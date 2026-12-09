@@ -4232,7 +4232,7 @@ async fn run_inner(
     let registered_instance_ids = loaded_instance_lock_mgr.registered_instance_ids_like_cpp_order();
     let instance_lock_mgr = Arc::new(std::sync::RwLock::new(loaded_instance_lock_mgr));
 
-    let mut canonical_map_manager = create_canonical_map_manager(&world_configs);
+    let mut canonical_map_manager = create_canonical_map_manager(&world_configs).with_record_creature_lifecycle_events_like_cpp(world_module_hooks.creature_events_wanted_like_cpp());
     let mut templates = wow_database::world::load_instance_script_templates(&world_db).await?;
     templates.retain(|map_id, _| map_store.get(*map_id).is_some());
     canonical_map_manager.set_instance_script_templates(templates);

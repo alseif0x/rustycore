@@ -589,6 +589,10 @@ pub(super) fn apply_secondary_split_damage_like_cpp(
                 caster
                     .set_kill_death_state_runtime_like_cpp(wow_entities::game_time_secs_like_cpp());
                 caster.unit_mut().set_health(0);
+                canonical_manager
+                    .find_map_mut(u32::from(map_id), instance_id)?
+                    .map_mut()
+                    .record_pending_creature_died_event_like_cpp(caster_guid);
             }
             if !killed {
                 let _ = super::creature_melee_threat::apply_creature_damage_threat_on_map_like_cpp(

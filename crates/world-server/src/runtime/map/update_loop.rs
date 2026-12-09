@@ -237,6 +237,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
     // completed tick, after every guard of the tick was released.
     mut world_module_hooks: crate::module_hooks::WorldModuleHooksLikeCpp,
 ) -> tokio::task::JoinHandle<()> {
+    if world_module_hooks.creature_events_wanted_like_cpp() && let Ok(mut manager) = map_manager.lock() {
+        manager.set_record_creature_lifecycle_events_like_cpp(true);
+    }
     tokio::spawn(async move {
         let mut interval =
             tokio::time::interval(Duration::from_millis(u64::from(tick_interval_ms)));
@@ -708,13 +711,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
 
             // Snapshot Creature inputs only after every admitted Recovery
             // pass has reached a terminal boundary. No guard crosses delivery.
-            let creature_inputs = canonical_creature_runtime.as_ref().map(|runtime| {
-                runtime.collect_inputs_like_cpp(
-                    &map_manager,
-                    &player_registry,
-                    world_module_hooks.creature_events_wanted_like_cpp(),
-                )
-            });
+            let creature_inputs = canonical_creature_runtime
+                .as_ref()
+                .map(|runtime| runtime.collect_inputs_like_cpp(&map_manager, &player_registry));
             let creature_phases = if let (Some(runtime), Some(inputs)) = (
                 canonical_creature_runtime.as_mut(),
                 creature_inputs.as_ref(),
@@ -753,7 +752,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 None
             };
             let creature_tick_diff_ms = prelude.plan().effective_diff_ms();
-            let (tick_summary, creature_phases, instance_expiry_updates) = {
+            let (tick_summary, creature_phases, instance_expiry_updates, mut creature_module_events) = {
                 let _respawn_db_mutation_order = respawn_db_mutation_order
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -822,6 +821,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                     )
                 };
                 let instance_expiry_updates = manager.take_last_instance_expiry_updates_like_cpp();
+                let creature_module_events = manager.drain_creature_lifecycle_events_like_cpp();
                 drop(canonical_spawn_metadata);
                 drop(manager);
 
@@ -857,7 +857,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 // Player combat callbacks. P3 GameObject statements use distinct
                 // (type, spawnId) keys and retain the writer's per-key order.
 
-                (tick_summary, creature_phases, instance_expiry_updates)
+                (tick_summary, creature_phases, instance_expiry_updates, creature_module_events)
             };
 
             // C++ `Creature::Update` publishes as it runs, before the map's
@@ -890,11 +890,6 @@ pub(crate) fn spawn_canonical_map_update_loop(
                     melee_plan_commands = delivery.melee_plan.candidates_queued,
                     "Canonical creature tick owner delivered its deferred output outside map guards"
                 );
-                // #1444 H3b: the `creature.*` events the lifecycle phase
-                // observed, dispatched after every guard of the tick was
-                // released (AzerothCore `OnCreatureAddWorld`/`OnUnitDeath`).
-                world_module_hooks
-                    .creature_events_like_cpp(now, &phases.lifecycle.module_events_like_cpp);
             }
 
             if let Some(summary) = tick_summary.as_ref() {
@@ -1021,7 +1016,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         );
                         break;
                     };
-                    consume_game_event_live_update_side_effects_like_cpp(
+                    let summary = consume_game_event_live_update_side_effects_like_cpp(
                         &mut manager,
                         &mut canonical_spawn_metadata,
                         &loaded_grid_creature_respawn_caches,
@@ -1031,7 +1026,9 @@ pub(crate) fn spawn_canonical_map_update_loop(
                         &active_event_ids,
                         &game_event_outcome,
                         false,
-                    )
+                    );
+                    creature_module_events.extend(manager.drain_creature_lifecycle_events_like_cpp());
+                    summary
                 };
                 warn_about_sync_queries_scope_like_cpp(
                     execute_game_event_seasonal_quest_db_deletes_like_cpp(
@@ -1258,10 +1255,7 @@ pub(crate) fn spawn_canonical_map_update_loop(
                 );
             }
 
-            // AzerothCore `World::Update` ends with `OnWorldUpdate(diff)`
-            // (`World.cpp:1342`), after the maps and game events. Here every
-            // map, spawn-metadata and respawn-order guard of this tick is
-            // already released, and nothing is awaited until the next tick.
+            world_module_hooks.creature_events_like_cpp(now, &creature_module_events);
             world_module_hooks.update_like_cpp(now, diff_ms, tick_epoch);
 
             if stop_after_tick {

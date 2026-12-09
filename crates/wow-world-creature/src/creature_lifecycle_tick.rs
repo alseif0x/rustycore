@@ -97,16 +97,11 @@ fn canonical_creature_incarnation_exists_like_cpp(
         .is_some_and(|map| map.map().with_creature_like_cpp(guid, |_| ()).is_some())
 }
 
-/// #1444 H3b: report and clear each creature's pending `creature.*` marks.
+/// Consume each creature's pending `#27` creature-text spawn/death marks.
 ///
-/// `creature.added_to_world` (set by the map's add-to-world) is reported
-/// before `creature.died` (set by a kill's `JUST_DIED` transition), so a
-/// creature added and killed between two ticks reports both in C++ order.
-///
-/// With no module wanting the family this returns at once, before any
-/// lookup: the marks are plain bools that cannot accumulate, and the
-/// interest never turns on after startup (modules are only ever disabled), so
-/// a mark left set is never reported.
+/// `#1462`: `creature.added_to_world` and `creature.died` module hooks are
+/// recorded directly at map add and kill transitions into `wow-map`'s event
+/// buffer rather than collected from the tick's update selection.
 fn collect_creature_module_events_like_cpp(
     store: &mut AdmittedCanonicalCreatureLifecycleStoreLikeCpp<'_, '_>,
     map_id: u16,
@@ -114,46 +109,21 @@ fn collect_creature_module_events_like_cpp(
     guids: &[ObjectGuid],
     outcome: &mut CreatureLifecycleTickOutcomeLikeCpp,
 ) {
-    use wow_world_entities::creature_aggro_contracts::{
-        CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp,
-    };
     for guid in guids {
         let Some(creature) = store.lifecycle_creature_mut_like_cpp(map_id, instance_id, *guid)
         else {
             continue;
         };
         let state = creature.runtime_state_mut();
-        if state.module_added_to_world_pending_like_cpp {
+        if std::mem::take(&mut state.module_added_to_world_pending_like_cpp) {
             outcome
                 .spawned_guids_like_cpp
                 .push((map_id, instance_id, *guid));
         }
-        if state.module_died_pending_like_cpp {
+        if std::mem::take(&mut state.module_died_pending_like_cpp) {
             outcome
                 .died_guids_like_cpp
                 .push((map_id, instance_id, *guid));
-        }
-        if !outcome.record_module_events_like_cpp {
-            continue;
-        }
-        let added = std::mem::take(&mut state.module_added_to_world_pending_like_cpp);
-        let died = std::mem::take(&mut state.module_died_pending_like_cpp);
-        for (pending, kind) in [
-            (added, CreatureModuleEventKindLikeCpp::AddedToWorld),
-            (died, CreatureModuleEventKindLikeCpp::Died),
-        ] {
-            if pending {
-                outcome
-                    .module_events_like_cpp
-                    .push(CreatureModuleEventLikeCpp {
-                        kind,
-                        guid: *guid,
-                        entry: creature.entry(),
-                        map_id,
-                        instance_id,
-                        position: creature.position(),
-                    });
-            }
         }
     }
 }

@@ -1,5 +1,6 @@
 pub mod cell;
 pub mod coords;
+pub mod creature_lifecycle_events;
 pub mod creature_respawn_queue;
 pub mod grid;
 pub mod grid_map;
@@ -23,6 +24,7 @@ pub use coords::{
     compute_cell_coord_with_offset, compute_grid_coord, compute_grid_coord_simple,
     is_valid_map_coord, normalize_map_coord,
 };
+pub use creature_lifecycle_events::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
 pub use grid::{
     DEFAULT_VISIBILITY_NOTIFY_PERIOD, GridInfo, GridStateKind, MapGridHost, NGrid, PeriodicTimer,
     TimeTracker, update_grid_state,

@@ -159,7 +159,7 @@ pub fn run_canonical_creature_lifecycle_phase_for_test_like_cpp(
 }
 
 /// [`run_canonical_creature_lifecycle_phase_for_test_like_cpp`] with a
-/// linked module wanting the `creature.*` family (#1444 H3b).
+/// linked module wanting the `creature.*` family (#1444 H3b, #1462).
 pub fn run_canonical_creature_lifecycle_phase_recording_module_events_for_test_like_cpp(
     canonical: &SharedCanonicalMapManager,
     map_store: &wow_data::MapStore,
@@ -170,6 +170,7 @@ pub fn run_canonical_creature_lifecycle_phase_recording_module_events_for_test_l
         ..CreatureLifecycleTickOutcomeLikeCpp::default()
     };
     let mut manager = lock_canonical_for_test_like_cpp(canonical);
+    manager.set_record_creature_lifecycle_events_like_cpp(true);
     let (maps, mut objects) = all_canonical_creatures_selection_like_cpp(&manager);
     crate::run_creature_lifecycle_phase_on_manager_like_cpp(
         &mut manager,
@@ -180,6 +181,7 @@ pub fn run_canonical_creature_lifecycle_phase_recording_module_events_for_test_l
         now,
         &mut outcome,
     );
+    outcome.module_events_like_cpp = manager.drain_creature_lifecycle_events_like_cpp();
     outcome
 }
 

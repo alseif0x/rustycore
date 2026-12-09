@@ -359,6 +359,7 @@ impl Creature {
     pub fn set_kill_death_state_runtime_like_cpp(&mut self, now: i64) -> CreatureRuntimePlan {
         if self.unit.death_state() == DeathState::Alive {
             self.runtime_state.module_died_pending_like_cpp = true;
+            self.runtime_state.module_died_event_pending_like_cpp = true;
         }
         self.set_death_state_runtime(DeathState::JustDied, now)
     }

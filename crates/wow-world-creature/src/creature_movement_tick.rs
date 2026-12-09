@@ -854,6 +854,11 @@ pub(crate) fn apply_creature_melee_damage_to_canonical_creature_on_map_like_cpp(
     }
     let health_after = victim.unit().data().health;
     let health_state_revision_after = victim.unit().health_state_revision_like_cpp();
+    if killed {
+        managed
+            .map_mut()
+            .record_pending_creature_died_event_like_cpp(victim_guid);
+    }
     // C++ returns before `AddThreat` when sparring reduced `damageDone` to
     // zero. `UNKILLABLE` clamps only the later `damageTaken`, so that path
     // still reaches `AddThreat(0)` and establishes combat references.

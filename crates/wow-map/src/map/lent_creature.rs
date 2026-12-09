@@ -184,6 +184,7 @@ where
         }
         // Back where its cell says it is; the move, if any, is the relocation's.
         world.relocate(origin.position);
+        self.record_lent_creature_died_like_cpp(&mut creature);
         let record = match MapObjectRecord::new_creature(creature) {
             Ok(record) => record,
             Err(error) => {
