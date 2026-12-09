@@ -269,32 +269,10 @@ fn apply_verifies_both_databases_before_either_is_touched() {
 #[ignore = "requires a disposable live MariaDB; set RUSTYCORE_DB_IT_USER and optional HOST/PORT/PASS"]
 async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     let _serial = LIVE.lock().await;
-    let Some(user) = std::env::var("RUSTYCORE_DB_IT_USER").ok() else {
-        eprintln!("skipping: RUSTYCORE_DB_IT_USER is not set");
-        return Ok(());
-    };
-    let host = std::env::var("RUSTYCORE_DB_IT_HOST").unwrap_or_else(|_| "127.0.0.1".into());
-    let port = std::env::var("RUSTYCORE_DB_IT_PORT").unwrap_or_else(|_| "3306".into());
-    let password = std::env::var("RUSTYCORE_DB_IT_PASS").unwrap_or_default();
-    let server = MySqlPoolOptions::new()
-        .max_connections(1)
-        .connect(&format!(
-            "mysql://{user}:{password}@{host}:{port}?ssl-mode=DISABLED"
-        ))
-        .await?;
-    let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let database_name = format!("rustycore_module_it_{}_{}", std::process::id(), unique);
-    sqlx::query(&format!(
-        "CREATE DATABASE `{database_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-    ))
-    .execute(&server)
-    .await?;
-    let pool = MySqlPoolOptions::new()
-        .max_connections(3)
-        .connect(&format!(
-            "mysql://{user}:{password}@{host}:{port}/{database_name}?ssl-mode=DISABLED"
-        ))
-        .await?;
+    with_throwaway_database("rustycore_module_it", run_module_apply_remove_and_purge).await
+}
+
+async fn run_module_apply_remove_and_purge(pool: MySqlPool, _database_name: String) -> Result<()> {
     let characters = DatabaseKind::Characters;
     sqlx::query("CREATE TABLE it_marker (id INT PRIMARY KEY)")
         .execute(&pool)
@@ -303,7 +281,8 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     // The core history table, as `rustycore-db migrate` leaves it.
     migrate_database(&pool, &core, characters).await?;
 
-    let (first_root, lock) = workspace("live", true);
+    let (first_root_path, lock) = workspace("live", true);
+    let first_root = TempDir(first_root_path);
     let schema = ModuleSchema::from_lock(&lock)?;
     let manifest = core.with_module_schema(&schema)?;
     let report = inspect_database(&pool, &manifest, characters).await?;
@@ -317,7 +296,7 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
         &pool,
         &manifest,
         &schema,
-        &first_root,
+        first_root.path(),
         "it.mod",
         characters,
         true,
@@ -326,21 +305,19 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     .unwrap_err()
     .to_string();
     assert!(error.contains("comes earlier in enabled_order"), "{error}");
-    fs::remove_dir_all(first_root)?;
+    drop(first_root);
 
-    let (root, lock) = workspace("live2", false);
+    let (root_path, lock) = workspace("live2", false);
+    let root_dir = TempDir(root_path);
+    let root = root_dir.path();
     let schema = ModuleSchema::from_lock(&lock)?;
     let manifest = core.with_module_schema(&schema)?;
-    let dry = apply_module(
-        &pool, &manifest, &schema, &root, "it.mod", characters, false,
-    )
-    .await?;
+    let dry = apply_module(&pool, &manifest, &schema, root, "it.mod", characters, false).await?;
     assert_eq!(dry.pending, vec!["1".to_string(), "2".to_string()]);
     assert!(dry.tables.is_empty(), "a dry run changes nothing");
     assert!(dry.history.is_empty());
 
-    let applied =
-        apply_module(&pool, &manifest, &schema, &root, "it.mod", characters, true).await?;
+    let applied = apply_module(&pool, &manifest, &schema, root, "it.mod", characters, true).await?;
     assert_eq!(applied.tables, vec!["mod_it_mod_counts".to_string()]);
     assert_eq!(applied.history, vec!["1".to_string(), "2".to_string()]);
     let kills: i64 =
@@ -353,7 +330,7 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
             .await?
             .compatible
     );
-    let again = apply_module(&pool, &manifest, &schema, &root, "it.mod", characters, true).await?;
+    let again = apply_module(&pool, &manifest, &schema, root, "it.mod", characters, true).await?;
     assert!(again.pending.is_empty(), "apply is idempotent");
 
     // F1: apply refuses checksum drift and unknown module history instead of
@@ -362,12 +339,10 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
         .bind("c".repeat(64))
         .execute(&pool)
         .await?;
-    let error = apply_module(
-        &pool, &manifest, &schema, &root, "it.mod", characters, false,
-    )
-    .await
-    .unwrap_err()
-    .to_string();
+    let error = apply_module(&pool, &manifest, &schema, root, "it.mod", characters, false)
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("checksum differs"), "{error}");
     sqlx::query("UPDATE rustycore_schema_history SET checksum_sha256 = ? WHERE component = 'module:it.mod' AND version = '1'")
         .bind(sha256_hex(COUNTS))
@@ -377,12 +352,10 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
         .bind("d".repeat(64))
         .execute(&pool)
         .await?;
-    let error = apply_module(
-        &pool, &manifest, &schema, &root, "it.mod", characters, false,
-    )
-    .await
-    .unwrap_err()
-    .to_string();
+    let error = apply_module(&pool, &manifest, &schema, root, "it.mod", characters, false)
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("module:stranger"), "{error}");
     sqlx::query("DELETE FROM rustycore_schema_history WHERE component = 'module:stranger'")
         .execute(&pool)
@@ -400,9 +373,9 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     );
 
     // remove: tables and history stay; the tombstoned lock is accepted.
-    let plan = plan_removal(&lock, &root, "it.mod")?;
+    let plan = plan_removal(&lock, root, "it.mod")?;
     let sql = schema.active("it.mod").unwrap().sql.clone().unwrap();
-    retain_sql(&root, &sql, &plan)?;
+    retain_sql(root, &sql, &plan)?;
     fs::remove_dir_all(root.join("modules/it_mod"))?;
     let removed = without_checkout(&plan.lock);
     let tombstoned = ModuleSchema::from_lock(&removed)?;
@@ -414,7 +387,7 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     assert!(report.compatible, "{:?}", report.problems);
 
     // purge: dry run first, then the reviewed DROP and the history go.
-    let dry = purge_module(&pool, &tombstoned, &root, "it.mod", characters, false).await?;
+    let dry = purge_module(&pool, &tombstoned, root, "it.mod", characters, false).await?;
     assert_eq!(
         dry.statements,
         vec!["DROP TABLE IF EXISTS mod_it_mod_counts".to_string()]
@@ -424,7 +397,7 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
     sqlx::query("CREATE TABLE mod_it_mod_extra (id INT PRIMARY KEY)")
         .execute(&pool)
         .await?;
-    let error = purge_module(&pool, &tombstoned, &root, "it.mod", characters, true)
+    let error = purge_module(&pool, &tombstoned, root, "it.mod", characters, true)
         .await
         .unwrap_err()
         .to_string();
@@ -440,7 +413,7 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
         .execute(&pool)
         .await?;
     // Retrying is safe: the DROP is IF EXISTS.
-    let purged = purge_module(&pool, &tombstoned, &root, "it.mod", characters, true).await?;
+    let purged = purge_module(&pool, &tombstoned, root, "it.mod", characters, true).await?;
     assert!(purged.tables.is_empty());
     assert!(purged.history.is_empty());
     let after = lock_without_tombstone(&removed, "it.mod")?;
@@ -450,13 +423,6 @@ async fn live_mariadb_module_apply_remove_and_purge() -> Result<()> {
             .await?
             .compatible
     );
-
-    pool.close().await;
-    sqlx::query(&format!("DROP DATABASE `{database_name}`"))
-        .execute(&server)
-        .await?;
-    server.close().await;
-    fs::remove_dir_all(root)?;
     Ok(())
 }
 
@@ -478,15 +444,61 @@ fn a_description_quoting_the_marker_is_not_the_tombstone_block() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The shipped example's SQL (#1444 H6c), recorded as compose.py would.
-fn example_lock(root: &Path) -> String {
-    let sql = root.join("tools/modules/examples/milestones/data/sql");
-    let sha = |file: &str| sha256_hex(&normalized_source(&sql.join(file)).unwrap());
-    format!(
-        "source_api = \"2\"\n\n[[module]]\nid = \"example.milestones\"\nenabled_order = 0\n\n[module.sql]\nmin_core_schema = \"2026.08.03.00\"\nsource = \"tools/modules/examples/milestones/data/sql\"\n\n[[module.sql.migration]]\ndatabase = \"characters\"\nversion = \"2026.10.21.00\"\ndescription = \"per-character milestone counts\"\nfile = \"characters/2026_10_21_00_counts.sql\"\nsha256 = \"{}\"\n\n[[module.sql.purge]]\ndatabase = \"characters\"\nfile = \"purge/characters.sql\"\nsha256 = \"{}\"\n",
-        sha("characters/2026_10_21_00_counts.sql"),
-        sha("purge/characters.sql")
-    )
+fn copy_dir_recursive(source: &Path, target: &Path) -> Result<()> {
+    fs::create_dir_all(target)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let dest = target.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_recursive(&entry.path(), &dest)?;
+        } else {
+            fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
+}
+
+/// Compose the shipped `example.milestones` module in a disposable workspace
+/// with the real `tools/modules/compose.py sync`, so the lock format cannot
+/// drift from compose.py (#1468).
+fn example_workspace(repo: &Path) -> Result<(TempDir, String)> {
+    let ws = TempDir::create("rustycore-example-compose")?;
+    let root = ws.path();
+    fs::create_dir_all(root.join("tools/modules"))?;
+    for file in ["compose.py", "module_sql.py"] {
+        fs::copy(
+            repo.join("tools/modules").join(file),
+            root.join("tools/modules").join(file),
+        )?;
+    }
+    fs::create_dir_all(root.join("crates/wow-module-api"))?;
+    fs::copy(
+        repo.join("crates/wow-module-api/Cargo.toml"),
+        root.join("crates/wow-module-api/Cargo.toml"),
+    )?;
+    fs::create_dir_all(root.join("database/migrations"))?;
+    fs::copy(
+        repo.join("database/migrations/manifest.toml"),
+        root.join("database/migrations/manifest.toml"),
+    )?;
+    fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\n")?;
+    copy_dir_recursive(
+        &repo.join("tools/modules/examples/milestones"),
+        &root.join("modules/milestones"),
+    )?;
+    let output = std::process::Command::new("python3")
+        .arg(root.join("tools/modules/compose.py"))
+        .arg("sync")
+        .current_dir(root)
+        .output()
+        .context("failed to run tools/modules/compose.py sync")?;
+    anyhow::ensure!(
+        output.status.success(),
+        "compose.py sync failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let lock = fs::read_to_string(root.join("modules.lock.toml"))?;
+    Ok((ws, lock))
 }
 
 fn repo_root() -> PathBuf {
@@ -495,8 +507,8 @@ fn repo_root() -> PathBuf {
 
 #[test]
 fn the_example_module_sql_passes_the_guard() {
-    let root = repo_root();
-    let sql = root.join("tools/modules/examples/milestones/data/sql");
+    let repo = repo_root();
+    let sql = repo.join("tools/modules/examples/milestones/data/sql");
     let prefix = crate::migration::module_sql::table_prefix("example.milestones");
     for (file, purge) in [
         ("characters/2026_10_21_00_counts.sql", false),
@@ -509,7 +521,8 @@ fn the_example_module_sql_passes_the_guard() {
             "{file}"
         );
     }
-    let schema = ModuleSchema::from_lock(&example_lock(&root)).unwrap();
+    let (_ws, lock) = example_workspace(&repo).unwrap();
+    let schema = ModuleSchema::from_lock(&lock).unwrap();
     assert!(schema.active("example.milestones").is_some());
 }
 
@@ -517,32 +530,10 @@ fn the_example_module_sql_passes_the_guard() {
 #[ignore = "requires a disposable live MariaDB; set RUSTYCORE_DB_IT_USER and optional HOST/PORT/PASS"]
 async fn live_mariadb_example_milestones_sql_applies_and_purges() -> Result<()> {
     let _serial = LIVE.lock().await;
-    let Some(user) = std::env::var("RUSTYCORE_DB_IT_USER").ok() else {
-        eprintln!("skipping: RUSTYCORE_DB_IT_USER is not set");
-        return Ok(());
-    };
-    let host = std::env::var("RUSTYCORE_DB_IT_HOST").unwrap_or_else(|_| "127.0.0.1".into());
-    let port = std::env::var("RUSTYCORE_DB_IT_PORT").unwrap_or_else(|_| "3306".into());
-    let password = std::env::var("RUSTYCORE_DB_IT_PASS").unwrap_or_default();
-    let server = MySqlPoolOptions::new()
-        .max_connections(1)
-        .connect(&format!(
-            "mysql://{user}:{password}@{host}:{port}?ssl-mode=DISABLED"
-        ))
-        .await?;
-    let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let database_name = format!("rustycore_example_it_{}_{}", std::process::id(), unique);
-    sqlx::query(&format!(
-        "CREATE DATABASE `{database_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-    ))
-    .execute(&server)
-    .await?;
-    let pool = MySqlPoolOptions::new()
-        .max_connections(3)
-        .connect(&format!(
-            "mysql://{user}:{password}@{host}:{port}/{database_name}?ssl-mode=DISABLED"
-        ))
-        .await?;
+    with_throwaway_database("rustycore_example_it", run_example_milestones_sql).await
+}
+
+async fn run_example_milestones_sql(pool: MySqlPool, _database_name: String) -> Result<()> {
     let characters = DatabaseKind::Characters;
     sqlx::query("CREATE TABLE it_marker (id INT PRIMARY KEY)")
         .execute(&pool)
@@ -551,15 +542,15 @@ async fn live_mariadb_example_milestones_sql_applies_and_purges() -> Result<()> 
     core.migrations[0].version = "2026.08.03.00".into();
     migrate_database(&pool, &core, characters).await?;
 
-    let root = repo_root();
-    let lock = example_lock(&root);
+    let (ws, lock) = example_workspace(&repo_root())?;
+    let root = ws.path();
     let schema = ModuleSchema::from_lock(&lock)?;
     let manifest = core.with_module_schema(&schema)?;
     let applied = apply_module(
         &pool,
         &manifest,
         &schema,
-        &root,
+        root,
         "example.milestones",
         characters,
         true,
@@ -580,8 +571,15 @@ async fn live_mariadb_example_milestones_sql_applies_and_purges() -> Result<()> 
     );
 
     // Removal keeps the table and its row; the tombstone keeps it accepted.
-    let scratch = std::env::temp_dir().join(format!("{database_name}-root"));
-    let plan = plan_removal(&lock, &root, "example.milestones")?;
+    let plan = plan_removal(&lock, root, "example.milestones")?;
+    let sql = schema
+        .active("example.milestones")
+        .unwrap()
+        .sql
+        .clone()
+        .unwrap();
+    retain_sql(root, &sql, &plan)?;
+    fs::remove_dir_all(root.join("modules/milestones"))?;
     let tombstoned = ModuleSchema::from_lock(&without_checkout(&plan.lock))?;
     let accepted = core.with_module_schema(&tombstoned)?;
     assert!(
@@ -594,27 +592,11 @@ async fn live_mariadb_example_milestones_sql_applies_and_purges() -> Result<()> 
         .await?;
     assert_eq!(rows, 1, "remove never deletes data");
 
-    // Purge from a retained copy (in a scratch root, not the repository).
-    let sql = schema
-        .active("example.milestones")
-        .unwrap()
-        .sql
-        .clone()
-        .unwrap();
-    fs::create_dir_all(&scratch)?;
-    for file in [
-        "characters/2026_10_21_00_counts.sql",
-        "purge/characters.sql",
-    ] {
-        let source = root.join(&sql.source).join(file);
-        let target = scratch.join(&plan.retained).join(file);
-        fs::create_dir_all(target.parent().unwrap())?;
-        fs::copy(source, target)?;
-    }
+    // Purge from the retained copy in the disposable workspace.
     let purged = purge_module(
         &pool,
         &tombstoned,
-        &scratch,
+        root,
         "example.milestones",
         characters,
         true,
@@ -622,12 +604,5 @@ async fn live_mariadb_example_milestones_sql_applies_and_purges() -> Result<()> 
     .await?;
     assert!(purged.tables.is_empty());
     assert!(purged.history.is_empty());
-
-    pool.close().await;
-    sqlx::query(&format!("DROP DATABASE `{database_name}`"))
-        .execute(&server)
-        .await?;
-    server.close().await;
-    fs::remove_dir_all(scratch)?;
     Ok(())
 }

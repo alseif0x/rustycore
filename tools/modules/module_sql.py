@@ -30,6 +30,9 @@ BANNED_WORDS = {
 ALLOWED_ENGINES = {"INNODB", "ARIA", "MYISAM", "MEMORY"}
 # Table options allowed after CREATE TABLE's columns and as ALTER TABLE clauses.
 TABLE_OPTIONS = {"ENGINE", "CHARSET", "CHARACTER", "COLLATE", "COMMENT", "AUTO_INCREMENT", "ROW_FORMAT"}
+# Online-DDL options allowed as ALTER TABLE clauses (#1468).
+ALLOWED_ALGORITHMS = {"DEFAULT", "INSTANT", "NOCOPY", "INPLACE", "COPY"}
+ALLOWED_LOCKS = {"DEFAULT", "NONE", "SHARED", "EXCLUSIVE"}
 _IDENT_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$")
 
 
@@ -71,6 +74,16 @@ def split_statements(content: str) -> list[str]:
                     break
                 else:
                     index += 1
+        elif c == "`":
+            index += 1
+            while index < n:
+                if content[index] == "`":
+                    if index + 1 < n and content[index + 1] == "`":
+                        index += 2
+                        continue
+                    index += 1
+                    break
+                index += 1
         elif c == ";":
             statement = content[start:index].strip()
             if statement:
@@ -123,11 +136,23 @@ def _tokens(statement: str) -> list[tuple[str, str]]:
                     index += 1
             tokens.append(("s", ""))
         elif c == "`":
-            end = statement.find("`", index + 1)
-            if end < 0:
+            index += 1
+            ident: list[str] = []
+            closed = False
+            while index < n:
+                if statement[index] == "`":
+                    if index + 1 < n and statement[index + 1] == "`":
+                        ident.append("`")
+                        index += 2
+                        continue
+                    index += 1
+                    closed = True
+                    break
+                ident.append(statement[index])
+                index += 1
+            if not closed:
                 raise ValueError("unterminated identifier")
-            tokens.append(("q", statement[index + 1 : end]))
-            index = end + 1
+            tokens.append(("q", "".join(ident)))
         elif c in _IDENT_CHARS:
             start = index
             while index < n and statement[index] in _IDENT_CHARS:
@@ -233,10 +258,21 @@ def _skip_group(c: "_Cursor") -> None:
 
 def _alter_clause(c: "_Cursor", clause: list[tuple[str, str]]) -> None:
     """One ALTER TABLE clause: ADD/DROP/MODIFY/CHANGE/ALTER of columns, indexes,
-    keys and own foreign keys, or a table option. Nothing else."""
+    keys and own foreign keys, ALGORITHM/LOCK online-DDL hints, or a table
+    option. Nothing else."""
     sub_cursor = _Cursor(clause, c.prefix)
     head = clause[0][1].upper() if clause and clause[0][0] == "w" else ""
     if head in ("ADD", "DROP", "MODIFY", "CHANGE", "ALTER"):
+        return
+    if head in ("ALGORITHM", "LOCK"):
+        sub_cursor.at += 1
+        sub_cursor.punct("=")
+        kind, value = _value_token(sub_cursor)
+        allowed = ALLOWED_ALGORITHMS if head == "ALGORITHM" else ALLOWED_LOCKS
+        if kind != "w" or value.upper() not in allowed:
+            raise ValueError(f"{head} value {value!r} is not allowed; use one of {sorted(allowed)}")
+        if not sub_cursor.done():
+            raise ValueError(f"unexpected text after ALTER TABLE {head}")
         return
     if head in TABLE_OPTIONS or head == "DEFAULT":
         _table_option(sub_cursor)

@@ -145,15 +145,18 @@ Owner decisions (2026-10-21, recorded on #1444):
   - migrations may `CREATE TABLE` the module's tables with columns first and then only the
     options `ENGINE` (InnoDB, Aria, MyISAM, MEMORY), `[DEFAULT] CHARSET`/`CHARACTER SET`,
     `COLLATE`, `COMMENT`, `AUTO_INCREMENT`, `ROW_FORMAT`; `ALTER TABLE` them with only
-    `ADD`/`DROP`/`MODIFY`/`CHANGE`/`ALTER` clauses and the same options; `CREATE`/`DROP INDEX` on
-    them; and `INSERT`/`REPLACE`/`UPDATE`/`DELETE` their rows without naming another table;
+    `ADD`/`DROP`/`MODIFY`/`CHANGE`/`ALTER` clauses, the same options, and MariaDB's online-DDL
+    clauses `ALGORITHM [=] {DEFAULT|INSTANT|NOCOPY|INPLACE|COPY}` and
+    `LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}`; `CREATE`/`DROP INDEX` on them; and
+    `INSERT`/`REPLACE`/`UPDATE`/`DELETE` their rows without naming another table;
   - purge scripts may only `DROP TABLE IF EXISTS` them, so a retried purge is safe;
   - refused everywhere: qualified names, `SELECT`, `JOIN`, `RENAME`, `UNION`, partitions
     (`PARTITION`, `EXCHANGE`, `CONVERT TABLE`), `TABLESPACE`, `DATA`/`INDEX DIRECTORY`,
     `CONNECTION`, other engines, file I/O, sequences, side-effecting functions (`LOAD_FILE`,
     `GET_LOCK`, `RELEASE_LOCK`, `SLEEP`, `BENCHMARK`, …), executable `/*! */` comments, foreign
-    keys to other tables and every other statement. `ALGORITHM=` and `LOCK=` clauses are refused
-    too, so online-DDL hints are not available to module tables;
+    keys to other tables and every other statement. The SQL splitter also skips backtick-quoted
+    identifiers (including doubled `` `` `` escapes) so semicolons inside quoted identifiers do
+    not split statements mid-identifier;
   - two modules may not have one table prefix inside the other (`mod_demo_` vs `mod_demo_x_`).
   Both guards are tested against the shared `tools/modules/sql_guard_vectors.json`.
 - **Commands** (dry run unless `--yes`, which also requires `--config`), `rustycore-db module <apply|remove|purge> <id>`:
@@ -177,9 +180,13 @@ Owner decisions (2026-10-21, recorded on #1444):
     guarded DROP scripts, deletes the module's history rows once none of its tables remain (so an
     interrupted purge can be rerun), then its tombstone and the retained copy. Run `sync`
     afterwards.
-- **Tests** use a throwaway database: the ignored `live_mariadb_module_apply_remove_and_purge`
-  (`RUSTYCORE_DB_IT_USER`, `_HOST`, `_PORT`, `_PASS`, as the other `live_mariadb*` tests), run in
-  CI by `.github/workflows/wow-database-live.yml`. Never point them at a server database.
+- **Tests** use a throwaway database (dropped automatically even on test failure or panic):
+  the ignored `live_mariadb_module_apply_remove_and_purge` and
+  `live_mariadb_example_milestones_sql_applies_and_purges` (`RUSTYCORE_DB_IT_USER`, `_HOST`,
+  `_PORT`, `_PASS`, as the other `live_mariadb*` tests), run in CI by
+  `.github/workflows/wow-database-live.yml`. Both `characters` module ITs serialize behind a
+  shared `LIVE` mutex because MariaDB advisory locks (`GET_LOCK`) for the `characters`
+  migration lock name are server-wide across databases. Never point them at a server database.
 - **Core migrations stay separate.** `rustycore-db status|validate|migrate` read the lock
   (`--lock`, default `modules.lock.toml`) so module history is validated, but `migrate`
   applies core migrations only; module migrations are applied in `enabled_order`, then

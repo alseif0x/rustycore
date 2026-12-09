@@ -135,28 +135,19 @@ fn missing_and_changed_migration_files_fail_closed() {
 #[tokio::test]
 #[ignore = "requires a disposable live MariaDB; set RUSTYCORE_DB_IT_USER and optional HOST/PORT/PASS"]
 async fn live_mariadb_lock_order_and_incomplete_state_fail_closed() -> Result<()> {
-    let Some(user) = std::env::var("RUSTYCORE_DB_IT_USER").ok() else {
-        eprintln!("skipping: RUSTYCORE_DB_IT_USER is not set");
-        return Ok(());
-    };
-    let host = std::env::var("RUSTYCORE_DB_IT_HOST").unwrap_or_else(|_| "127.0.0.1".into());
-    let port = std::env::var("RUSTYCORE_DB_IT_PORT").unwrap_or_else(|_| "3306".into());
-    let password = std::env::var("RUSTYCORE_DB_IT_PASS").unwrap_or_default();
-    let server_url = format!("mysql://{user}:{password}@{host}:{port}?ssl-mode=DISABLED");
-    let server = MySqlPoolOptions::new()
-        .max_connections(1)
-        .connect(&server_url)
-        .await?;
-    let unique = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let database_name = format!("rustycore_migration_it_{}_{}", std::process::id(), unique);
-    sqlx::query(&format!(
-        "CREATE DATABASE `{database_name}` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-    ))
-    .execute(&server)
-    .await?;
+    with_throwaway_database(
+        "rustycore_migration_it",
+        run_lock_order_and_incomplete_state_fail_closed,
+    )
+    .await
+}
 
-    let root = std::env::temp_dir().join(&database_name);
-    fs::create_dir_all(&root)?;
+async fn run_lock_order_and_incomplete_state_fail_closed(
+    pool: MySqlPool,
+    database_name: String,
+) -> Result<()> {
+    let root_dir = TempDir::create(&database_name)?;
+    let root = root_dir.path().to_path_buf();
     fs::write(
         root.join("1.sql"),
         "CREATE TABLE one (id INT PRIMARY KEY);\n",
@@ -198,14 +189,8 @@ async fn live_mariadb_lock_order_and_incomplete_state_fail_closed() -> Result<()
             cache_id: None,
         }],
         migrations,
-        root: root.clone(),
+        root,
     };
-    let database_url =
-        format!("mysql://{user}:{password}@{host}:{port}/{database_name}?ssl-mode=DISABLED");
-    let pool = MySqlPoolOptions::new()
-        .max_connections(3)
-        .connect(&database_url)
-        .await?;
     sqlx::query("CREATE TABLE account (id INT PRIMARY KEY)")
         .execute(&pool)
         .await?;
@@ -240,12 +225,5 @@ async fn live_mariadb_lock_order_and_incomplete_state_fail_closed() -> Result<()
     assert_eq!(report.migrations[0].status, MigrationStatus::Applied);
     assert_eq!(report.migrations[1].status, MigrationStatus::Incomplete);
     assert!(table_exists(&pool, "partial_ddl").await?);
-
-    pool.close().await;
-    sqlx::query(&format!("DROP DATABASE `{database_name}`"))
-        .execute(&server)
-        .await?;
-    server.close().await;
-    fs::remove_dir_all(root)?;
     Ok(())
 }
