@@ -152,3 +152,101 @@ impl PlayerCurrencySaveRequestLikeCpp {
         LogicalDatabaseLikeCpp::Characters
     }
 }
+
+/// C++ `GuildRankId::GuildMaster` (`Guild.h`).
+pub const GUILD_RANK_GUILD_MASTER_LIKE_CPP: u8 = 0;
+/// C++ `GR_RIGHT_WITHDRAW_REPAIR` (`Guild.h:104`).
+pub const GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP: u32 = 0x0004_0000;
+/// C++ `GR_RIGHT_WITHDRAW_GOLD` (`Guild.h:105`).
+pub const GUILD_RANK_RIGHT_WITHDRAW_GOLD_LIKE_CPP: u32 = 0x0008_0000;
+/// C++ `GUILD_BANK_LOG_REPAIR_MONEY` (`Guild.h:183`).
+pub const GUILD_BANK_LOG_REPAIR_MONEY_LIKE_CPP: u8 = 6;
+/// C++ `GUILD_BANK_MONEY_LOGS_TAB` (`Guild.h:55`).
+pub const GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP: u8 = 100;
+/// C++ `GUILD_BANK_MAX_LOGS` ring size (`Guild.h`).
+pub const GUILD_BANK_MAX_EVENTLOG_ENTRIES_LIKE_CPP: u32 = 25;
+
+/// Snapshot of a guild member's repair-money allowance from the Characters DB
+/// (`Guild::GetMemberAvailableMoneyForRepairItems`, `Guild::_GetMemberRemainingMoney`,
+/// `Guild.cpp:2906-2913, 3223-3236`, `#1412`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerGuildBankRepairAllowanceLikeCpp {
+    pub guild_id: u64,
+    pub rank_id: u8,
+    pub bank_money: u64,
+    pub rank_rights: u32,
+    pub bank_money_per_day: u32,
+    pub withdrawn_money: u64,
+}
+
+impl PlayerGuildBankRepairAllowanceLikeCpp {
+    /// C++ `Guild::_HasRankRight(player, GR_RIGHT_WITHDRAW_REPAIR)`.
+    #[must_use]
+    pub const fn has_repair_right_like_cpp(&self) -> bool {
+        self.rank_id == GUILD_RANK_GUILD_MASTER_LIKE_CPP
+            || (self.rank_rights & GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP) != 0
+    }
+
+    /// C++ `Guild::_GetMemberRemainingMoney(member)` clamped to `>= 0`.
+    #[must_use]
+    pub const fn remaining_money_like_cpp(&self) -> u64 {
+        if self.rank_id == GUILD_RANK_GUILD_MASTER_LIKE_CPP {
+            return u64::MAX;
+        }
+        if (self.rank_rights
+            & (GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP
+                | GUILD_RANK_RIGHT_WITHDRAW_GOLD_LIKE_CPP))
+            != 0
+        {
+            return (self.bank_money_per_day as u64).saturating_sub(self.withdrawn_money);
+        }
+        0
+    }
+
+    /// C++ `Guild::GetMemberAvailableMoneyForRepairItems(guid)` (`Guild.cpp:2906-2913`).
+    #[must_use]
+    pub const fn available_repair_money_like_cpp(&self) -> u64 {
+        let remaining = self.remaining_money_like_cpp();
+        if self.bank_money < remaining {
+            self.bank_money
+        } else {
+            remaining
+        }
+    }
+}
+
+/// Outcome of loading a player's guild-bank repair allowance (#1412).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlayerGuildBankRepairAllowanceOutcomeLikeCpp {
+    NotInGuild,
+    Allowance(PlayerGuildBankRepairAllowanceLikeCpp),
+    Failed { reason: String },
+}
+
+/// Atomic Characters-database request for `Player::DurabilityRepairAll(true, discount, true)`
+/// + `Guild::HandleMemberWithdrawMoney(session, totalCost, true)` (#1412).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerGuildBankRepairPersistenceRequestLikeCpp {
+    pub player_guid: u64,
+    pub guild_id: u64,
+    pub amount: u64,
+    pub timestamp_secs: u64,
+    pub durability_repairs: Vec<PlayerDurabilityRepairSaveLikeCpp>,
+}
+
+impl PlayerGuildBankRepairPersistenceRequestLikeCpp {
+    pub fn logical_database(&self) -> LogicalDatabaseLikeCpp {
+        LogicalDatabaseLikeCpp::Characters
+    }
+}
+
+/// Outcome of one atomic guild-bank durability repair transaction (#1412).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlayerGuildBankRepairPersistenceOutcomeLikeCpp {
+    Committed { new_bank_money: u64 },
+    /// Re-checked guild bank balance, repair rank right, or daily limit failed
+    /// under row lock; the transaction rolled back cleanly with no mutations.
+    Rejected { reason: String },
+    DefinitelyRolledBack { reason: String },
+    CommitOutcomeUnknown { reason: String },
+}

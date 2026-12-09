@@ -33,7 +33,9 @@ use wow_persistence::{
     PlayerCustomizationLoadRowLikeCpp, PlayerDeclinedNamesLoadRowLikeCpp,
     PlayerDurabilityRepairSaveLikeCpp, PlayerEquipmentInventoryLoadRowLikeCpp,
     PlayerEquipmentSetLoadRowLikeCpp, PlayerGlyphLoadRowLikeCpp,
-    PlayerGuildMembershipLoadRowLikeCpp, PlayerHomebindLocationLoadRowLikeCpp,
+    PlayerGuildBankRepairAllowanceOutcomeLikeCpp, PlayerGuildBankRepairPersistenceOutcomeLikeCpp,
+    PlayerGuildBankRepairPersistenceRequestLikeCpp, PlayerGuildMembershipLoadRowLikeCpp,
+    PlayerHomebindLocationLoadRowLikeCpp,
     PlayerHomebindPersistenceRequestLikeCpp, PlayerInitialWorldStateRowsLikeCpp,
     PlayerInitialWorldStateTemplateRowLikeCpp, PlayerInitialWorldStateValueRowLikeCpp,
     PlayerInitialWorldStatesLoadOutcomeLikeCpp, PlayerInstanceTimeRestrictionLoadRowLikeCpp,
@@ -95,6 +97,7 @@ fn decode_character_aura_effect_row(
 pub(crate) mod economy;
 use economy::{
     PlayerTalentResetCommitReconciliationLikeCpp, append_player_currency_save_request_like_cpp,
+    load_guild_bank_repair_allowance_in_db_like_cpp, persist_guild_bank_repair_in_db_like_cpp,
     player_bank_slot_purchase_statement_like_cpp, player_buyback_clear_statements_like_cpp,
     player_durability_repair_statement_like_cpp, player_money_transaction_statements_like_cpp,
     player_money_write_statement_like_cpp, player_realm_character_count_statements_like_cpp,
@@ -1740,6 +1743,25 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
             };
             PlayerCharacterSaveResultLikeCpp { outcome, committed }
+        })
+    }
+
+    fn load_guild_bank_repair_allowance_like_cpp<'a>(
+        &'a self,
+        player_guid: u64,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairAllowanceOutcomeLikeCpp> {
+        Box::pin(async move {
+            load_guild_bank_repair_allowance_in_db_like_cpp(self.character_db.as_ref(), player_guid)
+                .await
+        })
+    }
+
+    fn persist_guild_bank_repair_like_cpp<'a>(
+        &'a self,
+        request: PlayerGuildBankRepairPersistenceRequestLikeCpp,
+    ) -> PersistenceFutureLikeCpp<'a, PlayerGuildBankRepairPersistenceOutcomeLikeCpp> {
+        Box::pin(async move {
+            persist_guild_bank_repair_in_db_like_cpp(self.character_db.as_ref(), request).await
         })
     }
 }

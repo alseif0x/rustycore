@@ -402,9 +402,14 @@ pub use player::{
 };
 
 pub use player::{
+    GUILD_BANK_LOG_REPAIR_MONEY_LIKE_CPP, GUILD_BANK_MAX_EVENTLOG_ENTRIES_LIKE_CPP,
+    GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP, GUILD_RANK_GUILD_MASTER_LIKE_CPP,
+    GUILD_RANK_RIGHT_WITHDRAW_GOLD_LIKE_CPP, GUILD_RANK_RIGHT_WITHDRAW_REPAIR_LIKE_CPP,
     PlayerBankSlotPurchaseRequestLikeCpp, PlayerCurrencySaveKindLikeCpp,
     PlayerCurrencySaveRequestLikeCpp, PlayerCurrencySaveRowLikeCpp,
-    PlayerDurabilityRepairSaveLikeCpp, PlayerMoneyTransactionOutcomeLikeCpp,
+    PlayerDurabilityRepairSaveLikeCpp, PlayerGuildBankRepairAllowanceLikeCpp,
+    PlayerGuildBankRepairAllowanceOutcomeLikeCpp, PlayerGuildBankRepairPersistenceOutcomeLikeCpp,
+    PlayerGuildBankRepairPersistenceRequestLikeCpp, PlayerMoneyTransactionOutcomeLikeCpp,
     PlayerMoneyTransactionRequestLikeCpp, PlayerMoneyWriteRequestLikeCpp,
     PlayerUncageItemStateLikeCpp, PlayerUncageItemStateLoadOutcomeLikeCpp,
     PlayerUncageItemStateRequestLikeCpp,
