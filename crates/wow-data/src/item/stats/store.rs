@@ -14,6 +14,7 @@ pub struct ItemStatsStore {
     socket_templates: HashMap<u32, ItemSocketTemplateEntry>,
     random_property_templates: HashMap<u32, ItemRandomPropertyTemplateEntry>,
     weapon_templates: HashMap<u32, ItemWeaponTemplateEntry>,
+    table_hash_like_cpp: Option<u32>,
 }
 
 /// Known field byte sizes for ItemSparse.db2 (from field_meta).
@@ -126,6 +127,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            table_hash_like_cpp: None,
         }
     }
 
@@ -146,7 +148,58 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: HashMap::new(),
+            table_hash_like_cpp: None,
         }
+    }
+
+    pub fn with_table_hash_like_cpp(mut self, table_hash: u32) -> Self {
+        self.table_hash_like_cpp = Some(table_hash);
+        self
+    }
+
+    pub fn table_hash_like_cpp(&self) -> Option<u32> {
+        self.table_hash_like_cpp
+    }
+
+    /// Overlay C++ `hotfixes.item_sparse` `SellPrice` rows (official, then
+    /// custom) and apply the final `hotfix_data` `RecordRemoved` pass
+    /// (`DB2StorageBase::LoadFromDB` / `DB2StorageBase::EraseRecord`).
+    pub fn apply_hotfix_sell_price_overlays_like_cpp(
+        mut self,
+        official_sell_prices: impl IntoIterator<Item = (u32, u32)>,
+        custom_sell_prices: impl IntoIterator<Item = (u32, u32)>,
+        removals: &crate::Db2HotfixRemovalStoreLikeCpp,
+    ) -> Result<Self> {
+        let table_hash = self
+            .table_hash_like_cpp
+            .context("ItemSparse.db2 is missing its WDC4 table hash")?;
+        for (item_id, sell_price) in official_sell_prices {
+            if let Some(template) = self.sparse_templates.get_mut(&item_id) {
+                template.sell_price = sell_price;
+            }
+        }
+        for (item_id, sell_price) in custom_sell_prices {
+            if let Some(template) = self.sparse_templates.get_mut(&item_id) {
+                template.sell_price = sell_price;
+            }
+        }
+        for (removed_table_hash, record_id) in removals.removed_records_in_order_like_cpp() {
+            if removed_table_hash != table_hash {
+                continue;
+            }
+            let Ok(item_id) = u32::try_from(record_id) else {
+                continue;
+            };
+            self.stats.remove(&item_id);
+            self.flags.remove(&item_id);
+            self.sparse_templates.remove(&item_id);
+            self.duration_in_inventory.remove(&item_id);
+            self.gem_properties.remove(&item_id);
+            self.socket_templates.remove(&item_id);
+            self.random_property_templates.remove(&item_id);
+            self.weapon_templates.remove(&item_id);
+        }
+        Ok(self)
     }
 
     pub fn with_gem_properties(
@@ -185,6 +238,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            table_hash_like_cpp: None,
         }
     }
 
@@ -206,6 +260,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            table_hash_like_cpp: None,
         }
     }
 
@@ -228,6 +283,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: random_property_templates.into_iter().collect(),
             weapon_templates: HashMap::new(),
+            table_hash_like_cpp: None,
         }
     }
 
@@ -243,6 +299,7 @@ impl ItemStatsStore {
             socket_templates: HashMap::new(),
             random_property_templates: HashMap::new(),
             weapon_templates: weapon_templates.into_iter().collect(),
+            table_hash_like_cpp: None,
         }
     }
 
@@ -654,6 +711,7 @@ impl ItemStatsStore {
             socket_templates,
             random_property_templates,
             weapon_templates,
+            table_hash_like_cpp: Some(reader.table_hash()),
         })
     }
 

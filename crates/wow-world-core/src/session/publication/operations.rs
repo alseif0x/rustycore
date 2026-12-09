@@ -223,8 +223,10 @@ impl SessionCore {
         }
     }
 
+    /// C++ `Player::SendBuyError`; `SMSG_BUY_FAILED` is registered on
+    /// `CONNECTION_TYPE_REALM` (`Server/Protocol/Opcodes.cpp:1183`).
     pub fn send_buy_error(&self, result: BuyResult, creature_guid: Option<ObjectGuid>, item: u32) {
-        self.send_packet(&BuyFailed {
+        self.send_packet_realm(&BuyFailed {
             vendor_guid: creature_guid.unwrap_or(ObjectGuid::EMPTY),
             muid: item as i32,
             reason: result,

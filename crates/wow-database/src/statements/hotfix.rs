@@ -50,6 +50,8 @@ pub enum HotfixStatements {
     SEL_CHR_CUSTOMIZATION_DISPLAY_INFO,
     /// C++ `HOTFIX_SEL_DIFFICULTY` projected to represented gameplay fields.
     SEL_DIFFICULTY,
+    /// C++ `HOTFIX_SEL_ITEM_SPARSE` projected to `(ID, SellPrice)` for catalog overlay.
+    SEL_ITEM_SPARSE_SELL_PRICE,
     /// C++ `HOTFIX_SEL_SKILL_LINE` projected to represented acquisition fields.
     SEL_SKILL_LINE,
     /// C++ `HOTFIX_SEL_SKILL_LINE_ABILITY`.
@@ -244,6 +246,7 @@ impl HotfixStatements {
                 | Self::SEL_CHR_SPECIALIZATION
                 | Self::SEL_CHR_CUSTOMIZATION_DISPLAY_INFO
                 | Self::SEL_DIFFICULTY
+                | Self::SEL_ITEM_SPARSE_SELL_PRICE
                 | Self::SEL_SKILL_LINE
                 | Self::SEL_SKILL_LINE_ABILITY
                 | Self::SEL_SKILL_LINE_X_TRAIT_TREE
@@ -382,6 +385,9 @@ impl StatementDef for HotfixStatements {
                 "GroupSizeHealthCurveID, GroupSizeDmgCurveID, GroupSizeSpellPointsCurveID ",
                 "FROM difficulty WHERE (`VerifiedBuild` > 0) = ?"
             ),
+            Self::SEL_ITEM_SPARSE_SELL_PRICE => {
+                "SELECT ID, SellPrice FROM item_sparse WHERE (`VerifiedBuild` > 0) = ?"
+            }
             Self::SEL_SKILL_LINE => concat!(
                 "SELECT ID, CategoryID, ParentSkillLineID, ParentTierIndex FROM skill_line ",
                 "WHERE (`VerifiedBuild` > 0) = ?"

@@ -17,9 +17,7 @@ use super::{
     player_money_gain_like_cpp,
 };
 use crate::item_spell_charges_db_string;
-use crate::vendor::{
-    ItemSellPriceLikeCpp, SellItemAmountAction, item_sell_price_like_cpp, sell_item_amount_action,
-};
+use crate::vendor::{SellItemAmountAction, sell_item_amount_action};
 
 /// Handle CMSG_SELL_ITEM — player sells an item to a vendor.
 ///
@@ -104,16 +102,6 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
         }
     };
 
-    // Equipped items (slots 0-18) can't be sold without unequipping first
-    if slot < 19 {
-        host.core().send_sell_error(
-            SellResult::CantSellItem,
-            Some(sell.vendor_guid),
-            sell.item_guid,
-        );
-        return;
-    }
-
     let vendor_trade_port = match host.lifecycle().vendor_trade_persistence_port_like_cpp() {
         Some(port) => port,
         None => return,
@@ -174,50 +162,29 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
         SellItemAmountAction::Invalid => unreachable!(),
     };
 
-    // ── C++ `pProto->GetSellPrice()`: effective ItemSparse record ──
-    let hotfix_sell_price = {
-        let port = match host.lifecycle().vendor_catalog_persistence_port_like_cpp() {
-            Some(port) => port,
-            None => return,
-        };
-        port.load_item_sell_price_like_cpp(item.entry_id).await
-    };
-    let db2_sell_price = host
+    // ── C++ `pProto->GetSellPrice()`: effective ItemSparse record (DB2 + hotfix overlay + RecordRemoved) ──
+    let Some(db2_sell_price) = host
         .hub_ref()
         .catalogs
         .item_storage_template(item.entry_id)
-        .map(|template| template.sell_price);
-    let sell_price = match item_sell_price_like_cpp(&hotfix_sell_price, db2_sell_price) {
-        ItemSellPriceLikeCpp::Price(price) if price > 0 => price,
-        ItemSellPriceLikeCpp::Price(_) => {
-            host.core().send_sell_error(
-                SellResult::CantSellItem,
-                Some(sell.vendor_guid),
-                sell.item_guid,
-            );
-            return;
-        }
-        ItemSellPriceLikeCpp::NoTemplate => {
-            host.core().send_sell_error(
-                SellResult::CantFindItem,
-                Some(sell.vendor_guid),
-                sell.item_guid,
-            );
-            return;
-        }
-        ItemSellPriceLikeCpp::Unavailable => {
-            warn!(
-                "SellItem: hotfix ItemSparse sell price unavailable for item {}: {:?}",
-                item.entry_id, hotfix_sell_price
-            );
-            host.core().send_sell_error(
-                SellResult::CantSellItem,
-                Some(sell.vendor_guid),
-                sell.item_guid,
-            );
-            return;
-        }
+        .map(|template| template.sell_price)
+    else {
+        host.core().send_sell_error(
+            SellResult::CantFindItem,
+            Some(sell.vendor_guid),
+            sell.item_guid,
+        );
+        return;
     };
+    if db2_sell_price == 0 {
+        host.core().send_sell_error(
+            SellResult::CantSellItem,
+            Some(sell.vendor_guid),
+            sell.item_guid,
+        );
+        return;
+    }
+    let sell_price = u64::from(db2_sell_price);
 
     let money = sell_price.saturating_mul(u64::from(sold_count));
     let Some(money_persistence) = host
@@ -369,6 +336,11 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
             .kick("canonical Player money owner became unavailable after vendor sale COMMIT");
         return;
     }
+    // C++ `ItemHandler.cpp:447-448`: update vendor-sale criteria right after `ModifyMoney`.
+    {
+        let (state, _) = host.split_inventory_mut();
+        state.record_vendor_sale_criteria_like_cpp(money);
+    }
     if let Some(old_buyback) = old_buyback {
         {
             let (state, mut hub) = host.split_inventory_mut();
@@ -493,8 +465,18 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
     }
 
     let mut inv_slot_changes = Vec::new();
+    let mut visible_item_changes = Vec::new();
+    let mut virtual_item_changes = Vec::new();
+    let unequipped_equipped_slot =
+        matches!(sell_amount, SellItemAmountAction::FullStack { .. }) && slot < 19;
     if matches!(sell_amount, SellItemAmountAction::FullStack { .. }) {
         inv_slot_changes.push((slot, ObjectGuid::EMPTY));
+        if slot < 19 {
+            visible_item_changes.push((slot, 0i32, 0u16, 0u16));
+        }
+        if (15..=17).contains(&slot) {
+            virtual_item_changes.push((slot - 15, 0i32, 0u16, 0u16));
+        }
     }
     let buyback_guid = ({
         let (state, hub) = host.split_inventory_ref();
@@ -506,9 +488,13 @@ pub async fn handle_sell_item_with_generator_like_cpp<H: VendorSessionHostLikeCp
     inv_slot_changes.push((buyback_slot, buyback_guid));
     host.send_player_values_update_from_entity_bridge(
         &inv_slot_changes,
-        &[],
-        &[],
+        &visible_item_changes,
+        &virtual_item_changes,
         &[(buyback_slot, buyback_price, buyback_timestamp)],
         Some(new_gold),
     );
+    if unequipped_equipped_slot {
+        host.send_stat_update();
+        host.sync_player_registry_state_like_cpp();
+    }
 }

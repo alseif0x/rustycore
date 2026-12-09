@@ -3,7 +3,6 @@
 
 //! `Session::inventory` sub-state (#1241 F2): moved fields, no logic.
 
-use crate::RepresentedGuildRepairBankStateLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::RepresentedTransmogCriteriaEvent;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -15,6 +14,7 @@ use crate::{
     RepresentedGuildBankListRequestLikeCpp, RepresentedGuildBankMoneyMoveLikeCpp,
     RepresentedGuildBankTabActionLikeCpp, RepresentedGuildRepairBankWithdrawLikeCpp,
 };
+use crate::{RepresentedGuildRepairBankStateLikeCpp, RepresentedVendorSaleCriteriaEventLikeCpp};
 #[cfg(any(test, feature = "test-fixtures"))]
 use std::collections::HashMap;
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -94,9 +94,29 @@ pub struct InventoryState {
     pub(crate) player_equipment_inventory_authority_complete_like_cpp: bool,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) represented_transmog_criteria_events: Vec<RepresentedTransmogCriteriaEvent>,
+    /// Represented `CriteriaType::MoneyEarnedFromSales` / `SellItemsToVendors`
+    /// events emitted by `HandleSellItemOpcode` (`ItemHandler.cpp:447-448`).
+    pub(crate) represented_vendor_sale_criteria_events_like_cpp:
+        Vec<RepresentedVendorSaleCriteriaEventLikeCpp>,
 }
 
 impl InventoryState {
+    pub fn record_vendor_sale_criteria_like_cpp(&mut self, money_earned: u64) {
+        self.represented_vendor_sale_criteria_events_like_cpp.push(
+            RepresentedVendorSaleCriteriaEventLikeCpp::MoneyEarnedFromSales {
+                amount: money_earned,
+            },
+        );
+        self.represented_vendor_sale_criteria_events_like_cpp
+            .push(RepresentedVendorSaleCriteriaEventLikeCpp::SellItemsToVendors { quantity: 1 });
+    }
+
+    pub fn represented_vendor_sale_criteria_events_like_cpp(
+        &self,
+    ) -> &[RepresentedVendorSaleCriteriaEventLikeCpp] {
+        &self.represented_vendor_sale_criteria_events_like_cpp
+    }
+
     pub fn new_like_cpp() -> Self {
         Self {
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -146,6 +166,7 @@ impl InventoryState {
             player_equipment_inventory_authority_complete_like_cpp: false,
             #[cfg(any(test, feature = "test-fixtures"))]
             represented_transmog_criteria_events: Vec::new(),
+            represented_vendor_sale_criteria_events_like_cpp: Vec::new(),
         }
     }
 }

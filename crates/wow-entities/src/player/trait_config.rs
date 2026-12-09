@@ -1,17 +1,16 @@
 //! Owned trait configuration data; header proof alone is not a complete CREATE image.
+use crate::PlayerTraitConfigSaveState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerTraitConfigState {
     pub header: (i32, i32, i32),
     pub details: Option<PlayerTraitConfigDetails>,
+    pub save_state: PlayerTraitConfigSaveState,
 }
 
 impl From<(i32, i32, i32)> for PlayerTraitConfigState {
     fn from(header: (i32, i32, i32)) -> Self {
-        Self {
-            header,
-            details: None,
-        }
+        Self { header, details: None, save_state: PlayerTraitConfigSaveState::Unchanged }
     }
 }
 

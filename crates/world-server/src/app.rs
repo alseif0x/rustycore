@@ -1749,9 +1749,15 @@ async fn run_inner(
         "Loaded {} item modified appearances from ItemModifiedAppearance.db2",
         item_modified_appearance_store.len()
     );
+    use wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp as _;
+    let (official_item_prices, custom_item_prices) =
+        wow_database::MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&hotfix_db))
+            .load_item_sparse_sell_price_hotfix_rows_like_cpp().await
+            .into_sell_price_pairs_like_cpp().map_err(anyhow::Error::msg)?;
     let item_stats_store = Arc::new(
         wow_data::ItemStatsStore::load(&data_dir, &locale)
-            .context("Failed to load ItemSparse.db2 — check DataDir and DBC.Locale config")?,
+            .context("Failed to load ItemSparse.db2 — check DataDir and DBC.Locale config")?
+            .apply_hotfix_sell_price_overlays_like_cpp(official_item_prices, custom_item_prices, &db2_hotfix_removals)?,
     );
     info!(
         "Loaded {} items with stat modifiers from ItemSparse.db2",

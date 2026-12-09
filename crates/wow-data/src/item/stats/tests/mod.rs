@@ -132,6 +132,46 @@ fn item_sparse_template_entry_matches_cpp_template_helpers() {
     assert_eq!(store.raw_flags(1), Some(template.flags));
     assert_eq!(store.duration_in_inventory(1), Some(45_000));
 
+    // Hotfix overlay order: DB2 -> official SQL -> custom SQL -> final RecordRemoved.
+    let overlaid = ItemStatsStore::from_sparse_templates([
+        (
+            1,
+            ItemSparseTemplateEntry {
+                sell_price: 100,
+                ..template
+            },
+        ),
+        (
+            2,
+            ItemSparseTemplateEntry {
+                sell_price: 200,
+                ..template
+            },
+        ),
+        (
+            3,
+            ItemSparseTemplateEntry {
+                sell_price: 300,
+                ..template
+            },
+        ),
+    ])
+    .with_table_hash_like_cpp(0x919B_E54E)
+    .apply_hotfix_sell_price_overlays_like_cpp(
+        [(1, 150), (2, 250)],
+        [(2, 275)],
+        &crate::Db2HotfixRemovalStoreLikeCpp::from_status_rows_like_cpp([
+            (0x919B_E54E, 3, 2), // RecordRemoved
+            (0x919B_E54E, 1, 2), // removed then re-validated later
+            (0x919B_E54E, 1, 1), // Valid supersedes RecordRemoved
+        ]),
+    )
+    .unwrap();
+    assert_eq!(overlaid.sparse_template(1).unwrap().sell_price, 150);
+    assert_eq!(overlaid.sparse_template(2).unwrap().sell_price, 275);
+    assert!(overlaid.sparse_template(3).is_none());
+    assert!(overlaid.raw_flags(3).is_none());
+
     let socket_template = ItemSocketTemplateEntry {
         socket_types: [1, 2, 4],
         required_skill_id: 755,

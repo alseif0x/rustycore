@@ -1050,17 +1050,12 @@ fn send_buy_and_sell_error_mirror_cpp_empty_vendor_fallback() {
     let vendor_guid = ObjectGuid::new(0, 0x0102);
     let item_guid = ObjectGuid::new(0, 0x0506);
 
-    let expected = BuyFailed {
-        vendor_guid,
-        muid: 6948,
-        reason: BuyResult::CantFindItem,
-    }
-    .to_bytes();
-    session.send_buy_error(BuyResult::CantFindItem, Some(vendor_guid), 6948);
-    assert_eq!(send_rx.try_recv().unwrap(), expected);
-
     let (realm_tx, realm_rx) = flume::unbounded();
     session.install_realm_send_channel_for_test(realm_tx);
+    let expected = BuyFailed { vendor_guid, muid: 6948, reason: BuyResult::CantFindItem }.to_bytes();
+    session.send_buy_error(BuyResult::CantFindItem, Some(vendor_guid), 6948);
+    assert_eq!(realm_rx.try_recv().unwrap(), expected); // Opcodes.cpp:1183 REALM
+    assert!(send_rx.try_recv().is_err());
     session.send_sell_error(SellResult::CantSellItem, None, item_guid);
     let expected = SellResponse::error(ObjectGuid::EMPTY, item_guid, SellResult::CantSellItem);
     assert_eq!(realm_rx.try_recv().unwrap(), expected.to_bytes()); // Opcodes.cpp:2050 REALM

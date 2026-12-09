@@ -238,6 +238,7 @@ pub use item_session::{
     record_represented_titan_grip_penalty_action_like_cpp,
 };
 pub use toy_session::{AddToyHostLikeCpp, handle_add_toy};
+pub use vendor::RepresentedVendorSaleCriteriaEventLikeCpp;
 pub use void_transfer_contracts::{
     EffectiveVoidStorageRandomPropertiesLikeCpp, PlannedVoidDestroyedInventoryItemLikeCpp,
 };

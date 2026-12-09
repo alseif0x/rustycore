@@ -57,7 +57,7 @@ impl<'a> AppTrainerBuyAdmissionCxLikeCpp<'a> {
         let req = match TrainerBuySpellRequest::read(&mut pkt) {
             Ok(r) => r,
             Err(e) => {
-                tracing::warn!(
+                tracing::info!(
                     account = self.account_id,
                     "Failed to parse CMSG_TRAINER_BUY_SPELL: {e}"
                 );
@@ -83,7 +83,7 @@ impl<'a> AppTrainerBuyAdmissionCxLikeCpp<'a> {
                 0,
             )
         else {
-            tracing::warn!(
+            tracing::info!(
                 account = self.account_id, trainer_guid = ?trainer_guid,
                 "Trainer buy rejected: trainer not interactable"
             );
@@ -105,7 +105,7 @@ impl<'a> AppTrainerBuyAdmissionCxLikeCpp<'a> {
         .map(|_| ());
         match admission {
             Err(TrainerBuyAdmissionLikeCpp::InteractionMismatch) => {
-                tracing::warn!(
+                tracing::info!(
                     account = self.account_id,
                     trainer_guid = ?trainer_guid,
                     trainer_id = trainer_id,
@@ -124,7 +124,7 @@ impl<'a> AppTrainerBuyAdmissionCxLikeCpp<'a> {
                 | TrainerBuyAdmissionLikeCpp::TrainerUnavailable,
             ) => None,
             Err(TrainerBuyAdmissionLikeCpp::SpellUnavailable) => {
-                tracing::warn!(
+                tracing::info!(
                     account = self.account_id,
                     trainer_id = trainer_id,
                     spell_id = spell_id,

@@ -98,6 +98,8 @@ pub struct TrainerOfferInputLikeCpp {
     pub directly_known: bool,
     pub required_skill: Option<(u32, u16)>,
     pub skill_rows: HashMap<u16, RepresentedPlayerSkillLikeCpp>,
+    /// C++ `UF::SkillInfo::SkillPermBonus` modifiers (`Player.cpp:5943-5955`).
+    pub skill_perm_bonuses: HashMap<u16, i16>,
     pub required_abilities: [u32; 3],
     pub spell_rows: BTreeMap<i32, RepresentedPlayerSpellLikeCpp>,
     pub required_level: u8,
@@ -144,6 +146,13 @@ pub fn prepare_trainer_offer_like_cpp(
             TrainerHiddenReasonLikeCpp::MissingTrainerMembership,
         ));
     }
+    // C++ `Trainer::GetSpellState` (`Trainer.cpp:187-196`) checks `HasSpell`
+    // before class/race admission.
+    if input.directly_known {
+        return Preflight::Decision(TrainerOfferDecisionLikeCpp::Known(
+            TrainerKnownReasonLikeCpp::DirectSourceSpell,
+        ));
+    }
     match input.class_race {
         TrainerAdmissionProofLikeCpp::Proven(false) => {
             return Preflight::Decision(TrainerOfferDecisionLikeCpp::Hidden(
@@ -170,15 +179,20 @@ pub fn prepare_trainer_offer_like_cpp(
         }
         TrainerAdmissionProofLikeCpp::Proven(true) => {}
     }
-    if input.directly_known {
-        return Preflight::Decision(TrainerOfferDecisionLikeCpp::Known(
-            TrainerKnownReasonLikeCpp::DirectSourceSpell,
-        ));
-    }
     if let Some((skill_id, required)) = input.required_skill {
         let actual = u16::try_from(skill_id)
             .ok()
-            .and_then(|skill_id| input.skill_rows.get(&skill_id).map(|row| row.value))
+            .and_then(|skill_id| {
+                let perm_bonus = input
+                    .skill_perm_bonuses
+                    .get(&skill_id)
+                    .copied()
+                    .unwrap_or(0);
+                input
+                    .skill_rows
+                    .get(&skill_id)
+                    .map(|row| row.base_skill_value_like_cpp(perm_bonus))
+            })
             .unwrap_or(0);
         if actual < required {
             return Preflight::Decision(TrainerOfferDecisionLikeCpp::Unavailable(
