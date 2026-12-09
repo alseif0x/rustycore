@@ -48,7 +48,8 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
     let mut accumulator = AccessAccumulator::default();
     let mut errors = Vec::new();
     let dependency_aliases = dependency_alias_cache(dependencies);
-    let associated_type_names = std::sync::Arc::new(workspace_associated_type_names(sources));
+    let mut free_function_registries =
+        BTreeMap::<(String, PersistenceSourceClass), BTreeSet<String>>::new();
     let mut named_type_registries =
         BTreeMap::<(String, PersistenceSourceClass), BTreeMap<String, VariableInfo>>::new();
     for _ in 0..=ordered.len() {
@@ -174,6 +175,14 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
                 &mut errors,
                 local_callable_imports.entry(key.clone()).or_default(),
             );
+            collect_free_functions(
+                &syntax.items,
+                &symbols.module_path,
+                &cfg,
+                source_class,
+                &mut errors,
+                free_function_registries.entry(key.clone()).or_default(),
+            );
             collect_public_named_type_paths(
                 &syntax.items,
                 &symbols,
@@ -187,6 +196,14 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
     let sqlx_namespace_registries = resolve_public_sqlx_namespace_reexports(&callable_reexports);
     let sqlx_namespace_cache =
         workspace_sqlx_namespace_cache(&sqlx_namespace_registries, dependencies);
+    resolve_public_free_function_reexports(
+        &callable_reexports,
+        dependencies,
+        &mut free_function_registries,
+    );
+    let mut free_function_cache =
+        dependency_scoped_free_function_cache(&free_function_registries, dependencies);
+    resolve_local_free_function_imports(&local_callable_imports, &mut free_function_cache);
     resolve_public_named_type_reexports(
         &callable_reexports,
         dependencies,
@@ -848,7 +865,10 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
                 continue;
             }
             let mut package_symbols = ModuleSymbols::for_package(source.package);
-            package_symbols.workspace_associated_type_names = associated_type_names.clone();
+            package_symbols.workspace_free_functions = free_function_cache
+                .get(&(source.package.to_owned(), source_class))
+                .cloned()
+                .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
             package_symbols.named_type_info = named_type_package_cache
                 .get(&(source.package.to_owned(), source_class))
                 .cloned()
@@ -957,30 +977,4 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
         errors.dedup();
         Err(errors.join("\n"))
     }
-}
-
-/// Every associated-type name declared by a trait or impl in `sources`
-/// (#1437), whatever its cfg: a superset only makes the generic guard stricter.
-fn workspace_associated_type_names(
-    sources: &[ClassifiedPersistenceSource<'_>],
-) -> BTreeSet<String> {
-    #[derive(Default)]
-    struct AssociatedTypes(BTreeSet<String>);
-    impl<'ast> Visit<'ast> for AssociatedTypes {
-        fn visit_trait_item_type(&mut self, item: &'ast syn::TraitItemType) {
-            self.0.insert(normalized_ident(&item.ident));
-            visit::visit_trait_item_type(self, item);
-        }
-        fn visit_impl_item_type(&mut self, item: &'ast syn::ImplItemType) {
-            self.0.insert(normalized_ident(&item.ident));
-            visit::visit_impl_item_type(self, item);
-        }
-    }
-    let mut names = AssociatedTypes::default();
-    for source in sources {
-        if let Ok(syntax) = syn::parse_file(source.source) {
-            names.visit_file(&syntax);
-        }
-    }
-    names.0
 }

@@ -412,34 +412,35 @@ impl<'a, 'b> BodyAnalyzer<'a, 'b> {
     /// declaration without type parameters, that is not one of the generic
     /// function's own type parameters.
     fn is_parameter_free_declared_type(&self, ty: &str) -> bool {
-        // Primitives and standard collections: the analyzer reports a field's
-        // type as the union over every same-named field it may resolve to, so
-        // a set such as {Vec, bool} is still parameter-free.
-        const STANDARD_TYPES: &[&str] = &[
-            "Vec", "VecDeque", "String", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "bool",
-            "char", "str", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16",
-            "u32", "u64", "u128", "usize",
-        ];
-        // Associated types of the standard traits the nominal model can surface.
-        const STANDARD_ASSOCIATED_TYPES: &[&str] = &[
-            "Item", "Output", "Target", "Error", "Owned", "IntoIter", "Err",
-        ];
+        // Explicit `qself` projections (`<H as Acquire>::Connection`) preserve
+        // their `<projection>::…` prefix and always fail closed (#1453).
+        if ty.starts_with('<') {
+            return false;
+        }
         if ty
             .split("::")
             .any(|segment| segment == "Self" || self.generic_function_params.contains(segment))
         {
             return false;
         }
-        // A projection (`Self::Db`, `H::Db`, `<H as Host>::Db`) reaches the
-        // nominal model as its last segment only, so any name an inventoried
-        // trait or impl declares as an associated type fails closed.
-        let leaf = ty.rsplit("::").next().unwrap_or(ty);
-        if STANDARD_ASSOCIATED_TYPES.contains(&leaf)
-            || self.symbols.workspace_associated_type_names.contains(leaf)
+        // Primitives and standard collections: only unqualified prelude/std/core/alloc
+        // spellings qualify; local declarations, non-std imports, and qualified
+        // external paths like `dep::Vec` fail closed (#1453).
+        let standard_alias_allowed = self
+            .local_path_alias_scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(ty))
+            .or_else(|| self.symbols.path_aliases.get(ty))
+            .is_none_or(|source| {
+                source
+                    .first()
+                    .is_some_and(|root| matches!(root.as_str(), "std" | "core" | "alloc"))
+            });
+        if STANDARD_TYPE_NAMES.contains(&ty)
+            && !self.symbols.local_type_definitions.contains(ty)
+            && standard_alias_allowed
         {
-            return false;
-        }
-        if STANDARD_TYPES.contains(&ty) && !self.symbols.local_type_definitions.contains(ty) {
             return true;
         }
         let registries = [

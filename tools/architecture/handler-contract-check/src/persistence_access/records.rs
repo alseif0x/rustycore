@@ -393,12 +393,6 @@ impl AccessAccumulator {
         }
     }
 
-    pub(super) fn contains_symbol(&self, enclosing: &str, symbol: &str) -> bool {
-        self.rows
-            .keys()
-            .any(|row| row.enclosing == enclosing && row.symbol == symbol)
-    }
-
     pub(super) fn finish(self) -> PersistenceAccessBaseline {
         PersistenceAccessBaseline {
             schema_version: PERSISTENCE_SCHEMA_VERSION,

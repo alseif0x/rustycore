@@ -545,6 +545,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
 
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         if !self.allows_source_class(&call.attrs, "function call") {
+            self.resolved_operation_sites
+                .insert(std::ptr::from_ref(call) as usize);
             return;
         }
         for argument in &call.args {
@@ -594,6 +596,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
                     && (self.symbols.query_callables.contains(&name)
                         || self.symbols.query_callables.contains(&canonical_name)
                         || self.lookup(&name).is_some_and(|info| info.query_callable));
+                let mut path_targets = targets_for_names(&canonical, self.symbols);
+                path_targets.extend(targets_for_names(&names, self.symbols));
                 (
                     name,
                     canonical_name,
@@ -603,7 +607,7 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
                         .is_some_and(|segment| segment == "Executor"),
                     rooted_sqlx,
                     imported_query,
-                    targets_for_names(&canonical, self.symbols),
+                    path_targets,
                     is_flow_passthrough_call(&names),
                 )
             }
@@ -644,6 +648,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
             || query_builder_constructor;
         let has_path_targets = !path_targets.is_empty();
         if query {
+            self.resolved_operation_sites
+                .insert(std::ptr::from_ref(call) as usize);
             let fingerprint = self.fingerprint_with_sql_source(
                 canonical_call(call),
                 call.args.first(),
@@ -720,6 +726,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
             },
         )
         {
+            self.resolved_operation_sites
+                .insert(std::ptr::from_ref(call) as usize);
             // The trait can be imported under another name, and `prepare`
             // receives its statement the same way the executors do.
             let ufcs_executor_sql = matches!(
@@ -993,6 +1001,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
 
     fn visit_expr_method_call(&mut self, method: &'ast ExprMethodCall) {
         if !self.allows_source_class(&method.attrs, "method call") {
+            self.resolved_operation_sites
+                .insert(std::ptr::from_ref(method) as usize);
             return;
         }
         for argument in &method.args {
@@ -1084,6 +1094,8 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
             };
             if valid {
                 valid_persistence_method = true;
+                self.resolved_operation_sites
+                    .insert(std::ptr::from_ref(method) as usize);
                 // An executor is handed either a statement or an already built
                 // query. `pool.execute(sqlx::query("…"))` is the second, and
                 // reading it as raw SQL would report ordinary typed execution
@@ -1195,7 +1207,7 @@ impl<'ast> Visit<'ast> for BodyAnalyzer<'_, '_> {
             && PersistenceOperation::from_executor_method(&name).is_some()
             && self.receiver_type_is_parameter_free(&method.receiver)
         {
-            self.parameter_free_operation_sites
+            self.resolved_operation_sites
                 .insert(std::ptr::from_ref(method) as usize);
         }
         if !valid_persistence_method && !validated_flow_passthrough {

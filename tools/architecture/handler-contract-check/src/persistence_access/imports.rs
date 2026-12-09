@@ -232,7 +232,11 @@ pub(super) fn apply_import_symbols(item_use: &ItemUse, symbols: &mut ModuleSymbo
         } else {
             canonical_source.clone()
         };
-        if leaf.local != "_" && symbols.path_aliases.get(&leaf.local) != Some(&alias_source) {
+        let self_named_leaf = leaf.source.len() > 1 && leaf.source.first() == Some(&leaf.local);
+        if leaf.local != "_"
+            && !self_named_leaf
+            && symbols.path_aliases.get(&leaf.local) != Some(&alias_source)
+        {
             symbols
                 .path_aliases
                 .insert(leaf.local.clone(), alias_source);

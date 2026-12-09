@@ -280,6 +280,17 @@ pub(super) fn flatten_reachable_variable_info(root: &VariableInfo) -> VariableIn
     flattened
 }
 
+fn lookup_param_substitution<'a>(
+    map: &'a BTreeMap<String, VariableInfo>,
+    name: &str,
+) -> Option<&'a VariableInfo> {
+    map.get(name).or_else(|| {
+        name.strip_prefix("Self::")
+            .or_else(|| name.strip_prefix("<projection>::"))
+            .and_then(|assoc| (!assoc.contains("::")).then(|| map.get(assoc)).flatten())
+    })
+}
+
 /// Replaces generic parameter names with the bound's recorded type
 /// arguments, recursively (e.g. a `Maker<T>` return resolved through
 /// `M: Maker<Holder>` must surface `Holder`, not the nominal `T`). The
@@ -295,7 +306,7 @@ pub(super) fn substitute_shape_params(
     let original = std::mem::take(&mut shape.nominal_types);
     shape.nominal_types = original
         .into_iter()
-        .flat_map(|name| match map.get(&name) {
+        .flat_map(|name| match lookup_param_substitution(map, &name) {
             Some(replacement) => {
                 replaced = true;
                 // A concrete generic argument may itself contain this nominal
@@ -328,7 +339,7 @@ pub(super) fn substitute_nominal_params(
     let mut resolved_names = BTreeSet::new();
     let mut merged = VariableInfo::default();
     for name in original {
-        match map.get(&name) {
+        match lookup_param_substitution(map, &name) {
             Some(replacement) => {
                 replaced = true;
                 resolved_names.extend(replacement.nominal_types.iter().cloned());

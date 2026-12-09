@@ -80,9 +80,47 @@ pub(super) fn targets_in_generics(generics: &syn::Generics, symbols: &ModuleSymb
     collector.targets
 }
 
+pub(super) const STANDARD_TYPE_NAMES: &[&str] = &[
+    "Vec", "VecDeque", "String", "BTreeMap", "BTreeSet", "HashMap", "HashSet", "bool", "char",
+    "str", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64",
+    "u128", "usize",
+];
+
+fn nominal_type_key_for_path(path: &syn::TypePath) -> Option<String> {
+    let last = last_path_name(&path.path)?;
+    if path.qself.is_some() {
+        return Some(format!("<projection>::{last}"));
+    }
+    let names = path_names(&path.path);
+    if names.len() >= 2 {
+        let first = names[0].as_str();
+        // Associated type projection through `Self` or an uppercase type
+        // parameter (`Self::Db`, `H::Connection`, `T::Item`): keep the
+        // projection syntax intact so it cannot collide with an unrelated
+        // workspace type of the same leaf name (#1453).
+        if first == "Self"
+            || first
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_uppercase())
+        {
+            return Some(names.join("::"));
+        }
+        // Qualified external type ending in a standard-library name
+        // (`dep::Vec<T>`): preserve the qualified path unless rooted in
+        // `std`/`core`/`alloc`, so it cannot masquerade as `std::vec::Vec`.
+        if STANDARD_TYPE_NAMES.contains(&last.as_str())
+            && !matches!(first, "std" | "core" | "alloc")
+        {
+            return Some(names.join("::"));
+        }
+    }
+    Some(last)
+}
+
 pub(super) fn nominal_types_in_type(ty: &Type) -> BTreeSet<String> {
     match ty {
-        Type::Path(path) => last_path_name(&path.path)
+        Type::Path(path) => nominal_type_key_for_path(path)
             .map(|name| BTreeSet::from([name]))
             .unwrap_or_default(),
         Type::Reference(reference) => nominal_types_in_type(&reference.elem),
@@ -100,13 +138,24 @@ pub(super) fn receiver_nominal_types_in_type(ty: &Type) -> BTreeSet<String> {
                 return BTreeSet::new();
             };
             let name = normalized_ident(&segment.ident);
-            if matches!(name.as_str(), "Box" | "Arc" | "Rc" | "Pin")
+            let standard_wrapper_root = path.qself.is_none()
+                && (path.path.segments.len() == 1
+                    || path
+                        .path
+                        .segments
+                        .first()
+                        .map(|first| normalized_ident(&first.ident))
+                        .is_some_and(|first| matches!(first.as_str(), "std" | "core" | "alloc")));
+            if standard_wrapper_root
+                && matches!(name.as_str(), "Box" | "Arc" | "Rc" | "Pin")
                 && let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments
                 && let Some(syn::GenericArgument::Type(inner)) = arguments.args.first()
             {
                 receiver_nominal_types_in_type(inner)
             } else {
-                BTreeSet::from([name])
+                nominal_type_key_for_path(path)
+                    .map(|key| BTreeSet::from([key]))
+                    .unwrap_or_default()
             }
         }
         Type::Reference(reference) => receiver_nominal_types_in_type(&reference.elem),
@@ -134,7 +183,9 @@ pub(super) fn nominal_shape_in_type(ty: &Type, symbols: &ModuleSymbols) -> Optio
         }),
         Type::Path(path) => path.path.segments.last().map(|segment| NominalShape {
             nominal_types: resolve_nominal_types(
-                BTreeSet::from([normalized_ident(&segment.ident)]),
+                nominal_type_key_for_path(path)
+                    .map(|key| BTreeSet::from([key]))
+                    .unwrap_or_default(),
                 symbols,
             ),
             arguments: match &segment.arguments {
