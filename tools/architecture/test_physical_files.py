@@ -255,6 +255,68 @@ class PhysicalFilesTests(unittest.TestCase):
         with self.assertRaisesRegex(physical.PhysicalFileError, "reproduction record"):
             self.check()
 
+    def vendored_entry(self, prefix="crates/a/vendor/"):
+        return {
+            "prefix": prefix,
+            "upstream": "RecastNavigation / Detour",
+            "license": "zlib",
+            "reason": "upstream C++ runtime vendored verbatim (structure-and-conventions §10)",
+        }
+
+    def test_vendored_prefix_exempts_upstream_files_in_migration_and_terminal_only(self):
+        self.source("crates/a/vendor/Detour/DetourNavMeshQuery.cpp", 3663)
+        self.source("crates/a/src/lib.rs", 200)
+        self.policy["vendored"] = [self.vendored_entry()]
+        result = self.check(terminal=True)
+        self.assertEqual(result["vendored_files"], 1)
+        self.assertEqual(result["review_required"], 0)
+        by_path = {row["path"]: row for row in result["files"]}
+        self.assertEqual(by_path["crates/a/vendor/Detour/DetourNavMeshQuery.cpp"]["kind"], "vendored")
+        self.assertEqual(by_path["crates/a/src/lib.rs"]["kind"], "handwritten")
+
+        # Sibling handwritten code outside the vendored prefix remains strictly capped.
+        self.source("crates/a/src/lib.rs", 2001)
+        with self.assertRaisesRegex(physical.PhysicalFileError, "ceiling 2000"):
+            self.check()
+
+    def test_vendored_prefix_rejects_bad_paths_overlap_and_empty_dirs(self):
+        self.source("crates/a/vendor/Detour/file.cpp", 2500)
+        for bad_prefix in ("crates/a/vendor", "/crates/a/vendor/", "../vendor/", "crates/a/missing/"):
+            with self.subTest(bad_prefix=bad_prefix):
+                self.policy["vendored"] = [self.vendored_entry(bad_prefix)]
+                with self.assertRaises(physical.PhysicalFileError):
+                    self.check()
+
+        # Empty directory (no inventoried sources) is rejected.
+        (self.root / "crates/a/empty_vendor").mkdir(parents=True, exist_ok=True)
+        self.policy["vendored"] = [self.vendored_entry("crates/a/empty_vendor/")]
+        with self.assertRaisesRegex(physical.PhysicalFileError, "matches no inventoried source"):
+            self.check()
+
+        # Overlapping nested vendored prefixes are rejected.
+        self.policy["vendored"] = [
+            self.vendored_entry("crates/a/vendor/"),
+            self.vendored_entry("crates/a/vendor/Detour/"),
+        ]
+        with self.assertRaisesRegex(physical.PhysicalFileError, "duplicate/overlapping"):
+            self.check()
+
+        # Overlapping legacy row under a vendored prefix is rejected.
+        self.policy["vendored"] = [self.vendored_entry("crates/a/vendor/")]
+        self.legacy("crates/a/vendor/Detour/file.cpp", 2500)
+        with self.assertRaisesRegex(physical.PhysicalFileError, "under vendored prefix"):
+            self.check()
+
+        # Blank metadata fields are rejected.
+        self.policy["legacy"] = []
+        for field in ("upstream", "license", "reason"):
+            with self.subTest(field=field):
+                entry = self.vendored_entry("crates/a/vendor/")
+                entry[field] = "   "
+                self.policy["vendored"] = [entry]
+                with self.assertRaisesRegex(physical.PhysicalFileError, "must be nonempty"):
+                    self.check()
+
 
 def run_self_tests():
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(PhysicalFilesTests)
