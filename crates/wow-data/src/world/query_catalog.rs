@@ -130,6 +130,15 @@ pub struct GameObjectQueryTemplateLikeCpp {
     pub script_name: String,
 }
 
+impl GameObjectQueryTemplateLikeCpp {
+    /// Returns the exact C++ `GameObjectTemplate::raw.data` (`uint32[35]`) bit pattern,
+    /// preserving negative SQL `INT` columns as their `GetUInt32()` two's-complement
+    /// representation so query/use/visibility paths agree with the lifecycle store (#1474).
+    pub fn raw_data_like_cpp(&self) -> [u32; WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP] {
+        self.data.map(i32::cast_unsigned)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameObjectQueryLocaleLikeCpp {
     pub entry: u32,

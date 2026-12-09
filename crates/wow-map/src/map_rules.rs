@@ -60,9 +60,7 @@ pub(crate) fn ensure_map_guid_sequence_source_like_cpp(
 }
 
 pub(crate) fn gameobject_is_spawned_like_cpp(gameobject: &GameObject) -> bool {
-    gameobject.respawn_delay_time() == 0
-        || (gameobject.respawn_time() > 0 && !gameobject.spawned_by_default())
-        || (gameobject.respawn_time() == 0 && gameobject.spawned_by_default())
+    gameobject.is_spawned_like_cpp()
 }
 
 pub(crate) fn map_record_is_unit_like_gameobject_owner_like_cpp(record: &MapObjectRecord) -> bool {

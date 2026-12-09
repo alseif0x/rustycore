@@ -526,6 +526,7 @@ pub fn tick_represented_gameobject_update_like_cpp<H: WorldEntitiesHostLikeCpp>(
             }
         }
     }
+    tick_canonical_map_traps_like_cpp(host);
     for (guid, capture_team, source) in expired_capture_points {
         let (state, broadcast_text_id, event_id) = match capture_team {
             Team::Horde => (
@@ -689,4 +690,137 @@ pub fn despawn_represented_linked_trap_by_guid_like_cpp<H: WorldEntitiesHostLike
         .remove(&trap_guid);
     host.remove_cached_loot_for_owner_like_cpp(trap_guid);
     crate::send_represented_gameobject_delete_packets_like_cpp(host, trap_guid);
+}
+
+/// C++ `GameObject::Update` (`GameObject.cpp:1388-1540`) for spawned canonical
+/// `GAMEOBJECT_TYPE_TRAP` objects on the player's current `Map` (when not
+/// already tracked in the session-side `represented_gameobject_use_states` map).
+fn tick_canonical_map_traps_like_cpp<H: WorldEntitiesHostLikeCpp>(host: &mut H) {
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+    let Some(player_pos) = host.hub_ref().player_position_like_cpp() else {
+        return;
+    };
+    let Some(player_map_key) = host.core().current_canonical_player_map_key_like_cpp() else {
+        return;
+    };
+    let player_alive = host.hub_ref().resolved_player_is_alive_like_cpp() != Some(false);
+    let Some(manager) = host.core().canonical_map_manager.clone() else {
+        return;
+    };
+    let now_ms = i64::from(wow_world_core::session::game_time_ms_like_cpp());
+    let mut emitted_effects = Vec::new();
+    {
+        let Ok(mut manager) = manager.lock() else {
+            return;
+        };
+        let Some(managed) = manager.find_map_mut(player_map_key.map_id, player_map_key.instance_id)
+        else {
+            return;
+        };
+        let map = managed.map_mut();
+        let nearby =
+            map.nearby_cell_guids_like_cpp(player_pos.x, player_pos.y, map.visibility_range());
+        for guid in nearby.grid.gameobjects {
+            if host
+                .world_entities()
+                .represented_gameobject_use_state_like_cpp(guid)
+                .is_some()
+            {
+                continue;
+            }
+            let Some(go) = map.get_typed_game_object_mut(guid) else {
+                continue;
+            };
+            if !go.world().object().is_in_world() || !go.is_spawned_like_cpp() {
+                continue;
+            }
+            let Some(source) = go.represented_trap_use_source_like_cpp() else {
+                continue;
+            };
+
+            // 1. NotReady -> Ready (arming / startDelay; GameObject.cpp:1388-1404).
+            if go.loot_state() == wow_entities::LootState::NotReady {
+                if source.charges == 2 || source.start_delay_secs == 0 {
+                    go.set_loot_state(wow_entities::LootState::Ready, None);
+                } else if go.cooldown_time() == 0 {
+                    go.set_cooldown_time(
+                        now_ms.saturating_add(i64::from(source.start_delay_secs) * 1_000),
+                    );
+                } else if go.cooldown_time() <= now_ms {
+                    go.set_cooldown_time(0);
+                    go.set_loot_state(wow_entities::LootState::Ready, None);
+                }
+            }
+
+            // 2. Ready -> Activated (bomb or proximity trigger; GameObject.cpp:1415-1451).
+            if go.loot_state() == wow_entities::LootState::Ready && go.cooldown_time() <= now_ms {
+                if source.charges == 2 {
+                    go.set_loot_state(wow_entities::LootState::Activated, None);
+                } else if source.radius > 0 && player_alive {
+                    let owner = go.owner_guid();
+                    let eligible_target = owner.is_empty() || owner != player_guid;
+                    let activation_radius = source.radius as f32 / 2.0;
+                    if eligible_target
+                        && go
+                            .world()
+                            .position()
+                            .is_within_dist(&player_pos, activation_radius)
+                    {
+                        go.set_loot_state(wow_entities::LootState::Activated, Some(player_guid));
+                        emitted_effects.push(RepresentedGameObjectUseEffect::TrapTargetActivated {
+                            gameobject_guid: guid,
+                            target_guid: player_guid,
+                        });
+                    }
+                }
+            }
+
+            // 3. Activated -> cast spell + apply cooldown + transition state (GameObject.cpp:1509-1565).
+            if go.loot_state() == wow_entities::LootState::Activated {
+                if source.charges == 2 {
+                    if source.spell_id != 0 {
+                        emitted_effects.push(RepresentedGameObjectUseEffect::TrapBombSpellCast {
+                            gameobject_guid: guid,
+                            spell_id: source.spell_id,
+                        });
+                    }
+                    go.set_loot_state(wow_entities::LootState::JustDeactivated, None);
+                } else {
+                    let target_guid = go.loot_state_unit_guid();
+                    if !target_guid.is_empty() {
+                        if source.spell_id != 0 {
+                            emitted_effects.push(
+                                RepresentedGameObjectUseEffect::TrapTargetSpellCast {
+                                    gameobject_guid: guid,
+                                    target_guid,
+                                    spell_id: source.spell_id,
+                                    original_caster_guid: go.owner_guid(),
+                                },
+                            );
+                        }
+                        let cooldown_secs = if source.cooldown_secs != 0 {
+                            source.cooldown_secs
+                        } else {
+                            4
+                        };
+                        go.set_cooldown_time(
+                            now_ms.saturating_add(i64::from(cooldown_secs) * 1_000),
+                        );
+                        if source.charges == 1 {
+                            go.set_loot_state(wow_entities::LootState::JustDeactivated, None);
+                        } else if source.charges == 0 {
+                            go.set_loot_state(wow_entities::LootState::Ready, None);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for effect in emitted_effects {
+        host.world_entities_mut()
+            .record_represented_gameobject_use_effect_like_cpp(effect);
+    }
 }

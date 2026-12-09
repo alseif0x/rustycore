@@ -419,6 +419,13 @@ pub struct GatheringNodeUseSource {
     pub linked_trap_entry: u32,
 }
 
+/// C++ `STEALTH_TRAP` (`SharedDefines.h:2438`) and trap stealth value (`GameObject.cpp:1094-1095`).
+pub const STEALTH_TRAP_LIKE_CPP: usize = 1;
+pub const STEALTH_TRAP_VALUE_LIKE_CPP: i32 = 70;
+/// C++ `INVISIBILITY_TRAP` (`SharedDefines.h:2448`) and trap invisibility value (`GameObject.cpp:1100-1101`).
+pub const INVISIBILITY_TRAP_LIKE_CPP: usize = 3;
+pub const INVISIBILITY_TRAP_VALUE_LIKE_CPP: i32 = 300;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TrapUseSource {
     pub radius: u32,
@@ -426,6 +433,8 @@ pub struct TrapUseSource {
     pub charges: u32,
     pub cooldown_secs: u32,
     pub start_delay_secs: u32,
+    pub stealthed: bool,
+    pub stealth_affected: bool,
     pub ignore_totems: bool,
     pub check_all_units: bool,
 }

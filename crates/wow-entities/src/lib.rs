@@ -167,10 +167,12 @@ pub use game_object::{
     GameObjectLifecycleError, GameObjectLoadFromDbLifecycleRecord, GameObjectLootSource,
     GameObjectOwnedLoot, GameObjectTemplateData, GameObjectTemplateLifecycleRecord,
     GameObjectUpdateOutcomeLikeCpp, GameObjectUpdateStatusLikeCpp, GameObjectValuesUpdate,
-    GatheringNodeUseSource, GoState, GooberUseSource, GuardPostUseSource, ItemForgeUseSource,
-    LootState, MAX_GAMEOBJECT_DATA, MeetingStoneUseSource, NewFlagDropUseSource, NewFlagUseSource,
-    QuestgiverUseSource, RitualUseSource, SpellFocusUseSource, SpellcasterUseSource, TrapUseSource,
-    UiLinkUseSource, ui_link_player_interaction_type_like_cpp,
+    GatheringNodeUseSource, GoState, GooberUseSource, GuardPostUseSource,
+    INVISIBILITY_TRAP_LIKE_CPP, INVISIBILITY_TRAP_VALUE_LIKE_CPP, ItemForgeUseSource, LootState,
+    MAX_GAMEOBJECT_DATA, MeetingStoneUseSource, NewFlagDropUseSource, NewFlagUseSource,
+    QuestgiverUseSource, RitualUseSource, STEALTH_TRAP_LIKE_CPP, STEALTH_TRAP_VALUE_LIKE_CPP,
+    SpellFocusUseSource, SpellcasterUseSource, TrapUseSource, UiLinkUseSource,
+    ui_link_player_interaction_type_like_cpp,
 };
 pub use item::{
     APPEARANCE_MODIFIER_SLOT_BY_SPEC, ArtifactPower, BOP_TRADEABLE_DURATION_SECS,

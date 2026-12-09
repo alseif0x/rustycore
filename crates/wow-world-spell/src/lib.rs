@@ -125,7 +125,10 @@ pub use execution_session::{
     represented_transport_destination_world_position_like_cpp,
     send_set_viewpoint_target_visibility_like_cpp,
 };
-pub use gameobject_use_session::handle_game_obj_use_with_spell_execution_like_cpp;
+pub use gameobject_use_session::{
+    handle_game_obj_use_with_spell_execution_like_cpp,
+    tick_represented_gameobjects_and_trap_spells_with_generator_like_cpp,
+};
 pub use login_spell_application::{
     apply_loaded_known_spell_dependencies_like_cpp,
     apply_loaded_spell_dependencies_from_roots_like_cpp,

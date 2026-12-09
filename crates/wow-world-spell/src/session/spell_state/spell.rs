@@ -15,6 +15,15 @@ impl crate::SessionSpellState {
         let Ok(manager) = manager.lock() else {
             return None;
         };
+        let caster_combat_reach = hub
+            .core
+            .player_handle_like_cpp
+            .and_then(|handle| {
+                manager.with_player_like_cpp(handle, |player| {
+                    player.unit().data().combat_reach.max(0.0)
+                })
+            })
+            .unwrap_or(0.0);
         let managed = manager.find_map(player_map_key.map_id, player_map_key.instance_id)?;
         let map = managed.map();
         let nearby = map.nearby_cell_guids_like_cpp(
@@ -27,7 +36,9 @@ impl crate::SessionSpellState {
                 continue;
             };
             let world = gameobject.world();
-            if !world.object().is_in_world() {
+            // C++ `GameObjectFocusCheck` (`GridNotifiers.h:703-710`): requires
+            // matching `GetSpellFocusType()`, `isSpawned()`, and `IsWithinDist(caster, dist)`.
+            if !world.object().is_in_world() || !gameobject.is_spawned_like_cpp() {
                 continue;
             }
             let Some(source) = gameobject.represented_spell_focus_use_source_like_cpp() else {
@@ -36,10 +47,8 @@ impl crate::SessionSpellState {
             if source.focus_type != focus_id {
                 continue;
             }
-            if !world
-                .position()
-                .is_within_dist(&caster_position, source.radius as f32)
-            {
+            let max_dist = source.radius as f32 + world.combat_reach() + caster_combat_reach;
+            if !world.position().is_within_dist(&caster_position, max_dist) {
                 continue;
             }
             return Some(RepresentedSpellFocusObjectLikeCpp {
