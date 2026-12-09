@@ -1,7 +1,11 @@
 //! World transport read statements and row decoding.
 //! Private MariaDB implementation; no semantic port or transaction changes.
 
+use anyhow::Result;
+
+use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::params::PreparedStatement;
+use crate::result::collect_rows_like_cpp;
 use crate::statements::WorldStatements;
 use wow_persistence::{PlayerLoginTransportLoadRequestLikeCpp, PlayerLoginTransportLoadRowLikeCpp};
 
@@ -21,77 +25,103 @@ pub(super) fn player_login_transport_load_statement_like_cpp(
     }
 }
 
+pub(super) fn map_login_transport_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PlayerLoginTransportLoadRowLikeCpp> {
+    let move_speed: i32 = row.get_like_cpp(8, "gameobject_template.Data1")?;
+    let accel_rate: i32 = row.get_like_cpp(9, "gameobject_template.Data2")?;
+    let allow_stopping: i32 = row.get_like_cpp(10, "gameobject_template.Data8")?;
+    Ok(PlayerLoginTransportLoadRowLikeCpp {
+        guid_low: row.get_like_cpp(0, "transports.guid")?,
+        entry: row.get_like_cpp(1, "transports.entry")?,
+        phase_use_flags: row.get_like_cpp(2, "transports.phaseUseFlags")?,
+        phase_id: row.get_like_cpp(3, "transports.phaseid")?,
+        phase_group_id: row.get_like_cpp(4, "transports.phasegroup")?,
+        display_id: row.get_like_cpp(5, "gameobject_template.displayId")?,
+        scale: row.get_like_cpp(6, "gameobject_template.size")?,
+        taxi_path_id: row.get_like_cpp(7, "gameobject_template.Data0")?,
+        move_speed: move_speed.max(1) as u32,
+        accel_rate: accel_rate.max(1) as u32,
+        allow_stopping: allow_stopping != 0,
+        gameobject_flags: row.get_like_cpp(11, "gameobject_overrides.flags")?,
+        faction_template: row.get_like_cpp(12, "gameobject_overrides.faction")?,
+    })
+}
+
 pub(super) fn player_login_transport_load_rows_like_cpp(
-    mut result: crate::SqlResult,
-) -> Vec<PlayerLoginTransportLoadRowLikeCpp> {
-    let mut rows = Vec::new();
-    if result.is_empty() {
-        return rows;
+    result: crate::SqlResult,
+) -> Result<Vec<PlayerLoginTransportLoadRowLikeCpp>> {
+    collect_rows_like_cpp(result, "transports", map_login_transport_row_like_cpp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::field_like_cpp::NativeFieldLikeCpp as Native;
+
+    #[test]
+    fn login_transport_row_mapper_decodes_two_column_coalesce_and_fails_closed() {
+        let row = map_login_transport_row_like_cpp(&[
+            Native::UInt64(7),
+            Native::UInt32(176231),
+            Native::UInt8(0),
+            Native::Int32(0),
+            Native::Int32(0),
+            Native::UInt32(3015),
+            Native::Float(1.0),
+            Native::Int32(42),
+            Native::Int32(30),
+            Native::Int32(1),
+            Native::Int32(1),
+            Native::UInt32(0x28),
+            Native::UInt16(35),
+        ])
+        .unwrap();
+        assert_eq!(row.guid_low, 7);
+        assert_eq!(row.taxi_path_id, 42);
+        assert_eq!(row.move_speed, 30);
+        assert!(row.allow_stopping);
+        assert_eq!(row.gameobject_flags, 0x28);
+        assert_eq!(row.faction_template, 35);
+
+        let null_overrides = map_login_transport_row_like_cpp(&[
+            Native::UInt64(8),
+            Native::UInt32(176231),
+            Native::UInt8(0),
+            Native::Int32(0),
+            Native::Int32(0),
+            Native::UInt32(3015),
+            Native::Float(1.0),
+            Native::Int32(42),
+            Native::Int32(0),
+            Native::Int32(0),
+            Native::Int32(0),
+            Native::Null,
+            Native::Null,
+        ])
+        .unwrap();
+        assert_eq!(null_overrides.move_speed, 1);
+        assert_eq!(null_overrides.accel_rate, 1);
+        assert_eq!(null_overrides.gameobject_flags, 0);
+        assert_eq!(null_overrides.faction_template, 0);
+
+        assert!(
+            map_login_transport_row_like_cpp(&[
+                Native::UInt64(8),
+                Native::UInt32(176231),
+                Native::UInt8(0),
+                Native::Int32(0),
+                Native::Int32(0),
+                Native::UInt32(3015),
+                Native::Float(1.0),
+                Native::Int32(42),
+                Native::Int32(30),
+                Native::Int32(1),
+                Native::Int32(0),
+                Native::Unsupported("NEWDECIMAL".into()),
+                Native::Null,
+            ])
+            .is_err()
+        );
     }
-    loop {
-        rows.push(PlayerLoginTransportLoadRowLikeCpp {
-            guid_low: result
-                .try_read::<i64>(0)
-                .map(|value| value.max(0) as u32)
-                .or_else(|| result.try_read::<u32>(0))
-                .unwrap_or(0),
-            entry: result
-                .try_read::<i32>(1)
-                .map(|value| value.max(0) as u32)
-                .or_else(|| result.try_read::<u32>(1))
-                .unwrap_or(0),
-            phase_use_flags: result
-                .try_read::<u8>(2)
-                .or_else(|| result.try_read::<i16>(2).map(|value| value.max(0) as u8))
-                .unwrap_or(0),
-            phase_id: result
-                .try_read::<u16>(3)
-                .or_else(|| result.try_read::<i32>(3).map(|value| value.max(0) as u16))
-                .unwrap_or(0),
-            phase_group_id: result
-                .try_read::<u32>(4)
-                .or_else(|| result.try_read::<i32>(4).map(|value| value.max(0) as u32))
-                .unwrap_or(0),
-            display_id: result
-                .try_read::<i32>(5)
-                .map(|value| value.max(0) as u32)
-                .or_else(|| result.try_read::<u32>(5))
-                .unwrap_or(0),
-            scale: result.try_read::<f32>(6).unwrap_or(1.0),
-            taxi_path_id: result
-                .try_read::<i32>(7)
-                .map(|value| value.max(0) as u16)
-                .or_else(|| result.try_read::<u16>(7))
-                .unwrap_or(0),
-            move_speed: result
-                .try_read::<i32>(8)
-                .map(|value| value.max(1) as u32)
-                .or_else(|| result.try_read::<u32>(8))
-                .unwrap_or(1),
-            accel_rate: result
-                .try_read::<i32>(9)
-                .map(|value| value.max(1) as u32)
-                .or_else(|| result.try_read::<u32>(9))
-                .unwrap_or(1),
-            allow_stopping: result
-                .try_read::<i32>(10)
-                .map(|value| value != 0)
-                .or_else(|| result.try_read::<u8>(10).map(|value| value != 0))
-                .unwrap_or(false),
-            gameobject_flags: result
-                .try_read::<i64>(11)
-                .map(|value| value.max(0) as u32)
-                .or_else(|| result.try_read::<u32>(11))
-                .unwrap_or(0),
-            faction_template: result
-                .try_read::<i64>(12)
-                .map(|value| value as i32)
-                .or_else(|| result.try_read::<i32>(12))
-                .unwrap_or(0),
-        });
-        if !result.next_row() {
-            break;
-        }
-    }
-    rows
 }

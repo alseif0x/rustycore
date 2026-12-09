@@ -2,13 +2,16 @@
 
 use std::sync::Arc;
 
+use anyhow::Result;
 use wow_persistence::{
     CreatureVisibilityPersistenceRowLikeCpp, GameObjectVisibilityPersistenceRowLikeCpp,
     PersistenceFutureLikeCpp, VisibilitySpawnCatalogOutcomeLikeCpp,
     VisibilitySpawnCatalogPersistencePortLikeCpp, VisibilitySpawnCatalogRequestLikeCpp,
 };
 
-use crate::{PreparedStatement, SqlResult, WorldDatabase, WorldStatements};
+use crate::field_like_cpp::{FieldNumberLikeCpp, FieldRowLikeCpp, NativeFieldLikeCpp};
+use crate::result::collect_rows_like_cpp;
+use crate::{PreparedStatement, WorldDatabase, WorldStatements};
 
 fn bounds_statement_like_cpp(
     statement: WorldStatements,
@@ -23,238 +26,135 @@ fn bounds_statement_like_cpp(
     statement
 }
 
-fn optional_u32(result: &SqlResult, column: usize) -> Option<u32> {
-    result
-        .try_read::<Option<u32>>(column)
-        .flatten()
-        .or_else(|| {
-            result
-                .try_read::<Option<i64>>(column)
-                .flatten()
-                .map(|value| value.max(0) as u32)
-        })
-        .or_else(|| result.try_read(column))
-        .or_else(|| {
-            result
-                .try_read::<i64>(column)
-                .map(|value| value.max(0) as u32)
-        })
+fn array_like_cpp<T: FieldNumberLikeCpp, const N: usize>(
+    row: &[NativeFieldLikeCpp],
+    first_column: usize,
+    field: &str,
+) -> Result<[T; N]> {
+    let mut values = [T::default(); N];
+    for (index, value) in values.iter_mut().enumerate() {
+        *value = row.get_like_cpp(first_column + index, &format!("{field}{index}"))?;
+    }
+    Ok(values)
 }
 
-fn optional_u64(result: &SqlResult, column: usize) -> Option<u64> {
-    result
-        .try_read::<Option<i64>>(column)
-        .flatten()
-        .map(|value| value as u64)
-        .or_else(|| result.try_read::<Option<u64>>(column).flatten())
-        .or_else(|| result.try_read::<i64>(column).map(|value| value as u64))
-        .or_else(|| result.try_read(column))
-}
-
-fn decode_creature(result: &SqlResult) -> CreatureVisibilityPersistenceRowLikeCpp {
-    CreatureVisibilityPersistenceRowLikeCpp {
-        spawn_guid: result
-            .try_read::<i64>(0)
-            .map(|v| v as u64)
-            .or_else(|| result.try_read(0))
-            .unwrap_or(0),
-        entry: result.try_read(1).unwrap_or(0),
-        position: std::array::from_fn(|index| result.try_read(2 + index).unwrap_or(0.0)),
-        current_health: result.try_read(6).unwrap_or(100),
-        current_mana: result.try_read(7).unwrap_or(0),
-        model_id: result.try_read(8).unwrap_or(0),
-        min_level: result.try_read::<Option<u8>>(9).flatten().unwrap_or(1),
-        faction: i32::from(result.try_read::<u16>(11).unwrap_or(35)),
-        template_npc_flags: result
-            .try_read::<i64>(12)
-            .map(|v| v as u64)
-            .or_else(|| result.try_read(12))
-            .unwrap_or(0),
-        template_unit_flags: std::array::from_fn(|index| result.try_read(13 + index).unwrap_or(0)),
-        speed_walk: result.try_read(16).unwrap_or(1.0),
-        speed_run: result.try_read(17).unwrap_or(1.14286),
-        scale: result.try_read(18).unwrap_or(1.0),
-        unit_class: result.try_read(19).unwrap_or(1),
-        flags_extra: result.try_read(20).unwrap_or(0),
-        attack_time: [
-            result.try_read(21).unwrap_or(2000),
-            result
-                .try_read(22)
-                .unwrap_or_else(|| result.try_read(21).unwrap_or(2000)),
-        ],
-        template_display_id: result.try_read::<Option<u32>>(23).flatten().unwrap_or(0),
-        template_display_scale: result
-            .try_read::<Option<f32>>(42)
-            .flatten()
-            .or_else(|| result.try_read(42))
-            .unwrap_or(1.0),
-        loot_id: result.try_read::<Option<u32>>(24).flatten().unwrap_or(0),
-        skin_loot_id: result.try_read::<Option<u32>>(25).flatten().unwrap_or(0),
-        gold: [
-            result.try_read::<Option<u32>>(26).flatten().unwrap_or(0),
-            result.try_read::<Option<u32>>(27).flatten().unwrap_or(0),
-        ],
-        phase_use_flags: result
-            .try_read::<u8>(28)
-            .or_else(|| result.try_read::<i16>(28).map(|v| v.max(0) as u8))
-            .unwrap_or(0),
-        phase_id: result
-            .try_read::<u16>(29)
-            .or_else(|| result.try_read::<i32>(29).map(|v| v.max(0) as u16))
-            .unwrap_or(0),
-        phase_group_id: result
-            .try_read::<u32>(30)
-            .or_else(|| result.try_read::<i32>(30).map(|v| v.max(0) as u32))
-            .unwrap_or(0),
-        terrain_swap_map: result.try_read(31).unwrap_or(-1),
-        ground_movement_type: result
-            .try_read::<Option<u8>>(32)
-            .flatten()
-            .or_else(|| result.try_read(32))
-            .or_else(|| result.try_read::<i16>(32).map(|v| v.max(0) as u8))
+fn decode_creature(row: &[NativeFieldLikeCpp]) -> Result<CreatureVisibilityPersistenceRowLikeCpp> {
+    let base_attack_time: u32 = row.get_like_cpp(21, "creature_template.BaseAttackTime")?;
+    let range_attack_time: u32 = row
+        .get_nullable_like_cpp(22, "creature_template.RangeAttackTime")?
+        .unwrap_or(base_attack_time);
+    let faction: u16 = row.get_like_cpp(11, "creature_template.faction")?;
+    Ok(CreatureVisibilityPersistenceRowLikeCpp {
+        spawn_guid: row.get_like_cpp(0, "creature.guid")?,
+        entry: row.get_like_cpp(1, "creature.id")?,
+        position: array_like_cpp(row, 2, "creature.position_")?,
+        current_health: row.get_like_cpp(6, "creature.curhealth")?,
+        current_mana: row.get_like_cpp(7, "creature.curmana")?,
+        model_id: row.get_like_cpp(8, "creature.modelid")?,
+        min_level: row
+            .get_nullable_like_cpp(9, "creature_template_difficulty.MinLevel")?
             .unwrap_or(1),
-        swim_allowed: result
-            .try_read::<Option<u8>>(33)
-            .flatten()
-            .or_else(|| result.try_read(33))
-            .or_else(|| result.try_read::<i16>(33).map(|v| v.max(0) as u8))
+        faction: i32::from(faction),
+        template_npc_flags: row.get_like_cpp(12, "creature_template.npcflag")?,
+        template_unit_flags: array_like_cpp(row, 13, "creature_template.unit_flags")?,
+        speed_walk: row.get_like_cpp(16, "creature_template.speed_walk")?,
+        speed_run: row.get_like_cpp(17, "creature_template.speed_run")?,
+        scale: row.get_like_cpp(18, "creature_template.scale")?,
+        unit_class: row.get_like_cpp(19, "creature_template.unit_class")?,
+        flags_extra: row.get_like_cpp(20, "creature_template.flags_extra")?,
+        attack_time: [base_attack_time, range_attack_time],
+        template_display_id: row.get_like_cpp(23, "creature_template_model.CreatureDisplayID")?,
+        template_display_scale: row
+            .get_nullable_like_cpp(42, "creature_template_model.DisplayScale")?
+            .unwrap_or(1.0),
+        loot_id: row.get_like_cpp(24, "creature_template_difficulty.LootID")?,
+        skin_loot_id: row.get_like_cpp(25, "creature_template_difficulty.SkinLootID")?,
+        gold: [
+            row.get_like_cpp(26, "creature_template_difficulty.GoldMin")?,
+            row.get_like_cpp(27, "creature_template_difficulty.GoldMax")?,
+        ],
+        phase_use_flags: row.get_like_cpp(28, "creature.phaseUseFlags")?,
+        phase_id: row.get_like_cpp(29, "creature.phaseid")?,
+        phase_group_id: row.get_like_cpp(30, "creature.phasegroup")?,
+        terrain_swap_map: row.get_like_cpp(31, "creature.terrainSwapMap")?,
+        ground_movement_type: row
+            .get_nullable_like_cpp(32, "creature_movement.Ground")?
+            .unwrap_or(1),
+        swim_allowed: row
+            .get_nullable_like_cpp::<u8>(33, "creature_movement.Swim")?
             .unwrap_or(1)
             != 0,
-        flight_movement_type: result
-            .try_read::<Option<u8>>(34)
-            .flatten()
-            .or_else(|| result.try_read(34))
-            .or_else(|| result.try_read::<i16>(34).map(|v| v.max(0) as u8))
+        flight_movement_type: row
+            .get_nullable_like_cpp(34, "creature_movement.Flight")?
             .unwrap_or(0),
-        rooted: result
-            .try_read::<Option<u8>>(35)
-            .flatten()
-            .or_else(|| result.try_read(35))
-            .or_else(|| result.try_read::<i16>(35).map(|v| v.max(0) as u8))
+        rooted: row
+            .get_nullable_like_cpp::<u8>(35, "creature_movement.Rooted")?
             .unwrap_or(0)
             != 0,
-        chase_movement_type: result
-            .try_read::<Option<u8>>(36)
-            .flatten()
-            .or_else(|| result.try_read(36))
-            .or_else(|| result.try_read::<i16>(36).map(|v| v.max(0) as u8))
-            .unwrap_or(0), // CreatureChaseMovementType::Run (CreatureData.h:393)
-        random_movement_type: result
-            .try_read::<Option<u8>>(37)
-            .flatten()
-            .or_else(|| result.try_read(37))
-            .or_else(|| result.try_read::<i16>(37).map(|v| v.max(0) as u8))
+        chase_movement_type: row
+            .get_nullable_like_cpp(36, "creature_movement.Chase")?
             .unwrap_or(0),
-        interaction_pause_timer_ms: optional_u32(result, 38).unwrap_or(180_000),
-        wander_distance: result
-            .try_read::<Option<f32>>(39)
-            .flatten()
-            .or_else(|| result.try_read(39))
-            .unwrap_or(0.0)
+        random_movement_type: row
+            .get_nullable_like_cpp(37, "creature_movement.Random")?
+            .unwrap_or(0),
+        interaction_pause_timer_ms: row
+            .get_nullable_like_cpp(38, "creature_movement.InteractionPauseTimer")?
+            .unwrap_or(180_000),
+        wander_distance: row
+            .get_like_cpp::<f32>(39, "creature.wander_distance")?
             .max(0.0),
-        effective_movement_type: result
-            .try_read::<Option<u8>>(40)
-            .flatten()
-            .or_else(|| result.try_read(40))
-            .or_else(|| result.try_read::<i16>(40).map(|v| v.max(0) as u8))
-            .unwrap_or(0),
-        waypoint_path_id: optional_u32(result, 41)
-            .or_else(|| result.try_read::<i64>(41).map(|v| v.max(0) as u32))
-            .unwrap_or(0),
-        classification: result.try_read(43).unwrap_or(0),
-        regen_health: result
-            .try_read::<u8>(44)
-            .map(|v| v != 0)
-            .or_else(|| result.try_read::<i8>(44).map(|v| v != 0))
-            .unwrap_or(true),
-        spawn_npc_flags_override: optional_u64(result, 45),
+        effective_movement_type: row.get_like_cpp(40, "creature.MovementType")?,
+        waypoint_path_id: row.get_like_cpp(41, "creature_addon.PathId")?,
+        classification: row.get_like_cpp(43, "creature_template.Classification")?,
+        regen_health: row.get_like_cpp::<u8>(44, "creature_template.RegenHealth")? != 0,
+        spawn_npc_flags_override: row.get_nullable_like_cpp(45, "creature.npcflag")?,
         spawn_unit_flags_override: [
-            optional_u32(result, 46),
-            optional_u32(result, 47),
-            optional_u32(result, 48),
+            row.get_nullable_like_cpp(46, "creature.unit_flags")?,
+            row.get_nullable_like_cpp(47, "creature.unit_flags2")?,
+            row.get_nullable_like_cpp(48, "creature.unit_flags3")?,
         ],
-        equipment_id: result
-            .try_read::<i8>(49)
-            .map(i16::from)
-            .or_else(|| result.try_read(49))
-            .unwrap_or(0),
-        respawn_delay_secs: optional_u32(result, 50).unwrap_or(300),
-        spawn_difficulties: result
-            .try_read::<Option<String>>(51)
-            .flatten()
-            .or_else(|| result.try_read(51))
-            .unwrap_or_default(),
-        script_name: result
-            .try_read::<Option<String>>(52)
-            .flatten()
-            .or_else(|| result.try_read(52))
-            .unwrap_or_default(),
-        string_id: result
-            .try_read::<Option<String>>(53)
-            .flatten()
-            .or_else(|| result.try_read::<String>(53))
+        equipment_id: row.get_like_cpp(49, "creature.equipment_id")?,
+        respawn_delay_secs: row
+            .get_nullable_like_cpp(50, "creature.spawntimesecs")?
+            .unwrap_or(300),
+        spawn_difficulties: row.get_string_like_cpp(51, "creature.spawnDifficulties")?,
+        script_name: row.get_string_like_cpp(52, "creature.ScriptName")?,
+        string_id: row
+            .get_nullable_string_like_cpp(53, "creature.StringId")?
             .filter(|v| !v.is_empty()),
-        vehicle_id: optional_u32(result, 54).unwrap_or(0),
-    }
+        vehicle_id: row.get_like_cpp(54, "creature_template.VehicleId")?,
+    })
 }
 
-fn decode_gameobject(result: &SqlResult) -> GameObjectVisibilityPersistenceRowLikeCpp {
-    GameObjectVisibilityPersistenceRowLikeCpp {
-        spawn_guid: result
-            .try_read::<i64>(0)
-            .map(|v| v as u64)
-            .or_else(|| result.try_read(0))
-            .unwrap_or(0),
-        entry: result.try_read(1).unwrap_or(0),
-        position: std::array::from_fn(|index| result.try_read(2 + index).unwrap_or(0.0)),
-        rotation: std::array::from_fn(|index| result.try_read(6 + index).unwrap_or(0.0)),
-        anim_progress: result.try_read(10).unwrap_or(255),
-        state: result.try_read::<u8>(11).unwrap_or(1) as i8,
-        go_type: result.try_read(12).unwrap_or(0),
-        display_id: result.try_read(13).unwrap_or(0),
-        scale: result.try_read(15).unwrap_or(1.0),
-        template_data: std::array::from_fn(|index| result.try_read::<i32>(16 + index).unwrap_or(0)),
-        phase_use_flags: result
-            .try_read::<u8>(51)
-            .or_else(|| result.try_read::<i16>(51).map(|v| v.max(0) as u8))
-            .unwrap_or(0),
-        phase_id: result
-            .try_read::<u16>(52)
-            .or_else(|| result.try_read::<i32>(52).map(|v| v.max(0) as u16))
-            .unwrap_or(0),
-        phase_group_id: result
-            .try_read::<u32>(53)
-            .or_else(|| result.try_read::<i32>(53).map(|v| v.max(0) as u32))
-            .unwrap_or(0),
-        terrain_swap_map: result.try_read(54).unwrap_or(-1),
-        effective_flags: result
-            .try_read::<u32>(55)
-            .or_else(|| {
-                result
-                    .try_read::<i64>(55)
-                    .and_then(|value| u32::try_from(value).ok())
-            })
-            .unwrap_or(0),
-        effective_faction: result
-            .try_read::<u32>(56)
-            .or_else(|| {
-                result
-                    .try_read::<i64>(56)
-                    .and_then(|value| u32::try_from(value).ok())
-            })
-            .unwrap_or(0),
-        override_source_known: result
-            .try_read::<u8>(57)
-            .map(|v| v != 0)
-            .or_else(|| result.try_read::<i64>(57).map(|v| v != 0))
-            .unwrap_or(false),
+fn decode_gameobject(
+    row: &[NativeFieldLikeCpp],
+) -> Result<GameObjectVisibilityPersistenceRowLikeCpp> {
+    Ok(GameObjectVisibilityPersistenceRowLikeCpp {
+        spawn_guid: row.get_like_cpp(0, "gameobject.guid")?,
+        entry: row.get_like_cpp(1, "gameobject.id")?,
+        position: array_like_cpp(row, 2, "gameobject.position_")?,
+        rotation: array_like_cpp(row, 6, "gameobject.rotation")?,
+        anim_progress: row.get_like_cpp(10, "gameobject.animprogress")?,
+        state: row.get_like_cpp(11, "gameobject.state")?,
+        go_type: row.get_like_cpp(12, "gameobject_template.type")?,
+        display_id: row.get_like_cpp(13, "gameobject_template.displayId")?,
+        scale: row.get_like_cpp(15, "gameobject_template.size")?,
+        template_data: array_like_cpp(row, 16, "gameobject_template.Data")?,
+        phase_use_flags: row.get_like_cpp(51, "gameobject.phaseUseFlags")?,
+        phase_id: row.get_like_cpp(52, "gameobject.phaseid")?,
+        phase_group_id: row.get_like_cpp(53, "gameobject.phasegroup")?,
+        terrain_swap_map: row.get_like_cpp(54, "gameobject.terrainSwapMap")?,
+        effective_flags: row.get_like_cpp(55, "gameobject_overrides.flags")?,
+        effective_faction: row.get_like_cpp(56, "gameobject_overrides.faction")?,
+        override_source_known: row.get_bool_like_cpp(57, "gameobject.override_source_known")?,
         parent_rotation: [
-            result.try_read(58).unwrap_or(0.0),
-            result.try_read(59).unwrap_or(0.0),
-            result.try_read(60).unwrap_or(0.0),
-            result.try_read(61).unwrap_or(1.0),
+            row.get_like_cpp(58, "gameobject_addon.parent_rotation0")?,
+            row.get_like_cpp(59, "gameobject_addon.parent_rotation1")?,
+            row.get_like_cpp(60, "gameobject_addon.parent_rotation2")?,
+            row.get_nullable_like_cpp(61, "gameobject_addon.parent_rotation3")?
+                .unwrap_or(1.0),
         ],
-    }
+    })
 }
 
 pub struct MariaDbVisibilitySpawnCatalogPersistenceAdapterLikeCpp {
@@ -280,6 +180,7 @@ impl VisibilitySpawnCatalogPersistencePortLikeCpp
             load_rows(
                 &self.world_db,
                 bounds_statement_like_cpp(WorldStatements::SEL_CREATURES_IN_RANGE, request),
+                "creature_visibility",
                 decode_creature,
             )
             .await
@@ -296,6 +197,7 @@ impl VisibilitySpawnCatalogPersistencePortLikeCpp
             load_rows(
                 &self.world_db,
                 bounds_statement_like_cpp(WorldStatements::SEL_GAMEOBJECTS_IN_RANGE, request),
+                "gameobject_visibility",
                 decode_gameobject,
             )
             .await
@@ -306,9 +208,10 @@ impl VisibilitySpawnCatalogPersistencePortLikeCpp
 async fn load_rows<T>(
     db: &WorldDatabase,
     statement: PreparedStatement,
-    decode: fn(&SqlResult) -> T,
+    table: &str,
+    decode: fn(&[NativeFieldLikeCpp]) -> Result<T>,
 ) -> VisibilitySpawnCatalogOutcomeLikeCpp<T> {
-    let mut result = match db.query(&statement).await {
+    let result = match db.query(&statement).await {
         Ok(result) => result,
         Err(error) => {
             return VisibilitySpawnCatalogOutcomeLikeCpp::Failed {
@@ -316,16 +219,12 @@ async fn load_rows<T>(
             };
         }
     };
-    let mut rows = Vec::new();
-    if !result.is_empty() {
-        loop {
-            rows.push(decode(&result));
-            if !result.next_row() {
-                break;
-            }
-        }
+    match collect_rows_like_cpp(result, table, decode) {
+        Ok(rows) => VisibilitySpawnCatalogOutcomeLikeCpp::Loaded(rows),
+        Err(error) => VisibilitySpawnCatalogOutcomeLikeCpp::Failed {
+            reason: error.to_string(),
+        },
     }
-    VisibilitySpawnCatalogOutcomeLikeCpp::Loaded(rows)
 }
 
 #[cfg(test)]
@@ -360,5 +259,88 @@ mod tests {
                 ]
             );
         }
+        assert!(
+            !WorldStatements::SEL_CREATURES_IN_RANGE
+                .sql()
+                .contains("COALESCE(ctm.DisplayScale, 1.0)")
+        );
+        assert!(
+            !WorldStatements::SEL_GAMEOBJECTS_IN_RANGE
+                .sql()
+                .contains("COALESCE(goo.flags, gta.flags, 0)")
+        );
+    }
+
+    #[test]
+    fn visibility_row_mappers_decode_signed_min_level_float_scale_identity_quat_and_fail_closed() {
+        use NativeFieldLikeCpp as Native;
+
+        let mut creature_fields = vec![Native::UInt32(0); 55];
+        creature_fields[0] = Native::UInt64(9001);
+        creature_fields[1] = Native::UInt32(448);
+        for col in [2, 3, 4, 5, 16, 17, 18, 39] {
+            creature_fields[col] = Native::Float(1.5);
+        }
+        creature_fields[9] = Native::Int8(75); // TINYINT signed MinLevel
+        creature_fields[11] = Native::UInt16(14);
+        creature_fields[12] = Native::UInt64(1);
+        creature_fields[19] = Native::UInt8(1);
+        creature_fields[28] = Native::UInt8(0);
+        creature_fields[29] = Native::Int32(169);
+        creature_fields[31] = Native::Int32(-1);
+        for col in 32..=38 {
+            creature_fields[col] = Native::Null;
+        }
+        creature_fields[40] = Native::UInt64(2);
+        creature_fields[42] = Native::Float(1.25); // raw FLOAT DisplayScale
+        creature_fields[43] = Native::UInt8(1);
+        creature_fields[44] = Native::UInt8(1);
+        for col in 45..=48 {
+            creature_fields[col] = Native::Null;
+        }
+        creature_fields[49] = Native::Int8(-1);
+        creature_fields[51] = Native::Text("0".into());
+        creature_fields[52] = Native::Null;
+        creature_fields[53] = Native::Text(String::new());
+        let creature = decode_creature(&creature_fields).unwrap();
+        assert_eq!(creature.min_level, 75);
+        assert_eq!(creature.template_display_scale, 1.25);
+        assert_eq!(creature.ground_movement_type, 1);
+        assert!(creature.swim_allowed);
+        assert_eq!(creature.interaction_pause_timer_ms, 180_000);
+        assert_eq!(creature.string_id, None);
+
+        creature_fields[42] = Native::Double(0.1);
+        assert!(decode_creature(&creature_fields).is_err());
+
+        let mut go_fields = vec![Native::Int32(0); 62];
+        go_fields[0] = Native::UInt64(7001);
+        go_fields[1] = Native::UInt32(123);
+        for col in [2, 3, 4, 5, 6, 7, 8, 9, 15] {
+            go_fields[col] = Native::Float(1.0);
+        }
+        go_fields[10] = Native::UInt8(255);
+        go_fields[11] = Native::UInt8(1);
+        go_fields[12] = Native::UInt8(15);
+        go_fields[13] = Native::UInt32(456);
+        go_fields[14] = Native::Text("Transport".into());
+        go_fields[51] = Native::UInt8(0);
+        go_fields[52] = Native::Int32(0);
+        go_fields[53] = Native::Int32(0);
+        go_fields[54] = Native::Int32(-1);
+        go_fields[55] = Native::UInt32(0x20);
+        go_fields[56] = Native::UInt16(35);
+        go_fields[57] = Native::Int32(1);
+        for col in 58..=61 {
+            go_fields[col] = Native::Null;
+        }
+        let go = decode_gameobject(&go_fields).unwrap();
+        assert_eq!(go.effective_flags, 0x20);
+        assert_eq!(go.effective_faction, 35);
+        assert!(go.override_source_known);
+        assert_eq!(go.parent_rotation, [0.0, 0.0, 0.0, 1.0]);
+
+        go_fields[55] = Native::Unsupported("NEWDECIMAL".into());
+        assert!(decode_gameobject(&go_fields).is_err());
     }
 }

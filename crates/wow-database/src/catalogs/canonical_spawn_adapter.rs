@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use wow_persistence::{
     AreaTriggerSpawnPersistenceRowLikeCpp, CanonicalSpawnCatalogLoadOutcomeLikeCpp,
     CanonicalSpawnCatalogPersistencePortLikeCpp, CreatureFormationPersistenceRowLikeCpp,
@@ -14,7 +14,9 @@ use wow_persistence::{
     WaypointPathNodePersistenceRowLikeCpp, WaypointPathPersistenceRowLikeCpp,
 };
 
-use crate::{SqlResult, WorldDatabase, WorldStatements};
+use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
+use crate::result::collect_rows_like_cpp;
+use crate::{WorldDatabase, WorldStatements};
 
 const CREATURE_GROUND_MOVEMENT_RUN_LIKE_CPP: u8 = 1;
 const CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP: u32 = 180_000;
@@ -22,106 +24,11 @@ const CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP: u32 = 180_000;
 async fn query_rows_like_cpp<T>(
     db: &WorldDatabase,
     statement: WorldStatements,
-    mut decode: impl FnMut(&SqlResult) -> Result<T>,
+    table: &str,
+    decode: impl FnMut(&[NativeFieldLikeCpp]) -> Result<T>,
 ) -> Result<Vec<T>> {
-    let mut result = db.query(&db.prepare(statement)).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(decode(&result)?);
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
-}
-
-fn read_u32_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u32> {
-    if result.is_null(column) {
-        return Ok(0);
-    }
-    if let Some(value) = result.try_read::<u32>(column) {
-        return Ok(value);
-    }
-    if let Some(value) = result.try_read::<u64>(column) {
-        return u32::try_from(value).map_err(|_| {
-            anyhow::anyhow!("{field} value {value} exceeds the represented u32 domain")
-        });
-    }
-    if let Some(value) = result.try_read::<u16>(column) {
-        return Ok(u32::from(value));
-    }
-    if let Some(value) = result.try_read::<u8>(column) {
-        return Ok(u32::from(value));
-    }
-    if let Some(value) = result.try_read::<i64>(column) {
-        return u32::try_from(value).map_err(|_| {
-            anyhow::anyhow!("{field} value {value} is outside the represented unsigned domain")
-        });
-    }
-    if let Some(value) = result.try_read::<i32>(column) {
-        return u32::try_from(value).map_err(|_| {
-            anyhow::anyhow!("{field} value {value} is outside the represented unsigned domain")
-        });
-    }
-    if let Some(value) = result.try_read::<i16>(column) {
-        return u32::try_from(value).map_err(|_| {
-            anyhow::anyhow!("{field} value {value} is outside the represented unsigned domain")
-        });
-    }
-    if let Some(value) = result.try_read::<i8>(column) {
-        return u32::try_from(value).map_err(|_| {
-            anyhow::anyhow!("{field} value {value} is outside the represented unsigned domain")
-        });
-    }
-    bail!("could not decode {field} at column {column} as a C++ unsigned DB field")
-}
-
-fn read_u64_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u64> {
-    if result.is_null(column) {
-        return Ok(0);
-    }
-    if let Some(value) = result.try_read::<u64>(column) {
-        return Ok(value);
-    }
-    if let Some(value) = result.try_read::<u32>(column) {
-        return Ok(u64::from(value));
-    }
-    if let Some(value) = result.try_read::<u16>(column) {
-        return Ok(u64::from(value));
-    }
-    if let Some(value) = result.try_read::<u8>(column) {
-        return Ok(u64::from(value));
-    }
-    if let Some(value) = result.try_read::<i64>(column) {
-        return u64::try_from(value)
-            .map_err(|_| anyhow::anyhow!("{field} value {value} is negative"));
-    }
-    if let Some(value) = result.try_read::<i32>(column) {
-        return u64::try_from(value)
-            .map_err(|_| anyhow::anyhow!("{field} value {value} is negative"));
-    }
-    if let Some(value) = result.try_read::<i16>(column) {
-        return u64::try_from(value)
-            .map_err(|_| anyhow::anyhow!("{field} value {value} is negative"));
-    }
-    if let Some(value) = result.try_read::<i8>(column) {
-        return u64::try_from(value)
-            .map_err(|_| anyhow::anyhow!("{field} value {value} is negative"));
-    }
-    bail!("could not decode {field} at column {column} as a C++ unsigned 64-bit DB field")
-}
-
-fn read_u8_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u8> {
-    u8::try_from(read_u32_like_cpp(result, column, field)?)
-        .map_err(|_| anyhow::anyhow!("{field} exceeds the represented u8 domain"))
-}
-
-fn read_u16_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u16> {
-    u16::try_from(read_u32_like_cpp(result, column, field)?)
-        .map_err(|_| anyhow::anyhow!("{field} exceeds the represented u16 domain"))
+    let result = db.query(&db.prepare(statement)).await?;
+    collect_rows_like_cpp(result, table, decode)
 }
 
 fn creature_spawntimesecs_to_i32_like_cpp(value: u32) -> Result<i32> {
@@ -140,76 +47,232 @@ fn pool_member_kind_raw_like_cpp(kind: PoolMemberKindPersistenceLikeCpp) -> u8 {
     }
 }
 
+fn map_creature_spawn_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<CreatureSpawnPersistenceRowLikeCpp> {
+    let spawn_time_secs: u32 = row.get_like_cpp(9, "creature.spawntimesecs")?;
+    Ok(CreatureSpawnPersistenceRowLikeCpp {
+        spawn_id: row.get_like_cpp(0, "creature.guid")?,
+        entry: row.get_like_cpp(1, "creature.id")?,
+        map_id: row.get_like_cpp(2, "creature.map")?,
+        x: row.get_like_cpp(3, "creature.position_x")?,
+        y: row.get_like_cpp(4, "creature.position_y")?,
+        z: row.get_like_cpp(5, "creature.position_z")?,
+        orientation: row.get_like_cpp(6, "creature.orientation")?,
+        model_id: row.get_like_cpp(7, "creature.modelid")?,
+        equipment_id: row.get_like_cpp(8, "creature.equipment_id")?,
+        spawn_time_secs: creature_spawntimesecs_to_i32_like_cpp(spawn_time_secs)?,
+        wander_distance: row.get_like_cpp(10, "creature.wander_distance")?,
+        curhealth: row.get_like_cpp(12, "creature.curhealth")?,
+        curmana: row.get_like_cpp(13, "creature.curmana")?,
+        movement_type: row.get_like_cpp(14, "creature.MovementType")?,
+        spawn_difficulties: row.get_string_like_cpp(15, "creature.spawnDifficulties")?,
+        event_entry: row.get_like_cpp(16, "game_event_creature.eventEntry")?,
+        pool_id: row.get_like_cpp(17, "pool_members.poolSpawnId")?,
+        npc_flags: row.get_nullable_like_cpp(18, "creature.npcflag")?,
+        unit_flags: row.get_nullable_like_cpp(19, "creature.unit_flags")?,
+        unit_flags2: row.get_nullable_like_cpp(20, "creature.unit_flags2")?,
+        unit_flags3: row.get_nullable_like_cpp(21, "creature.unit_flags3")?,
+        phase_use_flags: row.get_like_cpp(22, "creature.phaseUseFlags")?,
+        phase_id: row.get_like_cpp(23, "creature.phaseid")?,
+        phase_group: row.get_like_cpp(24, "creature.phasegroup")?,
+        terrain_swap_map: row.get_like_cpp(25, "creature.terrainSwapMap")?,
+        script_name: row.get_string_like_cpp(26, "creature.ScriptName")?,
+        string_id: row.get_string_like_cpp(27, "creature.StringId")?,
+        ground_movement_type: row
+            .get_nullable_like_cpp(28, "creature_movement.Ground")?
+            .unwrap_or(CREATURE_GROUND_MOVEMENT_RUN_LIKE_CPP),
+        swim_allowed: row
+            .get_nullable_like_cpp::<u8>(29, "creature_movement.Swim")?
+            .unwrap_or(1)
+            != 0,
+        flight_movement_type: row
+            .get_nullable_like_cpp(30, "creature_movement.Flight")?
+            .unwrap_or(0),
+        rooted: row
+            .get_nullable_like_cpp::<u8>(31, "creature_movement.Rooted")?
+            .unwrap_or(0)
+            != 0,
+        chase_movement_type: row
+            .get_nullable_like_cpp(32, "creature_movement.Chase")?
+            .unwrap_or(0),
+        random_movement_type: row
+            .get_nullable_like_cpp(33, "creature_movement.Random")?
+            .unwrap_or(0),
+        interaction_pause_timer_ms: row
+            .get_nullable_like_cpp(34, "creature_movement.InteractionPauseTimer")?
+            .unwrap_or(CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP),
+    })
+}
+
+fn map_waypoint_path_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<WaypointPathPersistenceRowLikeCpp> {
+    Ok(WaypointPathPersistenceRowLikeCpp {
+        path_id: row.get_like_cpp(0, "waypoint_path.PathId")?,
+        move_type: row.get_like_cpp(1, "waypoint_path.MoveType")?,
+        flags: row.get_like_cpp(2, "waypoint_path.Flags")?,
+    })
+}
+
+fn map_waypoint_path_node_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<WaypointPathNodePersistenceRowLikeCpp> {
+    Ok(WaypointPathNodePersistenceRowLikeCpp {
+        path_id: row.get_like_cpp(0, "waypoint_path_node.PathId")?,
+        node_id: row.get_like_cpp(1, "waypoint_path_node.NodeId")?,
+        x: row.get_like_cpp(2, "waypoint_path_node.PositionX")?,
+        y: row.get_like_cpp(3, "waypoint_path_node.PositionY")?,
+        z: row.get_like_cpp(4, "waypoint_path_node.PositionZ")?,
+        orientation: row.get_nullable_like_cpp(5, "waypoint_path_node.Orientation")?,
+        delay: row.get_like_cpp(6, "waypoint_path_node.Delay")?,
+    })
+}
+
+fn map_formation_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<CreatureFormationPersistenceRowLikeCpp> {
+    let point_1: u16 = row.get_like_cpp(5, "creature_formations.point_1")?;
+    let point_2: u16 = row.get_like_cpp(6, "creature_formations.point_2")?;
+    Ok(CreatureFormationPersistenceRowLikeCpp {
+        leader_spawn_id: row.get_like_cpp(0, "creature_formations.leaderGUID")?,
+        member_spawn_id: row.get_like_cpp(1, "creature_formations.memberGUID")?,
+        dist: row.get_like_cpp(2, "creature_formations.dist")?,
+        angle_degrees: row.get_like_cpp(3, "creature_formations.angle")?,
+        group_ai: row.get_like_cpp(4, "creature_formations.groupAI")?,
+        point_1: u32::from(point_1),
+        point_2: u32::from(point_2),
+    })
+}
+
+fn map_gameobject_spawn_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<GameObjectSpawnPersistenceRowLikeCpp> {
+    Ok(GameObjectSpawnPersistenceRowLikeCpp {
+        spawn_id: row.get_like_cpp(0, "gameobject.guid")?,
+        entry: row.get_like_cpp(1, "gameobject.id")?,
+        map_id: row.get_like_cpp(2, "gameobject.map")?,
+        x: row.get_like_cpp(3, "gameobject.position_x")?,
+        y: row.get_like_cpp(4, "gameobject.position_y")?,
+        z: row.get_like_cpp(5, "gameobject.position_z")?,
+        orientation: row.get_like_cpp(6, "gameobject.orientation")?,
+        rotation: [
+            row.get_like_cpp(7, "gameobject.rotation0")?,
+            row.get_like_cpp(8, "gameobject.rotation1")?,
+            row.get_like_cpp(9, "gameobject.rotation2")?,
+            row.get_like_cpp(10, "gameobject.rotation3")?,
+        ],
+        spawn_time_secs: row.get_like_cpp(11, "gameobject.spawntimesecs")?,
+        anim_progress: row.get_like_cpp(12, "gameobject.animprogress")?,
+        state: row.get_like_cpp(13, "gameobject.state")?,
+        spawn_difficulties: row.get_string_like_cpp(14, "gameobject.spawnDifficulties")?,
+        event_entry: row.get_like_cpp(15, "game_event_gameobject.eventEntry")?,
+        pool_id: row.get_like_cpp(16, "pool_members.poolSpawnId")?,
+        phase_use_flags: row.get_like_cpp(17, "gameobject.phaseUseFlags")?,
+        phase_id: row.get_like_cpp(18, "gameobject.phaseid")?,
+        phase_group: row.get_like_cpp(19, "gameobject.phasegroup")?,
+        terrain_swap_map: row.get_like_cpp(20, "gameobject.terrainSwapMap")?,
+        script_name: row.get_string_like_cpp(21, "gameobject.ScriptName")?,
+        string_id: row.get_string_like_cpp(22, "gameobject.StringId")?,
+    })
+}
+
+fn map_area_trigger_spawn_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<AreaTriggerSpawnPersistenceRowLikeCpp> {
+    Ok(AreaTriggerSpawnPersistenceRowLikeCpp {
+        spawn_id: row.get_like_cpp(0, "areatrigger.SpawnId")?,
+        create_properties_id: row.get_like_cpp(1, "areatrigger.AreaTriggerCreatePropertiesId")?,
+        is_custom: row.get_like_cpp::<u8>(2, "areatrigger.IsCustom")? != 0,
+        map_id: row.get_like_cpp(3, "areatrigger.MapId")?,
+        spawn_difficulties: row.get_string_like_cpp(4, "areatrigger.SpawnDifficulties")?,
+        x: row.get_like_cpp(5, "areatrigger.PosX")?,
+        y: row.get_like_cpp(6, "areatrigger.PosY")?,
+        z: row.get_like_cpp(7, "areatrigger.PosZ")?,
+        orientation: row.get_like_cpp(8, "areatrigger.Orientation")?,
+        phase_use_flags: row.get_like_cpp(9, "areatrigger.PhaseUseFlags")?,
+        phase_id: row.get_like_cpp(10, "areatrigger.PhaseId")?,
+        phase_group: row.get_like_cpp(11, "areatrigger.PhaseGroup")?,
+        spell_for_visuals: row.get_nullable_like_cpp(12, "areatrigger.SpellForVisuals")?,
+        script_name: row.get_string_like_cpp(13, "areatrigger.ScriptName")?,
+    })
+}
+
+fn map_linked_respawn_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<LinkedRespawnPersistenceRowLikeCpp> {
+    Ok(LinkedRespawnPersistenceRowLikeCpp {
+        guid: row.get_like_cpp(0, "linked_respawn.guid")?,
+        linked_guid: row.get_like_cpp(1, "linked_respawn.linkedGuid")?,
+        link_type: row.get_like_cpp(2, "linked_respawn.linkType")?,
+    })
+}
+
+fn map_pool_member_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PoolMemberPersistenceRowLikeCpp> {
+    Ok(PoolMemberPersistenceRowLikeCpp {
+        spawn_id: row.get_like_cpp(0, "pool_members.spawnId")?,
+        pool_spawn_id: row.get_like_cpp(1, "pool_members.poolSpawnId")?,
+        chance: row.get_like_cpp(2, "pool_members.chance")?,
+    })
+}
+
+fn map_pool_template_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PoolTemplatePersistenceRowLikeCpp> {
+    Ok(PoolTemplatePersistenceRowLikeCpp {
+        entry: row.get_like_cpp(0, "pool_template.entry")?,
+        max_limit: row.get_like_cpp(1, "pool_template.max_limit")?,
+    })
+}
+
+fn map_pool_autospawn_candidate_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<PoolAutospawnCandidatePersistenceRowLikeCpp> {
+    Ok(PoolAutospawnCandidatePersistenceRowLikeCpp {
+        pool_entry: row.get_like_cpp(0, "pool_template.entry")?,
+        child_pool_id: row.get_like_cpp(1, "pool_members.spawnId")?,
+        mother_pool_id: row.get_like_cpp(2, "pool_members.poolSpawnId")?,
+    })
+}
+
+fn map_spawn_group_member_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpawnGroupMemberPersistenceRowLikeCpp> {
+    Ok(SpawnGroupMemberPersistenceRowLikeCpp {
+        group_id: row.get_like_cpp(0, "spawn_group.groupId")?,
+        spawn_type: row.get_like_cpp(1, "spawn_group.spawnType")?,
+        spawn_id: row.get_like_cpp(2, "spawn_group.spawnId")?,
+    })
+}
+
 async fn load_creature_spawns_like_cpp(
     db: &WorldDatabase,
 ) -> Result<Vec<CreatureSpawnPersistenceRowLikeCpp>> {
-    query_rows_like_cpp(db, WorldStatements::SEL_CREATURE_SPAWNS, |result| {
-        Ok(CreatureSpawnPersistenceRowLikeCpp {
-            spawn_id: result.read(0),
-            entry: result.read(1),
-            map_id: result.read(2),
-            x: result.read(3),
-            y: result.read(4),
-            z: result.read(5),
-            orientation: result.read(6),
-            model_id: result.try_read(7).unwrap_or(0),
-            equipment_id: result.try_read(8).unwrap_or(0),
-            spawn_time_secs: creature_spawntimesecs_to_i32_like_cpp(result.read(9))?,
-            wander_distance: result.try_read(10).unwrap_or(0.0),
-            curhealth: result.try_read(12).unwrap_or(0),
-            curmana: result.try_read(13).unwrap_or(0),
-            movement_type: result.try_read(14).unwrap_or(0),
-            spawn_difficulties: result.read(15),
-            event_entry: result.try_read(16).unwrap_or(0),
-            pool_id: result.try_read(17).unwrap_or(0),
-            npc_flags: result.try_read::<Option<u64>>(18).unwrap_or(None),
-            unit_flags: result.try_read::<Option<u32>>(19).unwrap_or(None),
-            unit_flags2: result.try_read::<Option<u32>>(20).unwrap_or(None),
-            unit_flags3: result.try_read::<Option<u32>>(21).unwrap_or(None),
-            phase_use_flags: result.read(22),
-            phase_id: read_u32_like_cpp(result, 23, "creature.phaseid")?,
-            phase_group: read_u32_like_cpp(result, 24, "creature.phasegroup")?,
-            terrain_swap_map: result.read(25),
-            script_name: result.try_read(26).unwrap_or_default(),
-            string_id: result.try_read(27).unwrap_or_default(),
-            ground_movement_type: result
-                .try_read::<Option<u8>>(28)
-                .flatten()
-                .unwrap_or(CREATURE_GROUND_MOVEMENT_RUN_LIKE_CPP),
-            swim_allowed: result.try_read::<Option<u8>>(29).flatten().unwrap_or(1) != 0,
-            flight_movement_type: result.try_read::<Option<u8>>(30).flatten().unwrap_or(0),
-            rooted: result.try_read::<Option<u8>>(31).flatten().unwrap_or(0) != 0,
-            chase_movement_type: result.try_read::<Option<u8>>(32).flatten().unwrap_or(0),
-            random_movement_type: result.try_read::<Option<u8>>(33).flatten().unwrap_or(0),
-            interaction_pause_timer_ms: result
-                .try_read::<Option<u32>>(34)
-                .flatten()
-                .unwrap_or(CREATURE_INTERACTION_PAUSE_TIMER_MS_LIKE_CPP),
-        })
-    })
+    query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_CREATURE_SPAWNS,
+        "creature",
+        map_creature_spawn_row_like_cpp,
+    )
     .await
 }
 
 async fn load_waypoints_like_cpp(db: &WorldDatabase) -> Result<WaypointPathCatalogLikeCpp> {
-    let paths = query_rows_like_cpp(db, WorldStatements::SEL_WAYPOINT_PATHS, |result| {
-        Ok(WaypointPathPersistenceRowLikeCpp {
-            path_id: read_u32_like_cpp(result, 0, "waypoint_path.PathId")?,
-            move_type: result.try_read(1).unwrap_or(0),
-            flags: result.try_read(2).unwrap_or(0),
-        })
-    })
+    let paths = query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_WAYPOINT_PATHS,
+        "waypoint_path",
+        map_waypoint_path_row_like_cpp,
+    )
     .await?;
-    let nodes = query_rows_like_cpp(db, WorldStatements::SEL_WAYPOINT_PATH_NODES, |result| {
-        Ok(WaypointPathNodePersistenceRowLikeCpp {
-            path_id: read_u32_like_cpp(result, 0, "waypoint_path_node.PathId")?,
-            node_id: read_u32_like_cpp(result, 1, "waypoint_path_node.NodeId")?,
-            x: result.read(2),
-            y: result.read(3),
-            z: result.read(4),
-            orientation: result.try_read::<Option<f32>>(5).unwrap_or(None),
-            delay: read_u32_like_cpp(result, 6, "waypoint_path_node.Delay")?,
-        })
-    })
+    let nodes = query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_WAYPOINT_PATH_NODES,
+        "waypoint_path_node",
+        map_waypoint_path_node_row_like_cpp,
+    )
     .await?;
     Ok(WaypointPathCatalogLikeCpp { paths, nodes })
 }
@@ -217,89 +280,48 @@ async fn load_waypoints_like_cpp(db: &WorldDatabase) -> Result<WaypointPathCatal
 async fn load_formations_like_cpp(
     db: &WorldDatabase,
 ) -> Result<Vec<CreatureFormationPersistenceRowLikeCpp>> {
-    query_rows_like_cpp(db, WorldStatements::SEL_CREATURE_FORMATIONS, |result| {
-        Ok(CreatureFormationPersistenceRowLikeCpp {
-            leader_spawn_id: read_u64_like_cpp(result, 0, "creature_formations.leaderGUID")?,
-            member_spawn_id: read_u64_like_cpp(result, 1, "creature_formations.memberGUID")?,
-            dist: result.read(2),
-            angle_degrees: result.read(3),
-            group_ai: read_u32_like_cpp(result, 4, "creature_formations.groupAI")?,
-            point_1: u32::from(read_u16_like_cpp(result, 5, "creature_formations.point_1")?),
-            point_2: u32::from(read_u16_like_cpp(result, 6, "creature_formations.point_2")?),
-        })
-    })
+    query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_CREATURE_FORMATIONS,
+        "creature_formations",
+        map_formation_row_like_cpp,
+    )
     .await
 }
 
 async fn load_gameobjects_like_cpp(
     db: &WorldDatabase,
 ) -> Result<Vec<GameObjectSpawnPersistenceRowLikeCpp>> {
-    query_rows_like_cpp(db, WorldStatements::SEL_GAMEOBJECT_SPAWNS, |result| {
-        Ok(GameObjectSpawnPersistenceRowLikeCpp {
-            spawn_id: result.read(0),
-            entry: result.read(1),
-            map_id: result.read(2),
-            x: result.read(3),
-            y: result.read(4),
-            z: result.read(5),
-            orientation: result.read(6),
-            rotation: [
-                result.read(7),
-                result.read(8),
-                result.read(9),
-                result.read(10),
-            ],
-            spawn_time_secs: result.read(11),
-            anim_progress: result.read(12),
-            state: result.read(13),
-            spawn_difficulties: result.read(14),
-            event_entry: result.try_read(15).unwrap_or(0),
-            pool_id: result.try_read(16).unwrap_or(0),
-            phase_use_flags: result.read(17),
-            phase_id: read_u32_like_cpp(result, 18, "gameobject.phaseid")?,
-            phase_group: read_u32_like_cpp(result, 19, "gameobject.phasegroup")?,
-            terrain_swap_map: result.read(20),
-            script_name: result.try_read(21).unwrap_or_default(),
-            string_id: result.try_read(22).unwrap_or_default(),
-        })
-    })
+    query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_GAMEOBJECT_SPAWNS,
+        "gameobject",
+        map_gameobject_spawn_row_like_cpp,
+    )
     .await
 }
 
 async fn load_area_triggers_like_cpp(
     db: &WorldDatabase,
 ) -> Result<Vec<AreaTriggerSpawnPersistenceRowLikeCpp>> {
-    query_rows_like_cpp(db, WorldStatements::SEL_AREATRIGGER_SPAWNS, |result| {
-        Ok(AreaTriggerSpawnPersistenceRowLikeCpp {
-            spawn_id: result.read(0),
-            create_properties_id: result.read(1),
-            is_custom: result.read(2),
-            map_id: result.read(3),
-            spawn_difficulties: result.read(4),
-            x: result.read(5),
-            y: result.read(6),
-            z: result.read(7),
-            orientation: result.read(8),
-            phase_use_flags: result.read(9),
-            phase_id: read_u32_like_cpp(result, 10, "areatrigger.phaseid")?,
-            phase_group: read_u32_like_cpp(result, 11, "areatrigger.phasegroup")?,
-            spell_for_visuals: result.try_read(12).unwrap_or(None),
-            script_name: result.try_read(13).unwrap_or_default(),
-        })
-    })
+    query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_AREATRIGGER_SPAWNS,
+        "areatrigger",
+        map_area_trigger_spawn_row_like_cpp,
+    )
     .await
 }
 
 async fn load_linked_like_cpp(
     db: &WorldDatabase,
 ) -> Result<Vec<LinkedRespawnPersistenceRowLikeCpp>> {
-    query_rows_like_cpp(db, WorldStatements::SEL_LINKED_RESPAWNS, |result| {
-        Ok(LinkedRespawnPersistenceRowLikeCpp {
-            guid: read_u64_like_cpp(result, 0, "linked_respawn.guid")?,
-            linked_guid: read_u64_like_cpp(result, 1, "linked_respawn.linkedGuid")?,
-            link_type: read_u8_like_cpp(result, 2, "linked_respawn.linkType")?,
-        })
-    })
+    query_rows_like_cpp(
+        db,
+        WorldStatements::SEL_LINKED_RESPAWNS,
+        "linked_respawn",
+        map_linked_respawn_row_like_cpp,
+    )
     .await
 }
 
@@ -309,22 +331,8 @@ async fn load_pool_members_like_cpp(
 ) -> Result<Vec<PoolMemberPersistenceRowLikeCpp>> {
     let mut statement = db.prepare(WorldStatements::SEL_POOL_MEMBERS_BY_TYPE);
     statement.set_u8(0, kind);
-    let mut result = db.query(&statement).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(PoolMemberPersistenceRowLikeCpp {
-            spawn_id: result.read(0),
-            pool_spawn_id: result.read(1),
-            chance: result.read(2),
-        });
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    let result = db.query(&statement).await?;
+    collect_rows_like_cpp(result, "pool_members", map_pool_member_row_like_cpp)
 }
 
 fn classify_like_cpp<T>(result: Result<T>) -> CanonicalSpawnCatalogLoadOutcomeLikeCpp<T> {
@@ -412,12 +420,8 @@ impl CanonicalSpawnCatalogPersistencePortLikeCpp
                 query_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_POOL_TEMPLATES,
-                    |result| {
-                        Ok(PoolTemplatePersistenceRowLikeCpp {
-                            entry: result.read(0),
-                            max_limit: result.read(1),
-                        })
-                    },
+                    "pool_template",
+                    map_pool_template_row_like_cpp,
                 )
                 .await,
             )
@@ -446,13 +450,8 @@ impl CanonicalSpawnCatalogPersistencePortLikeCpp
                 query_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_POOL_AUTOSPAWN_CANDIDATES,
-                    |result| {
-                        Ok(PoolAutospawnCandidatePersistenceRowLikeCpp {
-                            pool_entry: result.read(0),
-                            child_pool_id: result.try_read(1).unwrap_or(0),
-                            mother_pool_id: result.try_read(2).unwrap_or(0),
-                        })
-                    },
+                    "pool_autospawn_candidates",
+                    map_pool_autospawn_candidate_row_like_cpp,
                 )
                 .await,
             )
@@ -469,13 +468,8 @@ impl CanonicalSpawnCatalogPersistencePortLikeCpp
                 query_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_SPAWN_GROUP_MEMBERS,
-                    |result| {
-                        Ok(SpawnGroupMemberPersistenceRowLikeCpp {
-                            group_id: result.read(0),
-                            spawn_type: result.read(1),
-                            spawn_id: result.read(2),
-                        })
-                    },
+                    "spawn_group",
+                    map_spawn_group_member_row_like_cpp,
                 )
                 .await,
             )
@@ -538,5 +532,77 @@ mod tests {
                 .into_iter()
                 .all(|statement| !statement.sql().is_empty())
         );
+    }
+
+    #[test]
+    fn canonical_spawn_row_mappers_preserve_movement_defaults_and_fail_closed() {
+        use NativeFieldLikeCpp as Native;
+
+        let mut fields = vec![
+            Native::UInt64(1001),
+            Native::UInt32(448),
+            Native::UInt16(0),
+            Native::Float(1.0),
+            Native::Float(2.0),
+            Native::Float(3.0),
+            Native::Float(0.5),
+            Native::UInt32(0),
+            Native::Int8(-1),
+            Native::UInt32(300),
+            Native::Float(5.0),
+            Native::UInt32(0),
+            Native::UInt32(100),
+            Native::UInt32(0),
+            Native::UInt8(1),
+            Native::Text("0".into()),
+            Native::Int8(-5),
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::UInt8(0),
+            Native::Int32(0),
+            Native::Int32(0),
+            Native::Int32(-1),
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+        ];
+        let spawn = map_creature_spawn_row_like_cpp(&fields).unwrap();
+        assert_eq!(spawn.equipment_id, -1);
+        assert_eq!(spawn.event_entry, -5);
+        assert_eq!(spawn.ground_movement_type, 1);
+        assert!(spawn.swim_allowed);
+        assert_eq!(spawn.interaction_pause_timer_ms, 180_000);
+
+        fields[28] = Native::Unsupported("NEWDECIMAL".into());
+        assert!(map_creature_spawn_row_like_cpp(&fields).is_err());
+
+        let at = map_area_trigger_spawn_row_like_cpp(&[
+            Native::UInt64(50),
+            Native::UInt32(12),
+            Native::UInt8(1),
+            Native::UInt32(571),
+            Native::Text("0".into()),
+            Native::Float(1.0),
+            Native::Float(2.0),
+            Native::Float(3.0),
+            Native::Float(0.0),
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Int32(999),
+            Native::Text("at_script".into()),
+        ])
+        .unwrap();
+        assert!(at.is_custom);
+        assert_eq!(at.spell_for_visuals, Some(999));
     }
 }

@@ -63,21 +63,8 @@ fn required_text(row: &[NativeFieldLikeCpp], column: usize) -> Option<String> {
 }
 
 fn optional_text(row: &[NativeFieldLikeCpp], column: usize) -> Option<Option<String>> {
-    match row.get(column)? {
-        NativeFieldLikeCpp::Null => Some(None),
-        NativeFieldLikeCpp::Text(text) => Some(Some(text.clone())),
-        NativeFieldLikeCpp::Int8(_)
-        | NativeFieldLikeCpp::UInt8(_)
-        | NativeFieldLikeCpp::Int16(_)
-        | NativeFieldLikeCpp::UInt16(_)
-        | NativeFieldLikeCpp::Int32(_)
-        | NativeFieldLikeCpp::UInt32(_)
-        | NativeFieldLikeCpp::Int64(_)
-        | NativeFieldLikeCpp::UInt64(_)
-        | NativeFieldLikeCpp::Float(_)
-        | NativeFieldLikeCpp::Double(_)
-        | NativeFieldLikeCpp::Unsupported(_) => None,
-    }
+    row.get_nullable_string_like_cpp(column, "item_instance.text")
+        .ok()
 }
 
 fn legacy_inventory_projection_guid(
@@ -209,145 +196,51 @@ fn decode_inventory_item_payload(
     })
 }
 
-fn number_or_default<T: FieldNumberLikeCpp>(
-    row: &[NativeFieldLikeCpp],
-    column: usize,
-    field: &str,
-) -> T {
-    row.get_like_cpp::<T>(column, field).unwrap_or_default()
-}
-
-fn inventory_item_row_from_native(
+pub(super) fn map_inventory_item_row_like_cpp(
     row: &[NativeFieldLikeCpp],
     first_column: usize,
-) -> PlayerInventoryItemLoadRowLikeCpp {
-    let nullable_i32 = |column, field| {
-        row.get_nullable_like_cpp::<i32>(column, field)
-            .ok()
-            .flatten()
-            .unwrap_or(0)
-    };
-    let nullable_u8 = |column, field| {
-        row.get_nullable_like_cpp::<u8>(column, field)
-            .ok()
-            .flatten()
-            .unwrap_or(0)
-    };
-    let string = |column, field| row.get_string_like_cpp(column, field).unwrap_or_default();
-
-    PlayerInventoryItemLoadRowLikeCpp {
-        item_entry: number_or_default(row, first_column, "item_instance.itemEntry"),
-        item_db_guid: number_or_default(row, first_column + 1, "character_inventory.item"),
-        count: match row.get(first_column + 2) {
-            None | Some(NativeFieldLikeCpp::Null) => 1,
-            Some(_) => row
-                .get_like_cpp::<u32>(first_column + 2, "item_instance.count")
-                .unwrap_or(1),
-        },
-        durability: u32::from(number_or_default::<u16>(
-            row,
-            first_column + 3,
-            "item_instance.durability",
-        )),
-        context: number_or_default(row, first_column + 4, "item_instance.context"),
-        flags: number_or_default(row, first_column + 5, "item_instance.flags"),
-        played_time: number_or_default(row, first_column + 6, "item_instance.playedTime"),
-        enchantments: string(first_column + 7, "item_instance.enchantments"),
-        random_properties_id: number_or_default(
-            row,
-            first_column + 8,
-            "item_instance.randomPropertiesId",
-        ),
-        random_properties_seed: number_or_default(
-            row,
-            first_column + 9,
-            "item_instance.randomPropertiesSeed",
-        ),
+) -> anyhow::Result<PlayerInventoryItemLoadRowLikeCpp> {
+    let durability: u16 = row.get_like_cpp(first_column + 3, "item_instance.durability")?;
+    Ok(PlayerInventoryItemLoadRowLikeCpp {
+        item_entry: row.get_like_cpp(first_column, "item_instance.itemEntry")?,
+        item_db_guid: row.get_like_cpp(first_column + 1, "character_inventory.item")?,
+        count: row
+            .get_nullable_like_cpp(first_column + 2, "item_instance.count")?
+            .unwrap_or(1),
+        durability: u32::from(durability),
+        context: row.get_like_cpp(first_column + 4, "item_instance.context")?,
+        flags: row.get_like_cpp(first_column + 5, "item_instance.flags")?,
+        played_time: row.get_like_cpp(first_column + 6, "item_instance.playedTime")?,
+        enchantments: row.get_string_like_cpp(first_column + 7, "item_instance.enchantments")?,
+        random_properties_id: row
+            .get_like_cpp(first_column + 8, "item_instance.randomPropertiesId")?,
+        random_properties_seed: row
+            .get_like_cpp(first_column + 9, "item_instance.randomPropertiesSeed")?,
         gems: [
             (
-                nullable_i32(first_column + 10, "item_instance_gems.gemItemId1"),
-                string(first_column + 11, "item_instance_gems.gemBonuses1"),
-                nullable_u8(first_column + 12, "item_instance_gems.gemContext1"),
+                row.get_like_cpp(first_column + 10, "item_instance_gems.gemItemId1")?,
+                row.get_string_like_cpp(first_column + 11, "item_instance_gems.gemBonuses1")?,
+                row.get_like_cpp(first_column + 12, "item_instance_gems.gemContext1")?,
             ),
             (
-                nullable_i32(first_column + 13, "item_instance_gems.gemItemId2"),
-                string(first_column + 14, "item_instance_gems.gemBonuses2"),
-                nullable_u8(first_column + 15, "item_instance_gems.gemContext2"),
+                row.get_like_cpp(first_column + 13, "item_instance_gems.gemItemId2")?,
+                row.get_string_like_cpp(first_column + 14, "item_instance_gems.gemBonuses2")?,
+                row.get_like_cpp(first_column + 15, "item_instance_gems.gemContext2")?,
             ),
             (
-                nullable_i32(first_column + 16, "item_instance_gems.gemItemId3"),
-                string(first_column + 17, "item_instance_gems.gemBonuses3"),
-                nullable_u8(first_column + 18, "item_instance_gems.gemContext3"),
+                row.get_like_cpp(first_column + 16, "item_instance_gems.gemItemId3")?,
+                row.get_string_like_cpp(first_column + 17, "item_instance_gems.gemBonuses3")?,
+                row.get_like_cpp(first_column + 18, "item_instance_gems.gemContext3")?,
             ),
         ],
         paid_money: row
-            .get_nullable_like_cpp::<u64>(first_column + 19, "item_refund_instance.paidMoney")
-            .ok()
-            .flatten(),
+            .get_nullable_like_cpp(first_column + 19, "item_refund_instance.paidMoney")?,
         paid_extended_cost: row
-            .get_nullable_like_cpp::<u16>(
-                first_column + 20,
-                "item_refund_instance.paidExtendedCost",
-            )
-            .ok()
-            .flatten(),
-        expiration: number_or_default(row, first_column + 21, "item_instance.duration"),
-        spell_charges: string(first_column + 22, "item_instance.charges"),
+            .get_nullable_like_cpp(first_column + 20, "item_refund_instance.paidExtendedCost")?,
+        expiration: row.get_like_cpp(first_column + 21, "item_instance.duration")?,
+        spell_charges: row.get_string_like_cpp(first_column + 22, "item_instance.charges")?,
         complete_payload: decode_inventory_item_payload(row, first_column),
-    }
-}
-
-pub(super) fn player_inventory_item_load_row_like_cpp(
-    result: &crate::SqlResult,
-    first_column: usize,
-) -> PlayerInventoryItemLoadRowLikeCpp {
-    match result.native_row_like_cpp() {
-        Ok(row) => inventory_item_row_from_native(&row, first_column),
-        Err(_) => PlayerInventoryItemLoadRowLikeCpp {
-            item_entry: result.try_read::<u32>(first_column).unwrap_or(0),
-            item_db_guid: result.try_read::<u64>(first_column + 1).unwrap_or(0),
-            count: result.try_read::<u32>(first_column + 2).unwrap_or(1),
-            durability: result.try_read::<u32>(first_column + 3).unwrap_or(0),
-            context: result.try_read::<u8>(first_column + 4).unwrap_or(0),
-            flags: result.try_read::<u32>(first_column + 5).unwrap_or(0),
-            played_time: result.try_read::<u32>(first_column + 6).unwrap_or(0),
-            enchantments: result
-                .try_read::<String>(first_column + 7)
-                .unwrap_or_default(),
-            random_properties_id: result.try_read::<i32>(first_column + 8).unwrap_or(0),
-            random_properties_seed: result.try_read::<i32>(first_column + 9).unwrap_or(0),
-            gems: [
-                (
-                    result.try_read::<i32>(first_column + 10).unwrap_or(0),
-                    result
-                        .try_read::<String>(first_column + 11)
-                        .unwrap_or_default(),
-                    result.try_read::<u8>(first_column + 12).unwrap_or(0),
-                ),
-                (
-                    result.try_read::<i32>(first_column + 13).unwrap_or(0),
-                    result
-                        .try_read::<String>(first_column + 14)
-                        .unwrap_or_default(),
-                    result.try_read::<u8>(first_column + 15).unwrap_or(0),
-                ),
-                (
-                    result.try_read::<i32>(first_column + 16).unwrap_or(0),
-                    result
-                        .try_read::<String>(first_column + 17)
-                        .unwrap_or_default(),
-                    result.try_read::<u8>(first_column + 18).unwrap_or(0),
-                ),
-            ],
-            paid_money: result.try_read::<u64>(first_column + 19),
-            paid_extended_cost: result.try_read::<u16>(first_column + 20),
-            expiration: result.try_read::<u32>(first_column + 21).unwrap_or(0),
-            spell_charges: result
-                .try_read::<String>(first_column + 22)
-                .unwrap_or_default(),
-            complete_payload: None,
-        },
-    }
+    })
 }
 
 pub(super) fn player_login_admission_load_statement_like_cpp(
@@ -608,59 +501,69 @@ pub(super) fn player_character_base_load_statement_like_cpp(
     statement
 }
 
+pub(super) fn map_character_base_load_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> anyhow::Result<PlayerCharacterBaseLoadRowLikeCpp> {
+    let mut powers = [None; 10];
+    for (index, power) in powers.iter_mut().enumerate() {
+        *power =
+            row.get_nullable_like_cpp(52 + index, &format!("characters.power{}", index + 1))?;
+    }
+    Ok(PlayerCharacterBaseLoadRowLikeCpp {
+        name: row.get_string_like_cpp(2, "characters.name")?,
+        race: row.get_like_cpp(3, "characters.race")?,
+        class: row.get_like_cpp(4, "characters.class")?,
+        gender: row.get_like_cpp(5, "characters.gender")?,
+        level: row.get_like_cpp(6, "characters.level")?,
+        xp: row.get_nullable_like_cpp(7, "characters.xp")?,
+        money: row.get_nullable_like_cpp(8, "characters.money")?,
+        inventory_slots: row.get_nullable_like_cpp(9, "characters.inventorySlots")?,
+        bank_slots: row.get_nullable_like_cpp(10, "characters.bankSlots")?,
+        rest_state: row.get_nullable_like_cpp(11, "characters.restState")?,
+        player_flags: row.get_nullable_like_cpp(12, "characters.playerFlags")?,
+        player_flags_ex: row.get_nullable_like_cpp(13, "characters.playerFlagsEx")?,
+        position_x: row.get_nullable_like_cpp(14, "characters.position_x")?,
+        position_y: row.get_nullable_like_cpp(15, "characters.position_y")?,
+        position_z: row.get_nullable_like_cpp(16, "characters.position_z")?,
+        map_id: row.get_nullable_like_cpp(17, "characters.map")?,
+        orientation: row.get_nullable_like_cpp(18, "characters.orientation")?,
+        create_mode: row.get_nullable_like_cpp(21, "characters.createMode")?,
+        total_played_time: row.get_nullable_like_cpp(23, "characters.totaltime")?,
+        level_played_time: row.get_nullable_like_cpp(24, "characters.leveltime")?,
+        rest_bonus: row.get_nullable_like_cpp(25, "characters.rest_bonus")?,
+        logout_time_secs: row
+            .get_nullable_like_cpp::<i64>(26, "characters.logout_time")?
+            .map(|value| value.max(0) as u64),
+        logout_was_resting: row.get_nullable_like_cpp(27, "characters.is_logout_resting")?,
+        talent_reset_cost: row.get_nullable_like_cpp(28, "characters.resettalents_cost")?,
+        talent_reset_time_secs: row.get_nullable_like_cpp(29, "characters.resettalents_time")?,
+        active_talent_group: row.get_nullable_like_cpp(30, "characters.activeTalentGroup")?,
+        bonus_talent_groups: row.get_nullable_like_cpp(31, "characters.bonusTalentGroups")?,
+        transport_x: row.get_nullable_like_cpp(32, "characters.trans_x")?,
+        transport_y: row.get_nullable_like_cpp(33, "characters.trans_y")?,
+        transport_z: row.get_nullable_like_cpp(34, "characters.trans_z")?,
+        transport_orientation: row.get_nullable_like_cpp(35, "characters.trans_o")?,
+        transport_guid_low: row.get_nullable_like_cpp(36, "characters.transguid")?,
+        summoned_pet_number: row.get_nullable_like_cpp(38, "characters.summonedPetNumber")?,
+        at_login_flags: row.get_nullable_like_cpp(39, "characters.at_login")?,
+        zone_id: row.get_nullable_like_cpp(40, "characters.zone")?,
+        death_expire_time: row.get_nullable_like_cpp(42, "characters.death_expire_time")?,
+        dungeon_difficulty: row.get_nullable_like_cpp(44, "characters.dungeonDifficulty")?,
+        chosen_title: row.get_nullable_like_cpp(48, "characters.chosenTitle")?,
+        health: row.get_nullable_like_cpp(51, "characters.health")?,
+        powers,
+        explored_zones: row.get_string_like_cpp(64, "characters.exploredZones")?,
+        known_titles: row.get_nullable_string_like_cpp(65, "characters.knownTitles")?,
+        raid_difficulty: row.get_nullable_like_cpp(67, "characters.raidDifficulty")?,
+        legacy_raid_difficulty: row.get_nullable_like_cpp(68, "characters.legacyRaidDifficulty")?,
+    })
+}
+
 pub(super) fn player_character_base_load_row_like_cpp(
     result: &crate::SqlResult,
-) -> PlayerCharacterBaseLoadRowLikeCpp {
-    PlayerCharacterBaseLoadRowLikeCpp {
-        name: result.read_string(2),
-        race: result.read(3),
-        class: result.read(4),
-        gender: result.read(5),
-        level: result.read(6),
-        xp: result.try_read(7),
-        money: result.try_read(8),
-        inventory_slots: result.try_read(9),
-        bank_slots: result.try_read(10),
-        rest_state: result.try_read(11),
-        player_flags: result.try_read(12),
-        player_flags_ex: result.try_read(13),
-        position_x: result.try_read(14),
-        position_y: result.try_read(15),
-        position_z: result.try_read(16),
-        map_id: result.try_read(17),
-        orientation: result.try_read(18),
-        create_mode: result.try_read(21),
-        total_played_time: result.try_read(23),
-        level_played_time: result.try_read(24),
-        rest_bonus: result.try_read(25),
-        logout_time_secs: result
-            .try_read::<u64>(26)
-            .or_else(|| result.try_read::<i64>(26).map(|value| value.max(0) as u64)),
-        logout_was_resting: result.try_read(27),
-        talent_reset_cost: result.try_read(28),
-        talent_reset_time_secs: result.try_read(29),
-        active_talent_group: result.try_read(30),
-        bonus_talent_groups: result.try_read(31),
-        transport_x: result.try_read(32),
-        transport_y: result.try_read(33),
-        transport_z: result.try_read(34),
-        transport_orientation: result.try_read(35),
-        transport_guid_low: result
-            .try_read::<u64>(36)
-            .or_else(|| result.try_read::<i64>(36).map(|value| value.max(0) as u64)),
-        summoned_pet_number: result.try_read(38),
-        at_login_flags: result.try_read(39),
-        zone_id: result.try_read(40),
-        death_expire_time: result.try_read(42),
-        dungeon_difficulty: result.try_read(44),
-        chosen_title: result.try_read(48),
-        health: result.try_read(51),
-        powers: std::array::from_fn(|index| result.try_read(52 + index)),
-        explored_zones: result.read_string(64),
-        known_titles: result.try_read(65),
-        raid_difficulty: result.try_read(67),
-        legacy_raid_difficulty: result.try_read(68),
-    }
+) -> anyhow::Result<PlayerCharacterBaseLoadRowLikeCpp> {
+    let row = result.native_row_like_cpp()?;
+    map_character_base_load_row_like_cpp(&row)
 }
 
 #[cfg(test)]
@@ -710,7 +613,7 @@ mod inventory_payload_tests {
     #[test]
     fn inventory_item_payload_decodes_populated_values() {
         let row = inventory_row();
-        let decoded = inventory_item_row_from_native(&row, 0);
+        let decoded = map_inventory_item_row_like_cpp(&row, 0).unwrap();
         let payload = decoded.complete_payload.expect("complete item payload");
 
         assert_eq!(decoded.item_db_guid, 9301);

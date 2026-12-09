@@ -71,8 +71,7 @@ impl StatementDef for WorldStatements {
             //       npc_vendor entry being read.
             Self::SEL_VENDOR_ITEMS => concat!(
                 "SELECT nv.item, nv.maxcount, nv.ExtendedCost, nv.type, nv.slot, ",
-                "COALESCE(isp.BuyPrice, 0), COALESCE(isp.SellPrice, 0), ",
-                "COALESCE(isp.MaxDurability, 0), COALESCE(isp.VendorStackCount, 1), ",
+                "isp.BuyPrice, isp.SellPrice, isp.MaxDurability, isp.VendorStackCount, ",
                 "nv.IgnoreFiltering, nv.incrtime, nv.PlayerConditionID, ",
                 "EXISTS(SELECT 1 FROM conditions c ",
                 "WHERE c.SourceTypeOrReferenceId = 23 AND c.SourceGroup = ? ",
@@ -177,7 +176,7 @@ impl StatementDef for WorldStatements {
             Self::SEL_LOGIN_TRANSPORTS => concat!(
                 "SELECT t.guid, t.entry, t.phaseUseFlags, t.phaseid, t.phasegroup, ",
                 "gt.displayId, gt.size, gt.Data0, gt.Data1, gt.Data2, gt.Data8, ",
-                "COALESCE(goo.flags, gta.flags, 0), COALESCE(goo.faction, gta.faction, 0) ",
+                "COALESCE(goo.flags, gta.flags), COALESCE(goo.faction, gta.faction) ",
                 "FROM transports t ",
                 "JOIN gameobject_template gt ON gt.entry = t.entry ",
                 "LEFT JOIN gameobject_template_addon gta ON gta.entry = t.entry ",
@@ -187,7 +186,7 @@ impl StatementDef for WorldStatements {
             Self::SEL_LOGIN_TRANSPORT_BY_GUID => concat!(
                 "SELECT t.guid, t.entry, t.phaseUseFlags, t.phaseid, t.phasegroup, ",
                 "gt.displayId, gt.size, gt.Data0, gt.Data1, gt.Data2, gt.Data8, ",
-                "COALESCE(goo.flags, gta.flags, 0), COALESCE(goo.faction, gta.faction, 0) ",
+                "COALESCE(goo.flags, gta.flags), COALESCE(goo.faction, gta.faction) ",
                 "FROM transports t ",
                 "JOIN gameobject_template gt ON gt.entry = t.entry ",
                 "LEFT JOIN gameobject_template_addon gta ON gta.entry = t.entry ",
@@ -269,7 +268,7 @@ impl StatementDef for WorldStatements {
                 "c.wander_distance, ",
                 "CAST(CASE WHEN ca.guid IS NOT NULL AND ca.PathId = 0 AND c.MovementType = 2 THEN 0 ELSE c.MovementType END AS UNSIGNED), ",
                 "COALESCE(ca.PathId, cta.PathId), ",
-                "COALESCE(ctm.DisplayScale, 1.0), ",
+                "ctm.DisplayScale, ",
                 "ct.Classification, ct.RegenHealth, ",
                 "c.npcflag, c.unit_flags, c.unit_flags2, c.unit_flags3, ",
                 "c.equipment_id, c.spawntimesecs, c.spawnDifficulties, c.ScriptName, c.StringId, ct.VehicleId ",
@@ -325,7 +324,7 @@ impl StatementDef for WorldStatements {
                 "gt.Data24, gt.Data25, gt.Data26, gt.Data27, gt.Data28, gt.Data29, gt.Data30, gt.Data31, ",
                 "gt.Data32, gt.Data33, gt.Data34, ",
                 "g.phaseUseFlags, g.phaseid, g.phasegroup, g.terrainSwapMap, ",
-                "COALESCE(goo.flags, gta.flags, 0), COALESCE(goo.faction, gta.faction, 0), ",
+                "COALESCE(goo.flags, gta.flags), COALESCE(goo.faction, gta.faction), ",
                 "CASE WHEN goo.spawnId IS NOT NULL OR gta.entry IS NOT NULL THEN 1 ELSE 0 END, ",
                 // #NEXT.R8.ENTITIES.1216: GameObjectData.ParentRotation from per-spawn
                 // gameobject_addon (GameObject::Create, GameObject.cpp:1003-1008). NULL (no
@@ -510,8 +509,7 @@ impl StatementDef for WorldStatements {
                 "SELECT Name, NameAlt, Title, TitleAlt FROM creature_template_locale WHERE entry = ? AND locale = ?"
             }
             Self::SEL_VENDOR_ITEM_PRICE => concat!(
-                "SELECT COALESCE(isp.BuyPrice, 0), COALESCE(isp.SellPrice, 0), ",
-                "COALESCE(isp.MaxDurability, 0), COALESCE(isp.VendorStackCount, 1) ",
+                "SELECT isp.BuyPrice, isp.SellPrice, isp.MaxDurability, isp.VendorStackCount ",
                 "FROM npc_vendor nv ",
                 "LEFT JOIN hotfixes.item_sparse isp ON nv.item = isp.ID ",
                 "WHERE nv.entry = ? AND nv.item = ? LIMIT 1",

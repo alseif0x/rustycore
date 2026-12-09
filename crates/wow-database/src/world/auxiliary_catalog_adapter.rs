@@ -10,9 +10,40 @@ use wow_persistence::{
     WorldAuxiliaryCatalogPersistencePortLikeCpp, WorldAuxiliaryRowsLoadOutcomeLikeCpp,
 };
 
-use crate::field_like_cpp::FieldRowLikeCpp;
+use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::result::collect_rows_like_cpp;
 use crate::{WorldDatabase, WorldStatements};
+
+fn map_graveyard_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<GraveyardZonePersistenceRowLikeCpp> {
+    Ok(GraveyardZonePersistenceRowLikeCpp {
+        safe_loc_id: row.get_like_cpp(0, "graveyard_zone.ID")?,
+        ghost_zone_id: row.get_like_cpp(1, "graveyard_zone.GhostZone")?,
+    })
+}
+
+fn map_scene_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SceneTemplatePersistenceRowLikeCpp> {
+    Ok(SceneTemplatePersistenceRowLikeCpp {
+        scene_id: row.get_like_cpp(0, "scene_template.SceneId")?,
+        flags: row.get_like_cpp(1, "scene_template.Flags")?,
+        script_package_id: row.get_like_cpp(2, "scene_template.ScriptPackageID")?,
+        encrypted: row.get_like_cpp(3, "scene_template.Encrypted")?,
+        script_name: row.get_string_like_cpp(4, "scene_template.ScriptName")?,
+    })
+}
+
+fn map_spawn_group_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpawnGroupTemplatePersistenceRowLikeCpp> {
+    Ok(SpawnGroupTemplatePersistenceRowLikeCpp {
+        group_id: row.get_like_cpp(0, "spawn_group_template.groupId")?,
+        name: row.get_string_like_cpp(1, "spawn_group_template.groupName")?,
+        flags: row.get_like_cpp(2, "spawn_group_template.groupFlags")?,
+    })
+}
 
 pub struct MariaDbWorldAuxiliaryCatalogPersistenceAdapterLikeCpp {
     world_db: Arc<WorldDatabase>,
@@ -48,62 +79,22 @@ impl MariaDbWorldAuxiliaryCatalogPersistenceAdapterLikeCpp {
 
     async fn graveyard_rows(&self) -> Result<Vec<GraveyardZonePersistenceRowLikeCpp>> {
         let stmt = self.world_db.prepare(WorldStatements::SEL_GRAVEYARD_ZONE);
-        let mut result = self.world_db.query(&stmt).await?;
-        let mut rows = Vec::new();
-        if !result.is_empty() {
-            loop {
-                rows.push(GraveyardZonePersistenceRowLikeCpp {
-                    safe_loc_id: result.read(0),
-                    ghost_zone_id: result.read(1),
-                });
-                if !result.next_row() {
-                    break;
-                }
-            }
-        }
-        Ok(rows)
+        let result = self.world_db.query(&stmt).await?;
+        collect_rows_like_cpp(result, "graveyard_zone", map_graveyard_row_like_cpp)
     }
 
     async fn scene_rows(&self) -> Result<Vec<SceneTemplatePersistenceRowLikeCpp>> {
         let stmt = self.world_db.prepare(WorldStatements::SEL_SCENE_TEMPLATES);
-        let mut result = self.world_db.query(&stmt).await?;
-        let mut rows = Vec::new();
-        if !result.is_empty() {
-            loop {
-                rows.push(SceneTemplatePersistenceRowLikeCpp {
-                    scene_id: result.read(0),
-                    flags: result.read(1),
-                    script_package_id: result.read(2),
-                    encrypted: result.read(3),
-                    script_name: result.read(4),
-                });
-                if !result.next_row() {
-                    break;
-                }
-            }
-        }
-        Ok(rows)
+        let result = self.world_db.query(&stmt).await?;
+        collect_rows_like_cpp(result, "scene_template", map_scene_row_like_cpp)
     }
 
     async fn spawn_group_rows(&self) -> Result<Vec<SpawnGroupTemplatePersistenceRowLikeCpp>> {
         let stmt = self
             .world_db
             .prepare(WorldStatements::SEL_SPAWN_GROUP_TEMPLATES);
-        let mut result = self.world_db.query(&stmt).await?;
-        let mut rows = Vec::new();
-        if !result.is_empty() {
-            loop {
-                rows.push(SpawnGroupTemplatePersistenceRowLikeCpp {
-                    group_id: result.read(0),
-                    name: result.read(1),
-                    flags: result.read(2),
-                });
-                if !result.next_row() {
-                    break;
-                }
-            }
-        }
-        Ok(rows)
+        let result = self.world_db.query(&stmt).await?;
+        collect_rows_like_cpp(result, "spawn_group_template", map_spawn_group_row_like_cpp)
     }
 
     async fn trinity_string_rows(&self) -> Result<Vec<TrinityStringPersistenceRowLikeCpp>> {
@@ -199,6 +190,62 @@ mod tests {
             WorldStatements::SEL_SPAWN_GROUP_TEMPLATES
                 .sql()
                 .contains("spawn_group_template")
+        );
+    }
+
+    #[test]
+    fn auxiliary_row_mappers_decode_schema_widths_and_fail_closed() {
+        use NativeFieldLikeCpp as Native;
+
+        assert_eq!(
+            map_graveyard_row_like_cpp(&[Native::UInt32(10), Native::UInt32(41)]).unwrap(),
+            GraveyardZonePersistenceRowLikeCpp {
+                safe_loc_id: 10,
+                ghost_zone_id: 41,
+            }
+        );
+        assert!(map_graveyard_row_like_cpp(&[Native::Int64(-1), Native::UInt32(41)]).is_err());
+
+        assert_eq!(
+            map_scene_row_like_cpp(&[
+                Native::UInt32(77),
+                Native::UInt32(3),
+                Native::UInt32(900),
+                Native::UInt8(1),
+                Native::Text("scene_script".into()),
+            ])
+            .unwrap(),
+            SceneTemplatePersistenceRowLikeCpp {
+                scene_id: 77,
+                flags: 3,
+                script_package_id: 900,
+                encrypted: 1,
+                script_name: "scene_script".into(),
+            }
+        );
+        assert!(
+            map_scene_row_like_cpp(&[
+                Native::UInt32(77),
+                Native::UInt32(3),
+                Native::UInt32(900),
+                Native::Unsupported("NEWDECIMAL".into()),
+                Native::Text(String::new()),
+            ])
+            .is_err()
+        );
+
+        assert_eq!(
+            map_spawn_group_row_like_cpp(&[
+                Native::UInt32(5),
+                Native::Text("grp".into()),
+                Native::UInt32(2),
+            ])
+            .unwrap(),
+            SpawnGroupTemplatePersistenceRowLikeCpp {
+                group_id: 5,
+                name: "grp".into(),
+                flags: 2,
+            }
         );
     }
 }

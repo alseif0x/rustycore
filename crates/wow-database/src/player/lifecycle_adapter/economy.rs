@@ -3,6 +3,7 @@
 
 use super::player_currency_save_statements_like_cpp;
 use crate::CharacterDatabase;
+use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
 use crate::params::PreparedStatement;
 use crate::statements::{CharStatements, LoginStatements};
 use crate::transaction::{SqlTransaction, bind_param};
@@ -237,7 +238,8 @@ pub(super) fn guild_bank_repair_statements_like_cpp(
 ) -> Vec<PreparedStatement> {
     let mut statements = Vec::with_capacity(4 + request.durability_repairs.len());
 
-    let mut withdraw = PreparedStatement::for_statement(CharStatements::INS_GUILD_MEMBER_WITHDRAW_MONEY);
+    let mut withdraw =
+        PreparedStatement::for_statement(CharStatements::INS_GUILD_MEMBER_WITHDRAW_MONEY);
     withdraw.set_u64(0, request.player_guid);
     withdraw.set_u64(1, new_withdrawn_money);
     statements.push(withdraw);
@@ -272,6 +274,19 @@ pub(super) fn guild_bank_repair_statements_like_cpp(
     statements
 }
 
+fn map_guild_bank_repair_allowance_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> anyhow::Result<PlayerGuildBankRepairAllowanceLikeCpp> {
+    Ok(PlayerGuildBankRepairAllowanceLikeCpp {
+        guild_id: row.get_like_cpp(0, "guild_member.guildid")?,
+        rank_id: row.get_like_cpp(1, "guild_member.rank")?,
+        bank_money: row.get_like_cpp(2, "guild.BankMoney")?,
+        rank_rights: row.get_like_cpp(3, "guild_rank.rights")?,
+        bank_money_per_day: row.get_like_cpp(4, "guild_rank.BankMoneyPerDay")?,
+        withdrawn_money: row.get_like_cpp(5, "guild_member_withdraw.money")?,
+    })
+}
+
 pub(super) async fn load_guild_bank_repair_allowance_in_db_like_cpp(
     character_db: &CharacterDatabase,
     player_guid: u64,
@@ -279,51 +294,16 @@ pub(super) async fn load_guild_bank_repair_allowance_in_db_like_cpp(
     let mut statement = PreparedStatement::new(SEL_GUILD_BANK_REPAIR_ALLOWANCE_LIKE_CPP);
     statement.set_u64(0, player_guid);
     match character_db.query(&statement).await {
-        Ok(result) if result.is_empty() => {
-            PlayerGuildBankRepairAllowanceOutcomeLikeCpp::NotInGuild
-        }
-        Ok(result) => {
-            let Some(guild_id) = result.try_read::<u64>(0) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild_member.guildid column".to_owned(),
-                };
-            };
-            let Some(rank_id) = result.try_read::<u8>(1) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild_member.rank column".to_owned(),
-                };
-            };
-            let Some(bank_money) = result.try_read::<u64>(2) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild.BankMoney column".to_owned(),
-                };
-            };
-            let Some(rank_rights) = result.try_read::<u32>(3) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild_rank.rights column".to_owned(),
-                };
-            };
-            let Some(bank_money_per_day) = result.try_read::<u32>(4) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild_rank.BankMoneyPerDay column".to_owned(),
-                };
-            };
-            let Some(withdrawn_money) = result.try_read::<u64>(5) else {
-                return PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
-                    reason: "malformed guild_member_withdraw.money column".to_owned(),
-                };
-            };
-            PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Allowance(
-                PlayerGuildBankRepairAllowanceLikeCpp {
-                    guild_id,
-                    rank_id,
-                    bank_money,
-                    rank_rights,
-                    bank_money_per_day,
-                    withdrawn_money,
-                },
-            )
-        }
+        Ok(result) if result.is_empty() => PlayerGuildBankRepairAllowanceOutcomeLikeCpp::NotInGuild,
+        Ok(result) => match result
+            .native_row_like_cpp()
+            .and_then(|row| map_guild_bank_repair_allowance_row_like_cpp(&row))
+        {
+            Ok(allowance) => PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Allowance(allowance),
+            Err(error) => PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
+                reason: error.to_string(),
+            },
+        },
         Err(error) => PlayerGuildBankRepairAllowanceOutcomeLikeCpp::Failed {
             reason: error.to_string(),
         },
@@ -397,22 +377,21 @@ pub(super) async fn persist_guild_bank_repair_in_db_like_cpp(
         };
     }
 
-    let max_log_guid = match sqlx::query_scalar::<_, u64>(
-        SEL_GUILD_BANK_MONEY_EVENTLOG_MAX_GUID_LIKE_CPP,
-    )
-    .bind(request.guild_id)
-    .bind(GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP)
-    .fetch_one(&mut *tx)
-    .await
-    {
-        Ok(guid) => guid as u32,
-        Err(error) => {
-            let _ = tx.rollback().await;
-            return PlayerGuildBankRepairPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
-                reason: error.to_string(),
-            };
-        }
-    };
+    let max_log_guid =
+        match sqlx::query_scalar::<_, u64>(SEL_GUILD_BANK_MONEY_EVENTLOG_MAX_GUID_LIKE_CPP)
+            .bind(request.guild_id)
+            .bind(GUILD_BANK_MONEY_LOGS_TAB_LIKE_CPP)
+            .fetch_one(&mut *tx)
+            .await
+        {
+            Ok(guid) => guid as u32,
+            Err(error) => {
+                let _ = tx.rollback().await;
+                return PlayerGuildBankRepairPersistenceOutcomeLikeCpp::DefinitelyRolledBack {
+                    reason: error.to_string(),
+                };
+            }
+        };
     let next_log_guid = (max_log_guid % GUILD_BANK_MAX_EVENTLOG_ENTRIES_LIKE_CPP) + 1;
     let new_bank_money = allowance.bank_money - request.amount;
     let new_withdrawn_money = allowance.withdrawn_money.saturating_add(request.amount);
