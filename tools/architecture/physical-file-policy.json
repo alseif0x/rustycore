@@ -12,13 +12,6 @@
       "review_checkpoint": "584:C4"
     },
     {
-      "path": "crates/wow-map/src/map/mod.rs",
-      "observed_lines": 2609,
-      "ceiling_lines": 2609,
-      "split": "Separate map phase orchestration, object admission and spatial/grid capabilities while retaining one Map owner. C4-7a moved outcome/status DTOs and relocation-plan types to map/outcomes_{world,update,lifecycle}.rs and map/plans.rs (5135 -> 2609); C4-7b splits the remaining impl Map into child modules to retire this row.",
-      "review_checkpoint": "584:C4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/loot_test_shims.rs",
       "observed_lines": 434,
       "ceiling_lines": 434,
