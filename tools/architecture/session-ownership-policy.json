@@ -53498,6 +53498,19 @@
           "enclosing": "fn spawn_canonical_map_update_loop",
           "registry": "PlayerRegistry",
           "operation": "argument_escape",
+          "symbol": "deliver_admitted_creature_lifecycle_talks_like_cpp",
+          "visibility": "pub (crate)",
+          "cfg": [],
+          "fingerprint": "& player_registry",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::runtime::map::update_loop",
+          "source": "crates/world-server/src/runtime/map/update_loop.rs",
+          "enclosing": "fn spawn_canonical_map_update_loop",
+          "registry": "PlayerRegistry",
+          "operation": "argument_escape",
           "symbol": "deliver_canonical_creature_phases_like_cpp",
           "visibility": "pub (crate)",
           "cfg": [],
@@ -53632,6 +53645,19 @@
           "visibility": "pub (crate)",
           "cfg": [],
           "fingerprint": "& player_registry",
+          "count": 1
+        },
+        {
+          "package": "world-server",
+          "module": "crate::runtime::map::update_loop",
+          "source": "crates/world-server/src/runtime/map/update_loop.rs",
+          "enclosing": "fn spawn_canonical_map_update_loop",
+          "registry": "GroupRegistry",
+          "operation": "member",
+          "symbol": "group_registry",
+          "visibility": "pub (crate)",
+          "cfg": [],
+          "fingerprint": "rt . group_registry",
           "count": 1
         },
         {

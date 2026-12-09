@@ -117,15 +117,25 @@ fn collect_creature_module_events_like_cpp(
     use wow_world_entities::creature_aggro_contracts::{
         CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp,
     };
-    if !outcome.record_module_events_like_cpp {
-        return;
-    }
     for guid in guids {
         let Some(creature) = store.lifecycle_creature_mut_like_cpp(map_id, instance_id, *guid)
         else {
             continue;
         };
         let state = creature.runtime_state_mut();
+        if state.module_added_to_world_pending_like_cpp {
+            outcome
+                .spawned_guids_like_cpp
+                .push((map_id, instance_id, *guid));
+        }
+        if state.module_died_pending_like_cpp {
+            outcome
+                .died_guids_like_cpp
+                .push((map_id, instance_id, *guid));
+        }
+        if !outcome.record_module_events_like_cpp {
+            continue;
+        }
         let added = std::mem::take(&mut state.module_added_to_world_pending_like_cpp);
         let died = std::mem::take(&mut state.module_died_pending_like_cpp);
         for (pending, kind) in [
@@ -443,7 +453,12 @@ pub(crate) fn run_creature_lifecycle_phase_on_store_like_cpp(
                 )
             });
             match admitted {
-                Some(_) => ReadyRespawnAdmissionLikeCpp::Admitted,
+                Some(_) => {
+                    outcome
+                        .spawned_guids_like_cpp
+                        .push((residence.map_id, residence.instance_id, guid));
+                    ReadyRespawnAdmissionLikeCpp::Admitted
+                }
                 None if store.lifecycle_with_canonical_like_cpp(|manager| {
                     canonical_creature_incarnation_exists_like_cpp(manager, residence, guid)
                 }) =>

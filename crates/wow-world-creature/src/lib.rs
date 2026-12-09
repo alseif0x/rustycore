@@ -111,11 +111,19 @@ mod creature_phase_store;
 mod creature_spell_actions;
 mod creature_spell_tick;
 mod creature_spell_validation;
+mod creature_text_runtime;
 mod creature_threat;
 mod creature_tick;
 mod native_player_death;
 mod player_melee_victims;
 mod player_tick;
+pub use creature_text_runtime::{
+    CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
+    CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
+    creature_ai_talk_like_cpp, deliver_admitted_creature_lifecycle_talks_like_cpp,
+    deliver_creature_text_packets_like_cpp, dispatch_canonical_creature_lifecycle_talks_like_cpp,
+    send_creature_chat_like_cpp, trigger_creature_smart_talk_like_cpp,
+};
 pub use native_player_death::{
     CommittedMapCreatureMelee, MapPlayerCombatCall, MapPlayerCombatCallback,
     NativePlayerDeathFailure, PendingMapPlayerDeath,

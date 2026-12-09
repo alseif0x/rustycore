@@ -187,6 +187,62 @@ impl PlayerRegistry {
         })
     }
 
+    /// Snapshot connected in-world players for `CreatureTextMgr` multi-recipient
+    /// delivery across `Normal`/`Area`/`Zone`/`Map`/`World`/`Personal`/`Party` (#27).
+    #[must_use]
+    pub fn creature_text_recipients(
+        &self,
+        group_for_player: impl Fn(ObjectGuid) -> Option<ObjectGuid>,
+    ) -> Vec<PlayerCreatureTextRecipientLikeCpp> {
+        let guids: Vec<_> = self.entries.iter().map(|entry| *entry.key()).collect();
+        guids
+            .into_iter()
+            .filter_map(|guid| {
+                let (registration, placement, name, locale, race) = {
+                    let entry = self.entries.get(&guid)?;
+                    if !entry.placement.is_in_world {
+                        return None;
+                    }
+                    (
+                        PlayerRegistration {
+                            guid,
+                            generation: entry.generation,
+                        },
+                        entry.placement,
+                        entry.identity.player_name.clone(),
+                        entry.identity.locale.clone(),
+                        entry.identity.race,
+                    )
+                };
+                let (zone_id, area_id, is_game_master) = self
+                    .canonical_at(guid, placement.map_id, placement.instance_id, |player| {
+                        (
+                            player.gameplay_state().world_local.zone_id_like_cpp(),
+                            player.gameplay_state().world_local.area_id_like_cpp(),
+                            player.is_game_master_like_cpp(),
+                        )
+                    })
+                    .unwrap_or((0, 0, false));
+                let group_guid = group_for_player(guid);
+                Some(PlayerCreatureTextRecipientLikeCpp {
+                    registration,
+                    guid,
+                    name,
+                    locale,
+                    map_id: placement.map_id,
+                    instance_id: placement.instance_id,
+                    zone_id,
+                    area_id,
+                    position: placement.position,
+                    team: crate::session::player_team_for_race_cpp(race),
+                    is_game_master,
+                    is_in_world: placement.is_in_world,
+                    group_guid,
+                })
+            })
+            .collect()
+    }
+
     /// Resolve one connected chat/social identity by case-insensitive player
     /// name without exposing the directory iterator.
     #[must_use]

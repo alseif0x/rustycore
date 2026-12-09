@@ -275,6 +275,50 @@ impl ServerPacket for NewTaxiPath {
     fn write(&self, _pkt: &mut WorldPacket) {}
 }
 
+/// C++ `WorldPackets::Misc::PlaySound` (`MiscPackets.cpp:509-516`,
+/// `SMSG_PLAY_SOUND = 0x276C`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaySound {
+    pub sound_kit_id: i32,
+    pub source_object_guid: ObjectGuid,
+    pub broadcast_text_id: i32,
+}
+
+impl ServerPacket for PlaySound {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PlaySound;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.sound_kit_id);
+        pkt.write_packed_guid(&self.source_object_guid);
+        pkt.write_int32(self.broadcast_text_id);
+    }
+}
+
+/// C++ `WorldPackets::Misc::PlayObjectSound` (`MiscPackets.cpp:498-507`,
+/// `SMSG_PLAY_OBJECT_SOUND = 0x276E`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayObjectSound {
+    pub sound_kit_id: i32,
+    pub source_object_guid: ObjectGuid,
+    pub target_object_guid: ObjectGuid,
+    pub position: Position,
+    pub broadcast_text_id: i32,
+}
+
+impl ServerPacket for PlayObjectSound {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PlayObjectSound;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.sound_kit_id);
+        pkt.write_packed_guid(&self.source_object_guid);
+        pkt.write_packed_guid(&self.target_object_guid);
+        pkt.write_float(self.position.x);
+        pkt.write_float(self.position.y);
+        pkt.write_float(self.position.z);
+        pkt.write_int32(self.broadcast_text_id);
+    }
+}
+
 /// C++ `WorldPackets::Taxi::ShowTaxiNodesWindowInfo` (`TaxiPackets.h:57-61`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShowTaxiNodesWindowInfo {

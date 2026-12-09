@@ -4,26 +4,8 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 //! #1263 F6-8D3b-1: the canonical map creature runtime.
-//!
-//! C++ `Map::Update` (`Maps/Map.cpp:669-760`) drives the map's sessions, runs
-//! `ProcessRespawns`, then visits the active cells and calls `Creature::Update`
-//! for every object they hold, and only then `SendObjectUpdates`. Under the
-//! `CanonicalMap` owner the canonical map update loop does the same with the
-//! admitted canonical executor: after the session phase and the respawn phase
-//! of a split tick, and before its object visitors, it admits the creatures of
-//! each admitted map's `NearbyCells` selection and runs every creature phase on
-//! the canonical incarnations in place. Required Player combat continuations
-//! release every guard and await the existing Session phase rail.
-//!
-//! Exclusivity. This is the only creature runtime: #1263 F6-8D3b-2 stopped
-//! spawning the legacy global creature loop and F6-8E deleted it, the
-//! per-session creature ticks and the owner value that selected between them.
-//! The executor's single-owner lease serialises its own transition claims.
-//!
-//! Delivery. Player combat preludes finish before their following swing or
-//! native death. Other outputs retain their deferred delivery. Lifecycle DB
-//! intents enter the existing writer under its mutation-order gate before a
-//! later awaited Player callback can fail and abandon the tick.
+//! Drives admitted canonical creatures in C++ `Map::Update` order and delivers
+//! deferred combat, lifecycle, movement, spell, melee, and `creature_text` output.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -53,6 +35,7 @@ pub(crate) struct CanonicalCreatureRuntimeLikeCpp {
     pub(crate) terrain: Option<Arc<wow_world::terrain::LiveTerrainHeights>>,
     pub(crate) lease: wow_world::session::SharedCreatureExecutionLeaseLikeCpp,
     pub(crate) player_melee_phase_state: wow_world::session::PlayerMeleePhaseStateLikeCpp,
+    pub(crate) creature_texts: Option<Arc<wow_world::session::CreatureTextCatalogsLikeCpp>>,
     pub(crate) probe: Arc<CanonicalCreatureRuntimeProbeLikeCpp>,
 }
 
@@ -201,8 +184,23 @@ impl CanonicalCreatureRuntimeLikeCpp {
                 wow_world::session::CreatureExecutionLeaseLikeCpp::new(),
             )),
             player_melee_phase_state: wow_world::session::PlayerMeleePhaseStateLikeCpp::default(),
+            creature_texts: None,
             probe: Arc::new(CanonicalCreatureRuntimeProbeLikeCpp::default()),
         }
+    }
+
+    pub(crate) fn with_creature_texts_like_cpp(mut self, texts: Arc<wow_world::session::CreatureTextCatalogsLikeCpp>) -> Self {
+        self.creature_texts = Some(texts);
+        self
+    }
+
+    pub(crate) async fn load_creature_texts_like_cpp(world_db: &wow_database::WorldDatabase, data_dir: &str, locale: &str, emotes: &wow_data::EmotesStore, say: f32, yell: f32, emote: f32, realm_id: u32) -> Arc<wow_world::session::CreatureTextCatalogsLikeCpp> {
+        let bct = wow_data::BroadcastTextStore::load(data_dir, locale).ok().map(Arc::new);
+        let (rows, locs) = wow_database::world::load_creature_text_rows_like_cpp(world_db).await.unwrap_or_default();
+        let texts = Arc::new(wow_data::CreatureTextStoreLikeCpp::from_rows_like_cpp(rows.into_iter().map(|r| wow_data::CreatureTextEntryLikeCpp { creature_id: r.creature_id, group_id: r.group_id, id: r.id, text: r.text, chat_type: wow_constants::ChatMsg::from_u8_like_cpp(r.chat_type).unwrap_or(wow_constants::ChatMsg::Say), language: u32::from(r.language.max(0) as u8), probability: r.probability, emote: r.emote, duration: r.duration, sound: r.sound, sound_play_type: wow_data::SoundKitPlayTypeLikeCpp::from_u8_like_cpp(r.sound_play_type).unwrap_or_default(), broadcast_text_id: r.broadcast_text_id.max(0) as u32, text_range: wow_data::CreatureTextRangeLikeCpp::from_u8_like_cpp(r.text_range).unwrap_or_default() }), locs.into_iter().map(|l| (l.creature_id, l.group_id, l.id, l.locale, l.text)), bct.as_deref(), Some(emotes)));
+        let smart_rows = wow_database::world::load_smart_talk_rows_like_cpp(world_db).await.unwrap_or_default();
+        let smart = Arc::new(wow_data::SmartTalkCatalogLikeCpp::from_bindings_like_cpp(smart_rows.into_iter().filter_map(|r| Some(wow_data::SmartTalkBindingLikeCpp { entry_or_guid: r.entry_or_guid, trigger: wow_data::SmartTalkTriggerKindLikeCpp::from_smart_event_type_like_cpp(r.event_type)?, text_group: r.text_group, event_chance: r.event_chance, use_talk_target: r.use_talk_target, event_flags: r.event_flags }))));
+        Arc::new(wow_world::session::CreatureTextCatalogsLikeCpp::from_loaded_parts_like_cpp(texts, smart, bct, say, yell, emote, realm_id))
     }
 
     /// Read the registry snapshots before any guard.
