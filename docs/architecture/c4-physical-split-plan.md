@@ -113,3 +113,13 @@ should land at 1000 lines or less, so they do not add new cohesion-review flags.
    make `shim_row_errors` read a separate registry, and update its self-test to match. The
    rows exist to ratchet test shims, not to track physical debt.
 3. Add `584:C4` to `completed_checkpoints`. Then `physical-files --terminal` must pass.
+
+## Completion record
+
+Closed on `3.4.3` after landing all physical split slices (`C4-1` PR #1571, `C4-2` PR #1572,
+`C4-3` PR #1573, `C4-4` PR #1574, `C4-5` retired earlier, `C4-6a` PR #1575, `C4-6b` PR #1576,
+`C4-7a` PR #1577, `C4-7b` PR #1578, `C4-8a..c` PR #1579/#1580/#1581). Zero handwritten source
+files exceed 2,000 lines across the workspace (4,101 files). The 44 `handlers/*_test_shims.rs`
+ratchet rows (all under 600 lines) are re-tagged from `584:C4` to `1441:T4`, `"584:C4"` is
+recorded in `completed_checkpoints`, and `check_architecture.py physical-files --terminal`
+passes.
