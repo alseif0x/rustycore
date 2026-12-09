@@ -8,8 +8,58 @@ use wow_world_core::session::{HubMut, HubRef};
 mod effect_queries;
 mod spell_hit_authority;
 
+/// C++ `Unit::GetHighestExclusiveSameEffectSpellGroupValue` (`Unit.cpp:13332-13354`):
+/// for active `(spell_id, amount)` effects of one aura type, retains every effect
+/// not belonging to any `ExclusiveSameEffect` group and keeps only the single
+/// highest `abs(amount)` effect per `ExclusiveSameEffect` spell group.
+fn dedup_exclusive_same_effect_group_amounts_like_cpp(
+    effects: &[(i32, i32)],
+    spell_groups: Option<&wow_data::SpellGroupStoreLikeCpp>,
+    stack_rules: Option<&wow_data::SpellGroupStackRuleStoreLikeCpp>,
+    spell_chains: Option<&wow_data::SpellChainStoreLikeCpp>,
+) -> Vec<i32> {
+    let (Some(groups), Some(rules)) = (spell_groups, stack_rules) else {
+        return effects.iter().map(|&(_, amount)| amount).collect();
+    };
+    let mut ungrouped = Vec::new();
+    let mut best_by_group: std::collections::BTreeMap<u32, i32> = std::collections::BTreeMap::new();
+    for &(spell_id, amount) in effects {
+        let Ok(spell_id_u32) = u32::try_from(spell_id) else {
+            ungrouped.push(amount);
+            continue;
+        };
+        let group_ids = groups.spell_spell_group_map_bounds_like_cpp(spell_id_u32, |id| {
+            spell_chains.map_or(id, |chains| chains.first_spell_in_chain_like_cpp(id))
+        });
+        let mut matched_exclusive_same_effect = false;
+        for &group_id in group_ids {
+            if rules.spell_group_stack_rule_like_cpp(group_id)
+                == wow_data::SpellGroupStackRuleLikeCpp::ExclusiveSameEffect
+            {
+                matched_exclusive_same_effect = true;
+                best_by_group
+                    .entry(group_id)
+                    .and_modify(|best| {
+                        if amount.unsigned_abs() > best.unsigned_abs() {
+                            *best = amount;
+                        }
+                    })
+                    .or_insert(amount);
+            }
+        }
+        if !matched_exclusive_same_effect {
+            ungrouped.push(amount);
+        }
+    }
+    ungrouped.extend(best_by_group.into_values());
+    ungrouped
+}
+
 fn attack_speed_multipliers_like_cpp(
     mut query: impl FnMut(i32) -> Option<Vec<(i32, i32)>>,
+    spell_groups: Option<&wow_data::SpellGroupStoreLikeCpp>,
+    stack_rules: Option<&wow_data::SpellGroupStackRuleStoreLikeCpp>,
+    spell_chains: Option<&wow_data::SpellChainStoreLikeCpp>,
 ) -> [f32; 3] {
     use wow_data::spell::aura_types::{
         SPELL_AURA_MELEE_SLOW, SPELL_AURA_MOD_ATTACKSPEED, SPELL_AURA_MOD_MELEE_HASTE,
@@ -19,8 +69,19 @@ fn attack_speed_multipliers_like_cpp(
     };
 
     let mut multipliers = [1.0_f32; 3];
-    let mut apply = |aura_type: i32, attacks: &[usize]| {
-        for (_, amount) in query(aura_type).unwrap_or_default() {
+    let mut apply = |aura_type: i32, attacks: &[usize], dedup_group: bool| {
+        let raw = query(aura_type).unwrap_or_default();
+        let amounts = if dedup_group {
+            dedup_exclusive_same_effect_group_amounts_like_cpp(
+                &raw,
+                spell_groups,
+                stack_rules,
+                spell_chains,
+            )
+        } else {
+            raw.into_iter().map(|(_, amount)| amount).collect()
+        };
+        for amount in amounts {
             let amount = amount as f32;
             let factor = if amount > 0.0 {
                 100.0 / (100.0 + amount)
@@ -34,15 +95,15 @@ fn attack_speed_multipliers_like_cpp(
             }
         }
     };
-    apply(SPELL_AURA_MOD_ATTACKSPEED, &[0]);
-    apply(SPELL_AURA_MOD_MELEE_HASTE, &[0, 1]);
-    apply(SPELL_AURA_MOD_MELEE_HASTE_2, &[0, 1]);
-    apply(SPELL_AURA_MOD_MELEE_HASTE_3, &[0, 1]);
-    apply(SPELL_AURA_MOD_RANGED_HASTE, &[2]);
-    apply(SPELL_AURA_MOD_MELEE_RANGED_HASTE, &[0, 1, 2]);
-    apply(SPELL_AURA_MOD_MELEE_RANGED_HASTE_2, &[0, 1, 2]);
-    apply(SPELL_AURA_MELEE_SLOW, &[0, 1, 2]);
-    apply(SPELL_AURA_MOD_SPEED_SLOW_ALL, &[0, 1, 2]);
+    apply(SPELL_AURA_MOD_ATTACKSPEED, &[0], false);
+    apply(SPELL_AURA_MOD_MELEE_HASTE, &[0, 1], true);
+    apply(SPELL_AURA_MOD_MELEE_HASTE_2, &[0, 1], false);
+    apply(SPELL_AURA_MOD_MELEE_HASTE_3, &[0, 1], false);
+    apply(SPELL_AURA_MOD_RANGED_HASTE, &[2], false);
+    apply(SPELL_AURA_MOD_MELEE_RANGED_HASTE, &[0, 1, 2], false);
+    apply(SPELL_AURA_MOD_MELEE_RANGED_HASTE_2, &[0, 1, 2], false);
+    apply(SPELL_AURA_MELEE_SLOW, &[0, 1, 2], true);
+    apply(SPELL_AURA_MOD_SPEED_SLOW_ALL, &[0, 1, 2], false);
     multipliers
 }
 
@@ -153,19 +214,19 @@ impl SessionSpellState {
     /// C++ `AuraEffect::HandleModAttackSpeed`/`HandleModMeleeSpeedPct`/
     /// `HandleModCombatSpeedPct`/`HandleAuraModRangedHaste`
     /// (`SpellAuraEffects.cpp:4353-4393`): the per-attack `m_modAttackSpeedPct`
-    /// product over the player's active attack-speed auras.
-    ///
-    /// `Unit::ApplyAttackTimePercentMod` converts a positive amount with
-    /// `100 / (100 + amount)` and a negative amount with `(100 - amount) / 100`,
-    /// which this reproduces. Boundary: the C++
-    /// `GetHighestExclusiveSameEffectSpellGroupValue` de-duplication of
-    /// `SPELL_AURA_MOD_MELEE_HASTE`/`MELEE_SLOW` needs the spell-group tables
-    /// that the represented session does not load yet, so every active effect is
-    /// multiplied here.
+    /// product over the player's active attack-speed auras, applying C++
+    /// `Unit::GetHighestExclusiveSameEffectSpellGroupValue` deduplication for
+    /// `SPELL_AURA_MOD_MELEE_HASTE` and `SPELL_AURA_MELEE_SLOW`.
     pub fn represented_attack_speed_multipliers_like_cpp(&self, hub: HubRef<'_>) -> [f32; 3] {
-        attack_speed_multipliers_like_cpp(|aura_type| {
-            hub.resolved_aura_effects_by_spell_aura_type_like_cpp(aura_type)
-        })
+        attack_speed_multipliers_like_cpp(
+            |aura_type| hub.resolved_aura_effect_amounts_by_spell_like_cpp(aura_type),
+            hub.catalogs.spell_catalogs.spell_group_store.as_deref(),
+            hub.catalogs
+                .spell_catalogs
+                .spell_group_stack_rule_store
+                .as_deref(),
+            hub.catalogs.spell_catalogs.spell_chain_store.as_deref(),
+        )
     }
 
     pub fn represented_attack_speed_multipliers_with_access_like_cpp(
@@ -173,9 +234,42 @@ impl SessionSpellState {
         player: &wow_world_core::session::PlayerAuraRemovalAccessLikeCpp<'_>,
         spell_store: Option<&wow_data::SpellStore>,
     ) -> [f32; 3] {
-        attack_speed_multipliers_like_cpp(|aura_type| {
-            player.aura_effects_by_spell_aura_type_like_cpp(spell_store, aura_type)
-        })
+        self.represented_attack_speed_multipliers_with_groups_like_cpp(
+            player,
+            spell_store,
+            None,
+            None,
+            None,
+        )
+    }
+
+    pub fn represented_attack_speed_multipliers_with_groups_like_cpp(
+        &self,
+        player: &wow_world_core::session::PlayerAuraRemovalAccessLikeCpp<'_>,
+        spell_store: Option<&wow_data::SpellStore>,
+        spell_groups: Option<&wow_data::SpellGroupStoreLikeCpp>,
+        stack_rules: Option<&wow_data::SpellGroupStackRuleStoreLikeCpp>,
+        spell_chains: Option<&wow_data::SpellChainStoreLikeCpp>,
+    ) -> [f32; 3] {
+        let visible_auras = player.visible_auras_snapshot_like_cpp();
+        attack_speed_multipliers_like_cpp(
+            |aura_type| {
+                let (Some(auras), Some(store)) = (visible_auras.as_ref(), spell_store) else {
+                    return None;
+                };
+                Some(
+                    crate::aura_effects::player_aura_effects_full_by_spell_aura_type_like_cpp(
+                        auras, store, aura_type,
+                    )
+                    .into_iter()
+                    .map(|eff| (eff.spell_id, eff.amount))
+                    .collect(),
+                )
+            },
+            spell_groups,
+            stack_rules,
+            spell_chains,
+        )
     }
 
     pub fn sync_attack_speed_with_access_like_cpp(
@@ -183,47 +277,77 @@ impl SessionSpellState {
         player: &wow_world_core::session::PlayerAuraRemovalAccessLikeCpp<'_>,
         spell_store: Option<&wow_data::SpellStore>,
     ) {
-        let multipliers =
-            self.represented_attack_speed_multipliers_with_access_like_cpp(player, spell_store);
+        self.sync_attack_speed_with_groups_like_cpp(player, spell_store, None, None, None);
+    }
+
+    pub fn sync_attack_speed_with_groups_like_cpp(
+        &self,
+        player: &wow_world_core::session::PlayerAuraRemovalAccessLikeCpp<'_>,
+        spell_store: Option<&wow_data::SpellStore>,
+        spell_groups: Option<&wow_data::SpellGroupStoreLikeCpp>,
+        stack_rules: Option<&wow_data::SpellGroupStackRuleStoreLikeCpp>,
+        spell_chains: Option<&wow_data::SpellChainStoreLikeCpp>,
+    ) {
+        let multipliers = self.represented_attack_speed_multipliers_with_groups_like_cpp(
+            player,
+            spell_store,
+            spell_groups,
+            stack_rules,
+            spell_chains,
+        );
         let autoattack = player
             .autoattack_damage_multiplier_like_cpp(spell_store)
             .max(0.0);
         player.apply_attack_speed_multipliers_like_cpp(multipliers, autoattack);
     }
 
-    /// Re-install the represented attack-time multipliers on the canonical
-    /// Player after any aura mutation, mirroring the C++ aura handlers that call
-    /// `Unit::ApplyAttackTimePercentMod` at apply/remove time.
     /// C++ `Unit::ApplyCastTimePercentMod` (`Unit.cpp:10229-10252`), reached from
     /// `AuraEffect::HandleModCastingSpeed` (`SpellAuraEffects.cpp:4272-4315`)
     /// and `HandleModCombatSpeedPct` (`4330-4351`): the caster's cast-time
     /// multiplier over `SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK` (65),
     /// `SPELL_AURA_HASTE_SPELLS` (216), `SPELL_AURA_MELEE_SLOW` (193) and
-    /// `SPELL_AURA_MOD_SPEED_SLOW_ALL` (252).
+    /// `SPELL_AURA_MOD_SPEED_SLOW_ALL` (252), with
+    /// `Unit::GetHighestExclusiveSameEffectSpellGroupValue` deduplication.
     ///
     /// A total of `1000` or more is C++'s `SetInstantCast(true)`, represented as
-    /// a zero multiplier. Boundary: the spell-group de-duplication and the
-    /// `ModHasteRegen` cooldown-recovery consumer remain unrepresented.
+    /// a zero multiplier.
     pub fn represented_cast_speed_multiplier_like_cpp(&self, hub: HubRef<'_>) -> f32 {
         use wow_data::spell::aura_types::{
             SPELL_AURA_HASTE_SPELLS, SPELL_AURA_MELEE_SLOW, SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK,
             SPELL_AURA_MOD_SPEED_SLOW_ALL,
         };
 
+        let spell_groups = hub.catalogs.spell_catalogs.spell_group_store.as_deref();
+        let stack_rules = hub
+            .catalogs
+            .spell_catalogs
+            .spell_group_stack_rule_store
+            .as_deref();
+        let spell_chains = hub.catalogs.spell_catalogs.spell_chain_store.as_deref();
         let mut multiplier = 1.0_f32;
-        for aura_type in [
-            SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK,
-            SPELL_AURA_HASTE_SPELLS,
-            SPELL_AURA_MELEE_SLOW,
-            SPELL_AURA_MOD_SPEED_SLOW_ALL,
+        for (aura_type, dedup_group) in [
+            (SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK, true),
+            (SPELL_AURA_HASTE_SPELLS, true),
+            (SPELL_AURA_MELEE_SLOW, true),
+            (SPELL_AURA_MOD_SPEED_SLOW_ALL, false),
         ] {
-            for (_, amount) in hub
-                .resolved_aura_effects_by_spell_aura_type_like_cpp(aura_type)
-                .unwrap_or_default()
-            {
-                if amount >= 1000 {
-                    return 0.0;
-                }
+            let raw = hub
+                .resolved_aura_effect_amounts_by_spell_like_cpp(aura_type)
+                .unwrap_or_default();
+            if raw.iter().any(|&(_, amount)| amount >= 1000) {
+                return 0.0;
+            }
+            let amounts = if dedup_group {
+                dedup_exclusive_same_effect_group_amounts_like_cpp(
+                    &raw,
+                    spell_groups,
+                    stack_rules,
+                    spell_chains,
+                )
+            } else {
+                raw.into_iter().map(|(_, amount)| amount).collect()
+            };
+            for amount in amounts {
                 let amount = amount as f32;
                 multiplier *= if amount > 0.0 {
                     100.0 / (100.0 + amount)

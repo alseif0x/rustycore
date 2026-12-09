@@ -96,7 +96,12 @@ impl AuraRemovalCxLikeCpp<'_> {
         &self,
         spell_store: Option<&wow_data::SpellStore>,
     ) {
-        self.spell
-            .sync_attack_speed_with_access_like_cpp(&self.player, spell_store);
+        self.spell.sync_attack_speed_with_groups_like_cpp(
+            &self.player,
+            spell_store,
+            self.spell_group_store,
+            self.spell_group_stack_rule_store,
+            self.spell_chain_store,
+        );
     }
 }

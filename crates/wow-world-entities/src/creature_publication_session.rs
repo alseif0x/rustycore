@@ -120,29 +120,51 @@ pub fn apply_creature_aura_with_provenance_like_cpp<H: WorldEntitiesHostLikeCpp>
     if effects.is_empty() {
         return Err("no represented effects for this aura");
     }
-    let applied = host
+    let difficulty_id = host.core().current_map_difficulty_id_like_cpp();
+    let max_stacks = host
+        .hub_ref()
+        .catalogs
+        .spell_catalogs
+        .spell_aura_options_store
+        .as_deref()
+        .and_then(|store| store.entry_for_spell_difficulty_like_cpp(spell_key, difficulty_id))
+        .map_or(1u8, |entry| {
+            entry.cumulative_aura.min(u32::from(u8::MAX)) as u8
+        })
+        .max(1);
+    let applied_slot = host
         .core_mut()
         .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
             let auras = &mut creature.unit_mut().subsystems_mut().auras;
-            if auras
+            let aura_ref = wow_entities::AuraRef::new(spell_key, caster_guid);
+            let existing_slot = auras
                 .applied_auras
                 .iter()
-                .any(|aura| aura.spell_id == spell_key && aura.caster_guid == caster_guid)
-            {
-                return None;
-            }
-            let slot = (0..u8::MAX).find(|slot| !auras.visible_auras.contains_key(slot))?;
-            auras.add_owned(wow_entities::OwnedAuraRef::new(
-                spell_key,
-                caster_guid,
-                None,
-            ));
-            // C++ `Aura::Create` builds one `AuraEffect` per applied slot
-            // and `GetAuraEffectsByType` reads those effects individually.
-            // The per-slot `AppliedAuraRef` keeps each slot's own amount
-            // and misc value, the convention the pet-load and
-            // threat-snapshot paths already use.
+                .find(|aura| aura.spell_id == spell_key && aura.caster_guid == caster_guid)
+                .map(|aura| aura.slot);
+            let (slot, new_stack) = if let Some(slot) = existing_slot {
+                let current_stack = auras
+                    .loaded_aura_state_like_cpp(aura_ref)
+                    .map_or(1u8, |state| state.stack_amount.max(1));
+                let next_stack = if max_stacks > 1 {
+                    current_stack.saturating_add(1).min(max_stacks)
+                } else {
+                    current_stack
+                };
+                (slot, next_stack)
+            } else {
+                let slot = (0..u8::MAX).find(|slot| !auras.visible_auras.contains_key(slot))?;
+                auras.add_owned(wow_entities::OwnedAuraRef::new(
+                    spell_key,
+                    caster_guid,
+                    None,
+                ));
+                (slot, 1u8)
+            };
+            // C++ `Aura::Create` / `RefreshForCaster` / `ModStackAmount`:
+            // scale each applied effect's amount by `new_stack` and refresh duration.
             for (aura_type, amount, misc_value, effect_index) in &effects {
+                let scaled_amount = amount.saturating_mul(i32::from(new_stack));
                 let effect_ref = wow_entities::AppliedAuraRef::new(
                     spell_key,
                     caster_guid,
@@ -152,23 +174,23 @@ pub fn apply_creature_aura_with_provenance_like_cpp<H: WorldEntitiesHostLikeCpp>
                 auras.register_applied_aura_effect_like_cpp(
                     effect_ref,
                     *aura_type,
-                    *amount,
+                    scaled_amount,
                     *misc_value,
                 );
             }
             auras.set_loaded_aura_state_like_cpp(
-                wow_entities::AuraRef::new(spell_key, caster_guid),
+                aura_ref,
                 wow_entities::LoadedAuraStateLikeCpp::new(
                     i32::try_from(duration_ms).unwrap_or(i32::MAX),
                     i32::try_from(duration_ms).unwrap_or(i32::MAX),
                     0,
-                    1,
+                    new_stack,
                     0,
                 ),
             );
             auras.set_visible_with_application_like_cpp(
                 slot,
-                wow_entities::AuraRef::new(spell_key, caster_guid),
+                aura_ref,
                 wow_entities::VisibleAuraApplicationLikeCpp::new(
                     0,
                     effects
@@ -176,20 +198,18 @@ pub fn apply_creature_aura_with_provenance_like_cpp<H: WorldEntitiesHostLikeCpp>
                         .map(|(_, amount, _, effect_index)| {
                             wow_entities::VisibleAuraEffectAmountLikeCpp {
                                 effect_index: *effect_index,
-                                amount: *amount,
+                                amount: amount.saturating_mul(i32::from(new_stack)),
                             }
                         })
                         .collect(),
                 ),
             );
             auras.set_aura_cast_provenance_like_cpp(slot, provenance);
-            Some(())
+            Some(slot)
         })
         .flatten()
-        .ok_or("creature target unavailable or aura already applied")?;
-    let _ = applied;
-    let slot = canonical_creature_aura_slot_like_cpp(host, target_guid, spell_key, caster_guid)
-        .ok_or("creature aura slot missing after application")?;
+        .ok_or("creature target unavailable or no free aura slot")?;
+    let slot = applied_slot;
     host.world_entities_mut()
         .record_represented_creature_aura_like_cpp(RepresentedCreatureAuraLikeCpp {
             target_guid,
@@ -202,16 +222,6 @@ pub fn apply_creature_aura_with_provenance_like_cpp<H: WorldEntitiesHostLikeCpp>
         });
     publish_creature_aura_slot_update_like_cpp(host, target_guid, slot, true);
     Ok(())
-}
-
-fn canonical_creature_aura_slot_like_cpp<H: WorldEntitiesHostLikeCpp>(
-    host: &mut H,
-    target_guid: ObjectGuid,
-    spell_id: u32,
-    caster_guid: ObjectGuid,
-) -> Option<u8> {
-    let (state, mut hub) = host.split_world_entities_mut();
-    state.canonical_creature_aura_slot_like_cpp(&mut hub, target_guid, spell_id, caster_guid)
 }
 
 /// C++ `AuraApplication` publication: the slot's current state when

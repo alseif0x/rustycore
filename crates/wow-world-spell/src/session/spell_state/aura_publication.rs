@@ -563,12 +563,39 @@ impl SessionSpellState {
         effect_mask: u32,
         #[cfg(any(test, feature = "test-fixtures"))] fixture_level: &u8,
     ) {
+        self.send_aura_update_applied_with_stacks_and_access_like_cpp(
+            player,
+            spell_id,
+            slot,
+            caster,
+            duration,
+            flags,
+            effect_mask,
+            1,
+            #[cfg(any(test, feature = "test-fixtures"))]
+            fixture_level,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_aura_update_applied_with_stacks_and_access_like_cpp(
+        &self,
+        player: &wow_world_core::session::PlayerAuraRemovalAccessLikeCpp<'_>,
+        spell_id: i32,
+        slot: u8,
+        caster: ObjectGuid,
+        duration: u32,
+        flags: u32,
+        effect_mask: u32,
+        stack_count: u8,
+        #[cfg(any(test, feature = "test-fixtures"))] fixture_level: &u8,
+    ) {
         let Some((duration_total, duration_remaining)) =
             legacy_aura_duration_pair(duration, duration)
         else {
             return;
         };
-        self.send_aura_update_applied_from_queries_like_cpp(
+        self.send_aura_update_applied_from_queries_with_stacks_like_cpp(
             &player.packet_publication_like_cpp(),
             spell_id,
             slot,
@@ -577,6 +604,7 @@ impl SessionSpellState {
             duration_remaining,
             flags,
             effect_mask,
+            stack_count.max(1),
             || player.player_guid_like_cpp(),
             || player.aura_difficulty_like_cpp(),
             || {
@@ -620,6 +648,7 @@ impl SessionSpellState {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn send_aura_update_applied_from_queries_like_cpp(
         &self,
         publication: &wow_world_core::session::PacketPublicationAccessLikeCpp<'_>,
@@ -635,6 +664,40 @@ impl SessionSpellState {
         level: impl FnOnce() -> u8,
         map_id: impl FnOnce() -> u16,
     ) {
+        self.send_aura_update_applied_from_queries_with_stacks_like_cpp(
+            publication,
+            spell_id,
+            slot,
+            caster,
+            duration_total,
+            duration_remaining,
+            flags,
+            effect_mask,
+            1,
+            target_guid,
+            difficulty,
+            level,
+            map_id,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn send_aura_update_applied_from_queries_with_stacks_like_cpp(
+        &self,
+        publication: &wow_world_core::session::PacketPublicationAccessLikeCpp<'_>,
+        spell_id: i32,
+        slot: u8,
+        caster: ObjectGuid,
+        duration_total: i32,
+        duration_remaining: i32,
+        flags: u32,
+        effect_mask: u32,
+        stack_count: u8,
+        target_guid: impl FnOnce() -> Option<ObjectGuid>,
+        difficulty: impl FnOnce() -> u8,
+        level: impl FnOnce() -> u8,
+        map_id: impl FnOnce() -> u16,
+    ) {
         let Some(target_guid) = target_guid() else {
             return;
         };
@@ -645,7 +708,7 @@ impl SessionSpellState {
             slot,
             duration_total,
             duration_remaining,
-            stack_count: 1,
+            stack_count: stack_count.max(1),
             aura_flags: flags,
             effect_mask,
             aura_interrupt_flags: 0,

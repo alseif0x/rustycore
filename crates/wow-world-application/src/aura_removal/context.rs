@@ -14,6 +14,9 @@ pub struct AuraApplicationCatalogsLikeCpp<'a> {
     spell_class_options_store: Option<&'a wow_data::SpellClassOptionsStore>,
     spell_duration_store: Option<&'a wow_data::SpellDurationStore>,
     spell_proc_store: Option<&'a wow_data::SpellProcStoreLikeCpp>,
+    spell_group_store: Option<&'a wow_data::SpellGroupStoreLikeCpp>,
+    spell_group_stack_rule_store: Option<&'a wow_data::SpellGroupStackRuleStoreLikeCpp>,
+    spell_chain_store: Option<&'a wow_data::SpellChainStoreLikeCpp>,
     classes_store: Option<&'a wow_data::character_progression::ChrClassesStore>,
     difficulty_store: Option<&'a wow_data::DifficultyStore>,
     item_store: Option<&'a Arc<wow_data::ItemStore>>,
@@ -67,6 +70,9 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
             spell_class_options_store,
             spell_duration_store,
             spell_proc_store,
+            spell_group_store: None,
+            spell_group_stack_rule_store: None,
+            spell_chain_store: None,
             classes_store,
             difficulty_store,
             item_store,
@@ -91,6 +97,18 @@ impl<'a> AuraApplicationCatalogsLikeCpp<'a> {
         store: Option<&'a Arc<wow_data::ServersideSpellStoreLikeCpp>>,
     ) -> Self {
         self.serverside_spell_store = store;
+        self
+    }
+
+    pub fn with_spell_group_stores_like_cpp(
+        mut self,
+        spell_group_store: Option<&'a wow_data::SpellGroupStoreLikeCpp>,
+        spell_group_stack_rule_store: Option<&'a wow_data::SpellGroupStackRuleStoreLikeCpp>,
+        spell_chain_store: Option<&'a wow_data::SpellChainStoreLikeCpp>,
+    ) -> Self {
+        self.spell_group_store = spell_group_store;
+        self.spell_group_stack_rule_store = spell_group_stack_rule_store;
+        self.spell_chain_store = spell_chain_store;
         self
     }
 }
@@ -206,6 +224,9 @@ impl<'a> AuraRemovalCxLikeCpp<'a> {
             spell_class_options_store: catalogs.spell_class_options_store,
             spell_duration_store: catalogs.spell_duration_store,
             spell_proc_store: catalogs.spell_proc_store,
+            spell_group_store: catalogs.spell_group_store,
+            spell_group_stack_rule_store: catalogs.spell_group_stack_rule_store,
+            spell_chain_store: catalogs.spell_chain_store,
             classes_store: catalogs.classes_store,
             difficulty_store: catalogs.difficulty_store,
             item_store: catalogs.item_store,
@@ -395,7 +416,15 @@ pub fn player_aura_application_cx_like_cpp<'a>(
             catalogs.spell_catalogs.spell_shapeshift_form_store(),
         ),
     )
-    .with_serverside_spell_store_like_cpp(catalogs.spell_catalogs.serverside_spell_store.as_ref());
+    .with_serverside_spell_store_like_cpp(catalogs.spell_catalogs.serverside_spell_store.as_ref())
+    .with_spell_group_stores_like_cpp(
+        catalogs.spell_catalogs.spell_group_store.as_deref(),
+        catalogs
+            .spell_catalogs
+            .spell_group_stack_rule_store
+            .as_deref(),
+        catalogs.spell_catalogs.spell_chain_store.as_deref(),
+    );
     AuraRemovalCxLikeCpp::new(
         spell_state,
         inventory,

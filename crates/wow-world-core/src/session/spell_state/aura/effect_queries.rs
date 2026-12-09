@@ -25,7 +25,11 @@ pub(crate) fn aura_effect_amounts_by_spell_from_snapshot_like_cpp(
                     u8::try_from(effect.effect_index).ok() == Some(represented.effect_index)
                 })
                 .map(|represented| represented.amount)
-                .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+                .unwrap_or_else(|| {
+                    effect
+                        .calc_value_no_caster_like_cpp()
+                        .saturating_mul(i32::from(aura.stack_count.max(1)))
+                });
             effects.push((aura.spell_id, amount));
         }
     }
@@ -55,7 +59,11 @@ pub(crate) fn aura_effects_with_spell_and_misc_from_snapshot_like_cpp(
                     u8::try_from(effect.effect_index).ok() == Some(represented.effect_index)
                 })
                 .map(|represented| represented.amount)
-                .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+                .unwrap_or_else(|| {
+                    effect
+                        .calc_value_no_caster_like_cpp()
+                        .saturating_mul(i32::from(aura.stack_count.max(1)))
+                });
             effects.push((aura.spell_id, effect.effect_misc_value_1, amount));
         }
     }
@@ -85,7 +93,11 @@ pub(crate) fn aura_effects_with_misc_values_from_snapshot_like_cpp(
                     u8::try_from(effect.effect_index).ok() == Some(represented.effect_index)
                 })
                 .map(|represented| represented.amount)
-                .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+                .unwrap_or_else(|| {
+                    effect
+                        .calc_value_no_caster_like_cpp()
+                        .saturating_mul(i32::from(aura.stack_count.max(1)))
+                });
             effects.push((
                 effect.effect_misc_value_1,
                 effect.effect_misc_value_2,
