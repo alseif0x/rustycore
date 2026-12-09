@@ -272,8 +272,7 @@ pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) map_difficulty_x_condition_store: Arc<wow_data::MapDifficultyXConditionStore>,
     pub(super) access_requirement_store: Arc<wow_data::AccessRequirementStoreLikeCpp>,
     pub(super) lfg_dungeons_store: Arc<wow_data::LfgDungeonsStore>,
-    pub(super) creature_template_lifecycle_store:
-        Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+    pub(super) creature_template_lifecycle_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
     pub(super) creature_template_mount_store: Arc<wow_data::CreatureTemplateMountStoreLikeCpp>,
     pub(super) creature_display_info_store: Arc<wow_data::CreatureDisplayInfoStore>,
     pub(super) creature_display_info_extra_store: Arc<wow_data::CreatureDisplayInfoExtraStore>,
@@ -294,6 +293,7 @@ pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) phase_group_store: Arc<wow_data::PhaseGroupStore>,
     pub(super) player_area_phases: Arc<wow_world_core::phasing::PlayerAreaPhaseCatalogLikeCpp>,
     pub(super) taxi_network_catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>,
+    pub(super) cinematic_sequences_store: Arc<wow_data::CinematicSequencesStore>,
 }
 
 /// Immutable quest and reputation catalogs not yet borrowed by their owning
@@ -533,6 +533,7 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_phase_group_store(Arc::clone(&self.phase_group_store));
         session.set_player_area_phases_like_cpp(Arc::clone(&self.player_area_phases));
         wow_world::session::install_taxi_network_catalog(session, Arc::clone(&self.taxi_network_catalog));
+        wow_world::session::install_cinematic_sequences_store(session, Arc::clone(&self.cinematic_sequences_store));
     }
 }
 
@@ -550,12 +551,8 @@ impl SessionProgressionCapabilitiesLikeCpp {
         session.set_friendship_rep_reaction_store(Arc::clone(&self.friendship_rep_reaction_store));
         session.set_paragon_reputation_store(Arc::clone(&self.paragon_reputation_store));
         session.set_reputation_reward_rate_store(Arc::clone(&self.reputation_reward_rate_store));
-        session.set_creature_onkill_reputation_store(Arc::clone(
-            &self.creature_onkill_reputation_store,
-        ));
-        session.set_reputation_spillover_template_store(Arc::clone(
-            &self.reputation_spillover_template_store,
-        ));
+        session.set_creature_onkill_reputation_store(Arc::clone(&self.creature_onkill_reputation_store));
+        session.set_reputation_spillover_template_store(Arc::clone(&self.reputation_spillover_template_store));
         session.set_min_quest_scaled_xp_ratio_like_cpp(self.min_quest_scaled_xp_ratio);
         session.set_max_player_level_config_like_cpp(self.max_player_level_config);
         session.set_max_primary_trade_skills_like_cpp(self.max_primary_trade_skills);

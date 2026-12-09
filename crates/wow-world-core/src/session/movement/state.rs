@@ -313,6 +313,53 @@ impl crate::session::HubRef<'_> {
         }
     }
 
+    /// C++ `Map::SendZoneWeather` (`Map.cpp:3851-3876`): sends `SMSG_WEATHER` (`0x26A6`)
+    /// when the player's current canonical map has a `ZoneDynamicInfo` entry for `zone_id`
+    /// and the player does not have `SPELL_AURA_FORCE_WEATHER` (`331`).
+    pub fn send_zone_weather_for_current_map_like_cpp(&self, zone_id: u32) -> bool {
+        if zone_id == 0 {
+            return false;
+        }
+        // C++ `Map.cpp:3853`: `if (player->HasAuraType(SPELL_AURA_FORCE_WEATHER)) return;`
+        let has_force_weather = self.resolved_player_visible_auras_like_cpp().is_some_and(|auras| {
+            let Some(spell_store) = self.catalogs.spell_store() else {
+                return false;
+            };
+            let difficulties = self.catalogs.difficulty_store().map(AsRef::as_ref);
+            auras.values().any(|aura| {
+                spell_store
+                    .effects_for_difficulty_like_cpp(aura.spell_id, aura.difficulty_id, difficulties)
+                    .or_else(|| spell_store.get(aura.spell_id).map(|info| info.effects()))
+                    .is_some_and(|effects| {
+                        effects.iter().any(|eff| {
+                            eff.effect_aura == wow_data::spell::aura_types::SPELL_AURA_FORCE_WEATHER
+                        })
+                    })
+            })
+        });
+        if has_force_weather {
+            return false;
+        }
+
+        let weather_state = (|| {
+            let key = self.core.current_canonical_player_map_key_like_cpp()?;
+            let manager = self.core.canonical_map_manager.as_ref()?.lock().ok()?;
+            let map = manager.find_map(key.map_id, key.instance_id)?.map();
+            let info = map.represented_zone_dynamic_info_like_cpp(zone_id)?;
+            if info.weather_id != 0 {
+                Some((info.weather_id, info.intensity))
+            } else {
+                Some((wow_packet::packets::misc::WEATHER_STATE_FINE, 0.0))
+            }
+        })();
+
+        let Some((weather_id, intensity)) = weather_state else {
+            return false;
+        };
+        let pkt = wow_packet::packets::misc::Weather::new(weather_id, intensity, false);
+        self.core.packet_publication_access_like_cpp().send_packet(&pkt)
+    }
+
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn player_movement_time_like_cpp(&self) -> u32 {
         self.resolved_player_movement_time_like_cpp()

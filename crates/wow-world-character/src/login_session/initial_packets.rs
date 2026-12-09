@@ -284,6 +284,10 @@ pub async fn send_initial_packets_after_add_to_map_with_catalogs_like_cpp<
         represented_area_id as i32,
         world_states,
     ));
+    // C++ `Player::UpdateZone` (`Player.cpp:7392`) calls `GetMap()->SendZoneDynamicInfo(newZone, this)`
+    // -> `SendZoneWeather` (`Map.cpp:3839,3851-3876`) after `SendInitWorldStates`.
+    host.hub_ref()
+        .send_zone_weather_for_current_map_like_cpp(represented_zone_id);
 
     // 28. LoadCufProfiles — C++ sends this immediately after InitWorldStates.
     // Keeping the CUF profile application at that exact point in the login burst is

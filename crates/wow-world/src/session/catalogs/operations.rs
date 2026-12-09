@@ -321,6 +321,7 @@ pub fn install_serverside_spell_catalog(session: &mut WorldSession, catalog: Arc
 pub fn install_taxi_network_catalog(session: &mut WorldSession, catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>) {
     session.catalogs.taxi_network_catalog = Some(catalog);
 }
+pub fn install_cinematic_sequences_store(session: &mut WorldSession, store: Arc<wow_data::CinematicSequencesStore>) { session.catalogs.set_cinematic_sequences_store(store); }
 
 #[cfg(test)]
 #[path = "../../../unit_tests/session/catalogs/operations/f3_shims.rs"]

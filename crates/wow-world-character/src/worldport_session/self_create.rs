@@ -38,7 +38,9 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
         return None;
     };
 
-    // Equipped items drive the visible model; bag slots / item objects are not re-sent here.
+    // Equipped items drive the visible model; inventory slot GUIDs and live physical
+    // Item/Bag CREATE blocks are re-sent like C++ `Player::BuildCreateUpdateBlockForPlayer`
+    // (`Player.cpp:3586-3608`, #12 / #NEXT.R8.ENTITIES.1229).
     let mut visible_items = [(0i32, 0u16, 0u16); 19];
     let Some(inventory_items) = ({
         let (state, hub) = host.split_inventory_ref();
@@ -51,6 +53,102 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
             visible_items[slot as usize] = (item.entry_id as i32, 0, 0);
         }
     }
+
+    let (inv_slots, item_creates) = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            let mut inv_slots = [ObjectGuid::EMPTY; 141];
+            let mut items: Vec<_> = player
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .values()
+                .filter(|item| item.update_state() != wow_constants::ItemUpdateState::Removed)
+                .collect();
+            items.sort_by_key(|item| (item.bag_slot(), item.slot(), item.object().guid()));
+
+            let mut item_creates = Vec::with_capacity(items.len());
+            for item in items {
+                let item_guid = item.object().guid();
+                let bag_slot = item.bag_slot();
+                let slot = item.slot();
+                if bag_slot == wow_entities::INVENTORY_SLOT_BAG_0 && usize::from(slot) < 141 {
+                    inv_slots[usize::from(slot)] = item_guid;
+                }
+                let data = item.data();
+                let (container_slots, container_item_guids) =
+                    if bag_slot == wow_entities::INVENTORY_SLOT_BAG_0 {
+                        if let Some(bag) = player.inventory().bag_at(slot) {
+                            let mut guids = [ObjectGuid::EMPTY; 36];
+                            for (i, slot_guid) in bag.slots.iter().take(36).enumerate() {
+                                if let Some(child) = slot_guid {
+                                    guids[i] = *child;
+                                }
+                            }
+                            (u32::from(bag.bag_size).min(36), guids)
+                        } else {
+                            (0, [ObjectGuid::EMPTY; 36])
+                        }
+                    } else {
+                        (0, [ObjectGuid::EMPTY; 36])
+                    };
+
+                let enchantments = std::array::from_fn(|i| {
+                    let e = data.enchantments[i];
+                    wow_packet::packets::update::ItemEnchantmentValuesUpdate {
+                        item_enchantment_mask: if e.id != 0 { 0x1F } else { 0 },
+                        id: e.id,
+                        duration: e.duration,
+                        charges: e.charges,
+                        field_a: e.field_a,
+                        field_b: e.field_b,
+                    }
+                });
+                let gems = data
+                    .gems
+                    .iter()
+                    .map(|g| {
+                        let mut bonus_list_ids = [0u16; 16];
+                        for (i, &id) in g.bonus_list_ids.iter().take(16).enumerate() {
+                            bonus_list_ids[i] = id;
+                        }
+                        wow_packet::packets::update::SocketedGemValuesUpdate {
+                            socketed_gem_mask: if g.item_id != 0 { 0x07 } else { 0 },
+                            item_id: g.item_id,
+                            context: g.context,
+                            bonus_list_ids,
+                        }
+                    })
+                    .collect();
+
+                item_creates.push(wow_packet::packets::update::ItemCreateData {
+                    item_guid,
+                    entry_id: item.object().entry() as i32,
+                    owner_guid: if data.owner.is_empty() {
+                        guid
+                    } else {
+                        data.owner
+                    },
+                    contained_in: if data.contained_in.is_empty() {
+                        guid
+                    } else {
+                        data.contained_in
+                    },
+                    stack_count: data.stack_count.max(1),
+                    dynamic_flags: data.dynamic_flags,
+                    durability: data.durability,
+                    max_durability: data.max_durability,
+                    random_properties_seed: data.property_seed,
+                    random_properties_id: data.random_properties_id,
+                    enchantments,
+                    gems,
+                    context: data.context as u8,
+                    container_slots,
+                    container_item_guids,
+                });
+            }
+            (inv_slots, item_creates)
+        })
+        .unwrap_or_else(|| ([ObjectGuid::EMPTY; 141], Vec::new()));
 
     let Some((health, _, _)) = host.hub_ref().resolved_player_vitals_like_cpp() else {
         return None;
@@ -168,7 +266,7 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
         zone_id,
         true, // is_self -> ActivePlayer fields
         visible_items,
-        [ObjectGuid::EMPTY; 141],
+        inv_slots,
         combat,
         skill_info,
         player_money,
@@ -230,5 +328,13 @@ pub fn prepare_player_self_create_for_teleport_like_cpp<H: WorldportHostLikeCpp>
     };
     player_pkt.set_player_action_buttons_like_cpp(action_buttons);
     player_pkt.set_player_customizations_like_cpp(player_customizations);
+    if !item_creates.is_empty() {
+        let _ = wow_world_lifecycle::login_transport::compose_init_self_create_blocks_like_cpp(
+            &mut player_pkt,
+            item_creates,
+            None,
+            Vec::new(),
+        );
+    }
     Some(player_pkt)
 }
