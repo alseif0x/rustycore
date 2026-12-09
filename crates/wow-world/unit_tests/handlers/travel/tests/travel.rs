@@ -345,18 +345,13 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         assert_eq!(player.unit().world().map_id(), 0);
         assert_eq!(player.unit().world().position(), destination);
     }
-    // C++ HandleMoveWorldportAck (non-seamless) replays the init sequence on the client's
-    // worldport ack (#NEXT.R8.ENTITIES.1229). SMSG_NEW_WORLD is NOT here — it is sent
-    // earlier from handle_suspend_token_response. This handler starts with ResumeToken,
-    // then the before-add control packets SetMovedUnit (MoveSetActiveMover) + a fresh
-    // TimeSyncRequest, then (no nearby objects on the destination test map, so the AddToMap
-    // refresh emits nothing) the full SendInitialPacketsAfterAddToMap helper — post-add
-    // PhaseShiftChange, InitWorldStates for the destination map, LoadCufProfiles (no auras
-    // on the test player), and the PhasingHandler::OnMapChange PhaseShiftChange. The
-    // UpdateObject after TimeSyncRequest is SendInitSelf (the player's own ActivePlayer
-    // create for the destination map — C++ Map::AddPlayerToMap initPlayer=true). The final
-    // send_stat_update emits nothing in this minimal test (no stat stores configured).
-    // Delayed resurrection sends release location, movement controls, then native power.
+    // C++ HandleMoveWorldportAck (non-seamless) replays the full init sequence on the
+    // client's worldport ack (#12 / #NEXT.R8.ENTITIES.1229): ResumeToken, followed by
+    // SendInitialPacketsBeforeAddToMap (TimeSyncRequest -> ... -> SetMovedUnit /
+    // MoveSetActiveMover), then UpdateObject (SendInitSelf with live inventory items),
+    // then SendInitialPacketsAfterAddToMap (PhaseShiftChange, InitWorldStates,
+    // LoadCufProfiles, PhasingHandler::OnMapChange PhaseShiftChange), followed by
+    // delayed resurrection (DeathReleaseLoc, movement controls, native power).
     let packets: Vec<_> = send_rx.try_iter().collect();
     let create = packets
         .iter()
@@ -409,8 +404,22 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
             .collect::<Vec<_>>(),
         vec![
             ServerOpcodes::ResumeToken as u16,
-            ServerOpcodes::MoveSetActiveMover as u16,
             ServerOpcodes::TimeSyncRequest as u16,
+            ServerOpcodes::UpdateTalentData as u16,
+            ServerOpcodes::SendKnownSpells as u16,
+            ServerOpcodes::SendUnlearnSpells as u16,
+            ServerOpcodes::SendSpellHistory as u16,
+            ServerOpcodes::SendSpellCharges as u16,
+            ServerOpcodes::UpdateActionButtons as u16,
+            ServerOpcodes::InitializeFactions as u16,
+            ServerOpcodes::SetupCurrency as u16,
+            ServerOpcodes::LoadEquipmentSet as u16,
+            ServerOpcodes::LoginSetTimeSpeed as u16,
+            ServerOpcodes::WorldServerInfo as u16,
+            ServerOpcodes::SetFlatSpellModifier as u16,
+            ServerOpcodes::SetPctSpellModifier as u16,
+            ServerOpcodes::InitialSetup as u16,
+            ServerOpcodes::MoveSetActiveMover as u16,
             ServerOpcodes::UpdateObject as u16,
             ServerOpcodes::PhaseShiftChange as u16,
             ServerOpcodes::InitWorldStates as u16,

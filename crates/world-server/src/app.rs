@@ -2268,9 +2268,8 @@ async fn run_inner(
         .context("Failed to load TaxiPath.db2 for C++ playercreateinfo")?;
     let player_create_taxi_path_node_store = wow_data::TaxiPathNodeStore::load(&data_dir, &locale)
         .context("Failed to load TaxiPathNode.db2 for C++ playercreateinfo")?;
-    let taxi_network_catalog = Arc::new(wow_data::TaxiNetworkCatalogLikeCpp::from_stores_like_cpp(
-        &taxi_nodes_store, &player_create_taxi_path_store, &player_create_taxi_path_node_store,
-    ));
+    let taxi_network_catalog = Arc::new(wow_data::TaxiNetworkCatalogLikeCpp::from_stores_like_cpp(&taxi_nodes_store, &player_create_taxi_path_store, &player_create_taxi_path_node_store));
+    let cinematic_sequences_store = Arc::new(wow_data::CinematicSequencesStore::load(&data_dir, &locale).context("Failed to load CinematicSequences.db2")?);
     let player_create_info_store = Arc::new(
         crate::player::creation_catalog::load_player_create_info_store_like_cpp(
             &player_creation_catalog_persistence,
@@ -5092,11 +5091,9 @@ async fn run_inner(
             terrain_swap_store: Arc::clone(&terrain_swap_store),
             phase_store: Arc::clone(&phase_store),
             phase_group_store: Arc::clone(&phase_group_store),
-            player_area_phases: session_resources::player_area_phases_like_cpp(
-                phase_info_store,
-                Arc::clone(&canonical_spawn_metadata),
-            ),
+            player_area_phases: session_resources::player_area_phases_like_cpp(phase_info_store, Arc::clone(&canonical_spawn_metadata)),
             taxi_network_catalog: Arc::clone(&taxi_network_catalog),
+            cinematic_sequences_store: Arc::clone(&cinematic_sequences_store),
         },
         progression: SessionProgressionCapabilitiesLikeCpp {
             quest_xp_store: Arc::clone(&quest_xp_store),

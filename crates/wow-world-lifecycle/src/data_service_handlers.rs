@@ -119,7 +119,8 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
             }
         }
 
-        self.publication_like_cpp().send_packet(&response);
+        // C++ `Opcodes.cpp:1566`: `SMSG_HOTFIX_CONNECT` is routed on `CONNECTION_TYPE_REALM`.
+        self.publication_like_cpp().send_packet_realm(&response);
     }
 
     pub async fn handle_db_query_bulk(&mut self, query: DbQueryBulk) {

@@ -206,6 +206,9 @@ pub const SPELL_AURA_MOD_CRIT_DAMAGE_BONUS: i32 = 163;
 /// consumed by `Unit::DealDamage` (`Unit.cpp:833-856`).
 pub const SPELL_AURA_SHARE_DAMAGE_PCT: i32 = 300;
 pub const SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER: i32 = 306;
+/// C++ `AuraType::SPELL_AURA_FORCE_WEATHER` (`SpellAuraDefines.h:426`),
+/// checked by `Map::SendZoneWeather` (`Map.cpp:3853`).
+pub const SPELL_AURA_FORCE_WEATHER: i32 = 331;
 pub const SPELL_AURA_MOD_ATTACKER_MELEE_CRIT_CHANCE: i32 = 187;
 pub const SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE: i32 = 197;
 pub const SPELL_AURA_MOD_COMBAT_RESULT_CHANCE: i32 = 248;

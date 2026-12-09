@@ -51,6 +51,9 @@ pub async fn restore_persisted_transport_for_login_like_cpp<H: CharacterLoginHos
             set_player_transport_position_like_cpp(host, Some(transport.offset));
             if attached_controller {
                 let _ = host.ensure_canonical_login_map_for_current_player_like_cpp();
+                let _ = host
+                    .hub_ref()
+                    .reconcile_player_transport_membership_like_cpp(guid, Some(transport.guid));
             }
             Some(transport)
         } else {
@@ -74,6 +77,9 @@ pub async fn restore_persisted_transport_for_login_like_cpp<H: CharacterLoginHos
             set_player_transport_position_like_cpp(host, None);
             if attached_controller {
                 let _ = host.ensure_canonical_login_map_for_current_player_like_cpp();
+                let _ = host
+                    .hub_ref()
+                    .reconcile_player_transport_membership_like_cpp(guid, None);
             }
             None
         }

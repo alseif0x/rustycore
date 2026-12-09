@@ -48,7 +48,7 @@ pub(crate) fn write_no_area_map_file_like_cpp(
 
 pub(crate) fn make_session() -> (crate::session::WorldSession, flume::Receiver<Vec<u8>>) {
     let (_pkt_tx, pkt_rx) = flume::bounded(8);
-    let (send_tx, send_rx) = flume::bounded(16);
+    let (send_tx, send_rx) = flume::bounded(64);
     (
         crate::session::WorldSession::new(
             1,

@@ -729,6 +729,11 @@ pub async fn send_login_sequence<H: CharacterLoginHostLikeCpp>(
             init_transports_plan.own_transport.as_ref(),
             host.hub_ref().player_transport_position_like_cpp(),
         ) {
+            // C++ `Player::LoadFromDB` (`Player.cpp:17490`) seats the player onto the
+            // canonical transport during login rather than waiting for the first move packet.
+            let _ = host
+                .hub_ref()
+                .reconcile_player_transport_membership_like_cpp(guid, Some(*transport_guid));
             player_pkt.set_player_movement_transport_like_cpp(TransportInfo {
                 guid: *transport_guid,
                 x: transport_position.x,

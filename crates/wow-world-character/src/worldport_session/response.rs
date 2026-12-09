@@ -146,15 +146,123 @@ pub async fn handle_world_port_response_with_catalogs_like_cpp<H: WorldportHostL
     };
     let updateobject_trace_enabled = std::env::var_os("RUSTYCORE_UPDATEOBJECT_TRACE").is_some();
 
-    // Before-add control packets the client needs for the new map: C++
-    // SendInitialPacketsBeforeAddToMap resets m_movementCounter (Player.cpp:23459) and
-    // ends with SetMovedUnit -> SMSG_MOVE_SET_ACTIVE_MOVER, plus a fresh time sync. The
-    // full before-add packet set (spells/factions/action bars/etc.) IS replayed by
-    // C++ on non-seamless transfer. Rust still omits it: this is an open parity gap,
-    // not proven client retention. Its DB-backed login helper needs separation.
+    // C++ `Player::SendInitialPacketsBeforeAddToMap` (`Player.cpp:23455-23590`):
+    // replay non-seamless before-add packets from live canonical Player state
+    // (movement counter reset, time sync, bind point, talents, spells/history/
+    // charges, action buttons, reputations, currencies, equipment sets, time
+    // speed, world server info, spell modifiers, initial setup, and finally
+    // `SetMovedUnit` -> `SMSG_MOVE_SET_ACTIVE_MOVER`).
     host.hub_mut().reset_movement_counter_like_cpp();
-    host.send_packet(&wow_packet::packets::misc::MoveSetActiveMover { mover_guid: guid });
+    host.core_mut().reset_time_sync_like_cpp();
     host.core_mut().send_time_sync();
+    if let Some(homebind) = wow_world_spell::represented_homebind_like_cpp(host) {
+        host.send_packet(&crate::character_login_support::login_bind_point_update_like_cpp(
+            crate::character_login_support::CharacterLoginLocationLikeCpp {
+                map_id: homebind.map_id,
+                bind_area_id: Some(homebind.area_id),
+                position: homebind.position,
+            },
+        ));
+    }
+    if let Some(talent_data) = host.hub_ref().resolved_update_talent_data_packet_like_cpp() {
+        host.send_packet(&talent_data);
+    }
+    let (known_spells, favorite_spells, spell_history_entries, spell_charge_entries) = host
+        .core()
+        .with_owned_player_like_cpp(|player| {
+            let now_ms = wow_world_core::session::unix_now_ms_like_cpp();
+            let spell_rt = player.spell_runtime_like_cpp();
+            let known: Vec<i32> = spell_rt.known_spells_like_cpp().to_vec();
+            let favorites: Vec<i32> = spell_rt
+                .favorite_known_spells_like_cpp()
+                .iter()
+                .copied()
+                .collect();
+            let history = &player.unit().subsystems().spells.history;
+            let cooldowns = history
+                .cooldowns
+                .values()
+                .filter_map(|cd| {
+                    let rem = cd.cooldown_end_ms.saturating_sub(now_ms);
+                    let cat_rem = cd.category_end_ms.saturating_sub(now_ms);
+                    if rem == 0 && cat_rem == 0 && !cd.on_hold {
+                        return None;
+                    }
+                    Some(wow_packet::packets::misc::SpellHistoryEntry {
+                        spell_id: cd.spell_id,
+                        item_id: cd.item_id,
+                        category: cd.category_id,
+                        recovery_time_ms: rem.min(i32::MAX as u64) as i32,
+                        category_recovery_time_ms: cat_rem.min(i32::MAX as u64) as i32,
+                        mod_rate: 1.0,
+                        on_hold: cd.on_hold,
+                    })
+                })
+                .collect::<Vec<_>>();
+            let charges = history
+                .charges
+                .iter()
+                .filter_map(|(&category, queue)| {
+                    let consumed = u8::try_from(queue.len()).ok().filter(|&n| n > 0)?;
+                    let next_ms = queue
+                        .front()
+                        .map(|entry| entry.recharge_end_ms.saturating_sub(now_ms))
+                        .unwrap_or(0)
+                        .min(u32::MAX as u64) as u32;
+                    Some(wow_packet::packets::misc::SpellChargeEntry {
+                        category,
+                        next_recovery_time_ms: next_ms,
+                        charge_mod_rate: 1.0,
+                        consumed_charges: consumed,
+                    })
+                })
+                .collect::<Vec<_>>();
+            (known, favorites, cooldowns, charges)
+        })
+        .unwrap_or_default();
+    host.send_packet(&wow_packet::packets::misc::SendKnownSpells {
+        initial_login: true,
+        known_spells,
+        favorite_spells,
+    });
+    host.send_packet(&wow_packet::packets::misc::SendUnlearnSpells);
+    host.send_packet(&wow_packet::packets::misc::SendSpellHistory {
+        entries: spell_history_entries,
+    });
+    host.send_packet(&wow_packet::packets::misc::SendSpellCharges {
+        entries: spell_charge_entries,
+    });
+    if let Some(action_buttons) = host.hub_ref().represented_action_buttons_snapshot_like_cpp() {
+        host.send_packet(&wow_packet::packets::misc::UpdateActionButtons {
+            buttons: action_buttons.map(i64::from),
+            reason: 0,
+        });
+    }
+    if let Some(initialize_factions) = host
+        .hub_mut()
+        .mutate_reputation_mgr_like_cpp(|mgr| mgr.initialize_factions_packet_like_cpp())
+    {
+        host.send_packet(&initialize_factions);
+    }
+    host.send_packet(&wow_packet::packets::misc::SetupCurrency::empty());
+    if let Some(packet) = {
+        let (state, hub) = host.split_inventory_ref();
+        state.represented_load_equipment_set_packet_like_cpp(hub)
+    } {
+        host.send_packet(&packet);
+    }
+    host.send_packet(&wow_packet::packets::misc::LoginSetTimeSpeed::now());
+    host.send_packet(&wow_packet::packets::misc::WorldServerInfo::default_open_world());
+    host.send_raw_packet(&wow_packet::packets::misc::SetSpellModifier::flat_empty().to_bytes());
+    host.send_raw_packet(&wow_packet::packets::misc::SetSpellModifier::pct_empty().to_bytes());
+    host.send_packet(&wow_packet::packets::misc::InitialSetup::wotlk());
+    host.set_player_moved_unit_guid_like_cpp(guid);
+    host.send_packet(&wow_packet::packets::misc::MoveSetActiveMover { mover_guid: guid });
+    if let Some(transport_guid) = host.hub_ref().player_transport_guid_like_cpp() {
+        let _ = host
+            .hub_ref()
+            .reconcile_player_transport_membership_like_cpp(guid, Some(transport_guid));
+    }
     wow_world_instances::start_raid_lock_on_map_entry(&mut host.hub_mut(), true);
 
     // C++ Map::AddPlayerToMap(initPlayer=true) -> SendInitSelf (Map.cpp:446): re-send the

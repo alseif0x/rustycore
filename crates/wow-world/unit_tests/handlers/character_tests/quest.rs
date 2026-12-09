@@ -690,7 +690,7 @@ async fn hotfix_request_local_db2_blob_is_not_sent_as_typed_cpp_storage() {
 }
 #[tokio::test]
 async fn hotfix_request_sql_hotfix_blob_keeps_valid_cpp_blob_path() {
-    let (mut session, send_rx) = make_session_with_send_capacity(1);
+    let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
     let mut cache = wow_data::HotfixBlobCache::new();
     cache.insert_hotfix_blob(0xAABB_CCDD, 123, vec![1, 2, 3, 4]);
     cache.insert_hotfix_record_like_cpp(wow_data::HotfixRecord {
@@ -714,7 +714,8 @@ async fn hotfix_request_sql_hotfix_blob_keeps_valid_cpp_blob_path() {
         )
         .await;
 
-    let bytes = send_rx.try_recv().expect("hotfix connect");
+    assert!(instance_rx.try_recv().is_err());
+    let bytes = realm_rx.try_recv().expect("hotfix connect on realm connection");
     assert_eq!(
         u16::from_le_bytes([bytes[0], bytes[1]]),
         wow_constants::ServerOpcodes::HotfixConnect as u16
@@ -729,5 +730,5 @@ async fn hotfix_request_sql_hotfix_blob_keeps_valid_cpp_blob_path() {
     assert_eq!(pkt.read_bits(3).unwrap(), 1);
     assert_eq!(pkt.read_uint32().unwrap(), 4);
     assert_eq!(pkt.read_bytes(4).unwrap(), vec![1, 2, 3, 4]);
-    assert!(send_rx.try_recv().is_err());
+    assert!(realm_rx.try_recv().is_err());
 }

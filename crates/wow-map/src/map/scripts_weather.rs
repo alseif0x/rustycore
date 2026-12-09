@@ -190,17 +190,14 @@ where
         true
     }
 
-    /// Represented C++ `_weatherUpdateTimer` / `_zoneDynamicInfo.DefaultWeather`
-    /// step from `Map::Update` (`Map.cpp:777-798`).
-    ///
-    /// Timer semantics mirror `IntervalTimer` (`Timer.h:62-87`): update adds the
-    /// diff, `Passed()` is `current >= interval`, and `Reset()` keeps overshoot via
-    /// modulo. When passed, existing represented zones are iterated and only zones
-    /// with `DefaultWeather` call represented `Weather::Update(interval)`. A false
-    /// represented return removes only that optional weather pointer like C++
-    /// `DefaultWeather.reset()`. Weather regeneration/RNG, `UpdateWeather`, player
-    /// discovery/fanout, `sWorld->SendZoneMessage`, `sScriptMgr` hooks, DB and
-    /// WeatherMgr runtime are explicit gaps surfaced in the summary flag.
+    /// C++ `Map::SetZoneWeather` (`Map.cpp:3912`): records zone dynamic weather state.
+    pub fn set_zone_weather_like_cpp(&mut self, zone_id: u32, weather_id: u32, intensity: f32) {
+        let info = self.zone_dynamic_info_like_cpp.entry(zone_id).or_default();
+        info.weather_id = weather_id;
+        info.intensity = intensity;
+    }
+
+    /// Represented C++ `_weatherUpdateTimer` / `_zoneDynamicInfo.DefaultWeather` step (`Map.cpp:777-798`).
     pub fn update_weather_like_cpp(&mut self, diff_ms: u32) -> WeatherUpdateSummaryLikeCpp {
         let interval_ms = self.weather_update_timer_interval_ms_like_cpp;
         let timer_current_before = self.weather_update_timer_current_ms_like_cpp;

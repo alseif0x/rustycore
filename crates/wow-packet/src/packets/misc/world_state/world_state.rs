@@ -119,6 +119,87 @@ impl ServerPacket for InitWorldStates {
     }
 }
 
+// ── Weather (SMSG 0x26A6) ────────────────────────────────────────────
+
+/// C++ `WeatherState` (`Weather.h:45-62`).
+pub const WEATHER_STATE_FINE: u32 = 0;
+pub const WEATHER_STATE_FOG: u32 = 1;
+pub const WEATHER_STATE_DRIZZLE: u32 = 2;
+pub const WEATHER_STATE_LIGHT_RAIN: u32 = 3;
+pub const WEATHER_STATE_MEDIUM_RAIN: u32 = 4;
+pub const WEATHER_STATE_HEAVY_RAIN: u32 = 5;
+pub const WEATHER_STATE_LIGHT_SNOW: u32 = 6;
+pub const WEATHER_STATE_MEDIUM_SNOW: u32 = 7;
+pub const WEATHER_STATE_HEAVY_SNOW: u32 = 8;
+pub const WEATHER_STATE_LIGHT_SANDSTORM: u32 = 22;
+pub const WEATHER_STATE_MEDIUM_SANDSTORM: u32 = 41;
+pub const WEATHER_STATE_HEAVY_SANDSTORM: u32 = 42;
+pub const WEATHER_STATE_THUNDERS: u32 = 86;
+pub const WEATHER_STATE_BLACKRAIN: u32 = 90;
+pub const WEATHER_STATE_BLACKSNOW: u32 = 106;
+
+/// C++ `WorldPackets::Misc::Weather` (`MiscPackets.cpp:307-315`, `SMSG_WEATHER = 0x26A6`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Weather {
+    pub weather_id: u32,
+    pub intensity: f32,
+    pub abrupt: bool,
+}
+
+impl Weather {
+    pub const fn new(weather_id: u32, intensity: f32, abrupt: bool) -> Self {
+        Self {
+            weather_id,
+            intensity,
+            abrupt,
+        }
+    }
+
+    pub const fn fine() -> Self {
+        Self {
+            weather_id: WEATHER_STATE_FINE,
+            intensity: 0.0,
+            abrupt: false,
+        }
+    }
+}
+
+impl ServerPacket for Weather {
+    const OPCODE: ServerOpcodes = ServerOpcodes::Weather;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.weather_id);
+        pkt.write_float(self.intensity);
+        pkt.write_bit(self.abrupt);
+        pkt.flush_bits();
+    }
+}
+
+#[cfg(test)]
+mod weather_tests {
+    use super::*;
+
+    #[test]
+    fn weather_packet_matches_cpp_343_wire_layout() {
+        let bytes = Weather::new(WEATHER_STATE_HEAVY_RAIN, 0.75, true).to_bytes();
+        assert_eq!(
+            u16::from_le_bytes([bytes[0], bytes[1]]),
+            ServerOpcodes::Weather as u16
+        );
+        // 2 (opcode) + 4 (weather_id) + 4 (intensity) + 1 (abrupt bit flushed) = 11
+        assert_eq!(bytes.len(), 11);
+        assert_eq!(&bytes[2..6], &WEATHER_STATE_HEAVY_RAIN.to_le_bytes());
+        assert_eq!(&bytes[6..10], &0.75_f32.to_le_bytes());
+        assert_eq!(bytes[10], 0x80);
+
+        let fine = Weather::fine().to_bytes();
+        assert_eq!(fine.len(), 11);
+        assert_eq!(&fine[2..6], &WEATHER_STATE_FINE.to_le_bytes());
+        assert_eq!(&fine[6..10], &0.0_f32.to_le_bytes());
+        assert_eq!(fine[10], 0x00);
+    }
+}
+
 // ── UpdateTalentData (SMSG 0x25d7) ──────────────────────────────────
 
 /// Hearthstone bind point. Sent during login.
