@@ -4,7 +4,7 @@ mod checked_rows;
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::Result;
 use wow_persistence::{
     BattlePetSpeciesHotfixPersistenceRowLikeCpp, PersistenceFutureLikeCpp,
     ServersideSpellEffectPersistenceRowLikeCpp, ServersideSpellPersistenceRowLikeCpp,
@@ -18,7 +18,9 @@ use wow_persistence::{
     TrainerSpellAuditPersistenceCatalogLikeCpp,
 };
 
-use crate::{HotfixDatabase, HotfixStatements, SqlResult, WorldDatabase, WorldStatements};
+use crate::field_like_cpp::{FieldNumberLikeCpp, FieldRowLikeCpp, NativeFieldLikeCpp};
+use crate::result::collect_rows_like_cpp;
+use crate::{HotfixDatabase, HotfixStatements, WorldDatabase, WorldStatements};
 
 const SPELL_EFFECT_SQL: &str = concat!(
     "SELECT ID, DifficultyID, EffectIndex, Effect, EffectBasePoints, EffectDieSides, ",
@@ -46,76 +48,26 @@ const SPELL_REAGENTS_SQL: &str = concat!(
 );
 const SPELL_REAGENTS_CURRENCY_SQL: &str = "SELECT ID, SpellID, CurrencyTypesID, CurrencyCount FROM spell_reagents_currency WHERE (`VerifiedBuild` > 0) = ?";
 
-fn raw_i64_like_cpp(result: &SqlResult, column: usize) -> Option<i64> {
-    result
-        .try_read::<i64>(column)
-        .or_else(|| result.try_read::<i32>(column).map(i64::from))
-        .or_else(|| result.try_read::<i16>(column).map(i64::from))
-        .or_else(|| result.try_read::<i8>(column).map(i64::from))
-        .or_else(|| {
-            result
-                .try_read::<u64>(column)
-                .and_then(|value| i64::try_from(value).ok())
-        })
-        .or_else(|| result.try_read::<u32>(column).map(i64::from))
-        .or_else(|| result.try_read::<u16>(column).map(i64::from))
-        .or_else(|| result.try_read::<u8>(column).map(i64::from))
-}
-
-fn required_i32_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<i32> {
-    let raw = raw_i64_like_cpp(result, column)
-        .ok_or_else(|| anyhow!("missing or unsupported numeric value for {field}"))?;
-    i32::try_from(raw).with_context(|| format!("{field} is outside the signed 32-bit range"))
-}
-
-fn required_i16_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<i16> {
-    let raw = raw_i64_like_cpp(result, column)
-        .ok_or_else(|| anyhow!("missing or unsupported numeric value for {field}"))?;
-    i16::try_from(raw).with_context(|| format!("{field} is outside the signed 16-bit range"))
-}
-
-fn required_u32_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u32> {
-    if let Some(value) = result.try_read::<u32>(column) {
-        return Ok(value);
-    }
-    let raw = raw_i64_like_cpp(result, column)
-        .ok_or_else(|| anyhow!("missing or unsupported numeric value for {field}"))?;
-    u32::try_from(raw).with_context(|| format!("{field} is outside the unsigned 32-bit range"))
-}
-
-fn required_u16_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<u16> {
-    let raw = raw_i64_like_cpp(result, column)
-        .ok_or_else(|| anyhow!("missing or unsupported numeric value for {field}"))?;
-    u16::try_from(raw).with_context(|| format!("{field} is outside the unsigned 16-bit range"))
-}
-
-fn required_spell_id_like_cpp(result: &SqlResult, column: usize, field: &str) -> Result<i32> {
-    if let Some(value) = result.try_read::<u32>(column) {
-        return Ok(value as i32);
-    }
-    required_i32_like_cpp(result, column, field)
-}
-
-fn required_array_like_cpp<T, const N: usize>(
-    mut read: impl FnMut(usize, &str) -> Result<T>,
+fn numeric_array_like_cpp<T: FieldNumberLikeCpp, const N: usize>(
+    row: &[NativeFieldLikeCpp],
     first_column: usize,
     field: &str,
-) -> Result<[T; N]>
-where
-    T: Copy + Default,
-{
+) -> Result<[T; N]> {
     let mut values = [T::default(); N];
     for (index, value) in values.iter_mut().enumerate() {
-        *value = read(first_column + index, &format!("{field}{}", index + 1))?;
+        *value = row.get_like_cpp(first_column + index, &format!("{field}{}", index + 1))?;
     }
     Ok(values)
 }
 
-fn f32_bits_like_cpp(result: &SqlResult, column: usize) -> Option<u32> {
-    result
-        .try_read::<f32>(column)
-        .or_else(|| result.try_read::<f64>(column).map(|value| value as f32))
-        .map(f32::to_bits)
+fn f32_bits_like_cpp(
+    row: &[NativeFieldLikeCpp],
+    column: usize,
+    field: &str,
+) -> Result<Option<u32>> {
+    Ok(row
+        .get_nullable_like_cpp::<f32>(column, field)?
+        .map(f32::to_bits))
 }
 
 fn hotfix_sql_like_cpp(table: SpellAcquisitionHotfixTablePersistenceLikeCpp) -> &'static str {
@@ -130,92 +82,181 @@ fn hotfix_sql_like_cpp(table: SpellAcquisitionHotfixTablePersistenceLikeCpp) -> 
     }
 }
 
+fn hotfix_table_name_like_cpp(
+    table: SpellAcquisitionHotfixTablePersistenceLikeCpp,
+) -> &'static str {
+    match table {
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellEffect => "spell_effect",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellLearnSpell => "spell_learn_spell",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellMisc => "spell_misc",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellLevels => "spell_levels",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::Talent => "talent",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SummonProperties => "summon_properties",
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::BattlePetSpecies => "battle_pet_species",
+    }
+}
+
 fn decode_hotfix_row_like_cpp(
     table: SpellAcquisitionHotfixTablePersistenceLikeCpp,
-    result: &SqlResult,
-) -> SpellAcquisitionHotfixPersistenceRowLikeCpp {
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpellAcquisitionHotfixPersistenceRowLikeCpp> {
     match table {
         SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellEffect => {
-            SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellEffect(
+            Ok(SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellEffect(
                 SpellEffectHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    difficulty_id: raw_i64_like_cpp(result, 1),
-                    effect_index: raw_i64_like_cpp(result, 2),
-                    effect: raw_i64_like_cpp(result, 3),
-                    effect_base_points: raw_i64_like_cpp(result, 4),
-                    effect_die_sides: raw_i64_like_cpp(result, 5),
-                    effect_trigger_spell: raw_i64_like_cpp(result, 6),
-                    effect_misc_value: [raw_i64_like_cpp(result, 7), raw_i64_like_cpp(result, 8)],
-                    implicit_target: [raw_i64_like_cpp(result, 9), raw_i64_like_cpp(result, 10)],
-                    coefficient_bits: f32_bits_like_cpp(result, 11),
-                    variance_bits: f32_bits_like_cpp(result, 12),
-                    spell_id: raw_i64_like_cpp(result, 13),
-                    effect_chain_targets: raw_i64_like_cpp(result, 14),
-                    effect_points_per_resource_bits: f32_bits_like_cpp(result, 15),
-                    effect_real_points_per_level_bits: f32_bits_like_cpp(result, 16),
-                    effect_item_type: raw_i64_like_cpp(result, 17),
-                    effect_aura: raw_i64_like_cpp(result, 18),
-                    effect_mechanic: raw_i64_like_cpp(result, 19),
-                    effect_attributes: raw_i64_like_cpp(result, 20),
+                    record_id: row.get_nullable_like_cpp(0, "spell_effect.ID")?,
+                    difficulty_id: row.get_nullable_like_cpp(1, "spell_effect.DifficultyID")?,
+                    effect_index: row.get_nullable_like_cpp(2, "spell_effect.EffectIndex")?,
+                    effect: row.get_nullable_like_cpp(3, "spell_effect.Effect")?,
+                    effect_base_points: row
+                        .get_nullable_like_cpp(4, "spell_effect.EffectBasePoints")?,
+                    effect_die_sides: row
+                        .get_nullable_like_cpp(5, "spell_effect.EffectDieSides")?,
+                    effect_trigger_spell: row
+                        .get_nullable_like_cpp(6, "spell_effect.EffectTriggerSpell")?,
+                    effect_misc_value: [
+                        row.get_nullable_like_cpp(7, "spell_effect.EffectMiscValue1")?,
+                        row.get_nullable_like_cpp(8, "spell_effect.EffectMiscValue2")?,
+                    ],
+                    implicit_target: [
+                        row.get_nullable_like_cpp(9, "spell_effect.ImplicitTarget1")?,
+                        row.get_nullable_like_cpp(10, "spell_effect.ImplicitTarget2")?,
+                    ],
+                    coefficient_bits: f32_bits_like_cpp(row, 11, "spell_effect.Coefficient")?,
+                    variance_bits: f32_bits_like_cpp(row, 12, "spell_effect.Variance")?,
+                    spell_id: row.get_nullable_like_cpp(13, "spell_effect.SpellID")?,
+                    effect_chain_targets: row
+                        .get_nullable_like_cpp(14, "spell_effect.EffectChainTargets")?,
+                    effect_points_per_resource_bits: f32_bits_like_cpp(
+                        row,
+                        15,
+                        "spell_effect.EffectPointsPerResource",
+                    )?,
+                    effect_real_points_per_level_bits: f32_bits_like_cpp(
+                        row,
+                        16,
+                        "spell_effect.EffectRealPointsPerLevel",
+                    )?,
+                    effect_item_type: row
+                        .get_nullable_like_cpp(17, "spell_effect.EffectItemType")?,
+                    effect_aura: row.get_nullable_like_cpp(18, "spell_effect.EffectAura")?,
+                    effect_mechanic: row
+                        .get_nullable_like_cpp(19, "spell_effect.EffectMechanic")?,
+                    effect_attributes: row
+                        .get_nullable_like_cpp(20, "spell_effect.EffectAttributes")?,
                 },
-            )
+            ))
         }
-        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellLearnSpell => {
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellLearnSpell => Ok(
             SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellLearnSpell(
                 SpellLearnSpellHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    spell_id: raw_i64_like_cpp(result, 1),
-                    learn_spell_id: raw_i64_like_cpp(result, 2),
-                    overrides_spell_id: raw_i64_like_cpp(result, 3),
+                    record_id: row.get_nullable_like_cpp(0, "spell_learn_spell.ID")?,
+                    spell_id: row.get_nullable_like_cpp(1, "spell_learn_spell.SpellID")?,
+                    learn_spell_id: row
+                        .get_nullable_like_cpp(2, "spell_learn_spell.LearnSpellID")?,
+                    overrides_spell_id: row
+                        .get_nullable_like_cpp(3, "spell_learn_spell.OverridesSpellID")?,
                 },
-            )
-        }
+            ),
+        ),
         SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellMisc => {
-            SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellMisc(
+            Ok(SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellMisc(
                 SpellMiscHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    attributes: [raw_i64_like_cpp(result, 1), raw_i64_like_cpp(result, 2)],
-                    difficulty_id: raw_i64_like_cpp(result, 3),
-                    show_future_spell_player_condition_id: raw_i64_like_cpp(result, 4),
-                    spell_id: raw_i64_like_cpp(result, 5),
+                    record_id: row.get_nullable_like_cpp(0, "spell_misc.ID")?,
+                    attributes: [
+                        row.get_nullable_like_cpp(1, "spell_misc.Attributes1")?,
+                        row.get_nullable_like_cpp(2, "spell_misc.Attributes2")?,
+                    ],
+                    difficulty_id: row.get_nullable_like_cpp(3, "spell_misc.DifficultyID")?,
+                    show_future_spell_player_condition_id: row
+                        .get_nullable_like_cpp(4, "spell_misc.ShowFutureSpellPlayerConditionID")?,
+                    spell_id: row.get_nullable_like_cpp(5, "spell_misc.SpellID")?,
                 },
-            )
+            ))
         }
         SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellLevels => {
-            SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellLevels(
+            Ok(SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellLevels(
                 SpellLevelsHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    difficulty_id: raw_i64_like_cpp(result, 1),
-                    base_level: raw_i64_like_cpp(result, 2),
-                    spell_level: raw_i64_like_cpp(result, 3),
-                    spell_id: raw_i64_like_cpp(result, 4),
+                    record_id: row.get_nullable_like_cpp(0, "spell_levels.ID")?,
+                    difficulty_id: row.get_nullable_like_cpp(1, "spell_levels.DifficultyID")?,
+                    base_level: row.get_nullable_like_cpp(2, "spell_levels.BaseLevel")?,
+                    spell_level: row.get_nullable_like_cpp(3, "spell_levels.SpellLevel")?,
+                    spell_id: row.get_nullable_like_cpp(4, "spell_levels.SpellID")?,
                 },
-            )
+            ))
         }
         SpellAcquisitionHotfixTablePersistenceLikeCpp::Talent => {
-            SpellAcquisitionHotfixPersistenceRowLikeCpp::Talent(TalentHotfixPersistenceRowLikeCpp {
-                record_id: raw_i64_like_cpp(result, 0),
-                spell_rank: std::array::from_fn(|index| raw_i64_like_cpp(result, 1 + index)),
-            })
+            let mut spell_rank = [None; 9];
+            for (index, rank) in spell_rank.iter_mut().enumerate() {
+                *rank = row
+                    .get_nullable_like_cpp(1 + index, &format!("talent.SpellRank{}", index + 1))?;
+            }
+            Ok(SpellAcquisitionHotfixPersistenceRowLikeCpp::Talent(
+                TalentHotfixPersistenceRowLikeCpp {
+                    record_id: row.get_nullable_like_cpp(0, "talent.ID")?,
+                    spell_rank,
+                },
+            ))
         }
-        SpellAcquisitionHotfixTablePersistenceLikeCpp::SummonProperties => {
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::SummonProperties => Ok(
             SpellAcquisitionHotfixPersistenceRowLikeCpp::SummonProperties(
                 SummonPropertiesHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    slot: raw_i64_like_cpp(result, 1),
-                    flags_1: raw_i64_like_cpp(result, 2),
+                    record_id: row.get_nullable_like_cpp(0, "summon_properties.ID")?,
+                    slot: row.get_nullable_like_cpp(1, "summon_properties.Slot")?,
+                    flags_1: row.get_nullable_like_cpp(2, "summon_properties.Flags1")?,
                 },
-            )
-        }
-        SpellAcquisitionHotfixTablePersistenceLikeCpp::BattlePetSpecies => {
+            ),
+        ),
+        SpellAcquisitionHotfixTablePersistenceLikeCpp::BattlePetSpecies => Ok(
             SpellAcquisitionHotfixPersistenceRowLikeCpp::BattlePetSpecies(
                 BattlePetSpeciesHotfixPersistenceRowLikeCpp {
-                    record_id: raw_i64_like_cpp(result, 0),
-                    creature_id: raw_i64_like_cpp(result, 1),
+                    record_id: row.get_nullable_like_cpp(0, "battle_pet_species.ID")?,
+                    creature_id: row.get_nullable_like_cpp(1, "battle_pet_species.CreatureID")?,
                 },
-            )
-        }
+            ),
+        ),
     }
+}
+
+fn map_spell_reagents_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpellReagentsPersistenceRowLikeCpp> {
+    Ok(SpellReagentsPersistenceRowLikeCpp {
+        id: row.get_like_cpp(0, "spell_reagents.ID")?,
+        spell_id: row.get_like_cpp(1, "spell_reagents.SpellID")?,
+        reagent: numeric_array_like_cpp(row, 2, "spell_reagents.Reagent")?,
+        reagent_count: numeric_array_like_cpp(row, 10, "spell_reagents.ReagentCount")?,
+    })
+}
+
+fn map_spell_reagents_currency_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpellReagentsCurrencyPersistenceRowLikeCpp> {
+    Ok(SpellReagentsCurrencyPersistenceRowLikeCpp {
+        id: row.get_like_cpp(0, "spell_reagents_currency.ID")?,
+        spell_id: row.get_like_cpp(1, "spell_reagents_currency.SpellID")?,
+        currency_types_id: row.get_like_cpp(2, "spell_reagents_currency.CurrencyTypesID")?,
+        currency_count: row.get_like_cpp(3, "spell_reagents_currency.CurrencyCount")?,
+    })
+}
+
+fn map_spell_custom_attr_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpellCustomAttributePersistenceRowLikeCpp> {
+    Ok(SpellCustomAttributePersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_custom_attr.entry")?,
+        attributes: row.get_like_cpp(1, "spell_custom_attr.attributes")?,
+    })
+}
+
+fn map_spell_learn_spell_world_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> Result<SpellLearnSpellWorldPersistenceRowLikeCpp> {
+    Ok(SpellLearnSpellWorldPersistenceRowLikeCpp {
+        entry: row.get_like_cpp(0, "spell_learn_spell.entry")?,
+        spell_id: row.get_like_cpp(1, "spell_learn_spell.SpellID")?,
+        active: row.get_like_cpp::<u8>(2, "spell_learn_spell.Active")? != 0,
+    })
 }
 
 async fn load_hotfix_overlay_like_cpp(
@@ -225,37 +266,20 @@ async fn load_hotfix_overlay_like_cpp(
 ) -> Result<Vec<SpellAcquisitionHotfixPersistenceRowLikeCpp>> {
     let mut statement = db.prepare(HotfixStatements::base(hotfix_sql_like_cpp(table)));
     statement.set_bool(0, official);
-    let mut result = db.query(&statement).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(decode_hotfix_row_like_cpp(table, &result));
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    let result = db.query(&statement).await?;
+    collect_rows_like_cpp(result, hotfix_table_name_like_cpp(table), |row| {
+        decode_hotfix_row_like_cpp(table, row)
+    })
 }
 
 async fn query_world_rows_like_cpp<T>(
     db: &WorldDatabase,
     statement: WorldStatements,
-    mut decode: impl FnMut(&SqlResult) -> T,
+    table: &str,
+    decode: impl FnMut(&[NativeFieldLikeCpp]) -> Result<T>,
 ) -> Result<Vec<T>> {
-    let mut result = db.query(&db.prepare(statement)).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(decode(&result));
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    let result = db.query(&db.prepare(statement)).await?;
+    collect_rows_like_cpp(result, table, decode)
 }
 
 async fn load_spell_reagents_like_cpp(
@@ -264,31 +288,8 @@ async fn load_spell_reagents_like_cpp(
 ) -> Result<Vec<SpellReagentsPersistenceRowLikeCpp>> {
     let mut statement = db.prepare(HotfixStatements::base(SPELL_REAGENTS_SQL));
     statement.set_bool(0, official);
-    let mut result = db.query(&statement).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(SpellReagentsPersistenceRowLikeCpp {
-            id: required_u32_like_cpp(&result, 0, "spell_reagents.ID")?,
-            spell_id: required_spell_id_like_cpp(&result, 1, "spell_reagents.SpellID")?,
-            reagent: required_array_like_cpp(
-                |column, field| required_i32_like_cpp(&result, column, field),
-                2,
-                "spell_reagents.Reagent",
-            )?,
-            reagent_count: required_array_like_cpp(
-                |column, field| required_i16_like_cpp(&result, column, field),
-                10,
-                "spell_reagents.ReagentCount",
-            )?,
-        });
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    let result = db.query(&statement).await?;
+    collect_rows_like_cpp(result, "spell_reagents", map_spell_reagents_row_like_cpp)
 }
 
 async fn load_spell_reagents_currency_like_cpp(
@@ -297,31 +298,12 @@ async fn load_spell_reagents_currency_like_cpp(
 ) -> Result<Vec<SpellReagentsCurrencyPersistenceRowLikeCpp>> {
     let mut statement = db.prepare(HotfixStatements::base(SPELL_REAGENTS_CURRENCY_SQL));
     statement.set_bool(0, official);
-    let mut result = db.query(&statement).await?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(SpellReagentsCurrencyPersistenceRowLikeCpp {
-            id: required_u32_like_cpp(&result, 0, "spell_reagents_currency.ID")?,
-            spell_id: required_u32_like_cpp(&result, 1, "spell_reagents_currency.SpellID")?,
-            currency_types_id: required_u16_like_cpp(
-                &result,
-                2,
-                "spell_reagents_currency.CurrencyTypesID",
-            )?,
-            currency_count: required_u16_like_cpp(
-                &result,
-                3,
-                "spell_reagents_currency.CurrencyCount",
-            )?,
-        });
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    let result = db.query(&statement).await?;
+    collect_rows_like_cpp(
+        result,
+        "spell_reagents_currency",
+        map_spell_reagents_currency_row_like_cpp,
+    )
 }
 
 fn classify_like_cpp<T>(result: Result<T>) -> SpellAcquisitionStartupLoadOutcomeLikeCpp<T> {
@@ -402,10 +384,8 @@ impl SpellAcquisitionStartupPersistencePortLikeCpp
                 query_world_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_SPELL_CUSTOM_ATTR,
-                    |r| SpellCustomAttributePersistenceRowLikeCpp {
-                        spell_id: r.try_read(0).unwrap_or(0),
-                        attributes: r.try_read(1).unwrap_or(0),
-                    },
+                    "spell_custom_attr",
+                    map_spell_custom_attr_row_like_cpp,
                 )
                 .await,
             )
@@ -422,11 +402,8 @@ impl SpellAcquisitionStartupPersistencePortLikeCpp
                 query_world_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_SPELL_LEARN_SPELL,
-                    |r| SpellLearnSpellWorldPersistenceRowLikeCpp {
-                        entry: r.try_read(0).unwrap_or(0),
-                        spell_id: r.try_read(1).unwrap_or(0),
-                        active: r.try_read::<u8>(2).unwrap_or(0) != 0,
-                    },
+                    "spell_learn_spell",
+                    map_spell_learn_spell_world_row_like_cpp,
                 )
                 .await,
             )
@@ -443,7 +420,8 @@ impl SpellAcquisitionStartupPersistencePortLikeCpp
                 let script_binding_ids = query_world_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_TRAINER_CAST_SCRIPT_BINDING_IDS,
-                    |r| r.try_read::<i32>(0),
+                    "spell_script_names",
+                    |row| row.get_nullable_like_cpp::<i32>(0, "spell_script_names.spell_id"),
                 )
                 .await?
                 .into_iter()
@@ -452,7 +430,8 @@ impl SpellAcquisitionStartupPersistencePortLikeCpp
                 let legacy_script_ids = query_world_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_TRAINER_CAST_LEGACY_SCRIPT_IDS,
-                    |r| r.try_read::<u32>(0),
+                    "spell_scripts",
+                    |row| row.get_nullable_like_cpp::<u32>(0, "spell_scripts.id"),
                 )
                 .await?
                 .into_iter()
@@ -461,7 +440,8 @@ impl SpellAcquisitionStartupPersistencePortLikeCpp
                 let condition_spell_ids = query_world_rows_like_cpp(
                     &self.world_db,
                     WorldStatements::SEL_TRAINER_CAST_CONDITION_IDS,
-                    |r| r.try_read::<i32>(0),
+                    "conditions",
+                    |row| row.get_nullable_like_cpp::<i32>(0, "conditions.SourceEntry"),
                 )
                 .await?
                 .into_iter()
@@ -567,6 +547,75 @@ mod tests {
                 "ReagentCount7, ReagentCount8 FROM spell_reagents ",
                 "WHERE (`VerifiedBuild` > 0) = ?"
             )
+        );
+    }
+
+    #[test]
+    fn acquisition_row_mappers_decode_schema_widths_and_fail_closed() {
+        use NativeFieldLikeCpp as Native;
+
+        let custom =
+            map_spell_custom_attr_row_like_cpp(&[Native::UInt32(100), Native::UInt32(0x8000_0001)])
+                .unwrap();
+        assert_eq!(custom.spell_id, 100);
+        assert_eq!(custom.attributes, 0x8000_0001);
+        assert!(
+            map_spell_custom_attr_row_like_cpp(&[
+                Native::Unsupported("NEWDECIMAL".into()),
+                Native::UInt32(0),
+            ])
+            .is_err()
+        );
+
+        let learn = map_spell_learn_spell_world_row_like_cpp(&[
+            Native::UInt32(200),
+            Native::UInt32(201),
+            Native::UInt8(1),
+        ])
+        .unwrap();
+        assert!(learn.active);
+
+        let currency = map_spell_reagents_currency_row_like_cpp(&[
+            Native::UInt32(1),
+            Native::UInt32(300),
+            Native::UInt16(10),
+            Native::UInt16(5),
+        ])
+        .unwrap();
+        assert_eq!(currency.currency_count, 5);
+        assert!(
+            map_spell_reagents_currency_row_like_cpp(&[
+                Native::UInt32(1),
+                Native::UInt32(300),
+                Native::UInt32(70_000),
+                Native::UInt16(5),
+            ])
+            .is_err()
+        );
+
+        let misc = decode_hotfix_row_like_cpp(
+            SpellAcquisitionHotfixTablePersistenceLikeCpp::SpellMisc,
+            &[
+                Native::UInt32(5),
+                Native::UInt32(0x8000_0000),
+                Native::Int32(-2),
+                Native::UInt8(0),
+                Native::Int32(12),
+                Native::Int32(133),
+            ],
+        )
+        .unwrap();
+        assert!(matches!(
+            misc,
+            SpellAcquisitionHotfixPersistenceRowLikeCpp::SpellMisc(row)
+                if row.attributes == [Some(0x8000_0000), Some(-2)] && row.spell_id == Some(133)
+        ));
+        assert!(
+            decode_hotfix_row_like_cpp(
+                SpellAcquisitionHotfixTablePersistenceLikeCpp::BattlePetSpecies,
+                &[Native::Text("bad".into()), Native::Int32(1)],
+            )
+            .is_err()
         );
     }
 }

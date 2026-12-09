@@ -41,8 +41,10 @@ pub(crate) enum NativeFieldLikeCpp {
     UInt64(u64),
     Float(f32),
     Double(f64),
-    /// C++ `DatabaseFieldTypes::Binary`: CHAR/VARCHAR/TEXT/BLOB columns.
+    /// C++ `DatabaseFieldTypes::Binary`: CHAR/VARCHAR/TEXT columns.
     Text(String),
+    /// Raw BINARY/VARBINARY/BLOB bytes (e.g., 16-byte binary `ObjectGuid`).
+    Binary(Vec<u8>),
     /// DECIMAL, DATE, BIT, ...: C++ can read these (DECIMAL as double, any
     /// column as a string); these getters reject them, stricter than C++.
     Unsupported(String),
@@ -95,6 +97,7 @@ macro_rules! field_number_like_cpp {
                     NativeFieldLikeCpp::Double(value) => round_trip_like_cpp!(value, f64, $target),
                     NativeFieldLikeCpp::Null
                     | NativeFieldLikeCpp::Text(_)
+                    | NativeFieldLikeCpp::Binary(_)
                     | NativeFieldLikeCpp::Unsupported(_) => None,
                 }
             }
@@ -139,7 +142,9 @@ pub trait FieldRowLikeCpp {
         }
         if matches!(
             native,
-            NativeFieldLikeCpp::Text(_) | NativeFieldLikeCpp::Unsupported(_)
+            NativeFieldLikeCpp::Text(_)
+                | NativeFieldLikeCpp::Binary(_)
+                | NativeFieldLikeCpp::Unsupported(_)
         ) {
             bail!(
                 "{} on {field} (column {column}) holding {native:?} is not a numeric column (rejected, stricter than C++)",
@@ -169,18 +174,41 @@ pub trait FieldRowLikeCpp {
     /// C++ `Field::GetString()`: `NULL` is empty. A non-text column is an
     /// error, stricter than C++, which returns its text-protocol string.
     fn get_string_like_cpp(&self, column: usize, field: &str) -> Result<String> {
+        Ok(self
+            .get_nullable_string_like_cpp(column, field)?
+            .unwrap_or_default())
+    }
+
+    /// `IsNull()` followed by `GetString()`, for nullable text columns.
+    fn get_nullable_string_like_cpp(&self, column: usize, field: &str) -> Result<Option<String>> {
         match self.native_field_like_cpp(column)? {
-            NativeFieldLikeCpp::Null => Ok(String::new()),
-            NativeFieldLikeCpp::Text(text) => Ok(text),
+            NativeFieldLikeCpp::Null => Ok(None),
+            NativeFieldLikeCpp::Text(text) => Ok(Some(text)),
+            NativeFieldLikeCpp::Binary(bytes) => {
+                Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+            }
             native => bail!(
                 "Field::GetString on {field} (column {column}) holding {native:?} is not a string column (rejected, stricter than C++)"
+            ),
+        }
+    }
+
+    /// C++ `Field::GetBinary()`: `NULL` is empty; preserves raw non-UTF-8 bytes.
+    fn get_bytes_like_cpp(&self, column: usize, field: &str) -> Result<Vec<u8>> {
+        match self.native_field_like_cpp(column)? {
+            NativeFieldLikeCpp::Null => Ok(Vec::new()),
+            NativeFieldLikeCpp::Binary(bytes) => Ok(bytes),
+            NativeFieldLikeCpp::Text(text) => Ok(text.into_bytes()),
+            native => bail!(
+                "Field::GetBinary on {field} (column {column}) holding {native:?} is not a binary column (rejected, stricter than C++)"
             ),
         }
     }
 }
 
 /// The C++ `MysqlTypeToFieldType` width (QueryResult.cpp) of a sqlx column
-/// type name; text/binary columns are read with `GetString()`.
+/// type name; text columns are read with `GetString()`, binary/blob columns
+/// keep raw bytes for `GetBinary()` and losslessly convert when read as text.
 pub(crate) fn native_width_like_cpp(type_name: &str) -> NativeWidthLikeCpp {
     match type_name {
         "TINYINT UNSIGNED" => NativeWidthLikeCpp::UInt8,
@@ -195,9 +223,11 @@ pub(crate) fn native_width_like_cpp(type_name: &str) -> NativeWidthLikeCpp {
         "BIGINT" => NativeWidthLikeCpp::Int64,
         "FLOAT" => NativeWidthLikeCpp::Float,
         "DOUBLE" => NativeWidthLikeCpp::Double,
-        "CHAR" | "VARCHAR" | "BINARY" | "VARBINARY" | "ENUM" | "TINYTEXT" | "TEXT"
-        | "MEDIUMTEXT" | "LONGTEXT" | "TINYBLOB" | "BLOB" | "MEDIUMBLOB" | "LONGBLOB" => {
+        "CHAR" | "VARCHAR" | "ENUM" | "TINYTEXT" | "TEXT" | "MEDIUMTEXT" | "LONGTEXT" => {
             NativeWidthLikeCpp::Text
+        }
+        "BINARY" | "VARBINARY" | "TINYBLOB" | "BLOB" | "MEDIUMBLOB" | "LONGBLOB" => {
+            NativeWidthLikeCpp::Binary
         }
         _ => NativeWidthLikeCpp::Unsupported,
     }
@@ -218,6 +248,7 @@ pub(crate) enum NativeWidthLikeCpp {
     Float,
     Double,
     Text,
+    Binary,
     Unsupported,
 }
 
@@ -320,5 +351,38 @@ mod tests {
         assert!(row.get_bool_like_cpp(3, "flag").unwrap());
         assert!(!row.get_bool_like_cpp(4, "flag").unwrap());
         assert!(row.get_like_cpp::<u8>(5, "missing").is_err());
+    }
+
+    #[test]
+    fn binary_and_nullable_string_getters_decode_and_fail_closed_like_cpp() {
+        let row = [
+            Native::Null,
+            Native::Binary(vec![0xDE, 0xAD, 0xBE, 0xEF]),
+            Native::Text("hello".into()),
+            Native::Binary(b"blob-text".to_vec()),
+            Native::UInt32(42),
+        ];
+        let row = &row[..];
+        assert_eq!(row.get_nullable_string_like_cpp(0, "null").unwrap(), None);
+        assert_eq!(
+            row.get_nullable_string_like_cpp(2, "text").unwrap(),
+            Some("hello".into())
+        );
+        assert_eq!(
+            row.get_nullable_string_like_cpp(3, "blob_text").unwrap(),
+            Some("blob-text".into())
+        );
+        assert!(row.get_nullable_string_like_cpp(4, "int").is_err());
+
+        assert_eq!(row.get_bytes_like_cpp(0, "null").unwrap(), Vec::<u8>::new());
+        assert_eq!(
+            row.get_bytes_like_cpp(1, "bin").unwrap(),
+            vec![0xDE, 0xAD, 0xBE, 0xEF]
+        );
+        assert_eq!(
+            row.get_bytes_like_cpp(2, "text").unwrap(),
+            b"hello".to_vec()
+        );
+        assert!(row.get_bytes_like_cpp(4, "int").is_err());
     }
 }

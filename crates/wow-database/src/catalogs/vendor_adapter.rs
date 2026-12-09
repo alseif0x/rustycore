@@ -2,11 +2,14 @@
 
 use std::sync::Arc;
 
+use anyhow::Result;
 use wow_persistence::{
     PersistenceFutureLikeCpp, VendorCatalogOutcomeLikeCpp, VendorCatalogPersistencePortLikeCpp,
     VendorCatalogRowLikeCpp,
 };
 
+use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
+use crate::result::collect_rows_like_cpp;
 use crate::{PreparedStatement, WorldDatabase, WorldStatements};
 
 fn vendor_rows_statement_like_cpp(root_entry: u32, vendor_entry: u32) -> PreparedStatement {
@@ -14,6 +17,32 @@ fn vendor_rows_statement_like_cpp(root_entry: u32, vendor_entry: u32) -> Prepare
     statement.set_u32(0, root_entry);
     statement.set_u32(1, vendor_entry);
     statement
+}
+
+fn map_vendor_item_row_like_cpp(row: &[NativeFieldLikeCpp]) -> Result<VendorCatalogRowLikeCpp> {
+    Ok(VendorCatalogRowLikeCpp {
+        item_id: row.get_like_cpp(0, "npc_vendor.item")?,
+        max_count: row.get_like_cpp(1, "npc_vendor.maxcount")?,
+        extended_cost: row.get_like_cpp(2, "npc_vendor.ExtendedCost")?,
+        item_type: row.get_like_cpp(3, "npc_vendor.type")?,
+        buy_price: row.get_like_cpp(5, "item_sparse.BuyPrice")?,
+        max_durability: row.get_like_cpp(7, "item_sparse.MaxDurability")?,
+        buy_count: row
+            .get_nullable_like_cpp(8, "item_sparse.VendorStackCount")?
+            .unwrap_or(1),
+        do_not_filter: row.get_like_cpp::<u8>(9, "npc_vendor.IgnoreFiltering")? != 0,
+        incr_time: row.get_like_cpp(10, "npc_vendor.incrtime")?,
+        player_condition_id: row.get_like_cpp(11, "npc_vendor.PlayerConditionID")?,
+        has_vendor_conditions: row.get_bool_like_cpp(12, "npc_vendor.HasVendorConditions")?,
+    })
+}
+
+fn map_single_u32_like_cpp(row: &[NativeFieldLikeCpp], field: &str) -> Result<u32> {
+    row.get_like_cpp(0, field)
+}
+
+fn map_single_u64_like_cpp(row: &[NativeFieldLikeCpp], field: &str) -> Result<u64> {
+    row.get_like_cpp(0, field)
 }
 
 pub struct MariaDbVendorCatalogPersistenceAdapterLikeCpp {
@@ -26,15 +55,13 @@ impl MariaDbVendorCatalogPersistenceAdapterLikeCpp {
     }
 }
 
-fn decode_single_column_outcome_like_cpp<T>(
-    column: &str,
-    decoded: Option<T>,
-) -> VendorCatalogOutcomeLikeCpp<T> {
-    decoded
-        .map(VendorCatalogOutcomeLikeCpp::Loaded)
-        .unwrap_or_else(|| VendorCatalogOutcomeLikeCpp::Failed {
-            reason: format!("failed to decode {column}"),
-        })
+fn decode_single_column_outcome_like_cpp<T>(result: Result<T>) -> VendorCatalogOutcomeLikeCpp<T> {
+    match result {
+        Ok(value) => VendorCatalogOutcomeLikeCpp::Loaded(value),
+        Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
+            reason: error.to_string(),
+        },
+    }
 }
 
 impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdapterLikeCpp {
@@ -46,7 +73,7 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
     {
         Box::pin(async move {
             let statement = vendor_rows_statement_like_cpp(root_entry, vendor_entry);
-            let mut result = match self.world_db.query(&statement).await {
+            let result = match self.world_db.query(&statement).await {
                 Ok(result) => result,
                 Err(error) => {
                     return VendorCatalogOutcomeLikeCpp::Failed {
@@ -54,40 +81,12 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
                     };
                 }
             };
-            let mut rows = Vec::new();
-            if !result.is_empty() {
-                loop {
-                    rows.push(VendorCatalogRowLikeCpp {
-                        item_id: result.try_read(0).unwrap_or(0),
-                        max_count: result.try_read(1).unwrap_or(0),
-                        extended_cost: result.try_read(2).unwrap_or(0),
-                        item_type: result.try_read(3).unwrap_or(1),
-                        buy_price: result
-                            .try_read::<i64>(5)
-                            .map(|v| v as u64)
-                            .or_else(|| result.try_read(5))
-                            .unwrap_or(0),
-                        max_durability: result
-                            .try_read::<i64>(7)
-                            .map(|v| v as u32)
-                            .or_else(|| result.try_read(7))
-                            .unwrap_or(0),
-                        buy_count: result
-                            .try_read::<i64>(8)
-                            .map(|v| v as u32)
-                            .or_else(|| result.try_read(8))
-                            .unwrap_or(1),
-                        do_not_filter: result.try_read::<u8>(9).is_some_and(|v| v != 0),
-                        incr_time: result.try_read(10).unwrap_or(0),
-                        player_condition_id: result.try_read(11).unwrap_or(0),
-                        has_vendor_conditions: result.try_read::<u8>(12).is_some_and(|v| v != 0),
-                    });
-                    if !result.next_row() {
-                        break;
-                    }
-                }
+            match collect_rows_like_cpp(result, "npc_vendor", map_vendor_item_row_like_cpp) {
+                Ok(rows) => VendorCatalogOutcomeLikeCpp::Loaded(rows),
+                Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
+                    reason: error.to_string(),
+                },
             }
-            VendorCatalogOutcomeLikeCpp::Loaded(rows)
         })
     }
 
@@ -102,9 +101,11 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
             statement.set_u64(0, spawn_guid);
             match self.world_db.query(&statement).await {
                 Ok(result) if result.is_empty() => VendorCatalogOutcomeLikeCpp::Missing,
-                Ok(result) => {
-                    decode_single_column_outcome_like_cpp("creature.id", result.try_read(0))
-                }
+                Ok(result) => decode_single_column_outcome_like_cpp(
+                    result
+                        .native_row_like_cpp()
+                        .and_then(|row| map_single_u32_like_cpp(&row, "creature.id")),
+                ),
                 Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -121,10 +122,11 @@ impl VendorCatalogPersistencePortLikeCpp for MariaDbVendorCatalogPersistenceAdap
             statement.set_u32(0, item_entry);
             match self.world_db.query(&statement).await {
                 Ok(result) if result.is_empty() => VendorCatalogOutcomeLikeCpp::Missing,
-                Ok(result) => decode_single_column_outcome_like_cpp(
-                    "hotfixes.item_sparse.SellPrice",
-                    result.try_read(0),
-                ),
+                Ok(result) => {
+                    decode_single_column_outcome_like_cpp(result.native_row_like_cpp().and_then(
+                        |row| map_single_u64_like_cpp(&row, "hotfixes.item_sparse.SellPrice"),
+                    ))
+                }
                 Err(error) => VendorCatalogOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -150,6 +152,8 @@ mod tests {
             sql.ends_with("ORDER BY (VerifiedBuild > 0) ASC, VerifiedBuild DESC LIMIT 1"),
             "{sql}"
         );
+        let vendor_sql = WorldStatements::SEL_VENDOR_ITEMS.sql();
+        assert!(!vendor_sql.contains("COALESCE"), "{vendor_sql}");
     }
 
     #[test]
@@ -163,16 +167,93 @@ mod tests {
     }
 
     #[test]
+    fn vendor_row_mapper_handles_negative_reference_null_item_sparse_and_fails_closed() {
+        use NativeFieldLikeCpp as Native;
+
+        // Missing item_sparse row (e.g., negative vendor template reference) yields NULLs
+        // which keep BuyPrice=0, MaxDurability=0, VendorStackCount=1.
+        let reference_row = map_vendor_item_row_like_cpp(&[
+            Native::Int32(-34040),
+            Native::UInt32(0),
+            Native::UInt32(0),
+            Native::UInt8(1),
+            Native::Int16(0),
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::Null,
+            Native::UInt8(0),
+            Native::UInt32(0),
+            Native::UInt32(0),
+            Native::Int64(0),
+        ])
+        .unwrap();
+        assert_eq!(reference_row.item_id, -34040);
+        assert_eq!(reference_row.buy_price, 0);
+        assert_eq!(reference_row.max_durability, 0);
+        assert_eq!(reference_row.buy_count, 1);
+        assert!(!reference_row.has_vendor_conditions);
+
+        // Present item_sparse row with INT UNSIGNED fields and EXISTS=1.
+        let item_row = map_vendor_item_row_like_cpp(&[
+            Native::Int32(2589),
+            Native::UInt32(5),
+            Native::UInt32(10),
+            Native::UInt8(1),
+            Native::Int16(2),
+            Native::UInt32(1250),
+            Native::UInt32(312),
+            Native::UInt32(45),
+            Native::UInt32(5),
+            Native::UInt8(1),
+            Native::UInt32(3600),
+            Native::UInt32(77),
+            Native::Int64(1),
+        ])
+        .unwrap();
+        assert_eq!(item_row.buy_price, 1250);
+        assert_eq!(item_row.max_durability, 45);
+        assert_eq!(item_row.buy_count, 5);
+        assert!(item_row.do_not_filter);
+        assert!(item_row.has_vendor_conditions);
+
+        // Widened NEWDECIMAL column fails closed instead of silently becoming 0.
+        assert!(
+            map_vendor_item_row_like_cpp(&[
+                Native::Int32(2589),
+                Native::UInt32(0),
+                Native::UInt32(0),
+                Native::UInt8(1),
+                Native::Int16(0),
+                Native::Unsupported("NEWDECIMAL".into()),
+                Native::Null,
+                Native::Null,
+                Native::Null,
+                Native::UInt8(0),
+                Native::UInt32(0),
+                Native::UInt32(0),
+                Native::Int64(0),
+            ])
+            .is_err()
+        );
+    }
+
+    #[test]
     fn decode_failure_on_present_sell_price_row_maps_to_failed_not_missing() {
+        use NativeFieldLikeCpp as Native;
+
         assert_eq!(
-            decode_single_column_outcome_like_cpp::<u64>(
+            decode_single_column_outcome_like_cpp(map_single_u64_like_cpp(
+                &[Native::UInt32(250)],
                 "hotfixes.item_sparse.SellPrice",
-                Some(250),
-            ),
+            )),
             VendorCatalogOutcomeLikeCpp::Loaded(250)
         );
         assert!(matches!(
-            decode_single_column_outcome_like_cpp::<u64>("hotfixes.item_sparse.SellPrice", None),
+            decode_single_column_outcome_like_cpp(map_single_u64_like_cpp(
+                &[Native::Unsupported("NEWDECIMAL".into())],
+                "hotfixes.item_sparse.SellPrice",
+            )),
             VendorCatalogOutcomeLikeCpp::Failed { reason }
                 if reason.contains("hotfixes.item_sparse.SellPrice")
         ));

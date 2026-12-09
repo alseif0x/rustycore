@@ -5046,126 +5046,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::catalogs::canonical_spawn_adapter:crates/wow-database/src/catalogs/canonical_spawn_adapter.rs::fn read_u16_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/canonical_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::canonical_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn read_u16_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free staged canonical spawn startup capability (#570) currently owns the complete wow-database workflow fn read_u16_like_cpp in crates/wow-database/src/catalogs/canonical_spawn_adapter.rs.",
-      "connection_affinity": "One adapter owns one WorldDatabase handle; each ordered stage uses that same logical database and no transaction boundary is invented.",
-      "current_order": "Creature spawns, waypoint paths/nodes, formations, gameobjects, area triggers, linked respawns, pool templates, Creature/GameObject/Pool members, pool validation fence, autospawn and spawn groups remain staged in the represented startup order. Each returned stage is fully decoded before its domain application.",
-      "failure_and_unknown_commit": "Each read-only stage returns one complete typed batch or Failed; world-server preserves startup-fatal failure and stops before every later stage. No transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::canonical_spawn_adapter:crates/wow-database/src/catalogs/canonical_spawn_adapter.rs::fn read_u32_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/canonical_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::canonical_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn read_u32_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free staged canonical spawn startup capability (#570) currently owns the complete wow-database workflow fn read_u32_like_cpp in crates/wow-database/src/catalogs/canonical_spawn_adapter.rs.",
-      "connection_affinity": "One adapter owns one WorldDatabase handle; each ordered stage uses that same logical database and no transaction boundary is invented.",
-      "current_order": "Creature spawns, waypoint paths/nodes, formations, gameobjects, area triggers, linked respawns, pool templates, Creature/GameObject/Pool members, pool validation fence, autospawn and spawn groups remain staged in the represented startup order. Each returned stage is fully decoded before its domain application.",
-      "failure_and_unknown_commit": "Each read-only stage returns one complete typed batch or Failed; world-server preserves startup-fatal failure and stops before every later stage. No transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::canonical_spawn_adapter:crates/wow-database/src/catalogs/canonical_spawn_adapter.rs::fn read_u64_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/canonical_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::canonical_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn read_u64_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free staged canonical spawn startup capability (#570) currently owns the complete wow-database workflow fn read_u64_like_cpp in crates/wow-database/src/catalogs/canonical_spawn_adapter.rs.",
-      "connection_affinity": "One adapter owns one WorldDatabase handle; each ordered stage uses that same logical database and no transaction boundary is invented.",
-      "current_order": "Creature spawns, waypoint paths/nodes, formations, gameobjects, area triggers, linked respawns, pool templates, Creature/GameObject/Pool members, pool validation fence, autospawn and spawn groups remain staged in the represented startup order. Each returned stage is fully decoded before its domain application.",
-      "failure_and_unknown_commit": "Each read-only stage returns one complete typed batch or Failed; world-server preserves startup-fatal failure and stops before every later stage. No transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::canonical_spawn_adapter:crates/wow-database/src/catalogs/canonical_spawn_adapter.rs::fn read_u8_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/canonical_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::canonical_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn read_u8_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free staged canonical spawn startup capability (#570) currently owns the complete wow-database workflow fn read_u8_like_cpp in crates/wow-database/src/catalogs/canonical_spawn_adapter.rs.",
-      "connection_affinity": "One adapter owns one WorldDatabase handle; each ordered stage uses that same logical database and no transaction boundary is invented.",
-      "current_order": "Creature spawns, waypoint paths/nodes, formations, gameobjects, area triggers, linked respawns, pool templates, Creature/GameObject/Pool members, pool validation fence, autospawn and spawn groups remain staged in the represented startup order. Each returned stage is fully decoded before its domain application.",
-      "failure_and_unknown_commit": "Each read-only stage returns one complete typed batch or Failed; world-server preserves startup-fatal failure and stops before every later stage. No transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::catalogs::canonical_spawn_adapter:crates/wow-database/src/catalogs/canonical_spawn_adapter.rs::impl MariaDbCanonicalSpawnCatalogPersistenceAdapterLikeCpp::new",
       "source_class": "production",
       "packages": [
@@ -5551,126 +5431,6 @@
       "connection_affinity": "One adapter owns one WorldDatabase handle; each ordered stage uses that same logical database and no transaction boundary is invented.",
       "current_order": "Creature spawns, waypoint paths/nodes, formations, gameobjects, area triggers, linked respawns, pool templates, Creature/GameObject/Pool members, pool validation fence, autospawn and spawn groups remain staged in the represented startup order. Each returned stage is fully decoded before its domain application.",
       "failure_and_unknown_commit": "Each read-only stage returns one complete typed batch or Failed; world-server preserves startup-fatal failure and stops before every later stage. No transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::condition_disable_adapter:crates/wow-database/src/catalogs/condition_disable_adapter.rs::fn read_i32",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/condition_disable_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::condition_disable_adapter"
-      ],
-      "enclosings": [
-        "fn read_i32"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free condition disable catalog capability (#574) currently owns the complete wow-database workflow fn read_i32 in crates/wow-database/src/catalogs/condition_disable_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::condition_disable_adapter:crates/wow-database/src/catalogs/condition_disable_adapter.rs::fn read_u16",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/condition_disable_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::condition_disable_adapter"
-      ],
-      "enclosings": [
-        "fn read_u16"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free condition disable catalog capability (#574) currently owns the complete wow-database workflow fn read_u16 in crates/wow-database/src/catalogs/condition_disable_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::condition_disable_adapter:crates/wow-database/src/catalogs/condition_disable_adapter.rs::fn read_u32",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/condition_disable_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::condition_disable_adapter"
-      ],
-      "enclosings": [
-        "fn read_u32"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free condition disable catalog capability (#574) currently owns the complete wow-database workflow fn read_u32 in crates/wow-database/src/catalogs/condition_disable_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::condition_disable_adapter:crates/wow-database/src/catalogs/condition_disable_adapter.rs::fn read_u8",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/condition_disable_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::condition_disable_adapter"
-      ],
-      "enclosings": [
-        "fn read_u8"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free condition disable catalog capability (#574) currently owns the complete wow-database workflow fn read_u8 in crates/wow-database/src/catalogs/condition_disable_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -6246,36 +6006,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn addon_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn addon_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn addon_row_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure decoding of one row already returned by the adapter's World connection.",
-      "current_order": "Decode MenuID then FriendshipFactionID in the existing statement order.",
-      "failure_and_unknown_commit": "Missing, malformed or out-of-width fields fail the batch before publication; this read has no COMMIT outcome.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn broadcast_text_locale_statement_like_cpp",
       "source_class": "production",
       "packages": [
@@ -6306,96 +6036,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn locale_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn locale_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn locale_row_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure decoding of one row already returned by the adapter's World connection.",
-      "current_order": "Decode MenuID, OptionID, Locale, OptionText and BoxText in statement order; locale filtering remains in wow-data.",
-      "failure_and_unknown_commit": "Integer decode failures fail the batch; existing string decoding remains unchanged and this read has no COMMIT outcome.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn menu_option_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn menu_option_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn menu_option_row_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure decoding of one row already returned by the adapter's World connection.",
-      "current_order": "Decode all seventeen option fields in statement order and preserve the three nullable int32 fields plus BoxCoded conversion.",
-      "failure_and_unknown_commit": "A malformed non-null integer fails the complete startup batch before publication; SQL NULL stays None and this read has no COMMIT outcome.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn menu_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn menu_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn menu_row_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure decoding of one row already returned by the adapter's World connection.",
-      "current_order": "Decode MenuID followed by TextID in the existing statement order.",
-      "failure_and_unknown_commit": "Missing, malformed or out-of-width fields fail the batch before publication; this read has no COMMIT outcome.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn query_startup_rows_like_cpp",
       "source_class": "production",
       "packages": [
@@ -6421,126 +6061,6 @@
       "connection_affinity": "Each invocation uses the adapter's single World connection and never spans another logical database or transaction.",
       "current_order": "Prepare and execute exactly the supplied stable statement, then decode the entire result set in database order before returning rows.",
       "failure_and_unknown_commit": "Empty is Loaded(empty); query or decode failure exposes no partial batch and reads have no COMMIT outcome.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn read_i32_checked_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn read_i32_checked_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn read_i32_checked_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure field conversion over one World result row; it opens no connection or transaction.",
-      "current_order": "Read one integer and apply the C++ int32 width conversion before constructing a typed row.",
-      "failure_and_unknown_commit": "Missing, non-integer or out-of-width values return a decode failure; no I/O or COMMIT occurs.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn read_integer_checked_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn read_integer_checked_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn read_integer_checked_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure field conversion over one World result row; it opens no connection or transaction.",
-      "current_order": "Try the represented signed and unsigned MySQL integer widths before field-specific C++ narrowing.",
-      "failure_and_unknown_commit": "Missing or non-integer values return a decode failure; no I/O or COMMIT occurs.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn read_nullable_i32_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn read_nullable_i32_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn read_nullable_i32_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure field conversion over one World result row; it opens no connection or transaction.",
-      "current_order": "Check SQL NULL first, then decode a present value with the checked int32 conversion.",
-      "failure_and_unknown_commit": "NULL stays None while malformed non-null data fails; no I/O or COMMIT occurs.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::gossip_adapter:crates/wow-database/src/catalogs/gossip_adapter.rs::fn read_u32_checked_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/gossip_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::gossip_adapter"
-      ],
-      "enclosings": [
-        "fn read_u32_checked_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free gossip startup catalogs (#542) currently owns the complete wow-database workflow fn read_u32_checked_like_cpp in crates/wow-database/src/catalogs/gossip_adapter.rs.",
-      "connection_affinity": "Pure field conversion over one World result row; it opens no connection or transaction.",
-      "current_order": "Read one integer and apply the C++ uint32 width conversion before constructing a typed row.",
-      "failure_and_unknown_commit": "Missing, non-integer or out-of-width values return a decode failure; no I/O or COMMIT occurs.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -10451,66 +9971,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::catalogs::visibility_spawn_adapter:crates/wow-database/src/catalogs/visibility_spawn_adapter.rs::fn decode_creature",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/visibility_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::visibility_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn decode_creature"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free visibility-spawn catalog capability (#169) currently owns the complete wow-database workflow fn decode_creature in crates/wow-database/src/catalogs/visibility_spawn_adapter.rs.",
-      "connection_affinity": "The read-only adapter uses the existing World handle; no transaction or wider connection affinity is inferred.",
-      "current_order": "Preserve statement identity, bind order, query order and complete-batch decoding before the caller publishes the catalog.",
-      "failure_and_unknown_commit": "Each read returns a complete typed batch or an explicit failure before publication; unknown COMMIT does not apply.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::visibility_spawn_adapter:crates/wow-database/src/catalogs/visibility_spawn_adapter.rs::fn decode_gameobject",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/visibility_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::visibility_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn decode_gameobject"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free visibility-spawn catalog capability (#169) currently owns the complete wow-database workflow fn decode_gameobject in crates/wow-database/src/catalogs/visibility_spawn_adapter.rs.",
-      "connection_affinity": "The read-only adapter uses the existing World handle; no transaction or wider connection affinity is inferred.",
-      "current_order": "Preserve statement identity, bind order, query order and complete-batch decoding before the caller publishes the catalog.",
-      "failure_and_unknown_commit": "Each read returns a complete typed batch or an explicit failure before publication; unknown COMMIT does not apply.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::catalogs::visibility_spawn_adapter:crates/wow-database/src/catalogs/visibility_spawn_adapter.rs::fn load_rows",
       "source_class": "production",
       "packages": [
@@ -10533,66 +9993,6 @@
         "world"
       ],
       "capability_owner": "MariaDB adapter for the SQLx-free visibility-spawn catalog capability (#169) currently owns the complete wow-database workflow fn load_rows in crates/wow-database/src/catalogs/visibility_spawn_adapter.rs.",
-      "connection_affinity": "The read-only adapter uses the existing World handle; no transaction or wider connection affinity is inferred.",
-      "current_order": "Preserve statement identity, bind order, query order and complete-batch decoding before the caller publishes the catalog.",
-      "failure_and_unknown_commit": "Each read returns a complete typed batch or an explicit failure before publication; unknown COMMIT does not apply.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::visibility_spawn_adapter:crates/wow-database/src/catalogs/visibility_spawn_adapter.rs::fn optional_u32",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/visibility_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::visibility_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn optional_u32"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free visibility-spawn catalog capability (#169) currently owns the complete wow-database workflow fn optional_u32 in crates/wow-database/src/catalogs/visibility_spawn_adapter.rs.",
-      "connection_affinity": "The read-only adapter uses the existing World handle; no transaction or wider connection affinity is inferred.",
-      "current_order": "Preserve statement identity, bind order, query order and complete-batch decoding before the caller publishes the catalog.",
-      "failure_and_unknown_commit": "Each read returns a complete typed batch or an explicit failure before publication; unknown COMMIT does not apply.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::catalogs::visibility_spawn_adapter:crates/wow-database/src/catalogs/visibility_spawn_adapter.rs::fn optional_u64",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/catalogs/visibility_spawn_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::catalogs::visibility_spawn_adapter"
-      ],
-      "enclosings": [
-        "fn optional_u64"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free visibility-spawn catalog capability (#169) currently owns the complete wow-database workflow fn optional_u64 in crates/wow-database/src/catalogs/visibility_spawn_adapter.rs.",
       "connection_affinity": "The read-only adapter uses the existing World handle; no transaction or wider connection affinity is inferred.",
       "current_order": "Preserve statement identity, bind order, query order and complete-batch decoding before the caller publishes the catalog.",
       "failure_and_unknown_commit": "Each read returns a complete typed batch or an explicit failure before publication; unknown COMMIT does not apply.",
@@ -20817,66 +20217,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::fn decode_character_aura_effect_row",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter"
-      ],
-      "enclosings": [
-        "fn decode_character_aura_effect_row"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286) currently owns the complete wow-database workflow fn decode_character_aura_effect_row in crates/wow-database/src/player/lifecycle_adapter.rs.",
-      "connection_affinity": "Pure decoding of one already-fetched Characters aura-effect SqlResult row.",
-      "current_order": "Reads caster GUID, item GUID, spell, effect mask, effect index, amount and base amount in projection order; correlation and application remain caller-owned.",
-      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura-effect rows. The decoder performs no I/O or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::fn decode_character_aura_row",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter"
-      ],
-      "enclosings": [
-        "fn decode_character_aura_row"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286) currently owns the complete wow-database workflow fn decode_character_aura_row in crates/wow-database/src/player/lifecycle_adapter.rs.",
-      "connection_affinity": "Pure decoding of one already-fetched Characters aura SqlResult row.",
-      "current_order": "Reads the twelve projected aura columns, including item GUID and cast-item metadata, in source order; correlation and application remain caller-owned.",
-      "failure_and_unknown_commit": "A malformed required column yields None; load_login_auxiliary_like_cpp maps it to typed Failed without returning partial aura rows. The decoder performs no I/O or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::fn player_currency_save_statements_like_cpp",
       "source_class": "production",
       "packages": [
@@ -22358,36 +21698,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter::login_reads:crates/wow-database/src/player/lifecycle_adapter/login_reads.rs::fn player_inventory_item_load_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter/login_reads.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter::login_reads"
-      ],
-      "enclosings": [
-        "fn player_inventory_item_load_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for SQLx-free Player-login inventory reads (#428) currently owns the complete wow-database workflow fn player_inventory_item_load_row_like_cpp in crates/wow-database/src/player/lifecycle_adapter/login_reads.rs.",
-      "connection_affinity": "Pure decoding of one successful Characters inventory result row; it opens no connection and executes no statement.",
-      "current_order": "Decodes the exact shared item-instance projection selected by CHAR_SEL_CHAR_EQUIPMENT and CHAR_SEL_CHAR_BAG_CONTENTS; the caller retains slot/container interpretation and repair decisions.",
-      "failure_and_unknown_commit": "The helper receives only a successful non-empty result; query failure and loaded-empty outcomes are classified by the owning adapter, and reads have no unknown-COMMIT state.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::player::lifecycle_adapter::login_reads:crates/wow-database/src/player/lifecycle_adapter/login_reads.rs::fn player_login_admission_load_statement_like_cpp",
       "source_class": "production",
       "packages": [
@@ -22773,6 +22083,36 @@
       "connection_affinity": "Module imports acquire no connection; statement builders return plans for the lifecycle adapter.",
       "current_order": "The AurasSpellsAndHistory and PetRow variants produce distinct ordered statement vectors.",
       "failure_and_unknown_commit": "No I/O, acknowledgement or commit classification occurs in module declarations or statement builders.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter::row_decoders:crates/wow-database/src/player/lifecycle_adapter/row_decoders.rs::fn collect_achievement_data_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter/row_decoders.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter::row_decoders"
+      ],
+      "enclosings": [
+        "fn collect_achievement_data_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB adapter for the SQLx-free Player lifecycle port (#200/#286) currently owns the complete wow-database workflow fn collect_achievement_data_rows_like_cpp in crates/wow-database/src/player/lifecycle_adapter/row_decoders.rs.",
+      "connection_affinity": "Pure fail-closed decoding of already-fetched Characters achievement completion and criteria-progress SqlResult batches.",
+      "current_order": "Decodes achievement rows then criteria-progress rows in database order through FieldRowLikeCpp; application remains caller-owned.",
+      "failure_and_unknown_commit": "Any native-field or column decode error aborts the complete achievement batch and propagates to typed Failed without returning partial rows. No I/O or COMMIT occurs.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -25434,96 +24774,6 @@
       "connection_affinity": "The typed adapter is instantiated against exactly one of characters, hotfix, login, world per value/transaction; the list denotes supported logical databases, not a simultaneous distributed workflow.",
       "current_order": "No runtime order is inferred from this shared dependency/type surface; consumers retain their own traced order.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::quest::catalog_adapter:crates/wow-database/src/quest/catalog_adapter.rs::fn quest_objective_completion_effect_from_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/quest/catalog_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::quest::catalog_adapter"
-      ],
-      "enclosings": [
-        "fn quest_objective_completion_effect_from_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free quest catalog capability (#574, #1368) currently owns the complete wow-database workflow fn quest_objective_completion_effect_from_row_like_cpp in crates/wow-database/src/quest/catalog_adapter.rs.",
-      "connection_affinity": "Pure World SqlResult row decoding subordinate to the startup quest catalog loader; no connection or transaction is acquired.",
-      "current_order": "Decodes one quest_objectives_completion_effect row into typed catalog data before startup publication.",
-      "failure_and_unknown_commit": "Decode errors abort startup catalog loading; read-only row decoding has no unknown-COMMIT state.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::quest::catalog_adapter:crates/wow-database/src/quest/catalog_adapter.rs::fn read_u32",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/quest/catalog_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::quest::catalog_adapter"
-      ],
-      "enclosings": [
-        "fn read_u32"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free quest catalog capability (#574) currently owns the complete wow-database workflow fn read_u32 in crates/wow-database/src/quest/catalog_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::quest::catalog_adapter:crates/wow-database/src/quest/catalog_adapter.rs::fn read_u64",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/quest/catalog_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::quest::catalog_adapter"
-      ],
-      "enclosings": [
-        "fn read_u64"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the complete SQLx-free quest catalog capability (#574) currently owns the complete wow-database workflow fn read_u64 in crates/wow-database/src/quest/catalog_adapter.rs.",
-      "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
-      "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
-      "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -28499,66 +27749,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn decode_hotfix_row_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn decode_hotfix_row_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn decode_hotfix_row_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "The adapter owns and reuses its HotfixDatabase handle for ordered official/custom overlay reads; no wider transaction is inferred.",
-      "current_order": "Each caller awaits the official overlay before the custom overlay and applies RecordRemoved only after both complete; helper decoding does not publish partial state.",
-      "failure_and_unknown_commit": "Each read-only semantic operation returns Loaded (including empty) or Failed; callers stop before later reads or publication, and no transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn f32_bits_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn f32_bits_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn f32_bits_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "The adapter owns and reuses its HotfixDatabase handle for ordered official/custom overlay reads; no wider transaction is inferred.",
-      "current_order": "Each caller awaits the official overlay before the custom overlay and applies RecordRemoved only after both complete; helper decoding does not publish partial state.",
-      "failure_and_unknown_commit": "Each read-only semantic operation returns Loaded (including empty) or Failed; callers stop before later reads or publication, and no transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn load_hotfix_overlay_like_cpp",
       "source_class": "production",
       "packages": [
@@ -28674,186 +27864,6 @@
       "connection_affinity": "The adapter owns and reuses its WorldDatabase handle for ordered catalog reads; no wider transaction is inferred.",
       "current_order": "World rows are fully decoded before domain validation or publication; trainer audit preserves script bindings -> legacy scripts -> conditions and stops on the first failure.",
       "failure_and_unknown_commit": "Each read-only semantic operation returns Loaded (including empty) or Failed; callers stop before later reads or publication, and no transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn raw_i64_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn raw_i64_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn raw_i64_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "The adapter owns and reuses its HotfixDatabase handle for ordered official/custom overlay reads; no wider transaction is inferred.",
-      "current_order": "Each caller awaits the official overlay before the custom overlay and applies RecordRemoved only after both complete; helper decoding does not publish partial state.",
-      "failure_and_unknown_commit": "Each read-only semantic operation returns Loaded (including empty) or Failed; callers stop before later reads or publication, and no transaction or unknown-commit outcome is invented.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn required_i16_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn required_i16_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn required_i16_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies i16::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and signed 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn required_i32_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn required_i32_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn required_i32_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies i32::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and signed 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn required_spell_id_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn required_spell_id_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn required_spell_id_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "Pure spell-ID decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Uses a typed u32 read and casts it to i32 with as when available; otherwise delegates to required_i32_like_cpp.",
-      "failure_and_unknown_commit": "Fallback decode errors propagate to the enclosing full loader; this helper performs no I/O, acknowledgement or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn required_u16_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn required_u16_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn required_u16_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Reads through raw_i64_like_cpp and applies u16::try_from to the required value.",
-      "failure_and_unknown_commit": "Missing or unsupported values and unsigned 16-bit range errors return an error to the loader; the helper performs no I/O or COMMIT.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::acquisition_startup_adapter:crates/wow-database/src/spell/acquisition_startup_adapter.rs::fn required_u32_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/acquisition_startup_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::acquisition_startup_adapter"
-      ],
-      "enclosings": [
-        "fn required_u32_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "hotfix"
-      ],
-      "capability_owner": "wow-database MariaDB adapter for the complete SQLx-free spell-acquisition startup capability (#572) currently owns the complete wow-database workflow fn required_u32_like_cpp in crates/wow-database/src/spell/acquisition_startup_adapter.rs.",
-      "connection_affinity": "Pure numeric decoding of an already-fetched Hotfix SqlResult column.",
-      "current_order": "Returns a typed u32 read when available; otherwise reads through raw_i64_like_cpp and applies u32::try_from.",
-      "failure_and_unknown_commit": "Missing or unsupported fallback values and unsigned 32-bit range errors return an error to the loader; the helper performs no I/O or COMMIT.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -30362,7 +29372,7 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::spell::world_catalog_adapter:crates/wow-database/src/spell/world_catalog_adapter.rs::fn classify_rows_like_cpp",
+      "id": "workflow:wow-database:crate::spell::world_catalog_adapter:crates/wow-database/src/spell/world_catalog_adapter.rs::fn query_checked_rows_like_cpp",
       "source_class": "production",
       "packages": [
         "wow-database"
@@ -30375,7 +29385,7 @@
         "crate::spell::world_catalog_adapter"
       ],
       "enclosings": [
-        "fn classify_rows_like_cpp"
+        "fn query_checked_rows_like_cpp"
       ],
       "enclosing_prefixes": [],
       "targets": [],
@@ -30383,70 +29393,10 @@
       "logical_databases": [
         "world"
       ],
-      "capability_owner": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517) currently owns the complete wow-database workflow fn classify_rows_like_cpp in crates/wow-database/src/spell/world_catalog_adapter.rs.",
-      "connection_affinity": "Every workflow uses only the World connection; the ten reads are independent startup queries and imply no transaction or cross-database atomicity.",
-      "current_order": "Each family executes its exact C++ World query and fully decodes the typed rows before wow-data validation and immutable publication; world-server preserves the pre-cut invocation order.",
-      "failure_and_unknown_commit": "A query error becomes a typed Failed outcome before the affected immutable catalog is published; an empty result remains a successful Loaded empty set and no concrete row or driver error crosses the port.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::world_catalog_adapter:crates/wow-database/src/spell/world_catalog_adapter.rs::fn query_checked_proc_rows",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/world_catalog_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::world_catalog_adapter"
-      ],
-      "enclosings": [
-        "fn query_checked_proc_rows"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517) currently owns the complete wow-database workflow fn query_checked_proc_rows in crates/wow-database/src/spell/world_catalog_adapter.rs.",
-      "connection_affinity": "One independent read uses the configured WorldDatabase and SEL_SPELL_PROC; no transaction is opened.",
-      "current_order": "Executes the existing spell_proc statement, extracts each native row and appends its checked proc projection in database order with row context.",
-      "failure_and_unknown_commit": "Query, native-field or proc decode errors abort the complete batch and propagate to the existing typed Failed classifier; an empty result succeeds. No COMMIT occurs.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::spell::world_catalog_adapter:crates/wow-database/src/spell/world_catalog_adapter.rs::fn query_rows_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/spell/world_catalog_adapter.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::spell::world_catalog_adapter"
-      ],
-      "enclosings": [
-        "fn query_rows_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "world"
-      ],
-      "capability_owner": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517) currently owns the complete wow-database workflow fn query_rows_like_cpp in crates/wow-database/src/spell/world_catalog_adapter.rs.",
-      "connection_affinity": "Every workflow uses only the World connection; the ten reads are independent startup queries and imply no transaction or cross-database atomicity.",
-      "current_order": "Each family executes its exact C++ World query and fully decodes the typed rows before wow-data validation and immutable publication; world-server preserves the pre-cut invocation order.",
-      "failure_and_unknown_commit": "A query error becomes a typed Failed outcome before the affected immutable catalog is published; an empty result remains a successful Loaded empty set and no concrete row or driver error crosses the port.",
+      "capability_owner": "MariaDB adapter for the SQLx-free SpellMgr World catalog capability (#515/#517) currently owns the complete wow-database workflow fn query_checked_rows_like_cpp in crates/wow-database/src/spell/world_catalog_adapter.rs.",
+      "connection_affinity": "One independent read uses the configured WorldDatabase and the caller's WorldStatements query; no transaction is opened.",
+      "current_order": "Executes the requested spell world catalog statement, extracts each native row and decodes every column fail-closed in database order with row context.",
+      "failure_and_unknown_commit": "Query, native-field or column decode errors abort the complete batch and map to the typed Failed outcome; an empty result succeeds. No COMMIT occurs.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true

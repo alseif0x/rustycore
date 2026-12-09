@@ -135,8 +135,10 @@ mod tests {
         let sql = WorldStatements::SEL_GAMEOBJECTS_IN_RANGE.sql();
         assert!(sql.contains("LEFT JOIN gameobject_template_addon gta ON gta.entry = g.id"));
         assert!(sql.contains("LEFT JOIN gameobject_overrides goo ON goo.spawnId = g.guid"));
-        assert!(sql.contains("COALESCE(goo.flags, gta.flags, 0)"));
-        assert!(sql.contains("COALESCE(goo.faction, gta.faction, 0)"));
+        assert!(sql.contains("COALESCE(goo.flags, gta.flags)"));
+        assert!(sql.contains("COALESCE(goo.faction, gta.faction)"));
+        assert!(!sql.contains("COALESCE(goo.flags, gta.flags, 0)"));
+        assert!(!sql.contains("COALESCE(goo.faction, gta.faction, 0)"));
         assert!(sql.contains(
             "CASE WHEN goo.spawnId IS NOT NULL OR gta.entry IS NOT NULL THEN 1 ELSE 0 END"
         ));

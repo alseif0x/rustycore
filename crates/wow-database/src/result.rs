@@ -377,6 +377,9 @@ impl SqlResult {
                         .map(|bytes| string_from_binary_field_like_cpp(&bytes))
                 })
                 .map(NativeFieldLikeCpp::Text),
+            NativeWidthLikeCpp::Binary => self
+                .try_read::<Vec<u8>>(column)
+                .map(NativeFieldLikeCpp::Binary),
             NativeWidthLikeCpp::Unsupported => {
                 Some(NativeFieldLikeCpp::Unsupported(type_name.to_owned()))
             }

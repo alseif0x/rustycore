@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result as AnyResult};
+use anyhow::Result as AnyResult;
 
 use wow_persistence::{
     PersistenceFutureLikeCpp, SpellAreaPersistenceRowLikeCpp, SpellGroupPersistenceRowLikeCpp,
@@ -14,7 +14,8 @@ use wow_persistence::{
 };
 
 use crate::field_like_cpp::{FieldRowLikeCpp, NativeFieldLikeCpp};
-use crate::{DatabaseError, SqlResult, WorldDatabase, WorldStatements};
+use crate::result::collect_rows_like_cpp;
+use crate::{WorldDatabase, WorldStatements};
 
 const SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP: [WorldStatements; 10] = [
     WorldStatements::SEL_SPELL_AREA,
@@ -29,120 +30,107 @@ const SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP: [WorldStatements; 10] = [
     WorldStatements::SEL_SPELL_PET_AURAS,
 ];
 
-async fn query_rows_like_cpp<T>(
+async fn query_checked_rows_like_cpp<T>(
     db: &WorldDatabase,
     statement: WorldStatements,
-    mut decode: impl FnMut(&SqlResult) -> T,
-) -> Result<Vec<T>, DatabaseError> {
-    let mut result = db.query(&db.prepare(statement)).await?;
-    let mut rows = Vec::new();
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    loop {
-        rows.push(decode(&result));
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
+    table: &str,
+    decode: impl FnMut(&[NativeFieldLikeCpp]) -> AnyResult<T>,
+) -> AnyResult<Vec<T>> {
+    let result = db.query(&db.prepare(statement)).await?;
+    collect_rows_like_cpp(result, table, decode)
 }
 
-fn classify_rows_like_cpp<T>(
-    result: Result<Vec<T>, DatabaseError>,
-) -> SpellWorldCatalogLoadOutcomeLikeCpp<T> {
-    match result {
-        Ok(rows) => SpellWorldCatalogLoadOutcomeLikeCpp::Loaded(rows),
-        Err(error) => SpellWorldCatalogLoadOutcomeLikeCpp::Failed {
-            reason: error.to_string(),
-        },
-    }
+fn required_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellRequiredPersistenceRowLikeCpp> {
+    Ok(SpellRequiredPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_required.spell_id")?,
+        req_spell: row.get_like_cpp(1, "spell_required.req_spell")?,
+    })
 }
 
-fn required_row_like_cpp(values: (u32, u32)) -> SpellRequiredPersistenceRowLikeCpp {
-    SpellRequiredPersistenceRowLikeCpp {
-        spell_id: values.0,
-        req_spell: values.1,
-    }
+fn threat_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellThreatPersistenceRowLikeCpp> {
+    Ok(SpellThreatPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_threat.entry")?,
+        flat_mod: row.get_like_cpp(1, "spell_threat.flatMod")?,
+        pct_mod: row.get_like_cpp(2, "spell_threat.pctMod")?,
+        ap_pct_mod: row.get_like_cpp(3, "spell_threat.apPctMod")?,
+    })
 }
 
-fn threat_row_like_cpp(values: (u32, i32, f32, f32)) -> SpellThreatPersistenceRowLikeCpp {
-    SpellThreatPersistenceRowLikeCpp {
-        spell_id: values.0,
-        flat_mod: values.1,
-        pct_mod: values.2,
-        ap_pct_mod: values.3,
-    }
+fn linked_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellLinkedPersistenceRowLikeCpp> {
+    Ok(SpellLinkedPersistenceRowLikeCpp {
+        spell_trigger: row.get_like_cpp(0, "spell_linked_spell.spell_trigger")?,
+        spell_effect: row.get_like_cpp(1, "spell_linked_spell.spell_effect")?,
+        link_type: row.get_like_cpp(2, "spell_linked_spell.type")?,
+    })
 }
 
-fn linked_row_like_cpp(values: (i32, i32, u8)) -> SpellLinkedPersistenceRowLikeCpp {
-    SpellLinkedPersistenceRowLikeCpp {
-        spell_trigger: values.0,
-        spell_effect: values.1,
-        link_type: values.2,
-    }
+fn totem_model_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellTotemModelPersistenceRowLikeCpp> {
+    Ok(SpellTotemModelPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_totem_model.SpellID")?,
+        race_id: row.get_like_cpp(1, "spell_totem_model.RaceID")?,
+        display_id: row.get_like_cpp(2, "spell_totem_model.DisplayID")?,
+    })
 }
 
-fn totem_model_row_like_cpp(values: (u32, u8, u32)) -> SpellTotemModelPersistenceRowLikeCpp {
-    SpellTotemModelPersistenceRowLikeCpp {
-        spell_id: values.0,
-        race_id: values.1,
-        display_id: values.2,
-    }
+fn pet_aura_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellPetAuraPersistenceRowLikeCpp> {
+    Ok(SpellPetAuraPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_pet_auras.spell")?,
+        effect_index: row.get_like_cpp(1, "spell_pet_auras.effectId")?,
+        pet_entry: row.get_like_cpp(2, "spell_pet_auras.pet")?,
+        aura_id: row.get_like_cpp(3, "spell_pet_auras.aura")?,
+    })
 }
 
-fn pet_aura_row_like_cpp(values: (u32, u8, u32, u32)) -> SpellPetAuraPersistenceRowLikeCpp {
-    SpellPetAuraPersistenceRowLikeCpp {
-        spell_id: values.0,
-        effect_index: values.1,
-        pet_entry: values.2,
-        aura_id: values.3,
-    }
+fn area_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellAreaPersistenceRowLikeCpp> {
+    Ok(SpellAreaPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_area.spell")?,
+        area_id: row.get_like_cpp(1, "spell_area.area")?,
+        quest_start: row.get_like_cpp(2, "spell_area.quest_start")?,
+        quest_start_status: row.get_like_cpp(3, "spell_area.quest_start_status")?,
+        quest_end_status: row.get_like_cpp(4, "spell_area.quest_end_status")?,
+        quest_end: row.get_like_cpp(5, "spell_area.quest_end")?,
+        aura_spell: row.get_like_cpp(6, "spell_area.aura_spell")?,
+        race_mask: row.get_like_cpp(7, "spell_area.racemask")?,
+        gender: row.get_like_cpp(8, "spell_area.gender")?,
+        flags: row.get_like_cpp(9, "spell_area.flags")?,
+    })
 }
 
-fn area_row_like_cpp(
-    values: (u32, u32, u32, u32, u32, u32, i32, u64, u8, u8),
-) -> SpellAreaPersistenceRowLikeCpp {
-    SpellAreaPersistenceRowLikeCpp {
-        spell_id: values.0,
-        area_id: values.1,
-        quest_start: values.2,
-        quest_start_status: values.3,
-        quest_end_status: values.4,
-        quest_end: values.5,
-        aura_spell: values.6,
-        race_mask: values.7,
-        gender: values.8,
-        flags: values.9,
-    }
+fn group_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellGroupPersistenceRowLikeCpp> {
+    Ok(SpellGroupPersistenceRowLikeCpp {
+        group_id: row.get_like_cpp(0, "spell_group.id")?,
+        spell_id: row.get_like_cpp(1, "spell_group.spell_id")?,
+    })
 }
 
-fn group_row_like_cpp(values: (u32, i32)) -> SpellGroupPersistenceRowLikeCpp {
-    SpellGroupPersistenceRowLikeCpp {
-        group_id: values.0,
-        spell_id: values.1,
-    }
-}
-
-fn group_stack_rule_row_like_cpp(values: (u32, u8)) -> SpellGroupStackRulePersistenceRowLikeCpp {
-    SpellGroupStackRulePersistenceRowLikeCpp {
-        group_id: values.0,
-        stack_rule: values.1,
-    }
+fn group_stack_rule_row_like_cpp(
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellGroupStackRulePersistenceRowLikeCpp> {
+    Ok(SpellGroupStackRulePersistenceRowLikeCpp {
+        group_id: row.get_like_cpp(0, "spell_group_stack_rules.group_id")?,
+        stack_rule: row.get_like_cpp(1, "spell_group_stack_rules.stack_rule")?,
+    })
 }
 
 fn target_position_row_like_cpp(
-    values: (u32, u8, u16, f32, f32, f32, Option<f32>),
-) -> SpellTargetPositionPersistenceRowLikeCpp {
-    SpellTargetPositionPersistenceRowLikeCpp {
-        spell_id: values.0,
-        effect_index: u32::from(values.1),
-        target_map_id: values.2,
-        x: values.3,
-        y: values.4,
-        z: values.5,
-        orientation: values.6,
-    }
+    row: &[NativeFieldLikeCpp],
+) -> AnyResult<SpellTargetPositionPersistenceRowLikeCpp> {
+    let effect_index: u8 = row.get_like_cpp(1, "spell_target_position.EffectIndex")?;
+    Ok(SpellTargetPositionPersistenceRowLikeCpp {
+        spell_id: row.get_like_cpp(0, "spell_target_position.ID")?,
+        effect_index: u32::from(effect_index),
+        target_map_id: row.get_like_cpp(2, "spell_target_position.MapID")?,
+        x: row.get_like_cpp(3, "spell_target_position.PositionX")?,
+        y: row.get_like_cpp(4, "spell_target_position.PositionY")?,
+        z: row.get_like_cpp(5, "spell_target_position.PositionZ")?,
+        orientation: row.get_nullable_like_cpp(6, "spell_target_position.Orientation")?,
+    })
 }
 
 fn proc_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellProcPersistenceRowLikeCpp> {
@@ -172,40 +160,6 @@ fn proc_row_like_cpp(row: &[NativeFieldLikeCpp]) -> AnyResult<SpellProcPersisten
     })
 }
 
-async fn query_checked_proc_rows(
-    db: &WorldDatabase,
-) -> AnyResult<Vec<SpellProcPersistenceRowLikeCpp>> {
-    let mut result = db
-        .query(&db.prepare(WorldStatements::SEL_SPELL_PROC))
-        .await
-        .context("query spell_proc")?;
-    let mut rows = Vec::with_capacity(result.count());
-    if result.is_empty() {
-        return Ok(rows);
-    }
-    let mut row_index = 0;
-    loop {
-        let native = result
-            .native_row_like_cpp()
-            .with_context(|| format!("spell_proc row {row_index} native fields"))?;
-        append_checked_proc(&mut rows, row_index, &native)?;
-        row_index += 1;
-        if !result.next_row() {
-            break;
-        }
-    }
-    Ok(rows)
-}
-
-fn append_checked_proc(
-    rows: &mut Vec<SpellProcPersistenceRowLikeCpp>,
-    row_index: usize,
-    native: &[NativeFieldLikeCpp],
-) -> AnyResult<()> {
-    rows.push(proc_row_like_cpp(native).with_context(|| format!("spell_proc row {row_index}"))?);
-    Ok(())
-}
-
 fn classify_checked_rows<T>(result: AnyResult<Vec<T>>) -> SpellWorldCatalogLoadOutcomeLikeCpp<T> {
     match result {
         Ok(rows) => SpellWorldCatalogLoadOutcomeLikeCpp::Loaded(rows),
@@ -233,24 +187,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellAreaPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[0],
-                    |row| {
-                        area_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0),
-                            row.try_read(3).unwrap_or(0),
-                            row.try_read(4).unwrap_or(0),
-                            row.try_read(5).unwrap_or(0),
-                            row.try_read(6).unwrap_or(0),
-                            row.try_read(7).unwrap_or(0),
-                            row.try_read(8).unwrap_or(2),
-                            row.try_read(9).unwrap_or(0),
-                        ))
-                    },
+                    "spell_area",
+                    area_row_like_cpp,
                 )
                 .await,
             )
@@ -264,21 +206,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellTargetPositionPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[1],
-                    |row| {
-                        target_position_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0),
-                            row.try_read(3).unwrap_or(0.0),
-                            row.try_read(4).unwrap_or(0.0),
-                            row.try_read(5).unwrap_or(0.0),
-                            row.try_read::<Option<f32>>(6).unwrap_or(None),
-                        ))
-                    },
+                    "spell_target_position",
+                    target_position_row_like_cpp,
                 )
                 .await,
             )
@@ -291,9 +224,17 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         '_,
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellProcPersistenceRowLikeCpp>,
     > {
-        Box::pin(
-            async move { classify_checked_rows(query_checked_proc_rows(&self.world_db).await) },
-        )
+        Box::pin(async move {
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
+                    &self.world_db,
+                    SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[2],
+                    "spell_proc",
+                    proc_row_like_cpp,
+                )
+                .await,
+            )
+        })
     }
 
     fn load_spell_required_rows_like_cpp(
@@ -303,16 +244,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellRequiredPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[3],
-                    |row| {
-                        required_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                        ))
-                    },
+                    "spell_required",
+                    required_row_like_cpp,
                 )
                 .await,
             )
@@ -326,16 +263,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellGroupPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[4],
-                    |row| {
-                        group_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                        ))
-                    },
+                    "spell_group",
+                    group_row_like_cpp,
                 )
                 .await,
             )
@@ -349,16 +282,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellGroupStackRulePersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[5],
-                    |row| {
-                        group_stack_rule_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                        ))
-                    },
+                    "spell_group_stack_rules",
+                    group_stack_rule_row_like_cpp,
                 )
                 .await,
             )
@@ -372,18 +301,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellThreatPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[6],
-                    |row| {
-                        threat_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0.0),
-                            row.try_read(3).unwrap_or(0.0),
-                        ))
-                    },
+                    "spell_threat",
+                    threat_row_like_cpp,
                 )
                 .await,
             )
@@ -397,17 +320,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellLinkedPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[7],
-                    |row| {
-                        linked_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0),
-                        ))
-                    },
+                    "spell_linked_spell",
+                    linked_row_like_cpp,
                 )
                 .await,
             )
@@ -421,17 +339,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellTotemModelPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[8],
-                    |row| {
-                        totem_model_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0),
-                        ))
-                    },
+                    "spell_totem_model",
+                    totem_model_row_like_cpp,
                 )
                 .await,
             )
@@ -445,18 +358,12 @@ impl SpellWorldCatalogPersistencePortLikeCpp for MariaDbSpellWorldCatalogPersist
         SpellWorldCatalogLoadOutcomeLikeCpp<SpellPetAuraPersistenceRowLikeCpp>,
     > {
         Box::pin(async move {
-            classify_rows_like_cpp(
-                query_rows_like_cpp(
+            classify_checked_rows(
+                query_checked_rows_like_cpp(
                     &self.world_db,
                     SPELL_WORLD_CATALOG_STATEMENTS_LIKE_CPP[9],
-                    |row| {
-                        pet_aura_row_like_cpp((
-                            row.try_read(0).unwrap_or(0),
-                            row.try_read(1).unwrap_or(0),
-                            row.try_read(2).unwrap_or(0),
-                            row.try_read(3).unwrap_or(0),
-                        ))
-                    },
+                    "spell_pet_auras",
+                    pet_aura_row_like_cpp,
                 )
                 .await,
             )
@@ -507,15 +414,29 @@ mod tests {
     #[test]
     fn successful_empty_query_keeps_loaded_classification() {
         assert_eq!(
-            classify_rows_like_cpp::<u8>(Ok(Vec::new())),
+            classify_checked_rows::<u8>(Ok(Vec::new())),
             SpellWorldCatalogLoadOutcomeLikeCpp::Loaded(Vec::new())
         );
     }
 
     #[test]
-    fn every_statement_column_maps_to_the_typed_contract() {
+    fn every_statement_column_maps_to_the_typed_contract_and_fails_closed() {
+        use NativeFieldLikeCpp as Native;
+
         assert_eq!(
-            area_row_like_cpp((1, 2, 3, 4, 5, 6, -7, 8, 2, 9)),
+            area_row_like_cpp(&[
+                Native::UInt32(1),
+                Native::UInt32(2),
+                Native::UInt32(3),
+                Native::Int32(4),
+                Native::Int32(5),
+                Native::UInt32(6),
+                Native::Int32(-7),
+                Native::UInt64(8),
+                Native::UInt8(2),
+                Native::UInt8(9),
+            ])
+            .unwrap(),
             SpellAreaPersistenceRowLikeCpp {
                 spell_id: 1,
                 area_id: 2,
@@ -530,14 +451,20 @@ mod tests {
             }
         );
         assert_eq!(
-            required_row_like_cpp((1, 2)),
+            required_row_like_cpp(&[Native::Int32(1), Native::Int32(2)]).unwrap(),
             SpellRequiredPersistenceRowLikeCpp {
                 spell_id: 1,
                 req_spell: 2,
             }
         );
         assert_eq!(
-            threat_row_like_cpp((3, -4, 5.5, 6.5)),
+            threat_row_like_cpp(&[
+                Native::UInt32(3),
+                Native::Int32(-4),
+                Native::Float(5.5),
+                Native::Float(6.5),
+            ])
+            .unwrap(),
             SpellThreatPersistenceRowLikeCpp {
                 spell_id: 3,
                 flat_mod: -4,
@@ -546,7 +473,7 @@ mod tests {
             }
         );
         assert_eq!(
-            linked_row_like_cpp((-7, 8, 2)),
+            linked_row_like_cpp(&[Native::Int32(-7), Native::Int32(8), Native::UInt8(2)]).unwrap(),
             SpellLinkedPersistenceRowLikeCpp {
                 spell_trigger: -7,
                 spell_effect: 8,
@@ -554,7 +481,8 @@ mod tests {
             }
         );
         assert_eq!(
-            totem_model_row_like_cpp((9, 10, 11)),
+            totem_model_row_like_cpp(&[Native::UInt32(9), Native::UInt8(10), Native::UInt32(11)])
+                .unwrap(),
             SpellTotemModelPersistenceRowLikeCpp {
                 spell_id: 9,
                 race_id: 10,
@@ -562,7 +490,13 @@ mod tests {
             }
         );
         assert_eq!(
-            pet_aura_row_like_cpp((12, 13, 14, 15)),
+            pet_aura_row_like_cpp(&[
+                Native::UInt32(12),
+                Native::UInt8(13),
+                Native::UInt32(14),
+                Native::UInt32(15),
+            ])
+            .unwrap(),
             SpellPetAuraPersistenceRowLikeCpp {
                 spell_id: 12,
                 effect_index: 13,
@@ -571,21 +505,30 @@ mod tests {
             }
         );
         assert_eq!(
-            group_row_like_cpp((16, -17)),
+            group_row_like_cpp(&[Native::UInt32(16), Native::Int32(-17)]).unwrap(),
             SpellGroupPersistenceRowLikeCpp {
                 group_id: 16,
                 spell_id: -17,
             }
         );
         assert_eq!(
-            group_stack_rule_row_like_cpp((18, 3)),
+            group_stack_rule_row_like_cpp(&[Native::UInt32(18), Native::Int8(3)]).unwrap(),
             SpellGroupStackRulePersistenceRowLikeCpp {
                 group_id: 18,
                 stack_rule: 3,
             }
         );
         assert_eq!(
-            target_position_row_like_cpp((19, 2, 20, 1.0, 2.0, 3.0, Some(4.0))),
+            target_position_row_like_cpp(&[
+                Native::UInt32(19),
+                Native::UInt8(2),
+                Native::UInt16(20),
+                Native::Float(1.0),
+                Native::Float(2.0),
+                Native::Float(3.0),
+                Native::Float(4.0),
+            ])
+            .unwrap(),
             SpellTargetPositionPersistenceRowLikeCpp {
                 spell_id: 19,
                 effect_index: 2,
@@ -595,6 +538,18 @@ mod tests {
                 z: 3.0,
                 orientation: Some(4.0),
             }
+        );
+        assert!(
+            target_position_row_like_cpp(&[
+                Native::UInt32(19),
+                Native::UInt16(300),
+                Native::UInt16(20),
+                Native::Float(1.0),
+                Native::Float(2.0),
+                Native::Float(3.0),
+                Native::Null,
+            ])
+            .is_err()
         );
     }
 
@@ -643,24 +598,5 @@ mod tests {
         fields[17] = NativeFieldLikeCpp::UInt8(0);
         fields[0] = NativeFieldLikeCpp::UInt64(u64::from(u32::MAX));
         assert!(proc_row_like_cpp(&fields).is_err());
-    }
-
-    #[test]
-    fn malformed_proc_row_fails_whole_batch_with_field_context() {
-        let valid = vec![NativeFieldLikeCpp::UInt32(0); 18];
-        let mut malformed = vec![NativeFieldLikeCpp::UInt32(0); 18];
-        malformed[17] = NativeFieldLikeCpp::UInt16(256);
-        let mut rows = Vec::new();
-        append_checked_proc(&mut rows, 0, &valid).unwrap();
-        let error = append_checked_proc(&mut rows, 1, &malformed).unwrap_err();
-        let reason = match classify_checked_rows::<SpellProcPersistenceRowLikeCpp>(Err(error)) {
-            SpellWorldCatalogLoadOutcomeLikeCpp::Failed { reason } => reason,
-            SpellWorldCatalogLoadOutcomeLikeCpp::Loaded(rows) => {
-                panic!("malformed proc row unexpectedly loaded {} rows", rows.len())
-            }
-        };
-        assert!(reason.contains("spell_proc row 1"), "{reason}");
-        assert!(reason.contains("spell_proc.Charges"), "{reason}");
-        assert!(reason.contains("GetUInt8"), "{reason}");
     }
 }

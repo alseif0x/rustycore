@@ -10,7 +10,9 @@
 //! error. Keeping the mapping here is the point of the split: the Session sees
 //! `Applied` / `Failed` / `Unknown` and never a `sqlx::Error`.
 
+use crate::field_like_cpp::FieldRowLikeCpp;
 use crate::params::PreparedStatement;
+use crate::result::collect_rows_like_cpp;
 use crate::statements::{CharStatements, LoginStatements, WorldStatements};
 use crate::transaction::SqlTransaction;
 use crate::{CharacterDatabase, LoginDatabase, SqlTransactionCommitError, WorldDatabase};
@@ -19,80 +21,26 @@ use wow_persistence::PlayerCurrencySaveKindLikeCpp;
 use wow_persistence::{
     AccountCollectionLoadOutcomeLikeCpp, AccountCollectionLoadRequestLikeCpp,
     AccountCollectionLoadedLikeCpp, AccountCollectionRowsLikeCpp, AccountCollectionSaveLikeCpp,
-    AccountHeirloomLoadRowLikeCpp, AccountMaskBlockLikeCpp, AccountMountLoadRowLikeCpp,
-    AccountToyLoadRowLikeCpp, LOOT_MONEY_CRITERION, PersistenceFutureLikeCpp,
-    PersistenceOutcomeLikeCpp, PlayerAchievementCompletionLoadRowLikeCpp,
-    PlayerAchievementDataLoadLikeCpp, PlayerActionButtonLoadRowLikeCpp,
-    PlayerBagInventoryLoadRowLikeCpp, PlayerBankSlotPurchaseRequestLikeCpp,
-    PlayerBattlegroundLocationLoadRowLikeCpp, PlayerBuybackClearRequestLikeCpp,
-    PlayerCharacterAuraEffectLoadRowLikeCpp, PlayerCharacterAuraLoadRowLikeCpp,
-    PlayerCharacterBaseLoadOutcomeLikeCpp, PlayerCharacterBaseLoadRequestLikeCpp,
-    PlayerCharacterSaveRequestLikeCpp, PlayerCharacterSaveResultLikeCpp,
-    PlayerCorpseLocationLoadRow, PlayerCriteriaProgressLoadRowLikeCpp,
-    PlayerCufProfileLoadRowLikeCpp, PlayerCurrencyLoadRowLikeCpp, PlayerCurrencySaveRequestLikeCpp,
-    PlayerCustomizationLoadRowLikeCpp, PlayerDeclinedNamesLoadRowLikeCpp,
-    PlayerDurabilityRepairSaveLikeCpp, PlayerEquipmentInventoryLoadRowLikeCpp,
-    PlayerEquipmentSetLoadRowLikeCpp, PlayerGlyphLoadRowLikeCpp,
-    PlayerGuildBankRepairAllowanceOutcomeLikeCpp, PlayerGuildBankRepairPersistenceOutcomeLikeCpp,
-    PlayerGuildBankRepairPersistenceRequestLikeCpp, PlayerGuildMembershipLoadRowLikeCpp,
-    PlayerHomebindLocationLoadRowLikeCpp,
+    PersistenceFutureLikeCpp, PersistenceOutcomeLikeCpp, PlayerBankSlotPurchaseRequestLikeCpp,
+    PlayerBuybackClearRequestLikeCpp, PlayerCharacterBaseLoadOutcomeLikeCpp,
+    PlayerCharacterBaseLoadRequestLikeCpp, PlayerCharacterSaveRequestLikeCpp,
+    PlayerCharacterSaveResultLikeCpp, PlayerCurrencySaveRequestLikeCpp,
+    PlayerDurabilityRepairSaveLikeCpp, PlayerGuildBankRepairAllowanceOutcomeLikeCpp,
+    PlayerGuildBankRepairPersistenceOutcomeLikeCpp, PlayerGuildBankRepairPersistenceRequestLikeCpp,
     PlayerHomebindPersistenceRequestLikeCpp, PlayerInitialWorldStateRowsLikeCpp,
-    PlayerInitialWorldStateTemplateRowLikeCpp, PlayerInitialWorldStateValueRowLikeCpp,
-    PlayerInitialWorldStatesLoadOutcomeLikeCpp, PlayerInstanceTimeRestrictionLoadRowLikeCpp,
-    PlayerLifecyclePortLikeCpp, PlayerLoginAdmissionLoadOutcomeLikeCpp,
-    PlayerLoginAdmissionLoadRequestLikeCpp, PlayerLoginAdmissionLoadedLikeCpp,
-    PlayerLoginAuxiliaryLoadOutcomeLikeCpp, PlayerLoginAuxiliaryLoadRequestLikeCpp,
-    PlayerLoginAuxiliaryLoadedLikeCpp, PlayerLoginItemRepairRequestLikeCpp,
-    PlayerLoginPetTalentResetOutcomeLikeCpp, PlayerLoginTransportLoadOutcomeLikeCpp,
-    PlayerLoginTransportLoadRequestLikeCpp, PlayerMailLoadRowLikeCpp,
+    PlayerInitialWorldStatesLoadOutcomeLikeCpp, PlayerLifecyclePortLikeCpp,
+    PlayerLoginAdmissionLoadOutcomeLikeCpp, PlayerLoginAdmissionLoadRequestLikeCpp,
+    PlayerLoginAdmissionLoadedLikeCpp, PlayerLoginAuxiliaryLoadOutcomeLikeCpp,
+    PlayerLoginAuxiliaryLoadRequestLikeCpp, PlayerLoginAuxiliaryLoadedLikeCpp,
+    PlayerLoginItemRepairRequestLikeCpp, PlayerLoginPetTalentResetOutcomeLikeCpp,
+    PlayerLoginTransportLoadOutcomeLikeCpp, PlayerLoginTransportLoadRequestLikeCpp,
     PlayerMoneyTransactionOutcomeLikeCpp, PlayerMoneyTransactionRequestLikeCpp,
     PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp, PlayerOnlineMarkRequestLikeCpp,
-    PlayerPetAuraEffectLoadRowLikeCpp, PlayerPetAuraLoadRowLikeCpp,
-    PlayerPetDeclinedNamesLoadRowLikeCpp, PlayerPetSaveTransactionLikeCpp,
-    PlayerPetSpellChargeLoadRowLikeCpp, PlayerPetSpellCooldownLoadRowLikeCpp,
-    PlayerPetSpellLoadRowLikeCpp, PlayerPetStableLoadRowLikeCpp,
-    PlayerRealmCharacterCountRefreshRequestLikeCpp, PlayerReputationLoadRowLikeCpp,
-    PlayerSkillLoadRowLikeCpp, PlayerSpellChargeLoadRowLikeCpp, PlayerSpellCooldownLoadRowLikeCpp,
-    PlayerSpellLoadRowLikeCpp, PlayerTalentLoadRowLikeCpp,
-    PlayerTalentResetPersistenceRequestLikeCpp, PlayerTraitConfigLoadRowLikeCpp,
-    PlayerTraitEntryLoadRowLikeCpp, PlayerTransmogOutfitLoadRowLikeCpp,
-    PlayerUncageItemStateLikeCpp, PlayerUncageItemStateLoadOutcomeLikeCpp,
-    PlayerUncageItemStateRequestLikeCpp, PlayerVoidStorageLoadRowLikeCpp,
+    PlayerPetSaveTransactionLikeCpp, PlayerRealmCharacterCountRefreshRequestLikeCpp,
+    PlayerTalentResetPersistenceRequestLikeCpp, PlayerUncageItemStateLikeCpp,
+    PlayerUncageItemStateLoadOutcomeLikeCpp, PlayerUncageItemStateRequestLikeCpp,
     PlayerXpPersistenceRequestLikeCpp,
 };
-
-fn decode_character_aura_row(
-    result: &crate::SqlResult,
-) -> Option<PlayerCharacterAuraLoadRowLikeCpp> {
-    Some(PlayerCharacterAuraLoadRowLikeCpp {
-        caster_guid_binary: result.try_read::<Vec<u8>>(0)?,
-        item_guid_binary: result.try_read::<Vec<u8>>(1)?,
-        spell_id: result.try_read::<u32>(2)?,
-        effect_mask: result.try_read::<u32>(3)?,
-        recalculate_mask: result.try_read::<u32>(4)?,
-        difficulty: result.try_read::<u8>(5)?,
-        stack_count: result.try_read::<u8>(6)?,
-        max_duration_ms: result.try_read::<i32>(7)?,
-        remain_time_ms: result.try_read::<i32>(8)?,
-        remain_charges: result.try_read::<u8>(9)?,
-        cast_item_id: result.try_read::<u32>(10)?,
-        cast_item_level: result.try_read::<i32>(11)?,
-    })
-}
-
-fn decode_character_aura_effect_row(
-    result: &crate::SqlResult,
-) -> Option<PlayerCharacterAuraEffectLoadRowLikeCpp> {
-    Some(PlayerCharacterAuraEffectLoadRowLikeCpp {
-        caster_guid_binary: result.try_read::<Vec<u8>>(0)?,
-        item_guid_binary: result.try_read::<Vec<u8>>(1)?,
-        spell_id: result.try_read::<u32>(2)?,
-        effect_mask: result.try_read::<u32>(3)?,
-        effect_index: result.try_read::<u8>(4)?,
-        amount: result.try_read::<i32>(5)?,
-        base_amount: result.try_read::<i32>(6)?,
-    })
-}
 
 pub(crate) mod economy;
 use economy::{
@@ -118,10 +66,30 @@ mod collections;
 use collections::account_collection_load_statements_like_cpp;
 mod login_reads;
 use login_reads::{
-    nonnegative_i32_to_u32_like_cpp, nonnegative_i64_to_u64_like_cpp,
     player_character_base_load_row_like_cpp, player_character_base_load_statement_like_cpp,
-    player_inventory_item_load_row_like_cpp, player_login_admission_load_statement_like_cpp,
-    player_login_auxiliary_load_statement_like_cpp,
+    player_login_admission_load_statement_like_cpp, player_login_auxiliary_load_statement_like_cpp,
+};
+mod row_decoders;
+use row_decoders::{
+    collect_achievement_data_rows_like_cpp, map_account_heirloom_row_like_cpp,
+    map_account_mask_block_row_like_cpp, map_account_mount_row_like_cpp,
+    map_account_toy_row_like_cpp, map_action_button_row_like_cpp, map_bag_inventory_row_like_cpp,
+    map_battleground_location_row_like_cpp, map_character_aura_effect_row_like_cpp,
+    map_character_aura_row_like_cpp, map_corpse_location_row_like_cpp,
+    map_cuf_profile_row_like_cpp, map_currency_row_like_cpp, map_customization_row_like_cpp,
+    map_declined_names_row_like_cpp, map_equipment_inventory_row_like_cpp,
+    map_equipment_set_row_like_cpp, map_favorite_appearance_id_row_like_cpp,
+    map_glyph_row_like_cpp, map_group_membership_row_like_cpp, map_guild_membership_row_like_cpp,
+    map_homebind_location_row_like_cpp, map_initial_world_state_template_row_like_cpp,
+    map_initial_world_state_value_row_like_cpp, map_instance_time_restriction_row_like_cpp,
+    map_mail_row_like_cpp, map_pet_aura_effect_row_like_cpp, map_pet_aura_row_like_cpp,
+    map_pet_declined_names_row_like_cpp, map_pet_spell_charge_row_like_cpp,
+    map_pet_spell_cooldown_row_like_cpp, map_pet_spell_row_like_cpp, map_pet_stable_row_like_cpp,
+    map_realm_character_count_row_like_cpp, map_reputation_row_like_cpp, map_skill_row_like_cpp,
+    map_spell_charge_row_like_cpp, map_spell_cooldown_row_like_cpp,
+    map_spell_favorite_row_like_cpp, map_spell_row_like_cpp, map_talent_row_like_cpp,
+    map_trait_config_row_like_cpp, map_trait_entry_row_like_cpp, map_transmog_outfit_row_like_cpp,
+    map_uncage_item_state_row_like_cpp, map_void_storage_row_like_cpp,
 };
 mod transports;
 pub(crate) fn player_currency_save_statements_like_cpp(
@@ -314,12 +282,21 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
         Box::pin(async move {
             let statement = player_uncage_item_state_statement_like_cpp(request);
             match self.character_db.query(&statement).await {
-                Ok(result) => {
+                Ok(result) if result.is_empty() => {
                     PlayerUncageItemStateLoadOutcomeLikeCpp::Loaded(PlayerUncageItemStateLikeCpp {
-                        owner_guid: result.try_read::<Option<u64>>(0).flatten(),
-                        inventory_linked: result.try_read::<u64>(1).unwrap_or_default() != 0,
+                        owner_guid: None,
+                        inventory_linked: false,
                     })
                 }
+                Ok(result) => match result
+                    .native_row_like_cpp()
+                    .and_then(|row| map_uncage_item_state_row_like_cpp(&row))
+                {
+                    Ok(state) => PlayerUncageItemStateLoadOutcomeLikeCpp::Loaded(state),
+                    Err(error) => PlayerUncageItemStateLoadOutcomeLikeCpp::Failed {
+                        reason: error.to_string(),
+                    },
+                },
                 Err(error) => PlayerUncageItemStateLoadOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -418,7 +395,12 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                             .await
                             .ok()
                             .filter(|result| !result.is_empty())
-                            .and_then(|result| result.try_read::<u64>(0))
+                            .and_then(|result| {
+                                result
+                                    .native_row_like_cpp()
+                                    .and_then(|row| row.get_like_cpp::<u64>(0, "characters.money"))
+                                    .ok()
+                            })
                     };
 
                     match reconcile_player_talent_reset_commit_like_cpp(
@@ -482,7 +464,17 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
         Box::pin(async move {
             let (count_statement, _) = player_realm_character_count_statements_like_cpp(request, 0);
             let num_chars = match self.character_db.query(&count_statement).await {
-                Ok(result) if !result.is_empty() => result.try_read::<i64>(0).unwrap_or(0) as u8,
+                Ok(result) if !result.is_empty() => match result
+                    .native_row_like_cpp()
+                    .and_then(|row| map_realm_character_count_row_like_cpp(&row))
+                {
+                    Ok(count) => count,
+                    Err(error) => {
+                        return PersistenceOutcomeLikeCpp::Failed {
+                            reason: error.to_string(),
+                        };
+                    }
+                },
                 Ok(_) => 0,
                 Err(error) => {
                     return PersistenceOutcomeLikeCpp::Failed {
@@ -508,23 +500,16 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
             let templates = {
                 let statement = self.world_db.prepare(WorldStatements::SEL_WORLD_STATES);
                 match self.world_db.query(&statement).await {
-                    Ok(mut result) => {
-                        let mut rows = Vec::new();
-                        if !result.is_empty() {
-                            loop {
-                                rows.push(PlayerInitialWorldStateTemplateRowLikeCpp {
-                                    id: result.read(0),
-                                    default_value: result.read(1),
-                                    map_ids_csv: result.try_read(2).unwrap_or_default(),
-                                    area_ids_csv: result.try_read(3).unwrap_or_default(),
-                                });
-                                if !result.next_row() {
-                                    break;
-                                }
-                            }
-                        }
-                        PlayerInitialWorldStateRowsLikeCpp::Loaded(rows)
-                    }
+                    Ok(result) => match collect_rows_like_cpp(
+                        result,
+                        "world_state",
+                        map_initial_world_state_template_row_like_cpp,
+                    ) {
+                        Ok(rows) => PlayerInitialWorldStateRowsLikeCpp::Loaded(rows),
+                        Err(error) => PlayerInitialWorldStateRowsLikeCpp::Failed {
+                            reason: error.to_string(),
+                        },
+                    },
                     Err(error) => PlayerInitialWorldStateRowsLikeCpp::Failed {
                         reason: error.to_string(),
                     },
@@ -538,21 +523,16 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                     .character_db
                     .prepare(CharStatements::SEL_WORLD_STATE_VALUES);
                 match self.character_db.query(&statement).await {
-                    Ok(mut result) => {
-                        let mut rows = Vec::new();
-                        if !result.is_empty() {
-                            loop {
-                                rows.push(PlayerInitialWorldStateValueRowLikeCpp {
-                                    id: result.read(0),
-                                    value: result.read(1),
-                                });
-                                if !result.next_row() {
-                                    break;
-                                }
-                            }
-                        }
-                        PlayerInitialWorldStateRowsLikeCpp::Loaded(rows)
-                    }
+                    Ok(result) => match collect_rows_like_cpp(
+                        result,
+                        "world_state_value",
+                        map_initial_world_state_value_row_like_cpp,
+                    ) {
+                        Ok(rows) => PlayerInitialWorldStateRowsLikeCpp::Loaded(rows),
+                        Err(error) => PlayerInitialWorldStateRowsLikeCpp::Failed {
+                            reason: error.to_string(),
+                        },
+                    },
                     Err(error) => PlayerInitialWorldStateRowsLikeCpp::Failed {
                         reason: error.to_string(),
                     },
@@ -573,9 +553,12 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
         Box::pin(async move {
             let statement = player_login_transport_load_statement_like_cpp(request);
             match self.world_db.query(&statement).await {
-                Ok(result) => PlayerLoginTransportLoadOutcomeLikeCpp::Loaded(
-                    player_login_transport_load_rows_like_cpp(result),
-                ),
+                Ok(result) => match player_login_transport_load_rows_like_cpp(result) {
+                    Ok(rows) => PlayerLoginTransportLoadOutcomeLikeCpp::Loaded(rows),
+                    Err(error) => PlayerLoginTransportLoadOutcomeLikeCpp::Failed {
+                        reason: error.to_string(),
+                    },
+                },
                 Err(error) => PlayerLoginTransportLoadOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -593,9 +576,12 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 Ok(result) if result.is_empty() => {
                     PlayerCharacterBaseLoadOutcomeLikeCpp::Loaded(None)
                 }
-                Ok(result) => PlayerCharacterBaseLoadOutcomeLikeCpp::Loaded(Some(
-                    player_character_base_load_row_like_cpp(&result),
-                )),
+                Ok(result) => match player_character_base_load_row_like_cpp(&result) {
+                    Ok(row) => PlayerCharacterBaseLoadOutcomeLikeCpp::Loaded(Some(row)),
+                    Err(error) => PlayerCharacterBaseLoadOutcomeLikeCpp::Failed {
+                        reason: error.to_string(),
+                    },
+                },
                 Err(error) => PlayerCharacterBaseLoadOutcomeLikeCpp::Failed {
                     reason: error.to_string(),
                 },
@@ -612,23 +598,18 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
             match request {
                 AccountCollectionLoadRequestLikeCpp::Mounts { .. } => {
                     match self.login_db.query(&statements[0]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(AccountMountLoadRowLikeCpp {
-                                        mount_spell_id: result.try_read::<i32>(0).unwrap_or(0),
-                                        flags: result.try_read::<u8>(1).unwrap_or(0),
-                                    });
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionLoadOutcomeLikeCpp::Loaded(
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_account_mounts",
+                            map_account_mount_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionLoadOutcomeLikeCpp::Loaded(
                                 AccountCollectionLoadedLikeCpp::Mounts(rows),
-                            )
-                        }
+                            ),
+                            Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
                             reason: error.to_string(),
                         },
@@ -636,24 +617,18 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
                 AccountCollectionLoadRequestLikeCpp::Toys { .. } => {
                     match self.login_db.query(&statements[0]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(AccountToyLoadRowLikeCpp {
-                                        item_id: result.try_read::<i32>(0).unwrap_or(0),
-                                        is_favorite: result.try_read::<bool>(1).unwrap_or(false),
-                                        has_fanfare: result.try_read::<bool>(2).unwrap_or(false),
-                                    });
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionLoadOutcomeLikeCpp::Loaded(
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_account_toys",
+                            map_account_toy_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionLoadOutcomeLikeCpp::Loaded(
                                 AccountCollectionLoadedLikeCpp::Toys(rows),
-                            )
-                        }
+                            ),
+                            Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
                             reason: error.to_string(),
                         },
@@ -661,23 +636,18 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
                 AccountCollectionLoadRequestLikeCpp::Heirlooms { .. } => {
                     match self.login_db.query(&statements[0]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(AccountHeirloomLoadRowLikeCpp {
-                                        item_id: result.try_read::<i32>(0).unwrap_or(0),
-                                        flags: result.try_read::<u32>(1).unwrap_or(0),
-                                    });
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionLoadOutcomeLikeCpp::Loaded(
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_account_heirlooms",
+                            map_account_heirloom_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionLoadOutcomeLikeCpp::Loaded(
                                 AccountCollectionLoadedLikeCpp::Heirlooms(rows),
-                            )
-                        }
+                            ),
+                            Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
                             reason: error.to_string(),
                         },
@@ -685,38 +655,31 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
                 AccountCollectionLoadRequestLikeCpp::ItemAppearances { .. } => {
                     let appearance_blocks = match self.login_db.query(&statements[0]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(AccountMaskBlockLikeCpp {
-                                        block_index: result.try_read::<u32>(0).unwrap_or(0),
-                                        mask: result.try_read::<u32>(1).unwrap_or(0),
-                                    });
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionRowsLikeCpp::Loaded(rows)
-                        }
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_item_appearances",
+                            map_account_mask_block_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionRowsLikeCpp::Loaded(rows),
+                            Err(error) => AccountCollectionRowsLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionRowsLikeCpp::Failed {
                             reason: error.to_string(),
                         },
                     };
                     let favorite_appearance_ids = match self.login_db.query(&statements[1]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(result.try_read::<u32>(0).unwrap_or(0));
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionRowsLikeCpp::Loaded(rows)
-                        }
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_item_favorite_appearances",
+                            map_favorite_appearance_id_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionRowsLikeCpp::Loaded(rows),
+                            Err(error) => AccountCollectionRowsLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionRowsLikeCpp::Failed {
                             reason: error.to_string(),
                         },
@@ -730,25 +693,20 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
                 AccountCollectionLoadRequestLikeCpp::TransmogIllusions { .. } => {
                     match self.login_db.query(&statements[0]).await {
-                        Ok(mut result) => {
-                            let mut rows = Vec::new();
-                            if !result.is_empty() {
-                                loop {
-                                    rows.push(AccountMaskBlockLikeCpp {
-                                        block_index: result.try_read::<u32>(0).unwrap_or(0),
-                                        mask: result.try_read::<u32>(1).unwrap_or(0),
-                                    });
-                                    if !result.next_row() {
-                                        break;
-                                    }
-                                }
-                            }
-                            AccountCollectionLoadOutcomeLikeCpp::Loaded(
+                        Ok(result) => match collect_rows_like_cpp(
+                            result,
+                            "battlenet_account_transmog_illusions",
+                            map_account_mask_block_row_like_cpp,
+                        ) {
+                            Ok(rows) => AccountCollectionLoadOutcomeLikeCpp::Loaded(
                                 AccountCollectionLoadedLikeCpp::TransmogIllusions {
                                     illusion_blocks: rows,
                                 },
-                            )
-                        }
+                            ),
+                            Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
+                                reason: error.to_string(),
+                            },
+                        },
                         Err(error) => AccountCollectionLoadOutcomeLikeCpp::Failed {
                             reason: error.to_string(),
                         },
@@ -764,7 +722,7 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
     ) -> PersistenceFutureLikeCpp<'a, PlayerLoginAdmissionLoadOutcomeLikeCpp> {
         Box::pin(async move {
             let statement = player_login_admission_load_statement_like_cpp(request);
-            let mut result = match self.character_db.query(&statement).await {
+            let result = match self.character_db.query(&statement).await {
                 Ok(result) => result,
                 Err(error) => {
                     return PlayerLoginAdmissionLoadOutcomeLikeCpp::Failed {
@@ -773,45 +731,44 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
             };
 
-            let loaded = match request {
+            let loaded: anyhow::Result<PlayerLoginAdmissionLoadedLikeCpp> = match request {
                 PlayerLoginAdmissionLoadRequestLikeCpp::BattlegroundLocation { .. } => {
-                    let row =
-                        (!result.is_empty()).then(|| PlayerBattlegroundLocationLoadRowLikeCpp {
-                            x: result.try_read(2),
-                            y: result.try_read(3),
-                            z: result.try_read(4),
-                            orientation: result.try_read(5),
-                            map_id: result.try_read(6),
-                        });
-                    PlayerLoginAdmissionLoadedLikeCpp::BattlegroundLocation(row)
+                    if result.is_empty() {
+                        Ok(PlayerLoginAdmissionLoadedLikeCpp::BattlegroundLocation(
+                            None,
+                        ))
+                    } else {
+                        result
+                            .native_row_like_cpp()
+                            .and_then(|fields| map_battleground_location_row_like_cpp(&fields))
+                            .map(|row| {
+                                PlayerLoginAdmissionLoadedLikeCpp::BattlegroundLocation(Some(row))
+                            })
+                    }
                 }
                 PlayerLoginAdmissionLoadRequestLikeCpp::HomebindLocation { .. } => {
-                    let row = (!result.is_empty()).then(|| PlayerHomebindLocationLoadRowLikeCpp {
-                        map_id: result.try_read(0),
-                        area_id: result.try_read(1),
-                        x: result.try_read(2),
-                        y: result.try_read(3),
-                        z: result.try_read(4),
-                        orientation: result.try_read(5),
-                    });
-                    PlayerLoginAdmissionLoadedLikeCpp::HomebindLocation(row)
+                    if result.is_empty() {
+                        Ok(PlayerLoginAdmissionLoadedLikeCpp::HomebindLocation(None))
+                    } else {
+                        result
+                            .native_row_like_cpp()
+                            .and_then(|fields| map_homebind_location_row_like_cpp(&fields))
+                            .map(|row| {
+                                PlayerLoginAdmissionLoadedLikeCpp::HomebindLocation(Some(row))
+                            })
+                    }
                 }
                 PlayerLoginAdmissionLoadRequestLikeCpp::GuildMembership { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerGuildMembershipLoadRowLikeCpp {
-                                guild_id: result.try_read(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAdmissionLoadedLikeCpp::GuildMembership(rows)
+                    collect_rows_like_cpp(result, "guild_member", map_guild_membership_row_like_cpp)
+                        .map(PlayerLoginAdmissionLoadedLikeCpp::GuildMembership)
                 }
             };
-            PlayerLoginAdmissionLoadOutcomeLikeCpp::Loaded(loaded)
+            match loaded {
+                Ok(loaded) => PlayerLoginAdmissionLoadOutcomeLikeCpp::Loaded(loaded),
+                Err(error) => PlayerLoginAdmissionLoadOutcomeLikeCpp::Failed {
+                    reason: error.to_string(),
+                },
+            }
         })
     }
 
@@ -821,7 +778,7 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
     ) -> PersistenceFutureLikeCpp<'a, PlayerLoginAuxiliaryLoadOutcomeLikeCpp> {
         Box::pin(async move {
             let statement = player_login_auxiliary_load_statement_like_cpp(request);
-            let mut result = match self.character_db.query(&statement).await {
+            let result = match self.character_db.query(&statement).await {
                 Ok(result) => result,
                 Err(error) => {
                     return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
@@ -830,675 +787,246 @@ impl PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp {
                 }
             };
 
-            let loaded = match request {
+            let loaded: anyhow::Result<PlayerLoginAuxiliaryLoadedLikeCpp> = match request {
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Mail { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerMailLoadRowLikeCpp {
-                                mail_id: result.try_read::<u64>(0).unwrap_or_else(|| u64::from(result.try_read::<u32>(0).unwrap_or(0))),
-                                message_type: result.try_read(1).unwrap_or(0),
-                                sender: result.try_read(2).unwrap_or(0),
-                                receiver: result.try_read(3).unwrap_or(0),
-                                subject: result.try_read(4).unwrap_or_default(),
-                                body: result.try_read(5).unwrap_or_default(),
-                                expire_time: result.try_read(6).unwrap_or(0),
-                                deliver_time: result.try_read(7).unwrap_or(0),
-                                money: result.try_read(8).unwrap_or(0),
-                                cod: result.try_read(9).unwrap_or(0),
-                                checked_flags: result.try_read(10).unwrap_or(0),
-                                stationery_id: result.try_read(11).unwrap_or(0),
-                                template_id: result.try_read(12).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Mail(rows)
+                    collect_rows_like_cpp(result, "mail", map_mail_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Mail)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Customizations { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerCustomizationLoadRowLikeCpp {
-                                option_id: result.try_read::<u32>(0).unwrap_or(0),
-                                choice_id: result.try_read::<u32>(1).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Customizations(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_customizations",
+                        map_customization_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::Customizations)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::DeclinedNames { .. } => {
-                    let row = (!result.is_empty()).then(|| PlayerDeclinedNamesLoadRowLikeCpp {
-                        names: [
-                            result.read_string(0),
-                            result.read_string(1),
-                            result.read_string(2),
-                            result.read_string(3),
-                            result.read_string(4),
-                        ],
-                    });
-                    PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(row)
+                    if result.is_empty() {
+                        Ok(PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(None))
+                    } else {
+                        result
+                            .native_row_like_cpp()
+                            .and_then(|row| map_declined_names_row_like_cpp(&row))
+                            .map(|row| PlayerLoginAuxiliaryLoadedLikeCpp::DeclinedNames(Some(row)))
+                    }
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::AchievementData { .. } => {
-                    let mut completed_achievements = Vec::new();
-                    let mut loot_money_criteria_progress = None;
-                    if !result.is_empty() {
-                        loop {
-                            let Some(kind) = result.try_read::<i32>(0) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "achievement-data row kind is malformed".to_owned(),
-                                };
-                            };
-                            let Some(entry_id) = result.try_read::<u32>(1) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "achievement-data row id is malformed".to_owned(),
-                                };
-                            };
-                            let Some(counter) = result.try_read::<u64>(2) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "achievement-data row counter is malformed".to_owned(),
-                                };
-                            };
-                            let Some(signed_date) = result.try_read::<i64>(3) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "achievement-data row date is malformed".to_owned(),
-                                };
-                            };
-                            let Ok(date) = u64::try_from(signed_date) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "achievement-data row date is negative".to_owned(),
-                                };
-                            };
-                            match kind {
-                                0 => completed_achievements.push(
-                                    PlayerAchievementCompletionLoadRowLikeCpp {
-                                        achievement_id: entry_id,
-                                        date,
-                                    },
-                                ),
-                                1 if entry_id == LOOT_MONEY_CRITERION
-                                    && loot_money_criteria_progress.is_none() =>
-                                {
-                                    loot_money_criteria_progress =
-                                        Some(PlayerCriteriaProgressLoadRowLikeCpp {
-                                            criteria_id: entry_id,
-                                            counter,
-                                            date,
-                                        });
-                                }
-                                _ => {
-                                    return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                        reason:
-                                            "achievement-data row kind or criteria id is invalid"
-                                                .to_owned(),
-                                    };
-                                }
-                            }
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::AchievementData(
-                        PlayerAchievementDataLoadLikeCpp {
-                            completed_achievements,
-                            loot_money_criteria_progress,
-                        },
-                    )
+                    collect_achievement_data_rows_like_cpp(result)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::AchievementData)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::InstanceTimeRestrictions { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerInstanceTimeRestrictionLoadRowLikeCpp {
-                                instance_id: result.try_read::<u32>(0).unwrap_or(0),
-                                release_time: result.try_read::<u64>(1).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::InstanceTimeRestrictions(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "account_instance_times",
+                        map_instance_time_restriction_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::InstanceTimeRestrictions)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::SpellCooldowns { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerSpellCooldownLoadRowLikeCpp {
-                                spell_id: result.try_read::<u32>(0).unwrap_or(0),
-                                item_id: result.try_read::<u32>(1).unwrap_or(0),
-                                cooldown_end: result.try_read::<i64>(2).unwrap_or(0),
-                                category_id: result.try_read::<u32>(3).unwrap_or(0),
-                                category_end: result.try_read::<i64>(4).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::SpellCooldowns(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_spell_cooldown",
+                        map_spell_cooldown_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::SpellCooldowns)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::SpellCharges { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerSpellChargeLoadRowLikeCpp {
-                                category_id: result.try_read::<u32>(0).unwrap_or(0),
-                                recharge_start: result.try_read::<i64>(1).unwrap_or(0),
-                                recharge_end: result.try_read::<i64>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::SpellCharges(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_spell_charges",
+                        map_spell_charge_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::SpellCharges)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::TraitEntries { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerTraitEntryLoadRowLikeCpp {
-                                trait_config_id: result.try_read::<i32>(0),
-                                trait_node_id: result.try_read::<i32>(1),
-                                trait_node_entry_id: result.try_read::<i32>(2),
-                                rank: result.try_read::<i32>(3),
-                                granted_ranks: result.try_read::<i32>(4),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::TraitEntries(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_trait_entry",
+                        map_trait_entry_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::TraitEntries)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::TraitConfigs { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerTraitConfigLoadRowLikeCpp {
-                                id: result.try_read::<i32>(0),
-                                config_type: result.try_read::<i32>(1),
-                                chr_specialization_id: result.try_read::<i32>(2),
-                                combat_config_flags: result.try_read::<i32>(3),
-                                local_identifier: result.try_read::<i32>(4),
-                                skill_line_id: result.try_read::<i32>(5),
-                                trait_system_id: result.try_read::<i32>(6),
-                                name: result.try_read::<String>(7),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::TraitConfigs(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_trait_config",
+                        map_trait_config_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::TraitConfigs)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetStable { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetStableLoadRowLikeCpp {
-                                pet_number: result.try_read::<u32>(0).unwrap_or(0),
-                                creature_id: result.try_read::<u32>(1).unwrap_or(0),
-                                display_id: result.try_read::<u32>(2).unwrap_or(0),
-                                level: result.try_read::<u8>(3).unwrap_or(1),
-                                experience: result.try_read::<u32>(4).unwrap_or(0),
-                                react_state: result.try_read::<u8>(5).unwrap_or(0),
-                                slot: result.try_read::<i16>(6).unwrap_or(-1),
-                                name: result.read_string(7),
-                                was_renamed: result.try_read::<bool>(8).unwrap_or(false),
-                                health: result.try_read::<u32>(9).unwrap_or(1),
-                                mana: result.try_read::<u32>(10).unwrap_or(0),
-                                action_bar: result.try_read::<String>(11).unwrap_or_default(),
-                                last_save_time: result.try_read::<u32>(12).unwrap_or(0),
-                                created_by_spell_id: result.try_read::<u32>(13).unwrap_or(0),
-                                pet_type: result.try_read::<u8>(14).unwrap_or(0),
-                                specialization_id: result.try_read::<u16>(15).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetStable(rows)
+                    collect_rows_like_cpp(result, "character_pet", map_pet_stable_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetStable)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetAuras { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetAuraLoadRowLikeCpp {
-                                caster_guid_binary: result
-                                    .try_read::<Vec<u8>>(0)
-                                    .unwrap_or_default(),
-                                spell_id: result.try_read::<u32>(1).unwrap_or(0),
-                                effect_mask: result.try_read::<u32>(2).unwrap_or(0),
-                                recalculate_mask: result.try_read::<u32>(3).unwrap_or(0),
-                                difficulty: result.try_read::<u8>(4).unwrap_or(0),
-                                stack_count: result.try_read::<u8>(5).unwrap_or(0),
-                                max_duration_ms: result.try_read::<i32>(6).unwrap_or(0),
-                                remain_time_ms: result.try_read::<i32>(7).unwrap_or(0),
-                                remain_charges: result.try_read::<u8>(8).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetAuras(rows)
+                    collect_rows_like_cpp(result, "pet_aura", map_pet_aura_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetAuras)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetAuraEffects { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetAuraEffectLoadRowLikeCpp {
-                                caster_guid_binary: result
-                                    .try_read::<Vec<u8>>(0)
-                                    .unwrap_or_default(),
-                                spell_id: result.try_read::<u32>(1).unwrap_or(0),
-                                effect_mask: result.try_read::<u32>(2).unwrap_or(0),
-                                effect_index: result.try_read::<u8>(3).unwrap_or(0),
-                                amount: result.try_read::<i32>(4).unwrap_or(0),
-                                base_amount: result.try_read::<i32>(5).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetAuraEffects(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "pet_aura_effect",
+                        map_pet_aura_effect_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetAuraEffects)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetSpells { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetSpellLoadRowLikeCpp {
-                                spell_id: result.try_read::<u32>(0).unwrap_or(0),
-                                active: result.try_read::<u8>(1).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetSpells(rows)
+                    collect_rows_like_cpp(result, "pet_spell", map_pet_spell_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetSpells)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetSpellCooldowns { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetSpellCooldownLoadRowLikeCpp {
-                                spell_id: result.try_read::<u32>(0).unwrap_or(0),
-                                cooldown_end_unix_secs: result.try_read::<i64>(1).unwrap_or(0),
-                                category_id: result.try_read::<u32>(2).unwrap_or(0),
-                                category_end_unix_secs: result.try_read::<i64>(3).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetSpellCooldowns(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "pet_spell_cooldown",
+                        map_pet_spell_cooldown_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetSpellCooldowns)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetSpellCharges { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerPetSpellChargeLoadRowLikeCpp {
-                                category_id: result.try_read::<u32>(0).unwrap_or(0),
-                                recharge_start_unix_secs: result.try_read::<i64>(1).unwrap_or(0),
-                                recharge_end_unix_secs: result.try_read::<i64>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetSpellCharges(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "pet_spell_charges",
+                        map_pet_spell_charge_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::PetSpellCharges)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::PetDeclinedNames { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        rows.push(PlayerPetDeclinedNamesLoadRowLikeCpp {
-                            names: [
-                                result.read_string(0),
-                                result.read_string(1),
-                                result.read_string(2),
-                                result.read_string(3),
-                                result.read_string(4),
-                            ],
-                        });
+                    if result.is_empty() {
+                        Ok(PlayerLoginAuxiliaryLoadedLikeCpp::PetDeclinedNames(
+                            Vec::new(),
+                        ))
+                    } else {
+                        result
+                            .native_row_like_cpp()
+                            .and_then(|row| map_pet_declined_names_row_like_cpp(&row))
+                            .map(|row| {
+                                PlayerLoginAuxiliaryLoadedLikeCpp::PetDeclinedNames(vec![row])
+                            })
                     }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::PetDeclinedNames(rows)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::GroupMembership { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(result.try_read::<u32>(0).unwrap_or(0));
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::GroupMembership(rows)
+                    collect_rows_like_cpp(result, "group_member", map_group_membership_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::GroupMembership)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::EquipmentSets { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerEquipmentSetLoadRowLikeCpp {
-                                set_guid: result.try_read::<u64>(0).unwrap_or(0),
-                                set_id: result.try_read::<u8>(1).unwrap_or(0),
-                                name: result.try_read(2).unwrap_or_default(),
-                                icon: result.try_read(3).unwrap_or_default(),
-                                ignore_mask: result.try_read::<u32>(4).unwrap_or(0),
-                                assigned_spec_index: result.try_read::<i32>(5).unwrap_or(-1),
-                                item_low_guids: (0..19)
-                                    .map(|slot| result.try_read::<u64>(6 + slot).unwrap_or(0))
-                                    .collect(),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::EquipmentSets(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_equipmentsets",
+                        map_equipment_set_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::EquipmentSets)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::TransmogOutfits { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            let set_guid = result
-                                .try_read::<i64>(0)
-                                .and_then(nonnegative_i64_to_u64_like_cpp)
-                                .or_else(|| result.try_read::<u64>(0))
-                                .unwrap_or(0);
-                            let ignore_mask = result
-                                .try_read::<i32>(4)
-                                .and_then(nonnegative_i32_to_u32_like_cpp)
-                                .or_else(|| result.try_read::<u32>(4))
-                                .unwrap_or(0);
-                            rows.push(PlayerTransmogOutfitLoadRowLikeCpp {
-                                set_guid,
-                                set_id: result.try_read::<u8>(1).unwrap_or(0),
-                                name: result.try_read(2).unwrap_or_default(),
-                                icon: result.try_read(3).unwrap_or_default(),
-                                ignore_mask,
-                                appearances: (0..19)
-                                    .map(|slot| result.try_read::<i32>(5 + slot).unwrap_or(0))
-                                    .collect(),
-                                enchants: [
-                                    result.try_read::<i32>(24).unwrap_or(0),
-                                    result.try_read::<i32>(25).unwrap_or(0),
-                                ],
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::TransmogOutfits(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_transmog_outfits",
+                        map_transmog_outfit_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::TransmogOutfits)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::CufProfiles { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerCufProfileLoadRowLikeCpp {
-                                id: result.try_read::<u8>(0).unwrap_or(0),
-                                name: result.try_read(1).unwrap_or_default(),
-                                frame_height: result.try_read::<u16>(2).unwrap_or(0),
-                                frame_width: result.try_read::<u16>(3).unwrap_or(0),
-                                sort_by: result.try_read::<u8>(4).unwrap_or(0),
-                                health_text: result.try_read::<u8>(5).unwrap_or(0),
-                                bool_options: result.try_read::<u32>(6).unwrap_or(0),
-                                top_point: result.try_read::<u8>(7).unwrap_or(0),
-                                bottom_point: result.try_read::<u8>(8).unwrap_or(0),
-                                left_point: result.try_read::<u8>(9).unwrap_or(0),
-                                top_offset: result.try_read::<u16>(10).unwrap_or(0),
-                                bottom_offset: result.try_read::<u16>(11).unwrap_or(0),
-                                left_offset: result.try_read::<u16>(12).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::CufProfiles(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_cuf_profiles",
+                        map_cuf_profile_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::CufProfiles)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Currencies { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerCurrencyLoadRowLikeCpp {
-                                currency_id: result.try_read::<u16>(0).unwrap_or(0),
-                                quantity: result.try_read::<u32>(1).unwrap_or(0),
-                                weekly_quantity: result.try_read::<u32>(2).unwrap_or(0),
-                                tracked_quantity: result.try_read::<u32>(3).unwrap_or(0),
-                                increased_cap_quantity: result.try_read::<u32>(4).unwrap_or(0),
-                                earned_quantity: result.try_read::<u32>(5).unwrap_or(0),
-                                flags: result.try_read::<u8>(6).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Currencies(rows)
+                    collect_rows_like_cpp(result, "character_currency", map_currency_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Currencies)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Spells { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerSpellLoadRowLikeCpp {
-                                spell_id: result.try_read::<u32>(0).unwrap_or(0),
-                                active: result.try_read::<u8>(1).unwrap_or(1),
-                                disabled: result.try_read::<u8>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Spells(rows)
+                    collect_rows_like_cpp(result, "character_spell", map_spell_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Spells)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::SpellFavorites { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(result.try_read::<u32>(0).unwrap_or(0));
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::SpellFavorites(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_spell_favorite",
+                        map_spell_favorite_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::SpellFavorites)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Skills { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            let value = result.try_read::<u16>(1).unwrap_or(0);
-                            rows.push(PlayerSkillLoadRowLikeCpp {
-                                skill_id: result.try_read::<u16>(0).unwrap_or(0),
-                                value,
-                                max: result.try_read::<u16>(2).unwrap_or(value),
-                                profession_slot: result.try_read::<i8>(3).unwrap_or(-1),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Skills(rows)
+                    collect_rows_like_cpp(result, "character_skills", map_skill_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Skills)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Talents { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerTalentLoadRowLikeCpp {
-                                talent_id: result.try_read::<u32>(0).unwrap_or(0),
-                                rank: result.try_read::<u8>(1).unwrap_or(0),
-                                talent_group: result.try_read::<u8>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Talents(rows)
+                    collect_rows_like_cpp(result, "character_talent", map_talent_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Talents)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::Glyphs { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerGlyphLoadRowLikeCpp {
-                                talent_group: result.try_read::<u8>(0).unwrap_or(0),
-                                glyph_slot: result.try_read::<u8>(1).unwrap_or(0),
-                                glyph_id: result.try_read::<u16>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Glyphs(rows)
+                    collect_rows_like_cpp(result, "character_glyphs", map_glyph_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::Glyphs)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::ActionButtons { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerActionButtonLoadRowLikeCpp {
-                                button: result.read(0),
-                                action: result.try_read::<u32>(1).unwrap_or(0),
-                                button_type: result.try_read::<u8>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::ActionButtons(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_action",
+                        map_action_button_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::ActionButtons)
                 }
-                PlayerLoginAuxiliaryLoadRequestLikeCpp::Reputation { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerReputationLoadRowLikeCpp {
-                                faction_id: result.try_read::<u16>(0).unwrap_or(0),
-                                standing: result.try_read::<i32>(1).unwrap_or(0),
-                                flags: result.try_read::<u16>(2).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::Reputation(rows)
-                }
+                PlayerLoginAuxiliaryLoadRequestLikeCpp::Reputation { .. } => collect_rows_like_cpp(
+                    result,
+                    "character_reputation",
+                    map_reputation_row_like_cpp,
+                )
+                .map(PlayerLoginAuxiliaryLoadedLikeCpp::Reputation),
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::CharacterAuras { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            let Some(row) = decode_character_aura_row(&result) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "invalid character aura row".to_owned(),
-                                };
-                            };
-                            rows.push(row);
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuras(rows)
+                    collect_rows_like_cpp(result, "character_aura", map_character_aura_row_like_cpp)
+                        .map(PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuras)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::CharacterAuraEffects { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            let Some(row) = decode_character_aura_effect_row(&result) else {
-                                return PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
-                                    reason: "invalid character aura effect row".to_owned(),
-                                };
-                            };
-                            rows.push(row);
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuraEffects(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_aura_effect",
+                        map_character_aura_effect_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuraEffects)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::EquipmentInventory { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerEquipmentInventoryLoadRowLikeCpp {
-                                slot: result.read(0),
-                                item: player_inventory_item_load_row_like_cpp(&result, 1),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::EquipmentInventory(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_inventory",
+                        map_equipment_inventory_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::EquipmentInventory)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::BagInventory { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerBagInventoryLoadRowLikeCpp {
-                                bag_slot: result.read(0),
-                                inner_slot: result.read(1),
-                                item: player_inventory_item_load_row_like_cpp(&result, 2),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::BagInventory(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_inventory_bag",
+                        map_bag_inventory_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::BagInventory)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::VoidStorage { .. } => {
-                    let mut rows = Vec::new();
-                    if !result.is_empty() {
-                        loop {
-                            rows.push(PlayerVoidStorageLoadRowLikeCpp {
-                                item_id: result.try_read::<u64>(0).unwrap_or(0),
-                                item_entry: result.try_read::<u32>(1).unwrap_or(0),
-                                slot: result.try_read::<u8>(2).unwrap_or(u8::MAX),
-                                creator_guid: result.try_read::<u64>(3).unwrap_or(0),
-                                fixed_scaling_level: result.try_read::<u32>(4).unwrap_or(0),
-                                random_properties_id: result.try_read::<i32>(5).unwrap_or(0),
-                                random_properties_seed: result.try_read::<i32>(6).unwrap_or(0),
-                                context: result.try_read::<u8>(7).unwrap_or(0),
-                            });
-                            if !result.next_row() {
-                                break;
-                            }
-                        }
-                    }
-                    PlayerLoginAuxiliaryLoadedLikeCpp::VoidStorage(rows)
+                    collect_rows_like_cpp(
+                        result,
+                        "character_void_storage",
+                        map_void_storage_row_like_cpp,
+                    )
+                    .map(PlayerLoginAuxiliaryLoadedLikeCpp::VoidStorage)
                 }
                 PlayerLoginAuxiliaryLoadRequestLikeCpp::CorpseLocation { .. } => {
-                    let row = (!result.is_empty()).then(|| PlayerCorpseLocationLoadRow {
-                        map_id: result.try_read(0),
-                        x: result.try_read(1),
-                        y: result.try_read(2),
-                        z: result.try_read(3),
-                        orientation: result.try_read(4),
-                    });
-                    PlayerLoginAuxiliaryLoadedLikeCpp::CorpseLocation(row)
+                    if result.is_empty() {
+                        Ok(PlayerLoginAuxiliaryLoadedLikeCpp::CorpseLocation(None))
+                    } else {
+                        result
+                            .native_row_like_cpp()
+                            .and_then(|row| map_corpse_location_row_like_cpp(&row))
+                            .map(|row| PlayerLoginAuxiliaryLoadedLikeCpp::CorpseLocation(Some(row)))
+                    }
                 }
             };
-            PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(loaded)
+            match loaded {
+                Ok(loaded) => PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(loaded),
+                Err(error) => PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Failed {
+                    reason: error.to_string(),
+                },
+            }
         })
     }
 
