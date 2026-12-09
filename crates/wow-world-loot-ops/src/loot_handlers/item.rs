@@ -29,7 +29,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
         }
     };
 
-    let player_guid = match host.loot_unit_hub_ref_like_cpp().core.player_guid() {
+    let player_guid = match host.loot_unit_hub_access_like_cpp().player_guid() {
         Some(g) => g,
         None => return,
     };
@@ -46,8 +46,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
             .loot_unit_loot_ref_like_cpp()
             .active_loot_owner_for_loot_object_like_cpp(loot_req.object)
         else {
-            host.loot_unit_hub_ref_like_cpp()
-                .core
+            host.loot_unit_hub_access_like_cpp()
                 .send_packet(&SLootRelease {
                     loot_obj: ObjectGuid::EMPTY,
                     owner: player_guid,
@@ -58,8 +57,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
         if owner_guid.is_game_object()
             && !host.loot_item_gameobject_can_autostore_like_cpp(owner_guid, player_guid)
         {
-            host.loot_unit_hub_ref_like_cpp()
-                .core
+            host.loot_unit_hub_access_like_cpp()
                 .send_packet(&SLootRelease {
                     loot_obj: owner_guid,
                     owner: player_guid,
@@ -72,7 +70,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 host.loot_item_represented_creature_position_like_cpp(owner_guid)
             else {
                 host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     loot_req.object,
                     owner_guid,
                     LOOT_ERROR_NO_LOOT_LIKE_CPP,
@@ -81,12 +79,12 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
             };
 
             if host
-                .loot_unit_hub_ref_like_cpp()
+                .loot_unit_hub_access_like_cpp()
                 .player_position_like_cpp()
                 .is_some_and(|player| !player.is_within_dist(&creature_position, 30.0))
             {
                 host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     loot_req.object,
                     owner_guid,
                     LOOT_ERROR_TOO_FAR_LIKE_CPP,
@@ -116,7 +114,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 OwnedLootAuthorityLookupOutcomeLikeCpp::Absent
             ) || !host.master_loot_local_fixture_allowed_like_cpp())
         {
-            host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+            host.loot_unit_hub_access_like_cpp().send_equip_error(
                 InventoryResult::LootGone,
                 None,
                 None,
@@ -129,12 +127,12 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
             if !host
                 .loot_unit_loot_ref_like_cpp()
                 .represented_active_loot_generation_matches_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     owner_guid,
                     authority,
                 )
             {
-                host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+                host.loot_unit_hub_access_like_cpp().send_equip_error(
                     InventoryResult::LootGone,
                     None,
                     None,
@@ -162,7 +160,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                     .map(|entry| (entry, loot.dungeon_encounter_id))
             })
         else {
-            host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+            host.loot_unit_hub_access_like_cpp().send_equip_error(
                 InventoryResult::LootGone,
                 None,
                 None,
@@ -173,22 +171,19 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
         };
 
         if !cached_entry.has_allowed_looter_like_cpp(player_guid) {
-            host.loot_unit_hub_ref_like_cpp()
-                .core
+            host.loot_unit_hub_access_like_cpp()
                 .send_packet(&LootReleaseAll);
             continue;
         }
 
         if cached_entry.flags.blocked {
-            host.loot_unit_hub_ref_like_cpp()
-                .core
+            host.loot_unit_hub_access_like_cpp()
                 .send_packet(&LootReleaseAll);
             continue;
         }
 
         if !cached_entry.roll_winner_allows_like_cpp(player_guid) {
-            host.loot_unit_hub_ref_like_cpp()
-                .core
+            host.loot_unit_hub_access_like_cpp()
                 .send_packet(&LootReleaseAll);
             continue;
         }
@@ -199,7 +194,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 .active_loot_view_generation_like_cpp(owner_guid)
                 .copied()
             else {
-                host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+                host.loot_unit_hub_access_like_cpp().send_equip_error(
                     InventoryResult::LootGone,
                     None,
                     None,
@@ -219,7 +214,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 Ok(claim) => claim,
                 Err(_) => {
                     let _ = host.master_loot_reconcile_loot_cache_like_cpp(owner_guid, player_guid);
-                    host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+                    host.loot_unit_hub_access_like_cpp().send_equip_error(
                         InventoryResult::LootGone,
                         None,
                         None,
@@ -234,7 +229,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 .represented_active_loot_claim_generation_matches_like_cpp(owner_guid, &claim)
             {
                 claim.rollback_like_cpp();
-                host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+                host.loot_unit_hub_access_like_cpp().send_equip_error(
                     InventoryResult::LootGone,
                     None,
                     None,
@@ -245,7 +240,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
             }
             let LootClaimPayload::Item(entry) = claim.payload_like_cpp() else {
                 claim.rollback_like_cpp();
-                host.loot_unit_hub_ref_like_cpp().core.send_equip_error(
+                host.loot_unit_hub_access_like_cpp().send_equip_error(
                     InventoryResult::LootGone,
                     None,
                     None,
@@ -298,7 +293,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
             host.loot_item_apply_pending_durable_completions_like_cpp(item_guid_generator)
                 .await;
             debug!(
-                account = host.loot_unit_hub_ref_like_cpp().core.account_id,
+                account = host.loot_unit_hub_access_like_cpp().account_id(),
                 item = entry.item_id,
                 quantity = entry.quantity,
                 "Looted item"
@@ -308,7 +303,7 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
 
         if claim.is_some() {
             debug!(
-                account = host.loot_unit_hub_ref_like_cpp().core.account_id,
+                account = host.loot_unit_hub_access_like_cpp().account_id(),
                 item = entry.item_id,
                 quantity = entry.quantity,
                 "Looted item"
@@ -353,12 +348,12 @@ pub(super) async fn handle_loot_item_with_generator_like_cpp<H, C>(
                 loot_obj,
                 loot_list_id: list_id,
             };
-            host.loot_unit_hub_ref_like_cpp().core.send_packet(&removed);
+            host.loot_unit_hub_access_like_cpp().send_packet(&removed);
         } else {
             host.loot_item_notify_item_removed_like_cpp(owner_guid, list_id);
         }
         debug!(
-            account = host.loot_unit_hub_ref_like_cpp().core.account_id,
+            account = host.loot_unit_hub_access_like_cpp().account_id(),
             item = item_id,
             quantity,
             "Looted item"

@@ -91,8 +91,8 @@ impl LootHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
         catalogs.item_valuation.as_ref()
     }
 
-    fn loot_unit_hub_ref_like_cpp(&self) -> HubRef<'_> {
-        crate::session::hub_ref(self)
+    fn loot_unit_hub_access_like_cpp(&self) -> wow_world_loot::LootHubAccessLikeCpp<'_> {
+        wow_world_loot::LootHubAccessLikeCpp::new(crate::session::hub_ref(self))
     }
 
     fn loot_unit_loot_ref_like_cpp(&self) -> &LootState {
@@ -350,10 +350,6 @@ impl LootHandlerHostLikeCpp<SessionHandlerCatalogsLikeCpp> for WorldSession {
 
     fn loot_money_lifecycle_ref_like_cpp(&self) -> &wow_world_lifecycle::SessionLifecycleState {
         &self.lifecycle
-    }
-
-    fn loot_money_inventory_ref_like_cpp(&self) -> &wow_world_inventory::InventoryState {
-        &self.inventory
     }
 
     fn loot_money_release_owner_access_like_cpp(

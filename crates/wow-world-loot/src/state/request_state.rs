@@ -8,12 +8,13 @@ use wow_world_core::session::{HubMut, HubRef};
 impl LootState {
     /// True only while a request still belongs to the exact object lifetime
     /// whose loot window this session opened.
-    pub fn represented_active_loot_generation_matches_like_cpp(
+    pub fn represented_active_loot_generation_matches_like_cpp<'a>(
         &self,
-        hub: HubRef<'_>,
+        hub: impl crate::LootHubRefArgLikeCpp<'a>,
         owner_guid: ObjectGuid,
         authority: &OwnedLootAuthority,
     ) -> bool {
+        let hub = crate::hub_access::into_hub_ref(hub);
         let Some(player_guid) = hub.core.player_guid() else {
             return false;
         };

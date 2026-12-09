@@ -1,6 +1,7 @@
 //! Loot state and value contracts owned by the world-session application boundary.
 
 mod contracts;
+mod hub_access;
 mod random_properties;
 mod response;
 mod roll_values;
@@ -9,6 +10,7 @@ pub mod storage_plans;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use contracts::RepresentedLootRollCriteriaEvent;
+pub use hub_access::{LootHubAccessLikeCpp, LootHubRefArgLikeCpp};
 pub use contracts::{
     GUILD_NEWS_ITEM_LOOTED_LIKE_CPP, ITEM_QUALITY_EPIC_LIKE_CPP,
     LOOT_SLOT_TYPE_ALLOW_LOOT_LIKE_CPP, LOOT_SLOT_TYPE_LOCKED_LIKE_CPP,

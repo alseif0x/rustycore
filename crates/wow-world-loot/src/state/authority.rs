@@ -103,11 +103,36 @@ impl LootState {
             .unwrap_or(MasterLootGiveResult::TargetMismatch)
     }
 
-    pub fn represented_master_loot_target_exists_like_cpp(
+    pub async fn request_represented_remote_master_loot_give_with_access_like_cpp(
         &self,
-        hub: HubRef<'_>,
+        access: crate::LootHubAccessLikeCpp<'_>,
+        target: ObjectGuid,
+        owner_guid: ObjectGuid,
+        loot_obj: ObjectGuid,
+        loot_list_id: u8,
+        dungeon_encounter_id: u32,
+        entry: LootEntry,
+        claim: Option<LootClaimLease>,
+    ) -> MasterLootGiveResult {
+        self.request_represented_remote_master_loot_give_like_cpp(
+            access.as_hub_ref(),
+            target,
+            owner_guid,
+            loot_obj,
+            loot_list_id,
+            dungeon_encounter_id,
+            entry,
+            claim,
+        )
+        .await
+    }
+
+    pub fn represented_master_loot_target_exists_like_cpp<'a>(
+        &self,
+        hub: impl crate::LootHubRefArgLikeCpp<'a>,
         target: ObjectGuid,
     ) -> bool {
+        let hub = crate::hub_access::into_hub_ref(hub);
         if hub.core.player_guid() == Some(target) {
             return true;
         }

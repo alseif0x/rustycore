@@ -21,7 +21,7 @@ pub(super) async fn handle_loot_roll_with_generator_like_cpp<H, C>(
     H: LootHandlerHostLikeCpp<C> + Send,
     C: Sync,
 {
-    let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() else {
+    let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() else {
         return;
     };
 
@@ -35,7 +35,7 @@ pub(super) async fn handle_loot_roll_with_generator_like_cpp<H, C>(
     if host
         .loot_unit_loot_ref_like_cpp()
         .route_represented_remote_loot_roll_vote_to_owner_like_cpp(
-            host.loot_unit_hub_ref_like_cpp(),
+            host.loot_unit_hub_access_like_cpp(),
             &roll,
             player_guid,
         )
@@ -44,7 +44,7 @@ pub(super) async fn handle_loot_roll_with_generator_like_cpp<H, C>(
     }
 
     debug!(
-        account = host.loot_unit_hub_ref_like_cpp().core.account_id,
+        account = host.loot_unit_hub_access_like_cpp().account_id(),
         loot_obj = ?roll.loot_obj,
         loot_list_id = roll.loot_list_id,
         roll_type = roll.roll_type,

@@ -86,23 +86,79 @@ impl LootReleaseOwnerAccessLikeCpp<'_> {
         self.core.account_id
     }
 
-    /// Read-only hub view for the canonical map helpers the release calls,
-    /// assembled from the release context's selected catalogs, config and
-    /// fixtures exactly as the World adapter passes one (#1440).
-    pub fn release_hub_ref_like_cpp<'s>(
-        &'s self,
-        catalogs: &'s crate::session::SessionCatalogs,
-        config: &'s crate::session::SessionWorldConfig,
+    /// Whether the canonical (or fixture) player is currently flagged as GM
+    /// for GameObject dynamic-flag evaluation (#1451).
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub fn player_is_game_master_like_cpp(
+        &self,
+        fixtures: &crate::session::state::SessionFixtures,
+    ) -> Option<bool> {
+        self.core.player_is_game_master_with_fixture_like_cpp(
+            &fixtures.combat.player_game_master_like_cpp,
+        )
+    }
+
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    pub fn player_is_game_master_like_cpp(&self) -> Option<bool> {
+        self.core.player_is_game_master_canonical_like_cpp()
+    }
+
+    /// Canonical (or fixture) player position for GameObject autostore range
+    /// checks (#1451).
+    pub fn player_position_like_cpp(
+        &self,
         #[cfg(any(test, feature = "test-fixtures"))]
-        fixtures: &'s crate::session::state::SessionFixtures,
-    ) -> crate::session::HubRef<'s> {
-        crate::session::HubRef {
-            core: self.core,
-            catalogs,
-            config,
+        fixtures: &crate::session::state::SessionFixtures,
+    ) -> Option<wow_core::Position> {
+        self.core.player_position_with_fixture_like_cpp(
             #[cfg(any(test, feature = "test-fixtures"))]
-            fixtures,
-        }
+            &fixtures.movement.player_position,
+        )
+    }
+
+    /// Whether `guid` is currently tracked as visible on the client (`HaveAtClient`).
+    pub fn client_has_visible_guid_like_cpp(&self, guid: ObjectGuid) -> bool {
+        self.core.client_visible_guids_like_cpp.contains(&guid)
+    }
+
+    /// Canonical map GameObject/Transport position and non-empty GameObject owner
+    /// for loot autostore range/ownership checks (#1451).
+    pub fn canonical_gameobject_loot_position_and_owner_like_cpp(
+        &self,
+        guid: ObjectGuid,
+    ) -> (Option<wow_core::Position>, Option<ObjectGuid>) {
+        let Some(map_key) = self
+            .core
+            .canonical_object_lookup_map_key_like_cpp(u32::from(
+                self.core.player_map_id_like_cpp(),
+            ))
+        else {
+            return (None, None);
+        };
+        let Some(manager) = self.core.canonical_map_manager.as_ref() else {
+            return (None, None);
+        };
+        let Ok(manager) = manager.lock() else {
+            return (None, None);
+        };
+        let Some(map) = manager.find_map(map_key.map_id, map_key.instance_id) else {
+            return (None, None);
+        };
+        let map = map.map();
+        let position = map
+            .map_object_by_kind(
+                guid,
+                &[
+                    wow_entities::AccessorObjectKind::GameObject,
+                    wow_entities::AccessorObjectKind::Transport,
+                ],
+            )
+            .map(|object| object.position());
+        let owner = map
+            .get_typed_game_object(guid)
+            .map(|go| go.owner_guid())
+            .filter(|owner| !owner.is_empty());
+        (position, owner)
     }
 
     /// Known spells of the owned canonical Player, read at the release's
