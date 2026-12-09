@@ -553,7 +553,7 @@ pub async fn run_admitted_creature_combat_phases_with_native_death(
                 ) {
                     return Err("Creature melee selection changed before absorb callbacks".into());
                 }
-                let mut events = take_committed_attack_start_like_cpp(
+                let mut events: Vec<_> = take_committed_attack_start_like_cpp(
                     &mut outcome.aggro_committed_starts,
                     &mut outcome.aggro.plan,
                     swing.attacker_guid,

@@ -37,6 +37,15 @@ pub(super) fn analyze_trait_default_bodies(
             continue;
         }
         let method_name = normalized_ident(&method.sig.ident);
+        let enclosing = format!("trait {trait_name}::{method_name}");
+        // Trait default bodies are always generic over `Self` (#1453).
+        let mut generic_params = generic_guard_params(
+            &[&item_trait.generics, &method.sig.generics],
+            &method.sig.inputs,
+        );
+        generic_params.insert("Self".to_owned());
+        let generic_operation_sites =
+            generic_guard_sites(default_body, &generic_params, symbols, None);
         let mut analyzer = BodyAnalyzer::new(
             RecordContext {
                 classification: context.classification,
@@ -48,23 +57,35 @@ pub(super) fn analyze_trait_default_bodies(
             accumulator,
             errors,
             symbols,
-            format!("trait {trait_name}::{method_name}"),
+            enclosing.clone(),
             normalized_visibility(&item_trait.vis),
             item_cfg(cfg, &method.attrs),
         );
+        analyzer.generic_function_params = generic_params;
+        analyzer.register_local_uses(&default_body.stmts);
+        analyzer.register_local_callables(&default_body.stmts);
+        analyzer.register_local_constants(&default_body.stmts);
         analyzer.register_generic_bounds(&item_trait.generics);
         analyzer.register_generic_bounds(&method.sig.generics);
         analyzer.register_parameters(&method.sig.inputs);
         analyzer.bind(
             "self".to_owned(),
             VariableInfo {
-                nominal_types: BTreeSet::from([trait_name.clone()]),
+                nominal_types: BTreeSet::from([trait_name.clone(), "Self".to_owned()]),
                 trait_bounds: BTreeSet::from([trait_canonical.clone()]),
                 ..VariableInfo::default()
             },
         );
         analyzer.visible_macro_shadows = visible_macro_shadows.clone();
         analyzer.visit_block(default_body);
+        let resolved_sites = std::mem::take(&mut analyzer.resolved_operation_sites);
+        drop(analyzer);
+        report_unresolved_generic_sites(
+            generic_operation_sites,
+            &resolved_sites,
+            &enclosing,
+            errors,
+        );
     }
 }
 
@@ -410,46 +431,51 @@ pub(super) fn analyze_function(
             fingerprint,
         );
     }
-    let parameter_free_sites = std::mem::take(&mut analyzer.parameter_free_operation_sites);
+    let resolved_sites = std::mem::take(&mut analyzer.resolved_operation_sites);
     drop(analyzer);
-    report_unresolved_generic_sites(
-        generic_operation_sites,
-        &parameter_free_sites,
-        &enclosing,
-        accumulator,
-        errors,
-    );
+    report_unresolved_generic_sites(generic_operation_sites, &resolved_sites, &enclosing, errors);
 }
 
 /// Marker for an argument-position `impl Trait`, an anonymous type parameter.
 const APIT_PARAM_MARKER: &str = "impl Trait";
+/// Marker for an argument-position `dyn Trait`, whose concrete type is erased (#1453).
+const DYN_TRAIT_PARAM_MARKER: &str = "dyn Trait";
 
-/// The type parameters a body is checked against (#1437): every declared type
-/// parameter of its enclosing generics, plus a marker when an input uses
-/// argument-position `impl Trait`. Empty means the body is not generic.
+/// The type parameters a body is checked against (#1437, #1453): every declared type
+/// parameter of its enclosing generics, plus markers when an input uses
+/// argument-position `impl Trait` or `dyn Trait`. Empty means the body is not generic.
 pub(super) fn generic_guard_params(
     generics: &[&syn::Generics],
     inputs: &syn::punctuated::Punctuated<FnArg, syn::Token![,]>,
 ) -> BTreeSet<String> {
     #[derive(Default)]
-    struct ImplTraitInType(bool);
-    impl<'ast> Visit<'ast> for ImplTraitInType {
+    struct AbstractTraitInput {
+        has_impl_trait: bool,
+        has_dyn_trait: bool,
+    }
+    impl<'ast> Visit<'ast> for AbstractTraitInput {
         fn visit_type_impl_trait(&mut self, _: &'ast syn::TypeImplTrait) {
-            self.0 = true;
+            self.has_impl_trait = true;
+        }
+        fn visit_type_trait_object(&mut self, _: &'ast syn::TypeTraitObject) {
+            self.has_dyn_trait = true;
         }
     }
     let mut params = generics
         .iter()
         .flat_map(|generics| generic_type_param_names(generics))
         .collect::<BTreeSet<_>>();
-    let mut apit = ImplTraitInType::default();
+    let mut abstract_inputs = AbstractTraitInput::default();
     for input in inputs {
         if let FnArg::Typed(typed) = input {
-            apit.visit_type(&typed.ty);
+            abstract_inputs.visit_type(&typed.ty);
         }
     }
-    if apit.0 {
+    if abstract_inputs.has_impl_trait {
         params.insert(APIT_PARAM_MARKER.to_owned());
+    }
+    if abstract_inputs.has_dyn_trait {
+        params.insert(DYN_TRAIT_PARAM_MARKER.to_owned());
     }
     params
 }
@@ -464,31 +490,24 @@ pub(super) fn generic_guard_sites(
     if generic_params.is_empty() {
         return BTreeMap::new();
     }
-    generic_persistence_operation_sites(
-        block,
-        generic_params.clone(),
-        &symbols.dependency_crate_aliases,
-        same_impl_functions,
-    )
+    generic_persistence_operation_sites(block, generic_params.clone(), symbols, same_impl_functions)
 }
 
-/// A site stays unresolved unless the analyzer recorded its operation from
-/// declared flow, or typed its receiver to declared types that cannot be one
-/// of the body's type parameters (#1437).
+/// A site stays unresolved unless the analyzer resolved that exact syntax node
+/// by recording its persistence operation from declared flow, typing its
+/// receiver to parameter-free declared types, or excluding it via `#[cfg]` (#1437, #1453).
 pub(super) fn report_unresolved_generic_sites(
     sites: BTreeMap<usize, String>,
-    parameter_free_sites: &BTreeSet<usize>,
+    resolved_sites: &BTreeSet<usize>,
     enclosing: &str,
-    accumulator: &AccessAccumulator,
     errors: &mut Vec<String>,
 ) {
     let unresolved = sites
         .into_iter()
-        .filter(|(site, _)| !parameter_free_sites.contains(site))
+        .filter(|(site, _)| !resolved_sites.contains(site))
         .map(|(_, operation)| operation)
         .collect::<BTreeSet<_>>()
         .into_iter()
-        .filter(|operation| !accumulator.contains_symbol(enclosing, operation))
         .collect::<Vec<_>>();
     if !unresolved.is_empty() {
         errors.push(format!(
@@ -568,13 +587,24 @@ pub(super) fn analyze_impl(
             );
         }
     }
-    // Functions of an inherent impl, for its `Self::name` calls (#1437).
+    // Functions of an inherent impl active in this source class, for its
+    // `Self::name` calls (#1437, #1453).
     let inherent_functions = item_impl.trait_.is_none().then(|| {
         item_impl
             .items
             .iter()
             .filter_map(|item| match item {
-                ImplItem::Fn(function) => Some(normalized_ident(&function.sig.ident)),
+                ImplItem::Fn(function)
+                    if source_class_allows(
+                        context.source_class,
+                        &cfg,
+                        &function.attrs,
+                        errors,
+                        "impl method",
+                    ) =>
+                {
+                    Some(normalized_ident(&function.sig.ident))
+                }
                 _ => None,
             })
             .collect::<BTreeSet<_>>()
@@ -710,13 +740,12 @@ pub(super) fn analyze_impl(
                 fingerprint,
             );
         }
-        let parameter_free_sites = std::mem::take(&mut analyzer.parameter_free_operation_sites);
+        let resolved_sites = std::mem::take(&mut analyzer.resolved_operation_sites);
         drop(analyzer);
         report_unresolved_generic_sites(
             generic_operation_sites,
-            &parameter_free_sites,
+            &resolved_sites,
             &guard_enclosing,
-            accumulator,
             errors,
         );
     }

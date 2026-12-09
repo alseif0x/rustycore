@@ -10,22 +10,45 @@ pub(super) struct PersistenceOperationSyntax<'a> {
     pub(super) symbols: BTreeSet<String>,
     pub(super) generic_types: BTreeSet<String>,
     /// Each counted site by syntax-node address, so the generic-function
-    /// check can drop exactly the sites the body analyzer typed (#1437).
+    /// check can drop exactly the sites the body analyzer resolved (#1437, #1453).
     pub(super) sites: BTreeMap<usize, String>,
-    /// Crate roots of the inventoried workspace packages this module depends
-    /// on. When set, a call path that names a free function through one of
-    /// them is not counted: see `names_inventoried_free_function` (#1437).
-    pub(super) workspace_roots: Option<&'a BTreeMap<String, String>>,
+    /// Module symbols of the body being scanned, used to verify whether a
+    /// qualified call resolves to an inventoried workspace free function (#1453).
+    pub(super) module_symbols: Option<&'a ModuleSymbols>,
     /// Functions of the inherent impl whose method body this is. `Self::name`
     /// for one of them calls a body inventoried, and guarded, at its own
-    /// definition, like a workspace free function (#1437).
+    /// definition, like a workspace free function (#1437). Cleared inside
+    /// nested `impl`/`trait`/`fn` items where `Self` is not the outer impl (#1453).
     pub(super) same_impl_functions: Option<&'a BTreeSet<String>>,
 }
 
 impl<'ast> Visit<'ast> for PersistenceOperationSyntax<'_> {
+    fn visit_item_impl(&mut self, item_impl: &'ast ItemImpl) {
+        let saved = self.same_impl_functions.take();
+        syn::visit::visit_item_impl(self, item_impl);
+        self.same_impl_functions = saved;
+    }
+
+    fn visit_item_trait(&mut self, item_trait: &'ast ItemTrait) {
+        let saved = self.same_impl_functions.take();
+        syn::visit::visit_item_trait(self, item_trait);
+        self.same_impl_functions = saved;
+    }
+
+    fn visit_item_fn(&mut self, item_fn: &'ast ItemFn) {
+        let saved = self.same_impl_functions.take();
+        syn::visit::visit_item_fn(self, item_fn);
+        self.same_impl_functions = saved;
+    }
+
     fn visit_expr_method_call(&mut self, method: &'ast ExprMethodCall) {
         let name = normalized_ident(&method.method);
+        let calls_same_impl_on_self = is_bare_self_expr(&method.receiver)
+            && self
+                .same_impl_functions
+                .is_some_and(|functions| functions.contains(&name));
         if !matches!(name.as_str(), "new" | "open")
+            && !calls_same_impl_on_self
             && PersistenceOperation::from_executor_method(&name).is_some()
         {
             self.sites
@@ -41,8 +64,8 @@ impl<'ast> Visit<'ast> for PersistenceOperationSyntax<'_> {
             && let Some(name) = last_path_name(&path.path)
             && name != "new"
             && PersistenceOperation::from_executor_method(&name).is_some()
-            && !self.workspace_roots.is_some_and(|roots| {
-                names_inventoried_free_function(path, roots, &self.generic_types)
+            && !self.module_symbols.is_some_and(|symbols| {
+                names_inventoried_free_function(path, symbols, &self.generic_types)
             })
             && !self
                 .same_impl_functions
@@ -64,57 +87,59 @@ impl<'ast> Visit<'ast> for PersistenceOperationSyntax<'_> {
     }
 }
 
-/// Whether `path` names a module-level free function of an inventoried
-/// workspace package, such as `wow_world_spell::player_cast::prepare` (#1437).
+/// Whether `path` resolves to an inventoried module-level free function
+/// (`Item::Fn` or its public re-export) in this package or a direct workspace
+/// dependency (#1437, #1453).
 ///
-/// The path must be rooted at `crate`, `self`, `super` or the crate root of
-/// an inventoried workspace-member dependency. `sqlx` is the one external
-/// crate the dependency alias map carries (see `ownership.rs`), and its
-/// bodies are not inventoried, so it is never such a root. Every segment
-/// before the function must be
-/// a plain module segment: snake_case, without generic arguments, not a
-/// primitive type and not one of the function's own type parameters. Such a
-/// path cannot name a type, a trait or an associated item, so the call has
-/// no generic receiver. The callee's body is inventoried at its own
-/// definition, where a generic callee is held to this same check; the
-/// qualified spelling therefore audits exactly like its already-accepted
-/// imported single-segment form.
+/// Uses the exact `workspace_free_functions` registry instead of naming
+/// heuristics: a lowercase struct/trait associated function, an uninventoried
+/// external crate, or `sqlx` (which is excluded from `workspace_free_functions`)
+/// will never match.
 pub(super) fn names_inventoried_free_function(
     path: &syn::ExprPath,
-    workspace_roots: &BTreeMap<String, String>,
+    symbols: &ModuleSymbols,
     generic_types: &BTreeSet<String>,
 ) -> bool {
-    const PRIMITIVE_TYPES: &[&str] = &[
-        "bool", "char", "str", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8",
-        "u16", "u32", "u64", "u128", "usize",
-    ];
     let segments = &path.path.segments;
     if path.qself.is_some() || path.path.leading_colon.is_some() || segments.len() < 2 {
         return false;
     }
-    let root = normalized_ident(&segments[0].ident);
-    let workspace_member_root = workspace_roots
-        .get(&root)
-        .is_some_and(|provider| provider != "sqlx");
-    if !matches!(root.as_str(), "crate" | "self" | "super") && !workspace_member_root {
+    if !segments.iter().take(segments.len() - 1).all(|segment| {
+        let name = normalized_ident(&segment.ident);
+        matches!(segment.arguments, syn::PathArguments::None) && !generic_types.contains(&name)
+    }) {
         return false;
     }
-    segments.iter().take(segments.len() - 1).all(|segment| {
-        let name = normalized_ident(&segment.ident);
-        matches!(segment.arguments, syn::PathArguments::None)
-            && name
-                .chars()
-                .next()
-                .is_some_and(|first| first.is_ascii_lowercase())
-            && !PRIMITIVE_TYPES.contains(&name.as_str())
-            && !generic_types.contains(&name)
-    })
+    let root = normalized_ident(&segments[0].ident);
+    let root_is_sqlx = symbols
+        .dependency_crate_aliases
+        .get(&root)
+        .is_some_and(|provider| provider == "sqlx");
+    if root_is_sqlx {
+        return false;
+    }
+    let canonical = canonical_path_names(path_names(&path.path), symbols).join("::");
+    symbols.workspace_free_functions.contains(&canonical)
 }
 
 pub(super) fn persistence_operations_in_syntax(item: &Item) -> BTreeSet<String> {
     let mut visitor = PersistenceOperationSyntax::default();
     visitor.visit_item(item);
     visitor.symbols
+}
+
+fn is_bare_self_expr(expr: &Expr) -> bool {
+    match expr {
+        Expr::Path(path) => {
+            path.qself.is_none()
+                && path.path.leading_colon.is_none()
+                && path.path.segments.len() == 1
+                && path.path.segments[0].ident == "self"
+        }
+        Expr::Paren(paren) => is_bare_self_expr(&paren.expr),
+        Expr::Group(group) => is_bare_self_expr(&group.expr),
+        _ => false,
+    }
 }
 
 /// Whether `path` is exactly `Self::name` for a function of the same
@@ -135,16 +160,17 @@ pub(super) fn names_same_impl_function(
 }
 
 /// Persistence-shaped sites in a generic function body, by syntax-node
-/// address. Free-function calls through `workspace_roots` are not sites.
+/// address. Free-function calls resolving into `symbols.workspace_free_functions`
+/// are not sites.
 pub(super) fn generic_persistence_operation_sites(
     block: &syn::Block,
     generic_types: BTreeSet<String>,
-    workspace_roots: &BTreeMap<String, String>,
+    symbols: &ModuleSymbols,
     same_impl_functions: Option<&BTreeSet<String>>,
 ) -> BTreeMap<usize, String> {
     let mut visitor = PersistenceOperationSyntax {
         generic_types,
-        workspace_roots: Some(workspace_roots),
+        module_symbols: Some(symbols),
         same_impl_functions,
         ..PersistenceOperationSyntax::default()
     };

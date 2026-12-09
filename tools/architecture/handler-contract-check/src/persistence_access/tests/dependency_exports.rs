@@ -590,22 +590,23 @@ fn persistence_inventory_imports_dependency_trait_return_registries() {
                 }
             "#,
     };
+    let production = BTreeMap::from([
+        (
+            "consumer-b".to_owned(),
+            BTreeMap::from([("provider_alias".to_owned(), "provider_a".to_owned())]),
+        ),
+        (
+            "provider-b".to_owned(),
+            BTreeMap::from([("provider_alias".to_owned(), "provider_a".to_owned())]),
+        ),
+        (
+            "consumer-c".to_owned(),
+            BTreeMap::from([("facade_alias".to_owned(), "provider_b".to_owned())]),
+        ),
+    ]);
     let dependencies = WorkspaceDependencyAliases {
-        production: BTreeMap::from([
-            (
-                "consumer-b".to_owned(),
-                BTreeMap::from([("provider_alias".to_owned(), "provider_a".to_owned())]),
-            ),
-            (
-                "provider-b".to_owned(),
-                BTreeMap::from([("provider_alias".to_owned(), "provider_a".to_owned())]),
-            ),
-            (
-                "consumer-c".to_owned(),
-                BTreeMap::from([("facade_alias".to_owned(), "provider_b".to_owned())]),
-            ),
-        ]),
-        test: BTreeMap::new(),
+        test: production.clone(),
+        production,
     };
     let baseline = inventory_persistence_accesses_with_dependencies(
         &[consumer, downstream, facade, provider],
