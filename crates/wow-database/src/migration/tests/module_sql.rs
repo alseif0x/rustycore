@@ -55,3 +55,15 @@ fn dash_dash_starts_a_comment_only_before_whitespace() {
         vec!["SELECT 1 -- note; still a comment", "SELECT 2 --"]
     );
 }
+
+#[test]
+fn split_sql_skips_backtick_identifiers() {
+    assert_eq!(
+        crate::migration::split_sql("SELECT `a;b`, `c``;d` FROM t; SELECT 2;"),
+        vec!["SELECT `a;b`, `c``;d` FROM t", "SELECT 2"]
+    );
+    assert_eq!(
+        crate::migration::split_sql("CREATE TABLE `unterminated; DROP TABLE x"),
+        vec!["CREATE TABLE `unterminated; DROP TABLE x"]
+    );
+}

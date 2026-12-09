@@ -889,6 +889,20 @@ fn split_sql(content: &str) -> Vec<&str> {
                     }
                 }
             }
+            b'`' => {
+                index += 1;
+                while index < bytes.len() {
+                    if bytes[index] == b'`' {
+                        if bytes.get(index + 1) == Some(&b'`') {
+                            index += 2;
+                            continue;
+                        }
+                        index += 1;
+                        break;
+                    }
+                    index += 1;
+                }
+            }
             b';' => {
                 let statement = content[start..index].trim();
                 if !statement.is_empty() {

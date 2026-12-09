@@ -501,6 +501,18 @@ class ModuleManagerTests(unittest.TestCase):
                 with self.subTest(kind=kind, deny=statement):
                     self.assertNotEqual(module_sql.check_script(statement, prefix, purge), [])
 
+    def test_split_statements_skips_backtick_identifiers(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "tools/modules"))
+        import module_sql  # noqa: PLC0415
+        self.assertEqual(
+            module_sql.split_statements("SELECT `a;b`, `c``;d` FROM t; SELECT 2;"),
+            ["SELECT `a;b`, `c``;d` FROM t", "SELECT 2"],
+        )
+        self.assertEqual(
+            module_sql.split_statements("CREATE TABLE `unterminated; DROP TABLE x"),
+            ["CREATE TABLE `unterminated; DROP TABLE x"],
+        )
+
     def test_compose_refuses_sql_on_core_tables(self) -> None:
         root = self._module_with_sql()
         (root / "data/sql/characters/1.sql").write_text(

@@ -65,6 +65,10 @@ const TABLE_OPTIONS: &[&str] = &[
     "ROW_FORMAT",
 ];
 
+/// Online-DDL options allowed as ALTER TABLE clauses (#1468).
+const ALLOWED_ALGORITHMS: &[&str] = &["DEFAULT", "INSTANT", "NOCOPY", "INPLACE", "COPY"];
+const ALLOWED_LOCKS: &[&str] = &["DEFAULT", "NONE", "SHARED", "EXCLUSIVE"];
+
 /// MariaDB starts a `--` comment only when the second dash is followed by
 /// whitespace, a control character or the end of input; `1--1` is
 /// arithmetic. Shared by the tokenizer and `split_sql`.
@@ -150,14 +154,27 @@ fn tokens(statement: &str) -> Result<Vec<Token>, String> {
             }
             out.push(Token::Str);
         } else if c == '`' {
-            let end = chars[index + 1..]
-                .iter()
-                .position(|&ch| ch == '`')
-                .ok_or("unterminated identifier")?;
-            out.push(Token::Quoted(
-                chars[index + 1..index + 1 + end].iter().collect(),
-            ));
-            index += end + 2;
+            index += 1;
+            let mut ident = String::new();
+            let mut closed = false;
+            while index < n {
+                if chars[index] == '`' {
+                    if chars.get(index + 1) == Some(&'`') {
+                        ident.push('`');
+                        index += 2;
+                        continue;
+                    }
+                    index += 1;
+                    closed = true;
+                    break;
+                }
+                ident.push(chars[index]);
+                index += 1;
+            }
+            if !closed {
+                return Err("unterminated identifier".into());
+            }
+            out.push(Token::Quoted(ident));
         } else if is_ident_char(c) {
             let start = index;
             while index < n && is_ident_char(chars[index]) {
@@ -321,13 +338,39 @@ impl Cursor<'_> {
 }
 
 /// One ALTER TABLE clause: ADD/DROP/MODIFY/CHANGE/ALTER of columns, indexes,
-/// keys and own foreign keys, or a table option. Nothing else.
+/// keys and own foreign keys, ALGORITHM/LOCK online-DDL hints, or a table
+/// option. Nothing else.
 fn alter_clause(clause: &[Token], prefix: &str) -> Result<(), String> {
     let head = match clause.first() {
         Some(Token::Word(text)) => text.to_ascii_uppercase(),
         other => return Err(format!("ALTER TABLE clause {other:?} is not allowed")),
     };
     if ["ADD", "DROP", "MODIFY", "CHANGE", "ALTER"].contains(&head.as_str()) {
+        return Ok(());
+    }
+    if head == "ALGORITHM" || head == "LOCK" {
+        let mut c = Cursor {
+            tokens: clause,
+            prefix,
+            at: 1,
+        };
+        c.punct('=');
+        let value = c.tokens.get(c.at).ok_or("a table option needs a value")?;
+        c.at += 1;
+        let allowed = if head == "ALGORITHM" {
+            ALLOWED_ALGORITHMS
+        } else {
+            ALLOWED_LOCKS
+        };
+        let ok = matches!(value, Token::Word(name) if allowed.contains(&name.to_ascii_uppercase().as_str()));
+        if !ok {
+            return Err(format!(
+                "{head} value {value:?} is not allowed; use one of {allowed:?}"
+            ));
+        }
+        if !c.done() {
+            return Err(format!("unexpected text after ALTER TABLE {head}"));
+        }
         return Ok(());
     }
     if TABLE_OPTIONS.contains(&head.as_str()) || head == "DEFAULT" {

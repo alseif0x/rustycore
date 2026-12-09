@@ -24,7 +24,13 @@
       "INSERT INTO mod_example_milestones_counts (guid, kills) VALUES (1, 1 - -1)",
       "INSERT INTO mod_example_milestones_counts (guid) VALUES (1) -- a trailing comment",
       "INSERT INTO mod_example_milestones_counts (guid) VALUES (1)\n--\n",
-      "INSERT INTO mod_example_milestones_counts (guid, kills) VALUES (1, 2) ON DUPLICATE KEY UPDATE kills = kills + 1"
+      "INSERT INTO mod_example_milestones_counts (guid, kills) VALUES (1, 2) ON DUPLICATE KEY UPDATE kills = kills + 1",
+      "ALTER TABLE mod_example_milestones_counts ADD COLUMN extra INT, ALGORITHM=INPLACE, LOCK=NONE",
+      "ALTER TABLE mod_example_milestones_counts ALGORITHM = COPY, LOCK = SHARED, ADD INDEX idx_k (kills)",
+      "ALTER TABLE mod_example_milestones_counts ALGORITHM INSTANT, LOCK DEFAULT",
+      "ALTER TABLE mod_example_milestones_counts ALGORITHM=NOCOPY, LOCK=EXCLUSIVE",
+      "CREATE INDEX idx_k ON mod_example_milestones_counts (kills) ALGORITHM=INPLACE LOCK=NONE",
+      "CREATE TABLE mod_example_milestones_bt (`a;b` INT PRIMARY KEY, `c``;d` INT)"
     ],
     "deny": [
       "CREATE TABLE characters_extra (id INT)",
@@ -89,7 +95,15 @@
       "UPDATE mod_example_milestones_counts SET kills = BENCHMARK(100000000, MD5('x'))",
       "INSERT INTO mod_example_milestones_counts (v) VALUES (NEXT VALUE FOR characters_seq)",
       "INSERT INTO mod_example_milestones_counts (v) VALUES (NEXTVAL(characters_seq))",
-      "INSERT INTO mod_example_milestones_counts TABLE characters"
+      "INSERT INTO mod_example_milestones_counts TABLE characters",
+      "ALTER TABLE mod_example_milestones_counts ALGORITHM=BOGUS",
+      "ALTER TABLE mod_example_milestones_counts LOCK=BOGUS",
+      "ALTER TABLE mod_example_milestones_counts ALGORITHM=INPLACE ENGINE=FEDERATED",
+      "CREATE TABLE mod_example_milestones_x (id INT) ALGORITHM=INPLACE",
+      "CREATE TABLE mod_example_milestones_x (id INT) LOCK=NONE",
+      "CREATE TABLE `mod_example_milestones_x; DROP TABLE characters` (id INT)",
+      "CREATE TABLE `mod_example_milestones_x (id INT); DROP TABLE characters",
+      "LOCK TABLES mod_example_milestones_counts WRITE"
     ]
   },
   "purge": {
