@@ -10,6 +10,17 @@ use wow_database::player::spell_acquisition_adapter::spell_acquisition_port;
 #[path = "entry.rs"]
 mod entry;
 pub use entry::{run, run_with_composition, run_with_modules};
+mod databases;
+mod guid_allocators;
+mod shutdown;
+
+macro_rules! load_db2_arc_like_cpp {
+    ($ty:path, $dir:expr, $loc:expr, $ctx:literal, $fmt:literal, $len:ident) => {{
+        let store = Arc::new(<$ty>::load($dir, $loc).context($ctx)?);
+        info!($fmt, store.$len());
+        store
+    }};
+}
 
 async fn run_inner(
     args: Vec<String>,
@@ -47,319 +58,39 @@ async fn run_inner(
     let world_configs = wow_config::load_world_config_values();
     create_pid_file_from_config_like_cpp()?;
     let ip_location_store = Arc::new(load_ip_location_from_config_like_cpp());
-    // Connect to login database (needed for session key validation)
-    let login_info = wow_config::get_database_info_default(
-        "Login",
-        DatabaseInfo::new("127.0.0.1", 3306, "trinity", "trinity", "auth"),
-    );
-    log_database_target_like_cpp("login", &login_info);
-
-    let login_connection = wow_database::build_connection_string_with_ssl_like_cpp(
-        &login_info.host,
-        &login_info.port_or_socket,
-        &login_info.username,
-        &login_info.password,
-        &login_info.database,
-        login_info.ssl,
-    );
-    let login_db =
-        LoginDatabase::open_with_pool_size(&login_connection, database_pool_size_like_cpp("Login"))
-            .await
-            .context("Failed to connect to login database")?;
-
-    info!("Connected to login database");
-
-    // Connect to character database
-    let char_info = wow_config::get_database_info_default(
-        "Character",
-        DatabaseInfo::new("127.0.0.1", 3306, "trinity", "trinity", "characters"),
-    );
-    log_database_target_like_cpp("character", &char_info);
-
-    let character_connection = wow_database::build_connection_string_with_ssl_like_cpp(
-        &char_info.host,
-        &char_info.port_or_socket,
-        &char_info.username,
-        &char_info.password,
-        &char_info.database,
-        char_info.ssl,
-    );
-    let char_db = CharacterDatabase::open_with_pool_size(
-        &character_connection,
-        database_pool_size_like_cpp("Character"),
-    )
-    .await
-    .context("Failed to connect to character database")?;
-
-    info!("Connected to character database");
-
-    // Connect to world database
-    let world_info = wow_config::get_database_info_default(
-        "World",
-        DatabaseInfo::new("127.0.0.1", 3306, "trinity", "trinity", "world"),
-    );
-    log_database_target_like_cpp("world", &world_info);
-
-    let world_connection = wow_database::build_connection_string_with_ssl_like_cpp(
-        &world_info.host,
-        &world_info.port_or_socket,
-        &world_info.username,
-        &world_info.password,
-        &world_info.database,
-        world_info.ssl,
-    );
-    let world_db =
-        WorldDatabase::open_with_pool_size(&world_connection, database_pool_size_like_cpp("World"))
-            .await
-            .context("Failed to connect to world database")?;
-
-    info!("Connected to world database");
-    let world_db = Arc::new(world_db);
-    let world_reference_catalog_persistence =
-        wow_database::MariaDbWorldReferenceCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let world_auxiliary_catalog_persistence =
-        wow_database::MariaDbWorldAuxiliaryCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let world_object_catalog_persistence =
-        wow_database::MariaDbWorldObjectCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let quest_catalog_persistence =
-        wow_database::MariaDbQuestCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db));
-    let gameplay_rule_catalog_persistence =
-        wow_database::MariaDbGameplayRuleCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let condition_disable_catalog_persistence =
-        wow_database::MariaDbConditionDisableCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let player_base_stats_persistence =
-        wow_database::MariaDbPlayerBaseStatsPersistenceAdapterLikeCpp::new(Arc::clone(&world_db));
-    let player_creation_catalog_persistence =
-        wow_database::MariaDbPlayerCreationCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
-            &world_db,
-        ));
-    let skill_world_rules_persistence =
-        wow_database::MariaDbSkillWorldRulesPersistenceAdapterLikeCpp::new(Arc::clone(&world_db));
-
-    // Connect to hotfix database
-    let hotfix_info = wow_config::get_database_info_default(
-        "Hotfix",
-        DatabaseInfo::new("127.0.0.1", 3306, "trinity", "trinity", "hotfixes"),
-    );
-    log_database_target_like_cpp("hotfix", &hotfix_info);
-
-    let hotfix_connection = wow_database::build_connection_string_with_ssl_like_cpp(
-        &hotfix_info.host,
-        &hotfix_info.port_or_socket,
-        &hotfix_info.username,
-        &hotfix_info.password,
-        &hotfix_info.database,
-        hotfix_info.ssl,
-    );
-    let hotfix_db = HotfixDatabase::open_with_pool_size(
-        &hotfix_connection,
-        database_pool_size_like_cpp("Hotfix"),
-    )
-    .await
-    .context("Failed to connect to hotfix database")?;
-
-    info!("Connected to hotfix database");
-
-    let module_schema = wow_database::migration::ModuleSchema::from_lock(module_lock)
-        .context("the composed modules.lock.toml is invalid")?;
-    let migration_manifest =
-        wow_database::migration::bundled_manifest()?.with_module_schema(&module_schema)?;
-    for (database, pool) in [
-        (wow_database::migration::DatabaseKind::Auth, login_db.pool()),
-        (
-            wow_database::migration::DatabaseKind::Characters,
-            char_db.pool(),
-        ),
-        (
-            wow_database::migration::DatabaseKind::World,
-            world_db.pool(),
-        ),
-        (
-            wow_database::migration::DatabaseKind::Hotfixes,
-            hotfix_db.pool(),
-        ),
-    ] {
-        wow_database::migration::validate_runtime_schema(pool, &migration_manifest, database)
-            .await?;
-    }
-
-    let hotfix_db = Arc::new(hotfix_db);
-    let static_data_overlay_persistence =
-        wow_database::MariaDbStaticDataOverlayPersistenceAdapterLikeCpp::new(
-            Arc::clone(&hotfix_db),
-            Arc::clone(&world_db),
-        );
-    let realm_id = realm_id_like_cpp()?;
-    clear_online_accounts_like_cpp(&login_db, &char_db, realm_id).await?;
-    verify_world_db_version_like_cpp(world_db.as_ref()).await?;
-    set_realm_offline(&login_db, realm_id).await?;
-    let world_module_hooks = module_hooks::WorldModuleHooksLikeCpp::after_config_load_like_cpp(
-        Arc::clone(&modules),
-        &world_configs,
+    let databases::DatabaseBootstrapLikeCpp {
+        login_db,
+        char_db,
+        world_db,
+        world_reference_catalog_persistence,
+        world_auxiliary_catalog_persistence,
+        world_object_catalog_persistence,
+        quest_catalog_persistence,
+        gameplay_rule_catalog_persistence,
+        condition_disable_catalog_persistence,
+        player_base_stats_persistence,
+        player_creation_catalog_persistence,
+        skill_world_rules_persistence,
+        hotfix_db,
+        static_data_overlay_persistence,
         realm_id,
-    );
-    let realm_list = Arc::new(Mutex::new(RealmListSnapshotLikeCpp::default()));
-    let realm_list_summary = update_realm_list_once_like_cpp(&login_db, &realm_list)
-        .await
-        .context("Failed to initialize RealmList from realmlist")?;
-    info!(
-        realms = realm_list_summary.realms,
-        sub_regions = realm_list_summary.sub_regions,
-        added = realm_list_summary.added,
-        updated = realm_list_summary.updated,
-        removed = realm_list_summary.removed,
-        "Initialized RealmList from realmlist like C++"
-    );
-    let realm_list_update_handle = spawn_realm_list_update_loop_like_cpp(
-        LoginDatabase::from_pool(login_db.pool().clone()),
-        Arc::clone(&realm_list),
-        realms_state_update_delay_secs_like_cpp(),
-    );
-
-    // Initialize GUID generator from MAX(guid) in characters table
-    let max_guid = {
-        let stmt = char_db.prepare(CharStatements::SEL_MAX_GUID);
-        match char_db.query(&stmt).await {
-            Ok(result) => {
-                if result.is_empty() || result.is_null(0) {
-                    1i64
-                } else {
-                    let max_val: u32 = result.try_read(0).unwrap_or(0);
-                    (max_val as i64) + 1
-                }
-            }
-            Err(_) => 1i64,
-        }
-    };
-
-    let guid_generator = Arc::new(ObjectGuidGenerator::new(HighGuid::Player, max_guid));
-    info!("GUID generator initialized, next counter: {max_guid}");
-
-    // A process-local atomic generator is safe only while one world-server can
-    // allocate for this character database. Hold a connection-scoped MySQL
-    // advisory lock for the complete server lifetime, failing startup if a
-    // rolling/duplicate process already owns that allocation domain.
-    let mut item_guid_allocator_advisory_lock =
-        ItemGuidAllocatorAdvisoryLockLikeCpp::acquire_like_cpp(char_db.pool())
-            .await
-            .context("failed to acquire the character DB item GUID allocator lock")?;
-
-    // C++ `ObjectMgr::SetHighestGuids` initializes one process-wide item
-    // generator from `MAX(item_instance.guid) + 1`.  Sharing the atomic Rust
-    // mirror across every session prevents concurrent loot grants from
-    // selecting the same database GUID.
-    let next_item_guid = {
-        let stmt = char_db.prepare(CharStatements::SEL_MAX_ITEM_GUID);
-        match char_db.query(&stmt).await {
-            Ok(result) => {
-                if result.is_empty() || result.is_null(0) {
-                    next_item_guid_allocator_start_like_cpp(None)?
-                } else {
-                    let max_val: u64 = result
-                        .try_read(0)
-                        .context("failed to decode MAX(item_instance.guid)")?;
-                    next_item_guid_allocator_start_like_cpp(Some(max_val))?
-                }
-            }
-            Err(error) => {
-                return Err(error)
-                    .context("failed to initialize item GUID allocator from item_instance");
-            }
-        }
-    };
-    let next_item_guid_u64 = u64::try_from(next_item_guid)
-        .context("item GUID allocator start must be a positive database counter")?;
-    char_db
-        .commit_transaction(item_guid_reference_cleanup_transaction_like_cpp(
-            &char_db,
-            next_item_guid_u64,
-        ))
-        .await
-        .context("failed to clean dangling item GUID references before allocator publication")?;
-    let item_guid_generator = Arc::new(ObjectGuidGenerator::new(HighGuid::Item, next_item_guid));
-    info!("Item GUID generator initialized, next counter: {next_item_guid}");
-
-    // C++ `ObjectMgr::SetHighestGuids` owns one raw uint64 namespace for both
-    // equipment sets and transmog outfits. It must be initialized only after
-    // the process has exclusive ownership of this character database's GUID
-    // allocation domain (the advisory lock above).
-    let next_equipment_set_guid = {
-        let stmt = char_db.prepare(CharStatements::SEL_MAX_EQUIPMENT_SET_GUID);
-        match char_db.query(&stmt).await {
-            Ok(result) => {
-                if result.is_empty() || result.is_null(0) {
-                    next_equipment_set_guid_allocator_start_like_cpp(None)?
-                } else {
-                    let max_val: u64 = result
-                        .try_read(0)
-                        .context("failed to decode the equipment/transmog set GUID maximum")?;
-                    next_equipment_set_guid_allocator_start_like_cpp(Some(max_val))?
-                }
-            }
-            Err(error) => {
-                return Err(error).context(
-                    "failed to initialize the equipment-set GUID allocator from character_equipmentsets/character_transmog_outfits",
-                );
-            }
-        }
-    };
-    let equipment_set_guid_generator = Arc::new(EquipmentSetGuidGeneratorLikeCpp::new(
-        next_equipment_set_guid,
-    ));
-    info!("Equipment-set GUID generator initialized, next counter: {next_equipment_set_guid}");
-
-    // C++ `ObjectMgr::SetHighestGuids` initializes a second raw uint64
-    // namespace for `character_void_storage.itemId`. Keep it under the same
-    // process/CharacterDB allocator ownership lock as item and equipment IDs.
-    let next_void_storage_item_id = {
-        let stmt = char_db.prepare(CharStatements::SEL_MAX_VOID_STORAGE_ITEM_ID);
-        match char_db.query(&stmt).await {
-            Ok(result) => {
-                if result.is_empty() || result.is_null(0) {
-                    next_void_storage_item_id_allocator_start_like_cpp(None)?
-                } else {
-                    let max_val: u64 = result
-                        .try_read(0)
-                        .context("failed to decode the void-storage item ID maximum")?;
-                    next_void_storage_item_id_allocator_start_like_cpp(Some(max_val))?
-                }
-            }
-            Err(error) => {
-                return Err(error).context(
-                    "failed to initialize the void-storage item ID allocator from character_void_storage",
-                );
-            }
-        }
-    };
-    let void_storage_item_id_generator = Arc::new(VoidStorageItemIdGeneratorLikeCpp::new(
-        next_void_storage_item_id,
-    ));
-    info!("Void-storage item ID generator initialized, next counter: {next_void_storage_item_id}");
-
-    let char_db = Arc::new(char_db);
-
+        world_module_hooks,
+        realm_list,
+        realm_list_update_handle,
+    } = databases::open_databases_and_realm_list_like_cpp(&world_configs, Arc::clone(&modules), module_lock).await?;
+    let guid_allocators::GuidAllocatorsBootstrapLikeCpp {
+        char_db,
+        guid_generator,
+        item_guid_allocator_advisory_lock,
+        item_guid_generator,
+        equipment_set_guid_generator,
+        void_storage_item_id_generator,
+    } = guid_allocators::initialize_guid_allocators_like_cpp(char_db).await?;
     // Load Item.db2 for inventory_type lookups (replaces item_type_cache table)
     let data_dir = wow_config::get_string_default("DataDir", "./Data");
     let locale_raw = wow_config::get_string_default("DBC.Locale", "0");
     let locale = locale_id_to_name(&locale_raw);
-    let currency_types_store = Arc::new(
-        wow_data::CurrencyTypesStore::load(&data_dir, &locale)
-            .context("Failed to load CurrencyTypes.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} currencies from CurrencyTypes.db2",
-        currency_types_store.len()
-    );
+    let currency_types_store = load_db2_arc_like_cpp!(wow_data::CurrencyTypesStore, &data_dir, &locale, "Failed to load CurrencyTypes.db2 — check DataDir and DBC.Locale config", "Loaded {} currencies from CurrencyTypes.db2", len);
 
     let import_price_stores = Arc::new(
         wow_data::ImportPriceStores::load(&data_dir, &locale)
@@ -367,119 +98,27 @@ async fn run_inner(
     );
     info!("Loaded ImportPrice*.db2 stores");
 
-    let bank_bag_slot_prices_store = Arc::new(
-        wow_data::BankBagSlotPricesStore::load(&data_dir, &locale).context(
-            "Failed to load BankBagSlotPrices.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} bank bag slot price rows from BankBagSlotPrices.db2",
-        bank_bag_slot_prices_store.len()
-    );
+    let bank_bag_slot_prices_store = load_db2_arc_like_cpp!(wow_data::BankBagSlotPricesStore, &data_dir, &locale, "Failed to load BankBagSlotPrices.db2 — check DataDir and DBC.Locale config", "Loaded {} bank bag slot price rows from BankBagSlotPrices.db2", len);
 
-    let item_class_store = Arc::new(
-        wow_data::ItemClassStore::load(&data_dir, &locale)
-            .context("Failed to load ItemClass.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item classes from ItemClass.db2",
-        item_class_store.len()
-    );
+    let item_class_store = load_db2_arc_like_cpp!(wow_data::ItemClassStore, &data_dir, &locale, "Failed to load ItemClass.db2 — check DataDir and DBC.Locale config", "Loaded {} item classes from ItemClass.db2", len);
 
-    let item_currency_cost_store = Arc::new(
-        wow_data::ItemCurrencyCostStore::load(&data_dir, &locale)
-            .context("Failed to load ItemCurrencyCost.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item currency costs from ItemCurrencyCost.db2",
-        item_currency_cost_store.len()
-    );
+    let item_currency_cost_store = load_db2_arc_like_cpp!(wow_data::ItemCurrencyCostStore, &data_dir, &locale, "Failed to load ItemCurrencyCost.db2 — check DataDir and DBC.Locale config", "Loaded {} item currency costs from ItemCurrencyCost.db2", len);
 
-    let item_extended_cost_store = Arc::new(
-        wow_data::ItemExtendedCostStore::load(&data_dir, &locale)
-            .context("Failed to load ItemExtendedCost.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item extended costs from ItemExtendedCost.db2",
-        item_extended_cost_store.len()
-    );
+    let item_extended_cost_store = load_db2_arc_like_cpp!(wow_data::ItemExtendedCostStore, &data_dir, &locale, "Failed to load ItemExtendedCost.db2 — check DataDir and DBC.Locale config", "Loaded {} item extended costs from ItemExtendedCost.db2", len);
 
-    let item_store = Arc::new(
-        wow_data::ItemStore::load(&data_dir, &locale)
-            .context("Failed to load Item.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!("Loaded {} items from Item.db2", item_store.len());
-    let item_child_equipment_store = Arc::new(
-        wow_data::ItemChildEquipmentStore::load(&data_dir, &locale).context(
-            "Failed to load ItemChildEquipment.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item child-equipment rows from ItemChildEquipment.db2",
-        item_child_equipment_store.len()
-    );
+    let item_store = load_db2_arc_like_cpp!(wow_data::ItemStore, &data_dir, &locale, "Failed to load Item.db2 — check DataDir and DBC.Locale config", "Loaded {} items from Item.db2", len);
+    let item_child_equipment_store = load_db2_arc_like_cpp!(wow_data::ItemChildEquipmentStore, &data_dir, &locale, "Failed to load ItemChildEquipment.db2 — check DataDir and DBC.Locale config", "Loaded {} item child-equipment rows from ItemChildEquipment.db2", len);
 
-    let item_price_base_store = Arc::new(
-        wow_data::ItemPriceBaseStore::load(&data_dir, &locale)
-            .context("Failed to load ItemPriceBase.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item price base rows from ItemPriceBase.db2",
-        item_price_base_store.len()
-    );
+    let item_price_base_store = load_db2_arc_like_cpp!(wow_data::ItemPriceBaseStore, &data_dir, &locale, "Failed to load ItemPriceBase.db2 — check DataDir and DBC.Locale config", "Loaded {} item price base rows from ItemPriceBase.db2", len);
 
-    let item_limit_category_store = Arc::new(
-        wow_data::ItemLimitCategoryStore::load(&data_dir, &locale).context(
-            "Failed to load ItemLimitCategory.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item limit categories from ItemLimitCategory.db2",
-        item_limit_category_store.len()
-    );
+    let item_limit_category_store = load_db2_arc_like_cpp!(wow_data::ItemLimitCategoryStore, &data_dir, &locale, "Failed to load ItemLimitCategory.db2 — check DataDir and DBC.Locale config", "Loaded {} item limit categories from ItemLimitCategory.db2", len);
 
-    let item_limit_category_condition_store = Arc::new(
-        wow_data::ItemLimitCategoryConditionStore::load(&data_dir, &locale).context(
-            "Failed to load ItemLimitCategoryCondition.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item limit category conditions from ItemLimitCategoryCondition.db2",
-        item_limit_category_condition_store.len()
-    );
+    let item_limit_category_condition_store = load_db2_arc_like_cpp!(wow_data::ItemLimitCategoryConditionStore, &data_dir, &locale, "Failed to load ItemLimitCategoryCondition.db2 — check DataDir and DBC.Locale config", "Loaded {} item limit category conditions from ItemLimitCategoryCondition.db2", len);
 
-    let item_bonus_db2_store = Arc::new(
-        wow_data::ItemBonusDb2Store::load(&data_dir, &locale)
-            .context("Failed to load ItemBonus.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item bonus rows from ItemBonus.db2",
-        item_bonus_db2_store.len()
-    );
-    let pvp_item_store = Arc::new(
-        wow_data::PvpItemStore::load(&data_dir, &locale)
-            .context("Failed to load PVPItem.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} PvP item bonus rows from PVPItem.db2",
-        pvp_item_store.len()
-    );
-    let item_set_store = Arc::new(
-        wow_data::ItemSetStore::load(&data_dir, &locale)
-            .context("Failed to load ItemSet.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item set rows from ItemSet.db2",
-        item_set_store.len()
-    );
-    let item_set_spell_store = Arc::new(
-        wow_data::ItemSetSpellStore::load(&data_dir, &locale)
-            .context("Failed to load ItemSetSpell.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item set spell rows from ItemSetSpell.db2",
-        item_set_spell_store.len()
-    );
+    let item_bonus_db2_store = load_db2_arc_like_cpp!(wow_data::ItemBonusDb2Store, &data_dir, &locale, "Failed to load ItemBonus.db2 — check DataDir and DBC.Locale config", "Loaded {} item bonus rows from ItemBonus.db2", len);
+    let pvp_item_store = load_db2_arc_like_cpp!(wow_data::PvpItemStore, &data_dir, &locale, "Failed to load PVPItem.db2 — check DataDir and DBC.Locale config", "Loaded {} PvP item bonus rows from PVPItem.db2", len);
+    let item_set_store = load_db2_arc_like_cpp!(wow_data::ItemSetStore, &data_dir, &locale, "Failed to load ItemSet.db2 — check DataDir and DBC.Locale config", "Loaded {} item set rows from ItemSet.db2", len);
+    let item_set_spell_store = load_db2_arc_like_cpp!(wow_data::ItemSetSpellStore, &data_dir, &locale, "Failed to load ItemSetSpell.db2 — check DataDir and DBC.Locale config", "Loaded {} item set spell rows from ItemSetSpell.db2", len);
 
     let hotfix_delivery_metadata_persistence =
         wow_database::MariaDbHotfixDeliveryMetadataPersistenceAdapterLikeCpp::new(Arc::clone(
@@ -514,21 +153,10 @@ async fn run_inner(
     );
 
     // Load DungeonEncounter.db2 for C++ instance encounter lock/loot metadata.
-    let dungeon_encounter_store = Arc::new(
-        wow_data::DungeonEncounterStore::load(&data_dir, &locale)
-            .context("Failed to load DungeonEncounter.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} dungeon encounters from DungeonEncounter.db2",
-        dungeon_encounter_store.len()
-    );
+    let dungeon_encounter_store = load_db2_arc_like_cpp!(wow_data::DungeonEncounterStore, &data_dir, &locale, "Failed to load DungeonEncounter.db2 — check DataDir and DBC.Locale config", "Loaded {} dungeon encounters from DungeonEncounter.db2", len);
 
     // Load Map.db2 + MapDifficulty.db2 for C++ InstanceLockMgr MapDb2Entries resolution.
-    let map_store = Arc::new(
-        wow_data::MapStore::load(&data_dir, &locale)
-            .context("Failed to load Map.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!("Loaded {} maps from Map.db2", map_store.len());
+    let map_store = load_db2_arc_like_cpp!(wow_data::MapStore, &data_dir, &locale, "Failed to load Map.db2 — check DataDir and DBC.Locale config", "Loaded {} maps from Map.db2", len);
     let (world_safe_loc_store, world_safe_loc_report) =
         crate::world::reference_catalog::load_world_safe_locs_like_cpp(
             &world_reference_catalog_persistence,
@@ -561,14 +189,7 @@ async fn run_inner(
         .await
         .context("Failed to load AreaTable.db2 / hotfix rows")?,
     );
-    let area_trigger_db2_store = Arc::new(
-        wow_data::AreaTriggerDb2Store::load(&data_dir, &locale)
-            .context("Failed to load AreaTrigger.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} area trigger DB2 rows from AreaTrigger.db2",
-        area_trigger_db2_store.len()
-    );
+    let area_trigger_db2_store = load_db2_arc_like_cpp!(wow_data::AreaTriggerDb2Store, &data_dir, &locale, "Failed to load AreaTrigger.db2 — check DataDir and DBC.Locale config", "Loaded {} area trigger DB2 rows from AreaTrigger.db2", len);
     let fishing_base_skill_store = Arc::new(
         crate::skill_world_rules::load_fishing_base_skill_store_like_cpp(
             &skill_world_rules_persistence,
@@ -860,45 +481,18 @@ async fn run_inner(
         "Loaded {} creature model info rows",
         creature_model_info_store.len()
     );
-    let creature_display_info_extra_store = Arc::new(
-        wow_data::CreatureDisplayInfoExtraStore::load(&data_dir, &locale)
-            .context("Failed to load CreatureDisplayInfoExtra.db2")?,
-    );
-    info!(
-        "Loaded {} creature display info extra rows",
-        creature_display_info_extra_store.len()
-    );
-    let emotes_store = Arc::new(
-        wow_data::EmotesStore::load(&data_dir, &locale).context("Failed to load Emotes.db2")?,
-    );
-    info!("Loaded {} emote rows", emotes_store.len());
-    let emotes_text_store = Arc::new(
-        wow_data::EmotesTextStore::load(&data_dir, &locale)
-            .context("Failed to load EmotesText.db2")?,
-    );
-    info!("Loaded {} emote text rows", emotes_text_store.len());
-    let anim_kit_store = Arc::new(
-        wow_data::AnimKitStore::load(&data_dir, &locale).context("Failed to load AnimKit.db2")?,
-    );
-    info!("Loaded {} anim kit rows", anim_kit_store.len());
-    let movie_store = Arc::new(
-        wow_data::MovieStore::load(&data_dir, &locale).context("Failed to load Movie.db2")?,
-    );
-    info!("Loaded {} movie rows", movie_store.len());
+    let creature_display_info_extra_store = load_db2_arc_like_cpp!(wow_data::CreatureDisplayInfoExtraStore, &data_dir, &locale, "Failed to load CreatureDisplayInfoExtra.db2", "Loaded {} creature display info extra rows", len);
+    let emotes_store = load_db2_arc_like_cpp!(wow_data::EmotesStore, &data_dir, &locale, "Failed to load Emotes.db2", "Loaded {} emote rows", len);
+    let emotes_text_store = load_db2_arc_like_cpp!(wow_data::EmotesTextStore, &data_dir, &locale, "Failed to load EmotesText.db2", "Loaded {} emote text rows", len);
+    let anim_kit_store = load_db2_arc_like_cpp!(wow_data::AnimKitStore, &data_dir, &locale, "Failed to load AnimKit.db2", "Loaded {} anim kit rows", len);
+    let movie_store = load_db2_arc_like_cpp!(wow_data::MovieStore, &data_dir, &locale, "Failed to load Movie.db2", "Loaded {} movie rows", len);
     let cfg_categories_store = wow_data::CfgCategoriesStore::load(&data_dir, &locale)
         .context("Failed to load Cfg_Categories.db2")?;
     info!(
         "Loaded {} realm categories from Cfg_Categories.db2",
         cfg_categories_store.len()
     );
-    let gameobject_display_info_store = Arc::new(
-        wow_data::GameObjectDisplayInfoStore::load(&data_dir, &locale)
-            .context("Failed to load GameObjectDisplayInfo.db2")?,
-    );
-    info!(
-        "Loaded {} gameobject display info rows",
-        gameobject_display_info_store.len()
-    );
+    let gameobject_display_info_store = load_db2_arc_like_cpp!(wow_data::GameObjectDisplayInfoStore, &data_dir, &locale, "Failed to load GameObjectDisplayInfo.db2", "Loaded {} gameobject display info rows", len);
     let vehicle_hotfix_persistence =
         wow_database::MariaDbVehicleHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&hotfix_db));
     let vehicle_store = Arc::new(
@@ -1035,14 +629,7 @@ async fn run_inner(
         num_talents_at_level_store.len(),
         glyph_properties_store.len()
     );
-    let chr_races_store = Arc::new(
-        wow_data::character_progression::ChrRacesStore::load(&data_dir, &locale)
-            .context("Failed to load ChrRaces.db2")?,
-    );
-    info!(
-        "Loaded {} race rows from ChrRaces.db2",
-        chr_races_store.len()
-    );
+    let chr_races_store = load_db2_arc_like_cpp!(wow_data::character_progression::ChrRacesStore, &data_dir, &locale, "Failed to load ChrRaces.db2", "Loaded {} race rows from ChrRaces.db2", len);
     // [M0.1/#14] ChrClasses powers the class→display-power map (creature stat setup)
     // and the per-class opening cinematic; without it both fall back to hardcoded
     // defaults. C++ sChrClassesStore (DB2Stores.cpp:94).
@@ -1090,14 +677,7 @@ async fn run_inner(
         chr_model_store.len(),
         chr_race_x_chr_model_store.len()
     );
-    let creature_family_store = Arc::new(
-        wow_data::CreatureFamilyStore::load(&data_dir, &locale)
-            .context("Failed to load CreatureFamily.db2")?,
-    );
-    info!(
-        "Loaded {} creature family rows from CreatureFamily.db2",
-        creature_family_store.len()
-    );
+    let creature_family_store = load_db2_arc_like_cpp!(wow_data::CreatureFamilyStore, &data_dir, &locale, "Failed to load CreatureFamily.db2", "Loaded {} creature family rows from CreatureFamily.db2", len);
     let spell_core_hotfix_persistence =
         wow_database::MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::new(Arc::clone(
             &hotfix_db,
@@ -1407,14 +987,7 @@ async fn run_inner(
         .context("Failed to load effective SpellCooldowns authority")?,
     );
     info!("Loaded {} spell cooldown rows", spell_cooldowns_store.len());
-    let spell_shapeshift_form_store = Arc::new(
-        wow_data::SpellShapeshiftFormStore::load(&data_dir, &locale)
-            .context("Failed to load SpellShapeshiftForm.db2")?,
-    );
-    info!(
-        "Loaded {} spell shapeshift form rows",
-        spell_shapeshift_form_store.len()
-    );
+    let spell_shapeshift_form_store = load_db2_arc_like_cpp!(wow_data::SpellShapeshiftFormStore, &data_dir, &locale, "Failed to load SpellShapeshiftForm.db2", "Loaded {} spell shapeshift form rows", len);
     let creature_addon_store = Arc::new(
         crate::world::object_catalog::load_creature_addons_like_cpp(
             &world_object_catalog_persistence,
@@ -1692,23 +1265,8 @@ async fn run_inner(
                 .corrected_orbit_invalid_floats
                 .len()
     );
-    let map_difficulty_store = Arc::new(
-        wow_data::MapDifficultyStore::load(&data_dir, &locale)
-            .context("Failed to load MapDifficulty.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} map difficulties from MapDifficulty.db2",
-        map_difficulty_store.len()
-    );
-    let map_difficulty_x_condition_store = Arc::new(
-        wow_data::MapDifficultyXConditionStore::load(&data_dir, &locale).context(
-            "Failed to load MapDifficultyXCondition.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} map difficulty conditions from MapDifficultyXCondition.db2",
-        map_difficulty_x_condition_store.len()
-    );
+    let map_difficulty_store = load_db2_arc_like_cpp!(wow_data::MapDifficultyStore, &data_dir, &locale, "Failed to load MapDifficulty.db2 — check DataDir and DBC.Locale config", "Loaded {} map difficulties from MapDifficulty.db2", len);
+    let map_difficulty_x_condition_store = load_db2_arc_like_cpp!(wow_data::MapDifficultyXConditionStore, &data_dir, &locale, "Failed to load MapDifficultyXCondition.db2 — check DataDir and DBC.Locale config", "Loaded {} map difficulty conditions from MapDifficultyXCondition.db2", len);
     let lfg_dungeons_hotfix_persistence =
         wow_database::MariaDbLfgDungeonsHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
             &hotfix_db,
@@ -1732,23 +1290,8 @@ async fn run_inner(
     // C++ `ObjectMgr::LoadCreatureData` validates `creature.equipment_id` through
     // `ObjectMgr::GetEquipmentInfo`, including `-1` random selection, while loading
     // CreatureData.
-    let item_appearance_store = Arc::new(
-        wow_data::ItemAppearanceStore::load(&data_dir, &locale)
-            .context("Failed to load ItemAppearance.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item appearances from ItemAppearance.db2",
-        item_appearance_store.len()
-    );
-    let item_modified_appearance_store = Arc::new(
-        wow_data::ItemModifiedAppearanceStore::load(&data_dir, &locale).context(
-            "Failed to load ItemModifiedAppearance.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item modified appearances from ItemModifiedAppearance.db2",
-        item_modified_appearance_store.len()
-    );
+    let item_appearance_store = load_db2_arc_like_cpp!(wow_data::ItemAppearanceStore, &data_dir, &locale, "Failed to load ItemAppearance.db2 — check DataDir and DBC.Locale config", "Loaded {} item appearances from ItemAppearance.db2", len);
+    let item_modified_appearance_store = load_db2_arc_like_cpp!(wow_data::ItemModifiedAppearanceStore, &data_dir, &locale, "Failed to load ItemModifiedAppearance.db2 — check DataDir and DBC.Locale config", "Loaded {} item modified appearances from ItemModifiedAppearance.db2", len);
     use wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp as _;
     let (official_item_prices, custom_item_prices) =
         wow_database::MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&hotfix_db))
@@ -1763,24 +1306,8 @@ async fn run_inner(
         "Loaded {} items with stat modifiers from ItemSparse.db2",
         item_stats_store.len()
     );
-    let character_loadout_store = Arc::new(
-        wow_data::character_progression::CharacterLoadoutStore::load(&data_dir, &locale)
-            .context("Failed to load CharacterLoadout.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} character loadouts from CharacterLoadout.db2",
-        character_loadout_store.len()
-    );
-    let character_loadout_item_store = Arc::new(
-        wow_data::character_progression::CharacterLoadoutItemStore::load(&data_dir, &locale)
-            .context(
-                "Failed to load CharacterLoadoutItem.db2 — check DataDir and DBC.Locale config",
-            )?,
-    );
-    info!(
-        "Loaded {} character loadout items from CharacterLoadoutItem.db2",
-        character_loadout_item_store.len()
-    );
+    let character_loadout_store = load_db2_arc_like_cpp!(wow_data::character_progression::CharacterLoadoutStore, &data_dir, &locale, "Failed to load CharacterLoadout.db2 — check DataDir and DBC.Locale config", "Loaded {} character loadouts from CharacterLoadout.db2", len);
+    let character_loadout_item_store = load_db2_arc_like_cpp!(wow_data::character_progression::CharacterLoadoutItemStore, &data_dir, &locale, "Failed to load CharacterLoadoutItem.db2 — check DataDir and DBC.Locale config", "Loaded {} character loadout items from CharacterLoadoutItem.db2", len);
     let creature_equipment_store = Arc::new(
         crate::world::object_catalog::load_creature_equipment_like_cpp(
             &world_object_catalog_persistence,
@@ -2064,19 +1591,8 @@ async fn run_inner(
         "Loaded {} mount display rows from MountXDisplay.db2",
         mount_x_display_store.len()
     );
-    let heirloom_store = Arc::new(
-        wow_data::HeirloomStore::load(&data_dir, &locale)
-            .context("Failed to load Heirloom.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} heirlooms from Heirloom.db2",
-        heirloom_store.len()
-    );
-    let toy_store = Arc::new(
-        wow_data::ToyStore::load(&data_dir, &locale)
-            .context("Failed to load Toy.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!("Loaded {} toys from Toy.db2", toy_store.len());
+    let heirloom_store = load_db2_arc_like_cpp!(wow_data::HeirloomStore, &data_dir, &locale, "Failed to load Heirloom.db2 — check DataDir and DBC.Locale config", "Loaded {} heirlooms from Heirloom.db2", len);
+    let toy_store = load_db2_arc_like_cpp!(wow_data::ToyStore, &data_dir, &locale, "Failed to load Toy.db2 — check DataDir and DBC.Locale config", "Loaded {} toys from Toy.db2", len);
     let faction_store = Arc::new(
         wow_data::Db2IdStore::load(&data_dir, &locale, "Faction.db2")
             .context("Failed to load Faction.db2 — check DataDir and DBC.Locale config")?,
@@ -2129,22 +1645,8 @@ async fn run_inner(
         )
         .await
         .context("Failed to load effective PlayerCondition/UnitCondition presence")?;
-    let adventure_map_poi_store = Arc::new(
-        wow_data::AdventureMapPoiStore::load(&data_dir, &locale)
-            .context("Failed to load AdventureMapPOI.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} adventure map POIs from AdventureMapPOI.db2",
-        adventure_map_poi_store.len()
-    );
-    let content_tuning_store = Arc::new(
-        wow_data::progression_rewards::ContentTuningStore::load(&data_dir, &locale)
-            .context("Failed to load ContentTuning.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} content tuning rows from ContentTuning.db2",
-        content_tuning_store.len()
-    );
+    let adventure_map_poi_store = load_db2_arc_like_cpp!(wow_data::AdventureMapPoiStore, &data_dir, &locale, "Failed to load AdventureMapPOI.db2 — check DataDir and DBC.Locale config", "Loaded {} adventure map POIs from AdventureMapPOI.db2", len);
+    let content_tuning_store = load_db2_arc_like_cpp!(wow_data::progression_rewards::ContentTuningStore, &data_dir, &locale, "Failed to load ContentTuning.db2 — check DataDir and DBC.Locale config", "Loaded {} content tuning rows from ContentTuning.db2", len);
     let world_state_expression_store = Arc::new(
         wow_data::WorldStateExpressionStore::load(&data_dir, &locale).context(
             "Failed to load WorldStateExpression.db2 — check DataDir and DBC.Locale config",
@@ -2184,14 +1686,7 @@ async fn run_inner(
     );
 
     // Load ItemSearchName.db2 for CollectionMgr::CanAddAppearance item-name existence gate.
-    let item_search_name_store = Arc::new(
-        wow_data::ItemSearchNameStore::load(&data_dir, &locale)
-            .context("Failed to load ItemSearchName.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item search-name rows from ItemSearchName.db2",
-        item_search_name_store.len()
-    );
+    let item_search_name_store = load_db2_arc_like_cpp!(wow_data::ItemSearchNameStore, &data_dir, &locale, "Failed to load ItemSearchName.db2 — check DataDir and DBC.Locale config", "Loaded {} item search-name rows from ItemSearchName.db2", len);
     let trinity_string_store = Arc::new(
         crate::world::auxiliary_catalog::load_trinity_strings_like_cpp(
             &world_auxiliary_catalog_persistence,
@@ -2251,14 +1746,7 @@ async fn run_inner(
     );
 
     // Load TransmogSet.db2 and TransmogSetItem.db2 for DB2Manager transmog indexes.
-    let transmog_set_store = Arc::new(
-        wow_data::TransmogSetStore::load(&data_dir, &locale)
-            .context("Failed to load TransmogSet.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} transmog sets from TransmogSet.db2",
-        transmog_set_store.len()
-    );
+    let transmog_set_store = load_db2_arc_like_cpp!(wow_data::TransmogSetStore, &data_dir, &locale, "Failed to load TransmogSet.db2 — check DataDir and DBC.Locale config", "Loaded {} transmog sets from TransmogSet.db2", len);
     let transmog_set_item_store = Arc::new(
         wow_data::TransmogSetItemStore::load_with_sets(&data_dir, &locale, &transmog_set_store)
             .context("Failed to load TransmogSetItem.db2 — check DataDir and DBC.Locale config")?,
@@ -2392,92 +1880,29 @@ async fn run_inner(
     );
 
     // C++ global DB2 stores used by Item::CalculateDurabilityRepairCost.
-    let durability_costs_store = Arc::new(
-        wow_data::DurabilityCostsStore::load(&data_dir, &locale)
-            .context("Failed to load DurabilityCosts.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} durability cost rows from DurabilityCosts.db2",
-        durability_costs_store.len()
-    );
+    let durability_costs_store = load_db2_arc_like_cpp!(wow_data::DurabilityCostsStore, &data_dir, &locale, "Failed to load DurabilityCosts.db2 — check DataDir and DBC.Locale config", "Loaded {} durability cost rows from DurabilityCosts.db2", len);
 
-    let durability_quality_store = Arc::new(
-        wow_data::DurabilityQualityStore::load(&data_dir, &locale).context(
-            "Failed to load DurabilityQuality.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} durability quality rows from DurabilityQuality.db2",
-        durability_quality_store.len()
-    );
+    let durability_quality_store = load_db2_arc_like_cpp!(wow_data::DurabilityQualityStore, &data_dir, &locale, "Failed to load DurabilityQuality.db2 — check DataDir and DBC.Locale config", "Loaded {} durability quality rows from DurabilityQuality.db2", len);
 
-    let item_effect_store = Arc::new(
-        wow_data::ItemEffectStore::load(&data_dir, &locale)
-            .context("Failed to load ItemEffect.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item effects from ItemEffect.db2",
-        item_effect_store.len()
-    );
+    let item_effect_store = load_db2_arc_like_cpp!(wow_data::ItemEffectStore, &data_dir, &locale, "Failed to load ItemEffect.db2 — check DataDir and DBC.Locale config", "Loaded {} item effects from ItemEffect.db2", len);
 
     // Load Lock.db2 for C++ sLockStore existence checks during CMSG_OPEN_ITEM.
-    let lock_store = Arc::new(
-        wow_data::LockStore::load(&data_dir, &locale)
-            .context("Failed to load Lock.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!("Loaded {} locks from Lock.db2", lock_store.len());
+    let lock_store = load_db2_arc_like_cpp!(wow_data::LockStore, &data_dir, &locale, "Failed to load Lock.db2 — check DataDir and DBC.Locale config", "Loaded {} locks from Lock.db2", len);
 
     // Load ItemRandomSuffix.db2 for C++ ApplyEnchantment random suffix amount resolution.
-    let item_random_suffix_store = Arc::new(
-        wow_data::ItemRandomSuffixStore::load(&data_dir, &locale)
-            .context("Failed to load ItemRandomSuffix.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item random suffixes from ItemRandomSuffix.db2",
-        item_random_suffix_store.len()
-    );
+    let item_random_suffix_store = load_db2_arc_like_cpp!(wow_data::ItemRandomSuffixStore, &data_dir, &locale, "Failed to load ItemRandomSuffix.db2 — check DataDir and DBC.Locale config", "Loaded {} item random suffixes from ItemRandomSuffix.db2", len);
 
     // Load ItemRandomProperties.db2 and RandPropPoints.db2 plus the world-table
     // random enchantment groups for C++ ItemEnchantmentMgr::GenerateRandomProperties.
-    let item_random_properties_store = Arc::new(
-        wow_data::ItemRandomPropertiesStore::load(&data_dir, &locale).context(
-            "Failed to load ItemRandomProperties.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item random properties from ItemRandomProperties.db2",
-        item_random_properties_store.len()
-    );
+    let item_random_properties_store = load_db2_arc_like_cpp!(wow_data::ItemRandomPropertiesStore, &data_dir, &locale, "Failed to load ItemRandomProperties.db2 — check DataDir and DBC.Locale config", "Loaded {} item random properties from ItemRandomProperties.db2", len);
 
     // Load ItemSpecOverride.db2 for C++ ObjectMgr::LoadItemTemplates ItemSpecClassMask primary path.
-    let item_spec_override_store = Arc::new(
-        wow_data::ItemSpecOverrideStore::load(&data_dir, &locale)
-            .context("Failed to load ItemSpecOverride.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} item spec overrides from ItemSpecOverride.db2",
-        item_spec_override_store.len()
-    );
+    let item_spec_override_store = load_db2_arc_like_cpp!(wow_data::ItemSpecOverrideStore, &data_dir, &locale, "Failed to load ItemSpecOverride.db2 — check DataDir and DBC.Locale config", "Loaded {} item spec overrides from ItemSpecOverride.db2", len);
 
-    let rand_prop_points_store = Arc::new(
-        wow_data::RandPropPointsStore::load(&data_dir, &locale)
-            .context("Failed to load RandPropPoints.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} random property point rows from RandPropPoints.db2",
-        rand_prop_points_store.len()
-    );
+    let rand_prop_points_store = load_db2_arc_like_cpp!(wow_data::RandPropPointsStore, &data_dir, &locale, "Failed to load RandPropPoints.db2 — check DataDir and DBC.Locale config", "Loaded {} random property point rows from RandPropPoints.db2", len);
 
     // Load ItemDisenchantLoot.db2 for C++ sItemDisenchantLootStore lookup.
-    let item_disenchant_loot_store = Arc::new(
-        wow_data::ItemDisenchantLootStore::load(&data_dir, &locale).context(
-            "Failed to load ItemDisenchantLoot.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} item disenchant loot rows from ItemDisenchantLoot.db2",
-        item_disenchant_loot_store.len()
-    );
+    let item_disenchant_loot_store = load_db2_arc_like_cpp!(wow_data::ItemDisenchantLootStore, &data_dir, &locale, "Failed to load ItemDisenchantLoot.db2 — check DataDir and DBC.Locale config", "Loaded {} item disenchant loot rows from ItemDisenchantLoot.db2", len);
 
     let item_random_enchantment_persistence =
         wow_database::MariaDbItemRandomEnchantmentCatalogPersistenceAdapterLikeCpp::new(
@@ -2494,32 +1919,9 @@ async fn run_inner(
     );
 
     // Load SpellItemEnchantment.db2 for ApplyEnchantment and arena enchantment checks.
-    let spell_item_enchantment_store = Arc::new(
-        wow_data::SpellItemEnchantmentStore::load(&data_dir, &locale).context(
-            "Failed to load SpellItemEnchantment.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} spell item enchantments from SpellItemEnchantment.db2",
-        spell_item_enchantment_store.len()
-    );
-    let spell_item_enchantment_condition_store = Arc::new(
-        wow_data::SpellItemEnchantmentConditionStore::load(&data_dir, &locale).context(
-            "Failed to load SpellItemEnchantmentCondition.db2 — check DataDir and DBC.Locale config",
-        )?,
-    );
-    info!(
-        "Loaded {} spell item enchantment conditions from SpellItemEnchantmentCondition.db2",
-        spell_item_enchantment_condition_store.len()
-    );
-    let gem_properties_store = Arc::new(
-        wow_data::GemPropertiesStore::load(&data_dir, &locale)
-            .context("Failed to load GemProperties.db2 — check DataDir and DBC.Locale config")?,
-    );
-    info!(
-        "Loaded {} gem properties from GemProperties.db2",
-        gem_properties_store.len()
-    );
+    let spell_item_enchantment_store = load_db2_arc_like_cpp!(wow_data::SpellItemEnchantmentStore, &data_dir, &locale, "Failed to load SpellItemEnchantment.db2 — check DataDir and DBC.Locale config", "Loaded {} spell item enchantments from SpellItemEnchantment.db2", len);
+    let spell_item_enchantment_condition_store = load_db2_arc_like_cpp!(wow_data::SpellItemEnchantmentConditionStore, &data_dir, &locale, "Failed to load SpellItemEnchantmentCondition.db2 — check DataDir and DBC.Locale config", "Loaded {} spell item enchantment conditions from SpellItemEnchantmentCondition.db2", len);
+    let gem_properties_store = load_db2_arc_like_cpp!(wow_data::GemPropertiesStore, &data_dir, &locale, "Failed to load GemProperties.db2 — check DataDir and DBC.Locale config", "Loaded {} gem properties from GemProperties.db2", len);
     let spell_enchant_proc_outcome =
         crate::static_data_overlay::load_spell_enchant_proc_store_like_cpp(
             &static_data_overlay_persistence,
@@ -2555,13 +1957,7 @@ async fn run_inner(
         Err(e) => tracing::warn!("HotfixBlobCache: failed to load hotfix_optional_data rows: {e}"),
     }
     let hotfix_blob_cache = Arc::new(hotfix_blob_cache);
-    let tact_key_store = Arc::new(
-        wow_data::TactKeyStore::load(&data_dir, &locale).context("Failed to load TactKey.db2")?,
-    );
-    info!(
-        "Loaded {} TactKey rows from TactKey.db2",
-        tact_key_store.len()
-    );
+    let tact_key_store = load_db2_arc_like_cpp!(wow_data::TactKeyStore, &data_dir, &locale, "Failed to load TactKey.db2", "Loaded {} TactKey rows from TactKey.db2", len);
 
     // Load spell metadata (cast time, cooldown, effects, etc.) — Phase 2
     let spell_radius_store = Arc::new(
@@ -5321,7 +4717,7 @@ async fn run_inner(
     let (instance_listener_ready_tx, instance_listener_ready_rx) = tokio::sync::oneshot::channel();
 
     // Spawn realm listener (existing world listener)
-    let mut realm_handle = tokio::spawn({
+    let realm_handle = tokio::spawn({
         let lookup = Arc::clone(&account_lookup);
         let listener_policy = world_listener_policy;
         let resources = Arc::clone(&session_resources);
@@ -5381,7 +4777,7 @@ async fn run_inner(
     });
 
     // Spawn instance listener
-    let mut instance_handle = tokio::spawn({
+    let instance_handle = tokio::spawn({
         let mgr = Arc::clone(&session_mgr);
         async move {
             wow_network::start_instance_listener(instance_addr, mgr, instance_listener_ready_tx)
@@ -5433,14 +4829,14 @@ async fn run_inner(
     .max(1);
     let respawn_db_mutation_order = Arc::new(Mutex::new(()));
     let respawn_db_producer_stop = Arc::new(AtomicBool::new(false));
-    let (respawn_db_writer_tx, mut respawn_db_writer_handle) =
+    let (respawn_db_writer_tx, respawn_db_writer_handle) =
         spawn_respawn_db_writer_like_cpp(Arc::clone(&respawn_persistence));
     let world_module_hooks = world_module_hooks.with_realm_announcer_like_cpp(
         &player_registry,
         &active_realm.id,
         realm_id,
     );
-    let mut map_update_handle = spawn_canonical_map_update_loop(
+    let map_update_handle = spawn_canonical_map_update_loop(
         Arc::clone(&canonical_map_manager),
         map_update_interval_ms,
         respawn_condition_interval_ms,
@@ -5474,7 +4870,7 @@ async fn run_inner(
         world_module_hooks.clone(),
     );
 
-    let mut ready_check_tick_handle = spawn_group_ready_check_tick_loop(
+    let ready_check_tick_handle = spawn_group_ready_check_tick_loop(
         Arc::clone(&group_registry),
         Arc::clone(&player_registry),
         map_update_interval_ms,
@@ -5494,263 +4890,28 @@ async fn run_inner(
         "Ran ScriptMgr::OnStartup-style lifecycle hooks"
     );
 
-    let mut map_update_finished = false;
-    let mut respawn_db_writer_finished = false;
-
-    // Wait for shutdown signal or a supervised background task failure.
-    tokio::select! {
-        _ = shutdown_signal() => {
-            world_runtime_state.stop_now_like_cpp(SHUTDOWN_EXIT_CODE_LIKE_CPP);
-            info!("Shutdown signal received, stopping...");
-        }
-        result = &mut realm_handle => {
-            match result {
-                Ok(Ok(())) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Realm listener stopped unexpectedly");
-                }
-                Ok(Err(e)) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("{e:#}");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Realm listener task failed: {e}");
-                }
-            }
-        }
-        result = &mut instance_handle => {
-            match result {
-                Ok(Ok(())) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Instance listener stopped unexpectedly");
-                }
-                Ok(Err(e)) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("{e:#}");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Instance listener task failed: {e}");
-                }
-            }
-        }
-        result = &mut map_update_handle => {
-            map_update_finished = true;
-            match result {
-                Ok(()) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Map update task stopped unexpectedly");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Map update task failed: {e}");
-                }
-            }
-        }
-        result = &mut ready_check_tick_handle => {
-            match result {
-                Ok(()) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Ready-check tick task stopped unexpectedly");
-                }
-                Err(e) => {
-                    world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-                    tracing::error!("Ready-check tick task failed: {e}");
-                }
-            }
-        }
-        result = &mut respawn_db_writer_handle => {
-            respawn_db_writer_finished = true;
-            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-            match result {
-                Ok(()) => {
-                    tracing::error!("Shared respawn DB writer stopped unexpectedly");
-                }
-                Err(e) => {
-                    tracing::error!("Shared respawn DB writer task failed: {e}");
-                }
-            }
-        }
-        result = item_guid_allocator_advisory_lock.wait_until_lost_like_cpp() => {
-            world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-            match result {
-                Ok(()) => tracing::error!(
-                    "Item GUID allocator advisory-lock monitor stopped unexpectedly"
-                ),
-                Err(error) => tracing::error!(
-                    %error,
-                    "Item GUID allocator advisory lock was lost; stopping before another GUID allocation"
-                ),
-            }
-        }
-    }
-
-    // Close registration under the same mutex used by `try_register`. An
-    // in-flight authenticated connection is therefore either already in the
-    // KickAll snapshot or rejected, while C++ KickAll -> UpdateSessions ->
-    // StopNetwork ordering remains intact.
-    active_session_registry.begin_shutdown_like_cpp();
-    let kick_summary = kick_all_sessions_like_cpp(&active_session_registry);
-    info!(
-        sessions_seen = kick_summary.sessions_seen,
-        queued = kick_summary.queued,
-        failed = kick_summary.send_failed,
-        "Queued World::KickAll-style shutdown kicks"
-    );
-    if kick_summary.send_failed > 0 {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        tracing::error!(
-            failed = kick_summary.send_failed,
-            "World::KickAll shutdown delivery failed; forcing terminal error status"
-        );
-    }
-    let flush_summary = update_sessions_shutdown_flush_once_like_cpp(
-        &active_session_registry,
-        1,
-        WORLD_SESSION_SHUTDOWN_FLUSH_TIMEOUT_LIKE_CPP,
-    )
-    .await;
-    info!(
-        sessions_seen = flush_summary.sessions_seen,
-        queued = flush_summary.queued,
-        failed = flush_summary.send_failed,
-        acked = flush_summary.acked,
-        ack_failed = flush_summary.ack_failed,
-        ack_timeout = flush_summary.ack_timeout,
-        disconnecting = flush_summary.disconnecting,
-        "Ran World::UpdateSessions(1)-style shutdown flush"
-    );
-    if flush_summary.send_failed > 0
-        || flush_summary.ack_failed > 0
-        || flush_summary.ack_timeout > 0
-    {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        tracing::error!(
-            send_failed = flush_summary.send_failed,
-            ack_failed = flush_summary.ack_failed,
-            ack_timeout = flush_summary.ack_timeout,
-            "World::UpdateSessions shutdown flush was incomplete; forcing terminal error status"
-        );
-    }
-    let network_stop_summary = stop_world_network_like_cpp([
-        ("realm", &realm_network_abort_handle),
-        ("instance", &instance_network_abort_handle),
-    ]);
-    info!(
-        listeners = network_stop_summary.listeners,
-        "Stopped world network listeners like C++ WorldSocketMgr::StopNetwork"
-    );
-    // Any session that could not receive/ack the explicit commands now sees
-    // this cooperative stop at its next update boundary. Registration has
-    // already been closed, so the registry can only drain from this point.
-    active_session_registry.request_session_stop_like_cpp();
-    let sessions_drained = active_session_registry
-        .wait_until_empty_like_cpp(WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP)
-        .await;
-    info!(
-        drained = sessions_drained,
-        remaining = active_session_registry.len_like_cpp(),
-        "Waited for task-owned sessions to unregister after shutdown flush"
-    );
-    if !sessions_drained {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        let cancelled = active_session_registry.cancel_all_sessions_like_cpp();
-        tracing::error!(
-            remaining = active_session_registry.len_like_cpp(),
-            cancelled,
-            "World-session shutdown grace period expired; force-cancelling registered session futures"
-        );
-        let forced_sessions_drained = active_session_registry
-            .wait_until_empty_like_cpp(WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP)
-            .await;
-        if !forced_sessions_drained {
-            tracing::error!(
-                remaining = active_session_registry.len_like_cpp(),
-                timeout_ms = WORLD_SESSION_FORCE_CANCEL_TIMEOUT_LIKE_CPP.as_millis(),
-                "Force-cancelled world sessions did not unregister before terminal timeout"
-            );
-        }
-    }
-
-    let battle_pet_operations_drained = battle_pet_account_registry
-        .drain_like_cpp(WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP)
-        .await;
-    info!(
-        drained = battle_pet_operations_drained,
-        "Waited for cancellation-safe battle-pet persistence workers"
-    );
-    if !battle_pet_operations_drained {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        tracing::error!(
-            timeout_ms = WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP.as_millis(),
-            "Battle-pet persistence workers did not drain before the shutdown deadline"
-        );
-    }
-
-    // Quiesce sessions before closing respawn persistence. Each enabled
-    // producer observes this flag on its next interval, performs one final
-    // tick to consume state such as `save_respawn_requested`, then returns.
-    respawn_db_producer_stop.store(true, Ordering::Release);
-    let map_update_stopped = stop_respawn_db_producer_like_cpp(
-        "canonical-map-update",
-        &mut map_update_handle,
-        map_update_finished,
-    )
-    .await;
-    if !map_update_stopped {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-    }
-
-    // Close the producer-visible mailbox explicitly after both producers have
-    // stopped. This makes existing backoff immediately due, rejects any late
-    // submission from an aborted blocking tick, and lets the writer drain the
-    // latest retained operation for every spawn key.
-    respawn_db_writer_tx.close_like_cpp();
-    drop(respawn_db_writer_tx);
-
-    // A bounded writer retry failure is explicit and makes shutdown non-zero
-    // instead of silently losing acknowledged persistence work. The writer
-    // has already been draining concurrently during the session flush.
-    if !drain_respawn_db_writer_like_cpp(&mut respawn_db_writer_handle, respawn_db_writer_finished)
-        .await
-    {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-    }
-
-    game_event_quest_complete_handle.abort();
-    mail_auction_expiry_handle.abort();
-    if let Some(db_keepalive_handle) = db_keepalive_handle {
-        db_keepalive_handle.abort();
-    }
-    if let Some(realm_list_update_handle) = realm_list_update_handle {
-        realm_list_update_handle.abort();
-    }
-
-    if let Err(e) = clear_online_accounts_like_cpp(&login_db, char_db.as_ref(), realm_id).await {
-        tracing::error!("Failed to clear online account state for realm {realm_id}: {e}");
-    }
-
-    let shutdown_script_summary = wow_script::lifecycle::on_shutdown_like_cpp();
-    world_module_hooks.shutdown_like_cpp(world_runtime_state.get_exit_code_like_cpp());
-    info!(
-        callbacks = shutdown_script_summary.callbacks,
-        "Ran ScriptMgr::OnShutdown-style lifecycle hooks"
-    );
-
-    if let Err(e) = set_realm_offline(&login_db, realm_id).await {
-        tracing::error!("Failed to mark realm {realm_id} offline: {e}");
-    }
-
-    if let Err(error) = item_guid_allocator_advisory_lock.release_like_cpp().await {
-        world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
-        tracing::error!(%error, "Failed to release item GUID allocator advisory lock");
-    }
-    info!(
-        exit_code = world_runtime_state.get_exit_code_like_cpp(),
-        "World server stopped."
-    );
-    Ok(process_exit_code_like_cpp(
-        world_runtime_state.get_exit_code_like_cpp(),
-    ))
+    shutdown::supervise_and_shutdown_like_cpp(shutdown::ShutdownSupervisionHandlesLikeCpp {
+        world_runtime_state,
+        login_db,
+        char_db,
+        realm_id,
+        world_module_hooks,
+        realm_list_update_handle,
+        item_guid_allocator_advisory_lock,
+        battle_pet_account_registry,
+        active_session_registry,
+        game_event_quest_complete_handle,
+        realm_handle,
+        instance_handle,
+        realm_network_abort_handle,
+        instance_network_abort_handle,
+        respawn_db_producer_stop,
+        respawn_db_writer_tx,
+        respawn_db_writer_handle,
+        map_update_handle,
+        ready_check_tick_handle,
+        db_keepalive_handle,
+        mail_auction_expiry_handle,
+    })
+    .await
 }
