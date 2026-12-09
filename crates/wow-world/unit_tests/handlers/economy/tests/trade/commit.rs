@@ -16,8 +16,8 @@ use wow_persistence::{
 };
 
 #[derive(Default)]
-struct RecordingTradePortLikeCpp {
-    requests: Mutex<Vec<PlayerTradePersistenceRequestLikeCpp>>,
+pub(super) struct RecordingTradePortLikeCpp {
+    pub(super) requests: Mutex<Vec<PlayerTradePersistenceRequestLikeCpp>>,
     roll_back: bool,
     /// Answer `CommitOutcomeUnknown` with no observed money (indeterminate).
     unknown: bool,
@@ -123,7 +123,7 @@ fn install_trade_templates(pair: &mut TradePairLikeCpp) {
     }
 }
 
-fn install_port(pair: &mut TradePairLikeCpp, roll_back: bool) -> Arc<RecordingTradePortLikeCpp> {
+pub(super) fn install_port(pair: &mut TradePairLikeCpp, roll_back: bool) -> Arc<RecordingTradePortLikeCpp> {
     install_trade_templates(pair);
     install_port_with(
         pair,
@@ -154,7 +154,7 @@ fn install_port_with(
 /// pass, so an in-pass wait on another session would stall the step). The
 /// partner executes when it drains its mailbox; the coordinator takes its
 /// outcome at the head of a later pass.
-async fn accept_as_coordinator(pair: &mut TradePairLikeCpp) {
+pub(super) async fn accept_as_coordinator(pair: &mut TradePairLikeCpp) {
     let state_index = trade(&pair.partner).server_state_index;
     tokio::time::timeout(
         std::time::Duration::from_secs(1),

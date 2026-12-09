@@ -191,6 +191,7 @@ async fn publish_trade_side_like_cpp(
     if !visible_item_changes.is_empty() {
         session.send_stat_update();
     }
+    for pkt in &side.extra_packets { session.send_raw_packet(pkt); }
     session.send_raw_packet(&side.complete_packet);
 
     if side.money_before != side.money_after {

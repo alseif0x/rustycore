@@ -404,4 +404,72 @@ impl UpdateObject {
             }],
         }
     }
+
+    /// Create an `UF::ItemData` VALUES update for a single enchantment slot
+    /// (and optionally updated `dynamic_flags`, e.g. clearing soulbound-tradeable).
+    pub fn item_enchantment_update(
+        guid: ObjectGuid,
+        map_id: u16,
+        slot_index: usize,
+        id: i32,
+        duration: u32,
+        charges: i16,
+        dynamic_flags: Option<u32>,
+    ) -> Self {
+        let mut enchantments = [ItemEnchantmentValuesUpdate::default(); 13];
+        let mut item_data_mask = 0u64;
+        if slot_index < enchantments.len() {
+            enchantments[slot_index] = ItemEnchantmentValuesUpdate {
+                item_enchantment_mask: 0x0F,
+                id,
+                duration,
+                charges,
+                field_a: 0,
+                field_b: 0,
+            };
+            item_data_mask |= (1u64 << 29) | (1u64 << (30 + slot_index));
+        }
+        if dynamic_flags.is_some() {
+            item_data_mask |= (1u64 << 0) | (1u64 << 9);
+        }
+        Self::full_item_values_update(
+            guid,
+            map_id,
+            ItemDataValuesDeltaUpdate {
+                changed_object_type_mask: VALUES_TYPE_ITEM,
+                object_data: None,
+                item_data_mask,
+                artifact_powers: Vec::new(),
+                artifact_powers_update_mask: None,
+                gems: Vec::new(),
+                gems_update_mask: None,
+                owner: ObjectGuid::EMPTY,
+                contained_in: ObjectGuid::EMPTY,
+                creator: ObjectGuid::EMPTY,
+                gift_creator: ObjectGuid::EMPTY,
+                stack_count: 0,
+                expiration: 0,
+                dynamic_flags: dynamic_flags.unwrap_or(0),
+                property_seed: 0,
+                random_properties_id: 0,
+                durability: 0,
+                max_durability: 0,
+                create_played_time: 0,
+                context: 0,
+                create_time: 0,
+                artifact_xp: 0,
+                item_appearance_mod_id: 0,
+                modifiers: ItemModListValuesUpdate {
+                    item_mod_list_mask: 0,
+                    values: Vec::new(),
+                    values_update_mask: None,
+                },
+                dynamic_flags2: 0,
+                item_bonus_key: ItemBonusKeyValuesUpdate::default(),
+                debug_item_level: 0,
+                spell_charges: [0; 5],
+                enchantments,
+            },
+        )
+    }
 }

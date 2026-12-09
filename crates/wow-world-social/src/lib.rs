@@ -39,6 +39,7 @@ mod trade_content_handlers;
 pub mod trade_contents;
 mod trade_handlers;
 mod trade_initiate;
+mod trade_spells;
 
 pub use arena_team_handlers::{
     ArenaTeamHandlerCxLikeCpp, ArenaTeamHandlerHostLikeCpp, register_arena_team_handlers_like_cpp,
