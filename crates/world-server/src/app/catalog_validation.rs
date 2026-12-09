@@ -43,13 +43,7 @@ pub(super) async fn load_and_validate_npc_vendor_and_aux_like_cpp(
         catalogs::game_tele::load_game_tele_catalog_like_cpp(&game_tele_persistence)
             .await
             .context("Failed to load C++ game teleport locations")?;
-    for (id, name) in &game_tele_outcome.report.skipped_invalid_coordinates {
-        tracing::error!(
-            "Wrong position for id {} (name: {}) in `game_tele` table, ignoring.",
-            id,
-            name
-        );
-    }
+    log_err_each!(&game_tele_outcome.report.skipped_invalid_coordinates, (id, name) => "Wrong position for id {} (name: {}) in `game_tele` table, ignoring.", id, name);
     let game_tele_store = Arc::new(game_tele_outcome.store);
     info!(
         "Loaded {} C++ GameTeleports ({} unique ids)",
@@ -60,49 +54,11 @@ pub(super) async fn load_and_validate_npc_vendor_and_aux_like_cpp(
         catalogs::gameplay_rule::load_npc_vendor_store_like_cpp(gameplay_rule_catalog_persistence)
             .await
             .context("Failed to load C++ NPC vendor item cache")?;
-    for (entry, item) in &npc_vendor_outcome
-        .report
-        .skipped_item_maxcount_without_incrtime
-    {
-        tracing::error!(
-            "Table `(game_event_)npc_vendor` has `maxcount` set for item {} of vendor (Entry: {}) but `incrtime`=0, ignoring",
-            item,
-            entry
-        );
-    }
-    for (entry, item) in &npc_vendor_outcome
-        .report
-        .skipped_item_incrtime_without_maxcount
-    {
-        tracing::error!(
-            "Table `(game_event_)npc_vendor` has `maxcount`=0 for item {} of vendor (Entry: {}) but `incrtime`<>0, ignoring",
-            item,
-            entry
-        );
-    }
-    for (entry, item) in &npc_vendor_outcome.report.skipped_currency_without_maxcount {
-        tracing::error!(
-            "Table `(game_event_)npc_vendor` has currency item {} with missing maxcount for vendor ({}), ignoring",
-            item,
-            entry
-        );
-    }
-    for (entry, item, extended_cost, vendor_type) in &npc_vendor_outcome.report.skipped_duplicates {
-        tracing::error!(
-            "Table `npc_vendor` has duplicate items {} (with extended cost {}, type {}) for vendor (Entry: {}), ignoring",
-            item,
-            extended_cost,
-            vendor_type,
-            entry
-        );
-    }
-    for (entry, reference_entry) in &npc_vendor_outcome.report.skipped_reference_cycles {
-        tracing::error!(
-            "Table `npc_vendor` has cyclic reference vendor {} while loading vendor {}, ignoring nested reference",
-            reference_entry,
-            entry
-        );
-    }
+    log_err_each!(&npc_vendor_outcome .report .skipped_item_maxcount_without_incrtime, (entry, item) => "Table `(game_event_)npc_vendor` has `maxcount` set for item {} of vendor (Entry: {}) but `incrtime`=0, ignoring", item, entry);
+    log_err_each!(&npc_vendor_outcome .report .skipped_item_incrtime_without_maxcount, (entry, item) => "Table `(game_event_)npc_vendor` has `maxcount`=0 for item {} of vendor (Entry: {}) but `incrtime`<>0, ignoring", item, entry);
+    log_err_each!(&npc_vendor_outcome.report.skipped_currency_without_maxcount, (entry, item) => "Table `(game_event_)npc_vendor` has currency item {} with missing maxcount for vendor ({}), ignoring", item, entry);
+    log_err_each!(&npc_vendor_outcome.report.skipped_duplicates, (entry, item, extended_cost, vendor_type) => "Table `npc_vendor` has duplicate items {} (with extended cost {}, type {}) for vendor (Entry: {}), ignoring", item, extended_cost, vendor_type, entry);
+    log_err_each!(&npc_vendor_outcome.report.skipped_reference_cycles, (entry, reference_entry) => "Table `npc_vendor` has cyclic reference vendor {} while loading vendor {}, ignoring nested reference", reference_entry, entry);
     let npc_vendor_store = Arc::new(npc_vendor_outcome.store);
     info!(
         "Loaded {} C++ vendor items across {} NPC vendors ({} reference rows expanded)",
@@ -269,9 +225,7 @@ pub(super) async fn load_and_validate_faction_change_like_cpp(
             ),
         &mut faction_change_outcome.report,
     );
-    for error in &faction_change_outcome.report.validation_errors {
-        tracing::error!("{}", error.cpp_message_like_cpp());
-    }
+    log_err_each!(&faction_change_outcome.report.validation_errors, error => "{}", error.cpp_message_like_cpp());
     info!(
         "Loaded C++ faction-change pairs: achievements {} rows/{} valid, spells {} rows/{} valid, quests {} rows/{} valid, items {} derived ({} Alliance->Horde, {} Horde->Alliance), reputations {} rows/{} valid, titles {} rows/{} valid ({} validation issues)",
         faction_change_outcome.report.achievement_rows_seen,
@@ -331,45 +285,10 @@ pub(super) async fn load_and_validate_player_choice_like_cpp(
     .context(
         "Failed to load C++ playerchoice/playerchoice_response/playerchoice_response_reward/playerchoice_response_reward_item/playerchoice_response_reward_currency/playerchoice_response_reward_faction/playerchoice_response_reward_item_choice/playerchoice_response_maw_power rows",
     )?;
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_responses_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome.report.skipped_rewards_missing_choice {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_rewards_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
-    for (choice_id, response_id, title_id) in &player_choice_outcome.report.invalid_reward_titles {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward` references non-existing Title {} for ChoiceId {}, ResponseId: {}, set to 0",
-            title_id,
-            choice_id,
-            response_id
-        );
-    }
+    log_sql_err!(&player_choice_outcome .report .skipped_responses_missing_choice, (choice_id, response_id) => "Table `playerchoice_response` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome.report.skipped_rewards_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_reward` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_rewards_missing_response, (choice_id, response_id) => "Table `playerchoice_response_reward` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
+    log_sql_err!(&player_choice_outcome.report.invalid_reward_titles, (choice_id, response_id, title_id) => "Table `playerchoice_response_reward` references non-existing Title {} for ChoiceId {}, ResponseId: {}, set to 0", title_id, choice_id, response_id);
     for (choice_id, response_id, package_id) in
         &player_choice_outcome.report.invalid_reward_packages
     {
@@ -392,208 +311,24 @@ pub(super) async fn load_and_validate_player_choice_like_cpp(
             response_id
         );
     }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_items_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_items_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_items_missing_reward
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id, item_id) in &player_choice_outcome
-        .report
-        .skipped_reward_items_missing_item
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item` references non-existing item {} for ChoiceId {}, ResponseId: {}, skipped",
-            item_id,
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_currencies_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_currency` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_currencies_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_currency` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_currencies_missing_reward
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_currency` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id, currency_id) in &player_choice_outcome
-        .report
-        .skipped_reward_currencies_missing_currency
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_currency` references non-existing currency {} for ChoiceId {}, ResponseId: {}, skipped",
-            currency_id,
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_factions_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_faction` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_factions_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_faction` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_factions_missing_reward
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_faction` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id, faction_id) in &player_choice_outcome
-        .report
-        .skipped_reward_factions_missing_faction
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_faction` references non-existing faction {} for ChoiceId {}, ResponseId: {}, skipped",
-            faction_id,
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_item_choices_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item_choice` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_item_choices_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item_choice` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_reward_item_choices_missing_reward
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item_choice` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id, item_id) in &player_choice_outcome
-        .report
-        .skipped_reward_item_choices_missing_item
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_reward_item_choice` references non-existing item {} for ChoiceId {}, ResponseId: {}, skipped",
-            item_id,
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_maw_powers_missing_choice
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_maw_power` references non-existing ChoiceId: {} (ResponseId: {}), skipped",
-            choice_id,
-            response_id
-        );
-    }
-    for (choice_id, response_id) in &player_choice_outcome
-        .report
-        .skipped_maw_powers_missing_response
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `playerchoice_response_maw_power` references non-existing ResponseId: {} for ChoiceId {}, skipped",
-            response_id,
-            choice_id
-        );
-    }
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_items_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_reward_item` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_items_missing_response, (choice_id, response_id) => "Table `playerchoice_response_reward_item` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_items_missing_reward, (choice_id, response_id) => "Table `playerchoice_response_reward_item` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_items_missing_item, (choice_id, response_id, item_id) => "Table `playerchoice_response_reward_item` references non-existing item {} for ChoiceId {}, ResponseId: {}, skipped", item_id, choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_currencies_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_reward_currency` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_currencies_missing_response, (choice_id, response_id) => "Table `playerchoice_response_reward_currency` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_currencies_missing_reward, (choice_id, response_id) => "Table `playerchoice_response_reward_currency` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_currencies_missing_currency, (choice_id, response_id, currency_id) => "Table `playerchoice_response_reward_currency` references non-existing currency {} for ChoiceId {}, ResponseId: {}, skipped", currency_id, choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_factions_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_reward_faction` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_factions_missing_response, (choice_id, response_id) => "Table `playerchoice_response_reward_faction` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_factions_missing_reward, (choice_id, response_id) => "Table `playerchoice_response_reward_faction` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_factions_missing_faction, (choice_id, response_id, faction_id) => "Table `playerchoice_response_reward_faction` references non-existing faction {} for ChoiceId {}, ResponseId: {}, skipped", faction_id, choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_item_choices_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_reward_item_choice` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_item_choices_missing_response, (choice_id, response_id) => "Table `playerchoice_response_reward_item_choice` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_item_choices_missing_reward, (choice_id, response_id) => "Table `playerchoice_response_reward_item_choice` references non-existing player choice reward for ChoiceId {}, ResponseId: {}, skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_reward_item_choices_missing_item, (choice_id, response_id, item_id) => "Table `playerchoice_response_reward_item_choice` references non-existing item {} for ChoiceId {}, ResponseId: {}, skipped", item_id, choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_maw_powers_missing_choice, (choice_id, response_id) => "Table `playerchoice_response_maw_power` references non-existing ChoiceId: {} (ResponseId: {}), skipped", choice_id, response_id);
+    log_sql_err!(&player_choice_outcome .report .skipped_maw_powers_missing_response, (choice_id, response_id) => "Table `playerchoice_response_maw_power` references non-existing ResponseId: {} for ChoiceId {}, skipped", response_id, choice_id);
     info!(
         "Loaded {} C++ player choices with {} responses, {} base rewards, {} reward items, {} reward currencies, {} reward factions, {} reward item choices, and {} maw powers ({} skipped responses, {} skipped rewards, {} skipped reward items, {} skipped reward currencies, {} skipped reward factions, {} skipped reward item choices, {} skipped maw powers, {} invalid reward refs; live DisplayPlayerChoice flow pending)",
         player_choice_outcome.report.choice_rows_seen,
@@ -761,61 +496,11 @@ pub(super) async fn load_and_validate_jump_charge_like_cpp(
     )
     .await
     .context("Failed to load C++ jump_charge_params rows")?;
-    for (id, speed) in &jump_charge_params_outcome.report.corrected_invalid_speeds {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `jump_charge_params` has invalid speed {} for id {}, using default {}",
-            speed,
-            id,
-            wow_data::SPEED_CHARGE_LIKE_CPP
-        );
-    }
-    for (id, gravity) in &jump_charge_params_outcome
-        .report
-        .corrected_invalid_jump_gravities
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `jump_charge_params` has invalid jumpGravity {} for id {}, using default {}",
-            gravity,
-            id,
-            wow_data::MOVEMENT_GRAVITY_LIKE_CPP
-        );
-    }
-    for (id, spell_visual_id) in &jump_charge_params_outcome
-        .report
-        .ignored_missing_spell_visuals
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `jump_charge_params` references non-existing SpellVisual {} for id {}, ignored",
-            spell_visual_id,
-            id
-        );
-    }
-    for (id, progress_curve_id, cpp_logged_spell_visual_id) in &jump_charge_params_outcome
-        .report
-        .ignored_missing_progress_curves
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `jump_charge_params` references non-existing progress Curve {} for id {}, ignored (C++ log typo would print SpellVisual {:?})",
-            progress_curve_id,
-            id,
-            cpp_logged_spell_visual_id
-        );
-    }
-    for (id, parabolic_curve_id) in &jump_charge_params_outcome
-        .report
-        .ignored_missing_parabolic_curves
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `jump_charge_params` references non-existing parabolic Curve {} for id {}, ignored",
-            parabolic_curve_id,
-            id
-        );
-    }
+    log_sql_err!(&jump_charge_params_outcome.report.corrected_invalid_speeds, (id, speed) => "Table `jump_charge_params` has invalid speed {} for id {}, using default {}", speed, id, wow_data::SPEED_CHARGE_LIKE_CPP);
+    log_sql_err!(&jump_charge_params_outcome .report .corrected_invalid_jump_gravities, (id, gravity) => "Table `jump_charge_params` has invalid jumpGravity {} for id {}, using default {}", gravity, id, wow_data::MOVEMENT_GRAVITY_LIKE_CPP);
+    log_sql_err!(&jump_charge_params_outcome .report .ignored_missing_spell_visuals, (id, spell_visual_id) => "Table `jump_charge_params` references non-existing SpellVisual {} for id {}, ignored", spell_visual_id, id);
+    log_sql_err!(&jump_charge_params_outcome .report .ignored_missing_progress_curves, (id, progress_curve_id, cpp_logged_spell_visual_id) => "Table `jump_charge_params` references non-existing progress Curve {} for id {}, ignored (C++ log typo would print SpellVisual {:?})", progress_curve_id, id, cpp_logged_spell_visual_id);
+    log_sql_err!(&jump_charge_params_outcome .report .ignored_missing_parabolic_curves, (id, parabolic_curve_id) => "Table `jump_charge_params` references non-existing parabolic Curve {} for id {}, ignored", parabolic_curve_id, id);
     info!(
         "Loaded {} C++ jump charge params from {} rows ({} defaults applied, {} invalid optional refs ignored; live EffectJumpCharge consumption pending)",
         jump_charge_params_outcome.report.loaded_params,

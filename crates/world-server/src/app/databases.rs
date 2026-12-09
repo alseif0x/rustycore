@@ -2,7 +2,6 @@ use super::super::*;
 
 pub(super) struct DatabaseBootstrapLikeCpp {
     pub login_db: LoginDatabase,
-    pub char_db: CharacterDatabase,
     pub world_db: Arc<WorldDatabase>,
     pub world_reference_catalog_persistence:
         wow_database::MariaDbWorldReferenceCatalogPersistenceAdapterLikeCpp,
@@ -34,7 +33,7 @@ pub(super) async fn open_databases_and_realm_list_like_cpp(
     world_configs: &wow_config::WorldConfigSet,
     modules: Arc<wow_module_api::ModuleRegistry>,
     module_lock: &'static str,
-) -> Result<DatabaseBootstrapLikeCpp> {
+) -> Result<(DatabaseBootstrapLikeCpp, CharacterDatabase)> {
     // Connect to login database (needed for session key validation)
     let login_info = wow_config::get_database_info_default(
         "Login",
@@ -214,24 +213,26 @@ pub(super) async fn open_databases_and_realm_list_like_cpp(
         realms_state_update_delay_secs_like_cpp(),
     );
 
-    Ok(DatabaseBootstrapLikeCpp {
-        login_db,
+    Ok((
+        DatabaseBootstrapLikeCpp {
+            login_db,
+            world_db,
+            world_reference_catalog_persistence,
+            world_auxiliary_catalog_persistence,
+            world_object_catalog_persistence,
+            quest_catalog_persistence,
+            gameplay_rule_catalog_persistence,
+            condition_disable_catalog_persistence,
+            player_base_stats_persistence,
+            player_creation_catalog_persistence,
+            skill_world_rules_persistence,
+            hotfix_db,
+            static_data_overlay_persistence,
+            realm_id,
+            world_module_hooks,
+            realm_list,
+            realm_list_update_handle,
+        },
         char_db,
-        world_db,
-        world_reference_catalog_persistence,
-        world_auxiliary_catalog_persistence,
-        world_object_catalog_persistence,
-        quest_catalog_persistence,
-        gameplay_rule_catalog_persistence,
-        condition_disable_catalog_persistence,
-        player_base_stats_persistence,
-        player_creation_catalog_persistence,
-        skill_world_rules_persistence,
-        hotfix_db,
-        static_data_overlay_persistence,
-        realm_id,
-        world_module_hooks,
-        realm_list,
-        realm_list_update_handle,
-    })
+    ))
 }
