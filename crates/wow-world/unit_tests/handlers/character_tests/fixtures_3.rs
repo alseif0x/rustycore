@@ -948,8 +948,7 @@ pub(super) fn gameobject_query_catalog_row_like_cpp() -> GameObjectQueryTemplate
         size: 1.25,
         data,
         content_tuning_id: 42,
-        min_money: 0,
-        max_money: 0,
+        min_money: 0, max_money: 0, script_name: String::new(),
     }
 }
 

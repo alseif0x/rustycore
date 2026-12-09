@@ -89,6 +89,7 @@ pub(crate) async fn load_like_cpp(
                 content_tuning_id: row.content_tuning_id,
                 min_money: row.min_money,
                 max_money: row.max_money,
+                script_name: row.script_name,
             }),
         gameobject_rows
             .locales

@@ -152,6 +152,13 @@ pub fn use_represented_gameobject_spellcaster_like_cpp<H: WorldEntitiesHostLikeC
     gameobject_entry: u32,
     source: wow_entities::SpellcasterUseSource,
 ) -> bool {
+    if host
+        .world_entities()
+        .represented_gameobject_use_state_like_cpp(gameobject_guid)
+        .is_some_and(|state| state.loot_state == Some(wow_entities::LootState::JustDeactivated))
+    {
+        return false;
+    }
     if source.party_only {
         let owner_guid = {
             let (s, h) = host.split_world_entities_ref();

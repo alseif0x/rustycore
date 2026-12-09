@@ -6,6 +6,7 @@ mod aura_session;
 mod aura_update_session;
 mod effect_session;
 mod execution_session;
+mod gameobject_use_session;
 mod login_spell_application;
 pub mod login_spell_rules;
 pub mod melee_damage;
@@ -148,6 +149,7 @@ pub use player_cast::{
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use player_cast_session::take_ready_player_cast_like_cpp;
+pub use gameobject_use_session::handle_game_obj_use_with_spell_execution_like_cpp;
 pub use player_cast_session::{
     PlayerCastHostLikeCpp, SpellCastEntryKindLikeCpp, allocate_player_cast_identity_like_cpp,
     handle_cast_spell_with_catalogs_like_cpp, handle_player_cast_publication_like_cpp,

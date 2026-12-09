@@ -67,6 +67,7 @@ pub struct GameObjectQueryTemplatePersistenceRowLikeCpp {
     pub content_tuning_id: i32,
     pub min_money: u32,
     pub max_money: u32,
+    pub script_name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

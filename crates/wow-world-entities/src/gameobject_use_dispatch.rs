@@ -29,7 +29,9 @@ use wow_world_core::session::{
 
 use crate::world_entities_host::WorldEntitiesHostLikeCpp;
 use crate::{
-    RepresentedGameObjectUseEffect, apply_represented_gameobject_player_use_preamble_like_cpp,
+    RepresentedGameObjectSpellCaster, RepresentedGameObjectUseEffect,
+    apply_represented_gameobject_player_use_preamble_like_cpp,
+    apply_represented_gameobject_post_use_spell_like_cpp,
     represented_gameobject_can_interact_with_like_cpp,
     represented_gameobject_interaction_distance_like_cpp,
     represented_gameobject_use_allowed_by_mover_like_cpp,
@@ -162,6 +164,17 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
         player_guid,
         template.is_usable_mounted_like_cpp(),
         template.get_no_damage_immune_like_cpp() != 0,
+    ) {
+        return;
+    }
+    if try_run_represented_gameobject_script_on_gossip_hello_like_cpp(
+        host,
+        gameobject_guid,
+        player_guid,
+        gameobject_access.entry,
+        go_type,
+        &data,
+        &row.script_name,
     ) {
         return;
     }
@@ -478,6 +491,11 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
                 .await;
             }
         }
+        // C++ `GameObject::Use` intentionally performs no `switch` action for
+        // passive/client-handled types (`GENERIC = 5`, `MAILBOX = 19`,
+        // `TEXT = 9`, `TRANSPORT = 11`, `MAP_OBJ_TRANSPORT = 15`, `AREA_DAMAGE = 12`,
+        // `DUEL_ARBITER = 16`, `GUILD_BANK = 34`, `AURA_GENERATOR = 30`).
+        5 | 9 | 11 | 12 | 15 | 16 | 19 | 30 | 34 => {}
         _ => {
             debug!(
                 account = host.core().account_id,
@@ -486,6 +504,113 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
                 "GameObjUse: represented gameobject use type is not ported yet"
             );
         }
+    }
+}
+
+/// Quest IDs from C++ `src/server/scripts/World/go_scripts.cpp:299-358`.
+const QUEST_LEARN_LEAVE_RETURN_LIKE_CPP: u32 = 12_790;
+const QUEST_TELE_CRYSTAL_FLAG_LIKE_CPP: u32 = 12_845;
+const QUEST_STATUS_INCOMPLETE_LIKE_CPP: u8 = 3;
+
+/// Runs bounded C++ `GameObjectAI::OnGossipHello` scripts that gate or drive
+/// live portal GameObjects (`GameObject.cpp:2517`, `go_scripts.cpp:307-358`,
+/// and TDB 343.24081 `go_generic_portal` templates).
+///
+/// Returns `true` when the script handled (or blocked) the interaction so
+/// `GameObject::Use` stops before the type switch, matching C++ `OnGossipHello`.
+fn try_run_represented_gameobject_script_on_gossip_hello_like_cpp<H: WorldEntitiesHostLikeCpp>(
+    host: &mut H,
+    gameobject_guid: ObjectGuid,
+    player_guid: ObjectGuid,
+    gameobject_entry: u32,
+    go_type: u32,
+    data: &[u32; wow_data::WORLD_QUERY_GAMEOBJECT_DATA_COUNT_LIKE_CPP],
+    script_name: &str,
+) -> bool {
+    match script_name {
+        // Explicit TDB 343.24081 contract (#13): 64 capital/Dalaran/raid
+        // `GAMEOBJECT_TYPE_GOOBER` portals (including 191009 Dalaran Portal to
+        // Orgrimmar, 190960 Dalaran Portal to Stormwind, 191164 Portal to
+        // Dalaran) ship with `ScriptName = 'go_generic_portal'`, `Data10 = 0`,
+        // `Data19 = 1`, and the teleport spell ID in `Data20` (while 8
+        // Shattrath `SPELLCASTER` portals carry their spell in `Data0`).
+        // Handling `go_generic_portal` here casts the resolved teleport spell
+        // on the player without opening an empty gossip menu for `Data19 = 1`.
+        "go_generic_portal" => {
+            let spell_id = match go_type {
+                GAMEOBJECT_TYPE_SPELLCASTER => {
+                    if data[0] != 0 {
+                        data[0]
+                    } else {
+                        data[20]
+                    }
+                }
+                GAMEOBJECT_TYPE_GOOBER => {
+                    if data[10] != 0 {
+                        data[10]
+                    } else {
+                        data[20]
+                    }
+                }
+                _ => data[20],
+            };
+            if spell_id == 0 {
+                return false;
+            }
+            if !host.remove_represented_mounted_auras_by_type_like_cpp() {
+                return true;
+            }
+            apply_represented_gameobject_post_use_spell_like_cpp(
+                host,
+                gameobject_guid,
+                player_guid,
+                gameobject_entry,
+                go_type,
+                spell_id,
+                true,
+                RepresentedGameObjectSpellCaster::User,
+                player_guid,
+            );
+            true
+        }
+        // C++ `go_scripts.cpp:307-330` (`go_tele_to_dalaran_crystal`):
+        // allow normal GOOBER teleport (spell 54620) only once quest 12845
+        // (`QUEST_TELE_CRYSTAL_FLAG`) has been rewarded.
+        "go_tele_to_dalaran_crystal" => {
+            let rewarded = host
+                .hub_ref()
+                .core
+                .with_owned_player_like_cpp(|player| {
+                    player
+                        .gameplay_state()
+                        .quests
+                        .rewarded_quest_ids_like_cpp()
+                        .contains(&QUEST_TELE_CRYSTAL_FLAG_LIKE_CPP)
+                })
+                .unwrap_or(false);
+            !rewarded
+        }
+        // C++ `go_scripts.cpp:336-358` (`go_tele_to_violet_stand`):
+        // allow normal GOOBER teleport (spell 42953) when quest 12790
+        // (`QUEST_LEARN_LEAVE_RETURN`) is rewarded or currently incomplete.
+        "go_tele_to_violet_stand" => {
+            let rewarded = host
+                .hub_ref()
+                .core
+                .with_owned_player_like_cpp(|player| {
+                    player
+                        .gameplay_state()
+                        .quests
+                        .rewarded_quest_ids_like_cpp()
+                        .contains(&QUEST_LEARN_LEAVE_RETURN_LIKE_CPP)
+                })
+                .unwrap_or(false);
+            let incomplete = host
+                .represented_player_quest_status_like_cpp(QUEST_LEARN_LEAVE_RETURN_LIKE_CPP)
+                == Some(Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP));
+            !(rewarded || incomplete)
+        }
+        _ => false,
     }
 }
 

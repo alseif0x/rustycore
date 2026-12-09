@@ -146,6 +146,9 @@ fn represented_effective_caster_destination_like_cpp<H: SpellExecutionHostLikeCp
                     player.unit().world().position(),
                     player.unit().subsystems().vehicle.vehicle_guid,
                 )
+            } else if caster_guid.is_game_object() {
+                let go = map.get_typed_game_object(caster_guid)?;
+                (go.world().position(), None)
             } else {
                 map.with_creature_like_cpp(caster_guid, |creature| {
                     (
