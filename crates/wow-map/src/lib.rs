@@ -93,8 +93,11 @@ pub use spawn::{
 };
 pub use terrain::{GridMapTerrain, VMAP_INVALID_HEIGHT_VALUE};
 pub use vmap::{
-    SharedStaticVMapLineOfSightProvider, StaticVMapLineOfSightProvider, VMapLineOfSightEndpoint,
-    VMapLineOfSightQuery, VMapPosition,
+    Bih, GroupModel, MOD_HAS_BOUND, MOD_M2, MOD_PARENT_SPAWN, MeshTriangle, ModelIgnoreFlags,
+    ModelInstance, ModelSpawn, SharedStaticVMapLineOfSightProvider, StaticMapTree,
+    StaticVMapLineOfSightProvider, StaticVMapManager, VMAP_DISABLE_AREAFLAG, VMAP_DISABLE_HEIGHT,
+    VMAP_DISABLE_LIQUIDSTATUS, VMAP_DISABLE_LOS, VMAP_MAGIC, VMapLineOfSightEndpoint,
+    VMapLineOfSightQuery, VMapPosition, WorldModel,
 };
 
 /// Key used by `MapManager` for world and instance map lookup.
