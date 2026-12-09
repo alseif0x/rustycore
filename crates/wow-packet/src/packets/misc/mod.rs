@@ -526,6 +526,39 @@ impl ServerPacket for TransferAborted {
     }
 }
 
+/// C++ `WorldPackets::AreaTrigger::AreaTriggerNoCorpse` (`AreaTriggerPackets.h:66-72`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AreaTriggerNoCorpse;
+
+impl ServerPacket for AreaTriggerNoCorpse {
+    const OPCODE: ServerOpcodes = ServerOpcodes::AreaTriggerNoCorpse;
+
+    fn write(&self, _pkt: &mut WorldPacket) {}
+}
+
+/// C++ `RAID_GROUP_ERR_ONLY` (`SharedDefines.h:6909`).
+pub const RAID_GROUP_ERR_ONLY_LIKE_CPP: u32 = 2;
+/// C++ `RAID_GROUP_ERR_FULL` (`SharedDefines.h:6910`).
+pub const RAID_GROUP_ERR_FULL_LIKE_CPP: u32 = 3;
+/// C++ `RAID_GROUP_ERR_REQUIREMENTS_UNMATCH` (`SharedDefines.h:6911`).
+pub const RAID_GROUP_ERR_REQUIREMENTS_UNMATCH_LIKE_CPP: u32 = 4;
+
+/// C++ `WorldPackets::Instance::RaidGroupOnly` (`InstancePackets.h:129-138`, `InstancePackets.cpp:89-95`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RaidGroupOnly {
+    pub delay: i32,
+    pub reason: u32,
+}
+
+impl ServerPacket for RaidGroupOnly {
+    const OPCODE: ServerOpcodes = ServerOpcodes::RaidGroupOnly;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int32(self.delay);
+        pkt.write_uint32(self.reason);
+    }
+}
+
 // ── LogoutRequest (CMSG 0x34d6) ─────────────────────────────────────
 
 /// C++ `WorldPackets::Misc::RepopRequest`: one `CheckInstance` bit.

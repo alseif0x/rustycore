@@ -514,6 +514,29 @@ fn transfer_aborted_matches_cpp_layout() {
 }
 
 #[test]
+fn area_trigger_no_corpse_and_raid_group_only_match_cpp_layout() {
+    let no_corpse = AreaTriggerNoCorpse.to_bytes();
+    assert_eq!(no_corpse.len(), 2);
+    assert_eq!(
+        u16::from_le_bytes([no_corpse[0], no_corpse[1]]),
+        ServerOpcodes::AreaTriggerNoCorpse as u16
+    );
+
+    let raid_only = RaidGroupOnly {
+        delay: 0,
+        reason: RAID_GROUP_ERR_ONLY_LIKE_CPP,
+    }
+    .to_bytes();
+    assert_eq!(raid_only.len(), 10);
+    assert_eq!(
+        u16::from_le_bytes([raid_only[0], raid_only[1]]),
+        ServerOpcodes::RaidGroupOnly as u16
+    );
+    assert_eq!(&raid_only[2..6], &0i32.to_le_bytes());
+    assert_eq!(&raid_only[6..10], &2u32.to_le_bytes());
+}
+
+#[test]
 fn client_cache_version_serializes() {
     let pkt = ClientCacheVersion { cache_version: 42 };
     let bytes = pkt.to_bytes();
