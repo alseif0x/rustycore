@@ -297,12 +297,14 @@ pub(super) fn variable_info_in_type(ty: &Type, symbols: &ModuleSymbols) -> Varia
         && let Some(named) = symbols.named_type_info.get(canonical)
         && let Type::Path(path) = ty
     {
+        info.nominal_types.insert(canonical.clone());
         info.union(&instantiate_named_type_info(named, path, symbols));
     }
     if let Some(canonical) = &canonical
         && let Some(named) = symbols.workspace_named_type_info.get(canonical)
         && let Type::Path(path) = ty
     {
+        info.nominal_types.insert(canonical.clone());
         info.union(&instantiate_named_type_info(named, path, symbols));
     }
     info
@@ -378,6 +380,8 @@ pub(super) fn canonical_path_names(mut names: Vec<String>, symbols: &ModuleSymbo
             break;
         };
         if source.len() == 1 && source[0] == first {
+            base.clear();
+            absolute = true;
             break;
         }
         let mut expanded = source.clone();

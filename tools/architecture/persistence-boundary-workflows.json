@@ -990,6 +990,21 @@
     },
     {
       "package": "world-server",
+      "module": "crate::runtime::canonical_creature_runtime",
+      "source": "crates/world-server/src/runtime/canonical_creature_runtime.rs",
+      "enclosing": "impl CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "Startup composition for CreatureTextMgr and SmartAI talk catalog loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the configured WorldDatabase handle for sequential startup catalog reads; no transaction is opened.",
+      "current_order": "Loads creature_text rows then smart_scripts talk rows before publishing the canonical creature runtime.",
+      "failure_and_unknown_commit": "Read-only startup load; any SQL error propagates and fails server startup before admission."
+    },
+    {
+      "package": "world-server",
       "module": "crate::runtime::game_events::bootstrap",
       "source": "crates/world-server/src/runtime/game_events/bootstrap.rs",
       "enclosing": "fn load_instance_locks_and_retire_chest_sources",
@@ -7626,6 +7641,66 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::hotfix::item_sparse_adapter",
+      "source": "crates/wow-database/src/hotfix/item_sparse_adapter.rs",
+      "enclosing": "impl MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Stores one Arc<HotfixDatabase> handle for sequential startup hotfix overlay reads.",
+      "current_order": "Constructed during world-server startup before loading item_sparse hotfix sell price overlays.",
+      "failure_and_unknown_commit": "Pure constructor; performs no I/O or commits."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::item_sparse_adapter",
+      "source": "crates/wow-database/src/hotfix/item_sparse_adapter.rs",
+      "enclosing": "impl wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp for MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::load_item_sparse_sell_price_hotfix_rows_like_cpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the adapter HotfixDatabase pool for sequential startup reads of official and custom item_sparse overlays.",
+      "current_order": "Reads official then custom item_sparse SellPrice rows before returning the typed overlay load.",
+      "failure_and_unknown_commit": "Read-only startup query; any SQL or decode error returns a typed failure before publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::item_sparse_adapter",
+      "source": "crates/wow-database/src/hotfix/item_sparse_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Module imports HotfixDatabase for the reviewed item_sparse hotfix adapter.",
+      "current_order": "Module-level imports only.",
+      "failure_and_unknown_commit": "No runtime I/O or commits."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::hotfix::item_sparse_adapter",
+      "source": "crates/wow-database/src/hotfix/item_sparse_adapter.rs",
+      "enclosing": "struct MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp",
+      "logical_databases": [
+        "hotfix"
+      ],
+      "boundary": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Holds one Arc<HotfixDatabase> handle for read-only startup hotfix overlay queries.",
+      "current_order": "Data carrier for the reviewed hotfix adapter.",
+      "failure_and_unknown_commit": "No runtime I/O or commits."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::hotfix::lfg_dungeons_adapter",
       "source": "crates/wow-database/src/hotfix/lfg_dungeons_adapter.rs",
       "enclosing": "fn float_field_like_cpp",
@@ -10588,6 +10663,21 @@
       "package": "wow-database",
       "module": "crate::player::lifecycle_adapter",
       "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_guild_bank_repair_allowance_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for guild-bank repair allowance reads in PlayerLifecyclePortLikeCpp",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the adapter CharacterDatabase handle for read-only guild member and bank allowance lookup.",
+      "current_order": "Delegates to load_guild_bank_repair_allowance_in_db_like_cpp before repair admission.",
+      "failure_and_unknown_commit": "Read-only lookup; SQL errors fail closed before mutating item durability or guild funds."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter",
+      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
       "enclosing": "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_initial_world_states_like_cpp",
       "logical_databases": [
         "characters",
@@ -10735,6 +10825,21 @@
       "connection_affinity": "Executes one non-transactional prepared write through the configured Characters adapter; no wider connection or transaction affinity is inferred.",
       "current_order": "Executes the durability replacement and returns its classified outcome before Session mutates or publishes the live item.",
       "failure_and_unknown_commit": "Successful execution maps to Applied and a driver error to Failed; this single non-transactional statement has no explicit COMMIT phase and therefore claims no Unknown outcome."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter",
+      "source": "crates/wow-database/src/player/lifecycle_adapter.rs",
+      "enclosing": "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_guild_bank_repair_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB adapter for atomic guild-bank repair settlement in PlayerLifecyclePortLikeCpp",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Delegates to persist_guild_bank_repair_in_db_like_cpp on the adapter CharacterDatabase handle.",
+      "current_order": "Commits guild bank money, withdrawal counter, and event log in one Characters transaction before publishing durability repair.",
+      "failure_and_unknown_commit": "Distinguishes definite rollback from unknown COMMIT outcome via commit_with_outcome_like_cpp."
     },
     {
       "package": "wow-database",
@@ -10995,6 +11100,51 @@
       "connection_affinity": "Appends only to the explicit Characters transaction supplied by the owning mixed inventory/vendor/quest workflow; it acquires no connection itself.",
       "current_order": "Appends every rendered currency statement at the same position formerly occupied by the Session builder, preserving the wider transaction order.",
       "failure_and_unknown_commit": "No I/O or classification occurs here; each mixed workflow retains its existing rollback and unknown-COMMIT policy until its whole transaction moves behind a capability."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::economy",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/economy.rs",
+      "enclosing": "fn guild_bank_repair_statements_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB statement builder for atomic guild-bank repair settlement",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Renders Characters prepared statements for one explicit guild-bank repair transaction without acquiring a connection.",
+      "current_order": "Builds guild money update, member withdrawal update, and bank event log insert in C++ Guild::HandleMemberWithdrawMoney order.",
+      "failure_and_unknown_commit": "Pure statement rendering; rollback and unknown-COMMIT handling live in persist_guild_bank_repair_in_db_like_cpp."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::economy",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/economy.rs",
+      "enclosing": "fn load_guild_bank_repair_allowance_in_db_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB query for guild-bank repair allowance verification",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Runs read-only Characters queries against the supplied CharacterDatabase handle.",
+      "current_order": "Reads guild money, rank withdraw limit, and member daily withdrawal state before repair admission.",
+      "failure_and_unknown_commit": "Read-only query; SQL errors fail closed and deny guild-bank repair."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::player::lifecycle_adapter::economy",
+      "source": "crates/wow-database/src/player/lifecycle_adapter/economy.rs",
+      "enclosing": "fn persist_guild_bank_repair_in_db_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "MariaDB transaction for atomic guild-bank repair settlement",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Executes one Characters SqlTransaction on the supplied CharacterDatabase pool.",
+      "current_order": "Appends guild_bank_repair_statements_like_cpp and commits atomically before returning to the session handler.",
+      "failure_and_unknown_commit": "Uses commit_with_outcome_like_cpp to distinguish definite rollback from unknown COMMIT outcome."
     },
     {
       "package": "wow-database",
@@ -17450,6 +17600,51 @@
       "connection_affinity": "The workflow uses the existing World adapter handle; no wider transaction is inferred.",
       "current_order": "Preserve the adapter workflow source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Each read returns a complete decoded batch or an explicit failure before publication; unknown COMMIT does not apply to this read-only startup capability."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::world::creature_text_adapter",
+      "source": "crates/wow-database/src/world/creature_text_adapter.rs",
+      "enclosing": "fn load_creature_text_rows_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "MariaDB startup adapter for creature_text catalog loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the supplied WorldDatabase handle for a single startup read of creature_text.",
+      "current_order": "Reads creature_text rows at startup before building CreatureTextMgr.",
+      "failure_and_unknown_commit": "Read-only startup query; SQL errors propagate before runtime publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::world::creature_text_adapter",
+      "source": "crates/wow-database/src/world/creature_text_adapter.rs",
+      "enclosing": "fn load_smart_talk_rows_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "MariaDB startup adapter for SmartAI talk action catalog loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Uses the supplied WorldDatabase handle for a single startup read of smart_scripts talk actions.",
+      "current_order": "Reads smart_scripts talk rows at startup before publishing canonical creature runtime.",
+      "failure_and_unknown_commit": "Read-only startup query; SQL errors propagate before runtime publication."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::world::creature_text_adapter",
+      "source": "crates/wow-database/src/world/creature_text_adapter.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "MariaDB startup adapter for creature_text and SmartAI talk catalog loading",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Module imports WorldDatabase for read-only startup creature-text queries.",
+      "current_order": "Module-level imports only.",
+      "failure_and_unknown_commit": "No runtime I/O or commits."
     },
     {
       "package": "wow-database",
