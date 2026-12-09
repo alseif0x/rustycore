@@ -54,6 +54,10 @@ pub struct CreatureLifecycleTickOutcomeLikeCpp {
     /// observed, in map then creature order, delivered after the guards are
     /// released.
     pub module_events_like_cpp: Vec<CreatureModuleEventLikeCpp>,
+    /// Creatures spawned/respawned during this lifecycle tick (`#27` talk hook).
+    pub spawned_guids_like_cpp: Vec<(u16, u32, ObjectGuid)>,
+    /// Creatures observed with pending `JUST_DIED` during this tick (`#27` talk hook).
+    pub died_guids_like_cpp: Vec<(u16, u32, ObjectGuid)>,
 }
 
 /// Which `creature.*` transition a [`CreatureModuleEventLikeCpp`] reports.

@@ -5467,7 +5467,7 @@ async fn run_inner(
             creature_aggro_config.clone(),
             Some(Arc::clone(&group_registry)),
             Some(Arc::clone(&live_terrain)),
-        )),
+        ).with_creature_texts_like_cpp(CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp(&world_db, &data_dir, &locale, &emotes_store, world_config_f32(&world_configs, "ListenRange.Say", 25.0), world_config_f32(&world_configs, "ListenRange.Yell", 300.0), world_config_f32(&world_configs, "ListenRange.TextEmote", 25.0), u32::from(realm_id)).await)),
         world_module_hooks.clone(),
     );
 

@@ -435,6 +435,50 @@ fn show_taxi_nodes_and_new_taxi_path_encode_cpp_layout() {
 }
 
 #[test]
+fn play_sound_and_play_object_sound_encode_cpp_layout() {
+    let source = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 469, 10);
+    let target = ObjectGuid::create_player(1, 55);
+
+    let ps_bytes = PlaySound {
+        sound_kit_id: 1234,
+        source_object_guid: source,
+        broadcast_text_id: 9001,
+    }
+    .to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([ps_bytes[0], ps_bytes[1]]),
+        ServerOpcodes::PlaySound as u16
+    );
+    let mut ps_payload = WorldPacket::from_bytes(&ps_bytes[2..]);
+    assert_eq!(ps_payload.read_int32().unwrap(), 1234);
+    assert_eq!(ps_payload.read_packed_guid().unwrap(), source);
+    assert_eq!(ps_payload.read_int32().unwrap(), 9001);
+    assert_eq!(ps_payload.remaining(), 0);
+
+    let pos_bytes = PlayObjectSound {
+        sound_kit_id: 5678,
+        source_object_guid: source,
+        target_object_guid: target,
+        position: Position::new(1.5, -2.5, 3.25, 0.0),
+        broadcast_text_id: 9002,
+    }
+    .to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([pos_bytes[0], pos_bytes[1]]),
+        ServerOpcodes::PlayObjectSound as u16
+    );
+    let mut pos_payload = WorldPacket::from_bytes(&pos_bytes[2..]);
+    assert_eq!(pos_payload.read_int32().unwrap(), 5678);
+    assert_eq!(pos_payload.read_packed_guid().unwrap(), source);
+    assert_eq!(pos_payload.read_packed_guid().unwrap(), target);
+    assert_eq!(pos_payload.read_float().unwrap(), 1.5);
+    assert_eq!(pos_payload.read_float().unwrap(), -2.5);
+    assert_eq!(pos_payload.read_float().unwrap(), 3.25);
+    assert_eq!(pos_payload.read_int32().unwrap(), 9002);
+    assert_eq!(pos_payload.remaining(), 0);
+}
+
+#[test]
 fn set_advanced_combat_logging_reads_cpp_enable_bit() {
     for enable in [false, true] {
         let mut pkt = WorldPacket::new_empty();

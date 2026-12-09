@@ -252,6 +252,12 @@ pub struct CreatureRuntimeLikeCpp {
     /// #1263 F6-8D3a-3: read by the respawn entry builder on either store.
     respawn_create_projection_like_cpp:
         Option<crate::creature_create::CreatureRespawnCreateProjectionLikeCpp>,
+    /// C++ `Creature::m_textRepeat` (`Creature.h`): text IDs already said per
+    /// `creature_text.GroupID` so random selection does not repeat until exhausted.
+    text_repeat_groups_like_cpp: HashMap<u8, Vec<u8>>,
+    /// One-shot lifecycle talk guards preventing duplicate speech on repeated
+    /// evade/reset/death/spawn ticks (#27): `(spawn, aggro, evade, death)`.
+    talk_lifecycle_guards_like_cpp: [bool; 4],
 }
 
 impl CreatureRuntimeLikeCpp {
@@ -286,6 +292,8 @@ impl CreatureRuntimeLikeCpp {
             home_health_restored_pending_like_cpp: false,
             respawn_aura_source_authority_like_cpp: (false, false),
             respawn_create_projection_like_cpp: None,
+            text_repeat_groups_like_cpp: HashMap::new(),
+            talk_lifecycle_guards_like_cpp: [false; 4],
         }
     }
 
@@ -325,7 +333,80 @@ impl CreatureRuntimeLikeCpp {
             home_health_restored_pending_like_cpp: source.home_health_restored_pending_like_cpp,
             respawn_aura_source_authority_like_cpp: source.respawn_aura_source_authority_like_cpp,
             respawn_create_projection_like_cpp: source.respawn_create_projection_like_cpp.clone(),
+            text_repeat_groups_like_cpp: source.text_repeat_groups_like_cpp.clone(),
+            talk_lifecycle_guards_like_cpp: source.talk_lifecycle_guards_like_cpp,
         }
+    }
+
+    /// C++ `Creature::GetTextRepeatGroup` (`Creature.cpp`).
+    #[must_use]
+    pub fn text_repeat_group_like_cpp(&self, group_id: u8) -> &[u8] {
+        self.text_repeat_groups_like_cpp
+            .get(&group_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// C++ `Creature::SetTextRepeatId` (`Creature.cpp`).
+    pub fn set_text_repeat_id_like_cpp(&mut self, group_id: u8, text_id: u8) {
+        let group = self
+            .text_repeat_groups_like_cpp
+            .entry(group_id)
+            .or_default();
+        if !group.contains(&text_id) {
+            group.push(text_id);
+        }
+    }
+
+    /// C++ `Creature::ClearTextRepeatGroup` (`Creature.cpp`).
+    pub fn clear_text_repeat_group_like_cpp(&mut self, group_id: u8) {
+        self.text_repeat_groups_like_cpp.remove(&group_id);
+    }
+
+    /// Claim a one-shot lifecycle talk transition (`0=Spawn, 1=Aggro, 2=Evade, 3=Death`).
+    ///
+    /// Prevents duplicate speech across repeated evade/reset ticks while
+    /// re-arming complementary transitions (e.g. a new engagement re-arms evade;
+    /// a respawn re-arms aggro/evade/death).
+    pub fn try_claim_talk_lifecycle_trigger_like_cpp(&mut self, trigger_index: usize) -> bool {
+        if trigger_index >= self.talk_lifecycle_guards_like_cpp.len() {
+            return false;
+        }
+        if self.talk_lifecycle_guards_like_cpp[trigger_index] {
+            return false;
+        }
+        self.talk_lifecycle_guards_like_cpp[trigger_index] = true;
+        match trigger_index {
+            0 => {
+                // Spawn/Respawn resets combat/evade/death talk latches.
+                self.talk_lifecycle_guards_like_cpp[1] = false;
+                self.talk_lifecycle_guards_like_cpp[2] = false;
+                self.talk_lifecycle_guards_like_cpp[3] = false;
+            }
+            1 => {
+                // Aggro re-arms evade (and spawn is already latched).
+                self.talk_lifecycle_guards_like_cpp[2] = false;
+            }
+            2 => {
+                // Evade re-arms aggro for a future pull while keeping evade latched
+                // so repeated evade/reset ticks never speak twice.
+                self.talk_lifecycle_guards_like_cpp[1] = false;
+            }
+            3 => {
+                // Death clears combat/evade latches and re-arms spawn on next respawn.
+                self.talk_lifecycle_guards_like_cpp[0] = false;
+                self.talk_lifecycle_guards_like_cpp[1] = false;
+                self.talk_lifecycle_guards_like_cpp[2] = false;
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// Draw a uniform `[0.0, 1.0)` roll from this creature's canonical RNG.
+    pub fn next_unit_roll_like_cpp(&mut self) -> f64 {
+        use rand::Rng;
+        self.runtime_rng_like_cpp.gen_range(0.0..1.0)
     }
 
     /// Record a reached-home spawn-health restore for this frame's publication.

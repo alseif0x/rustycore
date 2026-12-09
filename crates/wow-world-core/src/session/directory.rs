@@ -333,6 +333,25 @@ pub struct PlayerRuntimeRecipient {
     pub committed_visible_transports: SharedClientVisibleTransportsLikeCpp,
 }
 
+/// Owned facts used for `CreatureTextMgr` recipient selection and localized
+/// delivery across all `CreatureTextRange` modes (#27).
+#[derive(Clone, Debug)]
+pub struct PlayerCreatureTextRecipientLikeCpp {
+    pub registration: PlayerRegistration,
+    pub guid: ObjectGuid,
+    pub name: String,
+    pub locale: String,
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub zone_id: u32,
+    pub area_id: u32,
+    pub position: Position,
+    pub team: wow_constants::Team,
+    pub is_game_master: bool,
+    pub is_in_world: bool,
+    pub group_guid: Option<ObjectGuid>,
+}
+
 /// Owned online identity used by chat/social lookup. Delivery must use the
 /// included registration so a reconnect cannot receive an older decision.
 #[derive(Clone, Debug)]

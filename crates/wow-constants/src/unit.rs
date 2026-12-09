@@ -631,6 +631,41 @@ pub enum ChatMsg {
     BgSystemHorde = 0x26,
     RaidLeader = 0x27,
     RaidWarning = 0x28,
+    RaidBossEmote = 0x29,
+    RaidBossWhisper = 0x2a,
+}
+
+impl ChatMsg {
+    /// Convert a raw DB/wire `ChatMsg` byte (`SharedDefines.h:5879-5922`).
+    #[must_use]
+    pub const fn from_u8_like_cpp(raw: u8) -> Option<Self> {
+        match raw {
+            0x00 => Some(Self::System),
+            0x01 => Some(Self::Say),
+            0x02 => Some(Self::Party),
+            0x03 => Some(Self::Raid),
+            0x04 => Some(Self::Guild),
+            0x05 => Some(Self::Officer),
+            0x06 => Some(Self::Yell),
+            0x07 => Some(Self::Whisper),
+            0x08 => Some(Self::WhisperForeign),
+            0x09 => Some(Self::WhisperInform),
+            0x0a => Some(Self::Emote),
+            0x0b => Some(Self::TextEmote),
+            0x0c => Some(Self::MonsterSay),
+            0x0d => Some(Self::MonsterParty),
+            0x0e => Some(Self::MonsterYell),
+            0x0f => Some(Self::MonsterWhisper),
+            0x10 => Some(Self::MonsterEmote),
+            0x11 => Some(Self::Channel),
+            0x27 => Some(Self::RaidLeader),
+            0x28 => Some(Self::RaidWarning),
+            0x29 => Some(Self::RaidBossEmote),
+            0x2a => Some(Self::RaidBossWhisper),
+            0xff => Some(Self::Addon),
+            _ => None,
+        }
+    }
 }
 
 /// Team affiliation.

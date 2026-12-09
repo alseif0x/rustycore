@@ -18,6 +18,7 @@ pub mod condition_attachments;
 pub mod condition_presence;
 pub mod conditions;
 pub mod creature;
+pub mod creature_text;
 pub mod currency;
 pub mod db2_hotfix;
 pub mod db2_id_store;
@@ -79,6 +80,15 @@ pub mod xp;
 pub use access_requirement::{
     AccessRequirementLikeCpp, AccessRequirementLoadOutcomeLikeCpp,
     AccessRequirementLoadReportLikeCpp, AccessRequirementRowLikeCpp, AccessRequirementStoreLikeCpp,
+};
+pub use creature_text::{
+    CreatureTextEntryLikeCpp, CreatureTextRangeLikeCpp, CreatureTextStoreLikeCpp,
+    DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP, DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP,
+    DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP, SMART_ACTION_TALK_LIKE_CPP, SMART_EVENT_AGGRO_LIKE_CPP,
+    SMART_EVENT_DEATH_LIKE_CPP, SMART_EVENT_EVADE_LIKE_CPP, SMART_EVENT_JUST_CREATED_LIKE_CPP,
+    SMART_EVENT_JUST_SUMMONED_LIKE_CPP, SMART_EVENT_RESPAWN_LIKE_CPP,
+    SMART_SCRIPT_TYPE_CREATURE_LIKE_CPP, SmartTalkBindingLikeCpp, SmartTalkCatalogLikeCpp,
+    SmartTalkTriggerKindLikeCpp, SoundKitPlayTypeLikeCpp,
 };
 pub use area::{
     AREA_FLAG_ALLIANCE_RESTING_LIKE_CPP, AREA_FLAG_ALLOW_HEARTH_AND_RESURRECT_FROM_AREA_LIKE_CPP,
