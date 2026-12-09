@@ -28,6 +28,9 @@ pub struct TradeSidePublicationLikeCpp {
     pub merged: Vec<(ObjectGuid, u32)>,
     pub money_before: u64,
     pub money_after: u64,
+    /// Post-exchange packets (e.g. trade-item spell `SMSG_SPELL_GO` and
+    /// `SMSG_ENCHANTMENT_LOG`) emitted before `TRADE_STATUS_COMPLETE` (#1481).
+    pub extra_packets: Vec<Vec<u8>>,
     /// `TRADE_STATUS_COMPLETE` with this side's `PartnerIsSameBnetAccount`.
     pub complete_packet: Vec<u8>,
 }

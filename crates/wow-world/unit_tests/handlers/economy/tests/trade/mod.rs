@@ -16,3 +16,4 @@ mod initiate;
 mod initiate_order;
 mod petition;
 mod session;
+mod spells;

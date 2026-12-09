@@ -429,3 +429,27 @@ fn equip_slot_for_bag_uses_cpp_bag_slot_range() {
 
     assert_eq!(equip_slot_for_inventory_type(18, &occupied), Some(33));
 }
+
+#[test]
+fn enchantment_log_writes_cpp_order() {
+    let owner = ObjectGuid::new(0, 0x0102);
+    let caster = ObjectGuid::new(0, 0x0304);
+    let item_guid = ObjectGuid::new(0, 0x0506);
+    let packet = EnchantmentLog {
+        owner,
+        caster,
+        item_guid,
+        item_id: 25_001,
+        enchantment: 3789,
+        enchant_slot: 0,
+    };
+    let mut pkt = WorldPacket::new_empty();
+    packet.write(&mut pkt);
+    assert_eq!(pkt.read_packed_guid().unwrap(), owner);
+    assert_eq!(pkt.read_packed_guid().unwrap(), caster);
+    assert_eq!(pkt.read_packed_guid().unwrap(), item_guid);
+    assert_eq!(pkt.read_int32().unwrap(), 25_001);
+    assert_eq!(pkt.read_int32().unwrap(), 3789);
+    assert_eq!(pkt.read_int32().unwrap(), 0);
+    assert!(pkt.is_empty());
+}

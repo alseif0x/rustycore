@@ -390,7 +390,20 @@ pub struct SpellTargetData {
     pub name: String,
 }
 
+/// C++ `SpellCastTargetFlags::TARGET_FLAG_TRADE_ITEM` (`SpellDefines.h:287`).
+pub const TARGET_FLAG_TRADE_ITEM_LIKE_CPP: u32 = 0x0000_1000;
+
 impl SpellTargetData {
+    /// Target an item placed in the trade partner's `TRADE_SLOT_NONTRADED` slot
+    /// (`SpellCastTargets::SetTradeItemTarget`, `Spell.cpp:308`).
+    pub fn trade_item(item: ObjectGuid) -> Self {
+        Self {
+            flags: TARGET_FLAG_TRADE_ITEM_LIKE_CPP,
+            item,
+            ..Self::default()
+        }
+    }
+
     /// Read from wire; matches C++ `operator>>(ByteBuffer&, SpellTargetData&)`.
     pub fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
         pkt.reset_bits();

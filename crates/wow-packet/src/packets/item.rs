@@ -689,6 +689,31 @@ pub fn equip_slot_for_inventory_type(
     }
 }
 
+/// C++ `WorldPackets::Item::EnchantmentLog` (`ItemPackets.cpp:319-329`,
+/// `SMSG_ENCHANTMENT_LOG = 0x2713`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnchantmentLog {
+    pub owner: ObjectGuid,
+    pub caster: ObjectGuid,
+    pub item_guid: ObjectGuid,
+    pub item_id: i32,
+    pub enchantment: i32,
+    pub enchant_slot: i32,
+}
+
+impl ServerPacket for EnchantmentLog {
+    const OPCODE: ServerOpcodes = ServerOpcodes::EnchantmentLog;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.owner);
+        pkt.write_packed_guid(&self.caster);
+        pkt.write_packed_guid(&self.item_guid);
+        pkt.write_int32(self.item_id);
+        pkt.write_int32(self.enchantment);
+        pkt.write_int32(self.enchant_slot);
+    }
+}
+
 #[cfg(test)]
 #[path = "item/tests/mod.rs"]
 mod tests;

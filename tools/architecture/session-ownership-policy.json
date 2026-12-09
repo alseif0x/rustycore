@@ -51597,6 +51597,13 @@
             "source_class": "production"
           },
           {
+            "name": "extra_packets",
+            "type": "Vec < Vec < u8 > >",
+            "visibility": "pub",
+            "cfg": [],
+            "source_class": "production"
+          },
+          {
             "name": "merged",
             "type": "Vec < (ObjectGuid , u32) >",
             "visibility": "pub",

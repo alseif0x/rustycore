@@ -60,6 +60,11 @@ use crate::TradeHandlerCxLikeCpp;
 use crate::trade_contents::{
     TRADE_SLOT_TRADED_COUNT_LIKE_CPP, set_accepted_like_cpp, set_spell_like_cpp,
 };
+use crate::trade_spells::{
+    TradeSpellPlanLikeCpp, TradeSpellRejectLikeCpp, apply_trade_spell_caster_like_cpp,
+    apply_trade_spell_target_owner_like_cpp, build_trade_spell_packets_like_cpp,
+    trade_spell_cast_failed_bytes, validate_trade_spell_at_accept_like_cpp,
+};
 
 /// C++ `EQUIP_ERR_TOO_MUCH_GOLD`.
 pub const EQUIP_ERR_TOO_MUCH_GOLD_LIKE_CPP: i32 = InventoryResult::TooMuchGold as i32;
@@ -115,6 +120,8 @@ struct TradeCommitSnapshotLikeCpp {
     partner_items: Vec<ObjectGuid>,
     own_offer: u64,
     partner_offer: u64,
+    own_spell: Option<TradeSpellPlanLikeCpp>,
+    partner_spell: Option<TradeSpellPlanLikeCpp>,
 }
 
 impl TradeCommitSnapshotLikeCpp {
@@ -128,6 +135,8 @@ impl TradeCommitSnapshotLikeCpp {
             partner_items: self.own_items,
             own_offer: self.partner_offer,
             partner_offer: self.own_offer,
+            own_spell: self.partner_spell,
+            partner_spell: self.own_spell,
         }
     }
 }
@@ -231,6 +240,10 @@ impl TradeHandlerCxLikeCpp<'_> {
                     .map_or(0, |template| template.container_slots)
             }
         };
+
+        let difficulty_id = self.hub.shared().core.current_map_difficulty_id_like_cpp();
+        let spell_store = self.hub.catalogs.spell_store().map(Arc::clone);
+        let difficulty_store = self.hub.catalogs.difficulty_store().map(Arc::clone);
 
         self.run_trade_transition_like_cpp(|pair, cx, fx| {
             let partner_trade = pair
@@ -372,23 +385,52 @@ impl TradeHandlerCxLikeCpp<'_> {
             let _ = pair.own(|player| player.set_trade_in_accept_process_like_cpp(true));
             let _ = pair.partner(|player| player.set_trade_in_accept_process_like_cpp(true));
 
-            // The trade spells (`TradeHandler.cpp:373-436`). RustyCore has no
-            // trade-item spell target to cast a proposed enchantment on, so a
-            // set spell takes C++'s "can't be cast now" branch:
-            // `clearAcceptTradeMode`, then `SetSpell(0)`.
+            // The trade spells (`TradeHandler.cpp:358-427`, #1481): validate
+            // own proposed spell on partner's non-traded item, then partner's
+            // proposed spell on own non-traded item (`TARGET_FLAG_TRADE_ITEM`).
+            let mut own_spell_plan = None;
+            let mut partner_spell_plan = None;
             for side in [TradeSideLikeCpp::Own, TradeSideLikeCpp::Partner] {
-                let spell = pair
+                let spell_id = pair
                     .side(side, |player| {
                         player.trade_state_snapshot_like_cpp().map(|t| t.spell_id)
                     })
                     .flatten()
                     .unwrap_or(0);
-                if spell != 0 {
-                    let _ = pair.own(|player| player.set_trade_in_accept_process_like_cpp(false));
-                    let _ =
-                        pair.partner(|player| player.set_trade_in_accept_process_like_cpp(false));
-                    set_spell_like_cpp(pair, cx, side, 0, None, fx);
-                    return None;
+                if spell_id == 0 {
+                    continue;
+                }
+                let check = pair.read_both(|own, partner| {
+                    let (caster, target_owner) = match side {
+                        TradeSideLikeCpp::Own => (own, partner),
+                        TradeSideLikeCpp::Partner => (partner, own),
+                    };
+                    validate_trade_spell_at_accept_like_cpp(
+                        caster,
+                        target_owner,
+                        difficulty_id,
+                        spell_store.as_deref(),
+                        difficulty_store.as_deref(),
+                    )
+                });
+                match check {
+                    Some(Ok(plan)) => match side {
+                        TradeSideLikeCpp::Own => own_spell_plan = plan,
+                        TradeSideLikeCpp::Partner => partner_spell_plan = plan,
+                    },
+                    Some(Err(reject)) => {
+                        if let TradeSpellRejectLikeCpp::CheckCastFailed(reason) = reject {
+                            fx.packets
+                                .push((side, trade_spell_cast_failed_bytes(spell_id, reason)));
+                        }
+                        let _ =
+                            pair.own(|player| player.set_trade_in_accept_process_like_cpp(false));
+                        let _ = pair
+                            .partner(|player| player.set_trade_in_accept_process_like_cpp(false));
+                        set_spell_like_cpp(pair, cx, side, 0, None, fx);
+                        return None;
+                    }
+                    None => return None,
                 }
             }
 
@@ -407,6 +449,8 @@ impl TradeHandlerCxLikeCpp<'_> {
                 partner_items,
                 own_offer,
                 partner_offer,
+                own_spell: own_spell_plan,
+                partner_spell: partner_spell_plan,
             })
         })
         .flatten()
@@ -606,6 +650,27 @@ fn trade_persistence_request_like_cpp(
     // `SaveInventoryAndGoldToDB` for us, then for the trader.
     push_side(partner, own, own_receives);
     push_side(own, partner, partner_receives);
+    // Cast-item consumption (`Spell::TakeCastItem`, `TradeHandler.cpp:514-531`).
+    for (caster, spell_plan) in [
+        (own, snapshot.own_spell.as_ref()),
+        (partner, snapshot.partner_spell.as_ref()),
+    ] {
+        if let Some(cast_guid) = spell_plan.and_then(|plan| plan.cast_item_guid)
+            && let Some(item) = caster.trade_item_by_guid_like_cpp(cast_guid)
+        {
+            if item.count() > 1 {
+                items.push(PlayerTradeItemPersistenceLikeCpp::MergeInto {
+                    item_guid: item_db_guid(cast_guid),
+                    new_count: item.count() - 1,
+                });
+            } else {
+                items.push(PlayerTradeItemPersistenceLikeCpp::FullyMerged {
+                    item_guid: item_db_guid(cast_guid),
+                    from_owner_guid: item_db_guid(caster.guid()),
+                });
+            }
+        }
+    }
     PlayerTradePersistenceRequestLikeCpp {
         money: vec![
             PlayerTradeMoneyPersistenceLikeCpp {
@@ -986,34 +1051,91 @@ fn apply_committed_trade_on_target_like_cpp(
                 snapshot.partner_offer,
                 snapshot.own_offer,
             );
-            let own_side = pair.own(|own| {
-                let (stored, merged) =
-                    store_items_like_cpp(own, &partner_taken, &plan.own_receives);
+            let mut own_removed = removed_positions(&own_taken);
+            let mut partner_removed = removed_positions(&partner_taken);
+            let (own_stored, mut own_merged) = pair.own(|own| {
+                let res = store_items_like_cpp(own, &partner_taken, &plan.own_receives);
                 own.set_money(own_money_after);
-                own.clear_trade_like_cpp();
-                TradeSidePublicationLikeCpp {
-                    removed: removed_positions(&own_taken),
-                    stored,
-                    merged,
-                    money_before: plan.own_money_before,
-                    money_after: own_money_after,
-                    complete_packet: complete.clone(),
-                }
+                res
             })?;
-            let partner_side = pair.partner(|partner| {
-                let (stored, merged) =
-                    store_items_like_cpp(partner, &own_taken, &plan.partner_receives);
+            let (partner_stored, mut partner_merged) = pair.partner(|partner| {
+                let res = store_items_like_cpp(partner, &own_taken, &plan.partner_receives);
                 partner.set_money(partner_money_after);
-                partner.clear_trade_like_cpp();
-                TradeSidePublicationLikeCpp {
-                    removed: removed_positions(&partner_taken),
-                    stored,
-                    merged,
-                    money_before: plan.partner_money_before,
-                    money_after: partner_money_after,
-                    complete_packet: complete.clone(),
-                }
+                res
             })?;
+
+            // C++ `TradeHandler.cpp:514-518`: cast proposed trade spells on the
+            // partner's non-traded slot after item/money exchange and before
+            // clearing `m_trade` and sending `TRADE_STATUS_COMPLETE`.
+            let mut own_extra_packets = Vec::new();
+            let mut partner_extra_packets = Vec::new();
+            if let Some(own_spell) = snapshot.own_spell.as_ref()
+                && let Some((target_item_id, target_item_update)) = pair.partner(|partner| {
+                    apply_trade_spell_target_owner_like_cpp(partner, own_spell)
+                })
+                && let Some((map_id, instance_id, removed, merged)) =
+                    pair.own(|own| apply_trade_spell_caster_like_cpp(own, own_spell))
+            {
+                if let Some(removed) = removed {
+                    own_removed.push(removed);
+                }
+                if let Some(merged) = merged {
+                    own_merged.push(merged);
+                }
+                let (caster_pkts, target_pkts) = build_trade_spell_packets_like_cpp(
+                    own_spell,
+                    target_item_id,
+                    map_id,
+                    instance_id,
+                    target_item_update,
+                );
+                own_extra_packets.extend(caster_pkts);
+                partner_extra_packets.extend(target_pkts);
+            }
+            if let Some(partner_spell) = snapshot.partner_spell.as_ref()
+                && let Some((target_item_id, target_item_update)) =
+                    pair.own(|own| apply_trade_spell_target_owner_like_cpp(own, partner_spell))
+                && let Some((map_id, instance_id, removed, merged)) = pair
+                    .partner(|partner| apply_trade_spell_caster_like_cpp(partner, partner_spell))
+            {
+                if let Some(removed) = removed {
+                    partner_removed.push(removed);
+                }
+                if let Some(merged) = merged {
+                    partner_merged.push(merged);
+                }
+                let (caster_pkts, target_pkts) = build_trade_spell_packets_like_cpp(
+                    partner_spell,
+                    target_item_id,
+                    map_id,
+                    instance_id,
+                    target_item_update,
+                );
+                partner_extra_packets.extend(caster_pkts);
+                own_extra_packets.extend(target_pkts);
+            }
+
+            let _ = pair.own(|own| own.clear_trade_like_cpp());
+            let _ = pair.partner(|partner| partner.clear_trade_like_cpp());
+
+            let own_side = TradeSidePublicationLikeCpp {
+                removed: own_removed,
+                stored: own_stored,
+                merged: own_merged,
+                money_before: plan.own_money_before,
+                money_after: own_money_after,
+                extra_packets: own_extra_packets,
+                complete_packet: complete.clone(),
+            };
+            let partner_side = TradeSidePublicationLikeCpp {
+                removed: partner_removed,
+                stored: partner_stored,
+                merged: partner_merged,
+                money_before: plan.partner_money_before,
+                money_after: partner_money_after,
+                extra_packets: partner_extra_packets,
+                complete_packet: complete.clone(),
+            };
             Some((own_side, partner_side))
         })
         .flatten()
