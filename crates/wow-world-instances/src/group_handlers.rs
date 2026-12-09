@@ -637,17 +637,18 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             .facts
             .disbanded
             .then(|| outcome.facts.remaining_members.clone());
+        let group_category = outcome.group.group_category_like_cpp();
         self.lifecycle
             .persist_group_intents_like_cpp(gid, outcome.persistence)
             .await;
 
         if let Some(remaining) = dissolve_remaining {
-            // Group dissolved — notify last remaining member (if any).
-            if let Some(&last_guid) = remaining.first() {
-                if let Some(last) = registry.group_presence(last_guid) {
+            // Group dissolved — notify every remaining member (`Group::Disband`).
+            for &remaining_guid in &remaining {
+                if let Some(last) = registry.group_presence(remaining_guid) {
                     let command = ApplyGroupRemovalLikeCppCommand {
                         group_guid: gid,
-                        category: GROUP_CATEGORY_HOME_LIKE_CPP,
+                        category: group_category,
                         party_type: GROUP_TYPE_NONE_LIKE_CPP,
                         send_group_destroyed: true,
                         send_group_uninvite: false,
@@ -660,10 +661,10 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                 } else {
                     // C++ `Group::Disband` clears every connected member's
                     // group in the same operation (#743).
-                    registry.mark_group_state_reconciliation_like_cpp(last_guid);
+                    registry.mark_group_state_reconciliation_like_cpp(remaining_guid);
                 }
             }
-            self.detach_self_from_group_like_cpp();
+            self.detach_self_from_group_like_cpp(group_category);
             return GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite;
         }
 
@@ -671,7 +672,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         send_party_update(&outcome.group, &registry, vra);
 
         // 4. Uninvite self.
-        self.detach_self_from_group_like_cpp();
+        self.detach_self_from_group_like_cpp(group_category);
         GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupUninvite
     }
 
@@ -835,10 +836,15 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             }
         };
         let real_target_guid = target_snapshot.guid;
+        let canonical_target_name = if target_snapshot.player_name.is_empty() {
+            target_name
+        } else {
+            target_snapshot.player_name.clone()
+        };
 
         // Don't invite yourself (compare by real GUID from registry).
         if real_target_guid == my_guid {
-            self.send_party_result_like_cpp(target_name.clone(), party_result::BAD_PLAYER_NAME);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::BAD_PLAYER_NAME);
             return;
         }
 
@@ -848,7 +854,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             && self.hub.shared().player_is_game_master_like_cpp() != Some(true)
             && target_snapshot.is_game_master
         {
-            self.send_party_result_like_cpp(target_name.clone(), party_result::BAD_PLAYER_NAME);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::BAD_PLAYER_NAME);
             return;
         }
 
@@ -857,7 +863,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             && player_team_for_race_cpp(self.hub.shared().player_race_like_cpp())
                 != player_team_for_race_cpp(target_snapshot.race)
         {
-            self.send_party_result_like_cpp(target_name.clone(), party_result::WRONG_FACTION);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::WRONG_FACTION);
             return;
         }
 
@@ -869,7 +875,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             && inviter_map_id == target_snapshot.map_id
         {
             self.send_party_result_like_cpp(
-                target_name.clone(),
+                canonical_target_name,
                 party_result::TARGET_NOT_IN_INSTANCE,
             );
             return;
@@ -880,11 +886,11 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                 .instances
                 .resolved_dungeon_difficulty_id_like_cpp(self.hub.shared())
             else {
-                self.send_party_result_like_cpp(target_name.clone(), party_result::IGNORING_YOU);
+                self.send_party_result_like_cpp(canonical_target_name, party_result::IGNORING_YOU);
                 return;
             };
             if target_snapshot.dungeon_difficulty_id != inviter_difficulty_id {
-                self.send_party_result_like_cpp(target_name.clone(), party_result::IGNORING_YOU);
+                self.send_party_result_like_cpp(canonical_target_name, party_result::IGNORING_YOU);
                 return;
             }
         }
@@ -898,7 +904,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         )
         .await
         {
-            self.send_party_result_like_cpp(target_name.clone(), party_result::IGNORING_YOU);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::IGNORING_YOU);
             return;
         }
 
@@ -906,7 +912,7 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             && !target_social_has_inviter_friend_like_cpp(social_port, real_target_guid, my_guid)
                 .await
         {
-            self.send_party_result_like_cpp(target_name.clone(), party_result::INVITE_RESTRICTED);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::INVITE_RESTRICTED);
             return;
         }
 
@@ -950,14 +956,14 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             CreateGroupInviteResultLikeCpp::Created(invite) => invite,
             CreateGroupInviteResultLikeCpp::TargetAlreadyInvited => {
                 self.send_party_result_like_cpp(
-                    target_name.clone(),
+                    canonical_target_name,
                     party_result::ALREADY_IN_GROUP,
                 );
                 return;
             }
             CreateGroupInviteResultLikeCpp::TargetAlreadyGrouped => {
                 self.send_party_result_like_cpp(
-                    target_name.clone(),
+                    canonical_target_name,
                     party_result::ALREADY_IN_GROUP,
                 );
                 let invite = PartyInviteServer {
@@ -984,14 +990,17 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
                 return;
             }
             CreateGroupInviteResultLikeCpp::InviterNotLeaderOrAssistant => {
-                self.send_party_result_like_cpp(target_name.clone(), party_result::NOT_LEADER);
+                // C++ `GroupHandler.cpp:141`: `SendPartyResult(PARTY_OP_INVITE, "", ERR_NOT_LEADER)`.
+                self.send_party_result_like_cpp(String::new(), party_result::NOT_LEADER);
                 return;
             }
             CreateGroupInviteResultLikeCpp::GroupFull => {
-                self.send_party_result_like_cpp(target_name.clone(), party_result::GROUP_FULL);
+                // C++ `GroupHandler.cpp:147`: `SendPartyResult(PARTY_OP_INVITE, "", ERR_GROUP_FULL)`.
+                self.send_party_result_like_cpp(String::new(), party_result::GROUP_FULL);
                 return;
             }
-            CreateGroupInviteResultLikeCpp::MissingInviterGroup
+            CreateGroupInviteResultLikeCpp::InviterPendingInviteeNotCreated
+            | CreateGroupInviteResultLikeCpp::MissingInviterGroup
             | CreateGroupInviteResultLikeCpp::WrongCategory => return,
         };
 
@@ -1019,14 +1028,14 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         .await
         {
             group_reg.cancel_invite_like_cpp(pending, real_target_guid, invite);
-            self.send_party_result_like_cpp(target_name.clone(), party_result::BAD_PLAYER_NAME);
+            self.send_party_result_like_cpp(canonical_target_name, party_result::BAD_PLAYER_NAME);
             return;
         }
 
         // 7. Confirm back to self.
         self.publication_like_cpp()
             .send_packet_realm(&PartyCommandResult {
-                name: target_name,
+                name: canonical_target_name,
                 command: 0,
                 result: party_result::OK,
                 result_data: 0,
@@ -1431,13 +1440,14 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
             Err(_) => return GroupPublicationTailLikeCpp::None,
         };
         let should_disband = outcome.facts.disbanded;
+        let group_category = outcome.group.group_category_like_cpp();
         self.lifecycle
             .persist_group_intents_like_cpp(group_guid, outcome.persistence)
             .await;
 
         let cleanup_command = ApplyGroupRemovalLikeCppCommand {
             group_guid,
-            category: GROUP_CATEGORY_HOME_LIKE_CPP,
+            category: group_category,
             party_type: GROUP_TYPE_NONE_LIKE_CPP,
             send_group_destroyed: should_disband,
             send_group_uninvite: !should_disband,
@@ -1455,7 +1465,27 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
         }
 
         if should_disband {
-            self.detach_self_from_group_like_cpp();
+            for &remaining_guid in &outcome.facts.remaining_members {
+                if remaining_guid == sender_guid {
+                    continue;
+                }
+                if let Some(member) = registry.group_presence(remaining_guid) {
+                    let _ = registry.deliver_group_state_command_like_cpp(
+                        member.registration,
+                        SessionCommand::ApplyGroupRemovalLikeCpp(ApplyGroupRemovalLikeCppCommand {
+                            group_guid,
+                            category: group_category,
+                            party_type: GROUP_TYPE_NONE_LIKE_CPP,
+                            send_group_destroyed: true,
+                            send_group_uninvite: false,
+                            refresh_visible_gameobjects_or_spellclicks: true,
+                        }),
+                    );
+                } else {
+                    registry.mark_group_state_reconciliation_like_cpp(remaining_guid);
+                }
+            }
+            self.detach_self_from_group_like_cpp(group_category);
             return GroupPublicationTailLikeCpp::SyncThenVisibilityThenGroupDestroyed {
                 group_guid,
             };
@@ -1470,14 +1500,14 @@ impl<'a> GroupHandlerCxLikeCpp<'a> {
     }
 
     /// C++ `Player::SetGroup(nullptr)` + `ClearSubGroup` for the sender.
-    fn detach_self_from_group_like_cpp(&mut self) {
+    fn detach_self_from_group_like_cpp(&mut self, group_category: u8) {
         self.social
             .set_owned_player_group_like_cpp(&mut self.hub, None);
         self.social
             .clear_represented_group_subgroup_like_cpp(&mut self.hub);
         self.social.send_player_party_type_update_like_cpp(
             self.hub.shared(),
-            GROUP_CATEGORY_HOME_LIKE_CPP,
+            group_category,
             GROUP_TYPE_NONE_LIKE_CPP,
         );
     }
