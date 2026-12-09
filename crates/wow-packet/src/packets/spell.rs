@@ -31,7 +31,8 @@ pub use channel_and_delay::{
 };
 mod periodic_and_dispel;
 pub use periodic_and_dispel::{
-    SpellDispellData, SpellDispellLogPkt, SpellPeriodicAuraLogEffect, SpellPeriodicAuraLogPkt,
+    SpellDispellData, SpellDispellLogPkt, SpellInterruptLogPkt, SpellPeriodicAuraLogEffect,
+    SpellPeriodicAuraLogPkt,
 };
 
 mod cast_payload;

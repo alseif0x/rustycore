@@ -60,6 +60,7 @@ mod cast_prerequisites;
 mod cast_state;
 mod channel_and_missile;
 mod checks;
+mod class_effects;
 mod completion;
 mod destinations;
 mod execution;

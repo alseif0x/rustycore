@@ -181,7 +181,14 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
         .actual_spell_difficulty_id_like_cpp
         .unwrap_or_else(|| host.core().current_map_difficulty_id_like_cpp());
 
-    let (attributes, prevention_type, cast_interrupt_flags, facing_caster_flags, range_entry) = {
+    let (
+        attributes,
+        prevention_type,
+        school_mask,
+        cast_interrupt_flags,
+        facing_caster_flags,
+        range_entry,
+    ) = {
         let hub = host.hub_ref();
         let difficulties = hub.catalogs.difficulty_store().map(AsRef::as_ref);
         let spell_store = hub.catalogs.spell_store();
@@ -201,6 +208,17 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
                         .prevention_type_at_difficulty_like_cpp(id, difficulty_id, difficulties)
                         .ok()
                 })
+            })
+            .unwrap_or(0);
+        let school_mask = spell_store
+            .and_then(|store| {
+                store
+                    .hit_metadata_for_difficulty_like_cpp(
+                        spell_info.spell_id,
+                        difficulty_id,
+                        difficulties,
+                    )
+                    .map(|meta| u32::from(meta.school_mask))
             })
             .unwrap_or(0);
         let cast_interrupt_flags = spell_store
@@ -243,6 +261,7 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
         (
             attributes,
             prevention_type,
+            school_mask,
             cast_interrupt_flags,
             facing_caster_flags,
             range_entry,
@@ -253,13 +272,37 @@ pub fn check_client_cast_prerequisites_like_cpp<H: SpellExecutionHostLikeCpp>(
         return true;
     }
 
-    // 1. Caster CC flags and movement state from canonical Player.
-    let Some((unit_flags, movement_flags)) = host.core().with_owned_player_like_cpp(|player| {
-        let unit = player.unit();
-        (unit.unit_flags_like_cpp(), unit.movement_flags_like_cpp())
-    }) else {
+    // 1. Caster CC flags, school lockout, and movement state from canonical Player.
+    let Some((unit_flags, movement_flags, school_locked)) =
+        host.core().with_owned_player_like_cpp(|player| {
+            let unit = player.unit();
+            let check_school_lock = school_mask != 0
+                && (prevention_type & 1 != 0 || (prevention_type == 0 && (school_mask & !1) != 0));
+            let locked = check_school_lock
+                && unit.subsystems().spells.history.is_school_locked(
+                    school_mask,
+                    wow_world_core::session::unix_now_ms_like_cpp(),
+                );
+            (
+                unit.unit_flags_like_cpp(),
+                unit.movement_flags_like_cpp(),
+                locked,
+            )
+        })
+    else {
         return true;
     };
+
+    if school_locked {
+        send_cast_failed(
+            host,
+            cast_id,
+            spell_info.spell_id,
+            visual,
+            SpellCastResult::NotReady,
+        );
+        return false;
+    }
 
     if unit_flags.contains(UnitFlags::STUNNED)
         && attributes[5] & attributes::SPELL_ATTR5_ALLOW_WHILE_STUNNED == 0

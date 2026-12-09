@@ -125,6 +125,27 @@ impl ServerPacket for SpellDispellLogPkt {
     }
 }
 
+/// C++ `WorldPackets::CombatLog::SpellInterruptLog` (`CombatLogPackets.cpp:235-243`,
+/// `SMSG_SPELL_INTERRUPT_LOG = 0x2C1D`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpellInterruptLogPkt {
+    pub caster: ObjectGuid,
+    pub victim: ObjectGuid,
+    pub interrupted_spell_id: i32,
+    pub spell_id: i32,
+}
+
+impl ServerPacket for SpellInterruptLogPkt {
+    const OPCODE: ServerOpcodes = ServerOpcodes::SpellInterruptLog;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.caster);
+        pkt.write_packed_guid(&self.victim);
+        pkt.write_int32(self.interrupted_spell_id);
+        pkt.write_int32(self.spell_id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,5 +206,24 @@ mod tests {
         assert_eq!(&dispell[11..15], &1_u32.to_le_bytes());
         assert_eq!(&dispell[15..19], &118_i32.to_le_bytes());
         assert_eq!(dispell[19], 0x80);
+    }
+
+    #[test]
+    fn spell_interrupt_log_matches_cpp_343_wire_layout() {
+        let bytes = SpellInterruptLogPkt {
+            caster: ObjectGuid::EMPTY,
+            victim: ObjectGuid::EMPTY,
+            interrupted_spell_id: 116,
+            spell_id: 1766,
+        }
+        .to_bytes();
+        assert_eq!(
+            &bytes[..2],
+            &(ServerOpcodes::SpellInterruptLog as u16).to_le_bytes()
+        );
+        // 2 (opcode) + 2 (empty caster) + 2 (empty victim) + 4 (interrupted) + 4 (spell_id) = 14
+        assert_eq!(bytes.len(), 14);
+        assert_eq!(&bytes[6..10], &116_i32.to_le_bytes());
+        assert_eq!(&bytes[10..14], &1766_i32.to_le_bytes());
     }
 }

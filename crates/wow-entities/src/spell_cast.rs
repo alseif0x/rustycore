@@ -97,8 +97,11 @@ pub struct SpellCastMetadata {
     /// `ProcChainHardLimit = 10` to prevent infinite proc recursion.
     pub proc_chain_length_like_cpp: i32,
     /// C++ `SPELLVALUE_BASE_POINT0` override used by
-    /// `SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE` (`SpellAuraEffects.cpp:5980`).
+    /// `SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE` (`SpellAuraEffects.cpp:5980`)
+    /// and `SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE` (`SpellEffects.cpp:576`).
     pub triggered_effect_base_points_override_like_cpp: Option<i32>,
+    /// Recursion guard for `SPELL_EFFECT_TRIGGER_SPELL*` chains (#34).
+    pub trigger_depth_like_cpp: u8,
 }
 
 impl Default for SpellCastMetadata {
@@ -135,6 +138,7 @@ impl Default for SpellCastMetadata {
             triggering_aura_spell_id_like_cpp: None,
             proc_chain_length_like_cpp: 0,
             triggered_effect_base_points_override_like_cpp: None,
+            trigger_depth_like_cpp: 0,
         }
     }
 }

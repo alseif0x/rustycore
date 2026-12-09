@@ -508,6 +508,11 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
         .clear_represented_spell_execute_log_effects_like_cpp();
     let mut proc_damage_dealt: u32 = 0;
     let mut proc_heal_dealt: u32 = 0;
+    let last_weapon_damage_effect_index = direct_spell_effects_like_cpp
+        .iter()
+        .filter(|(eff, ..)| super::class_effects::is_weapon_damage_effect_like_cpp(*eff))
+        .map(|(_, _, idx, ..)| *idx)
+        .last();
     for (
         direct_effect_type,
         raw_direct_effect_base_points,
@@ -1032,6 +1037,122 @@ pub async fn execute_spell_with_visual_and_target_data_with_metadata_and_generat
                     item_guid_generator,
                 )
                 .await;
+            }
+            x if super::class_effects::is_weapon_damage_effect_like_cpp(x) => {
+                if Some(direct_effect_index) == last_weapon_damage_effect_index {
+                    let dealt = super::class_effects::apply_weapon_damage_effects_like_cpp(
+                        host,
+                        item_guid_generator,
+                        &spell_info,
+                        spell_id,
+                        direct_effect_index,
+                        direct_effect_bonus_coefficient_from_ap,
+                        caster_guid,
+                        target_guid,
+                        cast_id,
+                        spell_visual_id,
+                        metadata,
+                    )
+                    .await?;
+                    proc_damage_dealt = proc_damage_dealt.saturating_add(dealt);
+                }
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_INTERRUPT_CAST => {
+                let _ = super::class_effects::apply_interrupt_cast_effect_like_cpp(
+                    host,
+                    spell_id,
+                    direct_effect_base_points,
+                    caster_guid,
+                    target_guid,
+                    spell_difficulty_id,
+                );
+            }
+            x if super::class_effects::is_trigger_spell_effect_like_cpp(x) => {
+                let with_value = matches!(
+                    x,
+                    wow_data::spell::spell_effect_types::SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
+                        | wow_data::spell::spell_effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
+                );
+                super::class_effects::apply_trigger_spell_effect_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    direct_effect_trigger_spell,
+                    with_value.then_some(direct_effect_base_points),
+                    caster_guid,
+                    target_guid,
+                    cast_id,
+                    direct_effect_target_data,
+                    metadata,
+                )
+                .await?;
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_CHARGE
+                || x == wow_data::spell::spell_effect_types::SPELL_EFFECT_CHARGE_DEST =>
+            {
+                super::class_effects::apply_charge_effect_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    x,
+                    direct_effect_trigger_spell,
+                    caster_guid,
+                    target_guid,
+                    cast_id,
+                    direct_effect_target_data,
+                    &target_data,
+                    metadata,
+                )
+                .await?;
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_KNOCK_BACK
+                || x == wow_data::spell::spell_effect_types::SPELL_EFFECT_KNOCK_BACK_DEST =>
+            {
+                let _ = super::class_effects::apply_knock_back_effect_like_cpp(
+                    host,
+                    x,
+                    direct_effect_misc_value_1,
+                    direct_effect_base_points,
+                    caster_guid,
+                    target_guid,
+                    direct_effect_target_data,
+                    &target_data,
+                );
+            }
+            x if matches!(
+                x,
+                wow_data::spell::spell_effect_types::SPELL_EFFECT_LEAP
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_LEAP_BACK
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_JUMP
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_JUMP_DEST
+                    | wow_data::spell::spell_effect_types::SPELL_EFFECT_JUMP_DEST_2
+            ) =>
+            {
+                let _ = super::class_effects::apply_leap_or_jump_effect_like_cpp(
+                    host,
+                    &spell_info,
+                    x,
+                    direct_effect_index,
+                    direct_effect_misc_value_1,
+                    direct_effect_base_points,
+                    caster_guid,
+                    target_guid,
+                    direct_effect_target_data,
+                    &target_data,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_SUMMON => {
+                if let Ok(entry) = u32::try_from(direct_effect_misc_value_1) {
+                    let _ = super::class_effects::apply_summon_creature_effect_like_cpp(
+                        host,
+                        creature_spawn_catalogs,
+                        entry,
+                        caster_guid,
+                        direct_effect_target_data,
+                        &target_data,
+                    )
+                    .await;
+                }
             }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
