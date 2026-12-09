@@ -293,6 +293,15 @@ impl SpellStore {
         }
     }
     #[allow(dead_code)]
+    pub fn insert_required_areas_id_like_cpp(&mut self, spell_id: i32, required_areas_id: u16) {
+        if required_areas_id == 0 {
+            self.spell_required_areas_id_like_cpp.remove(&spell_id);
+        } else {
+            self.spell_required_areas_id_like_cpp
+                .insert(spell_id, required_areas_id);
+        }
+    }
+    #[allow(dead_code)]
     pub fn insert_spell_range_index_like_cpp(
         &mut self,
         spell_id: i32,

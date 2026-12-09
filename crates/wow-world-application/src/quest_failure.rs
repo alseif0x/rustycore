@@ -89,6 +89,33 @@ where
     Ok(())
 }
 
+fn spell_area_quest_status_like_cpp<H: QuestSessionHostLikeCpp>(
+    host: &H,
+    quest_id: u32,
+    require_status_authority: bool,
+) -> Option<u8> {
+    if require_status_authority {
+        return wow_world_quest::represented_spell_area_quest_status_like_cpp(host, quest_id);
+    }
+    let state = host.player_quest_gameplay_snapshot_like_cpp()?;
+    if state.rewarded_quest_ids_like_cpp().contains(&quest_id)
+        && host
+            .hub_ref()
+            .catalogs
+            .represented_quest_can_increase_rewarded_counters_like_cpp(quest_id)
+            .unwrap_or(true)
+    {
+        return Some(wow_constants::quest::QUEST_STATUS_REWARDED_LIKE_CPP);
+    }
+    Some(
+        state
+            .statuses_like_cpp()
+            .get(&quest_id)
+            .map(|quest| quest.status)
+            .unwrap_or(wow_constants::quest::QUEST_STATUS_NONE_LIKE_CPP),
+    )
+}
+
 /// Source SpellMgr.cpp:713–811. Missing battleground/battlefield owners are
 /// retained as errors rather than interpreted as a successful requirement.
 fn spell_area_fits<H: QuestSessionHostLikeCpp>(
@@ -96,6 +123,7 @@ fn spell_area_fits<H: QuestSessionHostLikeCpp>(
     area: &SpellAreaLikeCpp,
     zone: u32,
     sub_area: u32,
+    require_status_authority: bool,
 ) -> Result<bool, &'static str> {
     let (gender, race, battleground) = host
         .core()
@@ -123,7 +151,7 @@ fn spell_area_fits<H: QuestSessionHostLikeCpp>(
         (area.quest_end, area.quest_end_status),
     ] {
         if quest != 0 {
-            let status = wow_world_quest::represented_spell_area_quest_status_like_cpp(host, quest)
+            let status = spell_area_quest_status_like_cpp(host, quest, require_status_authority)
                 .ok_or("SpellArea quest authority is unavailable")?;
             if (1_u32
                 .checked_shl(u32::from(status))
@@ -190,7 +218,7 @@ where
     let mut casts = BTreeSet::new();
     for row in rows {
         if row.flags & SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP != 0
-            && spell_area_fits(host, row, zone, sub_area)?
+            && spell_area_fits(host, row, zone, sub_area, false)?
             && !host
                 .hub_ref()
                 .player_has_visible_aura_spell_like_cpp(row.spell_id as i32)
@@ -243,8 +271,117 @@ where
     cast_spell_area_auras_like_cpp(host, catalogs, zone, 0, zone).await
 }
 
-/// C++ `Player::UpdateAreaDependentAuras` spell-area casts, excluding the
-/// separate `SpellInfo::CheckLocation` removal pass.
+const SPELL_ATTR4_ONLY_FLYING_AREAS_LIKE_CPP: u32 = 0x0400_0000;
+const SPELL_ATTR6_NOT_IN_RAID_INSTANCES_LIKE_CPP: u32 = 0x0000_0800;
+const SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS_LIKE_CPP: u32 = 0x0000_0004;
+const SPELL_ATTR8_NOT_IN_BATTLEGROUND_LIKE_CPP: u32 = 0x1000_0000;
+const SPELL_AURA_MOUNT_RESTRICTIONS_LIKE_CPP: i32 = 336;
+const AREA_MOUNT_FLAG_ALLOW_FLYING_MOUNTS_LIKE_CPP: u32 = 0x02;
+
+/// C++ `SpellInfo::CheckLocation` (`SpellInfo.cpp:1970-2052`) evaluated for
+/// `Player::UpdateAreaDependentAuras` (`Player.cpp:24981-24999`).
+fn spell_passes_check_location_like_cpp<H: QuestSessionHostLikeCpp>(
+    host: &H,
+    spell_id: i32,
+    map_id: u32,
+    zone: u32,
+    area: u32,
+    difficulty_id: u8,
+    mount_restriction_flags: Option<u32>,
+) -> Result<bool, &'static str> {
+    let hub = host.hub_ref();
+    if let Some(spell_store) = hub.catalogs.spell_catalogs.spell_store.as_deref() {
+        let required_areas_id = spell_store.required_areas_id_like_cpp(spell_id);
+        if required_areas_id > 0 {
+            let in_area_group = hub
+                .catalogs
+                .area_table_store
+                .as_deref()
+                .is_some_and(|areas| areas.is_in_area_group_like_cpp(required_areas_id, area));
+            if !in_area_group {
+                return Ok(false);
+            }
+        }
+
+        if let Some(attrs) = spell_store.misc_attributes_for_difficulty_like_cpp(
+            spell_id,
+            difficulty_id,
+            hub.catalogs.difficulty_store.as_deref(),
+        ) {
+            if attrs[4] & SPELL_ATTR4_ONLY_FLYING_AREAS_LIKE_CPP != 0 {
+                let mount_flags = match mount_restriction_flags {
+                    Some(flags) => flags,
+                    None => hub
+                        .catalogs
+                        .area_table_store
+                        .as_deref()
+                        .and_then(|areas| areas.get(area))
+                        .map_or(0, |entry| entry.mount_flags as u32),
+                };
+                if mount_flags & AREA_MOUNT_FLAG_ALLOW_FLYING_MOUNTS_LIKE_CPP == 0 {
+                    return Ok(false);
+                }
+            }
+
+            if attrs[6] & SPELL_ATTR6_NOT_IN_RAID_INSTANCES_LIKE_CPP != 0 {
+                let map_entry = hub
+                    .catalogs
+                    .maps
+                    .store
+                    .as_deref()
+                    .and_then(|maps| maps.get(map_id));
+                if map_entry.is_none_or(|entry| entry.is_raid()) {
+                    return Ok(false);
+                }
+            }
+
+            if attrs[8] & SPELL_ATTR8_REMOVE_OUTSIDE_DUNGEONS_AND_RAIDS_LIKE_CPP != 0 {
+                let map_entry = hub
+                    .catalogs
+                    .maps
+                    .store
+                    .as_deref()
+                    .and_then(|maps| maps.get(map_id));
+                if map_entry.is_none_or(|entry| !entry.is_dungeon()) {
+                    return Ok(false);
+                }
+            }
+
+            if attrs[8] & SPELL_ATTR8_NOT_IN_BATTLEGROUND_LIKE_CPP != 0 {
+                let map_entry = hub
+                    .catalogs
+                    .maps
+                    .store
+                    .as_deref()
+                    .and_then(|maps| maps.get(map_id));
+                if map_entry.is_none_or(|entry| entry.is_battleground()) {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+
+    if let (Ok(spell_id_u32), Some(spell_area_store)) = (
+        u32::try_from(spell_id),
+        hub.catalogs.spell_catalogs.spell_area_store.as_deref(),
+    ) {
+        let bounds = spell_area_store.spell_area_map_bounds_like_cpp(spell_id_u32);
+        if !bounds.is_empty() {
+            for row in bounds {
+                if spell_area_fits(host, row, zone, area, false)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
+}
+
+/// C++ `Player::UpdateAreaDependentAuras` (`Player.cpp:24981-24999`):
+/// removes owned auras failing `SpellInfo::CheckLocation` before autocasting
+/// eligible subzone `spell_area` rows.
 pub async fn update_area_dependent_auras_like_cpp<H>(
     host: &mut H,
     catalogs: ResurrectionOperationCatalogs<'_>,
@@ -252,12 +389,90 @@ pub async fn update_area_dependent_auras_like_cpp<H>(
 where
     H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
 {
-    let (zone, area) = host
-        .hub_ref()
-        .player_world_local_state_like_cpp()
-        .ok_or("Area aura world state is unavailable")?
-        .zone_area_like_cpp();
+    let (zone, area, map_id, difficulty_id) = {
+        let hub = host.hub_ref();
+        let local = hub
+            .player_world_local_state_like_cpp()
+            .ok_or("Area aura world state is unavailable")?;
+        if !local.has_zone_area_authority_like_cpp() {
+            return Err("Area aura zone and area authority is unavailable");
+        }
+        let (zone, area) = local.zone_area_like_cpp();
+        (
+            zone,
+            area,
+            u32::from(host.core().player_map_id_like_cpp()),
+            host.core().current_map_difficulty_id_like_cpp(),
+        )
+    };
+
+    let removals = {
+        let hub = host.hub_ref();
+        let mut active_spells = BTreeSet::new();
+        let mut mount_restriction_flags: Option<u32> = None;
+        if let Some(visible_auras) = hub.resolved_player_visible_auras_like_cpp() {
+            let spell_store = hub.catalogs.spell_catalogs.spell_store.as_deref();
+            for aura in visible_auras.values() {
+                if aura.spell_id > 0 {
+                    active_spells.insert(aura.spell_id);
+                    if let Some(spell) = spell_store.and_then(|store| store.get(aura.spell_id)) {
+                        for effect in spell.effects() {
+                            if effect.effect_aura == SPELL_AURA_MOUNT_RESTRICTIONS_LIKE_CPP {
+                                *mount_restriction_flags.get_or_insert(0) |=
+                                    effect.effect_misc_value_1 as u32;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let mut removals = BTreeSet::new();
+        for spell_id in active_spells {
+            if !spell_passes_check_location_like_cpp(
+                host,
+                spell_id,
+                map_id,
+                zone,
+                area,
+                difficulty_id,
+                mount_restriction_flags,
+            )? {
+                removals.insert(spell_id);
+            }
+        }
+        removals
+    };
+
+    for spell_id in removals {
+        let _ = wow_world_spell::remove_represented_auras_due_to_spell_like_cpp(host, spell_id);
+    }
+
     cast_spell_area_auras_like_cpp(host, catalogs, zone, area, area).await
+}
+
+/// C++ `Player::UpdateQuestObjectiveProgress` (`Player.cpp:16336-16340`):
+/// runs `UpdateZoneDependentAuras` followed by `UpdateAreaDependentAuras`,
+/// logging any failure without aborting the second pass.
+pub async fn update_zone_and_area_dependent_auras_like_cpp<H>(
+    host: &mut H,
+    catalogs: ResurrectionOperationCatalogs<'_>,
+) where
+    H: QuestSessionHostLikeCpp + CorpseHostLikeCpp + wow_world_spell::PlayerCastHostLikeCpp,
+{
+    if let Err(reason) = update_zone_dependent_auras_like_cpp(host, catalogs).await {
+        tracing::warn!(
+            account = host.core().account_id,
+            reason,
+            "Quest objective zone aura update failed"
+        );
+    }
+    if let Err(reason) = update_area_dependent_auras_like_cpp(host, catalogs).await {
+        tracing::warn!(
+            account = host.core().account_id,
+            reason,
+            "Quest objective area aura update failed"
+        );
+    }
 }
 
 /// Source Player.cpp:15626–15672. Freeze the sets for this one quest, run
@@ -296,7 +511,7 @@ where
             let (zone, area) = local.zone_area_like_cpp();
             for row in rows {
                 if row.flags & SPELL_AREA_FLAG_AUTOREMOVE_LIKE_CPP != 0
-                    && !spell_area_fits(host, row, zone, area)?
+                    && !spell_area_fits(host, row, zone, area, true)?
                 {
                     removals.insert(row.spell_id);
                 } else if row.flags & SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP != 0

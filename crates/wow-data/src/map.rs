@@ -59,6 +59,18 @@ impl MapEntry {
         matches!(self.instance_type, MAP_INSTANCE | MAP_RAID | MAP_SCENARIO) && !self.is_garrison()
     }
 
+    pub const fn is_raid(self) -> bool {
+        self.instance_type == MAP_RAID
+    }
+
+    pub const fn is_battleground(self) -> bool {
+        self.instance_type == MAP_BATTLEGROUND
+    }
+
+    pub const fn is_scenario_like_cpp(self) -> bool {
+        self.instance_type == MAP_SCENARIO
+    }
+
     /// C++ `MapEntry::Instanceable()`; garrison flags do not exempt instance/scenario maps.
     pub const fn is_instanceable_like_cpp(self) -> bool {
         matches!(

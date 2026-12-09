@@ -166,6 +166,11 @@ impl QuestObjectiveAccessLikeCpp<'_> {
         self.core.player_guid()
     }
 
+    pub fn player_position_like_cpp(&self) -> Option<wow_core::Position> {
+        self.core
+            .with_owned_player_like_cpp(|player| player.unit().world().position())
+    }
+
     pub fn account_id_like_cpp(&self) -> u32 {
         self.core.account_id
     }

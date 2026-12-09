@@ -41,6 +41,7 @@ impl SpellStore {
             power_cost_payload_loaded_like_cpp: false,
             spell_focus_requirements_like_cpp: HashMap::new(),
             spell_facing_caster_flags_like_cpp: HashMap::new(),
+            spell_required_areas_id_like_cpp: HashMap::new(),
         }
     }
     pub(super) fn make_pair64_like_cpp(low: i32, high: i32) -> u64 {
@@ -789,7 +790,7 @@ impl SpellStore {
     ) {
         // C++'s DB2 iteration assigns this DIFFICULTY_NONE slot in record-ID
         // order, so a duplicated SpellID resolves to the highest record ID.
-        let mut effective_by_spell: HashMap<i32, (u32, u16, u8)> = HashMap::new();
+        let mut effective_by_spell: HashMap<i32, (u32, u16, u8, u16)> = HashMap::new();
         for entry in spell_casting_requirements_store.entries_like_cpp() {
             effective_by_spell
                 .entry(entry.spell_id)
@@ -799,6 +800,7 @@ impl SpellStore {
                             entry.id,
                             entry.requires_spell_focus,
                             entry.facing_caster_flags,
+                            entry.required_areas_id,
                         );
                     }
                 })
@@ -806,26 +808,33 @@ impl SpellStore {
                     entry.id,
                     entry.requires_spell_focus,
                     entry.facing_caster_flags,
+                    entry.required_areas_id,
                 ));
         }
 
         self.spell_focus_requirements_like_cpp = effective_by_spell
             .iter()
-            .map(|(&spell_id, &(_, requires_spell_focus, _))| {
+            .map(|(&spell_id, &(_, requires_spell_focus, _, _))| {
                 (spell_id, u32::from(requires_spell_focus))
             })
             .collect();
         self.spell_facing_caster_flags_like_cpp = effective_by_spell
             .iter()
-            .filter_map(|(&spell_id, &(_, _, facing_caster_flags))| {
+            .filter_map(|(&spell_id, &(_, _, facing_caster_flags, _))| {
                 (facing_caster_flags != 0).then_some((spell_id, facing_caster_flags))
+            })
+            .collect();
+        self.spell_required_areas_id_like_cpp = effective_by_spell
+            .iter()
+            .filter_map(|(&spell_id, &(_, _, _, required_areas_id))| {
+                (required_areas_id != 0).then_some((spell_id, required_areas_id))
             })
             .collect();
 
         for spell in self.spells.values_mut() {
             spell.requires_spell_focus = effective_by_spell
                 .get(&spell.spell_id)
-                .map_or(0, |(_, requires_spell_focus, _)| {
+                .map_or(0, |(_, requires_spell_focus, _, _)| {
                     u32::from(*requires_spell_focus)
                 });
         }
@@ -984,6 +993,13 @@ impl SpellStore {
     /// C++ `SpellInfo::FacingCasterFlags` from `SpellCastingRequirements.db2`.
     pub fn facing_caster_flags_like_cpp(&self, spell_id: i32) -> u8 {
         self.spell_facing_caster_flags_like_cpp
+            .get(&spell_id)
+            .copied()
+            .unwrap_or(0)
+    }
+    /// C++ `SpellInfo::RequiredAreasID` from `SpellCastingRequirements.db2`.
+    pub fn required_areas_id_like_cpp(&self, spell_id: i32) -> u16 {
+        self.spell_required_areas_id_like_cpp
             .get(&spell_id)
             .copied()
             .unwrap_or(0)
