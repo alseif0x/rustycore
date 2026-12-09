@@ -766,19 +766,19 @@ fn move_init_active_mover_complete_sets_cpp_transport_state() {
     let before = crate::session::game_time_ms_like_cpp();
 
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 25);
+    let after = crate::session::game_time_ms_like_cpp();
 
     assert!(
         session.active_player_local_flags_like_cpp()
             & crate::session::PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP
             != 0
     );
-    assert!(session.active_player_transport_server_time_like_cpp() >= 0);
+    let actual = session.active_player_transport_server_time_like_cpp();
+    let expected_min = before.wrapping_sub(25) as i32;
+    let expected_max = after.wrapping_sub(25) as i32;
     assert!(
-        session.active_player_transport_server_time_like_cpp()
-            <= crate::session::game_time_ms_like_cpp() as i32
-    );
-    assert!(
-        session.active_player_transport_server_time_like_cpp() >= before.saturating_sub(25) as i32
+        actual >= expected_min && actual <= expected_max,
+        "expected wrapping uint32 diff in {expected_min}..={expected_max}, got {actual}"
     );
     assert_eq!(session.movement_visibility_refresh_requests_like_cpp(), 0);
 }

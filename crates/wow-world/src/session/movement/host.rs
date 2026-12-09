@@ -1,9 +1,7 @@
 // Copyright (c) 2026 alseif0x
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! World-side adapters for the movement bodies (#1363 slice 4b) and the
-//! teleport bodies (slice 11a) that moved to `wow_world_entities`. Each
-//! method delegates to the same-named session operation (or field).
+//! World-side adapters for movement and teleport bodies in `wow_world_entities`.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -13,6 +11,7 @@ use wow_world_entities::PlayerMovementHostLikeCpp;
 use super::*;
 
 impl PlayerMovementHostLikeCpp for WorldSession {
+    type AreaTriggerCatalogsLikeCpp = AreaTriggerCatalogsLikeCpp;
     fn apply_native_player_damage_like_cpp<'a>(
         &'a mut self,
         damage: u32,
@@ -38,7 +37,6 @@ impl PlayerMovementHostLikeCpp for WorldSession {
             result
         })
     }
-    type AreaTriggerCatalogsLikeCpp = AreaTriggerCatalogsLikeCpp;
 
     fn resolved_has_represented_aura_effect_like_cpp(
         &self,
@@ -46,26 +44,21 @@ impl PlayerMovementHostLikeCpp for WorldSession {
     ) -> Option<bool> {
         wow_world_spell::resolved_has_represented_aura_effect_like_cpp(self, effect)
     }
-
     fn resolved_total_represented_aura_multiplier_like_cpp(
         &self,
         effect: RepresentedAuraEffectLikeCpp,
     ) -> Option<f32> {
         wow_world_spell::resolved_total_represented_aura_multiplier_like_cpp(self, effect)
     }
-
     fn remove_auras_with_interrupt_flags_like_cpp(&mut self, flags: u32, flags2: u32) -> usize {
         wow_world_spell::remove_auras_with_interrupt_flags_like_cpp(self, flags, flags2)
     }
-
     fn interrupt_active_spell_cast_on_movement_like_cpp(&mut self) -> bool {
         wow_world_spell::interrupt_active_player_cast_on_movement_like_cpp(self)
     }
-
     fn update_zone_represented_like_cpp(&mut self, new_zone: u32, new_area: u32) -> bool {
         wow_world_instances::update_zone_represented_like_cpp(self, new_zone, new_area)
     }
-
     fn check_area_explore_and_outdoor_represented_with_catalogs_like_cpp(
         &mut self,
         progression: &ProgressionCatalogsLikeCpp,
@@ -77,25 +70,21 @@ impl PlayerMovementHostLikeCpp for WorldSession {
             area_id,
         )
     }
-
     fn update_visibility_with_catalogs_like_cpp(
         &mut self,
         creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
     ) -> impl Future<Output = ()> + Send {
         wow_world_entities::update_visibility_with_catalogs_like_cpp(self, creature_spawn_catalogs)
     }
-
     fn check_area_triggers_with_catalogs_like_cpp(
         &mut self,
         catalogs: &AreaTriggerCatalogsLikeCpp,
     ) -> impl Future<Output = ()> + Send {
         wow_world_instances::check_area_triggers_with_catalogs_like_cpp(self, catalogs)
     }
-
     fn sync_player_registry_state_like_cpp(&self) {
         WorldSession::sync_player_registry_state_like_cpp(self)
     }
-
     fn apply_represented_durability_loss_all_like_cpp(
         &mut self,
         percent: f64,
@@ -105,9 +94,19 @@ impl PlayerMovementHostLikeCpp for WorldSession {
             self, percent, inventory,
         )
     }
-
     fn taxi_node_map_ids_like_cpp(&self) -> &HashMap<u32, u16> {
         &self.view.taxi_node_map_ids_like_cpp
+    }
+    fn trigger_jump_proc_with_generator_like_cpp<'a>(
+        &'a mut self,
+        creature_spawns: &'a CreatureSpawnCatalogsLikeCpp,
+        item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        wow_world_spell::trigger_player_jump_proc_like_cpp(
+            self,
+            creature_spawns,
+            item_guid_generator,
+        )
     }
 }
 

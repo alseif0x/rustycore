@@ -137,12 +137,27 @@ pub(super) fn clear_active_player_transport_server_time_override_for_far_telepor
 >(
     host: &mut H,
 ) {
-    let _ = host
-        .hub_mut()
-        .mutate_active_player_update_state_like_cpp(|state| {
-            state.active_local_flags &= !PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP;
-            state.active_transport_server_time = 0;
-        });
+    let updated_canonical = host
+        .core()
+        .with_owned_player_mut_like_cpp(|player| {
+            player.remove_player_local_flags_like_cpp(
+                PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
+            );
+            player.set_transport_server_time_like_cpp(0);
+        })
+        .is_some();
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if !updated_canonical {
+        let _ = host
+            .hub_mut()
+            .mutate_active_player_update_state_like_cpp(|state| {
+                state.active_local_flags &=
+                    !PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP;
+                state.active_transport_server_time = 0;
+            });
+    }
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = updated_canonical;
     host.sync_current_player_session_visibility_detection_like_cpp();
 }
 

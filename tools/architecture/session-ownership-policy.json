@@ -38712,6 +38712,19 @@
           "module": "crate::session",
           "trait_path": "PlayerMovementHostLikeCpp",
           "kind": "method",
+          "name": "trigger_jump_proc_with_generator_like_cpp",
+          "visibility": "private",
+          "signature": "fn trigger_jump_proc_with_generator_like_cpp < 'a > (& 'a mut self , creature_spawns : & 'a CreatureSpawnCatalogsLikeCpp , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator ,) -> impl Future < Output = () > + Send + 'a",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "PlayerMovementHostLikeCpp",
+          "kind": "method",
           "name": "update_visibility_with_catalogs_like_cpp",
           "visibility": "private",
           "signature": "fn update_visibility_with_catalogs_like_cpp (& mut self , creature_spawn_catalogs : & CreatureSpawnCatalogsLikeCpp ,) -> impl Future < Output = () > + Send",

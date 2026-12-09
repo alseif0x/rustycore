@@ -438,32 +438,45 @@ pub async fn force_update_visibility_with_catalogs_like_cpp<H: VisibilitySession
     crate::update_visibility_with_catalogs_like_cpp(host, creature_spawn_catalogs).await;
 }
 
+/// C++ `WorldSession::HandleMoveInitActiveMoverComplete` (`MovementHandler.cpp:808-814`):
+/// ```cpp
+/// _player->SetPlayerLocalFlag(PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME);
+/// _player->SetTransportServerTime(GameTime::GetGameTimeMS() - moveInitActiveMoverComplete.Ticks);
+/// _player->UpdateObjectVisibility(false);
+/// ```
+/// Marks `LocalFlags` and `TransportServerTime` dirty on the canonical `Player`
+/// so the normal object-update pass emits the VALUES delta (never a standalone
+/// `SMSG_UPDATE_OBJECT`), uses uint32 wrapping subtraction for `TransportServerTime`,
+/// and marks `VISIBILITY_CHANGED` whenever the player is in the world.
 pub fn apply_move_init_active_mover_complete_like_cpp<H: VisibilitySessionHostLikeCpp>(
     host: &mut H,
     ticks: u32,
 ) {
     let transport_server_time =
-        wow_world_core::session::game_time_ms_like_cpp().saturating_sub(ticks) as i32;
-    if host
-        .hub_mut()
-        .mutate_active_player_update_state_like_cpp(|state| {
-            state.active_local_flags |= PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP;
-            state.active_transport_server_time = transport_server_time;
+        wow_world_core::session::game_time_ms_like_cpp().wrapping_sub(ticks) as i32;
+    let updated_canonical = host
+        .core()
+        .with_owned_player_mut_like_cpp(|player| {
+            player.set_player_local_flags_like_cpp(
+                PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
+            );
+            player.set_transport_server_time_like_cpp(transport_server_time);
+            let object = player.unit_mut().world_mut().object_mut();
+            if object.is_in_world() {
+                object.add_to_notify(ObjectNotifyFlags::VISIBILITY_CHANGED);
+            }
         })
-        .is_none()
-    {
-        return;
+        .is_some();
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if !updated_canonical {
+        let _ = host
+            .hub_mut()
+            .mutate_active_player_update_state_like_cpp(|state| {
+                state.active_local_flags |=
+                    PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP;
+                state.active_transport_server_time = transport_server_time;
+            });
     }
-    sync_current_player_session_visibility_detection_like_cpp(host);
-    // MovementHandler.cpp:808 -> Player::UpdateObjectVisibility(false).
-    // No scanner or packet fanout here: ProcessRelocationNotifies owns the
-    // active-grid/timer phase and consumes this mark after selection.
-    host.core().with_owned_player_mut_like_cpp(|player| {
-        let object = player.unit_mut().world_mut().object_mut();
-        if object.is_in_world() {
-            object.add_to_notify(ObjectNotifyFlags::VISIBILITY_CHANGED);
-        }
-    });
-    host.hub_ref()
-        .send_active_player_transport_server_time_update_like_cpp();
+    #[cfg(not(any(test, feature = "test-fixtures")))]
+    let _ = updated_canonical;
 }

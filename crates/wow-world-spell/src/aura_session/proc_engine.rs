@@ -1108,6 +1108,46 @@ pub async fn trigger_melee_proc_on_player_session_like_cpp<H: SpellExecutionHost
     .await
 }
 
+/// C++ `MovementHandler.cpp:463`:
+/// `Unit::ProcSkillsAndAuras(plrMover, nullptr, PROC_FLAG_JUMP, PROC_FLAG_NONE, PROC_SPELL_TYPE_MASK_ALL, PROC_SPELL_PHASE_NONE, PROC_HIT_NONE, nullptr, nullptr, nullptr);`
+pub async fn trigger_player_jump_proc_like_cpp<H: SpellExecutionHostLikeCpp>(
+    host: &mut H,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+) {
+    let Some(player_guid) = host.player_guid() else {
+        return;
+    };
+    let event = ProcEventRuntimeInfoLikeCpp {
+        actor_guid: player_guid,
+        action_target_guid: ObjectGuid::EMPTY,
+        type_mask_actor: [wow_data::spell::PROC_FLAG_JUMP_LIKE_CPP, 0],
+        type_mask_action_target: [0, 0],
+        spell_type_mask: wow_data::spell::PROC_SPELL_TYPE_MASK_ALL_LIKE_CPP,
+        spell_phase_mask: 0,
+        hit_mask: 0,
+        school_mask: 0,
+        triggering_spell_id: None,
+        triggering_spell_difficulty: 0,
+        triggering_spell_is_triggered: false,
+        triggering_spell_from_item: false,
+        triggering_spell_triggered_by_aura_spell_id: None,
+        triggering_spell_proc_chain_length: 0,
+        triggering_spell_has_positive_power_cost: None,
+        weapon_speed_ms: None,
+        is_offhand_attack: false,
+        damage_amount: 0,
+        heal_amount: 0,
+    };
+    let _ = trigger_auras_proc_on_event_like_cpp(
+        host,
+        item_guid_generator,
+        creature_spawn_catalogs,
+        &event,
+    )
+    .await;
+}
+
 const HITINFO_OFFHAND_LIKE_CPP: u32 = 0x0000_0004;
 const HITINFO_MISS_LIKE_CPP: u32 = 0x0000_0010;
 const HITINFO_CRITICALHIT_LIKE_CPP: u32 = 0x0000_0200;

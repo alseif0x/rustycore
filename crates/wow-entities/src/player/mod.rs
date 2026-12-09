@@ -3541,6 +3541,7 @@ pub struct ActivePlayerDataUpdate {
     pub values: ActivePlayerDataValues,
     /// Immutable projection of the canonical gameplay field for this delta.
     pub local_flags: u32,
+    pub transport_server_time: i32,
     pub rest_info_change_masks: [u8; 2],
 }
 

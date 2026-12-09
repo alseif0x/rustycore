@@ -9,17 +9,15 @@ use super::*;
 
 const ACTIVE_PLAYER_DATA_LOCAL_FLAGS_PARENT_BIT: usize = 38;
 const ACTIVE_PLAYER_DATA_LOCAL_FLAGS_BIT: usize = 69;
+const ACTIVE_PLAYER_DATA_TRANSPORT_SERVER_TIME_PARENT_BIT: usize = 102;
+const ACTIVE_PLAYER_DATA_TRANSPORT_SERVER_TIME_BIT: usize = 118;
+const PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_BIT: u32 = 0x0000_8000;
 
 impl Player {
-    /// Player.h:2760 / UpdateField.h:262 marks LocalFlags even on a no-op.
-    pub fn set_player_local_flags_like_cpp(&mut self, flags: u32) {
-        let previous = self.gameplay_state.active_local_flags;
-        self.gameplay_state.active_local_flags |= flags;
-        self.active_player_data_changes
-            .set(ACTIVE_PLAYER_DATA_LOCAL_FLAGS_PARENT_BIT);
-        self.active_player_data_changes
-            .set(ACTIVE_PLAYER_DATA_LOCAL_FLAGS_BIT);
-        if self.gameplay_state.active_local_flags != previous {
+    fn mark_active_pair(&mut self, parent: usize, bit: usize, changed: bool) {
+        self.active_player_data_changes.set(parent);
+        self.active_player_data_changes.set(bit);
+        if changed {
             self.unit
                 .world_mut()
                 .object_mut()
@@ -27,19 +25,42 @@ impl Player {
         }
     }
 
+    /// Player.h:2760 / UpdateField.h:262 marks LocalFlags even on a no-op.
+    pub fn set_player_local_flags_like_cpp(&mut self, flags: u32) {
+        let previous = self.gameplay_state.active_local_flags;
+        self.gameplay_state.active_local_flags |= flags;
+        if (flags & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_BIT) != 0 {
+            self.unit.set_seer_can_never_see_target_like_cpp(false);
+        }
+        self.mark_active_pair(
+            ACTIVE_PLAYER_DATA_LOCAL_FLAGS_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_LOCAL_FLAGS_BIT,
+            self.gameplay_state.active_local_flags != previous,
+        );
+    }
+
     pub fn remove_player_local_flags_like_cpp(&mut self, flags: u32) {
         let previous = self.gameplay_state.active_local_flags;
         self.gameplay_state.active_local_flags &= !flags;
-        self.active_player_data_changes
-            .set(ACTIVE_PLAYER_DATA_LOCAL_FLAGS_PARENT_BIT);
-        self.active_player_data_changes
-            .set(ACTIVE_PLAYER_DATA_LOCAL_FLAGS_BIT);
-        if self.gameplay_state.active_local_flags != previous {
-            self.unit
-                .world_mut()
-                .object_mut()
-                .add_to_object_update_if_needed();
+        if (flags & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_BIT) != 0 {
+            self.unit.set_seer_can_never_see_target_like_cpp(true);
         }
+        self.mark_active_pair(
+            ACTIVE_PLAYER_DATA_LOCAL_FLAGS_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_LOCAL_FLAGS_BIT,
+            self.gameplay_state.active_local_flags != previous,
+        );
+    }
+
+    /// Player.h:2772 / UpdateFields.h:734 (`UpdateField<int32, 102, 118> TransportServerTime`).
+    pub fn set_transport_server_time_like_cpp(&mut self, transport_server_time: i32) {
+        let previous = self.gameplay_state.active_transport_server_time;
+        self.gameplay_state.active_transport_server_time = transport_server_time;
+        self.mark_active_pair(
+            ACTIVE_PLAYER_DATA_TRANSPORT_SERVER_TIME_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_TRANSPORT_SERVER_TIME_BIT,
+            self.gameplay_state.active_transport_server_time != previous,
+        );
     }
 
     /// C++ RemovePlayerFlag marks the native UpdateField even for an absent flag.
@@ -82,6 +103,7 @@ impl Player {
                 mask: self.active_player_data_changes.clone(),
                 values: self.active_data.clone(),
                 local_flags: self.gameplay_state.active_local_flags,
+                transport_server_time: self.gameplay_state.active_transport_server_time,
                 rest_info_change_masks: self.rest_info_change_masks,
             }),
             derived_stats: self.derived_stats_values_update(include_active_player),
