@@ -95,9 +95,17 @@ pub struct MapChallengeModeEntry {
     pub criteria_count: [i16; 3],
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TaxiNodesDb2Entry {
     pub id: u32,
+    pub name: String,
+    pub pos: Db2Position3,
+    pub continent_id: u32,
+    pub condition_id: u32,
+    pub character_bit_number: u16,
+    pub flags: i32,
+    pub facing: f32,
+    pub mount_creature_id: [i32; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -392,8 +400,21 @@ impl MapChallengeModeStore {
 
 impl TaxiNodesDb2Store {
     pub fn load(data_dir: &str, locale: &str) -> Result<Self> {
-        load_store(data_dir, locale, "TaxiNodes.db2", |id, _idx, _r| {
-            TaxiNodesDb2Entry { id }
+        load_store(data_dir, locale, "TaxiNodes.db2", |id, idx, r| {
+            TaxiNodesDb2Entry {
+                id,
+                name: r.get_field_string(idx, 0),
+                pos: pos3_array(r, idx, 1),
+                continent_id: r.get_field_u32(idx, 5),
+                condition_id: r.get_field_u32(idx, 6),
+                character_bit_number: r.get_field_u16(idx, 7),
+                flags: r.get_field_i32(idx, 8),
+                facing: r.get_field_f32(idx, 10),
+                mount_creature_id: [
+                    r.get_array_element(idx, 13, 0, 32) as i32,
+                    r.get_array_element(idx, 13, 1, 32) as i32,
+                ],
+            }
         })
     }
 }

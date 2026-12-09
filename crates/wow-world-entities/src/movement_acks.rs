@@ -655,18 +655,31 @@ pub fn handle_move_spline_done_taxi_like_cpp<H: PlayerMovementHostLikeCpp>(
             }
         }
 
-        return record_move_spline_done_taxi_event_like_cpp(
-            host,
-            spline_id,
-            MoveSplineDoneTaxiActionLikeCpp::InProgressNoTeleport,
-            Some(destination_node_id),
-            None,
-            None,
-            false,
-        );
-    }
-
-    if taxi_state.destinations_like_cpp().len() != 1 {
+        let completed_active_spline = flight.node_after_teleport.is_none()
+            && !should_teleport
+            && spline_id > 0
+            && taxi_state.active_spline_id_like_cpp() == Some(spline_id as u32);
+        if completed_active_spline {
+            let _ = host.core().with_owned_player_mut_like_cpp(|player| {
+                let taxi = &mut player.gameplay_state_mut().taxi;
+                if let Some(&last) = taxi.destinations_like_cpp().last() {
+                    taxi.replace_destinations_like_cpp(vec![last]);
+                }
+                taxi.set_active_spline_id_like_cpp(None);
+            });
+            host.hub_mut().set_player_position_like_cpp(status.position);
+        } else {
+            return record_move_spline_done_taxi_event_like_cpp(
+                host,
+                spline_id,
+                MoveSplineDoneTaxiActionLikeCpp::InProgressNoTeleport,
+                Some(destination_node_id),
+                None,
+                None,
+                false,
+            );
+        }
+    } else if taxi_state.destinations_like_cpp().len() != 1 {
         return record_move_spline_done_taxi_event_like_cpp(
             host,
             spline_id,
@@ -678,6 +691,12 @@ pub fn handle_move_spline_done_taxi_like_cpp<H: PlayerMovementHostLikeCpp>(
         );
     }
 
+    let before_cleanup = host.core().with_owned_player_like_cpp(|player| {
+        (
+            player.unit().unit_flags_like_cpp(),
+            player.unit().data().mount_display_id.max(0) as u32,
+        )
+    });
     if !host.hub_mut().cleanup_player_after_taxi_flight_like_cpp() {
         return record_move_spline_done_taxi_event_like_cpp(
             host,
@@ -688,6 +707,25 @@ pub fn handle_move_spline_done_taxi_like_cpp<H: PlayerMovementHostLikeCpp>(
             None,
             false,
         );
+    }
+    if let Some((before_flags, before_mount)) = before_cleanup
+        && let Some(update) = host.core().with_owned_player_like_cpp(|player| {
+            let after_flags = player.unit().unit_flags_like_cpp();
+            let after_mount = player.unit().data().mount_display_id.max(0) as u32;
+            if before_flags == after_flags && before_mount == after_mount {
+                return None;
+            }
+            let mut delta = wow_entities::Player::new(None, false);
+            delta.unit_mut().set_unit_flags_like_cpp(before_flags);
+            delta.unit_mut().set_mount_display_id(before_mount);
+            delta.clear_data_changes();
+            delta.unit_mut().set_unit_flags_like_cpp(after_flags);
+            delta.unit_mut().set_mount_display_id(after_mount);
+            Some(delta.values_update(true))
+        })
+        && let Some(update) = update
+    {
+        host.core().send_player_values_update_like_cpp(&update);
     }
     let current_z = host
         .hub_ref()

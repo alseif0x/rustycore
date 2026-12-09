@@ -43,6 +43,7 @@ pub mod maps_world;
 pub mod misc_generated;
 pub mod mount;
 pub mod phase;
+pub mod taxi_network;
 pub mod phasing;
 pub mod player;
 pub mod poi;
@@ -295,6 +296,11 @@ pub use maps_world::{
     UiMapAssignmentStore, UiMapEntry, UiMapLinkEntry, UiMapLinkStore, UiMapStore,
     WmoAreaTableEntry, WmoAreaTableStore, WorldEffectEntry, WorldEffectStore, WorldMapOverlayEntry,
     WorldMapOverlayStore,
+};
+pub use taxi_network::{
+    TAXI_NODE_FLAG_IGNORE_FOR_FIND_NEAREST, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
+    TAXI_NODE_FLAG_SHOW_ON_HORDE_MAP, TAXI_NODE_FLAG_USE_PLAYER_FAVORITE_MOUNT,
+    TAXI_PATH_NODE_FLAG_STOP, TAXI_PATH_NODE_FLAG_TELEPORT, TaxiNetworkCatalogLikeCpp,
 };
 pub use misc_generated::{
     AdventureJournalEntry, AdventureJournalStore, AdventureMapPoiEntry, AdventureMapPoiStore,

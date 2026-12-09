@@ -64,6 +64,15 @@ pub async fn handle_activate_taxi<H: InstanceSessionHostLikeCpp>(
             .find_map(|display| u32::try_from(display).ok())
             .unwrap_or_default();
 
+    if wow_world_entities::activate_taxi_with_network_like_cpp(
+        &mut host.hub_mut(),
+        activate.vendor,
+        activate.node,
+        preferred_mount_display,
+    ) {
+        return;
+    }
+
     host.hub_mut()
         .record_represented_activate_taxi_like_cpp(RepresentedActivateTaxiLikeCpp {
             vendor: activate.vendor,

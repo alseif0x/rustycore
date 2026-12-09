@@ -253,6 +253,7 @@ pub struct SessionCatalogs {
     pub mount_capability_store: Option<Arc<MountCapabilityStore>>,
     pub mount_type_x_capability_store: Option<Arc<MountTypeXCapabilityStore>>,
     pub mount_x_display_store: Option<Arc<MountXDisplayStore>>,
+    pub taxi_network_catalog: Option<Arc<wow_data::TaxiNetworkCatalogLikeCpp>>,
     pub vehicle_store: Option<Arc<VehicleStore>>,
     pub vehicle_seat_store: Option<Arc<VehicleSeatStore>>,
     #[cfg(any(test, feature = "test-fixtures"))]
@@ -393,6 +394,7 @@ impl Default for SessionCatalogs {
             mount_capability_store: None,
             mount_type_x_capability_store: None,
             mount_x_display_store: None,
+            taxi_network_catalog: None,
             vehicle_store: None,
             vehicle_seat_store: None,
             #[cfg(any(test, feature = "test-fixtures"))]

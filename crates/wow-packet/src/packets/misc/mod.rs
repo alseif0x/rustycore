@@ -159,8 +159,18 @@ impl ServerPacket for StandStateUpdate {
 }
 
 pub const ERR_TAXIOK_LIKE_CPP: u8 = 0;
-
+pub const ERR_TAXIUNSPECIFIEDSERVERERROR_LIKE_CPP: u8 = 1;
+pub const ERR_TAXINOSUCHPATH_LIKE_CPP: u8 = 2;
+pub const ERR_TAXINOTENOUGHMONEY_LIKE_CPP: u8 = 3;
 pub const ERR_TAXITOOFARAWAY_LIKE_CPP: u8 = 4;
+pub const ERR_TAXINOVENDORNEARBY_LIKE_CPP: u8 = 5;
+pub const ERR_TAXINOTVISITED_LIKE_CPP: u8 = 6;
+pub const ERR_TAXIPLAYERBUSY_LIKE_CPP: u8 = 7;
+pub const ERR_TAXIPLAYERALREADYMOUNTED_LIKE_CPP: u8 = 8;
+pub const ERR_TAXIPLAYERSHAPESHIFTED_LIKE_CPP: u8 = 9;
+pub const ERR_TAXIPLAYERMOVING_LIKE_CPP: u8 = 10;
+pub const ERR_TAXISAMENODE_LIKE_CPP: u8 = 11;
+pub const ERR_TAXINOTSTANDING_LIKE_CPP: u8 = 12;
 
 /// C++ `WorldPackets::Misc::ViolenceLevel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

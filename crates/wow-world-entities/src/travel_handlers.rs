@@ -31,13 +31,16 @@
 //! `CMSG_WORLD_PORT_RESPONSE` `:1019` (`STATUS_TRANSFER`,
 //! `PROCESS_THREADUNSAFE`).
 
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 use wow_constants::ClientOpcodes;
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
-use wow_packet::packets::misc::{NewWorld, SetTaxiBenchmarkMode, TaxiNodeStatusPkt};
+use wow_packet::packets::misc::{
+    EnableTaxiNode, NewWorld, SetTaxiBenchmarkMode, TaxiQueryAvailableNodes,
+    TaxiRequestEarlyLanding,
+};
 use wow_packet::{ClientPacket, ServerPacket, WorldPacket};
 use wow_world_core::session::{HubMut, SessionState};
 use wow_world_lifecycle::SessionLifecycleState;
@@ -109,30 +112,46 @@ impl<'a> TravelHandlerCxLikeCpp<'a> {
                 return;
             }
         };
+        crate::taxi_flight::send_taxi_node_status_like_cpp(&mut self.hub, unit_guid);
+    }
 
-        const NPC_FLAG_FLIGHT_MASTER: u32 = 0x2000;
-        let is_flight_master = self
-            .hub
-            .core
-            .mutate_world_creature(unit_guid, |creature| {
-                creature.npc_flags() & NPC_FLAG_FLIGHT_MASTER != 0
-            })
-            .unwrap_or(false);
+    /// CMSG_ENABLE_TAXI_NODE — discover the nearest flightmaster node without
+    /// opening the taxi map (`TaxiHandler.cpp:34-43`).
+    pub async fn handle_enable_taxi_node(&mut self, mut pkt: WorldPacket) {
+        let packet = match EnableTaxiNode::read(&mut pkt) {
+            Ok(packet) => packet,
+            Err(error) => {
+                warn!("EnableTaxiNode parse failed: {error}");
+                return;
+            }
+        };
+        let _ = crate::taxi_flight::send_learn_new_taxi_node_like_cpp(&mut self.hub, packet.unit);
+    }
 
-        // TaxiNodeStatus: 0=None, 1=Learned, 2=Unlearned, 3=NotEligible
-        let status: u8 = if is_flight_master { 2 } else { 0 };
+    /// CMSG_TAXI_QUERY_AVAILABLE_NODES — learn the flightmaster node if new,
+    /// otherwise open the available taxi destinations map (`TaxiHandler.cpp:71-90`).
+    pub async fn handle_taxi_query_available_nodes(&mut self, mut pkt: WorldPacket) {
+        let packet = match TaxiQueryAvailableNodes::read(&mut pkt) {
+            Ok(packet) => packet,
+            Err(error) => {
+                warn!("TaxiQueryAvailableNodes parse failed: {error}");
+                return;
+            }
+        };
+        if crate::taxi_flight::send_learn_new_taxi_node_like_cpp(&mut self.hub, packet.unit) {
+            return;
+        }
+        crate::taxi_flight::send_taxi_menu_like_cpp(&mut self.hub, packet.unit);
+    }
 
-        debug!(
-            account = self.hub.shared().core.account_id,
-            ?unit_guid,
-            status,
-            "TaxiNodeStatusQuery"
-        );
-        self.hub
-            .shared()
-            .core
-            .packet_publication_access_like_cpp()
-            .send_packet(&TaxiNodeStatusPkt { unit_guid, status });
+    /// CMSG_TAXI_REQUEST_EARLY_LANDING — shorten a multi-hop flight to land at
+    /// the next stop (`TaxiHandler.cpp:229-239`).
+    pub async fn handle_taxi_request_early_landing(&mut self, mut pkt: WorldPacket) {
+        if let Err(error) = TaxiRequestEarlyLanding::read(&mut pkt) {
+            warn!("TaxiRequestEarlyLanding parse failed: {error}");
+            return;
+        }
+        let _ = crate::taxi_flight::request_taxi_early_landing_like_cpp(&mut self.hub);
     }
 
     /// CMSG_UPDATE_AREA_TRIGGER_VISUAL — C++ registers it as
@@ -250,6 +269,57 @@ where
     })
 }
 
+fn handle_enable_taxi_node_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: TravelHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .travel_handler_cx_like_cpp(catalogs)
+            .handle_enable_taxi_node(pkt)
+            .await;
+    })
+}
+
+fn handle_taxi_query_available_nodes_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: TravelHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .travel_handler_cx_like_cpp(catalogs)
+            .handle_taxi_query_available_nodes(pkt)
+            .await;
+    })
+}
+
+fn handle_taxi_request_early_landing_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: TravelHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .travel_handler_cx_like_cpp(catalogs)
+            .handle_taxi_request_early_landing(pkt)
+            .await;
+    })
+}
+
 fn handle_update_area_trigger_visual_thunk<'a, S, C>(
     session: &'a mut S,
     catalogs: &'a C,
@@ -352,6 +422,27 @@ where
         processing: PacketProcessing::ThreadSafe,
         handler_name: "handle_taxi_node_status_query",
         handler: handle_taxi_node_status_query_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::EnableTaxiNode,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_enable_taxi_node",
+        handler: handle_enable_taxi_node_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::TaxiQueryAvailableNodes,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_taxi_query_available_nodes",
+        handler: handle_taxi_query_available_nodes_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::TaxiRequestEarlyLanding,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_taxi_request_early_landing",
+        handler: handle_taxi_request_early_landing_thunk::<S, C>,
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::UpdateAreaTriggerVisual,

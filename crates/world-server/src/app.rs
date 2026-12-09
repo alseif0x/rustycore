@@ -2262,10 +2262,15 @@ async fn run_inner(
         transmog_set_item_store.len()
     );
 
+    let taxi_nodes_store = wow_data::TaxiNodesDb2Store::load(&data_dir, &locale)
+        .context("Failed to load TaxiNodes.db2")?;
     let player_create_taxi_path_store = wow_data::TaxiPathStore::load(&data_dir, &locale)
         .context("Failed to load TaxiPath.db2 for C++ playercreateinfo")?;
     let player_create_taxi_path_node_store = wow_data::TaxiPathNodeStore::load(&data_dir, &locale)
         .context("Failed to load TaxiPathNode.db2 for C++ playercreateinfo")?;
+    let taxi_network_catalog = Arc::new(wow_data::TaxiNetworkCatalogLikeCpp::from_stores_like_cpp(
+        &taxi_nodes_store, &player_create_taxi_path_store, &player_create_taxi_path_node_store,
+    ));
     let player_create_info_store = Arc::new(
         crate::player::creation_catalog::load_player_create_info_store_like_cpp(
             &player_creation_catalog_persistence,
@@ -5091,6 +5096,7 @@ async fn run_inner(
                 phase_info_store,
                 Arc::clone(&canonical_spawn_metadata),
             ),
+            taxi_network_catalog: Arc::clone(&taxi_network_catalog),
         },
         progression: SessionProgressionCapabilitiesLikeCpp {
             quest_xp_store: Arc::clone(&quest_xp_store),
