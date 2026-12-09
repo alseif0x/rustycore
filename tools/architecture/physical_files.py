@@ -106,14 +106,31 @@ def provenance(root: pathlib.Path, item: Any, label: str) -> None:
         raise PhysicalFileError(f"{label} provenance hash drift: {item['path']}")
 
 
+def checked_vendored_prefix(root: pathlib.Path, prefix: Any) -> str:
+    if (not isinstance(prefix, str) or not prefix or not prefix.endswith("/")
+            or pathlib.PurePosixPath(prefix).is_absolute()
+            or ".." in pathlib.PurePosixPath(prefix).parts
+            or f"{pathlib.PurePosixPath(prefix).as_posix()}/" != prefix):
+        raise PhysicalFileError(f"invalid repository-relative vendored prefix: {prefix!r}")
+    rel_dir = prefix[:-1]
+    path = checked_path(root, rel_dir)
+    if not path.is_dir():
+        raise PhysicalFileError(f"vendored directory missing: {prefix}")
+    return prefix
+
+
 def evaluate(
     root: pathlib.Path, policy: Any, rows: list[dict[str, Any]], *,
     terminal: bool = False, today: dt.date | None = None,
 ) -> dict[str, Any]:
-    exact_keys(policy, {
+    required_keys = {
         "schema_version", "baseline_commit", "migration_issue", "completed_checkpoints",
         "legacy", "exceptions", "generated",
-    }, "physical policy")
+    }
+    if not isinstance(policy, dict) or not required_keys.issubset(policy) or not set(policy).issubset(required_keys | {"vendored"}):
+        raise PhysicalFileError(
+            f"physical policy requires {sorted(required_keys)} (optional: ['vendored'])"
+        )
     if type(policy["schema_version"]) is not int or policy["schema_version"] != 1:
         raise PhysicalFileError("unsupported physical policy schema")
     nonempty(policy["baseline_commit"], "baseline_commit")
@@ -121,6 +138,9 @@ def evaluate(
     for key in ("completed_checkpoints", "legacy", "exceptions", "generated"):
         if not isinstance(policy[key], list):
             raise PhysicalFileError(f"{key} must be a list")
+    vendored_entries = policy.get("vendored", [])
+    if not isinstance(vendored_entries, list):
+        raise PhysicalFileError("vendored must be a list")
     for checkpoint in policy["completed_checkpoints"]:
         nonempty(checkpoint, "completed checkpoint")
     today = today or dt.datetime.now(dt.timezone.utc).date()
@@ -138,9 +158,27 @@ def evaluate(
     ceilings: dict[str, int] = {}
     violations = []
 
+    vendored_prefixes: list[str] = []
+    for entry in vendored_entries:
+        exact_keys(entry, {"prefix", "upstream", "license", "reason"}, "vendored physical entry")
+        prefix = checked_vendored_prefix(root, entry["prefix"])
+        for field in ("upstream", "license", "reason"):
+            nonempty(entry[field], f"{prefix} {field}")
+        for existing in vendored_prefixes:
+            if existing == prefix or existing.startswith(prefix) or prefix.startswith(existing):
+                raise PhysicalFileError(f"duplicate/overlapping vendored physical prefix: {prefix}")
+        matched = [path for path in live if path.startswith(prefix)]
+        if not matched:
+            raise PhysicalFileError(f"vendored physical prefix matches no inventoried source: {prefix}")
+        vendored_prefixes.append(prefix)
+        for path in matched:
+            live[path]["kind"] = "vendored"
+
     def register(entry: dict[str, Any]) -> str:
         path = entry["path"]
         checked_path(root, path)
+        if any(path.startswith(prefix) for prefix in vendored_prefixes):
+            raise PhysicalFileError(f"duplicate/overlapping physical policy path under vendored prefix: {path}")
         if path in declared:
             raise PhysicalFileError(f"duplicate/overlapping physical policy path: {path}")
         declared.add(path)
@@ -211,7 +249,7 @@ def evaluate(
             live[path]["kind"] = "generated"
 
     for path, row in live.items():
-        if row["kind"] == "generated":
+        if row["kind"] in ("generated", "vendored"):
             continue
         ceiling = ceilings.get(path, TERMINAL_LIMIT)
         if row["lines"] > ceiling:
@@ -224,4 +262,5 @@ def evaluate(
         "review_required": sum(row["lines"] > REVIEW_LIMIT and row["kind"] == "handwritten" for row in live.values()),
         "legacy_files": len(policy["legacy"]),
         "generated_files": len(policy["generated"]),
+        "vendored_files": sum(row["kind"] == "vendored" for row in live.values()),
     }
