@@ -874,7 +874,11 @@ pub async fn handle_under_map_like_cpp<H: PlayerMovementHostLikeCpp>(
     Some(event)
 }
 
-pub(crate) fn request_jump_proc_like_cpp<H: PlayerMovementHostLikeCpp>(host: &mut H) {
+pub(crate) async fn request_jump_proc_like_cpp<H: PlayerMovementHostLikeCpp>(
+    host: &mut H,
+    creature_spawns: &crate::CreatureSpawnCatalogsLikeCpp,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+) {
     #[cfg(any(test, feature = "test-fixtures"))]
     if let Some(fixtures) = host.test_fixtures_like_cpp() {
         fixtures.movement.movement_jump_proc_requests_like_cpp = fixtures
@@ -882,8 +886,8 @@ pub(crate) fn request_jump_proc_like_cpp<H: PlayerMovementHostLikeCpp>(host: &mu
             .movement_jump_proc_requests_like_cpp
             .saturating_add(1);
     }
-    #[cfg(not(any(test, feature = "test-fixtures")))]
-    let _ = host;
+    host.trigger_jump_proc_with_generator_like_cpp(creature_spawns, item_guid_generator)
+        .await;
 }
 
 pub(crate) fn record_move_spline_done_taxi_event_like_cpp<H: PlayerMovementHostLikeCpp>(

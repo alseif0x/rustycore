@@ -262,23 +262,22 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: PlayerMovementHostLi
         let transport_membership = host
             .hub_ref()
             .reconcile_player_transport_membership_like_cpp(mover_guid, requested_transport_guid);
+        let player_on_vehicle = host.hub_ref().represented_player_on_vehicle_like_cpp();
         if !matches!(
             transport_membership,
             MovementTransportMembershipLikeCpp::Attached(_)
-        ) {
-            // C++ calls MovementInfo::ResetTransport when no transport or
-            // vehicle owns the mover after the add/remove attempt.
+        ) && !player_on_vehicle
+        {
+            // C++ `MovementHandler.cpp:385-386`:
+            // `if (!mover->GetTransport() && !mover->GetVehicle()) movementInfo.transport.Reset();`
             info.transport = None;
         }
         host.hub_mut()
             .set_player_transport_info_like_cpp(info.transport.clone());
         // C++ handles fall/parachute/pet effects before assigning
-        // `m_movementInfo`, but stand/fall/under-map/jump effects after
-        // the vehicle early-return. Keep that phase boundary explicit.
-        if host
-            .hub_ref()
-            .represented_current_vehicle_seat_allows_turning_like_cpp()
-        {
+        // `m_movementInfo`, but stand/fall-info/under-map/jump effects after
+        // the `mover->GetVehicle()` early-return (`MovementHandler.cpp:408-422`).
+        if player_on_vehicle {
             apply_movement_pre_position_side_effects_like_cpp(
                 host,
                 opcode,
@@ -324,17 +323,18 @@ pub async fn handle_movement_info_with_catalogs_like_cpp<H: PlayerMovementHostLi
             host.interrupt_active_spell_cast_on_movement_like_cpp();
         }
 
-        // TrinityCore returns before `UpdatePosition` and publication for
-        // a passenger whose seat permits independent turning. Only the
-        // facing changes; the vehicle remains authoritative for x/y/z.
-        if host
-            .hub_ref()
-            .represented_current_vehicle_seat_allows_turning_like_cpp()
-        {
+        // C++ `MovementHandler.cpp:408-422`: ANY passenger on a vehicle returns
+        // before `UpdatePosition` and `MoveUpdate` broadcast; only seats with
+        // `VEHICLE_SEAT_FLAG_ALLOW_TURNING` update orientation and interrupt
+        // turning auras before returning.
+        if host.hub_ref().represented_player_on_vehicle_like_cpp() {
             if host
                 .hub_ref()
-                .player_position_like_cpp()
-                .is_some_and(|current| current.orientation != info.position.orientation)
+                .represented_current_vehicle_seat_allows_turning_like_cpp()
+                && host
+                    .hub_ref()
+                    .player_position_like_cpp()
+                    .is_some_and(|current| current.orientation != info.position.orientation)
             {
                 host.hub_mut()
                     .set_player_orientation_like_cpp(info.position.orientation);
@@ -588,7 +588,10 @@ pub async fn apply_movement_side_effects_like_cpp<H: PlayerMovementHostLikeCpp>(
     host.hub_mut()
         .clear_player_emote_state_on_player_movement_like_cpp();
 
-    if matches!(opcode, Some(ClientOpcodes::MoveFallLand)) {
+    // C++ `MovementHandler.cpp:392`: `if (opcode == CMSG_MOVE_FALL_LAND && plrMover && !plrMover->IsInFlight())`
+    if matches!(opcode, Some(ClientOpcodes::MoveFallLand))
+        && host.hub_ref().resolved_is_in_taxi_flight_like_cpp() != Some(true)
+    {
         handle_fall_like_cpp(host, info, creature_spawns, item_guid_generator).await;
         if host.state() == wow_world_core::session::SessionState::Disconnecting {
             return;
@@ -628,7 +631,7 @@ pub async fn apply_movement_side_effects_like_cpp<H: PlayerMovementHostLikeCpp>(
             0,
             SPELL_AURA_INTERRUPT_FLAG2_JUMP_LIKE_CPP,
         );
-        request_jump_proc_like_cpp(host);
+        request_jump_proc_like_cpp(host, creature_spawns, item_guid_generator).await;
     }
 
     host.hub_mut().update_fall_information_if_needed_like_cpp(
@@ -647,7 +650,9 @@ pub(crate) async fn apply_movement_pre_position_side_effects_like_cpp<
     creature_spawns: &CreatureSpawnCatalogsLikeCpp,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
 ) {
-    if matches!(opcode, Some(ClientOpcodes::MoveFallLand)) {
+    if matches!(opcode, Some(ClientOpcodes::MoveFallLand))
+        && host.hub_ref().resolved_is_in_taxi_flight_like_cpp() != Some(true)
+    {
         handle_fall_like_cpp(host, info, creature_spawns, item_guid_generator).await;
         if host.state() == wow_world_core::session::SessionState::Disconnecting {
             return;

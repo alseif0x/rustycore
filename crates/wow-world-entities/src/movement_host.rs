@@ -72,4 +72,12 @@ pub trait PlayerMovementHostLikeCpp: SessionHubHostLikeCpp {
         inventory: bool,
     ) -> usize;
     fn taxi_node_map_ids_like_cpp(&self) -> &HashMap<u32, u16>;
+    /// C++ `MovementHandler.cpp:463`: `Unit::ProcSkillsAndAuras(plrMover, nullptr, PROC_FLAG_JUMP, ...)`.
+    fn trigger_jump_proc_with_generator_like_cpp<'a>(
+        &'a mut self,
+        _creature_spawns: &'a CreatureSpawnCatalogsLikeCpp,
+        _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> impl Future<Output = ()> + Send + 'a {
+        async {}
+    }
 }

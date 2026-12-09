@@ -817,6 +817,8 @@ pub const REQ_SPELL_PHASE_PROC_FLAG_MASK_LIKE_CPP: u32 =
     SPELL_PROC_FLAG_MASK_LIKE_CPP & DONE_HIT_PROC_FLAG_MASK_LIKE_CPP;
 
 pub const PROC_FLAG_DEATH_LIKE_CPP: u32 = 0x0100_0000;
+/// C++ `PROC_FLAG_JUMP` (`SpellMgr.h:174`, bit 25): player jumped (`CMSG_MOVE_JUMP`).
+pub const PROC_FLAG_JUMP_LIKE_CPP: u32 = 0x0200_0000;
 /// C++ `PROC_FLAG_LOOTED` (`SpellMgr.h:184`, bit 30): took from loot (not opened loot window).
 pub const PROC_FLAG_LOOTED_LIKE_CPP: u32 = 0x4000_0000;
 

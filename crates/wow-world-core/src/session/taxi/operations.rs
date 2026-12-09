@@ -2,6 +2,7 @@
 
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::session::PlayerTransportLoginStateLikeCpp;
+use crate::session::RepresentedActivateTaxiLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::session::movement_protocol::{
     RepresentedTaxiFlightNodeLikeCpp, canonical_taxi_flight_node_like_cpp,
@@ -9,7 +10,6 @@ use crate::session::movement_protocol::{
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::session::taxi_contracts::PLAYER_FLAGS_TAXI_BENCHMARK_LIKE_CPP;
-use crate::session::{RepresentedActivateTaxiLikeCpp, set_active_player_update_bit_like_cpp};
 use wow_constants::{TypeId, UnitFlags};
 use wow_core::ObjectGuid;
 use wow_entities::{Vehicle, VehicleAccessory};
@@ -23,39 +23,19 @@ impl crate::session::state::TaxiVehicleState {
 }
 
 impl crate::session::HubRef<'_> {
+    /// C++ `mover->GetVehicle() != nullptr` (`MovementHandler.cpp:385, 408`):
+    /// true whenever the player currently occupies a vehicle seat.
+    pub fn represented_player_on_vehicle_like_cpp(&self) -> bool {
+        self.player_vehicle_seat_state_like_cpp()
+            .is_some_and(|(flags, seat_id)| flags.is_some() || seat_id.is_some())
+    }
+
     /// C++ `MovementHandler.cpp:408-421` allows a passenger to update only its
     /// facing when the current `VehicleSeatEntry` has `ALLOW_TURNING`.
     pub fn represented_current_vehicle_seat_allows_turning_like_cpp(&self) -> bool {
         self.player_vehicle_seat_state_like_cpp()
             .and_then(|(flags, _)| flags)
             .is_some_and(wow_data::vehicle_seat_flags_allow_turning_like_cpp)
-    }
-
-    pub fn send_active_player_transport_server_time_update_like_cpp(&self) {
-        let Some(guid) = self.core.player_guid() else {
-            return;
-        };
-        let Some((local_flags, transport_server_time, _)) =
-            self.active_player_update_state_like_cpp()
-        else {
-            return;
-        };
-
-        use wow_packet::packets::update::{ActivePlayerDataValuesUpdate, UpdateObject};
-
-        let mut data = ActivePlayerDataValuesUpdate::default();
-        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 38);
-        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 69);
-        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 70);
-        set_active_player_update_bit_like_cpp(&mut data.active_player_data_mask, 118);
-        data.local_flags = local_flags;
-        data.transport_server_time = transport_server_time;
-        self.core
-            .send_packet(&UpdateObject::full_active_player_values_update(
-                guid,
-                self.core.player_map_id_like_cpp(),
-                data,
-            ));
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
