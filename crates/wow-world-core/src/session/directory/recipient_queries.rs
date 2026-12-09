@@ -7,6 +7,7 @@
 
 use super::*;
 
+#[allow(clippy::too_many_arguments)]
 fn player_visibility_snapshot_from_projection(
     guid: ObjectGuid,
     summon: ObjectGuid,
@@ -19,6 +20,8 @@ fn player_visibility_snapshot_from_projection(
     transport: Option<TransportInfo>,
     aura_state: u32,
     unit_flags2: u32,
+    update_field_flags: u8,
+    quest_log: Vec<(u32, u32, i64, [u16; 24])>,
 ) -> PlayerVisibilityCreateSnapshot {
     let (display_id, visible_items, _, zone_id, customizations) = presentation;
     PlayerVisibilityCreateSnapshot {
@@ -53,6 +56,8 @@ fn player_visibility_snapshot_from_projection(
                 .collect(),
         ),
         party_member_party_type,
+        update_field_flags,
+        quest_log,
     }
 }
 
@@ -653,6 +658,8 @@ impl PlayerRegistry {
                     summon,
                     aura_state,
                     unit_flags2,
+                    update_field_flags,
+                    quest_log,
                 ) = self.create_state(
                     guid,
                     placement.map_id,
@@ -701,6 +708,8 @@ impl PlayerRegistry {
                             .collect(),
                     ),
                     party_member_party_type: party_type,
+                    update_field_flags,
+                    quest_log,
                 })
             })
             .collect()
@@ -949,8 +958,21 @@ impl PlayerRegistry {
                 if dx * dx + dy * dy >= reach * reach {
                     return None;
                 }
-                let (vitals, party_type, presentation, summon, aura_state, unit_flags2) = self
-                    .create_state(guid, placement.map_id, placement.instance_id, excluded_guid)?;
+                let (
+                    vitals,
+                    party_type,
+                    presentation,
+                    summon,
+                    aura_state,
+                    unit_flags2,
+                    update_field_flags,
+                    quest_log,
+                ) = self.create_state(
+                    guid,
+                    placement.map_id,
+                    placement.instance_id,
+                    excluded_guid,
+                )?;
                 let transport = self
                     .canonical_at(guid, placement.map_id, placement.instance_id, |player| {
                         player.gameplay_state().transport.clone()
@@ -978,6 +1000,8 @@ impl PlayerRegistry {
                     transport,
                     aura_state,
                     unit_flags2,
+                    update_field_flags,
+                    quest_log,
                 ))
             })
             .collect()
@@ -1017,6 +1041,16 @@ impl PlayerRegistry {
             {
                 return None;
             }
+            let viewer_group = (!viewer_guid.is_empty())
+                .then(|| {
+                    manager
+                        .find_map(expected_map.map_id, expected_map.instance_id)
+                        .and_then(|m| m.map().get_typed_player(viewer_guid))
+                        .and_then(|viewer| {
+                            viewer.gameplay_state().group.as_ref().map(|g| g.group_guid)
+                        })
+                })
+                .flatten();
             manager.with_player_like_cpp(expected_handle, |player| {
                 let world = player.unit().world();
                 if !world.object().is_in_world()
@@ -1041,6 +1075,26 @@ impl PlayerRegistry {
                             prev_time: transport.prev_time,
                             vehicle_id: transport.vehicle_id,
                         });
+                let target_group = player.gameplay_state().group.as_ref().map(|g| g.group_guid);
+                let same_group = viewer_group.is_some() && viewer_group == target_group;
+                let flags = player.update_field_flags_for_like_cpp(viewer_guid, same_group);
+                let quest_log =
+                    if flags.contains(wow_entities::UpdateFieldVisibilityFlags::PARTY_MEMBER) {
+                        player
+                            .quest_log_values_like_cpp()
+                            .into_iter()
+                            .map(|row| {
+                                (
+                                    row.quest_id() as u32,
+                                    row.state_flags(),
+                                    row.end_time(),
+                                    *row.objective_progress(),
+                                )
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
                 Some((
                     world.position(),
                     u8::try_from(player.unit().data().level).unwrap_or_default(),
@@ -1055,6 +1109,8 @@ impl PlayerRegistry {
                         .auras
                         .build_aura_state_update_for_target(viewer_guid),
                     player.unit().data().flags2,
+                    flags.bits(),
+                    quest_log,
                 ))
             })??
         };
@@ -1077,6 +1133,8 @@ impl PlayerRegistry {
             summon,
             aura_state,
             unit_flags2,
+            update_field_flags,
+            quest_log,
         ) = projection;
         Some(player_visibility_snapshot_from_projection(
             registration.guid(),
@@ -1090,6 +1148,8 @@ impl PlayerRegistry {
             transport,
             aura_state,
             unit_flags2,
+            update_field_flags,
+            quest_log,
         ))
     }
 }

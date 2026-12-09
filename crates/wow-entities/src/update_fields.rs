@@ -369,6 +369,11 @@ impl UpdateFieldDescriptor {
     }
 }
 
+/// C++ `SharedDefines.h:5849` `UNIT_DYNFLAG_SPECIALINFO` (`Unit.cpp:13221`).
+pub const UNIT_DYNFLAG_SPECIALINFO_LIKE_CPP: u32 = 0x0020;
+/// C++ `SpellAuraDefines.h:216` `SPELL_AURA_EMPATHY` (`Unit.cpp:13222`).
+pub const SPELL_AURA_EMPATHY_LIKE_CPP: i32 = 121;
+
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
     pub struct UpdateFieldVisibilityFlags: u8 {

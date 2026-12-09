@@ -712,6 +712,7 @@ impl UpdateObject {
             no_reagent_cost_mask: [0; 4],
             trait_configs: Vec::new(),
             quest_log,
+            update_field_flags: None,
         };
 
         let movement = MovementBlock {
@@ -754,6 +755,26 @@ impl UpdateObject {
         for block in &mut self.blocks {
             if let UpdateBlock::CreateObject { create_data, .. } = block {
                 create_data.aura_state = aura_state;
+            }
+        }
+    }
+
+    /// Populate receiver-specific C++ `Player::GetUpdateFieldFlagsFor(target)`
+    /// bits on the player CREATE block (`Owner`/`PartyMember`/`UnitAll`/`Empath`).
+    pub fn set_player_update_field_flags_like_cpp(&mut self, flags: u8) {
+        for block in &mut self.blocks {
+            if let UpdateBlock::CreateObject { create_data, .. } = block {
+                create_data.update_field_flags = Some(flags);
+            }
+        }
+    }
+
+    /// Populate `PlayerData::QuestLog` rows on a player CREATE block (emitted
+    /// on the wire when `PartyMember` is set in `update_field_flags`).
+    pub fn set_player_quest_log_like_cpp(&mut self, quest_log: Vec<(u32, u32, i64, [u16; 24])>) {
+        for block in &mut self.blocks {
+            if let UpdateBlock::CreateObject { create_data, .. } = block {
+                create_data.quest_log = quest_log.clone();
             }
         }
     }

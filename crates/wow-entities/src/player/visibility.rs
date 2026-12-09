@@ -83,6 +83,19 @@ impl Player {
             .set_seer_can_always_see_target_guid_like_cpp(farsight_object);
     }
 
+    /// C++ `Player::GetUpdateFieldFlagsFor` (`Player.cpp:3610-3617`, `Player.cpp:2139`).
+    pub fn update_field_flags_for_like_cpp(
+        &self,
+        target_guid: ObjectGuid,
+        same_group: bool,
+    ) -> crate::UpdateFieldVisibilityFlags {
+        let mut flags = self.unit.update_field_flags_for_like_cpp(target_guid);
+        if !target_guid.is_empty() && (self.guid() == target_guid || same_group) {
+            flags |= crate::UpdateFieldVisibilityFlags::PARTY_MEMBER;
+        }
+        flags
+    }
+
     pub fn values_update(&self, include_active_player: bool) -> PlayerValuesUpdate {
         let unit_update = self.unit.values_update();
         PlayerValuesUpdate {

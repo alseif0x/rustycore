@@ -126,20 +126,51 @@ impl PlayerRegistry {
         ObjectGuid,
         u32,
         u32,
+        u8,
+        Vec<(u32, u32, i64, [u16; 24])>,
     )> {
-        self.canonical_at(guid, map_id, instance_id, |player| {
-            (
-                canonical_player_vitals_like_cpp(player),
-                player.data().party_type,
-                canonical_player_presentation_like_cpp(player),
-                player.unit().data().summon,
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .build_aura_state_update_for_target(viewer_guid),
-                player.unit().data().flags2,
-            )
-        })
+        let manager = self.canonical_map_manager_like_cpp()?;
+        let manager = manager.lock().ok()?;
+        let map = manager.find_map(map_id.into(), instance_id)?.map();
+        let player = map.get_typed_player(guid)?;
+        let viewer_group = (!viewer_guid.is_empty())
+            .then(|| {
+                map.get_typed_player(viewer_guid)
+                    .and_then(|viewer| viewer.gameplay_state().group.as_ref().map(|g| g.group_guid))
+            })
+            .flatten();
+        let target_group = player.gameplay_state().group.as_ref().map(|g| g.group_guid);
+        let same_group = viewer_group.is_some() && viewer_group == target_group;
+        let flags = player.update_field_flags_for_like_cpp(viewer_guid, same_group);
+        let quest_log = if flags.contains(wow_entities::UpdateFieldVisibilityFlags::PARTY_MEMBER) {
+            player
+                .quest_log_values_like_cpp()
+                .into_iter()
+                .map(|row| {
+                    (
+                        row.quest_id() as u32,
+                        row.state_flags(),
+                        row.end_time(),
+                        *row.objective_progress(),
+                    )
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Some((
+            canonical_player_vitals_like_cpp(player),
+            player.data().party_type,
+            canonical_player_presentation_like_cpp(player),
+            player.unit().data().summon,
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .build_aura_state_update_for_target(viewer_guid),
+            player.unit().data().flags2,
+            flags.bits(),
+            quest_log,
+        ))
     }
 }

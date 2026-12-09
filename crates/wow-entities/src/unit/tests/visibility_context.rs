@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Creature, Player, UnitVisibilityContext};
+use crate::{Creature, Player, UnitVisibilityContext, UpdateFieldVisibilityFlags};
 
 fn unit(counter: i64) -> Unit {
     let mut unit = Unit::new(true);
@@ -262,4 +262,106 @@ fn group_exception_requires_actual_player_objects_and_player_seer() {
         false,
         group_exception,
     ));
+}
+
+#[test]
+fn unit_update_field_flags_cover_owner_and_empath_like_cpp() {
+    let mut target = unit(50);
+    let self_guid = target.world().object().guid();
+    let owner_guid = ObjectGuid::create_player(1, 51);
+    let empath_caster = ObjectGuid::create_player(1, 52);
+    let stranger = ObjectGuid::create_player(1, 53);
+
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(ObjectGuid::EMPTY),
+        UpdateFieldVisibilityFlags::empty()
+    );
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(self_guid),
+        UpdateFieldVisibilityFlags::OWNER
+    );
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(owner_guid),
+        UpdateFieldVisibilityFlags::empty()
+    );
+
+    target.subsystems_mut().control.owner_guid = Some(owner_guid);
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(owner_guid),
+        UpdateFieldVisibilityFlags::OWNER
+    );
+
+    // Empathy aura alone without UNIT_DYNFLAG_SPECIALINFO does NOT grant EMPATH.
+    let empath_aura = AppliedAuraRef::new(1462, empath_caster, 0, 1);
+    target
+        .subsystems_mut()
+        .auras
+        .register_applied_aura_type_like_cpp(empath_aura, crate::SPELL_AURA_EMPATHY_LIKE_CPP);
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(empath_caster),
+        UpdateFieldVisibilityFlags::empty()
+    );
+
+    // Adding UNIT_DYNFLAG_SPECIALINFO grants EMPATH only to the aura caster.
+    target
+        .world_mut()
+        .object_mut()
+        .set_dynamic_flag(crate::UNIT_DYNFLAG_SPECIALINFO_LIKE_CPP);
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(empath_caster),
+        UpdateFieldVisibilityFlags::EMPATH
+    );
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(stranger),
+        UpdateFieldVisibilityFlags::empty()
+    );
+    assert_eq!(
+        target.update_field_flags_for_like_cpp(owner_guid),
+        UpdateFieldVisibilityFlags::OWNER
+    );
+}
+
+#[test]
+fn player_update_field_flags_combine_unit_flags_with_party_member_like_cpp() {
+    let mut subject = player(60);
+    let subject_guid = subject.guid();
+    let teammate = ObjectGuid::create_player(1, 61);
+    let stranger = ObjectGuid::create_player(1, 62);
+
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(ObjectGuid::EMPTY, true),
+        UpdateFieldVisibilityFlags::empty()
+    );
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(subject_guid, false),
+        UpdateFieldVisibilityFlags::OWNER | UpdateFieldVisibilityFlags::PARTY_MEMBER
+    );
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(teammate, true),
+        UpdateFieldVisibilityFlags::PARTY_MEMBER
+    );
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(stranger, false),
+        UpdateFieldVisibilityFlags::empty()
+    );
+
+    let empath_aura = AppliedAuraRef::new(1462, teammate, 0, 1);
+    subject
+        .unit_mut()
+        .subsystems_mut()
+        .auras
+        .register_applied_aura_type_like_cpp(empath_aura, crate::SPELL_AURA_EMPATHY_LIKE_CPP);
+    subject
+        .unit_mut()
+        .world_mut()
+        .object_mut()
+        .set_dynamic_flag(crate::UNIT_DYNFLAG_SPECIALINFO_LIKE_CPP);
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(teammate, true),
+        UpdateFieldVisibilityFlags::PARTY_MEMBER | UpdateFieldVisibilityFlags::EMPATH
+    );
+    assert_eq!(
+        subject.update_field_flags_for_like_cpp(teammate, false),
+        UpdateFieldVisibilityFlags::EMPATH
+    );
 }
