@@ -86,7 +86,7 @@ pub(super) async fn drain_login_streams(
         result.seen_opcodes.push(format!("0x{opcode:04X}"));
         observe_login_packet(instance, opcode, result);
         if opcode == crate::chat_say::SMSG_CHAT {
-            crate::chat_say::record(0, &payload, result);
+            crate::chat_say::record(&payload, result);
         }
         if !login_drain_ignores_for_quiet(opcode) {
             last_significant = tokio::time::Instant::now();

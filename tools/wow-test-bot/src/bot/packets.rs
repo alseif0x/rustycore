@@ -134,13 +134,29 @@ pub(crate) fn handle_quest_smoke_packet(op: u16, payload: &[u8], result: &mut Bo
                 record_quest_id(summary.quest_id, result);
             }
         }
+        0x2A94 => {
+            result.quest_offer_reward_seen = true;
+            if let Some(summary) = packet_parser::parse_quest_offer_reward_summary(payload) {
+                record_quest_id(summary.quest_id, result);
+            }
+        }
         0x2A83 => {
             result.quest_accept_confirm_seen = true;
-            if payload.len() >= 4 {
+            result.quest_reward_complete_seen = true;
+            if let Some(summary) = packet_parser::parse_quest_complete_summary(payload) {
+                record_quest_id(summary.quest_id, result);
+                result.quest_reward_xp_seen = Some(summary.xp);
+                result.quest_reward_money_seen = Some(summary.money);
+            } else if payload.len() >= 4 {
                 record_quest_id(
                     u32::from_le_bytes(payload[0..4].try_into().unwrap()),
                     result,
                 );
+            }
+        }
+        0x26E9 => {
+            if let Some(summary) = packet_parser::parse_level_up_info_summary(payload) {
+                result.quest_level_up_seen = Some(summary.level);
             }
         }
         0x26DF => {

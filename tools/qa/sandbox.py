@@ -615,28 +615,17 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0 if status["ready"] else 1
 
 
-def build_bot_invocation(
+def _build_bot_base_env(
     cfg: SandboxConfig,
     *,
     account: str,
-    plan: Path,
-    report: Path,
-    bot_exec: Path,
     bot_config: Path,
     env_file: Path | None,
     base_env: dict[str, str] | None = None,
-    extra_args: list[str] | None = None,
-) -> tuple[list[str], dict[str, str]]:
-    """Build sandbox-targeted `wow-test-bot` argv and env without echoing secrets."""
-    safe_bot = validate_sandbox_exec_path(bot_exec, "bot-exec")
+) -> dict[str, str]:
+    """Assemble sandbox-pinned env vars for `wow-test-bot` without echoing secrets."""
     if not account or not account.strip():
         raise SandboxError("--account must be non-empty")
-    if not plan.is_file():
-        raise SandboxError(f"plan file does not exist: {plan}")
-    try:
-        json.loads(plan.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise SandboxError(f"plan file {plan} is not valid JSON: {exc}") from exc
 
     env = dict(os.environ if base_env is None else base_env)
     # Load passwords from `.env.local` if present, without clobbering caller-set env vars.
@@ -656,12 +645,42 @@ def build_bot_invocation(
     # Ensure password key exists either in env or in bot config (do not leak value).
     per_acc_key = account_password_env_key(account)
     if not env.get("WOW_BOT_PASSWORD") and not env.get(per_acc_key):
-        # Allow local config.json with embedded password, otherwise fail clearly.
         if not bot_config.is_file():
             raise SandboxError(
                 f"no bot password in env ({per_acc_key} / WOW_BOT_PASSWORD) "
                 f"and config not found: {bot_config}"
             )
+    return env
+
+
+def build_bot_invocation(
+    cfg: SandboxConfig,
+    *,
+    account: str,
+    plan: Path,
+    report: Path,
+    bot_exec: Path,
+    bot_config: Path,
+    env_file: Path | None,
+    base_env: dict[str, str] | None = None,
+    extra_args: list[str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Build sandbox-targeted `wow-test-bot` argv and env without echoing secrets."""
+    safe_bot = validate_sandbox_exec_path(bot_exec, "bot-exec")
+    if not plan.is_file():
+        raise SandboxError(f"plan file does not exist: {plan}")
+    try:
+        json.loads(plan.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise SandboxError(f"plan file {plan} is not valid JSON: {exc}") from exc
+
+    env = _build_bot_base_env(
+        cfg,
+        account=account,
+        bot_config=bot_config,
+        env_file=env_file,
+        base_env=base_env,
+    )
 
     cmd = [
         str(safe_bot),
@@ -678,6 +697,185 @@ def build_bot_invocation(
     if extra_args:
         cmd.extend(extra_args)
     return cmd, env
+
+
+def build_quest_turnin_invocation(
+    cfg: SandboxConfig,
+    *,
+    account: str,
+    creature_entry: int,
+    quest_id: int,
+    report: Path,
+    bot_exec: Path,
+    bot_config: Path,
+    env_file: Path | None,
+    level: int | None = None,
+    xp: int | None = None,
+    expect_level_up: bool = False,
+    objectives: str | None = None,
+    reward_choice_item: int = 0,
+    expect_system_chat: list[str] | None = None,
+    relocate: bool = True,
+    quest_timeout_secs: int = 20,
+    base_env: dict[str, str] | None = None,
+    extra_args: list[str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Build a guarded sandbox `wow-test-bot` quest turn-in (and optional level-up) run.
+
+    The bot snapshots `characters` (including level, xp, money, position) and
+    quest tables before pre-login seeding and restores them after logout/disconnect.
+    """
+    safe_bot = validate_sandbox_exec_path(bot_exec, "bot-exec")
+    if creature_entry <= 0:
+        raise SandboxError(f"--creature-entry must be positive, got {creature_entry}")
+    if quest_id <= 0:
+        raise SandboxError(f"--quest-id must be positive, got {quest_id}")
+    if level is not None and not (1 <= level <= 80):
+        raise SandboxError(f"--level must be in 1..80, got {level}")
+    if xp is not None and xp < 0:
+        raise SandboxError(f"--xp must be non-negative, got {xp}")
+
+    env = _build_bot_base_env(
+        cfg,
+        account=account,
+        bot_config=bot_config,
+        env_file=env_file,
+        base_env=base_env,
+    )
+    if expect_system_chat:
+        env["WOW_BOT_EXPECT_SYSTEM_CHAT"] = "|".join(expect_system_chat)
+
+    cmd = [
+        str(safe_bot),
+        "--config",
+        str(bot_config),
+        "--single",
+        account,
+        "--quest-smoke",
+        "--quest-creature-entry",
+        str(creature_entry),
+        "--expect-quest",
+        str(quest_id),
+        "--quest-turn-in",
+        "--quest-timeout",
+        str(quest_timeout_secs),
+        "--report",
+        str(report),
+    ]
+    if relocate:
+        cmd.append("--quest-relocate")
+    if level is not None:
+        cmd.extend(["--quest-set-level", str(level)])
+    if xp is not None:
+        cmd.extend(["--quest-set-xp", str(xp)])
+    if expect_level_up:
+        cmd.append("--quest-expect-level-up")
+    if objectives:
+        cmd.extend(["--quest-objectives", objectives])
+    if reward_choice_item > 0:
+        cmd.extend(["--quest-reward-choice-item", str(reward_choice_item)])
+    if extra_args:
+        cmd.extend(extra_args)
+    return cmd, env
+
+
+def build_chat_check_invocation(
+    cfg: SandboxConfig,
+    *,
+    account: str,
+    report: Path,
+    bot_exec: Path,
+    bot_config: Path,
+    env_file: Path | None,
+    say_lines: list[str] | None = None,
+    blocked_lines: list[str] | None = None,
+    expect_system_chat: list[str] | None = None,
+    base_env: dict[str, str] | None = None,
+    extra_args: list[str] | None = None,
+) -> tuple[list[str], dict[str, str]]:
+    """Build a sandbox login-only chat/system-message verification run."""
+    safe_bot = validate_sandbox_exec_path(bot_exec, "bot-exec")
+    env = _build_bot_base_env(
+        cfg,
+        account=account,
+        bot_config=bot_config,
+        env_file=env_file,
+        base_env=base_env,
+    )
+    if say_lines:
+        env["WOW_BOT_CHAT_SAY"] = "|".join(say_lines)
+    else:
+        env.pop("WOW_BOT_CHAT_SAY", None)
+    if blocked_lines:
+        env["WOW_BOT_CHAT_SAY_BLOCKED"] = "|".join(blocked_lines)
+    else:
+        env.pop("WOW_BOT_CHAT_SAY_BLOCKED", None)
+    if expect_system_chat:
+        env["WOW_BOT_EXPECT_SYSTEM_CHAT"] = "|".join(expect_system_chat)
+    else:
+        env.pop("WOW_BOT_EXPECT_SYSTEM_CHAT", None)
+
+    cmd = [
+        str(safe_bot),
+        "--config",
+        str(bot_config),
+        "--single",
+        account,
+        "--login-only",
+        "--report",
+        str(report),
+    ]
+    if extra_args:
+        cmd.extend(extra_args)
+    return cmd, env
+
+
+def _execute_or_dry_run_bot(
+    cfg: SandboxConfig,
+    *,
+    account: str,
+    cmd: list[str],
+    env: dict[str, str],
+    report_path: Path,
+    bot_exec: Path,
+    dry_run: bool,
+    timeout: float | None,
+) -> int:
+    if dry_run:
+        preview_keys = (
+            "BNET_HOST",
+            "BNET_PORT",
+            "WORLD_HOST",
+            "WORLD_PORT",
+            "INSTANCE_PORT",
+            "REALM_ID",
+            "WOW_BOT_DB_CONF",
+            "WOW_BOT_CHAT_SAY",
+            "WOW_BOT_CHAT_SAY_BLOCKED",
+            "WOW_BOT_EXPECT_SYSTEM_CHAT",
+            "WOW_BOT_PASSWORD",
+            account_password_env_key(account),
+        )
+        sandbox_env_preview = redact_mapping({k: env[k] for k in preview_keys if k in env})
+        print(
+            json.dumps(
+                {"cmd": cmd, "env": sandbox_env_preview, "report": str(report_path)},
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 0
+
+    if not bot_exec.is_file():
+        raise SandboxError(f"wow-test-bot binary not found: {bot_exec}")
+    if not port_is_listening(cfg.bind_ip, cfg.world_port):
+        raise SandboxError(
+            f"sandbox world-server is not listening on {cfg.bind_ip}:{cfg.world_port} "
+            "(run `tools/qa/sandbox.py start` first)"
+        )
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(cmd, env=env, timeout=timeout, check=False)
+    return proc.returncode
 
 
 def cmd_run_bot(args: argparse.Namespace) -> int:
@@ -702,44 +900,95 @@ def cmd_run_bot(args: argparse.Namespace) -> int:
         env_file=args.env_file,
         extra_args=args.extra_arg,
     )
+    return _execute_or_dry_run_bot(
+        cfg,
+        account=args.account,
+        cmd=cmd,
+        env=env,
+        report_path=report_path,
+        bot_exec=bot_exec,
+        dry_run=args.dry_run,
+        timeout=args.timeout,
+    )
 
-    if args.dry_run:
-        sandbox_env_preview = redact_mapping(
-            {
-                k: env[k]
-                for k in (
-                    "BNET_HOST",
-                    "BNET_PORT",
-                    "WORLD_HOST",
-                    "WORLD_PORT",
-                    "INSTANCE_PORT",
-                    "REALM_ID",
-                    "WOW_BOT_DB_CONF",
-                    "WOW_BOT_PASSWORD",
-                    account_password_env_key(args.account),
-                )
-                if k in env
-            }
-        )
-        print(
-            json.dumps(
-                {"cmd": cmd, "env": sandbox_env_preview, "report": str(report_path)},
-                indent=2,
-                sort_keys=True,
-            )
-        )
-        return 0
 
-    if not bot_exec.is_file():
-        raise SandboxError(f"wow-test-bot binary not found: {bot_exec}")
-    if not port_is_listening(cfg.bind_ip, cfg.world_port):
-        raise SandboxError(
-            f"sandbox world-server is not listening on {cfg.bind_ip}:{cfg.world_port} "
-            "(run `tools/qa/sandbox.py start` first)"
-        )
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(cmd, env=env, timeout=args.timeout, check=False)
-    return proc.returncode
+def cmd_quest_turnin(args: argparse.Namespace) -> int:
+    cfg = load_sandbox_config(args.bnet_conf, args.world_conf)
+    bot_exec = _resolve_bot_exec(args.bot_exec)
+    bot_config = _resolve_bot_config(args.config)
+    state_dir: Path = args.state_dir
+
+    if args.report is not None:
+        report_path = args.report.expanduser()
+    else:
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", args.account)
+        report_path = state_dir / "reports" / f"quest-turnin-{args.quest_id}-{safe_name}.json"
+
+    cmd, env = build_quest_turnin_invocation(
+        cfg,
+        account=args.account,
+        creature_entry=args.creature_entry,
+        quest_id=args.quest_id,
+        report=report_path,
+        bot_exec=bot_exec,
+        bot_config=bot_config,
+        env_file=args.env_file,
+        level=args.level,
+        xp=args.xp,
+        expect_level_up=args.expect_level_up,
+        objectives=args.objectives,
+        reward_choice_item=args.reward_choice_item,
+        expect_system_chat=args.expect_system_chat,
+        relocate=not args.no_relocate,
+        quest_timeout_secs=args.quest_timeout,
+        extra_args=args.extra_arg,
+    )
+    return _execute_or_dry_run_bot(
+        cfg,
+        account=args.account,
+        cmd=cmd,
+        env=env,
+        report_path=report_path,
+        bot_exec=bot_exec,
+        dry_run=args.dry_run,
+        timeout=args.timeout,
+    )
+
+
+def cmd_chat_check(args: argparse.Namespace) -> int:
+    cfg = load_sandbox_config(args.bnet_conf, args.world_conf)
+    bot_exec = _resolve_bot_exec(args.bot_exec)
+    bot_config = _resolve_bot_config(args.config)
+    state_dir: Path = args.state_dir
+
+    if args.report is not None:
+        report_path = args.report.expanduser()
+    else:
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", args.account)
+        report_path = state_dir / "reports" / f"chat-check-{safe_name}.json"
+
+    cmd, env = build_chat_check_invocation(
+        cfg,
+        account=args.account,
+        report=report_path,
+        bot_exec=bot_exec,
+        bot_config=bot_config,
+        env_file=args.env_file,
+        say_lines=args.say,
+        blocked_lines=args.blocked,
+        expect_system_chat=args.expect_system_chat,
+        extra_args=args.extra_arg,
+    )
+    return _execute_or_dry_run_bot(
+        cfg,
+        account=args.account,
+        cmd=cmd,
+        env=env,
+        report_path=report_path,
+        bot_exec=bot_exec,
+        dry_run=args.dry_run,
+        timeout=args.timeout,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -818,6 +1067,76 @@ def build_parser() -> argparse.ArgumentParser:
     p_bot.add_argument("--extra-arg", action="append", default=[], help="Extra flag passed to wow-test-bot")
     p_bot.add_argument("--dry-run", action="store_true", help="Print redacted invocation without executing")
     p_bot.set_defaults(func=cmd_run_bot)
+
+    p_quest = sub.add_parser(
+        "quest-turnin",
+        help="Run a guarded quest turn-in (and optional level-up) on a disposable sandbox TESTBOT",
+    )
+    p_quest.add_argument("--account", required=True, help="Bot account email (e.g. TESTBOT2@bot.local)")
+    p_quest.add_argument("--creature-entry", type=int, required=True, help="Questgiver creature entry")
+    p_quest.add_argument("--quest-id", type=int, required=True, help="Quest ID to seed and turn in")
+    p_quest.add_argument("--level", type=int, help="Optional level to seed before login (restored afterwards)")
+    p_quest.add_argument("--xp", type=int, help="Optional XP to seed before login (restored afterwards)")
+    p_quest.add_argument(
+        "--expect-level-up",
+        action="store_true",
+        help="Assert SMSG_LEVEL_UP_INFO and DB level increment before restore",
+    )
+    p_quest.add_argument("--objectives", help="Optional comma-separated storage:data objective rows")
+    p_quest.add_argument("--reward-choice-item", type=int, default=0, help="Optional reward choice item ID")
+    p_quest.add_argument(
+        "--expect-system-chat",
+        action="append",
+        default=[],
+        help="Required SMSG_CHAT system message substring (repeatable)",
+    )
+    p_quest.add_argument("--no-relocate", action="store_true", help="Do not relocate character near questgiver")
+    p_quest.add_argument("--quest-timeout", type=int, default=20, help="Quest interaction timeout seconds")
+    p_quest.add_argument("--report", type=Path, help="Output JSON report path")
+    p_quest.add_argument("--bot-exec", type=Path, help="wow-test-bot binary path")
+    p_quest.add_argument("--config", type=Path, help="Bot config JSON (default: tools/wow-test-bot/config.json)")
+    p_quest.add_argument(
+        "--env-file",
+        type=Path,
+        default=DEFAULT_BOT_ENV_LOCAL,
+        help=f"Dotenv credentials file (default: {DEFAULT_BOT_ENV_LOCAL})",
+    )
+    p_quest.add_argument("--timeout", type=float, help="Subprocess timeout in seconds")
+    p_quest.add_argument("--extra-arg", action="append", default=[], help="Extra flag passed to wow-test-bot")
+    p_quest.add_argument("--dry-run", action="store_true", help="Print redacted invocation without executing")
+    p_quest.set_defaults(func=cmd_quest_turnin)
+
+    p_chat = sub.add_parser(
+        "chat-check",
+        help="Run a sandbox login-only chat say/veto and system-message verification",
+    )
+    p_chat.add_argument("--account", required=True, help="Bot account email (e.g. TESTBOT2@bot.local)")
+    p_chat.add_argument("--say", action="append", default=[], help="Line to say that must echo back (repeatable)")
+    p_chat.add_argument(
+        "--blocked",
+        action="append",
+        default=[],
+        help="Line to say that must NOT echo back (repeatable)",
+    )
+    p_chat.add_argument(
+        "--expect-system-chat",
+        action="append",
+        default=[],
+        help="Required SMSG_CHAT system message substring (repeatable)",
+    )
+    p_chat.add_argument("--report", type=Path, help="Output JSON report path")
+    p_chat.add_argument("--bot-exec", type=Path, help="wow-test-bot binary path")
+    p_chat.add_argument("--config", type=Path, help="Bot config JSON (default: tools/wow-test-bot/config.json)")
+    p_chat.add_argument(
+        "--env-file",
+        type=Path,
+        default=DEFAULT_BOT_ENV_LOCAL,
+        help=f"Dotenv credentials file (default: {DEFAULT_BOT_ENV_LOCAL})",
+    )
+    p_chat.add_argument("--timeout", type=float, help="Subprocess timeout in seconds")
+    p_chat.add_argument("--extra-arg", action="append", default=[], help="Extra flag passed to wow-test-bot")
+    p_chat.add_argument("--dry-run", action="store_true", help="Print redacted invocation without executing")
+    p_chat.set_defaults(func=cmd_chat_check)
 
     return parser
 

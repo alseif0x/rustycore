@@ -221,6 +221,20 @@ pub(crate) fn set_bot_character_level(
     .map_err(|e| anyhow!("UPDATE characters.level: {}", e))?;
     Ok(())
 }
+pub(crate) fn set_bot_character_xp(
+    conn: &mut mysql::Conn,
+    character_guid: u64,
+    xp: u32,
+) -> Result<()> {
+    use mysql::prelude::Queryable;
+
+    conn.exec_drop(
+        "UPDATE characters SET xp = ? WHERE guid = ?",
+        (xp, character_guid),
+    )
+    .map_err(|e| anyhow!("UPDATE characters.xp: {}", e))?;
+    Ok(())
+}
 pub(crate) fn set_bot_character_race_class(
     conn: &mut mysql::Conn,
     character_guid: u64,

@@ -698,7 +698,7 @@ pub(super) async fn drain_login_streams_with_controller(
             result.login_instance_object_update_seen = true;
         }
         if opcode == crate::chat_say::SMSG_CHAT {
-            crate::chat_say::record(0, &payload, result);
+            crate::chat_say::record(&payload, result);
         }
         controller
             .observe_packet(

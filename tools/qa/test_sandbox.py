@@ -627,6 +627,104 @@ class SandboxCliTests(unittest.TestCase):
             self.assertEqual(rc_live, 2)
             self.assertIn("live deployment", err_live)
 
+    def test_quest_turnin_and_chat_check_dry_run_pin_sandbox_and_redact(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            bnet_conf, world_conf = _write_sandbox_confs(
+                tmp,
+                bnet_rpc_port=16819,
+                bnet_rest_port=16881,
+                world_port=16885,
+                instance_port=16886,
+            )
+            env_file = tmp / ".env.local"
+            env_file.write_text('WOW_BOT_PASSWORD="TopSecretBotPassword"\n', encoding="utf-8")
+            bot_exec = tmp / "wow-test-bot"
+            bot_exec.write_text("", encoding="utf-8")
+
+            rc, out, err = self._run_main(
+                [
+                    "--bnet-conf",
+                    str(bnet_conf),
+                    "--world-conf",
+                    str(world_conf),
+                    "--state-dir",
+                    str(tmp / "state"),
+                    "quest-turnin",
+                    "--account",
+                    "TESTBOT2@bot.local",
+                    "--creature-entry",
+                    "197",
+                    "--quest-id",
+                    "783",
+                    "--level",
+                    "1",
+                    "--xp",
+                    "399",
+                    "--expect-level-up",
+                    "--expect-system-chat",
+                    "Quest 783 done: 1 this session.",
+                    "--expect-system-chat",
+                    "Milestone reached: level 2!",
+                    "--bot-exec",
+                    str(bot_exec),
+                    "--env-file",
+                    str(env_file),
+                    "--dry-run",
+                ]
+            )
+            self.assertEqual(rc, 0, err)
+            self.assertNotIn("TopSecretBotPassword", out)
+            payload = json.loads(out)
+            self.assertEqual(payload["env"]["WORLD_PORT"], "16885")
+            self.assertEqual(payload["env"]["WOW_BOT_PASSWORD"], "<REDACTED>")
+            self.assertEqual(
+                payload["env"]["WOW_BOT_EXPECT_SYSTEM_CHAT"],
+                "Quest 783 done: 1 this session.|Milestone reached: level 2!",
+            )
+            for flag in (
+                "--quest-smoke",
+                "--quest-turn-in",
+                "--quest-relocate",
+                "--quest-expect-level-up",
+                "--quest-set-level",
+                "--quest-set-xp",
+            ):
+                self.assertIn(flag, payload["cmd"])
+
+            rc_chat, out_chat, err_chat = self._run_main(
+                [
+                    "--bnet-conf",
+                    str(bnet_conf),
+                    "--world-conf",
+                    str(world_conf),
+                    "--state-dir",
+                    str(tmp / "state"),
+                    "chat-check",
+                    "--account",
+                    "TESTBOT2@bot.local",
+                    "--say",
+                    "hello world",
+                    "--blocked",
+                    "forbidden word",
+                    "--expect-system-chat",
+                    "Welcome back",
+                    "--bot-exec",
+                    str(bot_exec),
+                    "--env-file",
+                    str(env_file),
+                    "--dry-run",
+                ]
+            )
+            self.assertEqual(rc_chat, 0, err_chat)
+            self.assertNotIn("TopSecretBotPassword", out_chat)
+            chat_payload = json.loads(out_chat)
+            self.assertIn("--login-only", chat_payload["cmd"])
+            self.assertEqual(chat_payload["env"]["WOW_BOT_CHAT_SAY"], "hello world")
+            self.assertEqual(chat_payload["env"]["WOW_BOT_CHAT_SAY_BLOCKED"], "forbidden word")
+            self.assertEqual(chat_payload["env"]["WOW_BOT_EXPECT_SYSTEM_CHAT"], "Welcome back")
+            self.assertEqual(chat_payload["env"]["WOW_BOT_PASSWORD"], "<REDACTED>")
+
 
 if __name__ == "__main__":
     unittest.main()
