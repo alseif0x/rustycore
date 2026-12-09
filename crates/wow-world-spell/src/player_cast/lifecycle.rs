@@ -483,6 +483,186 @@ pub fn prepare_server_normal(
     }
 }
 
+/// Prepare a client-initiated `CMSG_USE_ITEM` cast (`Player::CastItemUseSpell`,
+/// `Player.cpp:8433-8501`) through the shared normal cast preparation path.
+///
+/// Unlike `prepare` (spellbook `CMSG_CAST_SPELL`), item-use spells are not
+/// required to be learned in the player's spellbook and do not spend mana/power;
+/// unlike `prepare_server_normal`, this publishes `SMSG_SPELL_PREPARE` mapping
+/// `client_cast_id -> server_cast_id`, retains `from_client = true` and client
+/// `target_data`, and runs `check_cast_prerequisites_like_cpp` (#30/#36).
+pub fn prepare_client_item_use_like_cpp(
+    runtime: &mut impl Runtime,
+    spell_id: i32,
+    requested_difficulty_id: u8,
+    client_cast_id: ObjectGuid,
+    target_guid: ObjectGuid,
+    target_data: wow_entities::SpellCastTargetsLikeCpp,
+    mut metadata: wow_entities::SpellCastMetadata,
+) -> ServerNormalPrepareOutcomeLikeCpp {
+    let (spell, actual_difficulty_id) =
+        match runtime.spell_for_difficulty_outcome(spell_id, requested_difficulty_id) {
+            Ok(Some(selected)) => selected,
+            Ok(None) => return ServerNormalPrepareOutcomeLikeCpp::Rejected,
+            Err(reason) => return ServerNormalPrepareOutcomeLikeCpp::Unavailable(reason),
+        };
+    let Some(visual) = runtime.visual(&spell) else {
+        return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+            "item-use spell visual authority unavailable",
+        );
+    };
+    let Some((cast_id, revision)) = runtime.allocate(spell.spell_id) else {
+        return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+            "canonical Player cast identity unavailable",
+        );
+    };
+    runtime.prepare_mapping(client_cast_id, cast_id);
+    if runtime.disabled(spell.spell_id) {
+        runtime.failure(
+            cast_id,
+            spell.spell_id,
+            visual,
+            SpellCastResult::SpellUnavailable as i32,
+        );
+        return ServerNormalPrepareOutcomeLikeCpp::Rejected;
+    }
+    metadata.from_client = true;
+    metadata.client_cast_id = Some(client_cast_id);
+    metadata.original_cast_id = ObjectGuid::EMPTY;
+    metadata.prepared_residence_revision = revision;
+    metadata.actual_spell_difficulty_id_like_cpp = Some(actual_difficulty_id);
+    metadata.server_normal_cast_like_cpp = true;
+
+    match runtime.server_normal_busy() {
+        Some(false) => {}
+        Some(true) => {
+            runtime.failure(
+                cast_id,
+                spell.spell_id,
+                visual,
+                SpellCastResult::SpellInProgress as i32,
+            );
+            return ServerNormalPrepareOutcomeLikeCpp::Rejected;
+        }
+        None => {
+            return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+                "canonical Player cast state unavailable",
+            );
+        }
+    }
+    match runtime.check_caster_death_outcome(&spell, cast_id, &visual, &mut metadata) {
+        Ok(true) => {}
+        Ok(false) => return ServerNormalPrepareOutcomeLikeCpp::Rejected,
+        Err(reason) => return ServerNormalPrepareOutcomeLikeCpp::Unavailable(reason),
+    }
+    let ignore_gcd =
+        metadata.trigger_cast_flags_like_cpp & wow_entities::TRIGGERED_IGNORE_GCD_LIKE_CPP != 0;
+    let Some((gcd_category_id, gcd_active)) = (if ignore_gcd {
+        Some((0, false))
+    } else {
+        runtime.server_normal_global_cooldown_state(&spell, actual_difficulty_id)
+    }) else {
+        return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+            "native Player GCD authority unavailable",
+        );
+    };
+    if gcd_active {
+        runtime.failure(
+            cast_id,
+            spell.spell_id,
+            visual,
+            SpellCastResult::NotReady as i32,
+        );
+        return ServerNormalPrepareOutcomeLikeCpp::Rejected;
+    }
+    if metadata.trigger_cast_flags_like_cpp
+        & wow_entities::TRIGGERED_IGNORE_SPELL_AND_CATEGORY_CD_LIKE_CPP
+        == 0
+    {
+        match runtime.server_normal_on_cooldown(&spell, actual_difficulty_id, metadata) {
+            Some(false) => {}
+            Some(true) => {
+                runtime.failure(
+                    cast_id,
+                    spell.spell_id,
+                    visual,
+                    SpellCastResult::NotReady as i32,
+                );
+                return ServerNormalPrepareOutcomeLikeCpp::Rejected;
+            }
+            None => {
+                return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+                    "native Player spell-cooldown authority unavailable",
+                );
+            }
+        }
+    }
+    let cast_time_ms = (spell.cast_time_ms as f32 * runtime.cast_time_multiplier()).max(0.0) as u32;
+    let dst_pos = target_data.dst_location.map(|loc| loc.position);
+    match runtime.check_preconditions_outcome(&spell, cast_id, &visual, metadata) {
+        Ok(true) => {}
+        Ok(false) => return ServerNormalPrepareOutcomeLikeCpp::Rejected,
+        Err(reason) => return ServerNormalPrepareOutcomeLikeCpp::Unavailable(reason),
+    }
+    if !runtime.check_cast_prerequisites_like_cpp(
+        &spell,
+        cast_id,
+        &visual,
+        target_guid,
+        dst_pos,
+        cast_time_ms,
+        metadata,
+    ) {
+        return ServerNormalPrepareOutcomeLikeCpp::Rejected;
+    }
+    match runtime.check_server_normal_costs_outcome(&spell, cast_id, &visual, metadata) {
+        Ok(true) => {}
+        Ok(false) => return ServerNormalPrepareOutcomeLikeCpp::Rejected,
+        Err(reason) => {
+            let _ = cancel_like_cpp(runtime, cast_id, spell.spell_id, visual);
+            return ServerNormalPrepareOutcomeLikeCpp::Unavailable(reason);
+        }
+    }
+
+    metadata.server_normal_started_global_cooldown =
+        spell.cooldown_ms != 0 && gcd_category_id != 0 && !ignore_gcd;
+    metadata.client_started_global_cooldown = false;
+
+    let cast = SpellCastState {
+        spell_id: spell.spell_id,
+        target_guid,
+        target_data,
+        cast_id,
+        cast_start_time: std::time::Instant::now(),
+        cast_time_ms,
+        spell_visual: visual,
+        metadata,
+    };
+    if runtime
+        .server_normal_cooldown_at_cast_start(&spell, actual_difficulty_id, metadata)
+        .is_none()
+    {
+        return ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+            "native Player cooldown publication authority unavailable",
+        );
+    }
+    if !runtime.install_server_normal(cast.clone()) {
+        return if runtime.server_normal_busy().is_some() {
+            ServerNormalPrepareOutcomeLikeCpp::Rejected
+        } else {
+            ServerNormalPrepareOutcomeLikeCpp::Unavailable(
+                "canonical Player cast owner disappeared during admission",
+            )
+        };
+    }
+    runtime.start(&cast, &spell);
+    if cast.cast_time_ms == 0 {
+        ServerNormalPrepareOutcomeLikeCpp::Instant
+    } else {
+        ServerNormalPrepareOutcomeLikeCpp::Started
+    }
+}
+
 #[cfg(test)]
 #[path = "../../unit_tests/player_cast_tests.rs"]
 mod tests;

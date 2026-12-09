@@ -27,11 +27,13 @@ mod driver;
 mod handlers;
 mod identity;
 mod publication;
+mod use_item;
 
 pub use driver::*;
 pub use handlers::*;
 pub use identity::*;
 pub use publication::*;
+pub use use_item::*;
 
 /// The World session as the player cast's host (supertraits: the spell
 /// execution host, the request lifecycle runtime and the movement host the

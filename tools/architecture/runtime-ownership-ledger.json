@@ -714,7 +714,7 @@
       "coverage_source": {
         "snapshot": "tools/architecture/world-handler-contract.tsv",
         "logical_owner_source": "tools/architecture/handler-contract-check module graph",
-        "audited_entry_count": 485,
+        "audited_entry_count": 486,
         "coverage_rule": "Every linked production PacketHandlerEntry and its registered thunk is assigned by logical module path; the sole dispatcher calls the thunk, with no second opcode match arm. The historical audited_entry_count is not refreshed by this metadata reconciliation."
       },
       "entries": [

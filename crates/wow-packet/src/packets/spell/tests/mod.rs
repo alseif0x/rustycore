@@ -89,3 +89,22 @@ fn write_minimal_spell_cast_request(
 }
 
 mod scenarios;
+
+#[test]
+fn use_item_request_reads_cpp_layout() {
+    let cast_item = ObjectGuid::create_item(1, 4242);
+    let cast_id = ObjectGuid::create_player(1, 77);
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_uint8(255); // PackSlot = INVENTORY_SLOT_BAG_0
+    pkt.write_uint8(23); // Slot = first backpack slot
+    pkt.write_packed_guid(&cast_item);
+    write_minimal_spell_cast_request(&mut pkt, cast_id, [11, 22], 8690);
+
+    let parsed = UseItemRequest::read(&mut pkt).expect("UseItemRequest");
+    assert_eq!(parsed.pack_slot, 255);
+    assert_eq!(parsed.slot, 23);
+    assert_eq!(parsed.cast_item, cast_item);
+    assert_eq!(parsed.cast.cast_id, cast_id);
+    assert_eq!(parsed.cast.misc, [11, 22]);
+    assert_eq!(parsed.cast.spell_id, 8690);
+}

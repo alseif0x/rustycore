@@ -607,13 +607,17 @@ pub trait SpellHandlerHostLikeCpp<C> {
 
     /// C++ `SpellHandler.cpp:228` `HandleCastSpellOpcode`.
     ///
+    /// C++ `SpellHandler.cpp:228` `HandleCastSpellOpcode` and `SpellHandler.cpp:46`
+    /// `HandleUseItemOpcode`.
+    ///
     /// The legacy registration closure destructured the session catalog view
     /// (`area_triggers`, `creature_spawns`, `progression`, `player_grid_loader`
     /// and `id_generators.item`) before calling the shell operation, so the host
     /// receives that view here.
-    fn handle_cast_spell_with_catalogs_like_cpp<'a>(
+    fn handle_spell_cast_entry_with_catalogs_like_cpp<'a>(
         &'a mut self,
         catalogs: &'a C,
+        kind: wow_world_spell::SpellCastEntryKindLikeCpp,
         pkt: WorldPacket,
     ) -> HandlerFuture<'a, ()>;
 
@@ -799,7 +803,31 @@ where
 {
     Box::pin(async move {
         session
-            .handle_cast_spell_with_catalogs_like_cpp(catalogs, pkt)
+            .handle_spell_cast_entry_with_catalogs_like_cpp(
+                catalogs,
+                wow_world_spell::SpellCastEntryKindLikeCpp::CastSpell,
+                pkt,
+            )
+            .await;
+    })
+}
+
+fn handle_use_item_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: SpellHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .handle_spell_cast_entry_with_catalogs_like_cpp(
+                catalogs,
+                wow_world_spell::SpellCastEntryKindLikeCpp::UseItem,
+                pkt,
+            )
             .await;
     })
 }
@@ -927,6 +955,13 @@ where
         processing: PacketProcessing::ThreadSafe,
         handler_name: "handle_cast_spell",
         handler: handle_cast_spell_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UseItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_use_item",
+        handler: handle_use_item_thunk::<S, C>,
     })?;
     builder.register(PacketHandlerEntry {
         opcode: ClientOpcodes::OpenItem,
