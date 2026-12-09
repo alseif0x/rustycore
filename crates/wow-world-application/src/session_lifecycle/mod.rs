@@ -46,7 +46,10 @@ pub use player_save::{
     process_pending_periodic_player_save_with_generator_like_cpp,
     resume_deferred_player_save_with_generator_like_cpp,
 };
-pub use talent_reset::handle_confirm_respec_wipe_with_generator_like_cpp;
+pub use talent_reset::{
+    ConfirmRespecWipeAdmissionFailureLikeCpp, admit_confirm_respec_wipe_like_cpp,
+    handle_confirm_respec_wipe_with_generator_like_cpp,
+};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use talent_reset::{
     AT_LOGIN_RESET_TALENTS_LIKE_CPP, CommittedRepresentedTalentResetLikeCpp,

@@ -13,12 +13,14 @@ use wow_packet::{ClientPacket, WorldPacket};
 
 use super::{TalentHostLikeCpp, learn_represented_talent_like_cpp};
 
-/// Handle CMSG_LEARN_TALENT.
+/// Handle `CMSG_LEARN_TALENT` (`SkillHandler.cpp:29-33`, `Player.cpp:26036-26123`, `#1361`).
 ///
-/// C++ calls `Player::LearnTalent(TalentID, RequestedRank)` and sends
-/// `SendTalentsInfoData()` only on success. Rust currently has the
-/// represented talent snapshot plus DB2 spell-rank and talent-tab class
-/// validation, but not the complete C++ point/prerequisite/tier runtime.
+/// Validates C++ `Player::LearnTalent` rules (available points, `MAX_TALENT_RANK`,
+/// `TalentStore`/`TalentTabStore` class mask, rank progression & point delta,
+/// prerequisite talent/rank, tier spent-points threshold, non-zero spell rank,
+/// spell validity, previous-rank spell/trigger removal, override spells,
+/// `ChangeTalent` aura interrupt, and `CharacterPoints` recomputation) and
+/// sends `SMSG_UPDATE_TALENT_DATA` (`SendTalentsInfoData`) only on success.
 pub async fn handle_learn_talent<H: TalentHostLikeCpp>(
     host: &mut H,
     talent_tabs: &wow_data::TalentTabStore,

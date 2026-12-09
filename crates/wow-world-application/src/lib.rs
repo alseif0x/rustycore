@@ -66,6 +66,7 @@ pub use session_lifecycle::{
     PlayerLogoutHookEventLikeCpp, SessionAccountSaveCxLikeCpp, SessionLifecycleHostLikeCpp,
     cleanup_shared_runtime_state, finalize_session_with_generator_like_cpp,
     finalize_session_with_resurrection_catalogs,
+    ConfirmRespecWipeAdmissionFailureLikeCpp, admit_confirm_respec_wipe_like_cpp,
     handle_confirm_respec_wipe_with_generator_like_cpp,
     process_pending_periodic_player_save_with_generator_like_cpp,
     resume_deferred_player_save_with_generator_like_cpp, run_logout_timer_with_catalogs,

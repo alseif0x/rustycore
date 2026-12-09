@@ -43,13 +43,52 @@ pub struct CommittedRepresentedTalentResetLikeCpp {
     state_plan: RepresentedTalentResetStatePlanLikeCpp,
 }
 
-/// Handle CMSG_CONFIRM_RESPEC_WIPE.
+/// C++ `WorldSession::HandleConfirmRespecWipeOpcode` admission failure reason
+/// in exact C++ evaluation order (`SkillHandler.cpp:45-59`, `#1361`):
+/// 1. `GetNPCIfCanInteractWith(respec_master, UNIT_NPC_FLAG_TRAINER, 0)`
+/// 2. `respec_type == SPEC_RESET_TALENTS`
+/// 3. `Creature::CanResetTalents(player)` (`level >= 15 && class == trainer_class`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmRespecWipeAdmissionFailureLikeCpp {
+    TrainerUnavailable,
+    UnsupportedRespecType,
+    CannotResetTalents,
+}
+
+/// Evaluate C++ `HandleConfirmRespecWipeOpcode` admission checks in exact C++ order
+/// (`SkillHandler.cpp:45-59`, `Creature.cpp:1311-1315`, `#1361`).
+pub fn admit_confirm_respec_wipe_like_cpp(
+    hub: &mut HubMut<'_>,
+    respec_master: wow_core::ObjectGuid,
+    respec_type: u8,
+) -> Result<(), ConfirmRespecWipeAdmissionFailureLikeCpp> {
+    let Some(trainer_class) =
+        resolve_confirm_respec_wipe_trainer_class_like_cpp(hub, respec_master)
+    else {
+        return Err(ConfirmRespecWipeAdmissionFailureLikeCpp::TrainerUnavailable);
+    };
+
+    if respec_type != SPEC_RESET_TALENTS_LIKE_CPP {
+        return Err(ConfirmRespecWipeAdmissionFailureLikeCpp::UnsupportedRespecType);
+    }
+
+    let player_level = hub.shared().player_level_like_cpp();
+    let player_class = hub.shared().player_class_like_cpp();
+    if player_level < MIN_TALENT_RESET_LEVEL_LIKE_CPP || trainer_class != player_class {
+        return Err(ConfirmRespecWipeAdmissionFailureLikeCpp::CannotResetTalents);
+    }
+
+    Ok(())
+}
+
+/// Handle `CMSG_CONFIRM_RESPEC_WIPE` (`SkillHandler.cpp:43-70`, `#1361`).
 ///
-/// C++ resolves `GetNPCIfCanInteractWith(..., UNIT_NPC_FLAG_TRAINER)`,
-/// accepts only `SPEC_RESET_TALENTS`, checks `Creature::CanResetTalents`,
-/// then runs `Player::ResetTalents`, sends talent data, and casts the
-/// visual spell. Rust keeps this as represented state until trainer-class
-/// matching, criteria/DB persistence, and visual cast runtime are canonical.
+/// C++ admission order:
+/// 1. `GetNPCIfCanInteractWith(respec_master, UNIT_NPC_FLAG_TRAINER, 0)`
+/// 2. `respec_type == SPEC_RESET_TALENTS`
+/// 3. `Creature::CanResetTalents(player)` (`level >= 15 && class == trainer_class`)
+/// 4. Remove feign death, run `Player::ResetTalents`, send talent data, and cast
+///    the `14867` visual spell.
 pub async fn handle_confirm_respec_wipe_with_generator_like_cpp<H: SessionLifecycleHostLikeCpp>(
     host: &mut H,
     item_guid_generator: &wow_core::ObjectGuidGenerator,
@@ -64,14 +103,16 @@ pub async fn handle_confirm_respec_wipe_with_generator_like_cpp<H: SessionLifecy
         }
     };
 
-    if request.respec_type != SPEC_RESET_TALENTS_LIKE_CPP {
-        return;
-    }
-
-    if !{
+    if let Err(reason) = {
         let mut hub = host.hub_mut();
-        represented_can_confirm_respec_wipe_like_cpp(&mut hub, request.respec_master)
+        admit_confirm_respec_wipe_like_cpp(&mut hub, request.respec_master, request.respec_type)
     } {
+        tracing::debug!(
+            respec_master = ?request.respec_master,
+            respec_type = request.respec_type,
+            ?reason,
+            "HandleConfirmRespecWipeOpcode rejected"
+        );
         return;
     }
 
@@ -109,15 +150,10 @@ pub async fn handle_confirm_respec_wipe_with_generator_like_cpp<H: SessionLifecy
     .await;
 }
 
-fn represented_can_confirm_respec_wipe_like_cpp(
+fn resolve_confirm_respec_wipe_trainer_class_like_cpp(
     hub: &mut HubMut<'_>,
     respec_master: wow_core::ObjectGuid,
-) -> bool {
-    if hub.shared().player_level_like_cpp() < MIN_TALENT_RESET_LEVEL_LIKE_CPP {
-        return false;
-    }
-    let player_class = hub.shared().player_class_like_cpp();
-
+) -> Option<u8> {
     if hub.core.canonical_map_manager.is_some() {
         return hub
             .shared()
@@ -126,15 +162,15 @@ fn represented_can_confirm_respec_wipe_like_cpp(
                 CONFIRM_RESPEC_WIPE_NPC_FLAGS_LIKE_CPP,
                 0,
             )
-            .is_some_and(|creature| creature.trainer_class == player_class);
+            .map(|creature| creature.trainer_class);
     }
 
     hub.core
         .mutate_world_creature(respec_master, |creature| {
-            (creature.npc_flags() & CONFIRM_RESPEC_WIPE_NPC_FLAGS_LIKE_CPP) != 0
-                && creature.trainer_class_like_cpp() == player_class
+            ((creature.npc_flags() & CONFIRM_RESPEC_WIPE_NPC_FLAGS_LIKE_CPP) != 0)
+                .then(|| creature.trainer_class_like_cpp())
         })
-        .unwrap_or(false)
+        .flatten()
 }
 
 async fn commit_represented_talent_reset_like_cpp<H: SessionLifecycleHostLikeCpp>(

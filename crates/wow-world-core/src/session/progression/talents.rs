@@ -14,10 +14,13 @@ use super::MAX_SPECIALIZATIONS_LIKE_CPP;
 use crate::session::{
     RepresentedTalentResetScriptHookLikeCpp, RepresentedTalentRespecCriteriaEventLikeCpp,
 };
-use wow_data::TalentStore;
 use wow_data::progression_rewards::NumTalentsAtLevelStore;
+use wow_data::{TalentStore, TalentTabStore};
+
+use crate::session::player_class_mask_for_talent_like_cpp;
 
 const NEEDED_TALENT_POINT_PER_TIER_LIKE_CPP: u32 = 5;
+const MAX_TALENT_RANK_LIKE_CPP: usize = 9;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 impl crate::session::state::ProgressionState {
@@ -37,7 +40,25 @@ impl crate::session::state::ProgressionState {
 }
 
 impl crate::session::HubRef<'_> {
-    pub fn validate_represented_talent_learn_like_cpp(&self, talent_id: u32, rank: u8) -> bool {
+    /// Validate C++ `Player::LearnTalent(talentId, requestedRank)` rules in C++
+    /// order (`Player.cpp:26036-26114`, `#1361`):
+    /// 1. Non-zero `CharacterPoints`.
+    /// 2. `requestedRank < MAX_TALENT_RANK`.
+    /// 3. `TalentStore` and `TalentTabStore` lookup + player class mask check.
+    /// 4. Existing rank check (`current_rank < rank`) and `needed_talent_points <= CharacterPoints`.
+    ///    Intentional bug-fix contract over C++ `Player.cpp:26068` unsigned
+    ///    underflow (`(itr->second.Rank - requestedRank) + 1`): upgrading from
+    ///    `current_rank` to `rank` requires `rank - current_rank` points, so
+    ///    multi-rank upgrades cannot bypass point limits.
+    /// 5. Prerequisite talent & rank checks (`PrereqTalent` / `PrereqRank`).
+    /// 6. Tier spent-points check (`spent_points >= tier_id * 5` in `tab_id`).
+    /// 7. Non-zero `SpellRank[requestedRank]`.
+    pub fn validate_represented_talent_learn_like_cpp(
+        &self,
+        talent_tabs: &TalentTabStore,
+        talent_id: u32,
+        rank: u8,
+    ) -> bool {
         let Some(available_points) = self.resolved_player_character_points_like_cpp() else {
             return false;
         };
@@ -46,10 +67,11 @@ impl crate::session::HubRef<'_> {
             return false;
         }
 
-        let Some(runtime) = self.player_talent_runtime_snapshot_like_cpp() else {
+        let rank_index = usize::from(rank);
+        if rank_index >= MAX_TALENT_RANK_LIKE_CPP {
             return false;
-        };
-        let active_group = runtime.active_group_like_cpp();
+        }
+
         let Some(talent) = self
             .catalogs
             .talent_store()
@@ -58,6 +80,25 @@ impl crate::session::HubRef<'_> {
             return false;
         };
 
+        let Some(talent_tab) = talent_tabs.get(u32::from(talent.tab_id)) else {
+            return false;
+        };
+        let Some(class_mask) =
+            player_class_mask_for_talent_like_cpp(self.player_class_like_cpp())
+        else {
+            return false;
+        };
+        let Ok(talent_class_mask) = u32::try_from(talent_tab.class_mask) else {
+            return false;
+        };
+        if (class_mask & talent_class_mask) == 0 {
+            return false;
+        }
+
+        let Some(runtime) = self.player_talent_runtime_snapshot_like_cpp() else {
+            return false;
+        };
+        let active_group = runtime.active_group_like_cpp();
         let Some(talents) = runtime.talent_group_like_cpp(active_group) else {
             return false;
         };
@@ -102,14 +143,14 @@ impl crate::session::HubRef<'_> {
                 .filter_map(|entry| {
                     talents
                         .get(&entry.id)
-                        .map(|rank| {
+                        .map(|known_rank| {
                             entry
                                 .spell_rank
-                                .get(usize::from(*rank))
+                                .get(usize::from(*known_rank))
                                 .copied()
                                 .unwrap_or(0)
                         })
-                        .filter(|spell_id| *spell_id != 0)
+                        .filter(|spell_id| *spell_id > 0)
                         .map(|_| u32::from(talents[&entry.id]) + 1)
                 })
                 .sum::<u32>();
@@ -119,7 +160,11 @@ impl crate::session::HubRef<'_> {
             }
         }
 
-        true
+        talent
+            .spell_rank
+            .get(rank_index)
+            .copied()
+            .is_some_and(|spell_id| spell_id > 0)
     }
 
     fn represented_needed_talent_points_for_learn_like_cpp(&self, talent_id: u32, rank: u8) -> u32 {
@@ -130,7 +175,10 @@ impl crate::session::HubRef<'_> {
             return u32::from(rank) + 1;
         };
         if let Some(current_rank) = talents.get(&talent_id) {
-            (i32::from(*current_rank) - i32::from(rank) + 1).max(0) as u32
+            // Intentional bug-fix contract over C++ Player.cpp:26068 unsigned
+            // underflow `(itr->second.Rank - requestedRank) + 1`: advancing
+            // from `current_rank` to `rank` costs `rank - current_rank` points.
+            u32::from(rank.saturating_sub(*current_rank))
         } else {
             u32::from(rank) + 1
         }
