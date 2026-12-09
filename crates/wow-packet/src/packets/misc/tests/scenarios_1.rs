@@ -378,6 +378,63 @@ fn activate_taxi_reply_writes_cpp_four_bit_reply() {
 }
 
 #[test]
+fn enable_taxi_node_and_query_available_nodes_read_packed_guid() {
+    let unit = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 352, 77);
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_packed_guid(&unit);
+    pkt.reset_read();
+    assert_eq!(EnableTaxiNode::read(&mut pkt).unwrap().unit, unit);
+
+    let mut pkt2 = WorldPacket::new_empty();
+    pkt2.write_packed_guid(&unit);
+    pkt2.reset_read();
+    assert_eq!(TaxiQueryAvailableNodes::read(&mut pkt2).unwrap().unit, unit);
+
+    let mut empty = WorldPacket::new_empty();
+    empty.reset_read();
+    assert_eq!(
+        TaxiRequestEarlyLanding::read(&mut empty).unwrap(),
+        TaxiRequestEarlyLanding
+    );
+}
+
+#[test]
+fn show_taxi_nodes_and_new_taxi_path_encode_cpp_layout() {
+    let new_path_bytes = NewTaxiPath.to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([new_path_bytes[0], new_path_bytes[1]]),
+        ServerOpcodes::NewTaxiPath as u16
+    );
+    assert_eq!(new_path_bytes.len(), 2);
+
+    let unit_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 352, 77);
+    let pkt = ShowTaxiNodes {
+        window_info: Some(ShowTaxiNodesWindowInfo {
+            unit_guid,
+            current_node: 2,
+        }),
+        can_land_nodes: vec![0x03],
+        can_use_nodes: vec![0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01],
+    };
+    let bytes = pkt.to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        ServerOpcodes::ShowTaxiNodes as u16
+    );
+    let mut payload = WorldPacket::from_bytes(&bytes[2..]);
+    assert!(payload.read_bit().unwrap());
+    payload.reset_bits();
+    // 8-byte aligned lengths: 1 -> 1 u64 (8 bytes), 8 -> 1 u64 (8 bytes)
+    assert_eq!(payload.read_uint32().unwrap(), 1);
+    assert_eq!(payload.read_uint32().unwrap(), 1);
+    assert_eq!(payload.read_packed_guid().unwrap(), unit_guid);
+    assert_eq!(payload.read_uint32().unwrap(), 2);
+    assert_eq!(payload.read_uint64().unwrap(), 0x03);
+    assert_eq!(payload.read_uint64().unwrap(), 0x0100_0000_0000_0003);
+    assert_eq!(payload.remaining(), 0);
+}
+
+#[test]
 fn set_advanced_combat_logging_reads_cpp_enable_bit() {
     for enable in [false, true] {
         let mut pkt = WorldPacket::new_empty();

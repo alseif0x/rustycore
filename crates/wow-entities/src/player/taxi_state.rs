@@ -3,31 +3,9 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Canonical Player taxi state.
-//!
-//! C++ `Player` owns `PlayerTaxi m_taxi` and performs the transitions on it:
-//! `ClearTaxiDestinations` (`Entities/Player/PlayerTaxi.h:67`),
-//! `AddTaxiDestination` (`:68`), `GetTaxiSource` (`:69`),
-//! `GetTaxiDestination` (`:70`), `NextTaxiDestination` (`:74`), `empty`
-//! (`:80`), `IsTaximaskNodeKnown` (`:44`) and `SetTaximaskNode` (`:50`), plus
-//! the landing cleanup `Player::CleanupAfterTaxiFlight` (`Player.cpp:22019`).
-//!
-//! Only the operations this Player's owners actually perform are modelled:
-//! the route is appended and consumed by the flight path in `wow-world`, which
-//! resolves taxi nodes from the catalog, so `AddTaxiDestination` (`:68`) and
-//! `NextTaxiDestination` (`:74`) stay with that operation until it moves.
-//!
-//! Separated from `player/mod.rs` under #765, which also closed the fields to
-//! this crate's Player module: reads keep named accessors and every write is a
-//! named operation the owner checks.
-//!
-//! Two departures from C++ are preserved rather than introduced here. C++ keeps
-//! no flight record on `PlayerTaxi` — the flight generator holds the path — so
-//! the represented `flight` is RustyCore's own bookkeeping for the node the
-//! Player is travelling to and the node that follows a teleport. And C++ keeps
-//! the unit flags on `Unit` and the mount on the Player, where
-//! `CleanupAfterTaxiFlight` reaches them; RustyCore mirrors the taxi-relevant
-//! part of both beside the route, so the cleanup stays one transition.
+//! Canonical Player taxi state (`Player::m_taxi`, `PlayerTaxi.h:42-88`,
+//! `Player::CleanupAfterTaxiFlight`, `Player.cpp:22019`).
+//! Separated from `player/mod.rs` under #765.
 
 use wow_core::Position;
 
@@ -55,6 +33,7 @@ pub struct PlayerTaxiState {
     known_node_mask_text: Option<String>,
     destinations: Vec<u32>,
     flight: Option<PlayerTaxiFlightStateLikeCpp>,
+    active_spline_id: Option<u32>,
     unit_flags: u32,
     mounted: bool,
 }
@@ -123,9 +102,10 @@ impl PlayerTaxiState {
 
     /// Whether the taxi mount is up (C++ `Player::Dismount` clears it).
     #[must_use]
-    pub fn mounted_like_cpp(&self) -> bool {
-        self.mounted
-    }
+    pub fn mounted_like_cpp(&self) -> bool { self.mounted }
+    #[must_use]
+    pub fn active_spline_id_like_cpp(&self) -> Option<u32> { self.active_spline_id }
+    pub fn set_active_spline_id_like_cpp(&mut self, spline_id: Option<u32>) { self.active_spline_id = spline_id; }
 
     // ---- transitions -------------------------------------------------------
 
@@ -147,8 +127,7 @@ impl PlayerTaxiState {
         }
     }
 
-    /// Install a whole route, as the load path replaces `m_TaxiDestinations`
-    /// (C++ `PlayerTaxi::LoadTaxiDestinationsFromString`, `:65`).
+    /// Install a whole route (`PlayerTaxi::LoadTaxiDestinationsFromString`, `:65`).
     pub fn replace_destinations_like_cpp(&mut self, destinations: Vec<u32>) {
         self.destinations = destinations;
     }
@@ -219,6 +198,7 @@ impl PlayerTaxiState {
     pub fn cleanup_after_taxi_flight_like_cpp(&mut self, taxi_unit_flags: u32) {
         self.destinations.clear();
         self.flight = None;
+        self.active_spline_id = None;
         self.mounted = false;
         self.unit_flags &= !taxi_unit_flags;
     }
@@ -241,8 +221,15 @@ impl Player {
     /// Complete `Player::CleanupAfterTaxiFlight` (`Player.cpp:22019`) over the
     /// Player-owned route and its represented cleanup projection.
     pub fn cleanup_after_taxi_flight_like_cpp(&mut self, taxi_unit_flags: u32) {
+        let was_mounted = self.gameplay_state().taxi.mounted_like_cpp();
         self.gameplay_state_mut()
             .taxi
             .cleanup_after_taxi_flight_like_cpp(taxi_unit_flags);
+        let cleared_flags =
+            self.unit().unit_flags_like_cpp() & !wow_constants::UnitFlags::from_bits_retain(taxi_unit_flags);
+        self.unit_mut().set_unit_flags_like_cpp(cleared_flags);
+        if was_mounted {
+            self.unit_mut().set_mount_display_id(0);
+        }
     }
 }

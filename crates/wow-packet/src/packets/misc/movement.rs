@@ -220,3 +220,101 @@ impl ServerPacket for TaxiNodeStatusPkt {
         pkt.flush_bits();
     }
 }
+
+/// C++ `WorldPackets::Taxi::EnableTaxiNode` (`TaxiPackets.cpp:54-57`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnableTaxiNode {
+    pub unit: ObjectGuid,
+}
+
+impl ClientPacket for EnableTaxiNode {
+    const OPCODE: ClientOpcodes = ClientOpcodes::EnableTaxiNode;
+
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        Ok(Self {
+            unit: pkt.read_packed_guid()?,
+        })
+    }
+}
+
+/// C++ `WorldPackets::Taxi::TaxiQueryAvailableNodes` (`TaxiPackets.cpp:59-62`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TaxiQueryAvailableNodes {
+    pub unit: ObjectGuid,
+}
+
+impl ClientPacket for TaxiQueryAvailableNodes {
+    const OPCODE: ClientOpcodes = ClientOpcodes::TaxiQueryAvailableNodes;
+
+    fn read(pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        Ok(Self {
+            unit: pkt.read_packed_guid()?,
+        })
+    }
+}
+
+/// C++ `WorldPackets::Taxi::TaxiRequestEarlyLanding` (`TaxiHandler.cpp:229`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TaxiRequestEarlyLanding;
+
+impl ClientPacket for TaxiRequestEarlyLanding {
+    const OPCODE: ClientOpcodes = ClientOpcodes::TaxiRequestEarlyLanding;
+
+    fn read(_pkt: &mut WorldPacket) -> Result<Self, PacketError> {
+        Ok(Self)
+    }
+}
+
+/// C++ `WorldPackets::Taxi::NewTaxiPath` (`TaxiHandler.cpp:148`, `SMSG 0x267E`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NewTaxiPath;
+
+impl ServerPacket for NewTaxiPath {
+    const OPCODE: ServerOpcodes = ServerOpcodes::NewTaxiPath;
+
+    fn write(&self, _pkt: &mut WorldPacket) {}
+}
+
+/// C++ `WorldPackets::Taxi::ShowTaxiNodesWindowInfo` (`TaxiPackets.h:57-61`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShowTaxiNodesWindowInfo {
+    pub unit_guid: ObjectGuid,
+    pub current_node: u32,
+}
+
+/// C++ `WorldPackets::Taxi::ShowTaxiNodes` (`TaxiPackets.cpp:34-52`, `SMSG 0x26CD`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShowTaxiNodes {
+    pub window_info: Option<ShowTaxiNodesWindowInfo>,
+    pub can_land_nodes: Vec<u8>,
+    pub can_use_nodes: Vec<u8>,
+}
+
+impl ServerPacket for ShowTaxiNodes {
+    const OPCODE: ServerOpcodes = ServerOpcodes::ShowTaxiNodes;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        let land_len = self.can_land_nodes.len().div_ceil(8).max(1) * 8;
+        let use_len = self.can_use_nodes.len().div_ceil(8).max(1) * 8;
+
+        pkt.write_bit(self.window_info.is_some());
+        pkt.flush_bits();
+
+        pkt.write_uint32((land_len / 8) as u32);
+        pkt.write_uint32((use_len / 8) as u32);
+
+        if let Some(info) = self.window_info {
+            pkt.write_packed_guid(&info.unit_guid);
+            pkt.write_uint32(info.current_node);
+        }
+
+        pkt.write_bytes(&self.can_land_nodes);
+        for _ in self.can_land_nodes.len()..land_len {
+            pkt.write_uint8(0);
+        }
+        pkt.write_bytes(&self.can_use_nodes);
+        for _ in self.can_use_nodes.len()..use_len {
+            pkt.write_uint8(0);
+        }
+    }
+}

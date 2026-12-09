@@ -65,6 +65,7 @@ mod spell_click;
 pub mod spell_click_values;
 mod spirit_healer;
 mod state;
+mod taxi_flight;
 mod teleport_session;
 mod travel_handlers;
 mod vehicle_handlers;
@@ -240,6 +241,12 @@ pub use resurrection_request::{
     revive_player_for_teleport,
 };
 pub use state::WorldEntitiesState;
+pub use taxi_flight::{
+    TAXI_STATUS_LEARNED_LIKE_CPP, TAXI_STATUS_NONE_LIKE_CPP, TAXI_STATUS_NOT_ELIGIBLE_LIKE_CPP,
+    TAXI_STATUS_UNLEARNED_LIKE_CPP, UNIT_NPC_FLAG_FLIGHTMASTER_LIKE_CPP,
+    activate_taxi_with_network_like_cpp, request_taxi_early_landing_like_cpp,
+    send_learn_new_taxi_node_like_cpp, send_taxi_menu_like_cpp, send_taxi_node_status_like_cpp,
+};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use teleport_session::schedule_represented_resurrection_after_teleport;
 pub use teleport_session::{

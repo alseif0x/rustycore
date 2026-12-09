@@ -293,6 +293,7 @@ pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) phase_store: Arc<wow_data::PhaseStore>,
     pub(super) phase_group_store: Arc<wow_data::PhaseGroupStore>,
     pub(super) player_area_phases: Arc<wow_world_core::phasing::PlayerAreaPhaseCatalogLikeCpp>,
+    pub(super) taxi_network_catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>,
 }
 
 /// Immutable quest and reputation catalogs not yet borrowed by their owning
@@ -508,19 +509,13 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_world_safe_loc_store_like_cpp(Arc::clone(&self.world_safe_loc_store));
         session.set_graveyard_store(Arc::clone(&self.graveyards));
         session.set_map_difficulty_store(Arc::clone(&self.map_difficulty_store));
-        session.set_map_difficulty_x_condition_store(Arc::clone(
-            &self.map_difficulty_x_condition_store,
-        ));
+        session.set_map_difficulty_x_condition_store(Arc::clone(&self.map_difficulty_x_condition_store));
         session.set_access_requirement_store(Arc::clone(&self.access_requirement_store));
         session.set_lfg_dungeons_store(Arc::clone(&self.lfg_dungeons_store));
-        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(
-            &self.creature_template_lifecycle_store,
-        ));
+        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(&self.creature_template_lifecycle_store));
         session.set_creature_template_mount_store(Arc::clone(&self.creature_template_mount_store));
         session.set_creature_display_info_store(Arc::clone(&self.creature_display_info_store));
-        session.set_creature_display_info_extra_store(Arc::clone(
-            &self.creature_display_info_extra_store,
-        ));
+        session.set_creature_display_info_extra_store(Arc::clone(&self.creature_display_info_extra_store));
         session.set_gameobject_display_info_store(Arc::clone(&self.gameobject_display_info_store));
         session.set_creature_model_info_store(Arc::clone(&self.creature_model_info_store));
         session.set_creature_model_data_store(Arc::clone(&self.creature_model_data_store));
@@ -537,6 +532,7 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_phase_store(Arc::clone(&self.phase_store));
         session.set_phase_group_store(Arc::clone(&self.phase_group_store));
         session.set_player_area_phases_like_cpp(Arc::clone(&self.player_area_phases));
+        wow_world::session::install_taxi_network_catalog(session, Arc::clone(&self.taxi_network_catalog));
     }
 }
 

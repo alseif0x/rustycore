@@ -308,19 +308,18 @@ impl WorldSession {
 }
 
 /// Install the complete immutable condition-row presence catalog at composition.
-pub fn install_condition_presence_catalog(
-    session: &mut WorldSession,
-    catalog: Arc<wow_data::ConditionPresenceCatalog>,
-) {
+pub fn install_condition_presence_catalog(session: &mut WorldSession, catalog: Arc<wow_data::ConditionPresenceCatalog>) {
     session.catalogs.condition_presence = Some(catalog);
 }
 
 /// Install the effective server-side spell catalog as known session metadata.
-pub fn install_serverside_spell_catalog(
-    session: &mut WorldSession,
-    catalog: Arc<wow_data::ServersideSpellStoreLikeCpp>,
-) {
+pub fn install_serverside_spell_catalog(session: &mut WorldSession, catalog: Arc<wow_data::ServersideSpellStoreLikeCpp>) {
     session.catalogs.spell_catalogs.serverside_spell_store = Some(catalog);
+}
+
+/// Install the immutable DB2 taxi network catalog (`TaxiNodes`/`TaxiPath`/`TaxiPathNode`).
+pub fn install_taxi_network_catalog(session: &mut WorldSession, catalog: Arc<wow_data::TaxiNetworkCatalogLikeCpp>) {
+    session.catalogs.taxi_network_catalog = Some(catalog);
 }
 
 #[cfg(test)]
