@@ -8,6 +8,38 @@ use super::super::*;
 use super::*;
 
 impl UpdateObject {
+    /// Create a creature/pet spawn block carrying viewer-specific
+    /// `UpdateFieldFlag`, live ownership/pet fields, and passenger transport
+    /// attachment (`UnitData::WriteCreate`, `UpdateFields.cpp:667-837`).
+    pub fn create_creature_block_with_extras_like_cpp(
+        create_data: CreatureCreateData,
+        position: &Position,
+        active_spline: Option<MoveSpline>,
+        extras: Option<UnitCreateExtrasLikeCpp>,
+    ) -> UpdateBlock {
+        let walk_speed = create_data.speed_walk_rate * 2.5;
+        let run_speed = create_data.speed_run_rate * 7.0;
+        let transport = extras
+            .as_ref()
+            .and_then(|e| e.transport.clone().map(Box::new));
+        let movement = MovementBlock {
+            position: *position,
+            movement_flags: create_data.movement_flags,
+            transport,
+            create_object_spline: active_spline,
+            walk_speed,
+            run_speed,
+            ..Default::default()
+        };
+        let extras = extras.filter(|e| !e.is_default_like_cpp()).map(Box::new);
+        UpdateBlock::CreateCreature {
+            guid: create_data.guid,
+            movement,
+            create_data,
+            extras,
+        }
+    }
+
     pub fn set_player_explored_zones(&mut self, zones: [u64; 240]) {
         for block in &mut self.blocks {
             if let UpdateBlock::CreateObject {

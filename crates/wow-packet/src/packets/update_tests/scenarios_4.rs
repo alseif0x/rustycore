@@ -611,10 +611,16 @@ fn creature_create_serializes_play_hover_anim_bit_like_cpp() {
         ..Default::default()
     };
     let mut without_hover = WorldPacket::new_empty();
-    write_creature_create_block(&mut without_hover, &ObjectGuid::EMPTY, &movement, &data);
+    write_creature_create_block(
+        &mut without_hover,
+        &ObjectGuid::EMPTY,
+        &movement,
+        &data,
+        None,
+    );
     data.play_hover_anim = true;
     let mut with_hover = WorldPacket::new_empty();
-    write_creature_create_block(&mut with_hover, &ObjectGuid::EMPTY, &movement, &data);
+    write_creature_create_block(&mut with_hover, &ObjectGuid::EMPTY, &movement, &data, None);
 
     let diffs = without_hover
         .data()

@@ -74,7 +74,8 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
     let y_max = pos.y + range;
 
     let map_creatures =
-        super::queries::visible_world_creatures_from_map_like_cpp(host, map_id, &pos);
+        super::queries::visible_unit_candidates_from_canonical_map_like_cpp(host, map_id, &pos)
+            .unwrap_or_default();
     let canonical_gameobjects =
         super::queries::visible_gameobjects_from_canonical_map_like_cpp(host, map_id, &pos, range);
     let canonical_dynamic_objects =
@@ -115,7 +116,8 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                 already_visible_guids = host.core().client_visible_guids_like_cpp.len(),
                 "RUST_CREATURE_VIS visibility_candidates"
             );
-            for (idx, creature) in map_creatures.iter().take(80).enumerate() {
+            for (idx, candidate) in map_creatures.iter().take(80).enumerate() {
+                let creature = &candidate.creature;
                 let creature_pos = creature.position();
                 let guid = creature.guid();
                 info!(
@@ -167,7 +169,8 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
         let mut created_transports = 0usize;
         let mut initial_visible_creatures_like_cpp = Vec::new();
         let mut removed_go_phase_guids = Vec::new();
-        for creature in &map_creatures {
+        for candidate in &map_creatures {
+            let creature = &candidate.creature;
             let guid = creature.guid();
             new_visible_creatures.insert(guid);
             if !visible_before.contains(&guid) {
@@ -201,10 +204,11 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                         "RUST_CREATURE_VIS create_creature"
                     );
                 }
-                update_blocks.push(UpdateObject::create_creature_block_with_spline(
+                update_blocks.push(UpdateObject::create_creature_block_with_extras_like_cpp(
                     create_data,
                     &creature.position(),
                     creature.active_move_spline_like_cpp().cloned(),
+                    candidate.extras.clone(),
                 ));
                 initial_visible_creatures_like_cpp.push(creature.clone());
                 created_creatures += 1;

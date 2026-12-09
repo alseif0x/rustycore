@@ -273,3 +273,175 @@ fn player_create_respects_party_member_empath_and_unit_all_flags_like_cpp() {
     };
     assert_eq!(create_data.update_field_flags, Some(0x0A));
 }
+
+#[test]
+fn creature_create_with_extras_honors_owner_empath_unit_all_pet_and_transport_like_cpp() {
+    let guid = ObjectGuid::create_world_object(wow_core::guid::HighGuid::Pet, 0, 1, 0, 0, 416, 42);
+    let owner_guid = ObjectGuid::create_player(1, 501);
+    let vehicle_guid = ObjectGuid::create_creature_like_cpp(1, 0, 9000, 77);
+    let pos = Position::new(10.0, 20.0, 30.0, 1.0);
+    let data = CreatureCreateData {
+        guid,
+        entry: 416,
+        display_id: 4449,
+        native_display_id: 4449,
+        display_scale: 1.0,
+        native_x_display_scale: 1.0,
+        bounding_radius: 0.5,
+        combat_reach: 1.5,
+        health: 100,
+        max_health: 100,
+        level: 10,
+        faction_template: 35,
+        npc_flags: 0,
+        unit_flags: 0,
+        unit_flags2: 0,
+        unit_flags3: 0,
+        aura_state: 0,
+        damage_school: 0,
+        scale: 1.0,
+        unit_class: 1,
+        display_power: 0,
+        power: [0; 10],
+        max_power: [0; 10],
+        base_mana: 0,
+        virtual_items: [(0, 0, 0); 3],
+        base_attack_time: 2000,
+        ranged_attack_time: 2000,
+        movement_flags: 0,
+        vehicle_id: 0,
+        play_hover_anim: false,
+        hover_height: 1.0,
+        mount_display_id: 0,
+        stand_state: 0,
+        vis_flags: 0,
+        anim_tier: 0,
+        emote_state: 0,
+        sheathe_state: 0,
+        pvp_flags: 0,
+        current_area_id: 0,
+        speed_walk_rate: 1.0,
+        speed_run_rate: 1.14286,
+        ai_anim_kit_id: 0,
+        movement_anim_kit_id: 0,
+        melee_anim_kit_id: 0,
+    };
+
+    // None and Default extras produce byte-for-byte identical CREATE packets.
+    let pkt_none = UpdateObject::create_creatures(
+        vec![UpdateObject::create_creature_block(data.clone(), &pos)],
+        0,
+    )
+    .to_bytes();
+    let pkt_default = UpdateObject::create_creatures(
+        vec![UpdateObject::create_creature_block_with_extras_like_cpp(
+            data.clone(),
+            &pos,
+            None,
+            Some(UnitCreateExtrasLikeCpp::default()),
+        )],
+        0,
+    )
+    .to_bytes();
+    assert_eq!(pkt_none, pkt_default);
+
+    // Exact byte deltas for EMPATH (+44), UNIT_ALL (+80), and OWNER (+304).
+    let mut base_values = WorldPacket::new_empty();
+    data.write_values_create_with_extras_like_cpp(&mut base_values, None);
+    assert_eq!(base_values.data()[4], 0x00);
+
+    let empath_extras = UnitCreateExtrasLikeCpp {
+        update_field_flags: 0x08,
+        min_damage: 14.5,
+        max_damage: 21.5,
+        resistances: [120, 5, 6, 7, 8, 9, 10],
+        ..Default::default()
+    };
+    let mut empath_values = WorldPacket::new_empty();
+    data.write_values_create_with_extras_like_cpp(&mut empath_values, Some(&empath_extras));
+    assert_eq!(empath_values.data()[4], 0x08);
+    assert_eq!(empath_values.data().len(), base_values.data().len() + 44);
+    assert!(
+        empath_values
+            .data()
+            .windows(4)
+            .any(|w| w == 14.5f32.to_le_bytes())
+    );
+    assert!(
+        empath_values
+            .data()
+            .windows(4)
+            .any(|w| w == 120i32.to_le_bytes())
+    );
+
+    let unit_all_extras = UnitCreateExtrasLikeCpp {
+        update_field_flags: 0x04,
+        ..Default::default()
+    };
+    let mut unit_all_values = WorldPacket::new_empty();
+    data.write_values_create_with_extras_like_cpp(&mut unit_all_values, Some(&unit_all_extras));
+    assert_eq!(unit_all_values.data()[4], 0x04);
+    assert_eq!(unit_all_values.data().len(), base_values.data().len() + 80);
+
+    let owner_extras = UnitCreateExtrasLikeCpp {
+        update_field_flags: 0x01,
+        ..Default::default()
+    };
+    let mut owner_values = WorldPacket::new_empty();
+    data.write_values_create_with_extras_like_cpp(&mut owner_values, Some(&owner_extras));
+    assert_eq!(owner_values.data()[4], 0x01);
+    assert_eq!(owner_values.data().len(), base_values.data().len() + 304);
+
+    // Pet ownership + transport attachment serialize cleanly into the UpdateObject block.
+    let pet_extras = UnitCreateExtrasLikeCpp {
+        update_field_flags: 0x01,
+        dynamic_flags: 0x0020,
+        summoned_by: owner_guid,
+        created_by: owner_guid,
+        pet_number: 42,
+        pet_experience: 150,
+        pet_next_level_experience: 500,
+        created_by_spell: 688,
+        pet_flags: 0x03,
+        transport: Some(TransportInfo {
+            guid: vehicle_guid,
+            x: 1.5,
+            y: -2.0,
+            z: 0.5,
+            o: 0.75,
+            seat: 1,
+            time: 0,
+            prev_time: None,
+            vehicle_id: None,
+        }),
+        ..Default::default()
+    };
+    let pet_block = UpdateObject::create_creature_block_with_extras_like_cpp(
+        data,
+        &pos,
+        None,
+        Some(pet_extras),
+    );
+    let UpdateBlock::CreateCreature {
+        movement, extras, ..
+    } = &pet_block
+    else {
+        panic!("expected CreateCreature block");
+    };
+    assert_eq!(
+        movement.transport.as_ref().map(|t| (t.guid, t.seat)),
+        Some((vehicle_guid, 1))
+    );
+    assert_eq!(
+        extras
+            .as_ref()
+            .map(|e| (e.update_field_flags, e.pet_number)),
+        Some((0x01, 42))
+    );
+    let pet_bytes = UpdateObject::create_creatures(vec![pet_block], 0).to_bytes();
+    assert!(pet_bytes.len() > pkt_none.len() + 304);
+    assert!(
+        pet_bytes.windows(4).any(|w| w == 688i32.to_le_bytes()),
+        "CreatedBySpell must appear in pet CREATE bytes"
+    );
+}

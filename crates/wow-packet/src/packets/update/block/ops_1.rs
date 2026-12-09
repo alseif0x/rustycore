@@ -111,11 +111,19 @@ impl UpdateObject {
                     guid,
                     movement,
                     create_data,
+                    extras,
                 } => {
                     let mut block_buf = WorldPacket::new_empty();
-                    write_creature_create_block(&mut block_buf, guid, movement, create_data);
+                    write_creature_create_block(
+                        &mut block_buf,
+                        guid,
+                        movement,
+                        create_data,
+                        extras.as_deref(),
+                    );
                     let block_bytes = block_buf.into_data().len();
-                    let values_bytes = debug_creature_create_values_len_like_cpp(create_data);
+                    let values_bytes =
+                        debug_creature_create_values_len_like_cpp(create_data, extras.as_deref());
                     let movement_bytes = block_bytes.saturating_sub(
                         debug_create_header_len_like_cpp(
                             UpdateType::CreateObject,
@@ -460,6 +468,7 @@ impl UpdateObject {
             guid: create_data.guid,
             movement,
             create_data,
+            extras: None,
         }
     }
     /// Create a gameobject block for an object already present in the map.
