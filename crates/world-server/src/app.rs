@@ -4211,7 +4211,7 @@ async fn run_inner(
     // File-backed terrain so the live spawn/respawn path ground-snaps
     // creatures with real `.map` heights (issue #15). DataDir-rooted, lazy;
     // shared by every session and the canonical creature runtime.
-    let live_terrain = Arc::new(wow_world::terrain::LiveTerrainHeights::new(&data_dir));
+    let live_terrain = Arc::new(wow_world::terrain::LiveTerrainHeights::new_with_static_vmap_config_like_cpp(&data_dir, wow_config::get_value_default("vmap.enableLOS", true), wow_config::get_value_default("vmap.enableHeight", true), Some(Arc::clone(&disable_mgr))));
     let instance_lock_persistence_port: Arc<
         dyn wow_persistence::InstanceLockPersistencePortLikeCpp,
     > = Arc::new(

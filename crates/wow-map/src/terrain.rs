@@ -43,6 +43,10 @@ pub const VMAP_INVALID_HEIGHT_VALUE: f32 = -200_000.0;
 /// the probe `z` is at/above the raw ground surface.
 const GROUND_HEIGHT_TOLERANCE: f32 = 0.05;
 
+/// C++ `DEFAULT_HEIGHT_SEARCH` (`MapDefines.h`): default downward search distance
+/// for `TerrainInfo::GetStaticHeight`.
+const DEFAULT_HEIGHT_SEARCH: f32 = 50.0;
+
 /// File-backed terrain for one map id: a lazily-populated `[64][64]` grid of
 /// `.map` height tiles read from `<data_dir>/maps/{mapId:04}_{gx:02}_{gy:02}.map`.
 ///
@@ -132,20 +136,54 @@ impl GridMapTerrain {
         })
     }
 
-    /// `TerrainInfo::GetStaticHeight` (`TerrainMgr.cpp:695`) with VMap disabled.
-    ///
-    /// The raw ground is only accepted when the probe `z` is at/above it (within
-    /// [`GROUND_HEIGHT_TOLERANCE`]); otherwise C++ leaves `mapHeight` at the
-    /// invalid sentinel. With no VMap there is no second candidate, so the result
-    /// is the map surface or [`VMAP_INVALID_HEIGHT_VALUE`].
+    /// `TerrainInfo::GetStaticHeight` (`TerrainMgr.cpp:695-732`): combines the
+    /// raw `.map` surface height (accepted when probe `z >= grid_height -
+    /// GROUND_HEIGHT_TOLERANCE`) with static VMap model height when a VMap
+    /// provider is attached.
     #[must_use]
     pub fn static_height(&self, x: f32, y: f32, z: f32) -> f32 {
+        self.static_height_with_options(x, y, z, true, DEFAULT_HEIGHT_SEARCH)
+    }
+
+    /// `TerrainInfo::GetStaticHeight(x, y, z, checkVMap, maxSearchDist)`
+    /// (`TerrainMgr.cpp:695-732`).
+    #[must_use]
+    pub fn static_height_with_options(
+        &self,
+        x: f32,
+        y: f32,
+        z: f32,
+        check_vmap: bool,
+        max_search_dist: f32,
+    ) -> f32 {
         let grid_height = self.grid_height(x, y);
-        if z >= grid_height - GROUND_HEIGHT_TOLERANCE {
+        let map_height = if z >= grid_height - GROUND_HEIGHT_TOLERANCE {
             grid_height
         } else {
             VMAP_INVALID_HEIGHT_VALUE
+        };
+
+        let vmap_height = if check_vmap {
+            self.static_vmap_los
+                .as_ref()
+                .map_or(VMAP_INVALID_HEIGHT_VALUE, |provider| {
+                    provider.get_height(self.map_id, x, y, z, max_search_dist)
+                })
+        } else {
+            VMAP_INVALID_HEIGHT_VALUE
+        };
+
+        if vmap_height > INVALID_HEIGHT {
+            if map_height > INVALID_HEIGHT {
+                if vmap_height > map_height || (map_height - z).abs() > (vmap_height - z).abs() {
+                    return vmap_height;
+                }
+                return map_height;
+            }
+            return vmap_height;
         }
+
+        map_height
     }
 }
 
@@ -155,10 +193,15 @@ impl TerrainGridLoader for GridMapTerrain {
         // (`terrain_grid_coords`), i.e. the same `(gx, gy)` the lazy path derives
         // from world `(x, y)`. Populate the cache eagerly (C++ `LoadMapAndVMap`).
         let (gx, gy) = (grid_x as i32, grid_y as i32);
-        let mut grids = self.grids.lock().expect("terrain grid cache poisoned");
-        grids
-            .entry((gx, gy))
-            .or_insert_with(|| self.load_tile(gx, gy));
+        {
+            let mut grids = self.grids.lock().expect("terrain grid cache poisoned");
+            grids
+                .entry((gx, gy))
+                .or_insert_with(|| self.load_tile(gx, gy));
+        }
+        if let Some(static_vmap) = &self.static_vmap_los {
+            static_vmap.load_tile(self.map_id, gx, gy);
+        }
     }
 
     fn unload_map(&mut self, grid_x: u32, grid_y: u32) {
@@ -193,12 +236,12 @@ impl MapWorldObjectEnvironment for GridMapTerrain {
         x: f32,
         y: f32,
         z: f32,
-        _query: WorldObjectHeightQuery,
+        query: WorldObjectHeightQuery,
     ) -> f32 {
         // C++ `Map::GetHeight = max(GetStaticHeight, GetGameObjectFloor)`; without
-        // the dynamic tree the GO floor is `VMAP_INVALID_HEIGHT_VALUE`, so the max
-        // is the static (raw `.map`) height. `query.vmap` is moot with no VMap.
-        self.static_height(x, y, z)
+        // the dynamic GO tree the GO floor is `VMAP_INVALID_HEIGHT_VALUE`, so the
+        // result is `GetStaticHeight(x, y, z, query.vmap, query.distance_to_search)`.
+        self.static_height_with_options(x, y, z, query.vmap, query.distance_to_search)
     }
 
     fn floor_z(&self, _object: &WorldObject, _position: Position, _max_search_dist: f32) -> f32 {

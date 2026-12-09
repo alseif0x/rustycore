@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use wow_entities::PhaseShift;
 use wow_map::map::MapWorldObjectEnvironment;
-use wow_map::{GridMapTerrain, SharedStaticVMapLineOfSightProvider};
+use wow_map::{GridMapTerrain, SharedStaticVMapLineOfSightProvider, StaticVMapManager};
 use wow_recastdetour::{
     CENTER_GRID_ID_LIKE_CPP, MAX_NUMBER_OF_GRIDS_LIKE_CPP, SIZE_OF_GRIDS_LIKE_CPP,
 };
@@ -429,6 +429,29 @@ impl LiveTerrainHeights {
         provider: SharedStaticVMapLineOfSightProvider,
     ) -> Self {
         Self::new_with_optional_static_vmap_line_of_sight(data_dir, Some(provider))
+    }
+
+    /// Build the live terrain cache wired with a file-backed [`StaticVMapManager`]
+    /// rooted at `<data_dir>/vmaps` matching C++ `World::LoadConfigSettings`
+    /// (`vmap.enableLOS`, `vmap.enableHeight`) and `DisableMgr` `DISABLE_TYPE_VMAP`.
+    #[must_use]
+    pub fn new_with_static_vmap_config_like_cpp(
+        data_dir: impl AsRef<Path>,
+        enable_los: bool,
+        enable_height: bool,
+        disable_mgr: Option<Arc<wow_data::DisableMgrLikeCpp>>,
+    ) -> Self {
+        if !enable_los && !enable_height {
+            return Self::new(data_dir);
+        }
+        let vmaps_dir = data_dir.as_ref().join("vmaps");
+        let mut manager = StaticVMapManager::new(vmaps_dir, enable_los, enable_height);
+        if let Some(disable_mgr) = disable_mgr {
+            manager = manager.with_disable_checker(move |map_id, flags| {
+                disable_mgr.is_vmap_disabled_for_like_cpp(map_id, flags)
+            });
+        }
+        Self::new_with_static_vmap_line_of_sight(data_dir, Arc::new(manager))
     }
 
     #[must_use]
