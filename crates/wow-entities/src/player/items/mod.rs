@@ -8,15 +8,7 @@
 //! Named `items`, not `inventory`: a module of the latter name shadows the
 //! `inventory` crate namespace, which the handler-registration guard rejects.
 
-use super::{
-    EQUIPMENT_SLOT_BACK, EQUIPMENT_SLOT_BODY, EQUIPMENT_SLOT_CHEST, EQUIPMENT_SLOT_FEET,
-    EQUIPMENT_SLOT_FINGER1, EQUIPMENT_SLOT_FINGER2, EQUIPMENT_SLOT_HANDS, EQUIPMENT_SLOT_HEAD,
-    EQUIPMENT_SLOT_LEGS, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_NECK, EQUIPMENT_SLOT_OFFHAND,
-    EQUIPMENT_SLOT_SHOULDERS, EQUIPMENT_SLOT_TRINKET1, EQUIPMENT_SLOT_TRINKET2,
-    EQUIPMENT_SLOT_WAIST, EQUIPMENT_SLOT_WRISTS,
-};
-use wow_constants::InventoryType;
-use wow_core::ObjectGuid;
+use super::*;
 
 pub fn represented_total_avg_equipment_slot_candidates_like_cpp(
     inventory_type: InventoryType,
@@ -103,19 +95,21 @@ pub fn represented_avg_total_item_level_maybe_replace_slot_like_cpp(
 }
 
 mod enchantment;
+mod enchantment_actions;
+mod enchantment_types;
 mod equipment;
+mod helpers;
 mod obtain;
+mod plans;
 mod spell_costs;
 mod storage;
 mod storage_move;
-
-pub use spell_costs::{
-    PlayerSpellCastCurrencyDebitActionLikeCpp, PlayerSpellCastItemDebitActionLikeCpp,
-    PlayerSpellCastItemUseOutcomeLikeCpp, PlayerSpellCastItemUsePlanLikeCpp,
-    PlayerSpellCastResourceDebitOutcomeLikeCpp, PlayerSpellCastResourceDebitPlanLikeCpp,
+pub use enchantment_actions::{
+    ItemSearchLocation, item_resistance_bonus_actions_like_cpp,
+    item_scaling_stat_bonus_actions_like_cpp, item_shield_block_bonus_action_like_cpp,
+    item_stat_bonus_actions_like_cpp, item_weapon_damage_actions_like_cpp,
 };
-
-pub use storage_move::{
-    ExistingStorageStackUpdateLikeCpp, InventoryStorageMovePlanLikeCpp,
-    plan_inventory_storage_move_like_cpp,
+pub use {
+    enchantment_types::*, helpers::is_buyback_slot, plans::*, spell_costs::*, storage_move::*,
 };
+pub(super) use {enchantment_actions::*, helpers::*};
