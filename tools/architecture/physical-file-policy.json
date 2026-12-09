@@ -5,13 +5,6 @@
   "completed_checkpoints": [],
   "legacy": [
     {
-      "path": "crates/world-server/src/app.rs",
-      "observed_lines": 3803,
-      "ceiling_lines": 3803,
-      "split": "Separate bootstrap catalogs/configuration, dependency construction and task supervision; retain one composition owner and startup order. C4-8a extracted databases, guid_allocators, and shutdown phases (5762 -> 4917); C4-8b extracted catalog_validation and spawn_and_events phases (4917 -> 3803); C4-8c extracts the remaining static-data phases to retire this row.",
-      "review_checkpoint": "584:C4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/loot_test_shims.rs",
       "observed_lines": 434,
       "ceiling_lines": 434,

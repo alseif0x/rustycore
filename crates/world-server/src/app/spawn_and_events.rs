@@ -19,81 +19,12 @@ pub(super) async fn load_area_trigger_templates_phase_like_cpp(
         )
         .await
         .context("Failed to load C++ AreaTriggerDataStore template/create-properties rows")?;
-    for (area_trigger_id, action_type, param) in &area_trigger_template_outcome
-        .report
-        .skipped_actions_invalid_action_type
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_template_actions` has invalid ActionType {} for AreaTriggerId ({},{}) and Param {}",
-            action_type,
-            area_trigger_id.id,
-            u32::from(area_trigger_id.is_custom),
-            param
-        );
-    }
-    for (area_trigger_id, target_type, param) in &area_trigger_template_outcome
-        .report
-        .skipped_actions_invalid_target_type
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_template_actions` has invalid TargetType {} for AreaTriggerId ({},{}) and Param {}",
-            target_type,
-            area_trigger_id.id,
-            u32::from(area_trigger_id.is_custom),
-            param
-        );
-    }
-    for (area_trigger_id, param) in &area_trigger_template_outcome
-        .report
-        .skipped_actions_invalid_teleport_world_safe_loc
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_template_actions` has invalid entry for AreaTriggerId ({},{}) with TargetType=Teleport and Param ({}) not a valid world safe loc entry",
-            area_trigger_id.id,
-            u32::from(area_trigger_id.is_custom),
-            param
-        );
-    }
-    for (create_properties_id, idx) in &area_trigger_template_outcome
-        .report
-        .invalid_partial_target_vertices
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_create_properties_polygon_vertex` has listed invalid target vertices (AreaTriggerCreatePropertiesId: ({},{}), Index: {}).",
-            create_properties_id.id,
-            u32::from(create_properties_id.is_custom),
-            idx
-        );
-    }
-    for (create_properties_id, area_trigger_id) in &area_trigger_template_outcome
-        .report
-        .skipped_create_properties_invalid_template
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_create_properties` references invalid AreaTrigger (Id: {}, IsCustom: {}) for AreaTriggerCreatePropertiesId (Id: {}, IsCustom: {})",
-            area_trigger_id.id,
-            u32::from(area_trigger_id.is_custom),
-            create_properties_id.id,
-            u32::from(create_properties_id.is_custom)
-        );
-    }
-    for (create_properties_id, shape) in &area_trigger_template_outcome
-        .report
-        .skipped_create_properties_invalid_shape
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_create_properties` has listed AreaTriggerCreatePropertiesId (Id: {}, IsCustom: {}) with invalid shape {}.",
-            create_properties_id.id,
-            u32::from(create_properties_id.is_custom),
-            shape
-        );
-    }
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_actions_invalid_action_type, (area_trigger_id, action_type, param) => "Table `areatrigger_template_actions` has invalid ActionType {} for AreaTriggerId ({},{}) and Param {}", action_type, area_trigger_id.id, u32::from(area_trigger_id.is_custom), param);
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_actions_invalid_target_type, (area_trigger_id, target_type, param) => "Table `areatrigger_template_actions` has invalid TargetType {} for AreaTriggerId ({},{}) and Param {}", target_type, area_trigger_id.id, u32::from(area_trigger_id.is_custom), param);
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_actions_invalid_teleport_world_safe_loc, (area_trigger_id, param) => "Table `areatrigger_template_actions` has invalid entry for AreaTriggerId ({},{}) with TargetType=Teleport and Param ({}) not a valid world safe loc entry", area_trigger_id.id, u32::from(area_trigger_id.is_custom), param);
+    log_sql_err!(&area_trigger_template_outcome .report .invalid_partial_target_vertices, (create_properties_id, idx) => "Table `areatrigger_create_properties_polygon_vertex` has listed invalid target vertices (AreaTriggerCreatePropertiesId: ({},{}), Index: {}).", create_properties_id.id, u32::from(create_properties_id.is_custom), idx);
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_create_properties_invalid_template, (create_properties_id, area_trigger_id) => "Table `areatrigger_create_properties` references invalid AreaTrigger (Id: {}, IsCustom: {}) for AreaTriggerCreatePropertiesId (Id: {}, IsCustom: {})", area_trigger_id.id, u32::from(area_trigger_id.is_custom), create_properties_id.id, u32::from(create_properties_id.is_custom));
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_create_properties_invalid_shape, (create_properties_id, shape) => "Table `areatrigger_create_properties` has listed AreaTriggerCreatePropertiesId (Id: {}, IsCustom: {}) with invalid shape {}.", create_properties_id.id, u32::from(create_properties_id.is_custom), shape);
     for (area_trigger_id, create_properties_id, curve_field, curve_id) in
         &area_trigger_template_outcome
             .report
@@ -116,28 +47,8 @@ pub(super) async fn load_area_trigger_templates_phase_like_cpp(
             curve_id
         );
     }
-    for create_properties_id in &area_trigger_template_outcome
-        .report
-        .invalid_polygon_target_vertex_counts
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_create_properties_polygon_vertex` has invalid target vertices, either all or none vertices must have a corresponding target vertex (AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {})).",
-            create_properties_id.id,
-            u32::from(create_properties_id.is_custom)
-        );
-    }
-    for create_properties_id in &area_trigger_template_outcome
-        .report
-        .skipped_orbit_invalid_create_properties
-    {
-        tracing::error!(
-            target: "sql.sql",
-            "Table `areatrigger_create_properties_orbit` reference invalid AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {})",
-            create_properties_id.id,
-            u32::from(create_properties_id.is_custom)
-        );
-    }
+    log_sql_err!(&area_trigger_template_outcome .report .invalid_polygon_target_vertex_counts, create_properties_id => "Table `areatrigger_create_properties_polygon_vertex` has invalid target vertices, either all or none vertices must have a corresponding target vertex (AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {})).", create_properties_id.id, u32::from(create_properties_id.is_custom));
+    log_sql_err!(&area_trigger_template_outcome .report .skipped_orbit_invalid_create_properties, create_properties_id => "Table `areatrigger_create_properties_orbit` reference invalid AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {})", create_properties_id.id, u32::from(create_properties_id.is_custom));
     for (create_properties_id, float_field, value) in &area_trigger_template_outcome
         .report
         .corrected_orbit_invalid_floats

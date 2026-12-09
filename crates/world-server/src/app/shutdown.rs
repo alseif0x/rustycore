@@ -50,10 +50,8 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
         db_keepalive_handle,
         mail_auction_expiry_handle,
     } = handles;
-
     let mut map_update_finished = false;
     let mut respawn_db_writer_finished = false;
-
     // Wait for shutdown signal or a supervised background task failure.
     tokio::select! {
         _ = shutdown_signal() => {
@@ -142,7 +140,6 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             }
         }
     }
-
     // Close registration under the same mutex used by `try_register`. An
     // in-flight authenticated connection is therefore either already in the
     // KickAll snapshot or rejected, while C++ KickAll -> UpdateSessions ->
@@ -229,7 +226,6 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             );
         }
     }
-
     let battle_pet_operations_drained = battle_pet_account_registry
         .drain_like_cpp(WORLD_SESSION_SHUTDOWN_DRAIN_TIMEOUT_LIKE_CPP)
         .await;
@@ -244,7 +240,6 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
             "Battle-pet persistence workers did not drain before the shutdown deadline"
         );
     }
-
     // Quiesce sessions before closing respawn persistence. Each enabled
     // producer observes this flag on its next interval, performs one final
     // tick to consume state such as `save_respawn_requested`, then returns.
@@ -258,14 +253,12 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
     if !map_update_stopped {
         world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
     }
-
     // Close the producer-visible mailbox explicitly after both producers have
     // stopped. This makes existing backoff immediately due, rejects any late
     // submission from an aborted blocking tick, and lets the writer drain the
     // latest retained operation for every spawn key.
     respawn_db_writer_tx.close_like_cpp();
     drop(respawn_db_writer_tx);
-
     // A bounded writer retry failure is explicit and makes shutdown non-zero
     // instead of silently losing acknowledged persistence work. The writer
     // has already been draining concurrently during the session flush.
@@ -274,7 +267,6 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
     {
         world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
     }
-
     game_event_quest_complete_handle.abort();
     mail_auction_expiry_handle.abort();
     if let Some(db_keepalive_handle) = db_keepalive_handle {
@@ -283,22 +275,18 @@ pub(super) async fn supervise_and_shutdown_like_cpp(
     if let Some(realm_list_update_handle) = realm_list_update_handle {
         realm_list_update_handle.abort();
     }
-
     if let Err(e) = clear_online_accounts_like_cpp(&login_db, char_db.as_ref(), realm_id).await {
         tracing::error!("Failed to clear online account state for realm {realm_id}: {e}");
     }
-
     let shutdown_script_summary = wow_script::lifecycle::on_shutdown_like_cpp();
     world_module_hooks.shutdown_like_cpp(world_runtime_state.get_exit_code_like_cpp());
     info!(
         callbacks = shutdown_script_summary.callbacks,
         "Ran ScriptMgr::OnShutdown-style lifecycle hooks"
     );
-
     if let Err(e) = set_realm_offline(&login_db, realm_id).await {
         tracing::error!("Failed to mark realm {realm_id} offline: {e}");
     }
-
     if let Err(error) = item_guid_allocator_advisory_lock.release_like_cpp().await {
         world_runtime_state.stop_now_like_cpp(ERROR_EXIT_CODE_LIKE_CPP);
         tracing::error!(%error, "Failed to release item GUID allocator advisory lock");
