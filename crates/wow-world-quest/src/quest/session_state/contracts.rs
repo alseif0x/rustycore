@@ -239,3 +239,31 @@ pub struct QuestSourceItemBoundPreflightLikeCpp {
 pub struct QuestSourceItemBoundPersistencePlanLikeCpp {
     pub statuses: Vec<wow_entities::PlayerQuestStatusRecord>,
 }
+
+/// C++ `GameEvents::Trigger` (`Player.cpp:16303-16304`, `GameEventSender.cpp:28-72`)
+/// triggered by `QuestObjective::CompletionEffect::GameEventId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RepresentedQuestObjectiveGameEventTriggerLikeCpp {
+    pub quest_id: u32,
+    pub objective_id: u32,
+    pub game_event_id: u32,
+    pub source_guid: ObjectGuid,
+    pub map_id: u16,
+    pub instanceable: bool,
+    pub is_scenario: bool,
+}
+
+/// C++ `Conversation::CreateConversation` (`Player.cpp:16307-16308`,
+/// `Conversation.cpp:90-107`) triggered by
+/// `QuestObjective::CompletionEffect::ConversationId`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RepresentedQuestObjectiveConversationTriggerLikeCpp {
+    pub quest_id: u32,
+    pub objective_id: u32,
+    pub conversation_id: u32,
+    pub creator_guid: ObjectGuid,
+    pub private_owner_guid: ObjectGuid,
+    pub map_id: u16,
+    pub position: wow_core::Position,
+    pub conversation: wow_entities::Conversation,
+}

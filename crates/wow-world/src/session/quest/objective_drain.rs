@@ -223,106 +223,22 @@ impl WorldSession {
         item_guid_generator: &wow_core::ObjectGuidGenerator,
         operation: QuestObjectiveOperationLikeCpp<'_>,
     ) -> bool {
+        let mut final_result;
         let mut completion_state_changed = false;
+        let mut completion_state_refreshed;
         let mut update_zone_auras = false;
         let mut update_phase_shift = false;
         loop {
-            let (
-                result,
-                deferred,
-                completion_state_refreshed,
-                operation_update_zone_auras,
-                operation_update_phase_shift,
-            ) = Box::pin(
+            let (result, deferred, op_refreshed, op_zone_auras, op_phase_shift) = Box::pin(
                 self.quest_objective_operation_once_like_cpp(item_guid_generator, operation),
             )
             .await;
-            update_zone_auras |= operation_update_zone_auras;
-            update_phase_shift |= operation_update_phase_shift;
+            final_result = result;
+            completion_state_refreshed = op_refreshed;
+            update_zone_auras |= op_zone_auras;
+            update_phase_shift |= op_phase_shift;
             let Some(deferred) = deferred else {
-                if completion_state_changed && !completion_state_refreshed {
-                    self.update_visible_gameobjects_or_spell_clicks_like_cpp();
-                }
-                if update_phase_shift {
-                    match wow_world_quest::update_phase_shift_on_condition_change_like_cpp(self) {
-                        Ok((phase_shift, true)) => {
-                            if let Some(player_guid) = self.player_guid() {
-                                match wow_world_core::phasing::phase_shift_change_for_player_like_cpp(
-                                    player_guid,
-                                    &phase_shift,
-                                ) {
-                                    Ok(packet) => {
-                                        self.core.send_packet(&packet);
-                                        if let Some(creature_spawns) =
-                                            self.spell_state.creature_spawns.clone()
-                                        {
-                                            wow_world_entities::force_update_visibility_with_catalogs_like_cpp(
-                                                self,
-                                                creature_spawns.as_ref(),
-                                            )
-                                            .await;
-                                        } else {
-                                            tracing::warn!(
-                                                account = self.core.account_id,
-                                                "Quest objective phase visibility catalogs are unavailable"
-                                            );
-                                        }
-                                    }
-                                    Err(error) => tracing::warn!(
-                                        account = self.core.account_id,
-                                        ?error,
-                                        "Quest objective phase packet build failed"
-                                    ),
-                                }
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(reason) => tracing::warn!(
-                            account = self.core.account_id,
-                            reason,
-                            "Quest objective phase update failed"
-                        ),
-                    }
-                }
-                if update_zone_auras {
-                    if let Some(creature_spawns) = self.spell_state.creature_spawns.clone() {
-                        let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
-                            item_guid_generator,
-                            creature_spawns: creature_spawns.as_ref(),
-                            graveyards: None,
-                        };
-                        if let Err(reason) =
-                            wow_world_application::update_zone_dependent_auras_like_cpp(
-                                self, catalogs,
-                            )
-                            .await
-                        {
-                            tracing::warn!(
-                                account = self.core.account_id,
-                                reason,
-                                "Quest objective zone aura update failed"
-                            );
-                        }
-                        if let Err(reason) =
-                            wow_world_application::update_area_dependent_auras_like_cpp(
-                                self, catalogs,
-                            )
-                            .await
-                        {
-                            tracing::warn!(
-                                account = self.core.account_id,
-                                reason,
-                                "Quest objective area aura update failed"
-                            );
-                        }
-                    } else {
-                        tracing::warn!(
-                            account = self.core.account_id,
-                            "Quest objective zone aura catalogs are unavailable"
-                        );
-                    }
-                }
-                return result;
+                break;
             };
             completion_state_changed |= deferred.completion_state_changed;
             if let Some(creature_spawns) = self.spell_state.creature_spawns.clone() {
@@ -358,6 +274,16 @@ impl WorldSession {
                     "Quest objective completion spell catalogs are unavailable"
                 );
             }
+            if let Some(cid) = deferred.conversation_id {
+                let owner = self.core.quest_objective_access_like_cpp();
+                wow_world_quest::trigger_objective_completion_conversation_like_cpp(
+                    &mut self.quest_state,
+                    &owner,
+                    deferred.quest_id,
+                    deferred.objective_id,
+                    cid,
+                );
+            }
             let Some(quest) = self
                 .catalogs
                 .quests
@@ -365,7 +291,8 @@ impl WorldSession {
                 .as_ref()
                 .and_then(|store| store.get(deferred.quest_id).cloned())
             else {
-                return false;
+                final_result = false;
+                break;
             };
             let (completed, _, _, _, _) = Box::pin(self.quest_objective_operation_once_like_cpp(
                 item_guid_generator,
@@ -376,9 +303,71 @@ impl WorldSession {
             ))
             .await;
             if !completed {
-                return false;
+                final_result = false;
+                break;
             }
         }
+        if completion_state_changed && !completion_state_refreshed {
+            self.update_visible_gameobjects_or_spell_clicks_like_cpp();
+        }
+        if update_phase_shift {
+            match wow_world_quest::update_phase_shift_on_condition_change_like_cpp(self) {
+                Ok((phase_shift, true)) => {
+                    if let Some(player_guid) = self.player_guid() {
+                        match wow_world_core::phasing::phase_shift_change_for_player_like_cpp(
+                            player_guid,
+                            &phase_shift,
+                        ) {
+                            Ok(packet) => {
+                                self.core.send_packet(&packet);
+                                if let Some(cs) = self.spell_state.creature_spawns.clone() {
+                                    wow_world_entities::force_update_visibility_with_catalogs_like_cpp(
+                                        self,
+                                        cs.as_ref(),
+                                    )
+                                    .await;
+                                } else {
+                                    tracing::warn!(
+                                        account = self.core.account_id,
+                                        "Quest objective phase visibility catalogs are unavailable"
+                                    );
+                                }
+                            }
+                            Err(error) => tracing::warn!(
+                                account = self.core.account_id,
+                                ?error,
+                                "Quest objective phase packet build failed"
+                            ),
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(reason) => tracing::warn!(
+                    account = self.core.account_id,
+                    reason,
+                    "Quest objective phase update failed"
+                ),
+            }
+        }
+        if update_zone_auras {
+            if let Some(cs) = self.spell_state.creature_spawns.clone() {
+                let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
+                    item_guid_generator,
+                    creature_spawns: cs.as_ref(),
+                    graveyards: None,
+                };
+                wow_world_application::update_zone_and_area_dependent_auras_like_cpp(
+                    self, catalogs,
+                )
+                .await;
+            } else {
+                tracing::warn!(
+                    account = self.core.account_id,
+                    "Quest objective zone aura catalogs are unavailable"
+                );
+            }
+        }
+        final_result
     }
 
     async fn quest_objective_operation_once_like_cpp(

@@ -28,6 +28,7 @@ pub struct AreaTableEntry {
 pub struct AreaTableStore {
     entries: HashMap<u32, AreaTableEntry>,
     faction_group_masks: HashMap<u32, u8>,
+    area_group_members_like_cpp: HashMap<u16, Vec<u32>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -91,7 +92,24 @@ impl AreaTableStore {
         Self {
             entries: entries.into_iter().map(|entry| (entry.id, entry)).collect(),
             faction_group_masks: HashMap::new(),
+            area_group_members_like_cpp: HashMap::new(),
         }
+    }
+
+    pub fn with_area_group_members_like_cpp(
+        mut self,
+        members: impl IntoIterator<Item = (u16, u32)>,
+    ) -> Self {
+        for (group_id, area_id) in members {
+            let group = self
+                .area_group_members_like_cpp
+                .entry(group_id)
+                .or_default();
+            if !group.contains(&area_id) {
+                group.push(area_id);
+            }
+        }
+        self
     }
 
     /// Load AreaTable.db2 from `{data_dir}/dbc/{locale}/AreaTable.db2`.
@@ -137,10 +155,29 @@ impl AreaTableStore {
             );
         }
 
+        let mut area_group_members_like_cpp: HashMap<u16, Vec<u32>> = HashMap::new();
+        let group_member_path = Path::new(data_dir)
+            .join("dbc")
+            .join(locale)
+            .join("AreaGroupMember.db2");
+        if group_member_path.exists() {
+            let member_store = crate::maps_world::AreaGroupMemberStore::load(data_dir, locale)?;
+            for member in member_store.entries() {
+                if let Ok(group_id) = u16::try_from(member.area_group_id) {
+                    let area_id = u32::from(member.area_id);
+                    let group = area_group_members_like_cpp.entry(group_id).or_default();
+                    if !group.contains(&area_id) {
+                        group.push(area_id);
+                    }
+                }
+            }
+        }
+
         info!("Loaded {} areas from {}", entries.len(), path.display());
         Ok(Self {
             entries,
             faction_group_masks,
+            area_group_members_like_cpp,
         })
     }
 
@@ -193,6 +230,18 @@ impl AreaTableStore {
                 return false;
             }
         }
+    }
+
+    /// C++ `DB2Manager::GetAreasForGroup` + `DB2Manager::IsInArea` check used
+    /// by `SpellInfo::CheckLocation` (`SpellInfo.cpp:1973-1988`).
+    pub fn is_in_area_group_like_cpp(&self, area_group_id: u16, area_id: u32) -> bool {
+        self.area_group_members_like_cpp
+            .get(&area_group_id)
+            .is_some_and(|members| {
+                members
+                    .iter()
+                    .any(|&member_area_id| self.is_in_area_like_cpp(area_id, member_area_id))
+            })
     }
 
     /// C++ `DB2Manager::IsInArea` walks the AreaTable parent chain. This helper exposes the
@@ -672,5 +721,44 @@ mod tests {
         assert_eq!(store.faction_group_mask_like_cpp(4395), 6);
 
         std::fs::remove_dir_all(root).expect("remove WDC4 fixture directory");
+    }
+
+    #[test]
+    fn area_group_membership_walks_parent_area_chain_like_cpp() {
+        let store = AreaTableStore::from_entries([
+            AreaTableEntry {
+                id: 12,
+                continent_id: 0,
+                parent_area_id: 0,
+                area_bit: 1,
+                exploration_level: 1,
+                mount_flags: 0,
+                flags: 0,
+            },
+            AreaTableEntry {
+                id: 87,
+                continent_id: 0,
+                parent_area_id: 12,
+                area_bit: 2,
+                exploration_level: 1,
+                mount_flags: 0,
+                flags: 0,
+            },
+            AreaTableEntry {
+                id: 99,
+                continent_id: 0,
+                parent_area_id: 0,
+                area_bit: 3,
+                exploration_level: 1,
+                mount_flags: 0,
+                flags: 0,
+            },
+        ])
+        .with_area_group_members_like_cpp([(50, 12)]);
+
+        assert!(store.is_in_area_group_like_cpp(50, 12));
+        assert!(store.is_in_area_group_like_cpp(50, 87));
+        assert!(!store.is_in_area_group_like_cpp(50, 99));
+        assert!(!store.is_in_area_group_like_cpp(51, 12));
     }
 }

@@ -14,7 +14,10 @@ mod completion_refresh;
 mod context;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::context::QuestObjectiveRegistryFixtureRefsLikeCpp;
-pub use self::context::{QuestObjectiveCompletionSpellLikeCpp, QuestObjectiveProgressCx};
+pub use self::context::{
+    QuestObjectiveCompletionSpellLikeCpp, QuestObjectiveProgressCx,
+    trigger_objective_completion_conversation_like_cpp,
+};
 
 use super::{
     QuestRewardCx, RepresentedQuestObjectiveProgressEventLikeCpp,
@@ -590,18 +593,16 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
             }
 
             if current >= required {
-                if context::objective_updates_phase_shift_like_cpp(&store, quest_id, objective_id) {
-                    self.update_phase_shift = true;
-                }
-                if context::objective_updates_zone_auras_like_cpp(&store, quest_id, objective_id) {
-                    self.update_zone_auras = true;
-                }
-                if let Some(deferred) = context::completion_spell_for_objective_like_cpp(
+                if let Some(deferred) = context::apply_objective_completion_effect_like_cpp(
+                    self.reward.quest_state,
+                    &owner,
+                    self.reward.catalogs.maps.store.as_deref(),
                     &store,
                     quest_id,
                     objective_id,
-                    owner.player_guid_like_cpp(),
                     any_objective_changed_completion_state,
+                    &mut self.update_phase_shift,
+                    &mut self.update_zone_auras,
                 ) {
                     if !quests_to_complete.is_empty() {
                         drop(owner);
@@ -791,18 +792,16 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                     });
             }
             if !objective_was_complete && objective_is_now_complete {
-                if context::objective_updates_phase_shift_like_cpp(&store, quest_id, objective_id) {
-                    self.update_phase_shift = true;
-                }
-                if context::objective_updates_zone_auras_like_cpp(&store, quest_id, objective_id) {
-                    self.update_zone_auras = true;
-                }
-                if let Some(deferred) = context::completion_spell_for_objective_like_cpp(
+                if let Some(deferred) = context::apply_objective_completion_effect_like_cpp(
+                    self.reward.quest_state,
+                    &owner,
+                    self.reward.catalogs.maps.store.as_deref(),
                     &store,
                     quest_id,
                     objective_id,
-                    owner.player_guid_like_cpp(),
                     any_objective_changed_completion_state,
+                    &mut self.update_phase_shift,
+                    &mut self.update_zone_auras,
                 ) {
                     if !quests_to_complete.is_empty() {
                         drop(owner);
@@ -965,18 +964,16 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
             );
 
             if objective_is_now_complete {
-                if context::objective_updates_phase_shift_like_cpp(&store, quest_id, objective_id) {
-                    self.update_phase_shift = true;
-                }
-                if context::objective_updates_zone_auras_like_cpp(&store, quest_id, objective_id) {
-                    self.update_zone_auras = true;
-                }
-                if let Some(deferred) = context::completion_spell_for_objective_like_cpp(
+                if let Some(deferred) = context::apply_objective_completion_effect_like_cpp(
+                    self.reward.quest_state,
+                    &owner,
+                    self.reward.catalogs.maps.store.as_deref(),
                     &store,
                     quest_id,
                     objective_id,
-                    owner.player_guid_like_cpp(),
                     any_objective_changed_completion_state,
+                    &mut self.update_phase_shift,
+                    &mut self.update_zone_auras,
                 ) {
                     if !quests_to_complete.is_empty() {
                         drop(owner);
@@ -1150,18 +1147,16 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                 "Quest currency objective progress"
             );
             if objective_is_now_complete {
-                if context::objective_updates_phase_shift_like_cpp(&store, quest_id, objective_id) {
-                    self.update_phase_shift = true;
-                }
-                if context::objective_updates_zone_auras_like_cpp(&store, quest_id, objective_id) {
-                    self.update_zone_auras = true;
-                }
-                if let Some(deferred) = context::completion_spell_for_objective_like_cpp(
+                if let Some(deferred) = context::apply_objective_completion_effect_like_cpp(
+                    self.reward.quest_state,
+                    &owner,
+                    self.reward.catalogs.maps.store.as_deref(),
                     &store,
                     quest_id,
                     objective_id,
-                    owner.player_guid_like_cpp(),
                     any_objective_changed_completion_state,
+                    &mut self.update_phase_shift,
+                    &mut self.update_zone_auras,
                 ) {
                     if !quests_to_complete.is_empty() {
                         drop(owner);
@@ -1347,18 +1342,16 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                 "Quest reputation objective progress"
             );
             if objective_is_now_complete {
-                if context::objective_updates_phase_shift_like_cpp(&store, quest_id, objective_id) {
-                    self.update_phase_shift = true;
-                }
-                if context::objective_updates_zone_auras_like_cpp(&store, quest_id, objective_id) {
-                    self.update_zone_auras = true;
-                }
-                if let Some(deferred) = context::completion_spell_for_objective_like_cpp(
+                if let Some(deferred) = context::apply_objective_completion_effect_like_cpp(
+                    self.reward.quest_state,
+                    &owner,
+                    self.reward.catalogs.maps.store.as_deref(),
                     &store,
                     quest_id,
                     objective_id,
-                    owner.player_guid_like_cpp(),
                     any_objective_changed_completion_state,
+                    &mut self.update_phase_shift,
+                    &mut self.update_zone_auras,
                 ) {
                     if !quests_to_complete.is_empty() {
                         drop(owner);

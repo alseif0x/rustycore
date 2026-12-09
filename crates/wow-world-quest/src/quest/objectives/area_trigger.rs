@@ -181,18 +181,26 @@ impl QuestObjectiveProgressCx<'_, '_> {
                                 objective_type: obj.obj_type,
                             });
                     }
-                    if super::context::objective_updates_phase_shift_like_cpp(
-                        &store, quest_id, obj.id,
-                    ) {
-                        self.update_phase_shift = true;
-                    }
-                    if super::context::objective_updates_zone_auras_like_cpp(
-                        &store, quest_id, obj.id,
-                    ) {
-                        self.update_zone_auras = true;
-                    }
                     any_objective_changed_completion_state = true;
                     any_changed = true;
+                    let deferred = {
+                        let owner = self.reward.player.quest_objective_access_like_cpp();
+                        super::context::apply_objective_completion_effect_like_cpp(
+                            self.reward.quest_state,
+                            &owner,
+                            self.reward.catalogs.maps.store.as_deref(),
+                            &store,
+                            quest_id,
+                            obj.id,
+                            any_objective_changed_completion_state,
+                            &mut self.update_phase_shift,
+                            &mut self.update_zone_auras,
+                        )
+                    };
+                    if let Some(deferred) = deferred {
+                        self.deferred_completion_spell = Some(deferred);
+                        return true;
+                    }
                 }
                 break;
             }

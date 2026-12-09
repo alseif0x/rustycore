@@ -43,7 +43,10 @@ pub use self::objective_progress::{
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::objectives::QuestObjectiveRegistryFixtureRefsLikeCpp;
-pub use self::objectives::{QuestObjectiveCompletionSpellLikeCpp, QuestObjectiveProgressCx};
+pub use self::objectives::{
+    QuestObjectiveCompletionSpellLikeCpp, QuestObjectiveProgressCx,
+    trigger_objective_completion_conversation_like_cpp,
+};
 pub(crate) use self::quest_log::apply_quest_log_status_delta_like_cpp;
 pub(crate) use self::quest_log::initialize_quest_log_from_loaded_state_like_cpp;
 pub use self::quest_log::{get_quest_slot_quest_id_like_cpp, quest_log_create_entries_like_cpp};
@@ -61,6 +64,8 @@ pub use self::session_state::contracts::{
     RepresentedPendingQuestSharingLikeCpp, RepresentedPushQuestToPartyOutcomeLikeCpp,
     RepresentedPushQuestToPartyOutcomeReasonLikeCpp, RepresentedQuestCompleteStatusUpdateLikeCpp,
     RepresentedQuestConfirmAcceptLikeCpp, RepresentedQuestConfirmAcceptOutcomeReasonLikeCpp,
+    RepresentedQuestObjectiveConversationTriggerLikeCpp,
+    RepresentedQuestObjectiveGameEventTriggerLikeCpp,
     RepresentedQuestObjectiveProgressEventLikeCpp, RepresentedQuestPushResultResponseLikeCpp,
     RepresentedQuestRewardReputationSourceLikeCpp,
 };

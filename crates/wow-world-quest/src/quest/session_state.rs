@@ -23,6 +23,10 @@ pub struct SessionQuestState {
     represented_quest_objective_progress_draining_like_cpp: bool,
     represented_quest_objective_progress_events_like_cpp:
         VecDeque<contracts::RepresentedQuestObjectiveProgressEventLikeCpp>,
+    represented_quest_objective_game_event_triggers_like_cpp:
+        Vec<contracts::RepresentedQuestObjectiveGameEventTriggerLikeCpp>,
+    represented_quest_objective_conversation_triggers_like_cpp:
+        Vec<contracts::RepresentedQuestObjectiveConversationTriggerLikeCpp>,
     movement_visibility_refresh_requests_like_cpp: u32,
     #[cfg(any(test, feature = "test-fixtures"))]
     fixtures: fixtures::QuestTestFixtureLikeCpp,
@@ -37,6 +41,8 @@ impl SessionQuestState {
             represented_quest_complete_status_updates_like_cpp: Vec::new(),
             represented_quest_objective_progress_draining_like_cpp: false,
             represented_quest_objective_progress_events_like_cpp: VecDeque::new(),
+            represented_quest_objective_game_event_triggers_like_cpp: Vec::new(),
+            represented_quest_objective_conversation_triggers_like_cpp: Vec::new(),
             movement_visibility_refresh_requests_like_cpp: 0,
             #[cfg(any(test, feature = "test-fixtures"))]
             fixtures: fixtures::QuestTestFixtureLikeCpp::default(),
@@ -156,6 +162,34 @@ impl SessionQuestState {
 
     pub fn finish_represented_quest_objective_progress_drain_like_cpp(&mut self) {
         self.represented_quest_objective_progress_draining_like_cpp = false;
+    }
+
+    pub fn record_quest_objective_game_event_trigger_like_cpp(
+        &mut self,
+        trigger: contracts::RepresentedQuestObjectiveGameEventTriggerLikeCpp,
+    ) {
+        self.represented_quest_objective_game_event_triggers_like_cpp
+            .push(trigger);
+    }
+
+    pub fn quest_objective_game_event_triggers_like_cpp(
+        &self,
+    ) -> &[contracts::RepresentedQuestObjectiveGameEventTriggerLikeCpp] {
+        &self.represented_quest_objective_game_event_triggers_like_cpp
+    }
+
+    pub fn record_quest_objective_conversation_trigger_like_cpp(
+        &mut self,
+        trigger: contracts::RepresentedQuestObjectiveConversationTriggerLikeCpp,
+    ) {
+        self.represented_quest_objective_conversation_triggers_like_cpp
+            .push(trigger);
+    }
+
+    pub fn quest_objective_conversation_triggers_like_cpp(
+        &self,
+    ) -> &[contracts::RepresentedQuestObjectiveConversationTriggerLikeCpp] {
+        &self.represented_quest_objective_conversation_triggers_like_cpp
     }
 
     pub fn consume_movement_visibility_refresh_request_like_cpp(&mut self) -> bool {
