@@ -27,60 +27,64 @@ fn represented_personal_loot_remote_quest_and_spell_conditions_use_registry_like
         is_current: false,
     };
 
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(9, 100, 0, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(28, 200, 0, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(8, 300, 0, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(14, 400, 0, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
+    for (cond, expected) in [
+        (loot_condition(9, 100, 0, 0), Some(true)),
+        (loot_condition(28, 200, 0, 0), Some(true)),
+        (loot_condition(8, 300, 0, 0), Some(true)),
+        (loot_condition(14, 400, 0, 0), Some(true)),
+        (loot_condition(14, 300, 0, 0), Some(false)),
+        (loot_condition(25, 12_345, 0, 0), Some(true)),
+        (loot_condition(47, 100, 0x08, 0), Some(true)),
+    ] {
+        assert_eq!(
+            session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
+                &cond,
+                &remote_context,
+            ),
+            expected
+        );
+    }
     assert_eq!(
         remote_context.quest_status(300),
         QUEST_STATUS_REWARDED_LIKE_CPP
     );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(14, 300, 0, 0),
-            &remote_context,
-        ),
-        Some(false),
-        "C++ Player::GetQuestStatus returns REWARDED before QUEST_STATUS_NONE"
+}
+fn install_valid_loot_target(
+    session: &mut WorldSession,
+    loot_guid: ObjectGuid,
+    player: ObjectGuid,
+) {
+    install_creature_loot(session, loot_guid, player, 50, 0, vec![player], Vec::new());
+}
+fn install_creature_loot(
+    session: &mut WorldSession,
+    owner_guid: ObjectGuid,
+    scope_player: ObjectGuid,
+    coins: u32,
+    loot_method: u8,
+    allowed_looters: Vec<ObjectGuid>,
+    items: Vec<LootEntry>,
+) {
+    register_test_creature_like_cpp(session, test_creature(owner_guid, false));
+    session.loot.insert_cached_loot_for_owner_like_cpp(
+        owner_guid,
+        CreatureLoot {
+            loot_guid: represented_loot_object_guid_like_cpp(owner_guid),
+            coins,
+            unlooted_count: if coins > 0 { 1 } else { 0 },
+            loot_type: LOOT_TYPE_CORPSE_LIKE_CPP,
+            dungeon_encounter_id: 0,
+            loot_method,
+            loot_master: ObjectGuid::EMPTY,
+            round_robin_player: ObjectGuid::EMPTY,
+            player_ffa_items: Vec::new(),
+            players_looting: Vec::new(),
+            allowed_looters,
+            items,
+            looted_by_player: false,
+        },
     );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(25, 12_345, 0, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
-    assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(47, 100, 0x08, 0),
-            &remote_context,
-        ),
-        Some(true)
-    );
+    install_cached_test_creature_loot_authority_like_cpp(session, owner_guid, scope_player);
 }
 #[tokio::test]
 async fn loot_unit_valid_target_interrupts_active_cast_like_cpp() {
@@ -89,7 +93,7 @@ async fn loot_unit_valid_target_interrupts_active_cast_like_cpp() {
     let loot_guid = test_creature_guid(19_034);
     session.set_player_guid(Some(player_guid));
     install_active_spell_cast(&mut session, player_guid);
-    register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
+    install_valid_loot_target(&mut session, loot_guid, player_guid);
 
     session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
 
@@ -97,7 +101,7 @@ async fn loot_unit_valid_target_interrupts_active_cast_like_cpp() {
 }
 #[tokio::test]
 async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
-    let (mut session, _send_rx) = make_session_with_send_capacity(2);
+    let (mut session, _send_rx) = make_session_with_send_capacity(4);
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_035);
     session.set_player_guid(Some(player_guid));
@@ -123,14 +127,14 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
                 effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
                 effect_base_points: 0,
                 effect_bonus_coefficient: 0.0,
-                aura_type: Some(4), // Pinned C++ SPELL_AURA_DUMMY is 4.
+                aura_type: Some(4),
                 display_flags: 0,
                 requires_spell_focus: 0,
                 power_costs: Vec::new(),
                 effects: vec![wow_data::SpellEffectInfo {
                     effect_index: 0,
                     effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                    effect_aura: 4, // Pinned C++ SPELL_AURA_DUMMY is 4.
+                    effect_aura: 4,
                     ..Default::default()
                 }],
             },
@@ -138,54 +142,37 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
     }
     session.set_spell_store(Arc::new(spell_store));
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
-    for aura in [
-        AuraApplication {
-            spell_id: 777,
-            difficulty_id: 0,
-            caster_guid: player_guid,
-            slot: 3,
-            duration_total: 30_000,
-            duration_remaining: 30_000,
-            stack_count: 1,
-            aura_flags: 0x0000_0001,
-            effect_mask: 0x0000_0001,
-            aura_interrupt_flags: SPELL_AURA_INTERRUPT_FLAG_LOOTING_LIKE_CPP,
-            aura_interrupt_flags2: 0,
-            represented_effect: None,
-            represented_amount: 0,
-            represented_effect_amounts: Vec::new(),
-            represented_misc_value: None,
-            represented_multiplier: 1.0,
-            applied_at: std::time::Instant::now(),
-        },
-        AuraApplication {
-            spell_id: 778,
-            difficulty_id: 0,
-            caster_guid: player_guid,
-            slot: 4,
-            duration_total: 30_000,
-            duration_remaining: 30_000,
-            stack_count: 1,
-            aura_flags: 0x0000_0001,
-            effect_mask: 0x0000_0001,
-            aura_interrupt_flags: 0,
-            aura_interrupt_flags2: 0,
-            represented_effect: None,
-            represented_amount: 0,
-            represented_effect_amounts: Vec::new(),
-            represented_misc_value: None,
-            represented_multiplier: 1.0,
-            applied_at: std::time::Instant::now(),
-        },
+    for (spell_id, slot, interrupt_flags) in [
+        (777, 3, SPELL_AURA_INTERRUPT_FLAG_LOOTING_LIKE_CPP),
+        (778, 4, 0),
     ] {
-        assert!(session.insert_player_visible_aura_like_cpp(aura));
+        assert!(
+            session.insert_player_visible_aura_like_cpp(AuraApplication {
+                spell_id,
+                difficulty_id: 0,
+                caster_guid: player_guid,
+                slot,
+                duration_total: 30_000,
+                duration_remaining: 30_000,
+                stack_count: 1,
+                aura_flags: 0x0000_0001,
+                effect_mask: 0x0000_0001,
+                aura_interrupt_flags: interrupt_flags,
+                aura_interrupt_flags2: 0,
+                represented_effect: None,
+                represented_amount: 0,
+                represented_effect_amounts: Vec::new(),
+                represented_misc_value: None,
+                represented_multiplier: 1.0,
+                applied_at: std::time::Instant::now(),
+            })
+        );
     }
-    register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
+    install_valid_loot_target(&mut session, loot_guid, player_guid);
     assert!(
         session
             .represented_creature_loot_state_like_cpp(loot_guid)
-            .is_some_and(|creature| !creature.is_alive),
-        "the current native map must contain the registered dead loot target"
+            .is_some_and(|creature| !creature.is_alive)
     );
 
     let auras_before = session
@@ -220,43 +207,31 @@ async fn loot_roll_need_vote_broadcasts_immediate_roll_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_player_guid(Some(player_guid));
     install_group_loot_group(&mut session, player_guid, candidate_guid);
-    register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
-    session.loot.insert_cached_loot_for_owner_like_cpp(
+    install_creature_loot(
+        &mut session,
         owner_guid,
-        CreatureLoot {
-            loot_guid: loot_object,
-            coins: 0,
-            unlooted_count: 0,
-            loot_type: LOOT_TYPE_CORPSE_LIKE_CPP,
-            dungeon_encounter_id: 0,
-            loot_method: LOOT_METHOD_GROUP_LIKE_CPP,
-            loot_master: ObjectGuid::EMPTY,
-            round_robin_player: ObjectGuid::EMPTY,
-            player_ffa_items: Vec::new(),
-            players_looting: Vec::new(),
+        player_guid,
+        0,
+        LOOT_METHOD_GROUP_LIKE_CPP,
+        vec![player_guid, candidate_guid],
+        vec![LootEntry {
+            loot_list_id: 0,
+            item_id: 25,
+            quantity: 1,
+            random_properties_id: 0,
+            random_properties_seed: 0,
+            item_context: 0,
+            flags: LootEntryFlags {
+                follow_loot_rules: true,
+                blocked: true,
+                ..Default::default()
+            },
             allowed_looters: vec![player_guid, candidate_guid],
-            items: vec![LootEntry {
-                loot_list_id: 0,
-                item_id: 25,
-                quantity: 1,
-                random_properties_id: 0,
-                random_properties_seed: 0,
-                item_context: 0,
-                flags: LootEntryFlags {
-                    follow_loot_rules: true,
-                    blocked: true,
-                    ..Default::default()
-                },
-                allowed_looters: vec![player_guid, candidate_guid],
-                roll_winner: ObjectGuid::EMPTY,
-                ffa_looted_by: Vec::new(),
-                taken: false,
-            }],
-            looted_by_player: false,
-        },
+            roll_winner: ObjectGuid::EMPTY,
+            ffa_looted_by: Vec::new(),
+            taken: false,
+        }],
     );
-
-    install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
     session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();

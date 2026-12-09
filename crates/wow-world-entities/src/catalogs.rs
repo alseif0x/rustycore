@@ -27,9 +27,10 @@ pub struct CreatureSpawnCatalogsLikeCpp {
     pub localized_names: Arc<CreatureQueryCatalogLikeCpp>,
 }
 
-#[cfg(any(test, feature = "test-fixtures"))]
-impl Default for CreatureSpawnCatalogsLikeCpp {
-    fn default() -> Self {
+impl CreatureSpawnCatalogsLikeCpp {
+    /// Empty fallback bundle for spell/proc entry points outside creature-spawn
+    /// handlers that do not receive the full process-owned spawn catalog bundle.
+    pub fn empty_like_cpp() -> Self {
         Self {
             difficulty: Arc::new(CreatureDifficultyStoreLikeCpp::default()),
             base_stats: Arc::new(CreatureBaseStatsStoreLikeCpp::default()),
@@ -39,5 +40,12 @@ impl Default for CreatureSpawnCatalogsLikeCpp {
             power_types: Arc::new(PowerTypeStore::from_entries([])),
             localized_names: Arc::new(CreatureQueryCatalogLikeCpp::default()),
         }
+    }
+}
+
+#[cfg(any(test, feature = "test-fixtures"))]
+impl Default for CreatureSpawnCatalogsLikeCpp {
+    fn default() -> Self {
+        Self::empty_like_cpp()
     }
 }

@@ -102,7 +102,8 @@ pub use execution_session::{
     DamagePushbackOutcomeLikeCpp, ServerNormalPreGoFailureLikeCpp, ServerNormalPreGoPlanLikeCpp,
     SpellExecutionHostLikeCpp, apply_damage_pushback_and_interrupt_like_cpp,
     apply_durability_damage_effect_like_cpp,
-    apply_inventory_item_obtain_spells_with_generator_like_cpp, apply_proficiency_effect_like_cpp,
+    apply_inventory_item_obtain_spells_with_generator_like_cpp,
+    apply_item_looted_spell_with_generator_like_cpp, apply_proficiency_effect_like_cpp,
     cast_all_obtain_spells_like_cpp, check_client_cast_prerequisites_like_cpp,
     check_represented_cast_preparation_like_cpp, check_represented_caster_death_like_cpp,
     client_spell_on_cooldown_like_cpp, consume_add_farsight_set_seer_outcome_like_cpp,
@@ -123,6 +124,7 @@ pub use execution_session::{
     represented_transport_destination_world_position_like_cpp,
     send_set_viewpoint_target_visibility_like_cpp,
 };
+pub use gameobject_use_session::handle_game_obj_use_with_spell_execution_like_cpp;
 pub use login_spell_application::{
     apply_loaded_known_spell_dependencies_like_cpp,
     apply_loaded_spell_dependencies_from_roots_like_cpp,
@@ -149,7 +151,6 @@ pub use player_cast::{
 };
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use player_cast_session::take_ready_player_cast_like_cpp;
-pub use gameobject_use_session::handle_game_obj_use_with_spell_execution_like_cpp;
 pub use player_cast_session::{
     PlayerCastHostLikeCpp, SpellCastEntryKindLikeCpp, allocate_player_cast_identity_like_cpp,
     handle_cast_spell_with_catalogs_like_cpp, handle_player_cast_publication_like_cpp,

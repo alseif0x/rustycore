@@ -79,6 +79,16 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     let Some(player_guid) = host.player_guid() else {
         return false;
     };
+    let client_loot_type = claim_commit_context
+        .map(|context| context.owner_guid)
+        .or(stored_item_loot_source)
+        .or_else(|| {
+            let active = host.loot().active_loot_guid_like_cpp();
+            (!active.is_empty()).then_some(active)
+        })
+        .and_then(|owner_guid| host.loot().cached_loot_for_owner_like_cpp(owner_guid))
+        .map(|loot| loot_type_for_client_like_cpp(loot.loot_type))
+        .unwrap_or(1); // LOOT_CORPSE default when loot cache was already retired
     let durable_item_fanout = match (claim, claim_commit_context) {
         (Some(claim), Some(context)) => {
             let Some(fanout) = prepare_durable_loot_item_fanout_like_cpp(host, claim, context)
@@ -369,6 +379,15 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
         ) {
             return false;
         }
+        host.loot_mut()
+            .record_represented_store_loot_item_criteria_like_cpp(
+                player_guid,
+                item_id,
+                count,
+                client_loot_type,
+            );
+        host.apply_item_looted_spell_with_generator_like_cpp(item_guid_generator, item_id, None)
+            .await;
         host.sync_player_registry_state_like_cpp();
         return true;
     }
@@ -822,6 +841,25 @@ pub async fn store_direct_loot_item_with_source_and_generator_like_cpp<
     for update in &collection_updates {
         host.core().send_player_values_update_like_cpp(update);
     }
+
+    let stored_item_guid = created_new_stacks
+        .last()
+        .map(|(_, _, item_guid)| *item_guid)
+        .or_else(|| planned_existing_counts.last().map(|stack| stack.item_guid));
+    host.record_guild_item_looted_news_like_cpp(player_guid, item_id, stored_item_guid);
+    host.loot_mut()
+        .record_represented_store_loot_item_criteria_like_cpp(
+            player_guid,
+            item_id,
+            count,
+            client_loot_type,
+        );
+    host.apply_item_looted_spell_with_generator_like_cpp(
+        item_guid_generator,
+        item_id,
+        stored_item_guid,
+    )
+    .await;
 
     host.sync_player_registry_state_like_cpp();
     true

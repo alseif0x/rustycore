@@ -34,7 +34,13 @@ pub async fn represented_loot_response_for_owner_like_cpp<H: LootSessionHostLike
     let loot = host.loot().cached_loot_for_owner_like_cpp(owner_guid)?;
     if !host
         .loot()
-        .represented_loot_can_be_opened_by_player_like_cpp(owner_guid, loot, player_guid)
+        .represented_creature_loot_is_allowed_to_player_like_cpp(
+            owner_guid,
+            !creature.is_alive,
+            host.has_pending_bind_like_cpp(),
+            loot,
+            player_guid,
+        )
     {
         return None;
     }

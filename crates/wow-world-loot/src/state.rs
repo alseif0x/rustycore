@@ -9,7 +9,10 @@ use wow_packet::packets::loot::CreatureLoot;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::RepresentedLootRollCriteriaEvent;
-use crate::RepresentedLootRollState;
+use crate::{
+    RepresentedGuildNewsItemLootedEvent, RepresentedLootRollState,
+    RepresentedStoreLootItemCriteriaEvent,
+};
 
 mod active_views;
 mod authority;
@@ -90,6 +93,11 @@ pub struct LootState {
     pub(crate) represented_personal_loot_money: HashMap<(ObjectGuid, ObjectGuid), u32>,
     /// Owners whose money must be read from `represented_personal_loot_money`.
     pub(crate) represented_personal_loot_owners: HashSet<ObjectGuid>,
+    /// Bounded `Player::StoreLootItem` criteria updates (`LootItem`, `GetLootByType`, `LootAnyItem`).
+    pub(crate) represented_store_loot_item_criteria_events:
+        Vec<RepresentedStoreLootItemCriteriaEvent>,
+    /// Bounded `Guild::AddGuildNews(GUILD_NEWS_ITEM_LOOTED, ...)` events (`Player.cpp:25695-25697`).
+    pub(crate) represented_guild_news_item_looted_events: Vec<RepresentedGuildNewsItemLootedEvent>,
 }
 
 impl LootState {
@@ -120,6 +128,8 @@ impl LootState {
             represented_locked_dungeon_encounters: std::collections::HashSet::new(),
             represented_personal_loot_money: std::collections::HashMap::new(),
             represented_personal_loot_owners: std::collections::HashSet::new(),
+            represented_store_loot_item_criteria_events: Vec::new(),
+            represented_guild_news_item_looted_events: Vec::new(),
         }
     }
 }
