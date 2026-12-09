@@ -36,6 +36,7 @@ const OBSERVE_EACH: Duration = Duration::from_secs(3);
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
 pub(crate) struct ChatSeen {
     pub(crate) msg_type: u8,
+    pub(crate) sender_guid_low: u64,
     pub(crate) sender: String,
     pub(crate) text: String,
 }
@@ -62,11 +63,16 @@ fn list(name: &str) -> Vec<String> {
         .collect()
 }
 
+pub(crate) fn expected_system_list() -> Vec<String> {
+    list("WOW_BOT_EXPECT_SYSTEM_CHAT")
+}
+
 /// Record an `SMSG_CHAT` in the report. The shared reader already logged it.
-pub(crate) fn record(_bot_index: usize, payload: &[u8], result: &mut BotRunResult) {
+pub(crate) fn record(payload: &[u8], result: &mut BotRunResult) {
     if let Some(chat) = parse_chat_summary(payload) {
         result.chat_received.push(ChatSeen {
             msg_type: chat.msg_type,
+            sender_guid_low: chat.sender_guid_low,
             sender: chat.sender_name,
             text: chat.text,
         });
@@ -86,7 +92,6 @@ pub(crate) fn requested() -> bool {
 
 /// Read packets from both sockets for `window`, recording chat.
 async fn observe(
-    bot_index: usize,
     window: Duration,
     stream: &mut TcpStream,
     crypt: &mut WorldCrypt,
@@ -132,7 +137,7 @@ async fn observe(
         .context("chat phase frame deadline exceeded")??;
         result.seen_opcodes.push(format!("0x{opcode:04X}"));
         if opcode == SMSG_CHAT {
-            record(bot_index, &payload, result);
+            record(&payload, result);
         } else if opcode == SMSG_TIME_SYNC_REQUEST {
             let sequence = parse_time_sync_request_sequence(&payload)?;
             let response = build_time_sync_response_payload(sequence, 0);
@@ -142,10 +147,11 @@ async fn observe(
 }
 
 fn echoed(result: &BotRunResult, text: &str) -> bool {
-    result
-        .chat_received
-        .iter()
-        .any(|chat| chat.msg_type == CHAT_MSG_SAY && chat.text == text)
+    result.chat_received.iter().any(|chat| {
+        chat.msg_type == CHAT_MSG_SAY
+            && chat.text == text
+            && (result.character_guid == 0 || chat.sender_guid_low == result.character_guid)
+    })
 }
 
 /// Judge the evidence from what was received. Pure, so it is unit-tested.
@@ -218,23 +224,9 @@ pub(crate) async fn run(
             &build_chat_message_say_payload(language, text),
         )
         .await?;
-        observe(
-            bot_index,
-            OBSERVE_EACH,
-            stream,
-            crypt,
-            inflater,
-            realm,
-            result,
-        )
-        .await?;
+        observe(OBSERVE_EACH, stream, crypt, inflater, realm, result).await?;
     }
-    let evidence = judge(
-        said,
-        said_blocked,
-        list("WOW_BOT_EXPECT_SYSTEM_CHAT"),
-        result,
-    );
+    let evidence = judge(said, said_blocked, expected_system_list(), result);
     info!(
         "[Bot {}] 💬 chat phase passed={} echoed={:?} blocked_echoed={:?} missing_system={:?}",
         bot_index,
@@ -255,9 +247,10 @@ pub(crate) async fn run(
 mod tests {
     use super::*;
 
-    fn seen(msg_type: u8, text: &str) -> ChatSeen {
+    fn seen(msg_type: u8, sender_guid_low: u64, text: &str) -> ChatSeen {
         ChatSeen {
             msg_type,
+            sender_guid_low,
             sender: String::new(),
             text: text.to_owned(),
         }
@@ -269,13 +262,18 @@ mod tests {
 
     #[test]
     fn allowed_lines_must_echo_blocked_lines_must_not_and_system_text_must_arrive() {
-        let mut result = BotRunResult::default();
+        let mut result = BotRunResult {
+            character_guid: 15,
+            ..Default::default()
+        };
         result.chat_received = vec![
             seen(
                 CHAT_MSG_SYSTEM,
+                0,
                 "Welcome back, Bot! A milestone every 1 kills.",
             ),
-            seen(CHAT_MSG_SAY, "hello there"),
+            seen(CHAT_MSG_SAY, 15, "hello there"),
+            seen(CHAT_MSG_SAY, 99, "said by someone else"),
         ];
         let pass = judge(
             strings(&["hello there"]),
@@ -285,12 +283,18 @@ mod tests {
         );
         assert!(pass.passed);
 
+        let wrong_sender = judge(strings(&["said by someone else"]), vec![], vec![], &result);
+        assert!(
+            !wrong_sender.passed,
+            "an identical say line from another sender must not count as our echo"
+        );
+
         let missing_echo = judge(strings(&["not echoed"]), vec![], vec![], &result);
         assert!(!missing_echo.passed);
 
         result
             .chat_received
-            .push(seen(CHAT_MSG_SAY, "a spoiler here"));
+            .push(seen(CHAT_MSG_SAY, 15, "a spoiler here"));
         let leaked = judge(vec![], strings(&["a spoiler here"]), vec![], &result);
         assert!(!leaked.passed);
         assert_eq!(leaked.blocked_echoed, strings(&["a spoiler here"]));

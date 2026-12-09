@@ -17,10 +17,12 @@ of source API 2 together.
   every `kill_milestone`-th kill (default 100) is congratulated, and the
   milestone is written to the server log on the next world tick.
 - **Chat filter.** `chat.message` is a pre-decision: a message containing one
-  of `blocked_words` is denied and nobody receives it, the sender included.
-  Words are matched whole and case-insensitively, so blocking `ass` does not
-  block `class`. With no blocked word the module does not register the
-  `chat.*` family at all, so the server builds no snapshot per message.
+  of `blocked_words` is denied and nobody receives it, the sender included —
+  a denied message is completely silent for the sender (no echo and no error
+  reply is sent back). Words are matched whole and case-insensitively, so
+  blocking `ass` does not block `class`. With no blocked word the module does
+  not register the `chat.*` family at all, so the server builds no snapshot per
+  message.
 - **Creature deaths.** Every creature death (`creature.died`) is counted and the
   total is logged at shutdown.
 - **Per-hook interest.** `enabled_hooks` declares the four `player.*` hooks

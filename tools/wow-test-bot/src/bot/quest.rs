@@ -37,8 +37,12 @@ pub(crate) fn quest_smoke_options_from_cli(cli: &CliOptions) -> Result<QuestSmok
     let creature_entry = cli.quest_creature_entry.ok_or_else(|| {
         anyhow!("--quest-smoke requires --quest-creature-entry or WOW_BOT_QUEST_CREATURE_ENTRY")
     })?;
-    if (cli.quest_accept || cli.quest_reset) && cli.quest_expected_id.is_none() {
-        bail!("--quest-accept/--quest-reset require --expect-quest or WOW_BOT_QUEST_EXPECT_ID");
+    if (cli.quest_accept || cli.quest_turn_in || cli.quest_reset) && cli.quest_expected_id.is_none()
+    {
+        bail!("--quest-accept/--quest-turn-in/--quest-reset require --expect-quest or WOW_BOT_QUEST_EXPECT_ID");
+    }
+    if cli.quest_expect_level_up && !cli.quest_turn_in {
+        bail!("--quest-expect-level-up requires --quest-turn-in");
     }
     if cli.quest_objective_persist {
         if cli.quest_expected_id.is_none() {
@@ -68,11 +72,15 @@ pub(crate) fn quest_smoke_options_from_cli(cli: &CliOptions) -> Result<QuestSmok
         expected_quest_id: cli.quest_expected_id,
         forbidden_quest_id: cli.quest_forbidden_id,
         forbidden_title_contains: cli.quest_forbidden_title.clone(),
-        query_details: cli.quest_query_details || cli.quest_accept,
+        query_details: (cli.quest_query_details || cli.quest_accept) && !cli.quest_turn_in,
         accept: cli.quest_accept,
+        turn_in: cli.quest_turn_in,
+        expect_level_up: cli.quest_expect_level_up,
+        reward_choice_item: cli.quest_reward_choice_item,
         reset_before_run: cli.quest_reset,
         relocate_before_login: cli.quest_relocate,
         set_level_before_login: cli.quest_set_level,
+        set_xp_before_login: cli.quest_set_xp,
         set_race_before_login: cli.quest_set_race,
         set_class_before_login: cli.quest_set_class,
         objective_persist: cli.quest_objective_persist,
@@ -90,12 +98,14 @@ pub(crate) fn parse_time_sync_request_sequence(payload: &[u8]) -> Result<u32> {
         .map_err(|_| anyhow!("SMSG_TIME_SYNC_REQUEST payload must contain exactly 4 bytes"))?;
     Ok(u32::from_le_bytes(bytes))
 }
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_quest_smoke(
     bot_index: usize,
     bot: &config::BotConfig,
     stream: &mut TcpStream,
     crypt: &mut WorldCrypt,
     server_inflater: &mut ServerPacketInflater,
+    realm_connection: &mut Option<EncryptedWorldConnection>,
     quest_options: &QuestSmokeOptions,
     result: &mut BotRunResult,
 ) {
@@ -105,6 +115,7 @@ pub(crate) async fn run_quest_smoke(
         stream,
         crypt,
         server_inflater,
+        realm_connection,
         quest_options,
         result,
     )
@@ -197,12 +208,58 @@ pub(crate) async fn logout_and_verify_quest_objectives(
 
     Ok(())
 }
+async fn read_quest_packet_from_either_socket(
+    slice: Duration,
+    stream: &mut TcpStream,
+    crypt: &mut WorldCrypt,
+    server_inflater: &mut ServerPacketInflater,
+    realm_connection: &mut Option<EncryptedWorldConnection>,
+) -> std::result::Result<Result<(bool, u16, Vec<u8>)>, tokio::time::error::Elapsed> {
+    let Some(realm) = realm_connection.as_mut() else {
+        return tokio::time::timeout(slice, read_encrypted_packet(stream, crypt, server_inflater))
+            .await
+            .map(|res| res.map(|(op, payload)| (true, op, payload)));
+    };
+    let mut instance_peek = [0u8; 1];
+    let mut realm_peek = [0u8; 1];
+    let ready = tokio::time::timeout(slice, async {
+        tokio::select! {
+            bytes = stream.peek(&mut instance_peek) => {
+                if bytes? == 0 {
+                    bail!("instance closed during quest smoke");
+                }
+                Ok::<bool, anyhow::Error>(true)
+            }
+            bytes = realm.stream.peek(&mut realm_peek) => {
+                if bytes? == 0 {
+                    bail!("realm closed during quest smoke");
+                }
+                Ok(false)
+            }
+        }
+    })
+    .await;
+    let instance = match ready {
+        Ok(Ok(instance)) => instance,
+        Ok(Err(error)) => return Ok(Err(error)),
+        Err(elapsed) => return Err(elapsed),
+    };
+    let packet = if instance {
+        read_encrypted_packet(stream, crypt, server_inflater).await
+    } else {
+        read_encrypted_packet(&mut realm.stream, &mut realm.crypt, &mut realm.inflater).await
+    };
+    Ok(packet.map(|(op, payload)| (instance, op, payload)))
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_quest_smoke_inner(
     bot_index: usize,
     bot: &config::BotConfig,
     stream: &mut TcpStream,
     crypt: &mut WorldCrypt,
     server_inflater: &mut ServerPacketInflater,
+    realm_connection: &mut Option<EncryptedWorldConnection>,
     quest_options: &QuestSmokeOptions,
     result: &mut BotRunResult,
 ) -> Result<()> {
@@ -239,21 +296,58 @@ pub(crate) async fn run_quest_smoke_inner(
     result.quest_gossip_hello_sent = true;
     info!("[Bot {}] ✅ CMSG_GOSSIP_HELLO sent", bot_index);
 
+    let expected_system = crate::chat_say::expected_system_list();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(quest_options.timeout_secs);
+    let mut post_reward_settle_deadline: Option<tokio::time::Instant> = None;
     let mut questgiver_hello_sent = false;
     let mut details_query_sent_for: Option<u32> = None;
     let mut accept_sent_for: Option<u32> = None;
 
+    if quest_options.turn_in {
+        let quest_id = quest_options
+            .expected_quest_id
+            .ok_or_else(|| anyhow!("Quest turn-in requested without expected quest id"))?;
+        let complete = build_quest_giver_complete_quest(&target.packed_guid, quest_id);
+        send_encrypted_packet(stream, crypt, 0x3499, &complete).await?;
+        result.quest_complete_sent = true;
+        info!(
+            "[Bot {}] ✅ CMSG_QUEST_GIVER_COMPLETE_QUEST sent for quest {}",
+            bot_index, quest_id
+        );
+    }
+
     while tokio::time::Instant::now() < deadline {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let now = tokio::time::Instant::now();
+        let active_deadline = post_reward_settle_deadline
+            .map(|d| d.min(deadline))
+            .unwrap_or(deadline);
+        if now >= active_deadline {
+            break;
+        }
+        let remaining = active_deadline.saturating_duration_since(now);
         let slice = remaining.min(Duration::from_millis(500));
-        match tokio::time::timeout(slice, read_encrypted_packet(stream, crypt, server_inflater))
-            .await
+        match read_quest_packet_from_either_socket(
+            slice,
+            stream,
+            crypt,
+            server_inflater,
+            realm_connection,
+        )
+        .await
         {
-            Ok(Ok((op, payload))) => {
+            Ok(Ok((_from_instance, op, payload))) => {
                 result.seen_opcodes.push(format!("0x{:04X}", op));
                 let parsed = parse_packet(op, &payload);
                 info!("[Bot {}] 📦 {}", bot_index, parsed);
+                if op == crate::chat_say::SMSG_CHAT {
+                    crate::chat_say::record(&payload, result);
+                } else if op == SMSG_TIME_SYNC_REQUEST {
+                    if let Ok(sequence) = parse_time_sync_request_sequence(&payload) {
+                        let response = build_time_sync_response_payload(sequence, 0);
+                        send_encrypted_packet(stream, crypt, CMSG_TIME_SYNC_RESPONSE, &response)
+                            .await?;
+                    }
+                }
                 record_quest_objective_login_signal(op, &payload, quest_options, result);
                 handle_quest_smoke_packet(op, &payload, result);
 
@@ -303,7 +397,41 @@ pub(crate) async fn run_quest_smoke_inner(
                     }
                 }
 
-                if quest_smoke_has_enough_signal(quest_options, result) {
+                if quest_options.turn_in
+                    && result.quest_offer_reward_seen
+                    && !result.quest_choose_reward_sent
+                {
+                    if let Some(quest_id) = quest_options.expected_quest_id {
+                        let qty = if quest_options.reward_choice_item != 0 {
+                            1
+                        } else {
+                            0
+                        };
+                        let choose = build_quest_giver_choose_reward(
+                            &target.packed_guid,
+                            quest_id,
+                            quest_options.reward_choice_item,
+                            qty,
+                        );
+                        send_encrypted_packet(stream, crypt, 0x349A, &choose).await?;
+                        result.quest_choose_reward_sent = true;
+                        info!(
+                            "[Bot {}] ✅ CMSG_QUEST_GIVER_CHOOSE_REWARD sent for quest {} choice_item={}",
+                            bot_index, quest_id, quest_options.reward_choice_item
+                        );
+                    }
+                }
+
+                if quest_options.turn_in
+                    && result.quest_reward_complete_seen
+                    && post_reward_settle_deadline.is_none()
+                {
+                    // Allow a short window for realm-socket module SMSG_CHAT and SMSG_LEVEL_UP_INFO.
+                    post_reward_settle_deadline =
+                        Some(tokio::time::Instant::now() + Duration::from_secs(3));
+                }
+
+                if quest_smoke_has_enough_signal(quest_options, &expected_system, result) {
                     break;
                 }
             }
@@ -312,7 +440,7 @@ pub(crate) async fn run_quest_smoke_inner(
                 break;
             }
             Err(_) => {
-                if !questgiver_hello_sent {
+                if !questgiver_hello_sent && !quest_options.turn_in {
                     send_encrypted_packet(stream, crypt, 0x3496, &target.packed_guid).await?;
                     result.quest_questgiver_hello_sent = true;
                     questgiver_hello_sent = true;
@@ -323,6 +451,7 @@ pub(crate) async fn run_quest_smoke_inner(
     }
 
     if !quest_options.objective_persist
+        && !quest_options.turn_in
         && !result.quest_gossip_message_seen
         && !result.quest_quest_list_seen
         && !result.quest_details_seen
@@ -346,6 +475,30 @@ pub(crate) async fn run_quest_smoke_inner(
                 .map_err(|e| anyhow!("Quest DB verification worker join failed: {}", e))??;
         result.quest_db_verified = verified;
         result.quest_db_status = status;
+    }
+
+    if quest_options.turn_in {
+        let quest_id = quest_options
+            .expected_quest_id
+            .ok_or_else(|| anyhow!("Quest turn-in requested without expected quest id"))?;
+        let bot_for_db = bot.clone();
+        let (rewarded, db_level) =
+            tokio::task::spawn_blocking(move || verify_quest_rewarded_in_db(&bot_for_db, quest_id))
+                .await
+                .map_err(|e| {
+                    anyhow!("Quest rewarded DB verification worker join failed: {}", e)
+                })??;
+        result.quest_rewarded_db_verified = rewarded;
+        result.quest_db_level_after = db_level;
+    }
+
+    if !expected_system.is_empty() {
+        result.chat_say = Some(crate::chat_say::judge(
+            Vec::new(),
+            Vec::new(),
+            expected_system,
+            result,
+        ));
     }
 
     Ok(())
@@ -379,10 +532,24 @@ pub(crate) fn select_quest_to_query(
 }
 pub(crate) fn quest_smoke_has_enough_signal(
     quest_options: &QuestSmokeOptions,
+    expected_system: &[String],
     result: &BotRunResult,
 ) -> bool {
     if quest_options.expect_trainer_list {
         return result.trainer_list_seen;
+    }
+    if quest_options.turn_in {
+        let system_ok = expected_system.iter().all(|needle| {
+            result
+                .chat_received
+                .iter()
+                .any(|chat| chat.msg_type == CHAT_MSG_SYSTEM && chat.text.contains(needle.as_str()))
+        });
+        let level_ok = !quest_options.expect_level_up || result.quest_level_up_seen.is_some();
+        return result.quest_choose_reward_sent
+            && result.quest_reward_complete_seen
+            && system_ok
+            && level_ok;
     }
     if quest_options.accept {
         return result.quest_accept_sent
@@ -404,6 +571,7 @@ pub(crate) fn quest_smoke_passes(
     result.quest_failure = None;
 
     if !quest_options.objective_persist
+        && !quest_options.turn_in
         && !result.quest_gossip_message_seen
         && !result.quest_quest_list_seen
         && !result.quest_details_seen
@@ -446,6 +614,65 @@ pub(crate) fn quest_smoke_passes(
             result.quest_failure = Some(format!(
                 "Accepted quest was not verified in DB (status={:?})",
                 result.quest_db_status
+            ));
+            return false;
+        }
+    }
+
+    if quest_options.turn_in {
+        if !result.quest_complete_sent {
+            result.quest_failure = Some("Quest complete packet was not sent".to_string());
+            return false;
+        }
+        if !result.quest_offer_reward_seen {
+            result.quest_failure =
+                Some("SMSG_QUEST_GIVER_OFFER_REWARD_MESSAGE was not received".to_string());
+            return false;
+        }
+        if !result.quest_choose_reward_sent {
+            result.quest_failure = Some("Quest choose-reward packet was not sent".to_string());
+            return false;
+        }
+        if !result.quest_reward_complete_seen {
+            result.quest_failure =
+                Some("SMSG_QUEST_GIVER_QUEST_COMPLETE was not received".to_string());
+            return false;
+        }
+        if !result.quest_rewarded_db_verified {
+            result.quest_failure = Some(
+                "Rewarded quest was not verified in character_queststatus_rewarded".to_string(),
+            );
+            return false;
+        }
+        if quest_options.expect_level_up {
+            let expected_min = quest_options
+                .set_level_before_login
+                .or_else(|| result.quest_character_before.map(|s| s.level))
+                .map(|lvl| lvl.saturating_add(1));
+            let leveled_by_packet = match (result.quest_level_up_seen, expected_min) {
+                (Some(seen), Some(min)) => seen >= min,
+                (Some(_), None) => true,
+                (None, _) => false,
+            };
+            let leveled_by_db = match (result.quest_db_level_after, expected_min) {
+                (Some(after), Some(min)) => after >= min,
+                _ => false,
+            };
+            if !leveled_by_packet || !leveled_by_db {
+                result.quest_failure = Some(format!(
+                    "Expected level-up >= {:?}, got packet={:?} db={:?}",
+                    expected_min, result.quest_level_up_seen, result.quest_db_level_after
+                ));
+                return false;
+            }
+        }
+    }
+
+    if let Some(chat_evidence) = &result.chat_say {
+        if !chat_evidence.passed {
+            result.quest_failure = Some(format!(
+                "Expected system chat messages missing: {:?}",
+                chat_evidence.missing_system
             ));
             return false;
         }
@@ -753,6 +980,43 @@ pub(crate) fn verify_quest_accepted_in_db(
         std::thread::sleep(Duration::from_millis(100));
     }
 }
+pub(crate) fn verify_quest_rewarded_in_db(
+    bot: &config::BotConfig,
+    quest_id: u32,
+) -> Result<(bool, Option<u8>)> {
+    use mysql::prelude::Queryable;
+
+    let characters_url = characters_db_url()?;
+    let opts = mysql::Opts::from_url(&characters_url)
+        .map_err(|e| anyhow!("Bad characters DB URL: {}", e))?;
+    let mut conn =
+        mysql::Conn::new(opts).map_err(|e| anyhow!("Connect to characters DB failed: {}", e))?;
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    loop {
+        let rewarded: Option<(u32,)> = conn
+            .exec_first(
+                "SELECT quest FROM character_queststatus_rewarded WHERE guid = ? AND quest = ?",
+                (bot.character_guid, quest_id),
+            )
+            .map_err(|e| anyhow!("SELECT rewarded quest status: {}", e))?;
+        let level_row: Option<(u8,)> = conn
+            .exec_first(
+                "SELECT level FROM characters WHERE guid = ?",
+                (bot.character_guid,),
+            )
+            .map_err(|e| anyhow!("SELECT character level after turn-in: {}", e))?;
+        let last_level = level_row.map(|(level,)| level);
+        if rewarded.is_some() {
+            return Ok((true, last_level));
+        }
+
+        if std::time::Instant::now() >= deadline {
+            return Ok((false, last_level));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
 pub(crate) fn build_quest_giver_query_quest(packed_guid: &[u8], quest_id: u32) -> Vec<u8> {
     let mut data = Vec::with_capacity(packed_guid.len() + 5);
     data.extend_from_slice(packed_guid);
@@ -766,4 +1030,155 @@ pub(crate) fn build_quest_giver_accept_quest(packed_guid: &[u8], quest_id: u32) 
     data.extend_from_slice(&quest_id.to_le_bytes());
     data.push(0x00); // StartCheat=false, padded to one bit byte.
     data
+}
+/// `CMSG_QUEST_GIVER_COMPLETE_QUEST` (`0x3499`):
+/// `PackedGuid QuestGiverGUID`, `uint32 QuestID`, `1 bit FromScript`.
+pub(crate) fn build_quest_giver_complete_quest(packed_guid: &[u8], quest_id: u32) -> Vec<u8> {
+    let mut data = Vec::with_capacity(packed_guid.len() + 5);
+    data.extend_from_slice(packed_guid);
+    data.extend_from_slice(&quest_id.to_le_bytes());
+    data.push(0x00); // FromScript=false
+    data
+}
+/// `CMSG_QUEST_GIVER_CHOOSE_REWARD` (`0x349A`):
+/// `PackedGuid QuestGiverGUID`, `uint32 QuestID`, `QuestChoiceItem`
+/// (2 bits `LootItemType` = 0, `ItemInstance`, `int32 Quantity`).
+pub(crate) fn build_quest_giver_choose_reward(
+    packed_guid: &[u8],
+    quest_id: u32,
+    choice_item_id: u32,
+    choice_quantity: i32,
+) -> Vec<u8> {
+    let mut data = Vec::with_capacity(packed_guid.len() + 4 + 1 + 12 + 2 + 4);
+    data.extend_from_slice(packed_guid);
+    data.extend_from_slice(&quest_id.to_le_bytes());
+    data.push(0x00); // LootItemType = 0 (2 bits, byte-aligned before ItemInstance)
+    data.extend_from_slice(&(choice_item_id as i32).to_le_bytes()); // ItemID
+    data.extend_from_slice(&0i32.to_le_bytes()); // RandomPropertiesSeed
+    data.extend_from_slice(&0i32.to_le_bytes()); // RandomPropertiesID
+    data.push(0x00); // HasItemBonus = false (1 bit + flush)
+    data.push(0x00); // ItemModCount = 0 (6 bits + flush)
+    data.extend_from_slice(&choice_quantity.to_le_bytes()); // Quantity
+    data
+}
+
+#[cfg(test)]
+mod turn_in_tests {
+    use super::*;
+
+    #[test]
+    fn quest_turn_in_packet_builders_and_parsers_match_wire_layout() {
+        let packed_guid = vec![0x01, 0x01, 0x42, 0x20];
+        let complete = build_quest_giver_complete_quest(&packed_guid, 783);
+        assert_eq!(&complete[0..4], packed_guid.as_slice());
+        assert_eq!(u32::from_le_bytes(complete[4..8].try_into().unwrap()), 783);
+        assert_eq!(complete[8], 0x00);
+
+        let choose = build_quest_giver_choose_reward(&packed_guid, 783, 0, 0);
+        assert_eq!(choose.len(), packed_guid.len() + 4 + 1 + 12 + 2 + 4);
+        assert_eq!(u32::from_le_bytes(choose[4..8].try_into().unwrap()), 783);
+        assert_eq!(choose[8], 0x00); // LootItemType
+
+        // SMSG_QUEST_GIVER_OFFER_REWARD_MESSAGE (0x2A94)
+        let mut offer = packed_guid.clone();
+        offer.extend_from_slice(&197i32.to_le_bytes());
+        offer.extend_from_slice(&783u32.to_le_bytes());
+        assert_eq!(
+            packet_parser::parse_quest_offer_reward_summary(&offer),
+            Some(packet_parser::QuestOfferRewardSummary { quest_id: 783 })
+        );
+
+        // SMSG_QUEST_GIVER_QUEST_COMPLETE (0x2A83)
+        let mut complete_pkt = Vec::new();
+        complete_pkt.extend_from_slice(&783u32.to_le_bytes());
+        complete_pkt.extend_from_slice(&40u32.to_le_bytes());
+        complete_pkt.extend_from_slice(&0i64.to_le_bytes());
+        assert_eq!(
+            packet_parser::parse_quest_complete_summary(&complete_pkt),
+            Some(packet_parser::QuestCompleteSummary {
+                quest_id: 783,
+                xp: 40,
+                money: 0,
+            })
+        );
+
+        // SMSG_LEVEL_UP_INFO (0x26E9)
+        let level_up = 2i32.to_le_bytes();
+        assert_eq!(
+            packet_parser::parse_level_up_info_summary(&level_up),
+            Some(packet_parser::LevelUpInfoSummary { level: 2 })
+        );
+    }
+
+    #[test]
+    fn quest_turn_in_verdict_checks_reward_level_up_and_system_chat() {
+        let options = QuestSmokeOptions {
+            creature_entry: 197,
+            creature_spawn_guid: None,
+            creature_guid_counter: None,
+            map_id: Some(0),
+            expected_quest_id: Some(783),
+            forbidden_quest_id: None,
+            forbidden_title_contains: None,
+            query_details: false,
+            accept: false,
+            turn_in: true,
+            expect_level_up: true,
+            reward_choice_item: 0,
+            reset_before_run: false,
+            relocate_before_login: true,
+            set_level_before_login: Some(1),
+            set_xp_before_login: Some(399),
+            set_race_before_login: None,
+            set_class_before_login: None,
+            objective_persist: false,
+            objective_seed: Vec::new(),
+            objective_status: 1,
+            gossip_select_option_id: None,
+            expect_trainer_list: false,
+            expect_trainer_id: None,
+            timeout_secs: 15,
+        };
+        let mut result = BotRunResult {
+            quest_complete_sent: true,
+            quest_offer_reward_seen: true,
+            quest_choose_reward_sent: true,
+            quest_reward_complete_seen: true,
+            quest_rewarded_db_verified: true,
+            quest_level_up_seen: Some(2),
+            quest_db_level_after: Some(2),
+            quest_ids_seen: vec![783],
+            chat_received: vec![
+                crate::chat_say::ChatSeen {
+                    msg_type: CHAT_MSG_SYSTEM,
+                    sender_guid_low: 0,
+                    sender: String::new(),
+                    text: "Quest 783 done: 1 this session.".into(),
+                },
+                crate::chat_say::ChatSeen {
+                    msg_type: CHAT_MSG_SYSTEM,
+                    sender_guid_low: 0,
+                    sender: String::new(),
+                    text: "Milestone reached: level 2!".into(),
+                },
+            ],
+            ..Default::default()
+        };
+        let expected = vec![
+            "Quest 783 done: 1 this session.".to_string(),
+            "Milestone reached: level 2!".to_string(),
+        ];
+        assert!(quest_smoke_has_enough_signal(&options, &expected, &result));
+        result.chat_say = Some(crate::chat_say::judge(vec![], vec![], expected, &result));
+        assert!(quest_smoke_passes(&options, &mut result));
+
+        // Missing a required system chat message fails the verdict.
+        result.chat_say = Some(crate::chat_say::judge(
+            vec![],
+            vec![],
+            vec!["Milestone reached: level 99!".into()],
+            &result,
+        ));
+        assert!(!quest_smoke_passes(&options, &mut result));
+    }
 }

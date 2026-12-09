@@ -879,9 +879,13 @@ fn quest_restore_snapshot_is_taken_only_for_character_mutations() {
         forbidden_title_contains: None,
         query_details: true,
         accept: true,
+        turn_in: false,
+        expect_level_up: false,
+        reward_choice_item: 0,
         reset_before_run: true,
         relocate_before_login: false,
         set_level_before_login: None,
+        set_xp_before_login: None,
         set_race_before_login: None,
         set_class_before_login: None,
         objective_persist: false,
@@ -896,8 +900,10 @@ fn quest_restore_snapshot_is_taken_only_for_character_mutations() {
     for mutate in [
         |o: &mut QuestSmokeOptions| o.relocate_before_login = true,
         |o: &mut QuestSmokeOptions| o.set_level_before_login = Some(3),
+        |o: &mut QuestSmokeOptions| o.set_xp_before_login = Some(399),
         |o: &mut QuestSmokeOptions| o.set_race_before_login = Some(10),
         |o: &mut QuestSmokeOptions| o.set_class_before_login = Some(3),
+        |o: &mut QuestSmokeOptions| o.turn_in = true,
     ] {
         let mut mutated = options.clone();
         mutate(&mut mutated);

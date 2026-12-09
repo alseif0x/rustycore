@@ -14,6 +14,8 @@ pub(crate) struct QuestCharacterSnapshot {
     pub(crate) race: u8,
     pub(crate) class: u8,
     pub(crate) level: u8,
+    pub(crate) xp: u32,
+    pub(crate) money: u64,
     pub(crate) map_id: u32,
     pub(crate) zone_id: u32,
     pub(crate) instance_id: u32,
@@ -23,13 +25,17 @@ pub(crate) struct QuestCharacterSnapshot {
     pub(crate) orientation: f32,
     /// Whether `character_queststatus` held the expected quest before setup.
     pub(crate) quest_status_present: Option<bool>,
+    /// Whether `character_queststatus_rewarded` held the expected quest before setup.
+    pub(crate) quest_rewarded_present: Option<bool>,
 }
 
 pub(crate) fn quest_smoke_mutates_character(quest_options: &QuestSmokeOptions) -> bool {
     quest_options.relocate_before_login
         || quest_options.set_level_before_login.is_some()
+        || quest_options.set_xp_before_login.is_some()
         || quest_options.set_race_before_login.is_some()
         || quest_options.set_class_before_login.is_some()
+        || quest_options.turn_in
 }
 
 pub(crate) fn snapshot_quest_character(
@@ -39,15 +45,15 @@ pub(crate) fn snapshot_quest_character(
 ) -> Result<QuestCharacterSnapshot> {
     use mysql::prelude::Queryable;
 
-    type Row = (u8, u8, u8, u32, u32, u32, f64, f64, f64, f32);
+    type Row = (u8, u8, u8, u32, u64, u32, u32, u32, f64, f64, f64, f32);
     let row: Option<Row> = conn
         .exec_first(
-            "SELECT race, class, level, map, zone, instance_id, position_x, position_y, position_z, orientation \
+            "SELECT race, class, level, xp, money, map, zone, instance_id, position_x, position_y, position_z, orientation \
              FROM characters WHERE guid = ?",
             (character_guid,),
         )
         .map_err(|e| anyhow!("Snapshot quest bot character: {e}"))?;
-    let (race, class, level, map_id, zone_id, instance_id, x, y, z, orientation) =
+    let (race, class, level, xp, money, map_id, zone_id, instance_id, x, y, z, orientation) =
         row.ok_or_else(|| anyhow!("No characters row for guid {character_guid}"))?;
     let quest_status_present = match quest_id {
         Some(quest_id) => Some(
@@ -60,10 +66,23 @@ pub(crate) fn snapshot_quest_character(
         ),
         None => None,
     };
+    let quest_rewarded_present = match quest_id {
+        Some(quest_id) => Some(
+            conn.exec_first::<u32, _, _>(
+                "SELECT quest FROM character_queststatus_rewarded WHERE guid = ? AND quest = ?",
+                (character_guid, quest_id),
+            )
+            .map_err(|e| anyhow!("Snapshot quest rewarded status: {e}"))?
+            .is_some(),
+        ),
+        None => None,
+    };
     Ok(QuestCharacterSnapshot {
         race,
         class,
         level,
+        xp,
+        money,
         map_id,
         zone_id,
         instance_id,
@@ -72,6 +91,7 @@ pub(crate) fn snapshot_quest_character(
         z,
         orientation,
         quest_status_present,
+        quest_rewarded_present,
     })
 }
 
@@ -113,21 +133,23 @@ pub(crate) fn restore_quest_character(
         .map_err(|e| anyhow!("Start quest restore transaction: {e}"))?;
     transaction
         .exec_drop(
-            "UPDATE characters SET race = ?, class = ?, level = ?, map = ?, zone = ?, instance_id = ?, \
+            "UPDATE characters SET race = ?, class = ?, level = ?, xp = ?, money = ?, map = ?, zone = ?, instance_id = ?, \
              position_x = ?, position_y = ?, position_z = ?, orientation = ? WHERE guid = ?",
-            (
-                snapshot.race,
-                snapshot.class,
-                snapshot.level,
-                snapshot.map_id,
-                snapshot.zone_id,
-                snapshot.instance_id,
-                snapshot.x,
-                snapshot.y,
-                snapshot.z,
-                snapshot.orientation,
-                bot.character_guid,
-            ),
+            mysql::Params::Positional(vec![
+                snapshot.race.into(),
+                snapshot.class.into(),
+                snapshot.level.into(),
+                snapshot.xp.into(),
+                snapshot.money.into(),
+                snapshot.map_id.into(),
+                snapshot.zone_id.into(),
+                snapshot.instance_id.into(),
+                snapshot.x.into(),
+                snapshot.y.into(),
+                snapshot.z.into(),
+                snapshot.orientation.into(),
+                bot.character_guid.into(),
+            ]),
         )
         .map_err(|e| anyhow!("Restore quest bot character: {e}"))?;
     if let (Some(quest_id), Some(false)) = (quest_id, snapshot.quest_status_present) {
@@ -139,6 +161,16 @@ pub(crate) fn restore_quest_character(
                 )
                 .map_err(|e| anyhow!("Remove quest smoke row from {table}: {e}"))?;
         }
+    }
+    if let (Some(quest_id), Some(false)) = (quest_id, snapshot.quest_rewarded_present) {
+        transaction
+            .exec_drop(
+                "DELETE FROM character_queststatus_rewarded WHERE guid = ? AND quest = ?",
+                (bot.character_guid, quest_id),
+            )
+            .map_err(|e| {
+                anyhow!("Remove quest smoke row from character_queststatus_rewarded: {e}")
+            })?;
     }
     transaction
         .commit()

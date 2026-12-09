@@ -320,6 +320,15 @@ pub(crate) async fn run_bot_with_void_storage(
         trainer_spell_count_seen: None,
         quest_accept_sent: false,
         quest_accept_confirm_seen: false,
+        quest_complete_sent: false,
+        quest_offer_reward_seen: false,
+        quest_choose_reward_sent: false,
+        quest_reward_complete_seen: false,
+        quest_reward_xp_seen: None,
+        quest_reward_money_seen: None,
+        quest_rewarded_db_verified: false,
+        quest_level_up_seen: None,
+        quest_db_level_after: None,
         quest_db_verified: false,
         quest_db_status: None,
         quest_objective_persist: quest_options
@@ -759,7 +768,7 @@ pub(crate) async fn run_bot_with_void_storage(
                         }
                     }
                     if op == crate::chat_say::SMSG_CHAT {
-                        crate::chat_say::record(bot_index, &payload, &mut result);
+                        crate::chat_say::record(&payload, &mut result);
                     }
                     if op == SMSG_SEND_KNOWN_SPELLS {
                         let decoded = match decode_login_known_spells_like_cpp(&payload) {
@@ -1211,6 +1220,7 @@ pub(crate) async fn run_bot_with_void_storage(
                 &mut stream,
                 &mut crypt,
                 &mut server_inflater,
+                &mut realm_connection,
                 &quest_options,
                 &mut result,
             )

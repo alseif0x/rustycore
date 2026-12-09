@@ -9,6 +9,8 @@ fn snapshot() -> QuestCharacterSnapshot {
         race: 1,
         class: 1,
         level: 10,
+        xp: 0,
+        money: 0,
         map_id: 0,
         zone_id: 12,
         instance_id: 0,
@@ -17,6 +19,7 @@ fn snapshot() -> QuestCharacterSnapshot {
         z: 83.5312,
         orientation: 0.0,
         quest_status_present: Some(false),
+        quest_rewarded_present: Some(false),
     }
 }
 

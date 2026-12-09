@@ -306,6 +306,7 @@ pub fn parse_gossip_id(data: &[u8]) -> Option<i32> {
 pub struct ChatSummary {
     /// `ChatMsg` (`SlashCmd`): 0 = system, 1 = say, ...
     pub msg_type: u8,
+    pub sender_guid_low: u64,
     pub sender_name: String,
     pub text: String,
 }
@@ -322,8 +323,11 @@ pub const CHAT_MSG_SAY: u8 = 1;
 pub fn parse_chat_summary(data: &[u8]) -> Option<ChatSummary> {
     let msg_type = *data.first()?;
     let mut pos = 1 + 4; // SlashCmd, Language
-    for _ in 0..4 {
-        // Sender, SenderGuild, SenderAccount, Target
+    let (sender_guid_size, sender_guid_low, _sender_guid_high) =
+        parse_packed_guid(data.get(pos..)?)?;
+    pos += sender_guid_size;
+    for _ in 0..3 {
+        // SenderGuild, SenderAccount, Target
         let (size, _, _) = parse_packed_guid(data.get(pos..)?)?;
         pos += size;
     }
@@ -349,6 +353,7 @@ pub fn parse_chat_summary(data: &[u8]) -> Option<ChatSummary> {
     let text = string(text_len)?;
     Some(ChatSummary {
         msg_type,
+        sender_guid_low,
         sender_name,
         text,
     })
@@ -559,6 +564,47 @@ pub fn parse_quest_request_items_summary(data: &[u8]) -> Option<QuestRequestItem
         quest_id,
         status_flags,
     })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestOfferRewardSummary {
+    pub quest_id: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuestCompleteSummary {
+    pub quest_id: u32,
+    pub xp: u32,
+    pub money: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LevelUpInfoSummary {
+    pub level: u8,
+}
+
+pub fn parse_quest_offer_reward_summary(data: &[u8]) -> Option<QuestOfferRewardSummary> {
+    let (mut pos, _low, _high) = parse_packed_guid(data)?;
+    pos += 4; // QuestGiverCreatureID
+    let quest_id = read_u32(data, pos)?;
+    Some(QuestOfferRewardSummary { quest_id })
+}
+
+pub fn parse_quest_complete_summary(data: &[u8]) -> Option<QuestCompleteSummary> {
+    let quest_id = read_u32(data, 0)?;
+    let xp = read_u32(data, 4)?;
+    let money = i64::from_le_bytes(data.get(8..16)?.try_into().ok()?);
+    Some(QuestCompleteSummary {
+        quest_id,
+        xp,
+        money,
+    })
+}
+
+pub fn parse_level_up_info_summary(data: &[u8]) -> Option<LevelUpInfoSummary> {
+    let level = read_i32(data, 0)?;
+    let level = u8::try_from(level).ok()?;
+    Some(LevelUpInfoSummary { level })
 }
 
 pub fn parse_trainer_list_summary(data: &[u8]) -> Option<TrainerListSummary> {
@@ -919,9 +965,21 @@ pub fn parse_packet(opcode: u16, data: &[u8]) -> String {
                 raw
             )
         }
+        0x26E9 => {
+            if let Some(summary) = parse_level_up_info_summary(data) {
+                format!("SMSG_LEVEL_UP_INFO: level={}", summary.level)
+            } else {
+                format!("SMSG_LEVEL_UP_INFO ({} bytes)", data.len())
+            }
+        }
         0x2A91 => format!("SMSG_QUEST_GIVER_STATUS_MULTIPLE ({} bytes)", data.len()),
         0x2A83 => {
-            if data.len() >= 4 {
+            if let Some(summary) = parse_quest_complete_summary(data) {
+                format!(
+                    "SMSG_QUEST_GIVER_QUEST_COMPLETE: quest_id={} xp={} money={}",
+                    summary.quest_id, summary.xp, summary.money
+                )
+            } else if data.len() >= 4 {
                 let quest_id = u32::from_le_bytes(data[0..4].try_into().ok().unwrap_or([0; 4]));
                 format!("SMSG_QUEST_GIVER_QUEST_COMPLETE: quest_id={}", quest_id)
             } else {
@@ -946,6 +1004,19 @@ pub fn parse_packet(opcode: u16, data: &[u8]) -> String {
                 )
             } else {
                 format!("SMSG_QUEST_GIVER_REQUEST_ITEMS ({} bytes)", data.len())
+            }
+        }
+        0x2A94 => {
+            if let Some(summary) = parse_quest_offer_reward_summary(data) {
+                format!(
+                    "SMSG_QUEST_GIVER_OFFER_REWARD_MESSAGE: quest_id={}",
+                    summary.quest_id
+                )
+            } else {
+                format!(
+                    "SMSG_QUEST_GIVER_OFFER_REWARD_MESSAGE ({} bytes)",
+                    data.len()
+                )
             }
         }
         0x2A98 => {

@@ -97,9 +97,13 @@ pub(crate) struct CliOptions {
     pub(crate) quest_forbidden_title: Option<String>,
     pub(crate) quest_query_details: bool,
     pub(crate) quest_accept: bool,
+    pub(crate) quest_turn_in: bool,
+    pub(crate) quest_expect_level_up: bool,
+    pub(crate) quest_reward_choice_item: u32,
     pub(crate) quest_reset: bool,
     pub(crate) quest_relocate: bool,
     pub(crate) quest_set_level: Option<u8>,
+    pub(crate) quest_set_xp: Option<u32>,
     pub(crate) quest_set_race: Option<u8>,
     pub(crate) quest_set_class: Option<u8>,
     pub(crate) quest_objective_persist: bool,
@@ -460,6 +464,18 @@ pub(crate) fn parse_cli() -> Result<CliOptions> {
             .ok()
             .map(|v| is_truthy(&v))
             .unwrap_or(false),
+        quest_turn_in: std::env::var("WOW_BOT_QUEST_TURN_IN")
+            .ok()
+            .map(|v| is_truthy(&v))
+            .unwrap_or(false),
+        quest_expect_level_up: std::env::var("WOW_BOT_QUEST_EXPECT_LEVEL_UP")
+            .ok()
+            .map(|v| is_truthy(&v))
+            .unwrap_or(false),
+        quest_reward_choice_item: std::env::var("WOW_BOT_QUEST_REWARD_CHOICE_ITEM")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0),
         quest_reset: std::env::var("WOW_BOT_QUEST_RESET")
             .ok()
             .map(|v| is_truthy(&v))
@@ -469,6 +485,9 @@ pub(crate) fn parse_cli() -> Result<CliOptions> {
             .map(|v| is_truthy(&v))
             .unwrap_or(false),
         quest_set_level: std::env::var("WOW_BOT_QUEST_SET_LEVEL")
+            .ok()
+            .and_then(|s| s.parse().ok()),
+        quest_set_xp: std::env::var("WOW_BOT_QUEST_SET_XP")
             .ok()
             .and_then(|s| s.parse().ok()),
         quest_set_race: std::env::var("WOW_BOT_QUEST_SET_RACE")
@@ -771,10 +790,19 @@ pub(crate) fn parse_cli() -> Result<CliOptions> {
             "--no-quest-query-details" => opts.quest_query_details = false,
             "--quest-accept" => opts.quest_accept = true,
             "--quest-no-accept" => opts.quest_accept = false,
+            "--quest-turn-in" => opts.quest_turn_in = true,
+            "--quest-expect-level-up" => opts.quest_expect_level_up = true,
+            "--quest-reward-choice-item" => {
+                opts.quest_reward_choice_item =
+                    next_arg(&mut args, "--quest-reward-choice-item")?.parse()?;
+            }
             "--quest-reset" => opts.quest_reset = true,
             "--quest-relocate" => opts.quest_relocate = true,
             "--quest-set-level" => {
                 opts.quest_set_level = Some(next_arg(&mut args, "--quest-set-level")?.parse()?);
+            }
+            "--quest-set-xp" => {
+                opts.quest_set_xp = Some(next_arg(&mut args, "--quest-set-xp")?.parse()?);
             }
             "--quest-set-race" => {
                 opts.quest_set_race = Some(next_arg(&mut args, "--quest-set-race")?.parse()?);

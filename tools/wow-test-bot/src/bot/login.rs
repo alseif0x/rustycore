@@ -449,9 +449,11 @@ pub(crate) fn quest_smoke_needs_prelogin_db_setup(quest_options: &QuestSmokeOpti
     quest_options.reset_before_run
         || quest_options.relocate_before_login
         || quest_options.set_level_before_login.is_some()
+        || quest_options.set_xp_before_login.is_some()
         || quest_options.set_race_before_login.is_some()
         || quest_options.set_class_before_login.is_some()
         || quest_options.objective_persist
+        || quest_options.turn_in
 }
 pub(crate) fn record_quest_objective_login_signal(
     op: u16,
@@ -646,6 +648,14 @@ pub(crate) fn prepare_quest_smoke_before_login(
             );
         }
 
+        if let Some(xp) = quest_options.set_xp_before_login {
+            set_bot_character_xp(&mut conn, bot.character_guid, xp)?;
+            info!(
+                "Quest smoke set character {} xp to {}",
+                bot.character_guid, xp
+            );
+        }
+
         if quest_options.set_race_before_login.is_some()
             || quest_options.set_class_before_login.is_some()
         {
@@ -663,20 +673,29 @@ pub(crate) fn prepare_quest_smoke_before_login(
             );
         }
 
-        if quest_options.objective_persist {
-            let quest_id = quest_options
-                .expected_quest_id
-                .ok_or_else(|| anyhow!("Quest objective persistence requested without quest id"))?;
+        if quest_options.objective_persist || quest_options.turn_in {
+            let quest_id = quest_options.expected_quest_id.ok_or_else(|| {
+                anyhow!("Quest objective/turn-in setup requested without quest id")
+            })?;
+            if quest_options.turn_in {
+                reset_bot_quest_state(&mut conn, bot.character_guid, quest_id)?;
+            }
+            // C++ QUEST_STATUS_COMPLETE = 1; keep explicit status override for objective_persist.
+            let seed_status = if quest_options.turn_in {
+                1
+            } else {
+                quest_options.objective_status
+            };
             seed_bot_quest_objective_state(
                 &mut conn,
                 bot.character_guid,
                 quest_id,
-                quest_options.objective_status,
+                seed_status,
                 &quest_options.objective_seed,
             )?;
             info!(
-                "Quest smoke seeded character {} quest {} objectives {:?}",
-                bot.character_guid, quest_id, quest_options.objective_seed
+                "Quest smoke seeded character {} quest {} status={} objectives {:?}",
+                bot.character_guid, quest_id, seed_status, quest_options.objective_seed
             );
         }
 
