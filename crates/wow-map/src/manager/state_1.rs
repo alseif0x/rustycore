@@ -1210,6 +1210,13 @@ pub struct MapManager {
     /// created, so the deferral never needs a second (legacy) queue.
     pub(super) deferred_creature_respawns_like_cpp:
         BTreeMap<MapKey, Vec<crate::creature_respawn_queue::PendingRespawn>>,
+    /// #1462: whether any linked module observes `creature.*` transitions.
+    /// Propagated to every managed map; when false, no transition allocates.
+    pub(super) record_creature_lifecycle_events_like_cpp: bool,
+    /// #1462: creature lifecycle events flushed from maps destroyed/unloaded
+    /// before the next composition-root drain.
+    pub(super) pending_creature_lifecycle_events_like_cpp:
+        Vec<crate::CreatureModuleEventLikeCpp>,
 }
 
 /// Where one canonical map tick is between its split and its resumption.

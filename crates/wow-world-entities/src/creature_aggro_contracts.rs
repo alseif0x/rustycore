@@ -60,26 +60,7 @@ pub struct CreatureLifecycleTickOutcomeLikeCpp {
     pub died_guids_like_cpp: Vec<(u16, u32, ObjectGuid)>,
 }
 
-/// Which `creature.*` transition a [`CreatureModuleEventLikeCpp`] reports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CreatureModuleEventKindLikeCpp {
-    /// AzerothCore `AllCreatureScript::OnCreatureAddWorld`.
-    AddedToWorld,
-    /// AzerothCore `UnitScript::OnUnitDeath` for a creature victim.
-    Died,
-}
-
-/// One `creature.*` event (#1444 H3b), copied out of the canonical creature
-/// under the tick's map guard and dispatched after it is released.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CreatureModuleEventLikeCpp {
-    pub kind: CreatureModuleEventKindLikeCpp,
-    pub guid: ObjectGuid,
-    pub entry: u32,
-    pub map_id: u16,
-    pub instance_id: u32,
-    pub position: Position,
-}
+pub use wow_map::{CreatureModuleEventKindLikeCpp, CreatureModuleEventLikeCpp};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreatureAggroCandidateLikeCpp {

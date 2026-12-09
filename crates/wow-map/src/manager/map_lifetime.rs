@@ -27,7 +27,11 @@ impl MapManager {
             self.instance_ids_pending_retirement_submit_like_cpp
                 .insert(instance_id);
         }
-        self.maps.remove(&key);
+        if let Some(mut removed) = self.maps.remove(&key) {
+            removed.map_mut().drain_creature_lifecycle_events_into_like_cpp(
+                &mut self.pending_creature_lifecycle_events_like_cpp,
+            );
+        }
         self.map_incarnations_like_cpp.remove(&key);
         true
     }
@@ -105,6 +109,9 @@ impl MapManager {
             return Err(MapUnloadBlockedLikeCpp { occupied_maps });
         }
         for map in self.maps.values_mut() {
+            map.map_mut().drain_creature_lifecycle_events_into_like_cpp(
+                &mut self.pending_creature_lifecycle_events_like_cpp,
+            );
             map.unload_all();
         }
         self.maps.clear();

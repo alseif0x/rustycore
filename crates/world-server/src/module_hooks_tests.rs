@@ -540,13 +540,13 @@ fn per_tick_effect_warnings_are_throttled_then_summarized() {
 fn the_creature_event_dispatch_sits_after_the_guards_of_the_tick() {
     let source = include_str!("runtime/map/update_loop.rs");
     let dispatch = source
-        .find("world_module_hooks\n                    .creature_events_like_cpp(")
+        .find("world_module_hooks.creature_events_like_cpp(")
         .expect("the loop dispatches the creature events");
     let delivery = source
         .find("deliver_canonical_creature_phases_like_cpp(phases, &player_registry)")
         .expect("the creature phases are delivered");
     let guards_released = source
-        .find("(tick_summary, creature_phases, instance_expiry_updates)\n            };")
+        .find("(tick_summary, creature_phases, instance_expiry_updates, creature_module_events)\n            };")
         .expect("the tick's guarded block ends");
     assert!(guards_released < delivery && delivery < dispatch);
     assert_eq!(source.matches(".creature_events_like_cpp(").count(), 1);

@@ -872,10 +872,12 @@ pub struct CreatureRuntimeState {
     /// `OnCreatureAddWorld`), cleared by the lifecycle phase that reports it
     /// to the linked modules after the tick. Runtime-only.
     pub module_added_to_world_pending_like_cpp: bool,
-    /// #1444 H3b: set on the transition into `JUST_DIED` (C++
-    /// `setDeathState(JUST_DIED)`, AzerothCore `OnUnitDeath`), cleared by
-    /// the lifecycle phase that reports it. Runtime-only.
+    /// #1444 H3b / #1462: set on the transition into `JUST_DIED` (`Unit::Kill`)
+    /// for creature-text death reactions (`died_guids_like_cpp`). Runtime-only.
     pub module_died_pending_like_cpp: bool,
+    /// #1462: set beside `module_died_pending_like_cpp` on alive -> `JUST_DIED`
+    /// and consumed immediately into the map's creature lifecycle event buffer.
+    pub module_died_event_pending_like_cpp: bool,
 }
 
 impl Default for CreatureRuntimeState {
@@ -901,6 +903,7 @@ impl Default for CreatureRuntimeState {
             pending_addon_aura_provenance_like_cpp: Vec::new(),
             module_added_to_world_pending_like_cpp: false,
             module_died_pending_like_cpp: false,
+            module_died_event_pending_like_cpp: false,
         }
     }
 }

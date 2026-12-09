@@ -44,10 +44,42 @@ impl MapManager {
             last_instance_expiry_updates_like_cpp: Vec::new(),
             pending_instance_map_last_leave_checks_like_cpp: Vec::new(),
             deferred_creature_respawns_like_cpp: BTreeMap::new(),
+            record_creature_lifecycle_events_like_cpp: false,
+            pending_creature_lifecycle_events_like_cpp: Vec::new(),
         };
         manager.set_grid_cleanup_delay(grid_cleanup_delay_ms);
         manager.set_map_update_interval(map_update_interval_ms);
         manager
+    }
+
+    pub fn with_record_creature_lifecycle_events_like_cpp(mut self, enabled: bool) -> Self {
+        self.set_record_creature_lifecycle_events_like_cpp(enabled);
+        self
+    }
+
+    pub fn set_record_creature_lifecycle_events_like_cpp(&mut self, enabled: bool) {
+        self.record_creature_lifecycle_events_like_cpp = enabled;
+        if !enabled {
+            self.pending_creature_lifecycle_events_like_cpp.clear();
+        }
+        for map in self.maps.values_mut() {
+            map.map_mut()
+                .set_record_creature_lifecycle_events_like_cpp(enabled);
+        }
+    }
+
+    pub fn drain_creature_lifecycle_events_like_cpp(
+        &mut self,
+    ) -> Vec<crate::CreatureModuleEventLikeCpp> {
+        if !self.record_creature_lifecycle_events_like_cpp {
+            return Vec::new();
+        }
+        let mut events = std::mem::take(&mut self.pending_creature_lifecycle_events_like_cpp);
+        for map in self.maps.values_mut() {
+            map.map_mut()
+                .drain_creature_lifecycle_events_into_like_cpp(&mut events);
+        }
+        events
     }
 
     pub const fn grid_cleanup_delay_ms(&self) -> u32 {
@@ -120,6 +152,10 @@ impl MapManager {
                     i64::from(grid_cleanup_delay_ms),
                     kind,
                 );
+                map.map_mut()
+                    .set_record_creature_lifecycle_events_like_cpp(
+                        self.record_creature_lifecycle_events_like_cpp,
+                    );
                 if let Some(initializer) = spawn_group_initializer_like_cpp {
                     initializer(&mut map);
                 }
@@ -1039,7 +1075,11 @@ impl MapManager {
             if self.map_incarnation_like_cpp(participant.key) != Some(participant.incarnation) {
                 continue;
             }
-            self.maps.remove(&participant.key);
+            if let Some(mut removed) = self.maps.remove(&participant.key) {
+                removed.map_mut().drain_creature_lifecycle_events_into_like_cpp(
+                    &mut self.pending_creature_lifecycle_events_like_cpp,
+                );
+            }
             self.map_incarnations_like_cpp.remove(&participant.key);
             if self
                 .instance_ids_pending_retirement_like_cpp

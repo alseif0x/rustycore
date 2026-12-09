@@ -2026,6 +2026,8 @@ pub struct Map<Terrain = NoopTerrainGridLoader, Lifecycle = NoopGridLifecycle> {
     spawn_group_state: SpawnGroupRuntimeState,
     respawn_store: RespawnStoreLikeCpp,
     creature_respawn_queue: crate::creature_respawn_queue::CreatureRespawnQueueLikeCpp,
+    pub(crate) creature_lifecycle_events_like_cpp:
+        crate::creature_lifecycle_events::CreatureLifecycleEventBufferLikeCpp,
     pool_data: SpawnedPoolDataLikeCpp,
     grid_state_unloaded: bool,
     /// Whether the one-shot C++ `Map::LoadCorpseData` database load completed.
@@ -2226,6 +2228,7 @@ where
             spawn_group_state: SpawnGroupRuntimeState::new(),
             respawn_store: RespawnStoreLikeCpp::new(),
             creature_respawn_queue: Default::default(),
+            creature_lifecycle_events_like_cpp: Default::default(),
             pool_data: SpawnedPoolDataLikeCpp::new(),
             grid_state_unloaded: false,
             corpse_data_loaded_like_cpp: false,
