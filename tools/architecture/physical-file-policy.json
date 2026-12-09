@@ -12,13 +12,6 @@
       "review_checkpoint": "584:C4"
     },
     {
-      "path": "crates/wow-entities/src/player/items/storage.rs",
-      "observed_lines": 3298,
-      "ceiling_lines": 3298,
-      "split": "Separate item-slot admission, placement/stack plans, application and slot-boundary tests.",
-      "review_checkpoint": "584:C4"
-    },
-    {
       "path": "crates/wow-map/src/map/mod.rs",
       "observed_lines": 5135,
       "ceiling_lines": 5135,
