@@ -28,15 +28,15 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
         }
     };
 
-    let player_guid = match host.loot_unit_hub_ref_like_cpp().core.player_guid() {
+    let player_guid = match host.loot_unit_hub_access_like_cpp().player_guid() {
         Some(g) => g,
         None => return,
     };
 
-    debug!(account = host.loot_unit_hub_ref_like_cpp().core.account_id, target = ?req.unit, "CMSG_LOOT_UNIT");
+    debug!(account = host.loot_unit_hub_access_like_cpp().account_id(), target = ?req.unit, "CMSG_LOOT_UNIT");
 
     if host
-        .loot_unit_hub_ref_like_cpp()
+        .loot_unit_hub_access_like_cpp()
         .resolved_player_is_alive_like_cpp()
         != Some(true)
     {
@@ -61,7 +61,7 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
     }
 
     if host
-        .loot_unit_hub_ref_like_cpp()
+        .loot_unit_hub_access_like_cpp()
         .player_position_like_cpp()
         .is_some_and(|player| !player.is_within_dist(&creature_state.position, 30.0))
     {
@@ -82,8 +82,7 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
     host.loot_unit_remove_auras_with_looting_interrupt_flags_like_cpp();
 
     let ae_owner_guids = if host
-        .loot_unit_hub_ref_like_cpp()
-        .config
+        .loot_unit_hub_access_like_cpp()
         .enable_ae_loot_like_cpp()
     {
         host.loot_unit_ae_loot_creature_targets_like_cpp(req.unit, player_guid)
@@ -93,8 +92,7 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
     };
 
     if !ae_owner_guids.is_empty() {
-        host.loot_unit_hub_ref_like_cpp()
-            .core
+        host.loot_unit_hub_access_like_cpp()
             .send_packet(&AELootTargets {
                 count: ae_owner_guids.len() as u32 + 1,
             });
@@ -116,8 +114,7 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
     );
 
     if !ae_owner_guids.is_empty() {
-        host.loot_unit_hub_ref_like_cpp()
-            .core
+        host.loot_unit_hub_access_like_cpp()
             .send_packet(&AELootTargetsAck);
 
         for owner_guid in ae_owner_guids {
@@ -133,8 +130,7 @@ pub(super) async fn handle_loot_unit_with_catalogs_like_cpp<H, C>(
                     player_guid,
                     response,
                 );
-                host.loot_unit_hub_ref_like_cpp()
-                    .core
+                host.loot_unit_hub_access_like_cpp()
                     .send_packet(&AELootTargetsAck);
             }
         }

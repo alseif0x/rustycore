@@ -22,7 +22,7 @@ use wow_packet::packets::loot::LootRelease;
 use wow_packet::packets::loot::SLootRelease;
 use wow_packet::packets::loot::{LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP};
 use wow_packet::{ClientPacket, WorldPacket};
-use wow_world_core::session::{HubRef, OwnedLootAuthorityLookupOutcomeLikeCpp, SessionCatalogs};
+use wow_world_core::session::{OwnedLootAuthorityLookupOutcomeLikeCpp, SessionCatalogs};
 
 /// C++ `LockKeyType`: `LOCK_KEY_SKILL` / `LOCK_KEY_SPELL`.
 const LOCK_KEY_SKILL_LIKE_CPP: u8 = 2;
@@ -56,8 +56,9 @@ mod registry;
 
 pub use fanout::durable_loot_item_fanout_viewers_like_cpp;
 pub use gameobject::{
-    queue_chest_gameobject_state_refresh_for_same_map_like_cpp,
+    GameObjectLootAutostoreInputsLikeCpp, queue_chest_gameobject_state_refresh_for_same_map_like_cpp,
     represented_gameobject_can_autostore_loot_item_like_cpp,
+    represented_gameobject_can_autostore_loot_item_with_access_like_cpp,
 };
 pub use item::direct_item_count_after_loot_release_like_cpp;
 
@@ -121,18 +122,6 @@ impl<'a> LootReleaseCxLikeCpp<'a> {
             item_store,
             item_stats_store,
         }
-    }
-
-    /// Shared hub view over the release context's disjoint borrows. The
-    /// canonical map helpers the release reads take a `HubRef`, exactly as the
-    /// World adapter passes one.
-    fn hub_ref_like_cpp(&self) -> HubRef<'_> {
-        self.owner.release_hub_ref_like_cpp(
-            self.stats_inputs.catalogs_like_cpp(),
-            self.stats_inputs.config_like_cpp(),
-            #[cfg(any(test, feature = "test-fixtures"))]
-            &*self.fixtures,
-        )
     }
 
     fn catalogs_like_cpp(&self) -> &SessionCatalogs {

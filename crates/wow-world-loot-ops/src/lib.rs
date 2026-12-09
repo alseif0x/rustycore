@@ -20,10 +20,11 @@ pub use loot_handlers::{
     LootHandlerCxLikeCpp, LootHandlerHostLikeCpp, register_loot_handlers_like_cpp,
 };
 pub use loot_release::{
-    LootReleaseCxLikeCpp, direct_item_count_after_loot_release_like_cpp,
-    durable_loot_item_fanout_viewers_like_cpp,
+    GameObjectLootAutostoreInputsLikeCpp, LootReleaseCxLikeCpp,
+    direct_item_count_after_loot_release_like_cpp, durable_loot_item_fanout_viewers_like_cpp,
     queue_chest_gameobject_state_refresh_for_same_map_like_cpp,
     represented_gameobject_can_autostore_loot_item_like_cpp,
+    represented_gameobject_can_autostore_loot_item_with_access_like_cpp,
 };
 pub use module_hooks::{LootItemHookEventLikeCpp, LootMoneyHookEventLikeCpp};
 pub use session_loot::represented_bag_contains_active_item_loot_like_cpp;

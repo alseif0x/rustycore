@@ -9,12 +9,13 @@ use wow_world_core::session::mailbox::{
 use wow_world_core::session::{HubRef, ItemValuationCatalogsLikeCpp};
 
 impl LootState {
-    pub fn route_represented_remote_loot_roll_vote_to_owner_like_cpp(
+    pub fn route_represented_remote_loot_roll_vote_to_owner_like_cpp<'a>(
         &self,
-        hub: HubRef<'_>,
+        hub: impl crate::LootHubRefArgLikeCpp<'a>,
         roll: &LootRoll,
         player_guid: ObjectGuid,
     ) -> bool {
+        let hub = crate::hub_access::into_hub_ref(hub);
         let Some(registry) = hub.core.player_registry() else {
             return false;
         };

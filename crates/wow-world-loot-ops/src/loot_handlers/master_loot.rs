@@ -21,25 +21,24 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
     H: LootHandlerHostLikeCpp<C> + Send,
     C: Sync,
 {
-    let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() else {
+    let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() else {
         return;
     };
 
-    let is_represented_master_looter = if let (Some(group_guid), Some(registry)) = (
-        host.master_loot_resolved_group_guid_like_cpp(),
-        host.loot_unit_hub_ref_like_cpp().core.group_registry(),
-    ) {
-        registry.get(&group_guid).is_some_and(|group| {
-            group.loot_method == LOOT_METHOD_MASTER_LIKE_CPP
-                && group.master_looter_guid == player_guid
-        })
-    } else {
-        false
-    };
+    let is_represented_master_looter =
+        host.master_loot_resolved_group_guid_like_cpp()
+            .is_some_and(|group_guid| {
+                host.loot_unit_hub_access_like_cpp()
+                    .is_group_master_looter_like_cpp(
+                        group_guid,
+                        player_guid,
+                        LOOT_METHOD_MASTER_LIKE_CPP,
+                    )
+            });
 
     if !is_represented_master_looter {
         host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-            host.loot_unit_hub_ref_like_cpp(),
+            host.loot_unit_hub_access_like_cpp(),
             ObjectGuid::EMPTY,
             ObjectGuid::EMPTY,
             LOOT_ERROR_DIDNT_KILL_LIKE_CPP,
@@ -50,12 +49,12 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
     if !host
         .loot_unit_loot_ref_like_cpp()
         .represented_master_loot_target_exists_like_cpp(
-            host.loot_unit_hub_ref_like_cpp(),
+            host.loot_unit_hub_access_like_cpp(),
             master_loot_item.target,
         )
     {
         host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-            host.loot_unit_hub_ref_like_cpp(),
+            host.loot_unit_hub_access_like_cpp(),
             ObjectGuid::EMPTY,
             ObjectGuid::EMPTY,
             LOOT_ERROR_PLAYER_NOT_FOUND_LIKE_CPP,
@@ -75,7 +74,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
 
         if !represented_master_loot_target_eligible_like_cpp(host, master_loot_item.target) {
             host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                host.loot_unit_hub_ref_like_cpp(),
+                host.loot_unit_hub_access_like_cpp(),
                 req.object,
                 owner_guid,
                 LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -105,7 +104,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             ) || !host.master_loot_local_fixture_allowed_like_cpp())
         {
             host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                host.loot_unit_hub_ref_like_cpp(),
+                host.loot_unit_hub_access_like_cpp(),
                 req.object,
                 owner_guid,
                 LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -116,13 +115,13 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             if !host
                 .loot_unit_loot_ref_like_cpp()
                 .represented_active_loot_generation_matches_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     owner_guid,
                     authority,
                 )
             {
                 host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     req.object,
                     owner_guid,
                     LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -147,7 +146,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
 
         if !loot.allowed_looters.contains(&master_loot_item.target) {
             host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                host.loot_unit_hub_ref_like_cpp(),
+                host.loot_unit_hub_access_like_cpp(),
                 req.object,
                 owner_guid,
                 LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -164,7 +163,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             && !item.allowed_looters.contains(&master_loot_item.target)
         {
             host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                host.loot_unit_hub_ref_like_cpp(),
+                host.loot_unit_hub_access_like_cpp(),
                 req.object,
                 owner_guid,
                 LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -178,7 +177,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             item.quantity,
         ) {
             host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                host.loot_unit_hub_ref_like_cpp(),
+                host.loot_unit_hub_access_like_cpp(),
                 req.object,
                 owner_guid,
                 error,
@@ -194,7 +193,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
                 .copied()
             else {
                 host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     req.object,
                     owner_guid,
                     LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -212,7 +211,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
                 Ok(claim) => claim,
                 Err(_) => {
                     host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                        host.loot_unit_hub_ref_like_cpp(),
+                        host.loot_unit_hub_access_like_cpp(),
                         req.object,
                         owner_guid,
                         LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -226,7 +225,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             {
                 claim.rollback_like_cpp();
                 host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                    host.loot_unit_hub_access_like_cpp(),
                     req.object,
                     owner_guid,
                     LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
@@ -276,8 +275,8 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
             let authoritative_claim = claim.is_some();
             match host
                 .loot_unit_loot_ref_like_cpp()
-                .request_represented_remote_master_loot_give_like_cpp(
-                    host.loot_unit_hub_ref_like_cpp(),
+                .request_represented_remote_master_loot_give_with_access_like_cpp(
+                    host.loot_unit_hub_access_like_cpp(),
                     master_loot_item.target,
                     owner_guid,
                     req.object,
@@ -299,7 +298,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
                 MasterLootGiveResult::Stored => {}
                 MasterLootGiveResult::StoreFailed(error) => {
                     host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                        host.loot_unit_hub_ref_like_cpp(),
+                        host.loot_unit_hub_access_like_cpp(),
                         req.object,
                         owner_guid,
                         error,
@@ -308,7 +307,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
                 }
                 MasterLootGiveResult::TargetMismatch => {
                     host.loot_unit_loot_ref_like_cpp().send_loot_error_like_cpp(
-                        host.loot_unit_hub_ref_like_cpp(),
+                        host.loot_unit_hub_access_like_cpp(),
                         ObjectGuid::EMPTY,
                         ObjectGuid::EMPTY,
                         LOOT_ERROR_PLAYER_NOT_FOUND_LIKE_CPP,
@@ -320,7 +319,7 @@ pub(super) async fn handle_master_loot_item_with_generator_like_cpp<H, C>(
     }
 
     debug!(
-        account = host.loot_unit_hub_ref_like_cpp().core.account_id,
+        account = host.loot_unit_hub_access_like_cpp().account_id(),
         target = ?master_loot_item.target,
         request_count = master_loot_item.loot.len(),
         current_session_assignments,
@@ -338,11 +337,6 @@ where
         return false;
     };
 
-    let Some(group_registry) = host.loot_unit_hub_ref_like_cpp().core.group_registry() else {
-        return false;
-    };
-
-    group_registry
-        .get(&group_guid)
-        .is_some_and(|group| group.members.contains(&target))
+    host.loot_unit_hub_access_like_cpp()
+        .is_group_member_like_cpp(group_guid, target)
 }

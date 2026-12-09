@@ -54,14 +54,14 @@ use wow_world_core::session::mailbox::{
     NotifyLootMoneyRemovedLikeCppCommand, SessionCommand,
 };
 use wow_world_core::session::{
-    HubMut, HubRef, ItemValuationCatalogsLikeCpp, LootReleaseOwnerAccessLikeCpp,
+    HubMut, ItemValuationCatalogsLikeCpp, LootReleaseOwnerAccessLikeCpp,
     OwnedLootAuthorityLookupOutcomeLikeCpp,
 };
 use wow_world_lifecycle::loot_delivery_contracts::{
     LootMoneyDeliveryAddressLikeCpp, LootMoneyViewerFanoutLikeCpp,
 };
 use wow_world_lifecycle::{LootMoneyPersistenceErrorLikeCpp, SessionLifecycleState};
-use wow_world_loot::{LootState, RepresentedCreatureLootStateLikeCpp};
+use wow_world_loot::{LootHubAccessLikeCpp, LootState, RepresentedCreatureLootStateLikeCpp};
 
 mod item;
 mod master_loot;
@@ -130,9 +130,9 @@ pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
         catalogs: &'c C,
     ) -> &'c ItemValuationCatalogsLikeCpp;
 
-    /// The session hub, which the moved body uses for the player guid, the
-    /// account id, `Player::IsAlive`, the player position and the packets.
-    fn loot_unit_hub_ref_like_cpp(&self) -> HubRef<'_>;
+    /// Narrow read-only and packet-publication access over the session hub
+    /// (#1451), replacing `HubRef` so loot handlers cannot reach `&SessionCore`.
+    fn loot_unit_hub_access_like_cpp(&self) -> LootHubAccessLikeCpp<'_>;
 
     /// The loot state owner: the moved body reads the active non-item views and
     /// sets the active loot guid and the AE loot view owners on it.
@@ -394,10 +394,7 @@ pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
     {
         wow_world_lifecycle::loot_money_persistence::spawn_group_loot_money_persistence_like_cpp(
             self.loot_money_lifecycle_ref_like_cpp(),
-            self.loot_unit_hub_ref_like_cpp()
-                .core
-                .player_guid()
-                .is_some(),
+            self.loot_unit_hub_access_like_cpp().player_guid().is_some(),
             payouts,
             claim,
             deliveries,
@@ -429,17 +426,10 @@ pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
         Self: Sync + Sized + 'a,
         C: Sync + 'a,
     {
-        // C++ `Player::GetMoney` through the Inventory owner's selected-owner
-        // operation (#1263 F4 dependency 5); no World wrapper is on this path.
-        let player_guid = self.loot_unit_hub_ref_like_cpp().core.player_guid();
-        let test_current_money = self
-            .loot_money_inventory_ref_like_cpp()
-            .resolved_player_money_like_cpp(self.loot_unit_hub_ref_like_cpp());
-        let command_tx = self
-            .loot_unit_hub_ref_like_cpp()
-            .core
-            .session_command_tx
-            .clone();
+        let hub_access = self.loot_unit_hub_access_like_cpp();
+        let player_guid = hub_access.player_guid();
+        let test_current_money = self.resolved_player_money_like_cpp();
+        let command_tx = hub_access.session_command_tx_clone();
         wow_world_lifecycle::loot_money_persistence::persist_and_consume_stored_item_money_like_cpp(
             self.loot_money_lifecycle_ref_like_cpp(),
             player_guid,
@@ -448,8 +438,7 @@ pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
             item_guid,
             cached_notified_amount,
             money_bonus_percent,
-            self.loot_unit_hub_ref_like_cpp()
-                .can_earn_loot_money_criteria(),
+            hub_access.can_earn_loot_money_criteria(),
         )
     }
 
@@ -457,10 +446,6 @@ pub trait LootHandlerHostLikeCpp<C>: crate::LootSessionHostLikeCpp {
     /// persistence port, its per-character guards/trackers and its test hook
     /// from; the World shell keeps the field, the owner keeps the operations.
     fn loot_money_lifecycle_ref_like_cpp(&self) -> &SessionLifecycleState;
-
-    /// The session inventory owner the moved money operations read their
-    /// canonical balance through (`InventoryState::resolved_player_money_like_cpp`).
-    fn loot_money_inventory_ref_like_cpp(&self) -> &wow_world_inventory::InventoryState;
 
     /// The mutable canonical access of the `LootMoney` command receivers: they
     /// refresh the object-owned loot summary and re-read the active

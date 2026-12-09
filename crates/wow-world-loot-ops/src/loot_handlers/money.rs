@@ -35,8 +35,8 @@ where
     H: LootHandlerHostLikeCpp<C> + ?Sized,
     C: Sync,
 {
-    let hub = host.loot_unit_hub_ref_like_cpp();
-    let Some(player_guid) = hub.core.player_guid() else {
+    let hub = host.loot_unit_hub_access_like_cpp();
+    let Some(player_guid) = hub.player_guid() else {
         return Vec::new();
     };
 
@@ -53,25 +53,21 @@ where
         return vec![player_guid];
     }
 
-    let (Some(group_guid), Some(group_registry), Some(player_registry)) = (
+    let (Some(group_guid), Some(player_registry)) = (
         host.master_loot_resolved_group_guid_like_cpp(),
-        hub.core.group_registry(),
-        hub.core.player_registry(),
+        hub.player_registry(),
     ) else {
         return vec![player_guid];
     };
 
-    let Some(group) = group_registry.get(&group_guid) else {
+    let Some(group_members) = hub.group_member_guids_like_cpp(group_guid) else {
         return vec![player_guid];
     };
 
     let Some(source_position) = hub.player_position_like_cpp() else {
         return vec![player_guid];
     };
-    let source_instance_id = hub
-        .core
-        .current_canonical_player_map_key_like_cpp()
-        .map(|key| key.instance_id);
+    let source_instance_id = hub.current_canonical_player_instance_id_like_cpp();
     #[cfg(any(test, feature = "test-fixtures"))]
     let mut source_instance_id = source_instance_id;
     // Old packet fixtures have no canonical map resident. They must still
@@ -88,7 +84,7 @@ where
     };
     let mut recipients = Vec::new();
 
-    for member_guid in &group.members {
+    for member_guid in &group_members {
         if !loot.allowed_looters.contains(member_guid) {
             continue;
         }
@@ -103,13 +99,13 @@ where
         };
 
         if !member.is_in_world
-            || member.map_id != hub.core.player_map_id_like_cpp()
+            || member.map_id != hub.player_map_id_like_cpp()
             || member.instance_id != source_instance_id
         {
             continue;
         }
 
-        if current_map_is_dungeon_like_cpp(hub)
+        if hub.current_map_is_dungeon_like_cpp()
             || source_position.is_within_dist(&member.position, 74.0)
         {
             recipients.push(*member_guid);
@@ -123,18 +119,6 @@ where
     recipients
 }
 
-/// C++ `MapEntry::IsDungeon` of the session's current map, read from the
-/// process-owned map catalog the hub carries.
-fn current_map_is_dungeon_like_cpp(hub: HubRef<'_>) -> bool {
-    hub.catalogs
-        .maps
-        .store
-        .as_ref()
-        .and_then(|store| store.get(u32::from(hub.core.player_map_id_like_cpp())))
-        .map(|entry| entry.is_dungeon())
-        .unwrap_or(false)
-}
-
 /// C++ `Loot::NotifyMoneyRemoved` (`Loot.cpp`) for the represented loot cache.
 ///
 /// The complete publication and pruning operation moved here from the World
@@ -146,7 +130,7 @@ where
     H: LootHandlerHostLikeCpp<C>,
     C: Sync,
 {
-    if let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() {
+    if let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() {
         let _ = host.master_loot_reconcile_loot_cache_like_cpp(owner_guid, player_guid);
     }
     let Some((loot_obj, players_looting)) = host
@@ -159,27 +143,18 @@ where
 
     let packet = CoinRemoved { loot_obj };
     let bytes = packet.to_bytes();
-    let current_player = host.loot_unit_hub_ref_like_cpp().core.player_guid();
-    let current_map = host
-        .loot_unit_hub_ref_like_cpp()
-        .core
-        .player_map_id_like_cpp();
-    let current_instance = host
-        .loot_unit_hub_ref_like_cpp()
-        .core
-        .current_canonical_player_map_key_like_cpp()
-        .map(|key| key.instance_id)
+    let hub_access = host.loot_unit_hub_access_like_cpp();
+    let current_player = hub_access.player_guid();
+    let current_map = hub_access.player_map_id_like_cpp();
+    let current_instance = hub_access
+        .current_canonical_player_instance_id_like_cpp()
         .unwrap_or(0);
-    let registry = host
-        .loot_unit_hub_ref_like_cpp()
-        .core
-        .player_registry()
-        .cloned();
+    let registry = hub_access.player_registry().cloned();
     let mut stale_looters = Vec::new();
 
     for looter in &players_looting {
         if Some(*looter) == current_player {
-            host.loot_unit_hub_ref_like_cpp().core.send_packet(&packet);
+            hub_access.send_packet(&packet);
             continue;
         }
 
@@ -238,7 +213,7 @@ pub(super) async fn handle_apply_loot_money_with_generator_like_cpp_command<H, C
     H: LootHandlerHostLikeCpp<C> + Send,
     C: Sync,
 {
-    if host.loot_unit_hub_ref_like_cpp().core.player_guid() != Some(command.recipient) {
+    if host.loot_unit_hub_access_like_cpp().player_guid() != Some(command.recipient) {
         return;
     }
     let apply_money = !command.applied.swap(true, Ordering::SeqCst);
@@ -257,14 +232,13 @@ pub(super) async fn handle_apply_loot_money_with_generator_like_cpp_command<H, C
             command.authority_generation,
         )
     {
-        host.loot_unit_hub_ref_like_cpp()
-            .core
+        host.loot_unit_hub_access_like_cpp()
             .send_packet(&CoinRemoved {
                 loot_obj: command.loot_obj,
             });
         host.loot_money_release_owner_access_like_cpp()
             .refresh_owned_loot_summary_like_cpp(command.loot_owner);
-        if let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() {
+        if let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() {
             let _ = host.master_loot_reconcile_loot_cache_like_cpp(command.loot_owner, player_guid);
         }
     }
@@ -295,7 +269,7 @@ pub(super) fn handle_notify_loot_money_removed_like_cpp_command<H, C>(
     C: Sync,
 {
     let recipient_matches =
-        host.loot_unit_hub_ref_like_cpp().core.player_guid() == Some(command.recipient);
+        host.loot_unit_hub_access_like_cpp().player_guid() == Some(command.recipient);
     if !recipient_matches
         || !command.authority_committed.load(Ordering::Acquire)
         || !represented_loot_money_command_targets_active_generation_like_cpp(
@@ -308,14 +282,13 @@ pub(super) fn handle_notify_loot_money_removed_like_cpp_command<H, C>(
         return;
     }
 
-    host.loot_unit_hub_ref_like_cpp()
-        .core
+    host.loot_unit_hub_access_like_cpp()
         .send_packet(&CoinRemoved {
             loot_obj: command.loot_obj,
         });
     host.loot_money_release_owner_access_like_cpp()
         .refresh_owned_loot_summary_like_cpp(command.loot_owner);
-    if let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() {
+    if let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() {
         let _ = host.master_loot_reconcile_loot_cache_like_cpp(command.loot_owner, player_guid);
     }
 }
@@ -344,7 +317,7 @@ where
     {
         return false;
     }
-    let Some(player_guid) = host.loot_unit_hub_ref_like_cpp().core.player_guid() else {
+    let Some(player_guid) = host.loot_unit_hub_access_like_cpp().player_guid() else {
         return false;
     };
     matches!(

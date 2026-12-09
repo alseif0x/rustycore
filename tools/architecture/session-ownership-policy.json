@@ -11416,20 +11416,6 @@
           "module": "crate::handlers::loot::loot_host",
           "trait_path": "LootHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
-          "name": "loot_money_inventory_ref_like_cpp",
-          "visibility": "private",
-          "signature": "fn loot_money_inventory_ref_like_cpp (& self) -> & wow_world_inventory :: InventoryState",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "external_impl",
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot::loot_host",
-          "trait_path": "LootHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
-          "kind": "method",
           "name": "loot_money_lifecycle_ref_like_cpp",
           "visibility": "private",
           "signature": "fn loot_money_lifecycle_ref_like_cpp (& self) -> & wow_world_lifecycle :: SessionLifecycleState",
@@ -11514,9 +11500,9 @@
           "module": "crate::handlers::loot::loot_host",
           "trait_path": "LootHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
-          "name": "loot_unit_hub_ref_like_cpp",
+          "name": "loot_unit_hub_access_like_cpp",
           "visibility": "private",
-          "signature": "fn loot_unit_hub_ref_like_cpp (& self) -> HubRef < '_ >",
+          "signature": "fn loot_unit_hub_access_like_cpp (& self) -> wow_world_loot :: LootHubAccessLikeCpp < '_ >",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -12167,6 +12153,20 @@
           "module": "crate::handlers::loot_ops_session_host",
           "trait_path": "LootSessionHostLikeCpp",
           "kind": "method",
+          "name": "apply_item_looted_spell_with_generator_like_cpp",
+          "visibility": "private",
+          "signature": "fn apply_item_looted_spell_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,) -> impl Future < Output = () > + Send + 'a",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
           "name": "apply_quest_source_item_added_non_bound_objective_progress_with_generator_like_cpp",
           "visibility": "private",
           "signature": "fn apply_quest_source_item_added_non_bound_objective_progress_with_generator_like_cpp (& mut self , item_guid_generator : & wow_core :: ObjectGuidGenerator , entry_id : u32 , quest_log_item_id : u32 , count : u32 ,) -> impl Future < Output = Vec < u32 > > + Send",
@@ -12545,51 +12545,9 @@
           "module": "crate::handlers::loot_ops_session_host",
           "trait_path": "LootSessionHostLikeCpp",
           "kind": "method",
-          "name": "apply_item_looted_spell_with_generator_like_cpp",
-          "visibility": "private",
-          "signature": "fn apply_item_looted_spell_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,) -> impl Future < Output = () > + Send + 'a",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "external_impl",
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_ops_session_host",
-          "trait_path": "LootSessionHostLikeCpp",
-          "kind": "method",
           "name": "loot_money_hook_like_cpp",
           "visibility": "private",
           "signature": "fn loot_money_hook_like_cpp (& mut self , event : & wow_world_loot_ops :: LootMoneyHookEventLikeCpp)",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "external_impl",
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_ops_session_host",
-          "trait_path": "LootSessionHostLikeCpp",
-          "kind": "method",
-          "name": "record_guild_item_looted_news_like_cpp",
-          "visibility": "private",
-          "signature": "fn record_guild_item_looted_news_like_cpp (& mut self , player_guid : ObjectGuid , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,)",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "external_impl",
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_ops_session_host",
-          "trait_path": "LootSessionHostLikeCpp",
-          "kind": "method",
-          "name": "trigger_looted_proc_with_generator_like_cpp",
-          "visibility": "private",
-          "signature": "fn trigger_looted_proc_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator ,) -> impl Future < Output = () > + Send + 'a",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -12814,6 +12772,20 @@
           "name": "quest_state_mut",
           "visibility": "private",
           "signature": "fn quest_state_mut (& mut self) -> & mut SessionQuestState",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
+          "name": "record_guild_item_looted_news_like_cpp",
+          "visibility": "private",
+          "signature": "fn record_guild_item_looted_news_like_cpp (& mut self , player_guid : ObjectGuid , item_id : u32 , stored_item_guid : Option < ObjectGuid > ,)",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -13109,6 +13081,20 @@
           "name": "take_durable_item_loot_completions_like_cpp",
           "visibility": "private",
           "signature": "fn take_durable_item_loot_completions_like_cpp (& self) -> Vec < DurableItemLootCompletionLikeCpp >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::loot_ops_session_host",
+          "trait_path": "LootSessionHostLikeCpp",
+          "kind": "method",
+          "name": "trigger_looted_proc_with_generator_like_cpp",
+          "visibility": "private",
+          "signature": "fn trigger_looted_proc_with_generator_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator ,) -> impl Future < Output = () > + Send + 'a",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -39024,6 +39010,19 @@
           "module": "crate::session",
           "trait_path": "Runtime",
           "kind": "method",
+          "name": "check_cast_prerequisites_like_cpp",
+          "visibility": "private",
+          "signature": "fn check_cast_prerequisites_like_cpp (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp , target_guid : ObjectGuid , dst_pos : Option < wow_core :: Position > , cast_time_ms : u32 , metadata : SpellCastMetadata ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "Runtime",
+          "kind": "method",
           "name": "check_caster_death_outcome",
           "visibility": "private",
           "signature": "fn check_caster_death_outcome (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp , metadata : & mut SpellCastMetadata ,) -> Result < bool , & 'static str >",
@@ -39040,19 +39039,6 @@
           "name": "check_power",
           "visibility": "private",
           "signature": "fn check_power (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp ,) -> bool",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": "Runtime",
-          "kind": "method",
-          "name": "check_cast_prerequisites_like_cpp",
-          "visibility": "private",
-          "signature": "fn check_cast_prerequisites_like_cpp (& mut self , spell : & wow_data :: SpellInfo , cast : ObjectGuid , visual : & SpellCastVisualLikeCpp , target_guid : ObjectGuid , dst_pos : Option < wow_core :: Position > , cast_time_ms : u32 , metadata : SpellCastMetadata ,) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -41032,6 +41018,19 @@
           "module": "crate::session",
           "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
           "kind": "method",
+          "name": "apply_client_spell_cooldown_like_cpp",
+          "visibility": "private",
+          "signature": "fn apply_client_spell_cooldown_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
           "name": "apply_creature_aura_with_provenance_like_cpp",
           "visibility": "private",
           "signature": "fn apply_creature_aura_with_provenance_like_cpp (& mut self , spell_id : i32 , caster_guid : ObjectGuid , target_guid : ObjectGuid , effect_mask : u32 , duration_ms : u32 , provenance : wow_entities :: AuraCastProvenanceLikeCpp ,) -> Result < () , & 'static str >",
@@ -41175,6 +41174,19 @@
           "module": "crate::session",
           "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
           "kind": "method",
+          "name": "check_client_reagents_like_cpp",
+          "visibility": "private",
+          "signature": "fn check_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
           "name": "consume_add_farsight_set_seer_outcome_like_cpp",
           "visibility": "private",
           "signature": "fn consume_add_farsight_set_seer_outcome_like_cpp (& mut self , outcome : & wow_map :: map :: FarsightDynamicObjectCreateOutcomeLikeCpp ,) -> bool",
@@ -41294,48 +41306,9 @@
           "module": "crate::session",
           "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
           "kind": "method",
-          "name": "apply_client_spell_cooldown_like_cpp",
-          "visibility": "private",
-          "signature": "fn apply_client_spell_cooldown_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
-          "kind": "method",
-          "name": "check_client_reagents_like_cpp",
-          "visibility": "private",
-          "signature": "fn check_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
-          "kind": "method",
           "name": "server_normal_pre_go_like_cpp",
           "visibility": "private",
           "signature": "fn server_normal_pre_go_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> Result < wow_world_spell :: ServerNormalPreGoPlanLikeCpp , wow_world_spell :: ServerNormalPreGoFailureLikeCpp , >",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
-          "kind": "method",
-          "name": "take_client_reagents_like_cpp",
-          "visibility": "private",
-          "signature": "fn take_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -41391,6 +41364,19 @@
           "name": "spell_has_no_unrepresented_runtime_hooks_like_cpp",
           "visibility": "private",
           "signature": "fn spell_has_no_unrepresented_runtime_hooks_like_cpp (& self , spell_id : u32) -> bool",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "wow_world_spell :: SpellExecutionHostLikeCpp",
+          "kind": "method",
+          "name": "take_client_reagents_like_cpp",
+          "visibility": "private",
+          "signature": "fn take_client_reagents_like_cpp (& mut self , spell_info : & wow_data :: SpellInfo , cast_id : ObjectGuid , visual : & wow_packet :: packets :: spell :: SpellCastVisual , metadata : wow_entities :: SpellCastMetadata ,) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": [
@@ -59572,6 +59558,136 @@
         },
         {
           "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::group_member_guids_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "accessor",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::group_member_guids_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "get",
+          "symbol": "get",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "get(& group_guid)",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::is_group_master_looter_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "accessor",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::is_group_master_looter_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "get",
+          "symbol": "get",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "get(& group_guid)",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::is_group_member_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "accessor",
+          "symbol": "group_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "group_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::is_group_member_like_cpp",
+          "registry": "GroupRegistry",
+          "operation": "get",
+          "symbol": "get",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "get(& group_guid)",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::player_registry",
+          "registry": "PlayerRegistry",
+          "operation": "type_reference",
+          "symbol": "return",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "Option < & 'a Arc < PlayerRegistry > >",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::player_registry",
+          "registry": "PlayerRegistry",
+          "operation": "accessor",
+          "symbol": "player_registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "player_registry()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "impl LootHubAccessLikeCpp::player_registry",
+          "registry": "PlayerRegistry",
+          "operation": "return",
+          "symbol": "registry",
+          "visibility": "pub",
+          "cfg": [],
+          "fingerprint": "self . hub . core . player_registry ()",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
+          "module": "crate::hub_access",
+          "source": "crates/wow-world-loot/src/hub_access.rs",
+          "enclosing": "module",
+          "registry": "PlayerRegistry",
+          "operation": "import_alias",
+          "symbol": "PlayerRegistry",
+          "visibility": "",
+          "cfg": [],
+          "fingerprint": "wow_world_core::session::directory::PlayerRegistry",
+          "count": 1
+        },
+        {
+          "package": "wow-world-loot",
           "module": "crate::roll_values",
           "source": "crates/wow-world-loot/src/roll_values.rs",
           "enclosing": "fn connected_roll_looters_like_cpp",
@@ -59884,71 +60000,6 @@
         },
         {
           "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::master_loot",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/master_loot.rs",
-          "enclosing": "fn handle_master_loot_item_with_generator_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "accessor",
-          "symbol": "group_registry",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "group_registry()",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::master_loot",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/master_loot.rs",
-          "enclosing": "fn handle_master_loot_item_with_generator_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "get",
-          "symbol": "get",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "get(& group_guid)",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::master_loot",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/master_loot.rs",
-          "enclosing": "fn represented_master_loot_target_eligible_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "accessor",
-          "symbol": "group_registry",
-          "visibility": "",
-          "cfg": [],
-          "fingerprint": "group_registry()",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::master_loot",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/master_loot.rs",
-          "enclosing": "fn represented_master_loot_target_eligible_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "local_alias",
-          "symbol": "group_registry",
-          "visibility": "",
-          "cfg": [],
-          "fingerprint": "group_registry:GroupRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::master_loot",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/master_loot.rs",
-          "enclosing": "fn represented_master_loot_target_eligible_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "get",
-          "symbol": "get",
-          "visibility": "",
-          "cfg": [],
-          "fingerprint": "get(& group_guid)",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
           "module": "crate::loot_handlers::money",
           "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
           "enclosing": "fn represented_loot_money_recipients_like_cpp",
@@ -59980,88 +60031,10 @@
           "enclosing": "fn represented_loot_money_recipients_like_cpp",
           "registry": "PlayerRegistry",
           "operation": "local_alias",
-          "symbol": "group_registry",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "group_registry:PlayerRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "PlayerRegistry",
-          "operation": "local_alias",
           "symbol": "player_registry",
           "visibility": "pub (super)",
           "cfg": [],
           "fingerprint": "player_registry:PlayerRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "accessor",
-          "symbol": "group_registry",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "group_registry()",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "local_alias",
-          "symbol": "group_guid",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "group_guid:GroupRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "local_alias",
-          "symbol": "group_registry",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "group_registry:GroupRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "local_alias",
-          "symbol": "player_registry",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "player_registry:GroupRegistry",
-          "count": 1
-        },
-        {
-          "package": "wow-world-loot-ops",
-          "module": "crate::loot_handlers::money",
-          "source": "crates/wow-world-loot-ops/src/loot_handlers/money.rs",
-          "enclosing": "fn represented_loot_money_recipients_like_cpp",
-          "registry": "GroupRegistry",
-          "operation": "get",
-          "symbol": "get",
-          "visibility": "pub (super)",
-          "cfg": [],
-          "fingerprint": "get(& group_guid)",
           "count": 1
         },
         {

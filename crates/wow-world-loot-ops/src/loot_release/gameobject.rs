@@ -290,10 +290,22 @@ impl LootReleaseCxLikeCpp<'_> {
         guid: ObjectGuid,
         player_guid: ObjectGuid,
     ) -> bool {
+        let (canonical_position, canonical_owner) = self
+            .owner
+            .canonical_gameobject_loot_position_and_owner_like_cpp(guid);
+        let inputs = GameObjectLootAutostoreInputsLikeCpp {
+            catalogs: self.catalogs_like_cpp(),
+            player_position: self.owner.player_position_like_cpp(
+                #[cfg(any(test, feature = "test-fixtures"))]
+                &*self.fixtures,
+            ),
+            canonical_position,
+            canonical_owner,
+            client_visible: self.owner.client_has_visible_guid_like_cpp(guid),
+        };
         represented_gameobject_can_autostore_loot_item_like_cpp(
-            self.loot,
             self.world_entities,
-            self.hub_ref_like_cpp(),
+            inputs,
             &self.represented_known_spells_like_cpp(),
             guid,
             player_guid,
@@ -412,6 +424,10 @@ impl LootReleaseCxLikeCpp<'_> {
         );
         let owner = self.owner.quest_objective_access_like_cpp();
         let inventory_access = self.owner.inventory_like_cpp();
+        let is_gm = self.owner.player_is_game_master_like_cpp(
+            #[cfg(any(test, feature = "test-fixtures"))]
+            &*self.fixtures,
+        ) == Some(true);
         wow_world_quest::represented_gameobject_dynamic_flags_for_player_like_cpp(
             &owner,
             self.catalogs_like_cpp(),
@@ -420,7 +436,7 @@ impl LootReleaseCxLikeCpp<'_> {
             &inventory_access,
             &eligibility,
             self.player_guid(),
-            self.hub_ref_like_cpp().player_is_game_master_like_cpp() == Some(true),
+            is_gm,
             entry,
             state,
             cfg!(test),
@@ -572,16 +588,51 @@ struct RepresentedGameObjectLootStateLikeCpp {
 /// C++ `GameObject::IsWithinDistInMap` gate for `HandleAutostoreLootItemOpcode`.
 ///
 /// Free form so the World autostore opcode and the release context evaluate the
-/// identical owner, display-box and spell-lock gates against one authority.
-pub fn represented_gameobject_can_autostore_loot_item_like_cpp(
-    loot: &wow_world_loot::LootState,
+/// Narrow read-only inputs for GameObject autostore distance/ownership gates
+/// (#1451), replacing `HubRef` so loot release never reaches `&SessionCore`.
+pub struct GameObjectLootAutostoreInputsLikeCpp<'a> {
+    pub catalogs: &'a SessionCatalogs,
+    pub player_position: Option<wow_core::Position>,
+    pub canonical_position: Option<wow_core::Position>,
+    pub canonical_owner: Option<ObjectGuid>,
+    pub client_visible: bool,
+}
+
+/// Convenience entry point for `WorldSession` forwarding thunks using
+/// [`wow_world_loot::LootHubAccessLikeCpp`].
+pub fn represented_gameobject_can_autostore_loot_item_with_access_like_cpp(
     world_entities: &wow_world_entities::WorldEntitiesState,
-    hub: HubRef<'_>,
+    access: wow_world_loot::LootHubAccessLikeCpp<'_>,
     known_spells: &[i32],
     guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) -> bool {
-    let Some(state) = represented_gameobject_loot_state_like_cpp(loot, world_entities, hub, guid)
+    let (canonical_position, canonical_owner) =
+        access.canonical_gameobject_loot_position_and_owner_like_cpp(guid);
+    represented_gameobject_can_autostore_loot_item_like_cpp(
+        world_entities,
+        GameObjectLootAutostoreInputsLikeCpp {
+            catalogs: access.catalogs(),
+            player_position: access.player_position_like_cpp(),
+            canonical_position,
+            canonical_owner,
+            client_visible: access.client_has_visible_guid_like_cpp(guid),
+        },
+        known_spells,
+        guid,
+        player_guid,
+    )
+}
+
+/// identical owner, display-box and spell-lock gates against one authority.
+pub fn represented_gameobject_can_autostore_loot_item_like_cpp(
+    world_entities: &wow_world_entities::WorldEntitiesState,
+    inputs: GameObjectLootAutostoreInputsLikeCpp<'_>,
+    known_spells: &[i32],
+    guid: ObjectGuid,
+    player_guid: ObjectGuid,
+) -> bool {
+    let Some(state) = represented_gameobject_loot_state_like_cpp(world_entities, &inputs, guid)
     else {
         return false;
     };
@@ -596,20 +647,21 @@ pub fn represented_gameobject_can_autostore_loot_item_like_cpp(
         return true;
     }
 
-    match (hub.player_position_like_cpp(), state.position) {
+    match (inputs.player_position, state.position) {
         (Some(player), Some(position)) => {
             let radius = wow_world_entities::represented_gameobject_interaction_distance_like_cpp(
                 state.go_type,
                 state.interact_radius_override,
             );
             let radius = represented_gameobject_spell_lock_range_like_cpp(
-                hub.catalogs,
+                inputs.catalogs,
                 known_spells,
                 state.lock_id,
             )
             .unwrap_or(radius);
             if let Some(display_info) =
-                hub.catalogs
+                inputs
+                    .catalogs
                     .gameobject_display_info_store()
                     .and_then(|store| {
                         state
@@ -682,28 +734,20 @@ fn represented_gameobject_spell_lock_range_like_cpp(
 /// release gates. Position and owner prefer the canonical map object and fall
 /// back to the represented runtime state, matching the World facade.
 fn represented_gameobject_loot_state_like_cpp(
-    loot: &wow_world_loot::LootState,
     world_entities: &wow_world_entities::WorldEntitiesState,
-    hub: HubRef<'_>,
+    inputs: &GameObjectLootAutostoreInputsLikeCpp<'_>,
     guid: ObjectGuid,
 ) -> Option<RepresentedGameObjectLootStateLikeCpp> {
     if !guid.is_game_object() {
         return None;
     }
 
-    let canonical_position = loot.canonical_map_object_position_for_loot_like_cpp(
-        hub,
-        guid,
-        &[
-            wow_entities::AccessorObjectKind::GameObject,
-            wow_entities::AccessorObjectKind::Transport,
-        ],
-    );
-    let canonical_owner = loot.canonical_gameobject_owner_for_loot_like_cpp(hub, guid);
+    let canonical_position = inputs.canonical_position;
+    let canonical_owner = inputs.canonical_owner;
     let represented_state = world_entities.represented_gameobject_use_state_like_cpp(guid);
     if canonical_position.is_none()
         && represented_state.and_then(|state| state.position).is_none()
-        && !hub.core.client_visible_guids_like_cpp.contains(&guid)
+        && !inputs.client_visible
     {
         return None;
     }

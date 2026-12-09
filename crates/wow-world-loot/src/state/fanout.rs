@@ -118,13 +118,14 @@ impl LootState {
         }
     }
 
-    pub fn send_loot_error_like_cpp(
+    pub fn send_loot_error_like_cpp<'a>(
         &self,
-        hub: HubRef<'_>,
+        hub: impl crate::LootHubRefArgLikeCpp<'a>,
         loot_obj: ObjectGuid,
         owner: ObjectGuid,
         error: u8,
     ) {
+        let hub = crate::hub_access::into_hub_ref(hub);
         hub.core.send_packet(&LootResponse {
             owner,
             loot_obj,
