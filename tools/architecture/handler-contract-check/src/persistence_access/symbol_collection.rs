@@ -468,6 +468,10 @@ pub(super) fn collect_module_symbols(
                     if names.len() > 1 {
                         receiver_types.insert(names.join("::"));
                     }
+                    let canonical = canonical_path_names(path_names(&path.path), &symbols);
+                    if canonical.len() > 1 {
+                        receiver_types.insert(canonical.join("::"));
+                    }
                 }
                 let associated_types = item_impl
                     .items

@@ -639,7 +639,7 @@ pub(super) fn resolve_public_trait_reexports(
                     .then(|| format!("{source_trait}::"))
                     .unwrap_or_default();
                 let candidates = provider_traits
-                    .into_iter()
+                    .iter()
                     .filter_map(|trait_path| {
                         if glob {
                             let suffix = trait_path.strip_prefix(&source_prefix)?.to_owned();
@@ -648,9 +648,10 @@ pub(super) fn resolve_public_trait_reexports(
                             } else {
                                 format!("{export}::{suffix}")
                             };
-                            Some((exported, trait_path))
+                            Some((exported, trait_path.clone()))
                         } else {
-                            (trait_path == source_trait).then(|| (export.to_owned(), trait_path))
+                            (trait_path == &source_trait)
+                                .then(|| (export.to_owned(), trait_path.clone()))
                         }
                     })
                     .collect::<Vec<_>>();
@@ -666,6 +667,34 @@ pub(super) fn resolve_public_trait_reexports(
                         }
                     }
                     let target = registries.entry(consumer_key.clone()).or_default();
+                    let exported_supertraits = target.1.entry(exported_trait.clone()).or_default();
+                    if let Some(provider_root) = provider_root {
+                        exported_supertraits.insert(format!("{provider_root}::{source_trait}"));
+                        if let Some(supertraits) = provider.1.get(&source_trait) {
+                            for supertrait in supertraits {
+                                if provider_traits.contains(supertrait) {
+                                    exported_supertraits
+                                        .insert(format!("{provider_root}::{supertrait}"));
+                                } else {
+                                    exported_supertraits.insert(supertrait.clone());
+                                }
+                            }
+                        }
+                    } else {
+                        if exported_trait != source_trait {
+                            exported_supertraits.insert(source_trait.clone());
+                        }
+                        if let Some(supertraits) = provider.1.get(&source_trait) {
+                            for supertrait in supertraits {
+                                if supertrait != &exported_trait {
+                                    exported_supertraits.insert(supertrait.clone());
+                                }
+                            }
+                        }
+                    }
+                    if exported_supertraits.is_empty() {
+                        target.1.remove(&exported_trait);
+                    }
                     for inherited_trait in inherited {
                         for ((trait_path, method), info) in &provider.0 {
                             if trait_path != &inherited_trait {
@@ -709,6 +738,200 @@ pub(super) fn resolve_public_trait_reexports(
             }
         }
         if registries == &snapshot {
+            break;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn resolve_public_method_reexports(
+    reexports: &BTreeMap<(String, PersistenceSourceClass), Vec<(String, String)>>,
+    named_type_registries: &BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<String, VariableInfo>,
+    >,
+    dependencies: &WorkspaceDependencyAliases,
+    method_registries: &mut BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<(String, String), VariableInfo>,
+    >,
+    mutable_receiver_registries: &mut BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<(String, String), VariableInfo>,
+    >,
+    mutable_write_registries: &mut BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<(String, String), BTreeMap<usize, VariableInfo>>,
+    >,
+    generic_registries: &mut BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<(String, String), Vec<String>>,
+    >,
+    generic_input_registries: &mut BTreeMap<
+        (String, PersistenceSourceClass),
+        BTreeMap<(String, String), Vec<GenericInputSpec>>,
+    >,
+) {
+    let pass_limit = reexports.values().map(Vec::len).sum::<usize>() + 1;
+    let empty_named_types = BTreeMap::new();
+    for _ in 0..pass_limit {
+        let method_snapshot = method_registries.clone();
+        let recv_snapshot = mutable_receiver_registries.clone();
+        let write_snapshot = mutable_write_registries.clone();
+        let generic_snapshot = generic_registries.clone();
+        let input_snapshot = generic_input_registries.clone();
+        for (consumer_key, aliases) in reexports {
+            let (consumer, source_class) = (&consumer_key.0, consumer_key.1);
+            let dependency_roots = match source_class {
+                PersistenceSourceClass::Production => dependencies.production.get(consumer),
+                PersistenceSourceClass::TestFixture => dependencies.test.get(consumer),
+            };
+            for (export, source) in aliases {
+                let glob = (source == "*" || source.ends_with("::*"))
+                    && (export == "*" || export.ends_with("::*"));
+                let source = if source == "*" {
+                    ""
+                } else {
+                    source.strip_suffix("::*").unwrap_or(source)
+                };
+                let export = if export == "*" {
+                    ""
+                } else {
+                    export.strip_suffix("::*").unwrap_or(export)
+                };
+                let mut source_parts = source.split("::");
+                let source_root = source_parts.next().unwrap_or_default();
+                let dependency_root = dependency_roots
+                    .into_iter()
+                    .flat_map(|aliases| aliases.values())
+                    .find(|root| root.as_str() == source_root);
+                let (provider_key, source_owner, provider_root) =
+                    if let Some(provider_root) = dependency_root {
+                        let provider = method_snapshot
+                            .keys()
+                            .chain(recv_snapshot.keys())
+                            .chain(write_snapshot.keys())
+                            .find_map(|(candidate, candidate_class)| {
+                                (*candidate_class == source_class
+                                    && candidate.replace('-', "_") == provider_root.as_str())
+                                .then_some(candidate.clone())
+                            });
+                        let Some(provider) = provider else {
+                            continue;
+                        };
+                        (
+                            (provider, source_class),
+                            source_parts.collect::<Vec<_>>().join("::"),
+                            Some(provider_root.as_str()),
+                        )
+                    } else {
+                        (consumer_key.clone(), source.to_owned(), None)
+                    };
+                let provider_named_types = named_type_registries
+                    .get(&provider_key)
+                    .unwrap_or(&empty_named_types);
+                let source_prefix = (!source_owner.is_empty())
+                    .then(|| format!("{source_owner}::"))
+                    .unwrap_or_default();
+                let match_owner = |owner: &str| -> Option<String> {
+                    if glob {
+                        let suffix = owner.strip_prefix(&source_prefix)?;
+                        if export.is_empty() {
+                            Some(suffix.to_owned())
+                        } else {
+                            Some(format!("{export}::{suffix}"))
+                        }
+                    } else {
+                        (owner == source_owner).then(|| export.to_owned())
+                    }
+                };
+                if let Some(entries) = method_snapshot.get(&provider_key) {
+                    let target = method_registries.entry(consumer_key.clone()).or_default();
+                    for ((owner, method), info) in entries {
+                        let Some(exported_owner) = match_owner(owner) else {
+                            continue;
+                        };
+                        let info = if let Some(provider_root) = provider_root {
+                            qualify_dependency_info(provider_root, provider_named_types, info)
+                        } else {
+                            info.clone()
+                        };
+                        target
+                            .entry((exported_owner, method.clone()))
+                            .or_default()
+                            .union(&info);
+                    }
+                }
+                if let Some(entries) = recv_snapshot.get(&provider_key) {
+                    let target = mutable_receiver_registries
+                        .entry(consumer_key.clone())
+                        .or_default();
+                    for ((owner, method), info) in entries {
+                        let Some(exported_owner) = match_owner(owner) else {
+                            continue;
+                        };
+                        let info = if let Some(provider_root) = provider_root {
+                            qualify_dependency_info(provider_root, provider_named_types, info)
+                        } else {
+                            info.clone()
+                        };
+                        target
+                            .entry((exported_owner, method.clone()))
+                            .or_default()
+                            .union(&info);
+                    }
+                }
+                if let Some(entries) = write_snapshot.get(&provider_key) {
+                    let target = mutable_write_registries
+                        .entry(consumer_key.clone())
+                        .or_default();
+                    for ((owner, method), effects) in entries {
+                        let Some(exported_owner) = match_owner(owner) else {
+                            continue;
+                        };
+                        let entry = target.entry((exported_owner, method.clone())).or_default();
+                        for (index, info) in effects {
+                            let info = if let Some(provider_root) = provider_root {
+                                qualify_dependency_info(provider_root, provider_named_types, info)
+                            } else {
+                                info.clone()
+                            };
+                            entry.entry(*index).or_default().union(&info);
+                        }
+                    }
+                }
+                if let Some(entries) = generic_snapshot.get(&provider_key) {
+                    let target = generic_registries.entry(consumer_key.clone()).or_default();
+                    for ((owner, method), params) in entries {
+                        let Some(exported_owner) = match_owner(owner) else {
+                            continue;
+                        };
+                        target
+                            .entry((exported_owner, method.clone()))
+                            .or_insert_with(|| params.clone());
+                    }
+                }
+                if let Some(entries) = input_snapshot.get(&provider_key) {
+                    let target = generic_input_registries
+                        .entry(consumer_key.clone())
+                        .or_default();
+                    for ((owner, method), inputs) in entries {
+                        let Some(exported_owner) = match_owner(owner) else {
+                            continue;
+                        };
+                        target
+                            .entry((exported_owner, method.clone()))
+                            .or_insert_with(|| inputs.clone());
+                    }
+                }
+            }
+        }
+        if method_registries == &method_snapshot
+            && mutable_receiver_registries == &recv_snapshot
+            && mutable_write_registries == &write_snapshot
+            && generic_registries == &generic_snapshot
+            && generic_input_registries == &input_snapshot
+        {
             break;
         }
     }

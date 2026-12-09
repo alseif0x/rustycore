@@ -710,6 +710,16 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
         &local_callable_imports,
         &mut function_generic_input_registry_cache,
     );
+    resolve_public_method_reexports(
+        &callable_reexports,
+        &named_type_registries,
+        dependencies,
+        &mut method_registries,
+        &mut method_mutable_receiver_registries,
+        &mut method_mutable_write_registries,
+        &mut method_generic_registries,
+        &mut method_generic_input_registries,
+    );
     let method_registry_cache = dependency_scoped_registry_cache(
         &method_registries,
         &named_type_registries,

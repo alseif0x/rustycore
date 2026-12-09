@@ -1863,6 +1863,36 @@
       "stable_boundary": false
     },
     {
+      "id": "workflow:world-server:crate::runtime::canonical_creature_runtime:crates/world-server/src/runtime/canonical_creature_runtime.rs::impl CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/runtime/canonical_creature_runtime.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::runtime::canonical_creature_runtime"
+      ],
+      "enclosings": [
+        "impl CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "Startup composition for CreatureTextMgr and SmartAI talk catalog loading currently owns the complete world-server workflow impl CanonicalCreatureRuntimeLikeCpp::load_creature_texts_like_cpp in crates/world-server/src/runtime/canonical_creature_runtime.rs.",
+      "connection_affinity": "Uses the configured WorldDatabase handle for sequential startup catalog reads; no transaction is opened.",
+      "current_order": "Loads creature_text rows then smart_scripts talk rows before publishing the canonical creature runtime.",
+      "failure_and_unknown_commit": "Read-only startup load; any SQL error propagates and fails server startup before admission.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:world-server:crate::runtime::game_events::bootstrap:crates/world-server/src/runtime/game_events/bootstrap.rs::fn load_instance_locks_and_retire_chest_sources",
       "source_class": "production",
       "packages": [
@@ -15024,6 +15054,126 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::hotfix::item_sparse_adapter:crates/wow-database/src/hotfix/item_sparse_adapter.rs::impl MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/item_sparse_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::item_sparse_adapter"
+      ],
+      "enclosings": [
+        "impl MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading currently owns the complete wow-database workflow impl MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::new in crates/wow-database/src/hotfix/item_sparse_adapter.rs.",
+      "connection_affinity": "Stores one Arc<HotfixDatabase> handle for sequential startup hotfix overlay reads.",
+      "current_order": "Constructed during world-server startup before loading item_sparse hotfix sell price overlays.",
+      "failure_and_unknown_commit": "Pure constructor; performs no I/O or commits.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::item_sparse_adapter:crates/wow-database/src/hotfix/item_sparse_adapter.rs::impl wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp for MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::load_item_sparse_sell_price_hotfix_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/item_sparse_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::item_sparse_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp for MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::load_item_sparse_sell_price_hotfix_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading currently owns the complete wow-database workflow impl wow_persistence::ItemSparseSellPriceHotfixPersistencePortLikeCpp for MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp::load_item_sparse_sell_price_hotfix_rows_like_cpp in crates/wow-database/src/hotfix/item_sparse_adapter.rs.",
+      "connection_affinity": "Uses the adapter HotfixDatabase pool for sequential startup reads of official and custom item_sparse overlays.",
+      "current_order": "Reads official then custom item_sparse SellPrice rows before returning the typed overlay load.",
+      "failure_and_unknown_commit": "Read-only startup query; any SQL or decode error returns a typed failure before publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::item_sparse_adapter:crates/wow-database/src/hotfix/item_sparse_adapter.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/item_sparse_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::item_sparse_adapter"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading currently owns the complete wow-database workflow module in crates/wow-database/src/hotfix/item_sparse_adapter.rs.",
+      "connection_affinity": "Module imports HotfixDatabase for the reviewed item_sparse hotfix adapter.",
+      "current_order": "Module-level imports only.",
+      "failure_and_unknown_commit": "No runtime I/O or commits.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::hotfix::item_sparse_adapter:crates/wow-database/src/hotfix/item_sparse_adapter.rs::struct MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/hotfix/item_sparse_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::hotfix::item_sparse_adapter"
+      ],
+      "enclosings": [
+        "struct MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix"
+      ],
+      "capability_owner": "MariaDB adapter for ItemSparse SellPrice hotfix overlay loading currently owns the complete wow-database workflow struct MariaDbItemSparseSellPriceHotfixPersistenceAdapterLikeCpp in crates/wow-database/src/hotfix/item_sparse_adapter.rs.",
+      "connection_affinity": "Holds one Arc<HotfixDatabase> handle for read-only startup hotfix overlay queries.",
+      "current_order": "Data carrier for the reviewed hotfix adapter.",
+      "failure_and_unknown_commit": "No runtime I/O or commits.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::hotfix::lfg_dungeons_adapter:crates/wow-database/src/hotfix/lfg_dungeons_adapter.rs::fn float_field_like_cpp",
       "source_class": "production",
       "packages": [
@@ -20879,6 +21029,36 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_guild_bank_repair_allowance_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_guild_bank_repair_allowance_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for guild-bank repair allowance reads in PlayerLifecyclePortLikeCpp currently owns the complete wow-database workflow impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_guild_bank_repair_allowance_like_cpp in crates/wow-database/src/player/lifecycle_adapter.rs.",
+      "connection_affinity": "Uses the adapter CharacterDatabase handle for read-only guild member and bank allowance lookup.",
+      "current_order": "Delegates to load_guild_bank_repair_allowance_in_db_like_cpp before repair admission.",
+      "failure_and_unknown_commit": "Read-only lookup; SQL errors fail closed before mutating item durability or guild funds.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::load_initial_world_states_like_cpp",
       "source_class": "production",
       "packages": [
@@ -21176,6 +21356,36 @@
       "connection_affinity": "Executes one non-transactional prepared write through the configured Characters adapter; no wider connection or transaction affinity is inferred.",
       "current_order": "Executes the durability replacement and returns its classified outcome before Session mutates or publishes the live item.",
       "failure_and_unknown_commit": "Successful execution maps to Applied and a driver error to Failed; this single non-transactional statement has no explicit COMMIT phase and therefore claims no Unknown outcome.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter:crates/wow-database/src/player/lifecycle_adapter.rs::impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_guild_bank_repair_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter"
+      ],
+      "enclosings": [
+        "impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_guild_bank_repair_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB adapter for atomic guild-bank repair settlement in PlayerLifecyclePortLikeCpp currently owns the complete wow-database workflow impl wow_persistence::PlayerLifecyclePortLikeCpp for MariaDbPlayerLifecycleAdapterLikeCpp::persist_guild_bank_repair_like_cpp in crates/wow-database/src/player/lifecycle_adapter.rs.",
+      "connection_affinity": "Delegates to persist_guild_bank_repair_in_db_like_cpp on the adapter CharacterDatabase handle.",
+      "current_order": "Commits guild bank money, withdrawal counter, and event log in one Characters transaction before publishing durability repair.",
+      "failure_and_unknown_commit": "Distinguishes definite rollback from unknown COMMIT outcome via commit_with_outcome_like_cpp.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -21691,6 +21901,96 @@
       "connection_affinity": "Appends only to the explicit Characters transaction supplied by the owning mixed inventory/vendor/quest workflow; it acquires no connection itself.",
       "current_order": "Appends every rendered currency statement at the same position formerly occupied by the Session builder, preserving the wider transaction order.",
       "failure_and_unknown_commit": "No I/O or classification occurs here; each mixed workflow retains its existing rollback and unknown-COMMIT policy until its whole transaction moves behind a capability.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter::economy:crates/wow-database/src/player/lifecycle_adapter/economy.rs::fn guild_bank_repair_statements_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter/economy.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter::economy"
+      ],
+      "enclosings": [
+        "fn guild_bank_repair_statements_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB statement builder for atomic guild-bank repair settlement currently owns the complete wow-database workflow fn guild_bank_repair_statements_like_cpp in crates/wow-database/src/player/lifecycle_adapter/economy.rs.",
+      "connection_affinity": "Renders Characters prepared statements for one explicit guild-bank repair transaction without acquiring a connection.",
+      "current_order": "Builds guild money update, member withdrawal update, and bank event log insert in C++ Guild::HandleMemberWithdrawMoney order.",
+      "failure_and_unknown_commit": "Pure statement rendering; rollback and unknown-COMMIT handling live in persist_guild_bank_repair_in_db_like_cpp.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter::economy:crates/wow-database/src/player/lifecycle_adapter/economy.rs::fn load_guild_bank_repair_allowance_in_db_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter/economy.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter::economy"
+      ],
+      "enclosings": [
+        "fn load_guild_bank_repair_allowance_in_db_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB query for guild-bank repair allowance verification currently owns the complete wow-database workflow fn load_guild_bank_repair_allowance_in_db_like_cpp in crates/wow-database/src/player/lifecycle_adapter/economy.rs.",
+      "connection_affinity": "Runs read-only Characters queries against the supplied CharacterDatabase handle.",
+      "current_order": "Reads guild money, rank withdraw limit, and member daily withdrawal state before repair admission.",
+      "failure_and_unknown_commit": "Read-only query; SQL errors fail closed and deny guild-bank repair.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::player::lifecycle_adapter::economy:crates/wow-database/src/player/lifecycle_adapter/economy.rs::fn persist_guild_bank_repair_in_db_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/player/lifecycle_adapter/economy.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::player::lifecycle_adapter::economy"
+      ],
+      "enclosings": [
+        "fn persist_guild_bank_repair_in_db_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "MariaDB transaction for atomic guild-bank repair settlement currently owns the complete wow-database workflow fn persist_guild_bank_repair_in_db_like_cpp in crates/wow-database/src/player/lifecycle_adapter/economy.rs.",
+      "connection_affinity": "Executes one Characters SqlTransaction on the supplied CharacterDatabase pool.",
+      "current_order": "Appends guild_bank_repair_statements_like_cpp and commits atomically before returning to the session handler.",
+      "failure_and_unknown_commit": "Uses commit_with_outcome_like_cpp to distinguish definite rollback from unknown COMMIT outcome.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
       "stable_boundary": true
@@ -34406,6 +34706,96 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::world::creature_text_adapter:crates/wow-database/src/world/creature_text_adapter.rs::fn load_creature_text_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/world/creature_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::world::creature_text_adapter"
+      ],
+      "enclosings": [
+        "fn load_creature_text_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "MariaDB startup adapter for creature_text catalog loading currently owns the complete wow-database workflow fn load_creature_text_rows_like_cpp in crates/wow-database/src/world/creature_text_adapter.rs.",
+      "connection_affinity": "Uses the supplied WorldDatabase handle for a single startup read of creature_text.",
+      "current_order": "Reads creature_text rows at startup before building CreatureTextMgr.",
+      "failure_and_unknown_commit": "Read-only startup query; SQL errors propagate before runtime publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::world::creature_text_adapter:crates/wow-database/src/world/creature_text_adapter.rs::fn load_smart_talk_rows_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/world/creature_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::world::creature_text_adapter"
+      ],
+      "enclosings": [
+        "fn load_smart_talk_rows_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "MariaDB startup adapter for SmartAI talk action catalog loading currently owns the complete wow-database workflow fn load_smart_talk_rows_like_cpp in crates/wow-database/src/world/creature_text_adapter.rs.",
+      "connection_affinity": "Uses the supplied WorldDatabase handle for a single startup read of smart_scripts talk actions.",
+      "current_order": "Reads smart_scripts talk rows at startup before publishing canonical creature runtime.",
+      "failure_and_unknown_commit": "Read-only startup query; SQL errors propagate before runtime publication.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::world::creature_text_adapter:crates/wow-database/src/world/creature_text_adapter.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/world/creature_text_adapter.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::world::creature_text_adapter"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "MariaDB startup adapter for creature_text and SmartAI talk catalog loading currently owns the complete wow-database workflow module in crates/wow-database/src/world/creature_text_adapter.rs.",
+      "connection_affinity": "Module imports WorldDatabase for read-only startup creature-text queries.",
+      "current_order": "Module-level imports only.",
+      "failure_and_unknown_commit": "No runtime I/O or commits.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::world::object_catalog_adapter:crates/wow-database/src/world/object_catalog_adapter.rs::impl MariaDbWorldObjectCatalogPersistenceAdapterLikeCpp::addon_query",
       "source_class": "production",
       "packages": [
@@ -35508,6 +35898,7 @@
         "crates/wow-database/src/player/creation_catalog_adapter.rs",
         "crates/wow-database/src/player/inventory_adapter.rs",
         "crates/wow-database/src/player/lifecycle_adapter/collections.rs",
+        "crates/wow-database/src/player/lifecycle_adapter/economy.rs",
         "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
         "crates/wow-database/src/player/lifecycle_adapter/tests/economy.rs",
         "crates/wow-database/src/player/lifecycle_adapter/tests/login.rs",
@@ -35544,6 +35935,7 @@
         "crates/wow-database/src/vendor_trade_adapter.rs",
         "crates/wow-database/src/void_storage_adapter.rs",
         "crates/wow-database/src/world/auxiliary_catalog_adapter.rs",
+        "crates/wow-database/src/world/creature_text_adapter.rs",
         "crates/wow-database/src/world/mod.rs",
         "crates/wow-database/src/world/reference_catalog_adapter.rs",
         "crates/wow-database/src/world/state_startup_adapter.rs"
