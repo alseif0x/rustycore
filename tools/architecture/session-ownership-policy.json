@@ -10610,6 +10610,20 @@
         },
         {
           "module": "crate::handlers::leaf_session_hosts",
+          "trait_path": "wow_world_instances :: AreaTriggerHostLikeCpp",
+          "kind": "method",
+          "name": "resurrect_corpse_for_denied_area_trigger_entry_like_cpp",
+          "visibility": "private",
+          "signature": "fn resurrect_corpse_for_denied_area_trigger_entry_like_cpp < 'a > (& 'a mut self , item_guid_generator : & 'a wow_core :: ObjectGuidGenerator ,) -> wow_handler :: HandlerFuture < 'a , () >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::leaf_session_hosts",
           "trait_path": "wow_world_inventory :: AddToyHostLikeCpp",
           "kind": "method",
           "name": "can_use_inventory_item_represented_like_cpp",

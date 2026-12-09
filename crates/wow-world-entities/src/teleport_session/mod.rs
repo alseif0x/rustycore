@@ -40,6 +40,8 @@ pub use teleport_ack::{
 };
 
 pub const TELE_TO_NONE_LIKE_CPP: TeleportToOptionsLikeCpp = 0x00;
+/// C++ `TELE_TO_NOT_LEAVE_TRANSPORT` (`Player.h:799`).
+pub const TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP: TeleportToOptionsLikeCpp = 0x02;
 pub const TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP: TeleportToOptionsLikeCpp = 0x04;
 pub const TELE_TO_SPELL_LIKE_CPP: TeleportToOptionsLikeCpp = 0x10;
 pub const TELE_REVIVE_AT_TELEPORT_LIKE_CPP: TeleportToOptionsLikeCpp = 0x40;

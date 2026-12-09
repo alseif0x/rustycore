@@ -14,7 +14,8 @@
 
 use tracing::{debug, info, warn};
 use wow_constants::{ConditionSourceType, ConditionType};
-use wow_world_entities::TELE_TO_NONE_LIKE_CPP;
+use wow_packet::packets::misc::{AreaTriggerNoCorpse, RAID_GROUP_ERR_ONLY_LIKE_CPP, RaidGroupOnly};
+use wow_world_entities::TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP;
 
 use super::{AreaTriggerCatalogAccessLikeCpp, InstanceSessionHostLikeCpp};
 
@@ -37,6 +38,16 @@ pub trait AreaTriggerHostLikeCpp:
         &'a mut self,
         _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
         _trigger_id: u32,
+    ) -> wow_handler::HandlerFuture<'a, ()> {
+        Box::pin(async {})
+    }
+
+    /// C++ `HandleAreaTriggerOpcode` (`MiscHandler.cpp:657-664`): when a dead
+    /// player with a corpse on `target_map` is denied entry by
+    /// `Map::PlayerCannotEnter`, resurrect at 50% HP and turn the corpse into bones.
+    fn resurrect_corpse_for_denied_area_trigger_entry_like_cpp<'a>(
+        &'a mut self,
+        _item_guid_generator: &'a wow_core::ObjectGuidGenerator,
     ) -> wow_handler::HandlerFuture<'a, ()> {
         Box::pin(async {})
     }
@@ -162,6 +173,69 @@ pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCp
     if let Some(ref teleport) = trigger.teleport {
         let target_map = teleport.target_map;
         let target_pos = teleport.target_position;
+        let current_map = u32::from(host.core().player_map_id_like_cpp());
+
+        // C++ `HandleAreaTriggerOpcode` (`MiscHandler.cpp:591-667`):
+        // cross-map dead/corpse ancestry check and `Map::PlayerCannotEnter`
+        // gate before `TeleportTo(..., TELE_TO_NOT_LEAVE_TRANSPORT)`.
+        if current_map != target_map {
+            let is_dead = host.hub_ref().resolved_player_is_alive_like_cpp() == Some(false);
+            let corpse_map_id = host
+                .core()
+                .with_owned_player_like_cpp(|player| {
+                    player
+                        .resurrection_state_like_cpp()
+                        .corpse_location
+                        .map(|(map_id, _)| map_id)
+                })
+                .flatten();
+
+            if is_dead {
+                if let Some(corpse_map) = corpse_map_id {
+                    if !corpse_map_reaches_target_map_like_cpp(host, corpse_map, target_map) {
+                        host.core().send_packet_realm(&AreaTriggerNoCorpse);
+                        return;
+                    }
+                    debug!(
+                        target_map,
+                        corpse_map,
+                        "AreaTrigger: dead player has corpse in target instance chain and may enter"
+                    );
+                } else {
+                    debug!(
+                        target_map,
+                        "AreaTrigger: dead player has no corpse on cross-map trigger"
+                    );
+                }
+            }
+
+            if let Some((reason, arg, map_difficulty_x_condition_id)) =
+                crate::player_cannot_enter_target_map_like_cpp(host, target_map)
+            {
+                if reason == crate::TRANSFER_ABORT_NEED_GROUP_LIKE_CPP {
+                    host.core().send_packet_realm(&RaidGroupOnly {
+                        delay: 0,
+                        reason: RAID_GROUP_ERR_ONLY_LIKE_CPP,
+                    });
+                } else {
+                    host.hub_ref().send_transfer_aborted_with_params_like_cpp(
+                        target_map,
+                        reason,
+                        arg,
+                        map_difficulty_x_condition_id,
+                    );
+                }
+
+                if is_dead && corpse_map_id == Some(target_map) {
+                    host.resurrect_corpse_for_denied_area_trigger_entry_like_cpp(
+                        item_guid_generator,
+                    )
+                    .await;
+                }
+                return;
+            }
+        }
+
         info!(
             "AreaTrigger {} → teleport to map {} ({:.2}, {:.2}, {:.2})",
             trigger_id, target_map, target_pos.x, target_pos.y, target_pos.z
@@ -170,10 +244,36 @@ pub async fn handle_area_trigger_with_catalogs_like_cpp<H: AreaTriggerHostLikeCp
             host,
             target_map,
             target_pos,
-            TELE_TO_NONE_LIKE_CPP,
+            TELE_TO_NOT_LEAVE_TRANSPORT_LIKE_CPP,
         )
         .await;
     }
+}
+
+/// Walks C++ `corpseMap -> parent` (`MiscHandler.cpp:598-606`) using `Map.db2`
+/// `parent_map_id` with a cycle guard to check whether a ghost's corpse resides
+/// inside `target_map` or an inner child map whose parent chain reaches it.
+fn corpse_map_reaches_target_map_like_cpp<H: AreaTriggerHostLikeCpp>(
+    host: &H,
+    initial_corpse_map: u32,
+    target_map: u32,
+) -> bool {
+    let map_store = host.hub_ref().catalogs.maps.store.as_ref();
+    let mut current = initial_corpse_map;
+    for _ in 0..16 {
+        if current == target_map {
+            return true;
+        }
+        let next = map_store
+            .and_then(|store| store.get(current))
+            .and_then(|entry| u32::try_from(entry.parent_map_id).ok())
+            .filter(|&parent| parent != 0 && parent != current);
+        match next {
+            Some(parent) => current = parent,
+            None => return false,
+        }
+    }
+    false
 }
 
 fn area_trigger_client_conditions_meet_like_cpp<H: AreaTriggerHostLikeCpp>(

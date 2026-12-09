@@ -75,6 +75,25 @@ impl wow_world_instances::AreaTriggerHostLikeCpp for WorldSession {
                 .await;
         })
     }
+
+    fn resurrect_corpse_for_denied_area_trigger_entry_like_cpp<'a>(
+        &'a mut self,
+        item_guid_generator: &'a wow_core::ObjectGuidGenerator,
+    ) -> wow_handler::HandlerFuture<'a, ()> {
+        Box::pin(async move {
+            let creature_spawns =
+                wow_world_entities::CreatureSpawnCatalogsLikeCpp::empty_like_cpp();
+            let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
+                item_guid_generator,
+                creature_spawns: &creature_spawns,
+                graveyards: None,
+            };
+            let _ = wow_world_entities::resurrect_player_like_cpp(self, catalogs, 0.5, false).await;
+            let _ =
+                wow_world_entities::spawn_corpse_bones_like_cpp(self, item_guid_generator, false)
+                    .await;
+        })
+    }
 }
 
 impl GroupSessionHostLikeCpp for WorldSession {
