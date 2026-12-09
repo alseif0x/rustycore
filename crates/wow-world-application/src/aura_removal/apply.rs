@@ -46,19 +46,137 @@ impl AuraRemovalCxLikeCpp<'_> {
         else {
             return Err("Aura duration exceeds the signed application range");
         };
-        // Find a free slot (0-254) on the canonical Unit owner.
-        let slot =
-            wow_world_spell::SessionSpellState::next_player_visible_aura_slot_with_access_like_cpp(
-                &self.player,
-            )
-            .ok_or("No free aura slots or missing Player aura owner")?;
-
-        // C++ applies the active effect subset, with 80's MiscValue and 137's
-        // MiscValueB selecting which stat update handlers run. The sickness
-        // spell id comes from this Player's ChrRaces row, never a fixed race id.
         let required_sickness = self.is_current_race_sickness_spell(spell_id) == Some(true);
         let selected_lifetime = required_sickness || matches!(spell_id, 8_326 | 20_584);
         let spell_store = self.spell_store.map(|store| store.as_ref());
+
+        // C++ `Aura::RefreshForCaster` + `ModStackAmount(+1)` (`SpellAuras.cpp:890-980`)
+        // and `Unit::IsHighestExclusiveAura` / `SpellMgr::CheckSpellGroupStackRules`
+        // (`Unit.cpp:13356-13395`) for non-selected-lifetime player auras.
+        let mut refreshed_slot_and_stacks: Option<(u8, u8)> = None;
+        if !selected_lifetime
+            && let Some(visible_auras) = self.player.visible_auras_snapshot_like_cpp()
+        {
+            if let Some(existing) = visible_auras
+                .values()
+                .find(|aura| aura.spell_id == spell_id && aura.caster_guid == caster_guid)
+            {
+                let max_stacks = u32::try_from(spell_id)
+                    .ok()
+                    .and_then(|id| {
+                        self.spell_aura_options_store.and_then(|store| {
+                            store.entry_for_spell_difficulty_like_cpp(id, self.map_difficulty_id)
+                        })
+                    })
+                    .map_or(1u8, |entry| {
+                        entry.cumulative_aura.min(u32::from(u8::MAX)) as u8
+                    })
+                    .max(1);
+                let next_stacks = if max_stacks > 1 {
+                    existing
+                        .stack_count
+                        .max(1)
+                        .saturating_add(1)
+                        .min(max_stacks)
+                } else {
+                    existing.stack_count.max(1)
+                };
+                refreshed_slot_and_stacks = Some((existing.slot, next_stacks));
+            } else if let (Some(groups), Some(rules), Ok(new_spell_u32)) = (
+                self.spell_group_store,
+                self.spell_group_stack_rule_store,
+                u32::try_from(spell_id),
+            ) {
+                let first_rank = |id: u32| {
+                    self.spell_chain_store
+                        .map_or(id, |chains| chains.first_spell_in_chain_like_cpp(id))
+                };
+                let new_groups =
+                    groups.spell_spell_group_map_bounds_like_cpp(new_spell_u32, first_rank);
+                if !new_groups.is_empty() {
+                    let new_primary_amount = spell_store
+                        .and_then(|store| store.get(spell_id))
+                        .and_then(|spell| {
+                            spell.effects().iter().find(|eff| {
+                                1u32.checked_shl(eff.effect_index)
+                                    .is_some_and(|bit| effect_mask & bit != 0)
+                            })
+                        })
+                        .map_or(0, |eff| eff.calc_value_no_caster_like_cpp());
+                    let mut slots_to_remove = Vec::new();
+                    let mut blocked_by_higher = false;
+                    for existing in visible_auras.values() {
+                        let Ok(existing_u32) = u32::try_from(existing.spell_id) else {
+                            continue;
+                        };
+                        for &group_id in new_groups {
+                            if !groups.is_spell_member_of_spell_group_like_cpp(
+                                existing_u32,
+                                group_id,
+                                first_rank,
+                            ) {
+                                continue;
+                            }
+                            match rules.spell_group_stack_rule_like_cpp(group_id) {
+                                wow_data::SpellGroupStackRuleLikeCpp::Exclusive => {
+                                    slots_to_remove.push(existing.slot);
+                                }
+                                wow_data::SpellGroupStackRuleLikeCpp::ExclusiveFromSameCaster => {
+                                    if existing.caster_guid == caster_guid {
+                                        slots_to_remove.push(existing.slot);
+                                    }
+                                }
+                                wow_data::SpellGroupStackRuleLikeCpp::ExclusiveHighest => {
+                                    let existing_amount = spell_store
+                                        .and_then(|store| store.get(existing.spell_id))
+                                        .and_then(|spell| {
+                                            spell.effects().iter().find(|eff| {
+                                                1u32.checked_shl(eff.effect_index).is_some_and(
+                                                    |bit| existing.effect_mask & bit != 0,
+                                                )
+                                            })
+                                        })
+                                        .map_or(0, |eff| {
+                                            eff.calc_value_no_caster_like_cpp().saturating_mul(
+                                                i32::from(existing.stack_count.max(1)),
+                                            )
+                                        });
+                                    if existing_amount.unsigned_abs()
+                                        > new_primary_amount.unsigned_abs()
+                                    {
+                                        blocked_by_higher = true;
+                                    } else {
+                                        slots_to_remove.push(existing.slot);
+                                    }
+                                }
+                                wow_data::SpellGroupStackRuleLikeCpp::Default
+                                | wow_data::SpellGroupStackRuleLikeCpp::ExclusiveSameEffect => {}
+                            }
+                        }
+                    }
+                    if blocked_by_higher {
+                        return Ok(());
+                    }
+                    slots_to_remove.sort_unstable();
+                    slots_to_remove.dedup();
+                    for old_slot in slots_to_remove {
+                        let _ = self.remove_aura_like_cpp(old_slot);
+                    }
+                }
+            }
+        }
+
+        // Find the refreshed slot or a free slot (0-254) on the canonical Unit owner.
+        let (slot, stack_count) = match refreshed_slot_and_stacks {
+            Some((existing_slot, stacks)) => (existing_slot, stacks),
+            None => (
+                wow_world_spell::SessionSpellState::next_player_visible_aura_slot_with_access_like_cpp(
+                    &self.player,
+                )
+                .ok_or("No free aura slots or missing Player aura owner")?,
+                1,
+            ),
+        };
         let stat_application = if required_sickness {
             super::stat_application::select_selected_aura_stat_application(
                 spell_store,
@@ -111,13 +229,13 @@ impl AuraRemovalCxLikeCpp<'_> {
                 u8::try_from(*effect_index).ok().map(|effect_index| {
                     RepresentedAuraEffectAmountLikeCpp {
                         effect_index,
-                        amount: *amount,
+                        amount: amount.saturating_mul(i32::from(stack_count)),
                     }
                 })
             })
             .collect();
 
-        // Create aura
+        // Create or refresh aura
         let aura = AuraApplication {
             spell_id,
             difficulty_id: self.player.aura_difficulty_like_cpp(),
@@ -125,13 +243,13 @@ impl AuraRemovalCxLikeCpp<'_> {
             slot,
             duration_total,
             duration_remaining,
-            stack_count: 1,
+            stack_count,
             aura_flags,
             effect_mask,
             aura_interrupt_flags: 0,
             aura_interrupt_flags2: 0,
             represented_effect,
-            represented_amount,
+            represented_amount: represented_amount.saturating_mul(i32::from(stack_count)),
             represented_effect_amounts: represented_effect_amounts.clone(),
             represented_misc_value,
             represented_multiplier,
@@ -173,17 +291,19 @@ impl AuraRemovalCxLikeCpp<'_> {
                 .set_visible_aura_update_pending(slot, true)
                 .ok_or("Missing Player aura owner")?;
         } else if send_update {
-            self.spell.send_aura_update_applied_with_access_like_cpp(
-                &self.player,
-                spell_id,
-                slot,
-                caster_guid,
-                duration_ms,
-                aura_flags,
-                effect_mask,
-                #[cfg(any(test, feature = "test-fixtures"))]
-                self.player_level,
-            );
+            self.spell
+                .send_aura_update_applied_with_stacks_and_access_like_cpp(
+                    &self.player,
+                    spell_id,
+                    slot,
+                    caster_guid,
+                    duration_ms,
+                    aura_flags,
+                    effect_mask,
+                    stack_count,
+                    #[cfg(any(test, feature = "test-fixtures"))]
+                    self.player_level,
+                );
         }
         // C++ applies login/load auras while Player is not yet in world, then
         // folds their modifiers into UpdateAllStats and the initial

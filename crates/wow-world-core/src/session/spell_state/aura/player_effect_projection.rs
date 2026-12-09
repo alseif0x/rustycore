@@ -93,7 +93,11 @@ fn player_aura_effects_filtered_like_cpp(
                     u8::try_from(effect.effect_index).ok() == Some(represented.effect_index)
                 })
                 .map(|represented| represented.amount)
-                .unwrap_or_else(|| effect.calc_value_no_caster_like_cpp());
+                .unwrap_or_else(|| {
+                    effect
+                        .calc_value_no_caster_like_cpp()
+                        .saturating_mul(i32::from(aura.stack_count.max(1)))
+                });
             effects.push(PlayerAuraEffectLikeCpp {
                 slot,
                 spell_id: aura.spell_id,

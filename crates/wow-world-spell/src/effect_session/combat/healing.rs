@@ -80,6 +80,8 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         return Ok(());
     }
 
+    let (heal_after_absorb, absorbed) =
+        apply_creature_heal_absorb_like_cpp(host, spell_id, healer_guid, target_guid, heal_amount);
     let account_id = host.core().account_id;
     let heal_outcome = host
         .core_mut()
@@ -88,7 +90,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
                 debug!(
                     account = account_id,
                     creature = ?target_guid,
-                    heal = heal_amount,
+                    heal = heal_after_absorb,
                     "Skipping creature heal because C++ EffectHeal requires alive target"
                 );
                 return None;
@@ -96,7 +98,8 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
             info!(
                 account = account_id,
                 creature = ?target_guid,
-                heal = heal_amount,
+                heal = heal_after_absorb,
+                absorbed,
                 "Healed creature"
             );
 
@@ -104,7 +107,9 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
                 let unit = creature.unit_mut();
                 let current = unit.data().health;
                 let max = unit.data().max_health;
-                let healed = current.saturating_add(u64::from(heal_amount)).min(max);
+                let healed = current
+                    .saturating_add(u64::from(heal_after_absorb))
+                    .min(max);
                 unit.set_health(healed);
                 healed.saturating_sub(current).min(u64::from(u32::MAX)) as u32
             };
@@ -122,9 +127,9 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         spell_id,
         healer_guid,
         target_guid,
-        heal_amount,
+        heal_after_absorb,
         effective_heal,
-        0,
+        absorbed,
     );
 
     if host
@@ -267,6 +272,94 @@ pub fn apply_owned_player_heal_absorb_like_cpp<H: SpellEffectHostLikeCpp>(
         if consumption.removed {
             let _ = host.remove_aura(consumption.slot);
         }
+    }
+    (absorb.heal, absorb.absorbed)
+}
+
+/// C++ `Unit::CalcHealAbsorb` (`Unit.cpp:2020-2084`) for a creature target:
+/// depletes active `SPELL_AURA_SCHOOL_HEAL_ABSORB` shields from canonical
+/// `applied_aura_amounts`, publishes `SMSG_SPELL_HEAL_ABSORB_LOG`, and removes
+/// depleted aura slots.
+pub fn apply_creature_heal_absorb_like_cpp<H: SpellEffectHostLikeCpp>(
+    host: &mut H,
+    spell_id: Option<i32>,
+    healer_guid: ObjectGuid,
+    target_guid: ObjectGuid,
+    heal_amount: u32,
+) -> (u32, u32) {
+    let Some(spell_id) = spell_id else {
+        return (heal_amount, 0);
+    };
+    let Ok(spell_id_key) = u32::try_from(spell_id) else {
+        return (heal_amount, 0);
+    };
+    let Some(spell_store) = host.hub_ref().catalogs.spell_store().cloned() else {
+        return (heal_amount, 0);
+    };
+    let school_mask = host
+        .hub_ref()
+        .catalogs
+        .spell_school_mask_for_difficulty_like_cpp(
+            spell_id_key,
+            host.core().current_map_difficulty_id_like_cpp(),
+        );
+    let Some(shields) = host
+        .core()
+        .with_represented_creature_like_cpp(target_guid, |creature| {
+            crate::aura_effects::creature_heal_absorb_shields_like_cpp(
+                &creature.unit().subsystems().auras,
+                spell_store.as_ref(),
+                school_mask,
+            )
+        })
+    else {
+        return (heal_amount, 0);
+    };
+    let absorb = crate::melee_rules::represented_heal_absorb_like_cpp(&shields, heal_amount);
+    if absorb.absorbed == 0 {
+        return (absorb.heal, 0);
+    }
+    let original_heal = i32::try_from(heal_amount).unwrap_or(i32::MAX);
+    let mut removed_slots = Vec::new();
+    for consumption in &absorb.consumed {
+        let shield = host
+            .core_mut()
+            .mutate_world_creature(target_guid, |creature| {
+                crate::aura_effects::write_creature_absorbed_shield_amount_like_cpp(
+                    creature,
+                    consumption.slot,
+                    consumption.effect_index,
+                    consumption.remaining,
+                    consumption.removed,
+                )
+            })
+            .flatten();
+        if let Some((absorb_caster, absorb_spell_id)) = shield
+            && consumption.consumed > 0
+        {
+            host.send_packet(&wow_packet::packets::combat::SpellHealAbsorbLog {
+                target: target_guid,
+                absorb_caster,
+                healer: healer_guid,
+                absorb_spell_id,
+                absorbed_spell_id: spell_id,
+                absorbed: consumption.consumed,
+                original_heal,
+            });
+        }
+        if consumption.removed {
+            removed_slots.push(consumption.slot);
+        }
+    }
+    for slot in removed_slots {
+        host.send_packet(&wow_packet::packets::misc::AuraUpdate {
+            unit_guid: target_guid,
+            update_all: false,
+            auras: vec![wow_packet::packets::misc::AuraInfoLikeCpp {
+                slot,
+                aura_data: None,
+            }],
+        });
     }
     (absorb.heal, absorb.absorbed)
 }

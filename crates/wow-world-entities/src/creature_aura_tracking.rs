@@ -5,6 +5,9 @@ impl WorldEntitiesState {
         &mut self,
         aura: RepresentedCreatureAuraLikeCpp,
     ) {
+        self.represented_creature_auras_like_cpp.retain(|tracked| {
+            !(tracked.target_guid == aura.target_guid && tracked.slot == aura.slot)
+        });
         self.represented_creature_auras_like_cpp.push(aura);
     }
 

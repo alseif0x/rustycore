@@ -764,6 +764,10 @@ impl AuraSubsystem {
         self.loaded_aura_states_like_cpp.insert(aura, state);
     }
 
+    pub fn loaded_aura_state_like_cpp(&self, aura: AuraRef) -> Option<&LoadedAuraStateLikeCpp> {
+        self.loaded_aura_states_like_cpp.get(&aura)
+    }
+
     pub fn register_applied_aura_type_like_cpp(&mut self, aura: AppliedAuraRef, aura_type: i32) {
         self.add_applied(aura);
         let typed_auras = self.applied_aura_types.entry(aura_type).or_default();
