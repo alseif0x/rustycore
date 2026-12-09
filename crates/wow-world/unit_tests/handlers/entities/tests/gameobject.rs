@@ -92,6 +92,7 @@ async fn game_obj_use_loaded_template_dispatches_door_without_concrete_db_like_c
             content_tuning_id: 0,
             min_money: 0,
             max_money: 0,
+            script_name: String::new(),
         }));
     assert!(
         wow_world_entities::represented_gameobject_can_interact_with_like_cpp(

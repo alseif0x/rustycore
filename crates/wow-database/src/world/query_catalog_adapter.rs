@@ -34,7 +34,7 @@ const GAMEOBJECT_TEMPLATE_QUERY_CATALOG_SQL_LIKE_CPP: &str = concat!(
     "gt.Data10, gt.Data11, gt.Data12, gt.Data13, gt.Data14, gt.Data15, gt.Data16, gt.Data17, gt.Data18, ",
     "gt.Data19, gt.Data20, gt.Data21, gt.Data22, gt.Data23, gt.Data24, gt.Data25, gt.Data26, gt.Data27, ",
     "gt.Data28, gt.Data29, gt.Data30, gt.Data31, gt.Data32, gt.Data33, gt.Data34, gt.ContentTuningId, ",
-    "gta.mingold, gta.maxgold FROM gameobject_template gt ",
+    "gta.mingold, gta.maxgold, gt.ScriptName FROM gameobject_template gt ",
     "LEFT JOIN gameobject_template_addon gta ON gt.entry = gta.entry"
 );
 
@@ -122,6 +122,7 @@ fn gameobject_query_template_row_like_cpp<R: FieldRowLikeCpp + ?Sized>(
         // DECIMAL, and a missing addon row (NULL) keeps the C++ default 0.
         min_money: row.get_like_cpp::<u32>(44, "gameobject_template_addon.mingold")?,
         max_money: row.get_like_cpp::<u32>(45, "gameobject_template_addon.maxgold")?,
+        script_name: row.get_string_like_cpp(46, "gameobject_template.ScriptName")?,
     })
 }
 
@@ -390,7 +391,12 @@ mod tests {
                 _ => Native::Int32(0),
             }),
         );
-        row.extend([Native::Int32(-3), Native::Null, Native::Null]);
+        row.extend([
+            Native::Int32(-3),
+            Native::Null,
+            Native::Null,
+            Native::Text("go_generic_portal".into()),
+        ]);
         let template = gameobject_query_template_row_like_cpp(&row[..]).unwrap();
         assert_eq!((template.entry, template.go_type), (1721, 10));
         assert_eq!(template.display_id, 259);
@@ -398,6 +404,7 @@ mod tests {
         assert_eq!(template.data[..3], [36, -1, 0]);
         assert_eq!(template.content_tuning_id, -3);
         assert_eq!((template.min_money, template.max_money), (0, 0));
+        assert_eq!(template.script_name, "go_generic_portal");
     }
 
     #[test]
@@ -412,7 +419,7 @@ mod tests {
         }
         let sql = GAMEOBJECT_TEMPLATE_QUERY_CATALOG_SQL_LIKE_CPP;
         assert!(sql.starts_with("SELECT gt.entry, gt.type, gt.displayId, "));
-        assert!(sql.contains("gt.ContentTuningId, gta.mingold, gta.maxgold FROM"));
+        assert!(sql.contains("gt.ContentTuningId, gta.mingold, gta.maxgold, gt.ScriptName FROM"));
     }
 
     /// #1430/#1436: run the startup row mappers over real `gameobject_template`

@@ -127,6 +127,7 @@ pub struct GameObjectQueryTemplateLikeCpp {
     pub content_tuning_id: i32,
     pub min_money: u32,
     pub max_money: u32,
+    pub script_name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -364,6 +365,7 @@ mod tests {
             content_tuning_id: 18,
             min_money: 19,
             max_money: 20,
+            script_name: String::new(),
         };
         let catalog = GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
             [base.clone()],
