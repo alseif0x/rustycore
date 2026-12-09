@@ -621,7 +621,7 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
             let go_type = row.go_type;
             let display_id = row.display_id;
             let scale = row.scale;
-            let template_data = row.template_data.map(|raw| u32::try_from(raw).unwrap_or(0));
+            let template_data = row.template_data.map(i32::cast_unsigned);
             let data2 = template_data[2];
             let data3 = template_data[3];
             let template = GameObjectTemplateData::new(u32::from(go_type), template_data);

@@ -378,6 +378,67 @@ impl Unit {
         }
         true
     }
+
+    /// C++ `WorldObject::CanSeeOrDetect(GameObject)` stealth & invisibility gates
+    /// (`Object.cpp:1646-1744`, `GameObject.cpp:1091-1103`): enforces `INVISIBILITY_TRAP`
+    /// (`stealthAffected`, bit 3, value 300) and `STEALTH_TRAP` (`stealthed`, bit 1,
+    /// value 70, front-arc `PI` check, owner-level penalty, player detect cap).
+    pub fn can_see_or_detect_gameobject_like_cpp(
+        &self,
+        target: &crate::GameObject,
+        target_owner_level: Option<i32>,
+        seer_is_player: bool,
+    ) -> bool {
+        let invis_flags = target.invisibility_flags_like_cpp();
+        if invis_flags != 0 {
+            let mask = invis_flags & self.visibility_detection.invisibility_detect_flags;
+            if mask != invis_flags {
+                return false;
+            }
+            let trap_bit = 1_u64 << crate::INVISIBILITY_TRAP_LIKE_CPP;
+            if (invis_flags & trap_bit) != 0
+                && self.visibility_detection.invisibility_detect[crate::INVISIBILITY_TRAP_LIKE_CPP]
+                    < target.invisibility_trap_value_like_cpp()
+            {
+                return false;
+            }
+        }
+
+        let stealth_flags = target.stealth_flags_like_cpp();
+        if stealth_flags == 0 {
+            return true;
+        }
+        let distance = self.world.exact_distance(target.world());
+        let combat_reach = self.data.combat_reach.max(0.0);
+        if distance < combat_reach {
+            return true;
+        }
+        if !self
+            .world
+            .has_in_arc(std::f32::consts::PI, target.world(), 2.0)
+        {
+            return false;
+        }
+        let trap_bit = 1_u64 << crate::STEALTH_TRAP_LIKE_CPP;
+        if (stealth_flags & trap_bit) != 0 {
+            let level = self.data.level.max(1);
+            let mut detection_value = 30
+                + (level - 1) * 5
+                + self.visibility_detection.stealth_detect[crate::STEALTH_TRAP_LIKE_CPP]
+                - target.stealth_trap_value_like_cpp();
+            if let Some(owner_level) = target_owner_level {
+                detection_value -= (owner_level.max(1) - 1) * 5;
+            }
+            let mut visibility_range = detection_value as f32 * 0.3 + combat_reach;
+            if seer_is_player {
+                visibility_range = visibility_range.min(MAX_PLAYER_STEALTH_DETECT_RANGE_LIKE_CPP);
+            }
+            if distance > visibility_range {
+                return false;
+            }
+        }
+        true
+    }
     pub fn can_see_or_detect_unit_like_cpp(
         &self,
         target: &Self,

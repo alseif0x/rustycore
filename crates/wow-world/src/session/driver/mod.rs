@@ -251,29 +251,29 @@ impl WorldSession {
                     s.close_retired_active_loot_windows_like_cpp(&mut h, player_guid)
                 };
             }
+            let (item_gen, spawns) = (
+                catalogs.id_generators.item.as_ref(),
+                catalogs.creature_spawns.as_ref(),
+            );
             wow_world_loot_ops::tick_represented_loot_rolls_with_generator_like_cpp(
                 self,
-                catalogs.id_generators.item.as_ref(),
+                item_gen,
                 catalogs.item_valuation.as_ref(),
             )
             .await;
-            wow_world_entities::tick_represented_gameobject_update_like_cpp(self);
+            wow_world_spell::tick_represented_gameobjects_and_trap_spells_with_generator_like_cpp(
+                self, item_gen, spawns,
+            )
+            .await;
             self.send_represented_gameobject_visibility_on_destroy_from_last_update_like_cpp();
             wow_world_entities::send_represented_capture_point_removed_from_last_update_like_cpp(
                 self,
             );
             wow_world_entities::send_represented_gameobject_visual_despawn_from_last_update_like_cpp(self);
-            wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
-                self,
-                catalogs.id_generators.item.as_ref(),
-                catalogs.creature_spawns.as_ref(),
-            )
-            .await;
-            self.tick_pending_spell_cast_request_with_generator_like_cpp(
-                catalogs.id_generators.item.as_ref(),
-                catalogs.creature_spawns.as_ref(),
-            )
-            .await;
+            wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(self, item_gen, spawns)
+                .await;
+            self.tick_pending_spell_cast_request_with_generator_like_cpp(item_gen, spawns)
+                .await;
             self.sync_represented_farsight_clear_from_canonical_like_cpp();
             wow_world_entities::send_represented_dynamic_object_values_updates_from_last_map_send_object_updates_like_cpp(self);
             self.send_represented_player_unit_values_updates_from_last_map_send_object_updates_like_cpp();

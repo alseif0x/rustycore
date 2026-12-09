@@ -177,6 +177,8 @@ impl GameObjectTemplateData {
             charges: self.data[4],
             cooldown_secs: self.data[5],
             start_delay_secs: self.data[7],
+            stealthed: self.data[9] != 0,
+            stealth_affected: self.data[11] != 0,
             ignore_totems: self.data[14] != 0,
             check_all_units: self.data[20] != 0,
         })
@@ -584,6 +586,14 @@ pub struct GameObject {
     /// This is represented template evidence for bounded `Spell::SearchSpellFocus`
     /// only; it is not a full live `GameObjectTemplate`/ObjectMgr owner.
     pub(super) spell_focus_use_source_like_cpp: Option<SpellFocusUseSource>,
+    /// Resolved C++ `GAMEOBJECT_TYPE_TRAP` template source (`GameObjectData.h:153-177`).
+    pub(super) trap_use_source_like_cpp: Option<TrapUseSource>,
+    /// C++ `WorldObject::m_stealth` trap flag/value (`GameObject.cpp:1092-1096`).
+    pub(super) stealth_flags_like_cpp: u64,
+    pub(super) stealth_trap_value_like_cpp: i32,
+    /// C++ `WorldObject::m_invisibility` trap flag/value (`GameObject.cpp:1098-1102`).
+    pub(super) invisibility_flags_like_cpp: u64,
+    pub(super) invisibility_trap_value_like_cpp: i32,
     /// Explicit represented evidence for TrinityCore `GameObject::m_model != nullptr`.
     ///
     /// This flag exists only so map-owned AddToWorld/RemoveFromWorld seams can decide whether

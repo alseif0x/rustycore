@@ -32,11 +32,16 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
     // canonical Player handle uses this same manager mutex, so consulting
     // it from the entity read scope would recursively lock the manager.
     let viewer_phase_shift = host.represented_player_phase_shift_like_cpp();
+    let viewer_guid = host.player_guid();
     let candidates = {
         let manager = host.core().canonical_map_manager.as_ref()?;
         let Ok(manager) = manager.lock() else {
             return None;
         };
+        let viewer_unit = host
+            .core()
+            .player_handle_like_cpp
+            .and_then(|handle| manager.with_player_like_cpp(handle, |p| p.unit().clone()));
         let map = match player_map_key {
             Some(key) if key.map_id == requested_map_id => {
                 manager.find_map(key.map_id, key.instance_id)?
@@ -55,7 +60,40 @@ pub fn visible_gameobjects_from_canonical_map_like_cpp<H: VisibilitySessionHostL
             .into_iter()
             .filter_map(|guid| {
                 map.map()
-                    .with_game_object_like_cpp(guid, |gameobject| (guid, gameobject.clone()))
+                    .with_game_object_like_cpp(guid, |gameobject| {
+                        // C++ `GameObject::Create` (`GameObject.cpp:1091-1103`) &
+                        // `WorldObject::CanSeeOrDetect` (`Object.cpp:1646-1744`): hide
+                        // stealthed/invisible traps from non-owners who cannot detect them.
+                        let has_stealth_or_invis = gameobject.stealth_flags_like_cpp() != 0
+                            || gameobject.invisibility_flags_like_cpp() != 0;
+                        if has_stealth_or_invis
+                            && viewer_guid != Some(gameobject.owner_guid())
+                            && let Some(viewer) = viewer_unit.as_ref()
+                        {
+                            let owner_guid = gameobject.owner_guid();
+                            let owner_level = (!owner_guid.is_empty())
+                                .then(|| {
+                                    map.map()
+                                        .get_typed_player(owner_guid)
+                                        .map(|p| p.unit().data().level)
+                                        .or_else(|| {
+                                            map.map()
+                                                .get_typed_creature(owner_guid)
+                                                .map(|c| c.unit().data().level)
+                                        })
+                                })
+                                .flatten();
+                            if !viewer.can_see_or_detect_gameobject_like_cpp(
+                                gameobject,
+                                owner_level,
+                                true,
+                            ) {
+                                return None;
+                            }
+                        }
+                        Some((guid, gameobject.clone()))
+                    })
+                    .flatten()
             })
             .collect::<Vec<_>>()
     };

@@ -140,9 +140,7 @@ async fn execute_gameobject_post_use_spell_like_cpp<H: PlayerCastHostLikeCpp>(
     let Some(player_guid) = host.player_guid() else {
         return false;
     };
-    if caster == RepresentedGameObjectSpellCaster::User
-        && !triggered
-        && caster_guid == player_guid
+    if caster == RepresentedGameObjectSpellCaster::User && !triggered && caster_guid == player_guid
     {
         let Ok(spell_id_i32) = i32::try_from(spell_id) else {
             return false;
@@ -172,10 +170,11 @@ async fn execute_gameobject_post_use_spell_like_cpp<H: PlayerCastHostLikeCpp>(
 
     let caster_guid_override = match caster {
         RepresentedGameObjectSpellCaster::GameObject => Some(caster_guid),
-        RepresentedGameObjectSpellCaster::User => (caster_guid != player_guid).then_some(caster_guid),
+        RepresentedGameObjectSpellCaster::User => {
+            (caster_guid != player_guid).then_some(caster_guid)
+        }
     };
-    let effective_triggered =
-        triggered || caster == RepresentedGameObjectSpellCaster::GameObject;
+    let effective_triggered = triggered || caster == RepresentedGameObjectSpellCaster::GameObject;
     execute_gameobject_direct_spell_like_cpp(
         host,
         item_guid_generator,
@@ -282,6 +281,111 @@ pub async fn handle_game_obj_use_with_spell_execution_like_cpp<
                     target_guid,
                     caster_override,
                     triggered,
+                )
+                .await;
+            }
+            RepresentedGameObjectUseEffect::TriggerLinkedTrap {
+                gameobject_guid,
+                player_guid: effect_player_guid,
+                trap_entry,
+            } => {
+                // C++ `GameObject::TriggeringLinkedGameObject` (`GameObject.cpp:2273-2285`):
+                // resolve trap template, verify GAMEOBJECT_TYPE_TRAP and spell, and cast on target.
+                if let Some(trap_row) = catalogs.gameobject.get(trap_entry)
+                    && u32::try_from(trap_row.go_type).ok() == Some(GAMEOBJECT_TYPE_TRAP)
+                {
+                    let trap_template = wow_entities::GameObjectTemplateData::new(
+                        GAMEOBJECT_TYPE_TRAP,
+                        trap_row.raw_data_like_cpp(),
+                    );
+                    if let Some(source) = trap_template.trap_use_source_like_cpp()
+                        && source.spell_id != 0
+                    {
+                        let linked_trap_caster = host
+                            .core()
+                            .current_canonical_player_map_key_like_cpp()
+                            .and_then(|key| {
+                                let manager = host.core().canonical_map_manager.as_ref()?;
+                                let manager = manager.lock().ok()?;
+                                let go = manager
+                                    .find_map(key.map_id, key.instance_id)?
+                                    .map()
+                                    .get_typed_game_object(gameobject_guid)?;
+                                let linked = go.linked_trap_guid_like_cpp();
+                                (!linked.is_empty()).then_some(linked)
+                            })
+                            .unwrap_or(gameobject_guid);
+                        let _ = execute_gameobject_direct_spell_like_cpp(
+                            host,
+                            item_guid_generator,
+                            creature_spawn_catalogs,
+                            source.spell_id,
+                            effect_player_guid,
+                            Some(linked_trap_caster),
+                            true,
+                        )
+                        .await;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Runs `tick_represented_gameobject_update_like_cpp` and executes any newly
+/// triggered `GAMEOBJECT_TYPE_TRAP` spells (`TrapTargetSpellCast` / `TrapBombSpellCast`)
+/// through the shared spell engine (`GameObject.cpp:1509-1565`, #1474).
+pub async fn tick_represented_gameobjects_and_trap_spells_with_generator_like_cpp<
+    H: PlayerCastHostLikeCpp + WorldEntitiesHostLikeCpp,
+>(
+    host: &mut H,
+    item_guid_generator: &wow_core::ObjectGuidGenerator,
+    creature_spawn_catalogs: &CreatureSpawnCatalogsLikeCpp,
+) {
+    let effect_start = host
+        .world_entities()
+        .represented_gameobject_use_effects_len_like_cpp();
+
+    wow_world_entities::tick_represented_gameobject_update_like_cpp(host);
+
+    let emitted_effects: Vec<RepresentedGameObjectUseEffect> = host
+        .world_entities()
+        .represented_gameobject_use_effects_since_like_cpp(effect_start)
+        .to_vec();
+
+    for effect in emitted_effects {
+        match effect {
+            RepresentedGameObjectUseEffect::TrapTargetSpellCast {
+                gameobject_guid,
+                target_guid,
+                spell_id,
+                ..
+            } => {
+                let _ = execute_gameobject_direct_spell_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    spell_id,
+                    target_guid,
+                    Some(gameobject_guid),
+                    true,
+                )
+                .await;
+            }
+            RepresentedGameObjectUseEffect::TrapBombSpellCast {
+                gameobject_guid,
+                spell_id,
+            } => {
+                let target_guid = host.player_guid().unwrap_or(ObjectGuid::EMPTY);
+                let _ = execute_gameobject_direct_spell_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    spell_id,
+                    target_guid,
+                    Some(gameobject_guid),
+                    true,
                 )
                 .await;
             }

@@ -102,7 +102,7 @@ pub async fn handle_game_obj_use_with_catalogs_like_cpp<H: WorldEntitiesHostLike
     let Ok(go_type) = u32::try_from(row.go_type) else {
         return;
     };
-    let data = row.data.map(|value| u32::try_from(value).unwrap_or(0));
+    let data = row.raw_data_like_cpp();
     let template = GameObjectTemplateData::new(go_type, data);
     host.record_represented_gameobject_template_quest_source_like_cpp(gameobject_guid, &template);
     let icon_allows_interaction =

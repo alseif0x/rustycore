@@ -54,6 +54,11 @@ impl GameObject {
             chest_loot_source_like_cpp: None,
             goober_use_source_like_cpp: None,
             spell_focus_use_source_like_cpp: None,
+            trap_use_source_like_cpp: None,
+            stealth_flags_like_cpp: 0,
+            stealth_trap_value_like_cpp: 0,
+            invisibility_flags_like_cpp: 0,
+            invisibility_trap_value_like_cpp: 0,
             represented_gameobject_model_like_cpp: false,
             represented_gameobject_model_is_map_object_like_cpp: false,
             represented_gameobject_model_collision_enabled_like_cpp: None,
@@ -123,6 +128,11 @@ impl GameObject {
         self.chest_loot_source_like_cpp = template_data.chest_loot_source_like_cpp();
         self.goober_use_source_like_cpp = template_data.goober_use_source_like_cpp();
         self.spell_focus_use_source_like_cpp = template_data.spell_focus_use_source_like_cpp();
+        self.trap_use_source_like_cpp = template_data.trap_use_source_like_cpp();
+        self.stealth_flags_like_cpp = 0;
+        self.stealth_trap_value_like_cpp = 0;
+        self.invisibility_flags_like_cpp = 0;
+        self.invisibility_trap_value_like_cpp = 0;
         match template.go_type {
             GAMEOBJECT_TYPE_FISHING_HOLE | GAMEOBJECT_TYPE_TRANSPORT => {
                 self.set_go_anim_progress_like_cpp(record.anim_progress);
@@ -130,6 +140,20 @@ impl GameObject {
             GAMEOBJECT_TYPE_FISHING_NODE => {
                 self.set_level(0);
                 self.set_go_anim_progress_like_cpp(u8::MAX);
+            }
+            GAMEOBJECT_TYPE_TRAP => {
+                // C++ `GameObject::Create` (`GameObject.cpp:1091-1103`).
+                if let Some(trap) = self.trap_use_source_like_cpp {
+                    if trap.stealthed {
+                        self.stealth_flags_like_cpp |= 1_u64 << STEALTH_TRAP_LIKE_CPP;
+                        self.stealth_trap_value_like_cpp = STEALTH_TRAP_VALUE_LIKE_CPP;
+                    }
+                    if trap.stealth_affected {
+                        self.invisibility_flags_like_cpp |= 1_u64 << INVISIBILITY_TRAP_LIKE_CPP;
+                        self.invisibility_trap_value_like_cpp = INVISIBILITY_TRAP_VALUE_LIKE_CPP;
+                    }
+                }
+                self.set_go_anim_progress_like_cpp(record.anim_progress);
             }
             GAMEOBJECT_TYPE_DESTRUCTIBLE_BUILDING => {
                 self.set_go_anim_progress_like_cpp(u8::MAX);
@@ -140,6 +164,34 @@ impl GameObject {
         }
 
         Ok(())
+    }
+
+    /// C++ `GameObject::isSpawned()` (`GameObject.h:851`):
+    /// `m_respawnDelayTime == 0 || (m_respawnTime > 0 && !m_spawnedByDefault) || (m_respawnTime == 0 && m_spawnedByDefault)`
+    pub const fn is_spawned_like_cpp(&self) -> bool {
+        self.respawn_delay_time == 0
+            || (self.respawn_time > 0 && !self.spawned_by_default)
+            || (self.respawn_time == 0 && self.spawned_by_default)
+    }
+
+    pub const fn represented_trap_use_source_like_cpp(&self) -> Option<TrapUseSource> {
+        self.trap_use_source_like_cpp
+    }
+
+    pub const fn stealth_flags_like_cpp(&self) -> u64 {
+        self.stealth_flags_like_cpp
+    }
+
+    pub const fn stealth_trap_value_like_cpp(&self) -> i32 {
+        self.stealth_trap_value_like_cpp
+    }
+
+    pub const fn invisibility_flags_like_cpp(&self) -> u64 {
+        self.invisibility_flags_like_cpp
+    }
+
+    pub const fn invisibility_trap_value_like_cpp(&self) -> i32 {
+        self.invisibility_trap_value_like_cpp
     }
     pub(super) fn validate_create_lifecycle(
         record: &GameObjectCreateLifecycleRecord,

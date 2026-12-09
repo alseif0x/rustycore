@@ -757,6 +757,8 @@ fn trap_use_source_uses_cpp_data_indices() {
     data[4] = 1;
     data[5] = 9;
     data[7] = 3;
+    data[9] = 1;
+    data[11] = 1;
     data[14] = 1;
     data[20] = 1;
 
@@ -768,6 +770,8 @@ fn trap_use_source_uses_cpp_data_indices() {
             charges: 1,
             cooldown_secs: 9,
             start_delay_secs: 3,
+            stealthed: true,
+            stealth_affected: true,
             ignore_totems: true,
             check_all_units: true,
         })
