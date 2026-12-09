@@ -130,6 +130,26 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_ENVIRONMENTAL_DAMAGE
             | effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA
             | effect_types::SPELL_EFFECT_DISPEL
+            | effect_types::SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL
+            | effect_types::SPELL_EFFECT_WEAPON_PERCENT_DAMAGE
+            | effect_types::SPELL_EFFECT_WEAPON_DAMAGE
+            | effect_types::SPELL_EFFECT_NORMALIZED_WEAPON_DMG
+            | effect_types::SPELL_EFFECT_INTERRUPT_CAST
+            | effect_types::SPELL_EFFECT_TRIGGER_MISSILE
+            | effect_types::SPELL_EFFECT_TRIGGER_SPELL
+            | effect_types::SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
+            | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
+            | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
+            | effect_types::SPELL_EFFECT_CHARGE
+            | effect_types::SPELL_EFFECT_CHARGE_DEST
+            | effect_types::SPELL_EFFECT_KNOCK_BACK
+            | effect_types::SPELL_EFFECT_KNOCK_BACK_DEST
+            | effect_types::SPELL_EFFECT_LEAP
+            | effect_types::SPELL_EFFECT_LEAP_BACK
+            | effect_types::SPELL_EFFECT_JUMP
+            | effect_types::SPELL_EFFECT_JUMP_DEST
+            | effect_types::SPELL_EFFECT_JUMP_DEST_2
+            | effect_types::SPELL_EFFECT_SUMMON
     )
 }
 

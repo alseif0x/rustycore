@@ -914,3 +914,29 @@ fn move_set_flag_matches_cpp_opcode_and_tail() {
     assert!(bytes.len() > 6);
     assert_eq!(&bytes[bytes.len() - 4..], &77u32.to_le_bytes());
 }
+
+#[test]
+fn move_knock_back_matches_cpp_343_wire_layout() {
+    let bytes = MoveKnockBack {
+        mover_guid: ObjectGuid::EMPTY,
+        sequence_index: 9,
+        direction_x: 0.6,
+        direction_y: 0.8,
+        speeds: MoveKnockBackSpeeds {
+            horz_speed: 20.0,
+            vert_speed: -10.0,
+        },
+    }
+    .to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        ServerOpcodes::MoveKnockBack as u16
+    );
+    // 2 (opcode) + 2 (empty packed guid) + 4 (seq) + 8 (dir) + 8 (speeds) = 24
+    assert_eq!(bytes.len(), 24);
+    assert_eq!(&bytes[4..8], &9_u32.to_le_bytes());
+    assert_eq!(&bytes[8..12], &0.6_f32.to_le_bytes());
+    assert_eq!(&bytes[12..16], &0.8_f32.to_le_bytes());
+    assert_eq!(&bytes[16..20], &20.0_f32.to_le_bytes());
+    assert_eq!(&bytes[20..24], &(-10.0_f32).to_le_bytes());
+}

@@ -402,6 +402,30 @@ pub struct MoveKnockBackSpeeds {
     pub vert_speed: f32,
 }
 
+/// C++ `WorldPackets::Movement::MoveKnockBack` (`MovementPackets.cpp:853-861`,
+/// `SMSG_MOVE_KNOCK_BACK = 0x2E03`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MoveKnockBack {
+    pub mover_guid: ObjectGuid,
+    pub sequence_index: u32,
+    pub direction_x: f32,
+    pub direction_y: f32,
+    pub speeds: MoveKnockBackSpeeds,
+}
+
+impl ServerPacket for MoveKnockBack {
+    const OPCODE: ServerOpcodes = ServerOpcodes::MoveKnockBack;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_packed_guid(&self.mover_guid);
+        pkt.write_uint32(self.sequence_index);
+        pkt.write_float(self.direction_x);
+        pkt.write_float(self.direction_y);
+        pkt.write_float(self.speeds.horz_speed);
+        pkt.write_float(self.speeds.vert_speed);
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct MoveKnockBackAck {
     pub ack: MovementAck,
