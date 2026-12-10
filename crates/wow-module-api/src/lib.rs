@@ -34,7 +34,9 @@ mod decision;
 mod effect;
 mod hook;
 mod player;
+mod policy;
 mod registry;
+mod state;
 mod world;
 
 pub use chat::{ChatKind, ChatMessageSnapshot, ChatModule, ChatOutcome};
@@ -53,9 +55,19 @@ pub use player::{
     PlayerHook, PlayerLevelChangedSnapshot, PlayerLogoutSnapshot, PlayerModule,
     PlayerMoneyChangedSnapshot, QuestAcceptedSnapshot, QuestRewardedSnapshot, SpellCastSnapshot,
 };
+pub use policy::{
+    MAX_XP_FLAT_BONUS, MAX_XP_MULTIPLIER_PERCENT, MIN_XP_FLAT_BONUS, XpGainSnapshot, XpGainSource,
+    XpPolicyConflict, XpPolicyContribution, XpPolicyModule, XpPolicyResolution, XpPolicyTraceEntry,
+};
 pub use registry::{
     HookFamily, ModuleDescriptor, ModuleHooks, ModuleId, ModuleRegistrationError, ModuleRegistry,
     ModuleVersion, module_callback_in_progress,
+};
+pub use state::{
+    ExecutorKind, IncarnationStamp, MAX_MODULE_STATE_KEYS, MAX_STATE_VALUE_BYTES, ModuleStateError,
+    ModuleStateStore, RewardAdmission, RewardReceiptKey, RewardReceiptLedger, RewardReceiptStatus,
+    StateFormatVersion, StateKey, StateLifecycleEvent, StatePortabilityError, StateScope,
+    StateValue, validate_state_portability,
 };
 pub use world::{
     ConfigLoadedSnapshot, WorldEffect, WorldEffects, WorldModule, WorldShutdownSnapshot,
@@ -78,3 +90,7 @@ pub const COMPATIBLE_SOURCE_APIS: &[&str] = &["1", "2"];
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stateful_tests.rs"]
+mod stateful_tests;

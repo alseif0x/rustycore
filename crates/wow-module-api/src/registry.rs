@@ -25,6 +25,11 @@ use crate::player::{
     PlayerLevelChangedSnapshot, PlayerLogoutSnapshot, PlayerModule, PlayerMoneyChangedSnapshot,
     QuestAcceptedSnapshot, QuestRewardedSnapshot, SpellCastSnapshot,
 };
+use crate::policy::{
+    XpGainSnapshot, XpPolicyConflict, XpPolicyContribution, XpPolicyModule, XpPolicyResolution,
+    XpPolicyTraceEntry, apply_xp_contribution,
+};
+use crate::state::ExecutorKind;
 use crate::world::{
     ConfigLoadedSnapshot, WorldEffect, WorldEffects, WorldModule, WorldShutdownSnapshot,
     WorldStartupSnapshot, WorldUpdateSnapshot,
@@ -36,7 +41,7 @@ use crate::world::{
 /// escaping: lowercase ASCII letters, digits, `_` and `.`, starting with a
 /// letter. Rejecting at construction means the registry never holds one that
 /// cannot be rendered.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ModuleId(String);
 
 impl ModuleId {
@@ -143,6 +148,12 @@ pub enum ModuleRegistrationError {
     },
     /// A module refused its configuration, so it never registered.
     Configuration(crate::ModuleConfigError),
+    /// Two modules claimed exclusive ownership of the same policy hook family.
+    ExclusivePolicyConflict {
+        family: HookFamily,
+        existing: String,
+        incoming: String,
+    },
 }
 
 impl From<crate::ModuleConfigError> for ModuleRegistrationError {
@@ -161,6 +172,14 @@ impl fmt::Display for ModuleRegistrationError {
             Self::DuplicateId { id } => write!(f, "module {id} is already registered"),
             Self::NoHooks { id } => write!(f, "module {id} registered no hook family"),
             Self::Configuration(error) => write!(f, "{error}"),
+            Self::ExclusivePolicyConflict {
+                family,
+                existing,
+                incoming,
+            } => write!(
+                f,
+                "module {incoming} conflicts with exclusive {family:?} policy owner {existing}"
+            ),
         }
     }
 }
@@ -226,6 +245,9 @@ pub enum HookFamily {
     /// added to the world and died. AzerothCore `AllCreatureScript` and
     /// `UnitScript`.
     Creature,
+    /// Pre-decision XP policy hook of [`XpPolicyModule`] (#583 M0,
+    /// `Player.cpp:2189-2226`).
+    XpPolicy,
 }
 
 /// The hook families one module offers (source API 2).
@@ -241,6 +263,8 @@ pub struct ModuleHooks {
     world: Option<Arc<dyn WorldModule>>,
     chat: Option<Arc<dyn ChatModule>>,
     creature: Option<Arc<dyn CreatureModule>>,
+    xp_policy: Option<Arc<dyn XpPolicyModule>>,
+    executor: ExecutorKind,
 }
 
 impl ModuleHooks {
@@ -285,6 +309,26 @@ impl ModuleHooks {
         self
     }
 
+    /// Offer the `xp.policy` pre-decision family (#583 M0).
+    #[must_use]
+    pub fn xp_policy(mut self, module: Arc<dyn XpPolicyModule>) -> Self {
+        self.xp_policy = Some(module);
+        self
+    }
+
+    /// Declare which execution adapter backs this module (`Native` by default).
+    #[must_use]
+    pub fn executor(mut self, executor: ExecutorKind) -> Self {
+        self.executor = executor;
+        self
+    }
+
+    /// Execution adapter declared for this module.
+    #[must_use]
+    pub fn executor_kind(&self) -> ExecutorKind {
+        self.executor
+    }
+
     /// Whether this set offers `family`.
     #[must_use]
     pub fn offers(&self, family: HookFamily) -> bool {
@@ -294,6 +338,7 @@ impl ModuleHooks {
             HookFamily::World => self.world.is_some(),
             HookFamily::Chat => self.chat.is_some(),
             HookFamily::Creature => self.creature.is_some(),
+            HookFamily::XpPolicy => self.xp_policy.is_some(),
         }
     }
 
@@ -317,6 +362,7 @@ impl ModuleHooks {
             && self.world.is_none()
             && self.chat.is_none()
             && self.creature.is_none()
+            && self.xp_policy.is_none()
     }
 }
 
@@ -365,6 +411,24 @@ impl ModuleRegistry {
         if hooks.is_empty() {
             return Err(ModuleRegistrationError::NoHooks {
                 id: descriptor.id.to_string(),
+            });
+        }
+        if hooks
+            .xp_policy
+            .as_ref()
+            .is_some_and(|policy| policy.is_exclusive_xp_policy())
+            && let Some((existing_id, _)) = self.modules.iter().find(|(_, entry)| {
+                entry
+                    .hooks
+                    .xp_policy
+                    .as_ref()
+                    .is_some_and(|policy| policy.is_exclusive_xp_policy())
+            })
+        {
+            return Err(ModuleRegistrationError::ExclusivePolicyConflict {
+                family: HookFamily::XpPolicy,
+                existing: existing_id.to_string(),
+                incoming: descriptor.id.to_string(),
             });
         }
         self.modules.insert(
@@ -426,6 +490,12 @@ impl ModuleRegistry {
     #[must_use]
     pub fn descriptors(&self) -> Vec<&ModuleDescriptor> {
         self.modules.values().map(|m| &m.descriptor).collect()
+    }
+
+    /// Return the execution adapter registered for `id`, if registered.
+    #[must_use]
+    pub fn executor_of(&self, id: &ModuleId) -> Option<ExecutorKind> {
+        self.modules.get(id).map(|m| m.hooks.executor_kind())
     }
 
     /// Run every registered login module and return the validated batch.
@@ -663,6 +733,68 @@ impl ModuleRegistry {
             denied_by: None,
             disabled,
         }
+    }
+
+    /// `xp.policy`, a pre-decision composed in deterministic `ModuleId` order (#583 M0).
+    ///
+    /// Each enabled module offering [`HookFamily::XpPolicy`] receives the
+    /// immutable [`XpGainSnapshot`] and returns a bounded [`XpPolicyContribution`].
+    /// Contributions are applied in order and recorded in `trace` for
+    /// explainable provenance. A panicking module is caught and disabled; two
+    /// modules issuing [`XpPolicyContribution::ExclusiveOverride`] on the same
+    /// decision fail closed with [`XpPolicyConflict`].
+    pub fn dispatch_xp_gain_policy(
+        &self,
+        snapshot: &XpGainSnapshot,
+    ) -> Result<XpPolicyResolution, XpPolicyConflict> {
+        let mut running_xp = snapshot.base_xp;
+        let mut trace = Vec::new();
+        let mut disabled = Vec::new();
+        let mut exclusive_owner: Option<ModuleId> = None;
+
+        for (id, entry) in &self.modules {
+            if entry.disabled.load(Ordering::Acquire) {
+                continue;
+            }
+            let Some(module) = entry.hooks.xp_policy.as_ref() else {
+                continue;
+            };
+            let decided = catch_unwind(AssertUnwindSafe(|| {
+                let _scope = CallbackScope::enter();
+                module.on_xp_gain(snapshot)
+            }));
+            match decided {
+                Err(_) => {
+                    entry.disabled.store(true, Ordering::Release);
+                    disabled.push(id.clone());
+                }
+                Ok(contribution) => {
+                    if matches!(contribution, XpPolicyContribution::ExclusiveOverride(_)) {
+                        if let Some(first_module) = exclusive_owner {
+                            return Err(XpPolicyConflict {
+                                first_module,
+                                second_module: id.clone(),
+                            });
+                        }
+                        exclusive_owner = Some(id.clone());
+                    }
+                    let (applied, next_xp) = apply_xp_contribution(running_xp, contribution);
+                    running_xp = next_xp;
+                    trace.push(XpPolicyTraceEntry {
+                        module_id: id.clone(),
+                        contribution: applied,
+                        resulting_xp: running_xp,
+                    });
+                }
+            }
+        }
+
+        Ok(XpPolicyResolution {
+            base_xp: snapshot.base_xp,
+            final_xp: running_xp,
+            trace,
+            disabled,
+        })
     }
 
     /// Visit, in `ModuleId` order, every enabled module offering one
