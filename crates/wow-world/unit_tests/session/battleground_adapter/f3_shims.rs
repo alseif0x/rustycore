@@ -46,44 +46,12 @@ impl crate::session::WorldSession {
             .represented_battlemaster_hellos_like_cpp()
     }
     #[cfg(test)]
-    pub(crate) fn represented_battlefield_lists_like_cpp(
-        &self,
-    ) -> &[RepresentedBattlefieldListLikeCpp] {
-        self.fixtures
-            .battleground
-            .represented_battlefield_lists_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_battlemaster_joins_like_cpp(
-        &self,
-    ) -> &[RepresentedBattlemasterJoinLikeCpp] {
-        self.fixtures
-            .battleground
-            .represented_battlemaster_joins_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_battlemaster_join_arenas_like_cpp(
-        &self,
-    ) -> &[RepresentedBattlemasterJoinArenaLikeCpp] {
-        self.fixtures
-            .battleground
-            .represented_battlemaster_join_arenas_like_cpp()
-    }
-    #[cfg(test)]
     pub(crate) fn represented_battlemaster_join_skirmishes_like_cpp(
         &self,
     ) -> &[RepresentedBattlemasterJoinSkirmishLikeCpp] {
         self.fixtures
             .battleground
             .represented_battlemaster_join_skirmishes_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_battlefield_ports_like_cpp(
-        &self,
-    ) -> &[RepresentedBattlefieldPortLikeCpp] {
-        self.fixtures
-            .battleground
-            .represented_battlefield_ports_like_cpp()
     }
     #[cfg(test)]
     pub(crate) fn represented_wargame_invite_acceptances_like_cpp(

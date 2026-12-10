@@ -25,6 +25,18 @@ pub use pending_raid_lock::{
     complete_instance_map_player_entry_if_registered_like_cpp, start_raid_lock_on_map_entry,
 };
 mod state;
+#[cfg(test)]
+#[path = "../unit_tests/support.rs"]
+mod test_host_support;
+#[cfg(test)]
+#[path = "../unit_tests/battleground_tests.rs"]
+mod battleground_tests;
+#[cfg(test)]
+#[path = "../unit_tests/dungeon_finding_tests.rs"]
+mod dungeon_finding_tests;
+#[cfg(test)]
+#[path = "../unit_tests/instance_lock_and_difficulty_tests.rs"]
+mod instance_lock_and_difficulty_tests;
 
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,

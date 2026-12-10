@@ -61,38 +61,6 @@ pub(crate) fn battlemaster_hello_packet(unit: ObjectGuid) -> WorldPacket {
     pkt
 }
 
-pub(crate) fn battlefield_list_packet(list_id: i32) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(list_id);
-    pkt.reset_read();
-    pkt
-}
-
-pub(crate) fn battlemaster_join_packet(
-    queue_ids: &[u64],
-    roles: u8,
-    blacklist_map: [i32; 2],
-) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint32(queue_ids.len() as u32);
-    pkt.write_uint8(roles);
-    pkt.write_int32(blacklist_map[0]);
-    pkt.write_int32(blacklist_map[1]);
-    for queue_id in queue_ids {
-        pkt.write_uint64(*queue_id);
-    }
-    pkt.reset_read();
-    pkt
-}
-
-pub(crate) fn battlemaster_join_arena_packet(team_size_index: u8, roles: u8) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint8(team_size_index);
-    pkt.write_uint8(roles);
-    pkt.reset_read();
-    pkt
-}
-
 pub(crate) fn battlemaster_join_skirmish_packet(
     bg_type_id: u32,
     bracket_id: u32,
@@ -104,27 +72,6 @@ pub(crate) fn battlemaster_join_skirmish_packet(
     pkt.write_uint32(bracket_id);
     pkt.write_uint8(as_group);
     pkt.write_uint8(is_rated);
-    pkt.reset_read();
-    pkt
-}
-
-pub(crate) fn battlefield_port_packet(
-    requester_guid: ObjectGuid,
-    slot: u32,
-    ride_type: u32,
-    time: i64,
-    unknown925: bool,
-    accepted_invite: bool,
-) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_packed_guid(&requester_guid);
-    pkt.write_uint32(slot);
-    pkt.write_uint32(ride_type);
-    pkt.write_int64(time);
-    pkt.write_bit(unknown925);
-    pkt.flush_bits();
-    pkt.write_bit(accepted_invite);
-    pkt.flush_bits();
     pkt.reset_read();
     pkt
 }

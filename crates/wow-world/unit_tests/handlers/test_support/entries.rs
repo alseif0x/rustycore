@@ -99,19 +99,6 @@ pub(crate) fn graveyard_team_condition(zone_id: u32, safe_loc_id: u32, team: u32
     }
 }
 
-pub(crate) fn battleground_queue_id_like_cpp(
-    battlemaster_list_id: u16,
-    queue_type: u8,
-    rated: bool,
-    team_size: u8,
-) -> u64 {
-    u64::from(battlemaster_list_id)
-        | (u64::from(queue_type & 0x0F) << 16)
-        | (u64::from(u8::from(rated)) << 20)
-        | (u64::from(team_size & 0x3F) << 24)
-        | 0x1F10_0000_0000_0000
-}
-
 pub(crate) fn battlemaster_entry_like_cpp(
     id: u32,
     instance_type: i8,
