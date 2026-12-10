@@ -5,7 +5,7 @@
 
 use super::*;
 
-#[path = "scenarios_misc_2/spell_cast_hook.rs"]
+#[path = "spell_targets_and_time_sync/spell_cast_hook.rs"]
 mod spell_cast_hook;
 
 #[tokio::test]

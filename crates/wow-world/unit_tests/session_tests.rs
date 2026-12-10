@@ -82,30 +82,38 @@ mod scenarios_login_1;
 mod scenarios_login_2;
 #[path = "session/tests/scenarios_loot.rs"]
 mod scenarios_loot;
-#[path = "session/tests/scenarios_misc_1.rs"]
-mod scenarios_misc_1;
-#[path = "session/tests/scenarios_misc_10.rs"]
-mod scenarios_misc_10;
-#[path = "session/tests/scenarios_misc_11.rs"]
-mod scenarios_misc_11;
-#[path = "session/tests/scenarios_misc_12.rs"]
-mod scenarios_misc_12;
-#[path = "session/tests/scenarios_misc_2.rs"]
-mod scenarios_misc_2;
-#[path = "session/tests/scenarios_misc_3.rs"]
-mod scenarios_misc_3;
-#[path = "session/tests/scenarios_misc_4.rs"]
-mod scenarios_misc_4;
-#[path = "session/tests/scenarios_misc_5.rs"]
-mod scenarios_misc_5;
-#[path = "session/tests/scenarios_misc_6.rs"]
-mod scenarios_misc_6;
-#[path = "session/tests/scenarios_misc_7.rs"]
-mod scenarios_misc_7;
-#[path = "session/tests/scenarios_misc_8.rs"]
-mod scenarios_misc_8;
-#[path = "session/tests/scenarios_misc_9.rs"]
-mod scenarios_misc_9;
+#[path = "session/tests/seasonal_conditions_and_summon.rs"]
+mod seasonal_conditions_and_summon;
+#[path = "session/tests/spell_targets_and_time_sync.rs"]
+mod spell_targets_and_time_sync;
+#[path = "session/tests/publication_and_interaction/durability_publication.rs"]
+mod durability_publication;
+#[path = "session/tests/publication_and_interaction/dynamic_object_snapshots.rs"]
+mod dynamic_object_snapshots;
+#[path = "session/tests/publication_and_interaction/map_value_publication.rs"]
+mod map_value_publication;
+#[path = "session/tests/publication_and_interaction/rest_and_far_sight.rs"]
+mod rest_and_far_sight;
+#[path = "session/tests/publication_and_interaction/trainer_interaction.rs"]
+mod trainer_interaction;
+#[path = "session/tests/canonical_player_ownership/vitals_and_interaction.rs"]
+mod canonical_player_vitals_and_interaction;
+#[path = "session/tests/canonical_player_ownership/lifecycle_and_access.rs"]
+mod canonical_player_lifecycle_and_access;
+#[path = "session/tests/vehicles_and_bootstrap.rs"]
+mod vehicles_and_bootstrap;
+#[path = "session/tests/xp_and_rest/rested_xp_and_taverns.rs"]
+mod rested_xp_and_taverns;
+#[path = "session/tests/xp_and_rest/give_xp_and_vitals_sync.rs"]
+mod give_xp_and_vitals_sync;
+#[path = "session/tests/zone_exploration.rs"]
+mod zone_exploration;
+#[path = "session/tests/player_attack_and_tutorials.rs"]
+mod player_attack_and_tutorials;
+#[path = "session/tests/pvp_reactions_and_session_state.rs"]
+mod pvp_reactions_and_session_state;
+#[path = "session/tests/gameobject_ticks_and_reactions.rs"]
+mod gameobject_ticks_and_reactions;
 #[path = "session/tests/scenarios_money.rs"]
 mod scenarios_money;
 #[path = "session/tests/scenarios_movement_1.rs"]
