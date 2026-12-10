@@ -11,6 +11,9 @@ mod login_spell_application;
 pub mod login_spell_rules;
 pub mod melee_damage;
 pub mod melee_rules;
+#[cfg(test)]
+#[path = "../unit_tests/absorb_and_positivity_tests.rs"]
+mod absorb_and_positivity_tests;
 mod module_hooks;
 pub mod player_cast;
 mod player_cast_session;

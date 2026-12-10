@@ -101,5 +101,6 @@ pub(in crate::session) fn committed_groups_like_cpp(
         inventory_items: expected.inventory_items && committed.inventory_items,
         currencies: expected.currencies && committed.currencies,
         quest_statuses: expected.quest_statuses && committed.quest_statuses,
+        trait_configs: expected.trait_configs && committed.trait_configs,
     }
 }

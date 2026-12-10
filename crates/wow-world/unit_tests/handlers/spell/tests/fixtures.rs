@@ -617,21 +617,4 @@ pub(super) fn install_canonical_totem_for_session(
     );
     (player_guid, totem_guid)
 }
-pub(super) fn condition(
-    else_group: u32,
-    condition_type_or_reference: i32,
-    value1: u32,
-    negative: bool,
-) -> LootConditionRowLikeCpp {
-    LootConditionRowLikeCpp {
-        else_group,
-        condition_type_or_reference,
-        condition_target: 0,
-        value1,
-        value2: 0,
-        value3: 0,
-        string_value1: String::new(),
-        negative,
-        script_name: String::new(),
-    }
-}
+
