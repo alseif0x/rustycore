@@ -77,29 +77,6 @@ async fn master_loot_item_target_not_allowed_for_loot_sends_master_other_like_cp
     assert_eq!(sent.read_packed_guid().unwrap(), loot_object);
     assert_eq!(sent.read_uint8().unwrap(), LOOT_ERROR_MASTER_OTHER_LIKE_CPP);
 }
-#[test]
-fn master_loot_inventory_result_mapping_matches_cpp_errors() {
-    assert_eq!(
-        super::super::master_loot_error_for_inventory_result_like_cpp(InventoryResult::Ok),
-        None
-    );
-    assert_eq!(
-        super::super::master_loot_error_for_inventory_result_like_cpp(
-            InventoryResult::ItemMaxCount
-        ),
-        Some(LOOT_ERROR_MASTER_UNIQUE_ITEM_LIKE_CPP)
-    );
-    assert_eq!(
-        super::super::master_loot_error_for_inventory_result_like_cpp(InventoryResult::InvFull),
-        Some(wow_packet::packets::loot::LOOT_ERROR_MASTER_INV_FULL_LIKE_CPP)
-    );
-    assert_eq!(
-        super::super::master_loot_error_for_inventory_result_like_cpp(
-            InventoryResult::CantEquipEver
-        ),
-        Some(LOOT_ERROR_MASTER_OTHER_LIKE_CPP)
-    );
-}
 #[tokio::test]
 async fn master_loot_item_self_target_can_store_maps_unique_error_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();

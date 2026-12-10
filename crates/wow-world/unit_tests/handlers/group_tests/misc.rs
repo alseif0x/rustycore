@@ -136,23 +136,6 @@ async fn lfg_uninvite_against_leader_passes_gate_without_removal_like_cpp() {
     let _ = send_rx;
 }
 #[test]
-fn ready_check_start_gate_allows_leader_or_assistant_only_like_cpp() {
-    let leader = ObjectGuid::create_player(1, 42);
-    let assistant = ObjectGuid::create_player(1, 43);
-    let member = ObjectGuid::create_player(1, 44);
-    let mut group = GroupInfo::new(leader);
-    group.add_member(assistant);
-    group.add_member(member);
-    group.convert_to_raid_like_cpp();
-    group
-        .set_assistant_leader_flag_like_cpp(assistant, true)
-        .unwrap();
-
-    assert!(sender_can_start_ready_check_like_cpp(&group, leader));
-    assert!(sender_can_start_ready_check_like_cpp(&group, assistant));
-    assert!(!sender_can_start_ready_check_like_cpp(&group, member));
-}
-#[test]
 fn ready_check_response_dispatch_metadata_matches_cpp() {
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == ClientOpcodes::ReadyCheckResponse)

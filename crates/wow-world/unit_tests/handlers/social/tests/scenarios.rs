@@ -142,31 +142,6 @@ async fn committed_remove_publishes_after_the_port_returns() {
 }
 
 #[test]
-fn normalize_player_name_empty_rejects_like_cpp() {
-    assert_eq!(normalize_player_name_like_cpp(""), None);
-}
-
-#[test]
-fn normalize_player_name_capitalizes_first_and_lowers_rest_like_cpp() {
-    assert_eq!(
-        normalize_player_name_like_cpp("tHrAlL").as_deref(),
-        Some("Thrall")
-    );
-    assert_eq!(
-        normalize_player_name_like_cpp("jaina").as_deref(),
-        Some("Jaina")
-    );
-}
-
-#[test]
-fn normalize_player_name_handles_unicode_case_like_cpp_wide_string_path() {
-    assert_eq!(
-        normalize_player_name_like_cpp("éLUNE").as_deref(),
-        Some("Élune")
-    );
-}
-
-#[test]
 fn del_ignore_dispatch_metadata_matches_cpp() {
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == ClientOpcodes::DelIgnore)

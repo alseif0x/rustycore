@@ -17,6 +17,9 @@ mod quest;
 mod quest_handlers;
 mod quest_query_handlers;
 mod quest_session;
+#[cfg(test)]
+#[path = "../unit_tests/quest_rules_tests.rs"]
+mod quest_rules_tests;
 pub use quest::QuestEligibilityCx;
 pub use quest::QuestRewardDurablePlanLikeCpp;
 pub use quest::add_currency_quest_reward_like_cpp;

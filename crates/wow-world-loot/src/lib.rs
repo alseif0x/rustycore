@@ -7,6 +7,9 @@ mod response;
 mod roll_values;
 mod state;
 pub mod storage_plans;
+#[cfg(test)]
+#[path = "../unit_tests/loot_response_and_roll_tests.rs"]
+mod loot_response_and_roll_tests;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use contracts::RepresentedLootRollCriteriaEvent;

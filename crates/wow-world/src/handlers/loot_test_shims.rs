@@ -59,13 +59,10 @@ pub(crate) use wow_world_loot::{
 pub(crate) use wow_world_loot::{loot_item_context, start_loot_roll_packet_like_cpp};
 pub(crate) use wow_world_loot_ops::{
     LOOT_MODE_DEFAULT_LIKE_CPP, LOOT_MODE_JUNK_FISH_LIKE_CPP, LootClaimPersistenceWorkerError,
-    RepresentedGameObjectLootInstallObservationLikeCpp, disenchant_loot_template_frame_like_cpp,
+    RepresentedGameObjectLootInstallObservationLikeCpp,
     generated_creature_loot_item_to_entry_like_cpp,
     generated_shared_gameobject_loot_item_to_entry_like_cpp,
-    master_loot_error_for_inventory_result_like_cpp,
     record_represented_gameobject_chest_release_metadata_like_cpp,
-    represented_disenchant_loot_plain_row_can_roll_like_cpp,
-    represented_disenchant_loot_reference_row_can_roll_like_cpp,
     represented_gameobject_loot_install_observation_like_cpp,
     represented_loot_object_guid_like_cpp, spawn_loot_claim_persistence_worker_like_cpp,
     spawn_loot_item_persistence_worker_like_cpp,

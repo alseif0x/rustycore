@@ -14,12 +14,12 @@ use crate::LootTemplateRow;
 use crate::loot_template_rules::{
     ITEM_FLAGS_CU_FOLLOW_LOOT_RULES_LIKE_CPP, ITEM_FLAGS_CU_IGNORE_QUEST_STATUS_LIKE_CPP,
     ItemTemplateAddonLootMetadataLikeCpp, LOOT_MODE_DEFAULT_LIKE_CPP,
-    add_loot_item_stacks_like_cpp,
-    add_loot_template_row_item_like_cpp, apply_wrapped_gift_transform_like_cpp,
-    item_loot_quest_status_allows_like_cpp, loot_entry_flags_for_row_metadata_like_cpp,
-    loot_template_group_row_can_roll_like_cpp, loot_template_plain_row_can_roll_like_cpp,
-    loot_template_reference_row_can_roll_like_cpp, normalize_item_money_loot_bounds_like_cpp,
-    player_class_mask_like_cpp, player_quest_status_mask_like_cpp, player_race_mask_like_cpp,
+    add_loot_item_stacks_like_cpp, add_loot_template_row_item_like_cpp,
+    apply_wrapped_gift_transform_like_cpp, item_loot_quest_status_allows_like_cpp,
+    loot_entry_flags_for_row_metadata_like_cpp, loot_template_group_row_can_roll_like_cpp,
+    loot_template_plain_row_can_roll_like_cpp, loot_template_reference_row_can_roll_like_cpp,
+    normalize_item_money_loot_bounds_like_cpp, player_class_mask_like_cpp,
+    player_quest_status_mask_like_cpp, player_race_mask_like_cpp,
     referenced_loot_max_count_like_cpp, roll_chance_with_rate_like_cpp,
     roll_group_loot_row_like_cpp,
 };
@@ -481,4 +481,16 @@ fn add_loot_item_stacks_caps_like_cpp_max_nr_loot_items() {
     add_loot_item_stacks_like_cpp(&mut capped, 25, 100, 1, Default::default());
     assert_eq!(capped.len(), 18);
     assert_eq!(capped[17].loot_list_id, 17);
+}
+
+#[test]
+fn stored_item_money_completion_applies_db_delta_to_divergent_runtime_base_like_cpp() {
+    let (db_after, durable_delta) =
+        crate::loot_delivery_contracts::loot_money_durable_outcome_like_cpp(100, 7);
+    let runtime_before = 500;
+    let runtime_after = runtime_before + durable_delta;
+
+    assert_eq!(db_after, 107);
+    assert_eq!(runtime_after, 507);
+    assert_ne!(runtime_after, db_after);
 }

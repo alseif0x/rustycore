@@ -16,6 +16,9 @@ mod loot_handlers;
 mod loot_release;
 mod module_hooks;
 mod session_loot;
+#[cfg(test)]
+#[path = "../unit_tests/loot_ops_rules_tests.rs"]
+mod loot_ops_rules_tests;
 pub use loot_handlers::{
     LootHandlerCxLikeCpp, LootHandlerHostLikeCpp, register_loot_handlers_like_cpp,
 };

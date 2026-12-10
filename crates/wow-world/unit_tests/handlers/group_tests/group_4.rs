@@ -625,66 +625,6 @@ async fn minimap_ping_party_index_none_keeps_home_fanout_like_cpp() {
         "PartyIndex=None must keep represented HOME fanout"
     );
 }
-#[test]
-fn current_group_guid_accepts_valid_cached_group() {
-    let sender = ObjectGuid::create_player(1, 42);
-    let other = ObjectGuid::create_player(1, 43);
-    let group_registry = GroupRegistry::default();
-    let mut group = GroupInfo::new(sender);
-    group.add_member(other);
-    let group_guid = group.group_guid;
-    group_registry.register_group_like_cpp(group_guid, group);
-
-    let result = current_group_guid_like_cpp(&group_registry, Some(group_guid), sender, None);
-    assert_eq!(result, Some(group_guid), "valid cache must be accepted");
-}
-#[test]
-fn current_group_guid_ignores_stale_cache_and_finds_real_group() {
-    let sender = ObjectGuid::create_player(1, 42);
-    let other = ObjectGuid::create_player(1, 43);
-    let stale_leader = ObjectGuid::create_player(1, 99);
-
-    let group_registry = GroupRegistry::default();
-
-    // Stale group: sender is NOT a member.
-    let mut stale_group = GroupInfo::new(stale_leader);
-    stale_group.add_member(other);
-    let stale_guid = stale_group.group_guid;
-    group_registry.register_group_like_cpp(stale_guid, stale_group);
-
-    // Real group: sender IS a member.
-    let mut real_group = GroupInfo::new(sender);
-    real_group.add_member(other);
-    let real_guid = real_group.group_guid;
-    group_registry.register_group_like_cpp(real_guid, real_group);
-
-    // Cache points to stale group.
-    let result = current_group_guid_like_cpp(&group_registry, Some(stale_guid), sender, None);
-    assert_eq!(
-        result,
-        Some(real_guid),
-        "stale cache must be bypassed; real group found by scan"
-    );
-}
-#[test]
-fn current_group_guid_returns_none_when_sender_not_in_any_group() {
-    let sender = ObjectGuid::create_player(1, 42);
-    let other = ObjectGuid::create_player(1, 43);
-
-    let group_registry = GroupRegistry::default();
-    let group = GroupInfo::new(other);
-    let group_guid = group.group_guid;
-    group_registry.register_group_like_cpp(group_guid, group);
-
-    let result = current_group_guid_like_cpp(&group_registry, Some(group_guid), sender, None);
-    assert_eq!(result, None, "sender not in any group must return None");
-
-    let result_no_cache = current_group_guid_like_cpp(&group_registry, None, sender, None);
-    assert_eq!(
-        result_no_cache, None,
-        "no cache + no membership must return None"
-    );
-}
 #[tokio::test]
 async fn minimap_ping_stale_cache_does_not_fanout_to_other_group() {
     // Scenario: self.group_guid points to a group where sender is NOT a member.
@@ -820,55 +760,5 @@ async fn ready_check_stale_cache_uses_real_group_for_mutation_and_fanout() {
     assert!(
         !stale_group.ready_check_started,
         "stale group must not have ready check"
-    );
-}
-#[test]
-fn current_group_guid_respects_party_index_category_like_cpp() {
-    let sender = ObjectGuid::create_player(1, 42);
-    let home_member = ObjectGuid::create_player(1, 43);
-    let instance_member = ObjectGuid::create_player(1, 44);
-    let stale_leader = ObjectGuid::create_player(1, 99);
-
-    let group_registry = GroupRegistry::default();
-
-    let mut home_group = GroupInfo::new(sender);
-    home_group.add_member(home_member);
-    let home_guid = home_group.group_guid;
-    group_registry.register_group_like_cpp(home_guid, home_group);
-
-    let mut stale_group = GroupInfo::new(stale_leader);
-    stale_group.add_member(instance_member);
-    let stale_guid = stale_group.group_guid;
-    group_registry.register_group_like_cpp(stale_guid, stale_group);
-
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(home_guid), sender, None),
-        Some(home_guid),
-        "PartyIndex=None keeps represented #791 current-group semantics"
-    );
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(home_guid), sender, Some(0)),
-        Some(home_guid),
-        "PartyIndex HOME resolves represented HOME group"
-    );
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(home_guid), sender, Some(1)),
-        None,
-        "PartyIndex INSTANCE must not fall back to represented HOME group"
-    );
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(home_guid), sender, Some(2)),
-        None,
-        "PartyIndex >= MAX_GROUP_CATEGORY returns None"
-    );
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(stale_guid), sender, Some(0)),
-        Some(home_guid),
-        "stale cache cannot authorize, fallback membership still respects HOME category"
-    );
-    assert_eq!(
-        current_group_guid_like_cpp(&group_registry, Some(stale_guid), sender, Some(1)),
-        None,
-        "stale cache fallback must not resolve HOME for requested INSTANCE"
     );
 }

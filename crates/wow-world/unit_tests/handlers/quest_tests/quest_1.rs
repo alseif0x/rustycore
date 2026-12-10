@@ -5,40 +5,6 @@
 
 use super::*;
 
-#[test]
-fn quest_giver_query_quest_reads_respond_to_giver_as_bit_like_cpp() {
-    let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 123, 456);
-
-    for (bit_byte, expected) in [(0x80, true), (0x00, false), (0x01, false)] {
-        let mut packet = quest_giver_cmsg_packet(guid, 7001, bit_byte);
-        let (parsed_guid, quest_id, respond_to_giver) =
-            read_quest_giver_query_quest_like_cpp(&mut packet).unwrap();
-
-        assert_eq!(parsed_guid, guid);
-        assert_eq!(quest_id, 7001);
-        assert_eq!(
-            respond_to_giver, expected,
-            "C++ ReadBit reads the high bit; byte {bit_byte:#04x} must not be treated as bool"
-        );
-    }
-}
-#[test]
-fn quest_giver_accept_quest_reads_start_cheat_as_bit_like_cpp() {
-    let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 123, 456);
-
-    for (bit_byte, expected) in [(0x80, true), (0x00, false), (0x01, false)] {
-        let mut packet = quest_giver_cmsg_packet(guid, 7002, bit_byte);
-        let (parsed_guid, quest_id, start_cheat) =
-            read_quest_giver_accept_quest_like_cpp(&mut packet).unwrap();
-
-        assert_eq!(parsed_guid, guid);
-        assert_eq!(quest_id, 7002);
-        assert_eq!(
-            start_cheat, expected,
-            "C++ ReadBit reads the high bit; byte {bit_byte:#04x} must not be treated as bool"
-        );
-    }
-}
 #[tokio::test]
 async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
     let (mut session, send_rx) = make_session();
@@ -278,26 +244,6 @@ async fn quest_poi_query_filters_to_active_quest_slots_like_cpp() {
     assert_eq!(packet.read_int32().unwrap(), 1);
     assert_eq!(packet.read_int32().unwrap(), 77);
     assert_eq!(packet.read_int32().unwrap(), 1);
-}
-#[test]
-fn quest_poi_typed_rows_join_points_and_skip_unknown_groups_like_cpp() {
-    let store = build_quest_poi_store_like_cpp(
-        vec![QuestPoiPointLoadRowLikeCpp {
-            quest_id: 77,
-            idx1: 3,
-            x: 10,
-            y: 11,
-            z: 12,
-        }],
-        vec![
-            quest_poi_blob_row_like_cpp(77, 3),
-            quest_poi_blob_row_like_cpp(88, 9),
-        ],
-    );
-
-    assert_eq!(store.len(), 1);
-    assert_eq!(store[&77].blobs[0].points[0].x, 10);
-    assert!(!store.contains_key(&88));
 }
 #[tokio::test]
 async fn quest_poi_cache_consumes_typed_port_rows_and_caches_the_result() {
