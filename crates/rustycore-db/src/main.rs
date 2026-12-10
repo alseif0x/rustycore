@@ -11,6 +11,7 @@ use wow_database::migration::{
 };
 use wow_database::{Database, StatementDef, build_connection_string_with_ssl_like_cpp};
 
+mod endpoints;
 mod module;
 
 const EXIT_OK: u8 = 0;
@@ -67,6 +68,9 @@ async fn run(args: Vec<String>) -> Result<u8> {
     }
     if args.first().map(String::as_str) == Some("module") {
         return module::run(args[1..].to_vec()).await;
+    }
+    if args.first().map(String::as_str) == Some("endpoints") {
+        return endpoints::run(args[1..].to_vec()).await;
     }
     let cli = match Cli::parse(args) {
         Ok(cli) => cli,
@@ -284,6 +288,7 @@ fn print_human(output: &Output) {
 fn print_help() {
     println!(
         "rustycore-db <status|validate|migrate> [--dry-run] [--json] [--config PATH] [--manifest PATH] [--lock PATH]\n\
+         rustycore-db endpoints [--realm-id N] [--json] [--config PATH]\n\
          rustycore-db module <apply|remove|purge> <id> [--yes] [--json] [--config PATH] [--manifest PATH] [--lock PATH]\n\
          \nmigrate applies core migrations only; module SQL recorded in the lock (default modules.lock.toml)\n\
          is reported and validated, and changed only by the module commands, which are dry runs unless --yes:\n\
