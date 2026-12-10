@@ -217,17 +217,6 @@ impl PlayerLifecyclePortLikeCpp for HomebindPortFixtureLikeCpp {
     }
 }
 
-pub(super) fn test_item_enchantments_db_string(entries: &[(usize, i32, u32, i16)]) -> String {
-    let mut fields = vec!["0".to_string(); wow_entities::MAX_ENCHANTMENT_SLOT * 3];
-    for &(slot, id, duration, charges) in entries {
-        let base = slot * 3;
-        fields[base] = id.to_string();
-        fields[base + 1] = duration.to_string();
-        fields[base + 2] = charges.to_string();
-    }
-    fields.join(" ")
-}
-
 pub(super) fn map_corpse_session_with_port_like_cpp(
     outcome: PersistedMapCorpseLoadOutcomeLikeCpp,
 ) -> (

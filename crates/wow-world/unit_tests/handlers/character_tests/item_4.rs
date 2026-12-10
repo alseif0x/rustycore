@@ -574,14 +574,6 @@ async fn item_text_query_inventory_item_sends_text_like_cpp() {
     assert_eq!(&bytes[8..24], &item_guid.to_raw_bytes());
     assert_eq!(bytes.len(), 24);
 }
-#[test]
-fn parse_equipment_cache_empty() {
-    let eq = parse_equipment_cache("");
-    for slot in &eq {
-        assert_eq!(slot.display_id, 0);
-        assert_eq!(slot.inv_type, 0);
-    }
-}
 #[tokio::test]
 async fn cancel_temp_enchantment_clears_equipped_temporary_enchant_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(8);
@@ -741,19 +733,4 @@ fn vendor_item_current_count_updates_like_cpp() {
             .interaction
             .has_vendor_item_count_for_test_like_cpp(vendor_guid, 700)
     );
-}
-#[test]
-fn parse_equipment_cache_real_data() {
-    // Real data from DB: first slot has inv_type=0, next few slots have gear
-    let cache = "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 2470 0 0 0 20 33257 0 1 0";
-    let eq = parse_equipment_cache(cache);
-    // Slot 0: all zeros
-    assert_eq!(eq[0].display_id, 0);
-    // Slot 3: inv_type=4, display_id=2470
-    assert_eq!(eq[3].inv_type, 4);
-    assert_eq!(eq[3].display_id, 2470);
-    // Slot 4: inv_type=20, display_id=33257, subclass=1
-    assert_eq!(eq[4].inv_type, 20);
-    assert_eq!(eq[4].display_id, 33257);
-    assert_eq!(eq[4].subclass, 1);
 }

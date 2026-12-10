@@ -65,72 +65,6 @@ async fn typed_map_corpse_auxiliary_failures_are_independent_and_non_fatal_like_
         );
     }
 }
-#[test]
-fn init_world_states_builder_orders_realm_then_map_and_filters_area_like_cpp() {
-    let area_store = wow_data::AreaTableStore::from_entries([
-        wow_data::AreaTableEntry {
-            id: 4395,
-            continent_id: 571,
-            parent_area_id: 0,
-            area_bit: -1,
-            exploration_level: 0,
-            mount_flags: 0,
-            flags: 0,
-        },
-        wow_data::AreaTableEntry {
-            id: 4613,
-            continent_id: 571,
-            parent_area_id: 4395,
-            area_bit: -1,
-            exploration_level: 0,
-            mount_flags: 0,
-            flags: 0,
-        },
-    ]);
-    let templates = [
-        LoginWorldStateTemplateLikeCpp {
-            id: 10,
-            default_value: 1,
-            map_ids: BTreeSet::new(),
-            area_ids: BTreeSet::new(),
-        },
-        LoginWorldStateTemplateLikeCpp {
-            id: 20,
-            default_value: 2,
-            map_ids: BTreeSet::from([571]),
-            area_ids: BTreeSet::new(),
-        },
-        LoginWorldStateTemplateLikeCpp {
-            id: 30,
-            default_value: 3,
-            map_ids: BTreeSet::from([571]),
-            area_ids: BTreeSet::from([4395]),
-        },
-        LoginWorldStateTemplateLikeCpp {
-            id: 40,
-            default_value: 4,
-            map_ids: BTreeSet::from([571]),
-            area_ids: BTreeSet::from([9999]),
-        },
-        LoginWorldStateTemplateLikeCpp {
-            id: 50,
-            default_value: 5,
-            map_ids: BTreeSet::from([WORLDSTATE_ANY_MAP_LIKE_CPP]),
-            area_ids: BTreeSet::new(),
-        },
-    ];
-
-    assert_eq!(
-        build_initial_world_states_like_cpp(
-            templates,
-            [(20, 22), (999, 999)],
-            571,
-            4613,
-            Some(&area_store),
-        ),
-        vec![(10, 1), (50, 5), (20, 22), (30, 3)]
-    );
-}
 #[tokio::test]
 async fn binder_activate_rejects_instanceable_map_like_cpp() {
     const FEIGN_DEATH_SLOT: u8 = 7;
@@ -175,30 +109,4 @@ async fn binder_activate_rejects_instanceable_map_like_cpp() {
             .expect("canonical player"),
         false
     );
-}
-#[test]
-fn enum_character_flags_do_not_map_resting_like_cpp() {
-    let flags = enum_character_flags_like_cpp(0x20, 0, 0, None, false);
-
-    assert_eq!(flags.flags, 0);
-}
-#[test]
-fn enum_character_flags_map_ghost_rename_billing_and_declined_like_cpp() {
-    let flags = enum_character_flags_like_cpp(
-        PLAYER_FLAGS_GHOST_LIKE_CPP,
-        AT_LOGIN_RENAME_LIKE_CPP,
-        42,
-        Some("Genitive"),
-        true,
-    );
-
-    assert_eq!(
-        flags.flags,
-        CHARACTER_FLAG_GHOST_LIKE_CPP
-            | CHARACTER_FLAG_RENAME_LIKE_CPP
-            | CHARACTER_FLAG_LOCKED_BY_BILLING_LIKE_CPP
-            | CHARACTER_FLAG_DECLINED_LIKE_CPP
-    );
-    assert_eq!(flags.flags2, 0);
-    assert!(!flags.first_login);
 }

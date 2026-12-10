@@ -70,6 +70,9 @@ mod teleport_session;
 mod travel_handlers;
 mod vehicle_handlers;
 #[cfg(test)]
+#[path = "../unit_tests/creature_spawn_rules_tests.rs"]
+mod creature_spawn_rules_tests;
+#[cfg(test)]
 #[path = "../unit_tests/vehicle_handler_actions.rs"]
 mod vehicle_handler_actions_tests;
 mod vehicle_session;

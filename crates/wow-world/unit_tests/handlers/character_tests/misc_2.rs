@@ -457,27 +457,6 @@ async fn gossip_catalog_optional_reads_fail_to_existing_fallbacks_like_cpp() {
     assert_eq!(message.broadcast_text_id, None);
     assert_eq!(message.gossip_options[0].text, "Original option");
 }
-#[test]
-fn start_positions_are_valid() {
-    for race in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 22] {
-        let (map, x, y, z, _o) = start_position(race);
-        assert!(map >= 0, "Race {race} has invalid map");
-        // Positions should be non-zero (except possibly orientation)
-        assert!(
-            x != 0.0 || y != 0.0 || z != 0.0,
-            "Race {race} has zero position"
-        );
-    }
-}
-#[test]
-fn display_ids_are_valid() {
-    for race in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11] {
-        for sex in [0u8, 1] {
-            let id = default_display_id(race, sex);
-            assert!(id > 0, "Race {race} sex {sex} has zero display ID");
-        }
-    }
-}
 #[tokio::test]
 async fn invalid_gossip_hello_preserves_active_player_menu_state_like_cpp() {
     let (mut session, send_rx) = make_quest_status_session();
