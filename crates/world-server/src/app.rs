@@ -1132,8 +1132,6 @@ async fn run_inner(
             gem_properties_store: Arc::clone(&items.gem_properties_store),
             skill_store: Arc::clone(&skills.skill_store),
             trait_definition_store: Arc::clone(&skills.trait_definition_store),
-            trait_definition_locale_store: Arc::clone(&skills.trait_definition_locale_store),
-            trait_currency_source_locale_store: Arc::clone(&skills.trait_currency_source_locale_store),
             trait_tree_skill_line_index: Arc::clone(&skills.trait_tree_skill_line_index),
             skill_line_store: Arc::clone(&skills.skill_line_store),
             skill_tiers_store: Arc::clone(&skills.skill_tiers_store),
