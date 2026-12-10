@@ -298,43 +298,6 @@ pub(crate) fn canonical_player_pending_bind_for_test_like_cpp(
         .flatten()
 }
 
-pub(crate) fn install_represented_guild_bank_like_cpp(
-    session: &mut crate::session::WorldSession,
-    banker: ObjectGuid,
-    guild_id: u64,
-) {
-    let canonical = Arc::new(Mutex::new(wow_map::MapManager::default()));
-    let position = Position::new(14.0, 0.0, 0.0, 0.0);
-
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
-    session.set_represented_guild_id_like_cpp(guild_id);
-    session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.record_represented_gameobject_runtime_state_like_cpp(
-        571,
-        banker,
-        777,
-        position,
-        wow_entities::GAMEOBJECT_TYPE_GUILD_BANK as u8,
-    );
-
-    let mut gameobject = wow_entities::GameObject::new();
-    gameobject.world_mut().object_mut().create(banker);
-    gameobject.world_mut().object_mut().set_entry(777);
-    gameobject.world_mut().set_map(571, 0).unwrap();
-    gameobject.world_mut().relocate(position);
-    gameobject.world_mut().object_mut().add_to_world();
-    canonical
-        .lock()
-        .unwrap()
-        .create_world_map(571, 0)
-        .map_mut()
-        .insert_map_object_record(
-            wow_entities::MapObjectRecord::new_game_object(gameobject).unwrap(),
-        )
-        .unwrap();
-}
-
 fn misc_test_creature_create_data(
     guid: ObjectGuid,
     entry: u32,

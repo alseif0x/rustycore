@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 15024,
-          "test_lines": 170130,
-          "total_lines": 185154,
+          "production_lines": 15010,
+          "test_lines": 170067,
+          "total_lines": 185077,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-10 #1441 T1 Waves 5 & 6 (#1607 + Wave 6): tightened wow-world session ceiling after migrating 42 more session-free spell-acquisition, persistence, and creature/entity unit tests to owning domain crates (-1,220 test / -1,220 total lines). Previous review: 2026-12-10 #1441 T1 Waves 1-4 (#1601-#1604).",
+          "latest_growth_review": "2026-12-10 #1441 T2 pilot (wow-world-social): migrated 64 social/calendar/reputation/petition/trade/guild/contacts tests (2,002 lines) onto SocialTestHost (169 lines, 8.44% <= 10% GO) and retired dead WorldSession/handler test shims (-14 prod / -63 test / -77 total lines in session/mod.rs; -1,900+ lines removed across wow-world handlers). Previous review: 2026-12-10 #1441 T1 Waves 5 & 6 (#1607-#1608).",
           "open_retirement_issues": [
             584
           ],

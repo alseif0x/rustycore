@@ -33,8 +33,29 @@ mod state;
 #[cfg(any(test, feature = "test-fixtures"))]
 mod test_support;
 #[cfg(test)]
+#[path = "../unit_tests/support.rs"]
+mod test_host_support;
+#[cfg(test)]
+#[path = "../unit_tests/calendar_tests.rs"]
+mod calendar_tests;
+#[cfg(test)]
+#[path = "../unit_tests/guild_tests.rs"]
+mod guild_tests;
+#[cfg(test)]
+#[path = "../unit_tests/petition_tests.rs"]
+mod petition_tests;
+#[cfg(test)]
+#[path = "../unit_tests/reputation_tests.rs"]
+mod reputation_tests;
+#[cfg(test)]
 #[path = "../unit_tests/social_and_group_rules_tests.rs"]
 mod social_and_group_rules_tests;
+#[cfg(test)]
+#[path = "../unit_tests/social_contacts_tests.rs"]
+mod social_contacts_tests;
+#[cfg(test)]
+#[path = "../unit_tests/trade_session_tests.rs"]
+mod trade_session_tests;
 mod text_emote;
 mod trade;
 mod trade_commit;

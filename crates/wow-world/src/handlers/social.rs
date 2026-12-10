@@ -17,14 +17,6 @@ use crate::session::mailbox::{
     UnacceptRepresentedTradeLikeCppCommand,
 };
 
-#[cfg(test)]
-use wow_packet::packets::social::{
-    AcceptSocialContract, AccountNotificationAcknowledged, DelIgnore,
-};
-
-#[cfg(test)]
-mod test_shims;
-
 // ── handler implementations ───────────────────────────────────────────────────
 
 impl WorldSession {

@@ -20,12 +20,6 @@ impl WorldSession {
         let (social, hub) = crate::session::split_social_mut(self);
         wow_world_social::mutate_player_guild_state_for_test_like_cpp(&hub.shared(), social, f)
     }
-    #[cfg(test)]
-    pub(crate) fn represented_guild_id_invited_like_cpp(&self) -> u64 {
-        self.player_guild_state_snapshot_like_cpp()
-            .and_then(|state| state.invited_guild_id)
-            .unwrap_or(0)
-    }
 }
 
 #[cfg(test)]

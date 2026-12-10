@@ -595,14 +595,6 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::instance_session_test_shims",
           "trait_path": null,
           "cfg": [
@@ -899,14 +891,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::progression_test_shims",
           "trait_path": null,
           "cfg": [
@@ -1025,14 +1009,6 @@
           "trait_path": null,
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::social::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::social_quest_test_shims",
@@ -3138,248 +3114,9 @@
           "module": "crate::handlers::calendar::session_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "calendar_test_cx_like_cpp",
-          "visibility": "private",
-          "signature": "fn calendar_test_cx_like_cpp (& mut self) -> CalendarHandlerCxLikeCpp < '_ >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_add_event",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_add_event (& mut self , query : CalendarAddEvent)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_community_invite",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_community_invite (& mut self , query : CalendarCommunityInvite ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_complain",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_complain (& mut self , _complain : CalendarComplain)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_copy_event",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_copy_event (& mut self , _query : CalendarCopyEvent)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_event_sign_up",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_event_sign_up (& mut self , _query : CalendarEventSignUp)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_get",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_get (& mut self , _pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_get_event",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_get_event (& mut self , _query : CalendarGetEvent)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_calendar_get_num_pending",
           "visibility": "pub (crate)",
           "signature": "async fn handle_calendar_get_num_pending (& mut self , _pkt : wow_packet :: WorldPacket ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_invite",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_invite (& mut self , query : CalendarInvite)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_moderator_status",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_moderator_status (& mut self , _query : CalendarModeratorStatusQuery ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_remove_event",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_remove_event (& mut self , query : CalendarRemoveEvent)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_remove_invite",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_remove_invite (& mut self , _query : CalendarRemoveInvite)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_rsvp",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_rsvp (& mut self , _query : CalendarRsvp)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_status",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_status (& mut self , _query : CalendarStatus)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_update_event",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_update_event (& mut self , _query : CalendarUpdateEvent)",
           "cfg": [
             "cfg (test)"
           ],
@@ -7872,22 +7609,6 @@
           "module": "crate::handlers::economy::trade::test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "handle_decline_petition",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_decline_petition (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::economy::trade::test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_duel_response",
           "visibility": "pub (crate)",
           "signature": "async fn handle_duel_response (& mut self , pkt : WorldPacket)",
@@ -7936,22 +7657,6 @@
           "module": "crate::handlers::economy::trade::test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "handle_query_petition",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_petition (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::economy::trade::test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_set_trade_gold",
           "visibility": "pub (crate)",
           "signature": "async fn handle_set_trade_gold (& mut self , pkt : WorldPacket)",
@@ -7987,22 +7692,6 @@
           "name": "handle_set_trade_spell",
           "visibility": "pub (crate)",
           "signature": "async fn handle_set_trade_spell (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::economy::trade::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_sign_petition",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_sign_petition (& mut self , pkt : WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],
@@ -9675,262 +9364,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_accept_guild_invite",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_accept_guild_invite (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_auto_guild_bank_item",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_auto_guild_bank_item (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_auto_store_guild_bank_item",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_auto_store_guild_bank_item (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_decline_guild_invites",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_decline_guild_invites (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_activate",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_activate (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_buy_tab",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_buy_tab (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_deposit_money",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_deposit_money (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_log_query",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_log_query (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_query_tab",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_query_tab (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_remaining_withdraw_money_query",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_remaining_withdraw_money_query (& mut self , pkt : WorldPacket ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_set_tab_text",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_set_tab_text (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_text_query",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_text_query (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_update_tab",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_update_tab (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_bank_withdraw_money",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_bank_withdraw_money (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_decline_invitation",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_decline_invitation (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::guild::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_guild_set_achievement_tracking",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_guild_set_achievement_tracking (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {
@@ -14944,101 +14377,6 @@
           ]
         },
         {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_request_forced_reactions",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_request_forced_reactions (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_faction_at_war",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_faction_at_war (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_faction_inactive",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_faction_inactive (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_faction_not_at_war",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_faction_not_at_war (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_watched_faction",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_watched_faction (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "reputation_test_cx_like_cpp",
-          "visibility": "private",
-          "signature": "fn reputation_test_cx_like_cpp (& mut self) -> ReputationHandlerCxLikeCpp < '_ >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl"
-          ]
-        },
-        {
           "module": "crate::handlers::progression_test_shims",
           "trait_path": null,
           "kind": "method",
@@ -15202,57 +14540,9 @@
           "module": "crate::handlers::progression_test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_decline_petitions_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_decline_petitions_like_cpp (& self ,) -> & [RepresentedDeclinePetitionLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression_test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_player_flags_for_create_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_player_flags_for_create_like_cpp (& self) -> (u32 , u32)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_query_petitions_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_query_petitions_like_cpp (& self ,) -> & [RepresentedQueryPetitionLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::progression_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_sign_petitions_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_sign_petitions_like_cpp (& self) -> & [RepresentedSignPetitionLikeCpp]",
           "cfg": [
             "cfg (test)"
           ],
@@ -17849,70 +17139,6 @@
           "signature": "fn handle_unaccept_represented_trade_command_like_cpp (& mut self , command : UnacceptRepresentedTradeLikeCppCommand ,)",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::social::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_accept_social_contract",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_accept_social_contract (& mut self , accept : AcceptSocialContract)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::social::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_account_notification_acknowledged",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_account_notification_acknowledged (& mut self , packet : AccountNotificationAcknowledged ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::social::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_del_ignore",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_del_ignore (& mut self , ignore : DelIgnore)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::social::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_social_contract_request",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_social_contract_request (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "external_impl",
             "visible"
@@ -26475,21 +25701,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "player_guild_state_snapshot_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn player_guild_state_snapshot_like_cpp (& self ,) -> Option < wow_entities :: PlayerGuildState >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "player_has_in_pvp_flag_like_cpp",
           "visibility": "pub (in crate :: session)",
           "signature": "fn player_has_in_pvp_flag_like_cpp (& self , guid : ObjectGuid ,) -> Option < bool >",
@@ -28102,21 +27313,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_auto_decline_guild_invites_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_auto_decline_guild_invites_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_avg_equipped_item_level_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_avg_equipped_item_level_like_cpp (& self) -> Option < f32 >",
@@ -28450,51 +27646,6 @@
           "name": "represented_bug_system_status_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_bug_system_status_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_calendar_add_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_calendar_add_events_like_cpp (& self ,) -> & [RepresentedCalendarAddEventLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_calendar_community_invites_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_calendar_community_invites_like_cpp (& self ,) -> & [RepresentedCalendarCommunityInviteLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_calendar_remove_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_calendar_remove_events_like_cpp (& self ,) -> & [RepresentedCalendarRemoveEventLikeCpp]",
           "cfg": [
             "cfg (test)"
           ],
@@ -28956,96 +28107,6 @@
           "name": "represented_gameobject_is_per_player_despawned_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_gameobject_is_per_player_despawned_like_cpp (& mut self , guid : ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_accept_invites_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_accept_invites_like_cpp (& self) -> & [u64]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_bank_inventory_moves_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_bank_inventory_moves_like_cpp (& self ,) -> & [RepresentedGuildBankInventoryMoveLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_bank_list_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_bank_list_requests_like_cpp (& self ,) -> & [RepresentedGuildBankListRequestLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_bank_money_moves_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_bank_money_moves_like_cpp (& self ,) -> & [RepresentedGuildBankMoneyMoveLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_bank_tab_actions_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_bank_tab_actions_like_cpp (& self ,) -> & [RepresentedGuildBankTabActionLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_guild_id_invited_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_guild_id_invited_like_cpp (& self) -> u64",
           "cfg": [
             "cfg (test)"
           ],
@@ -37578,21 +36639,6 @@
           "name": "wait_for_realm_send_before_instance_update_like_cpp",
           "visibility": "pub (crate)",
           "signature": "async fn wait_for_realm_send_before_instance_update_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "watched_faction_index_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn watched_faction_index_like_cpp (& self) -> i32",
           "cfg": [
             "cfg (test)"
           ],
@@ -48039,16 +47085,6 @@
         },
         {
           "module": "crate::handlers::quest::tests",
-          "callee": "WorldSession::new",
-          "argument_count": 11,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "count": 1
-        },
-        {
-          "module": "crate::handlers::social::tests",
           "callee": "WorldSession::new",
           "argument_count": 11,
           "cfg": [

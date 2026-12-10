@@ -14,14 +14,6 @@ impl WorldSession {
             .remove_represented_feign_death_if_needed_like_cpp()
     }
 
-    #[cfg(test)]
-    pub(crate) fn represented_calendar_remove_events_like_cpp(
-        &self,
-    ) -> &[RepresentedCalendarRemoveEventLikeCpp] {
-        self.social
-            .represented_calendar_remove_events_for_test_like_cpp()
-    }
-
     pub(crate) fn set_player_moved_unit_guid_like_cpp(&mut self, guid: ObjectGuid) {
         crate::session::hub_mut(self).set_player_moved_unit_guid_like_cpp(guid)
     }
