@@ -17,6 +17,8 @@ use wow_handler::PacketUpdatePhase;
 use wow_world_application::{ResurrectionOperationCatalogs, run_logout_timer_with_catalogs};
 
 use super::super::{SessionHandlerCatalogsLikeCpp, SessionState, WorldSession};
+#[cfg(test)]
+use crate::session::mailbox::MapPhaseAdmissionLikeCpp;
 use crate::session::mailbox::{
     PendingWorldPhaseFinalizationLikeCpp, PlayerRecoveryReply, RunMapPhasePassLikeCppCommand,
     RunMapPhasePassResultLikeCpp, RunWorldPhasePassLikeCppRequest, RunWorldPhasePassResultLikeCpp,

@@ -69,8 +69,38 @@ pub struct QuestRewardedHookEventLikeCpp {
     pub money_after: u64,
 }
 
+/// Origin of an XP grant at the C++ `Player::GiveXP` pre-decision seam
+/// (`Player.cpp:2189-2226`, `#583` M1).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum XpPolicyGainSourceLikeCpp {
+    Kill,
+    Quest,
+    Exploration,
+    Other,
+}
+
+/// Pre-decision XP policy event raised right after `PlayerScript::OnGiveXP`
+/// (`Player.cpp:2189-2226`) and before max-level / RAF / rest / publication.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct XpPolicyHookEventLikeCpp {
+    pub guid: ObjectGuid,
+    pub level: u8,
+    pub base_xp: u32,
+    pub source: XpPolicyGainSourceLikeCpp,
+}
+
 /// The hook port a quest/progression context raises its events through.
 pub trait QuestModuleHookPortLikeCpp: Sync {
+    /// Whether any linked module offers the `xp.policy` pre-decision family.
+    fn xp_policy_hook_wanted_like_cpp(&self) -> bool {
+        false
+    }
+
+    /// Resolve the pre-decision XP policy hook, returning the adjusted XP.
+    fn resolve_xp_gain_policy_like_cpp(&self, event: &XpPolicyHookEventLikeCpp) -> u32 {
+        event.base_xp
+    }
+
     /// Whether any linked module enabled `player.level_changed`. A context
     /// asks before it reads anything for an event, so a hook nobody enabled
     /// does no work (some reads take the canonical map lock).

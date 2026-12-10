@@ -542,3 +542,43 @@ fn xp_policy_dispatch_rejects_conflicting_runtime_exclusive_overrides() {
         })
     );
 }
+
+#[test]
+fn state_store_compare_and_set_rejects_stale_outer_write_after_nested_mutation() {
+    let mut store = ModuleStateStore::new();
+    let module = ModuleId::new("mod.encounter").unwrap();
+    let scope = StateScope::Encounter {
+        map_id: 576,
+        instance_id: 4,
+        encounter_id: 26763,
+    };
+    let key = StateKey::new("phase.counter").unwrap();
+
+    // Initial insert via CAS expects absent key (None).
+    let r1 = store
+        .compare_and_set(&module, scope, key.clone(), None, StateValue::U64(1))
+        .unwrap();
+    assert_eq!(
+        store.get_versioned(&module, &scope, &key),
+        Ok(Some((r1, &StateValue::U64(1))))
+    );
+
+    // Outer callback reads r1, then a nested callback mutates the key to 2 (r2).
+    let r2 = store
+        .compare_and_set(&module, scope, key.clone(), Some(r1), StateValue::U64(2))
+        .unwrap();
+    assert!(r2 > r1);
+
+    // Stale outer callback tries to write using r1 -> rejected without overwriting 2.
+    assert_eq!(
+        store.compare_and_set(&module, scope, key.clone(), Some(r1), StateValue::U64(99)),
+        Err(ModuleStateError::StaleRevision {
+            expected: r1,
+            actual: r2,
+        })
+    );
+    assert_eq!(
+        store.get_versioned(&module, &scope, &key),
+        Ok(Some((r2, &StateValue::U64(2))))
+    );
+}

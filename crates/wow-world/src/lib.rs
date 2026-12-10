@@ -20,6 +20,7 @@ pub mod entity_update_bridge;
 pub mod handler_composition;
 pub mod handlers;
 pub mod loot_persistence;
+pub(crate) mod module_policy;
 pub use wow_world_core::{
     corpse_load, creature_movement, creature_projection, creature_respawn, pathfinder,
     runtime_plan, terrain,
