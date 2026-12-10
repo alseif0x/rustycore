@@ -214,10 +214,7 @@ pub(crate) mod quest_handler_test_reexports {
     pub(crate) use wow_data::progression_rewards::QUEST_PACKAGE_FILTER_EVERYONE_LIKE_CPP;
     pub(crate) use wow_packet::ServerPacket;
     pub(crate) use wow_packet::packets::quest::{QuestPushResult, quest_push_reason};
-    pub(crate) use wow_world_quest::{
-        MAX_QUEST_LOG_SIZE_LIKE_CPP, quest_giver_creature_id_from_source_like_cpp,
-        represented_quest_completion_npc_response_like_cpp,
-    };
+    pub(crate) use wow_world_quest::MAX_QUEST_LOG_SIZE_LIKE_CPP;
     pub(crate) use wow_world_quest::{
         QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP, QUEST_FLAGS_SHARABLE_LIKE_CPP,
         QUEST_PUSH_REASON_ALREADY_DONE_LIKE_CPP,
@@ -234,8 +231,6 @@ pub(crate) mod quest_handler_test_reexports {
         QUEST_PUSH_REASON_ON_QUEST_TO_RECIPIENT_LIKE_CPP, QUEST_PUSH_REASON_PREREQUISITE_LIKE_CPP,
         QUEST_PUSH_REASON_PREREQUISITE_TO_RECIPIENT_LIKE_CPP, QUEST_PUSH_REASON_RACE_LIKE_CPP,
         QUEST_PUSH_REASON_RACE_TO_RECIPIENT_LIKE_CPP, QUEST_PUSH_REASON_SUCCESS_LIKE_CPP,
-        build_quest_poi_store_like_cpp, read_quest_giver_accept_quest_like_cpp,
-        read_quest_giver_query_quest_like_cpp,
     };
     pub(crate) use wow_world_quest::{
         RepresentedPushQuestToPartyOutcomeLikeCpp, RepresentedPushQuestToPartyOutcomeReasonLikeCpp,

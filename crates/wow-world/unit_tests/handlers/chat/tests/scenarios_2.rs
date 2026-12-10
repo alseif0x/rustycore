@@ -627,17 +627,6 @@ async fn chat_flood_addon_mutes_after_limit_for_next_generic_addon_like_cpp() {
     assert!(leader_rx.try_recv().is_err());
 }
 
-#[test]
-fn secs_to_full_time_string_matches_cpp_full_text_shape() {
-    assert_eq!(secs_to_full_time_string_like_cpp(0), "0 Second.");
-    assert_eq!(secs_to_full_time_string_like_cpp(1), "1 Second.");
-    assert_eq!(secs_to_full_time_string_like_cpp(65), "1 Minute 5 Seconds.");
-    assert_eq!(
-        secs_to_full_time_string_like_cpp(90_061),
-        "1 Day 1 Hour 1 Minute 1 Second."
-    );
-}
-
 #[tokio::test]
 async fn gm_silence_aura_rejects_afk_toggle_like_cpp() {
     let sender = ObjectGuid::create_player(1, 363);

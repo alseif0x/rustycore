@@ -32,6 +32,9 @@ mod spell_effects;
 mod state;
 #[cfg(any(test, feature = "test-fixtures"))]
 mod test_support;
+#[cfg(test)]
+#[path = "../unit_tests/social_and_group_rules_tests.rs"]
+mod social_and_group_rules_tests;
 mod text_emote;
 mod trade;
 mod trade_commit;

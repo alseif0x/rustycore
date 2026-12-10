@@ -182,17 +182,6 @@ async fn game_obj_use_missing_catalog_capability_is_noop_before_template_read_li
     );
 }
 
-#[test]
-fn gameobject_point_icon_is_not_interactable_like_cpp() {
-    assert!(!represented_gameobject_icon_allows_interaction_like_cpp(
-        "Point"
-    ));
-    assert!(represented_gameobject_icon_allows_interaction_like_cpp(
-        "Gossip"
-    ));
-    assert!(represented_gameobject_icon_allows_interaction_like_cpp(""));
-}
-
 #[tokio::test]
 async fn game_obj_report_use_records_use_criteria_from_canonical_go_like_cpp() {
     let (mut session, _send_rx) = make_session();

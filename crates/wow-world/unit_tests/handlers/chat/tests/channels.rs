@@ -103,22 +103,6 @@ async fn chat_join_channel_too_long_custom_name_sends_notice_like_cpp() {
     assert_eq!(payload.read_bits(7).unwrap(), channel_name.len() as u32);
 }
 
-#[test]
-fn chat_join_channel_precheck_rejects_too_long_password_like_cpp() {
-    let request = JoinChannel {
-        chat_channel_id: 0,
-        create_voice_session: false,
-        internal: false,
-        channel_name: "Valid".to_string(),
-        password: "p".repeat(MAX_CHANNEL_PASS_STR_LIKE_CPP + 1),
-    };
-
-    assert_eq!(
-        join_channel_custom_precheck_like_cpp(&request),
-        JoinChannelPrecheckLikeCpp::PasswordTooLong
-    );
-}
-
 #[tokio::test]
 async fn chat_leave_channel_empty_request_is_silent_like_cpp() {
     let (mut session, send_rx) = make_session();

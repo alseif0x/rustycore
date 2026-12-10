@@ -229,3 +229,99 @@ fn player_registry_replacement_wins_unregister_race() {
         current
     );
 }
+
+#[test]
+fn loot_directory_delivery_rejects_replaced_session_generation_like_cpp() {
+    let guid = ObjectGuid::create_player(1, 91);
+    let registry = PlayerRegistry::new();
+    let (first_tx, first_rx) = flume::bounded(2);
+    registry.register_or_replace(guid, broadcast_info(guid, first_tx), Default::default());
+    let stale = registry
+        .loot_presence(guid)
+        .expect("first connected loot recipient");
+
+    let (replacement_tx, replacement_rx) = flume::bounded(2);
+    registry.register_or_replace(
+        guid,
+        broadcast_info(guid, replacement_tx),
+        Default::default(),
+    );
+
+    assert_eq!(
+        registry.send_current_packet(stale.registration, vec![0xAA]),
+        Err(crate::player_directory::PlayerDirectorySendError::StaleRegistration)
+    );
+    assert!(first_rx.try_recv().is_err());
+    assert!(replacement_rx.try_recv().is_err());
+
+    let current = registry
+        .loot_presence(guid)
+        .expect("replacement loot recipient");
+    registry
+        .send_current_packet(current.registration, vec![0xBB])
+        .expect("current generation receives its packet");
+    assert_eq!(replacement_rx.try_recv().unwrap(), vec![0xBB]);
+}
+
+#[test]
+fn movement_directory_rejects_replaced_recipient_generation_like_cpp() {
+    let source_guid = ObjectGuid::create_player(1, 44);
+    let recipient_guid = ObjectGuid::create_player(1, 45);
+    let registry = PlayerRegistry::default();
+    let (old_send_tx, _old_send_rx) = flume::bounded(1);
+    let (old_command_tx, old_command_rx) = flume::bounded(1);
+    registry.register_or_replace(
+        recipient_guid,
+        broadcast_info_with_command(recipient_guid, old_send_tx, old_command_tx),
+        Default::default(),
+    );
+    let recipients = registry.movement_recipients_within_range(
+        source_guid,
+        0,
+        0,
+        Position::ZERO,
+        wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
+    );
+    let [stale] = recipients.as_slice() else {
+        panic!("expected the first recipient generation");
+    };
+    let stale = *stale;
+
+    let (replacement_send_tx, _replacement_send_rx) = flume::bounded(1);
+    let (replacement_command_tx, replacement_command_rx) = flume::bounded(1);
+    registry.register_or_replace(
+        recipient_guid,
+        broadcast_info_with_command(recipient_guid, replacement_send_tx, replacement_command_tx),
+        Default::default(),
+    );
+
+    let result = registry.try_send_current_command(
+        stale,
+        SessionCommand::RefreshVisibleGameobjectsOrSpellClicksLikeCpp,
+    );
+    assert_eq!(
+        result,
+        Err(crate::player_directory::PlayerDirectorySendError::StaleRegistration)
+    );
+    assert!(old_command_rx.try_recv().is_err());
+    assert!(replacement_command_rx.try_recv().is_err());
+}
+
+#[test]
+fn looted_corpse_decay_uses_cpp_rate_and_ignore_flag() {
+    use crate::session::looted_corpse_decay_secs_like_cpp;
+
+    assert_eq!(
+        looted_corpse_decay_secs_like_cpp(false, 120, false, 0.5),
+        60
+    );
+    assert_eq!(
+        looted_corpse_decay_secs_like_cpp(false, 120, true, 0.5),
+        120
+    );
+    assert_eq!(
+        looted_corpse_decay_secs_like_cpp(false, 120, false, -1.0),
+        0
+    );
+    assert_eq!(looted_corpse_decay_secs_like_cpp(true, 120, false, 0.5), 0);
+}

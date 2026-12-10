@@ -259,50 +259,6 @@ async fn handle_movement_broadcasts_sanitized_flags_like_cpp() {
     );
 }
 
-#[test]
-fn movement_directory_rejects_replaced_recipient_generation_like_cpp() {
-    let source_guid = ObjectGuid::create_player(1, 44);
-    let recipient_guid = ObjectGuid::create_player(1, 45);
-    let registry = crate::session::directory::PlayerRegistry::default();
-    let (old_send_tx, _old_send_rx) = flume::bounded(1);
-    let (old_command_tx, old_command_rx) = flume::bounded(1);
-    registry.register_or_replace(
-        recipient_guid,
-        broadcast_info_with_command(recipient_guid, old_send_tx, old_command_tx),
-        Default::default(),
-    );
-    let recipients = registry.movement_recipients_within_range(
-        source_guid,
-        0,
-        0,
-        Position::ZERO,
-        wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
-    );
-    let [stale] = recipients.as_slice() else {
-        panic!("expected the first recipient generation");
-    };
-    let stale = *stale;
-
-    let (replacement_send_tx, _replacement_send_rx) = flume::bounded(1);
-    let (replacement_command_tx, replacement_command_rx) = flume::bounded(1);
-    registry.register_or_replace(
-        recipient_guid,
-        broadcast_info_with_command(recipient_guid, replacement_send_tx, replacement_command_tx),
-        Default::default(),
-    );
-
-    let result = registry.try_send_current_command(
-        stale,
-        crate::session::mailbox::SessionCommand::RefreshVisibleGameobjectsOrSpellClicksLikeCpp,
-    );
-    assert_eq!(
-        result,
-        Err(crate::session::directory::PlayerDirectorySendError::StaleRegistration)
-    );
-    assert!(old_command_rx.try_recv().is_err());
-    assert!(replacement_command_rx.try_recv().is_err());
-}
-
 #[tokio::test]
 async fn handle_movement_uses_current_mover_guid_like_cpp() {
     let mut session = make_session();

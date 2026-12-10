@@ -937,28 +937,6 @@ async fn loot_item_eligibility_does_not_treat_complete_quest_as_incomplete_like_
     );
 }
 #[test]
-fn loot_item_random_context_runtime_fields_match_entry() {
-    let item_guid = ObjectGuid::create_item(1, 902);
-    let owner_guid = ObjectGuid::create_player(1, 42);
-    let mut item = Item::new(0);
-    item.initialize_created_state(ItemCreateInfo {
-        guid: item_guid,
-        item_id: 25,
-        context: loot_item_context(2),
-        owner: Some(owner_guid),
-        max_durability: 0,
-        expiration: 0,
-        spell_charges: [0; MAX_ITEM_SPELLS],
-    });
-    item.set_random_properties_id(-77);
-    item.set_property_seed(456);
-
-    let data = item.data();
-    assert_eq!(data.random_properties_id, -77);
-    assert_eq!(data.property_seed, 456);
-    assert_eq!(u8::try_from(data.context).unwrap_or(0), 2);
-}
-#[test]
 fn stored_new_item_flags_follow_cpp_new_and_binding_rules() {
     let mut session = make_session();
     let item_id = 25;

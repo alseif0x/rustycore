@@ -141,53 +141,6 @@ fn personal_loot_pools_receive_distinct_map_owned_guids_like_cpp() {
         assert_eq!(pool.items[0].allowed_looters, vec![player_guid]);
     }
 }
-#[test]
-fn represented_loot_type_for_client_matches_cpp_aliases() {
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_NONE_LIKE_CPP),
-        LOOT_TYPE_NONE_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_CORPSE_LIKE_CPP),
-        LOOT_TYPE_CORPSE_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_ITEM_LIKE_CPP),
-        LOOT_TYPE_ITEM_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_GATHERING_NODE_LIKE_CPP),
-        LOOT_TYPE_GATHERING_NODE_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_CHEST_LIKE_CPP),
-        LOOT_TYPE_CHEST_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_CORPSE_PERSONAL_LIKE_CPP),
-        LOOT_TYPE_CORPSE_PERSONAL_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_PROSPECTING_LIKE_CPP),
-        LOOT_TYPE_DISENCHANTING_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_MILLING_LIKE_CPP),
-        LOOT_TYPE_DISENCHANTING_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_INSIGNIA_LIKE_CPP),
-        LOOT_TYPE_SKINNING_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_FISHINGHOLE_LIKE_CPP),
-        LOOT_TYPE_FISHING_LIKE_CPP
-    );
-    assert_eq!(
-        loot_type_for_client_like_cpp(LOOT_TYPE_FISHING_JUNK_LIKE_CPP),
-        LOOT_TYPE_FISHING_LIKE_CPP
-    );
-}
 #[tokio::test]
 async fn represented_loot_response_acquire_reason_uses_cpp_loot_type_mapping() {
     let mut session = make_session();
@@ -222,23 +175,6 @@ async fn represented_loot_response_acquire_reason_uses_cpp_loot_type_mapping() {
         .unwrap();
 
     assert_eq!(response.acquire_reason, LOOT_TYPE_DISENCHANTING_LIKE_CPP);
-}
-#[test]
-fn represented_start_loot_roll_carries_cpp_dungeon_encounter_id() {
-    let player_guid = ObjectGuid::create_player(1, 42);
-    let loot_obj = ObjectGuid::create_world_object(HighGuid::LootObject, 0, 1, 0, 0, 1, 900);
-    let entry = represented_loot_entry(0, 25, player_guid);
-
-    let packet = start_loot_roll_packet_like_cpp(
-        loot_obj,
-        571,
-        LOOT_METHOD_GROUP_LIKE_CPP,
-        &entry,
-        ROLL_ALL_TYPE_NO_DISENCHANT_LIKE_CPP,
-        615,
-    );
-
-    assert_eq!(packet.dungeon_encounter_id, 615);
 }
 #[test]
 fn represented_loot_removed_uses_players_looting_like_cpp() {
@@ -383,38 +319,6 @@ fn represented_money_removed_erases_missing_players_looting_like_cpp() {
             .players_looting,
         vec![player_guid, open_guid]
     );
-}
-#[test]
-fn loot_directory_delivery_rejects_replaced_session_generation_like_cpp() {
-    let guid = ObjectGuid::create_player(1, 91);
-    let registry = PlayerRegistry::new();
-    let (first_tx, first_rx) = flume::bounded(2);
-    registry.register_or_replace(guid, broadcast_info(guid, first_tx), Default::default());
-    let stale = registry
-        .loot_presence(guid)
-        .expect("first connected loot recipient");
-
-    let (replacement_tx, replacement_rx) = flume::bounded(2);
-    registry.register_or_replace(
-        guid,
-        broadcast_info(guid, replacement_tx),
-        Default::default(),
-    );
-
-    assert_eq!(
-        registry.send_current_packet(stale.registration, vec![0xAA]),
-        Err(crate::session::directory::PlayerDirectorySendError::StaleRegistration)
-    );
-    assert!(first_rx.try_recv().is_err());
-    assert!(replacement_rx.try_recv().is_err());
-
-    let current = registry
-        .loot_presence(guid)
-        .expect("replacement loot recipient");
-    registry
-        .send_current_packet(current.registration, vec![0xBB])
-        .expect("current generation receives its packet");
-    assert_eq!(replacement_rx.try_recv().unwrap(), vec![0xBB]);
 }
 #[tokio::test]
 async fn full_loot_response_queue_rolls_back_open_without_blocking_authority_like_cpp() {
