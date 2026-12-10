@@ -6,5 +6,4 @@
 
 use crate::handlers::test_support::*;
 
-mod arena;
 mod pvp;

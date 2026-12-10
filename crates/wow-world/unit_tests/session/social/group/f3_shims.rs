@@ -12,10 +12,6 @@ impl crate::session::WorldSession {
         self.config.group_invite_policy_for_test_like_cpp()
     }
     #[cfg(test)]
-    pub fn set_party_raid_warnings_like_cpp(&mut self, enabled: bool) {
-        self.config.set_party_raid_warnings_like_cpp(enabled)
-    }
-    #[cfg(test)]
     pub fn set_allow_gm_group_like_cpp(&mut self, enabled: bool) {
         self.config.set_allow_gm_group_like_cpp(enabled)
     }

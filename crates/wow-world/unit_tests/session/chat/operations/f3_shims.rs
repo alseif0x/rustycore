@@ -16,21 +16,12 @@ impl crate::session::WorldSession {
         self.catalogs.set_emotes_text_store_like_cpp(store)
     }
     #[cfg(test)]
-    pub fn set_chat_fake_message_preventing_like_cpp(&mut self, enabled: bool) {
-        self.config
-            .set_chat_fake_message_preventing_like_cpp(enabled)
-    }
-    #[cfg(test)]
     pub fn set_chat_level_requirements_like_cpp(
         &mut self,
         requirements: ChatLevelRequirementsLikeCpp,
     ) {
         self.config
             .set_chat_level_requirements_like_cpp(requirements)
-    }
-    #[cfg(test)]
-    pub fn set_chat_flood_config_like_cpp(&mut self, config: ChatFloodConfigLikeCpp) {
-        self.config.set_chat_flood_config_like_cpp(config)
     }
     #[cfg(test)]
     pub(crate) fn player_emote_state_like_cpp(&self) -> u32 {

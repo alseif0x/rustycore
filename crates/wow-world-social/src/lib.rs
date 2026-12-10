@@ -36,8 +36,14 @@ mod test_support;
 #[path = "../unit_tests/support.rs"]
 mod test_host_support;
 #[cfg(test)]
+#[path = "../unit_tests/arena_team_tests.rs"]
+mod arena_team_tests;
+#[cfg(test)]
 #[path = "../unit_tests/calendar_tests.rs"]
 mod calendar_tests;
+#[cfg(test)]
+#[path = "../unit_tests/chat_tests.rs"]
+mod chat_tests;
 #[cfg(test)]
 #[path = "../unit_tests/guild_tests.rs"]
 mod guild_tests;

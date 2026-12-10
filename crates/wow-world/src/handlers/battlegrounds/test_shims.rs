@@ -2,14 +2,12 @@
 // RustyCore — WoW WotLK 3.4.3 server in Rust
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Test-only entry points for the arena-team handlers moved to
-//! `wow-world-social` and the battleground handlers moved to
+//! Test-only entry points for the battleground handlers moved to
 //! `wow-world-instances` (#1263 F5; #1363 slice A2).
 #![cfg(test)]
 use wow_constants::ClientOpcodes;
 use wow_packet::WorldPacket;
 use wow_world_instances::BattlegroundHandlerCxLikeCpp;
-use wow_world_social::ArenaTeamHandlerCxLikeCpp;
 
 use crate::session::WorldSession;
 
@@ -28,62 +26,6 @@ async fn dispatch_registered_like_cpp(
 }
 
 impl WorldSession {
-    pub(crate) async fn handle_arena_team_roster(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_roster(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_accept(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_accept(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_decline(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_decline(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_leave(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_leave(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_remove(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_remove(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_disband(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_disband(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_arena_team_leader(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_arena_team_leader(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_query_arena_team(&mut self, pkt: WorldPacket) {
-        let (social, hub) = crate::session::split_social_mut(self);
-        ArenaTeamHandlerCxLikeCpp::new(hub, social)
-            .handle_query_arena_team(pkt)
-            .await;
-    }
-
     fn battleground_test_cx_like_cpp(&mut self) -> BattlegroundHandlerCxLikeCpp<'_> {
         let (world_entities, instances, social, hub) = crate::session::split_battleground_mut(self);
         BattlegroundHandlerCxLikeCpp::new(hub, world_entities, instances, social, cfg!(test))
