@@ -244,6 +244,11 @@ pub struct StateRevision(u64);
 
 impl StateRevision {
     #[must_use]
+    pub const fn from_u64(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    #[must_use]
     pub const fn as_u64(self) -> u64 {
         self.0
     }

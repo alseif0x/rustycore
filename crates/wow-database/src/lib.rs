@@ -51,6 +51,7 @@ mod loot_money_criteria;
 pub mod mail_adapter;
 pub mod map_corpse_adapter;
 pub mod migration;
+pub mod module_state;
 pub mod packet_spoof_ban_adapter;
 pub mod params;
 pub mod persistence_trace;
