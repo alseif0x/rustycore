@@ -1,11 +1,10 @@
 // Copyright (c) 2026 alseif0x
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! chat capability handler tests.
+//! World-composition realm-channel routing test (single-session channel
+//! handler tests live in `wow-world-social/unit_tests/chat_tests/`).
 
 use super::*;
-
-use wow_world_social::{JoinChannelPrecheckLikeCpp, join_channel_custom_precheck_like_cpp};
 
 #[tokio::test]
 async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connect_to() {
@@ -46,116 +45,4 @@ async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connec
     }
     assert!(realm_rx.try_recv().is_err());
     assert!(instance_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn chat_join_channel_invalid_custom_name_sends_notice_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(0);
-    pkt.write_bit(false);
-    pkt.write_bit(false);
-    pkt.write_bits(4, 7);
-    pkt.write_bits(0, 7);
-    pkt.write_string("1bad");
-    pkt.reset_read();
-
-    session.handle_chat_join_channel(pkt).await;
-
-    let bytes = send_rx.try_recv().expect("channel notify packet");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::ChannelNotify as u16
-    );
-    let mut payload = WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(
-        payload.read_bits(6).unwrap() as u8,
-        wow_packet::packets::chat::CHAT_INVALID_NAME_NOTICE_LIKE_CPP
-    );
-    assert_eq!(payload.read_bits(7).unwrap(), 4);
-}
-
-#[tokio::test]
-async fn chat_join_channel_too_long_custom_name_sends_notice_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let channel_name = "A".repeat(MAX_CHANNEL_NAME_STR_LIKE_CPP + 1);
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(0);
-    pkt.write_bit(false);
-    pkt.write_bit(false);
-    pkt.write_bits(channel_name.len() as u32, 7);
-    pkt.write_bits(0, 7);
-    pkt.write_string(&channel_name);
-    pkt.reset_read();
-
-    session.handle_chat_join_channel(pkt).await;
-
-    let bytes = send_rx.try_recv().expect("channel notify packet");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::ChannelNotify as u16
-    );
-    let mut payload = WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(
-        payload.read_bits(6).unwrap() as u8,
-        wow_packet::packets::chat::CHAT_INVALID_NAME_NOTICE_LIKE_CPP
-    );
-    assert_eq!(payload.read_bits(7).unwrap(), channel_name.len() as u32);
-}
-
-#[tokio::test]
-async fn chat_leave_channel_empty_request_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(0);
-    pkt.write_bits(0, 7);
-    pkt.reset_read();
-
-    session.handle_chat_leave_channel(pkt).await;
-
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn chat_channel_command_without_channel_mgr_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_bits(5, 7);
-    pkt.write_string("Trade");
-    pkt.reset_read();
-
-    session.handle_chat_channel_command(pkt).await;
-
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn chat_channel_player_command_too_long_name_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let player_name = "P".repeat(MAX_CHANNEL_NAME_STR_LIKE_CPP);
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_bits(5, 7);
-    pkt.write_bits(player_name.len() as u32, 9);
-    pkt.write_string("Trade");
-    pkt.write_string(&player_name);
-    pkt.reset_read();
-
-    session.handle_chat_channel_player_command(pkt).await;
-
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn chat_channel_password_without_channel_mgr_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_bits(5, 7);
-    pkt.write_bits(4, 7);
-    pkt.write_string("Trade");
-    pkt.write_string("pass");
-    pkt.reset_read();
-
-    session.handle_chat_channel_password(pkt).await;
-
-    assert!(send_rx.try_recv().is_err());
 }

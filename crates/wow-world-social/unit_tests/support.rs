@@ -6,16 +6,23 @@
 use std::sync::Arc;
 
 use crate::{
-    CalendarHandlerCxLikeCpp, GuildBankHandlerCxLikeCpp, GuildHandlerCxLikeCpp,
+    ArenaTeamHandlerCxLikeCpp, CalendarHandlerCxLikeCpp, ChatHandlerCxLikeCpp,
+    ChatModuleHookPortLikeCpp, GuildBankHandlerCxLikeCpp, GuildHandlerCxLikeCpp,
     ReputationHandlerCxLikeCpp, SessionSocialLimits, SocialContactsHandlerCxLikeCpp,
     TradeHandlerCxLikeCpp, mutate_player_guild_state_for_test_like_cpp,
 };
 use wow_persistence::SocialPersistencePortLikeCpp;
 use wow_world_core::session::state::{SessionFixtures, SessionWorldConfig};
-use wow_world_core::session::{HubMut, HubRef, SessionCatalogs, SessionCore};
+use wow_world_core::session::{
+    ChatPolicyCatalogsLikeCpp, HubMut, HubRef, SessionCatalogs, SessionCore,
+};
 use wow_world_entities::WorldEntitiesState;
 use wow_world_inventory::InventoryState;
 use wow_world_spell::SessionSpellState;
+
+pub(crate) struct NoopChatModuleHooks;
+impl ChatModuleHookPortLikeCpp for NoopChatModuleHooks {}
+static NOOP_CHAT_MODULE_HOOKS: NoopChatModuleHooks = NoopChatModuleHooks;
 
 pub(crate) struct SocialTestHost {
     pub core: SessionCore,
@@ -165,5 +172,40 @@ impl SocialTestHost {
     pub(crate) fn social_contacts_cx(&mut self) -> SocialContactsHandlerCxLikeCpp<'_> {
         let persistence = self.social_persistence.clone();
         SocialContactsHandlerCxLikeCpp::new(self.hub_mut(), persistence)
+    }
+
+    pub(crate) fn arena_team_cx(&mut self) -> ArenaTeamHandlerCxLikeCpp<'_> {
+        let hub = HubMut {
+            core: &mut self.core,
+            catalogs: &mut self.catalogs,
+            config: &mut self.config,
+            fixtures: &mut self.fixtures,
+        };
+        ArenaTeamHandlerCxLikeCpp::new(hub, &mut self.social)
+    }
+
+    pub(crate) fn chat_policy(&self) -> ChatPolicyCatalogsLikeCpp {
+        ChatPolicyCatalogsLikeCpp {
+            addon_channel: self.config.addon_channel_like_cpp,
+            fake_message_preventing: self.config.chat_fake_message_preventing_like_cpp,
+            strict_link_checking_kick: self.config.chat_strict_link_checking_kick_like_cpp,
+            level_requirements: self.config.chat_level_requirements_like_cpp,
+            listen_ranges: self.config.chat_listen_ranges_like_cpp,
+            flood: self.config.chat_flood_config_like_cpp,
+            party_raid_warnings: self.config.party_raid_warnings_like_cpp,
+        }
+    }
+
+    pub(crate) fn chat_cx_with_policy<'a>(
+        &'a mut self,
+        policy: &'a ChatPolicyCatalogsLikeCpp,
+    ) -> ChatHandlerCxLikeCpp<'a> {
+        let hub = HubMut {
+            core: &mut self.core,
+            catalogs: &mut self.catalogs,
+            config: &mut self.config,
+            fixtures: &mut self.fixtures,
+        };
+        ChatHandlerCxLikeCpp::new(hub, &mut self.social, policy, &NOOP_CHAT_MODULE_HOOKS)
     }
 }
