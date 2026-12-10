@@ -3238,6 +3238,7 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
+ "wow-module-api",
  "wow-persistence",
 ]
 
