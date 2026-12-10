@@ -6,6 +6,12 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
+#[cfg(any(test, feature = "test-fixtures"))]
+use super::{
+    PLAYER_FLAGS_IN_PVP_LIKE_CPP, PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp,
+    PlayerTeleportStateLikeCpp, RepresentedPlayerSpellRuntimeLikeCpp, UnitPvpFlags,
+    player_cuf_profile_from_packet_like_cpp,
+};
 use super::{
     INVENTORY_DEFAULT_SIZE, PhaseShift, Player, Position, UnitFlags,
     WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType, WorldSession,
