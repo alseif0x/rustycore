@@ -22,32 +22,6 @@ impl crate::session::WorldSession {
         self.inventory.represented_bank_item_moves_like_cpp()
     }
     #[cfg(test)]
-    pub(crate) fn represented_guild_bank_inventory_moves_like_cpp(
-        &self,
-    ) -> &[RepresentedGuildBankInventoryMoveLikeCpp] {
-        self.inventory
-            .represented_guild_bank_inventory_moves_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_guild_bank_list_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedGuildBankListRequestLikeCpp] {
-        self.inventory
-            .represented_guild_bank_list_requests_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_guild_bank_money_moves_like_cpp(
-        &self,
-    ) -> &[RepresentedGuildBankMoneyMoveLikeCpp] {
-        self.inventory.represented_guild_bank_money_moves_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_guild_bank_tab_actions_like_cpp(
-        &self,
-    ) -> &[RepresentedGuildBankTabActionLikeCpp] {
-        self.inventory.represented_guild_bank_tab_actions_like_cpp()
-    }
-    #[cfg(test)]
     pub(crate) fn set_represented_guild_repair_bank_state_like_cpp(
         &mut self,
         state: Option<RepresentedGuildRepairBankStateLikeCpp>,

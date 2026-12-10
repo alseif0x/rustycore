@@ -6,27 +6,7 @@
 #[allow(unused_imports)]
 use super::*;
 
-impl crate::session::WorldSession {
-    #[cfg(test)]
-    pub(crate) fn represented_guild_accept_invites_like_cpp(&self) -> &[u64] {
-        self.social.represented_guild_accept_invites_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_auto_decline_guild_invites_like_cpp(&self) -> bool {
-        let (state, hub) = crate::session::split_social_ref(self);
-        state.represented_auto_decline_guild_invites_like_cpp(hub)
-    }
-}
-
 impl WorldSession {
-    pub(crate) fn player_guild_state_snapshot_like_cpp(
-        &self,
-    ) -> Option<wow_entities::PlayerGuildState> {
-        wow_world_social::player_guild_state_snapshot_like_cpp(
-            &crate::session::hub_ref(self),
-            &self.social,
-        )
-    }
     pub(crate) fn set_represented_guild_id_invited_like_cpp(&mut self, guild_id: u64) -> bool {
         let canonical = self
             .core

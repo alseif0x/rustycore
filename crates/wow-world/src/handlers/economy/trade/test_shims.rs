@@ -86,18 +86,6 @@ impl WorldSession {
         self.trade_test_cx_like_cpp().handle_set_trade_spell(pkt);
     }
 
-    pub(crate) async fn handle_sign_petition(&mut self, pkt: WorldPacket) {
-        self.trade_test_cx_like_cpp().handle_sign_petition(pkt);
-    }
-
-    pub(crate) async fn handle_decline_petition(&mut self, pkt: WorldPacket) {
-        self.trade_test_cx_like_cpp().handle_decline_petition(pkt);
-    }
-
-    pub(crate) async fn handle_query_petition(&mut self, pkt: WorldPacket) {
-        self.trade_test_cx_like_cpp().handle_query_petition(pkt);
-    }
-
     pub(crate) async fn handle_can_duel(&mut self, pkt: WorldPacket) {
         self.trade_test_cx_like_cpp().handle_can_duel(pkt);
     }

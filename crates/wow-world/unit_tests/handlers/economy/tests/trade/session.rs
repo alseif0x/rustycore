@@ -1,48 +1,9 @@
 //! Session packets.
 //!
 //! Separated from trade.rs under #709.
+//! Single-session trade tests migrated to `wow-world-social` under `#1441` T2.
 
 use super::*;
-
-#[tokio::test]
-async fn cancel_trade_without_active_trade_is_noop_like_cpp() {
-    let (mut session, send_rx) = make_session();
-
-    session.handle_cancel_trade(WorldPacket::new_empty()).await;
-
-    assert!(
-        session
-            .represented_trade_cancel_statuses_like_cpp()
-            .is_empty()
-    );
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn cancel_trade_cancels_represented_trade_and_sends_status_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let partner_guid = ObjectGuid::create_player(1, 88);
-    session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-
-    session.handle_cancel_trade(WorldPacket::new_empty()).await;
-
-    assert_eq!(
-        session.represented_trade_cancel_statuses_like_cpp(),
-        &[TRADE_STATUS_CANCELLED_LIKE_CPP]
-    );
-    assert!(
-        session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    let bytes = send_rx.try_recv().expect("trade status");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::TradeStatus as u16
-    );
-    assert_eq!(bytes[2], TRADE_STATUS_CANCELLED_LIKE_CPP << 2);
-    assert!(send_rx.try_recv().is_err());
-}
 
 #[tokio::test]
 async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
@@ -111,58 +72,6 @@ async fn accept_trade_without_active_trade_is_noop_like_cpp() {
 }
 
 #[tokio::test]
-async fn unaccept_trade_without_active_trade_is_noop_like_cpp() {
-    let (mut session, send_rx) = make_session();
-
-    session
-        .handle_unaccept_trade(WorldPacket::new_empty())
-        .await;
-
-    assert!(!session.represented_trade_accepted_like_cpp());
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn busy_trade_without_active_trade_is_noop_like_cpp() {
-    let (mut session, send_rx) = make_session();
-
-    session.handle_busy_trade(WorldPacket::new_empty()).await;
-
-    assert!(
-        session
-            .represented_trade_cancel_statuses_like_cpp()
-            .is_empty()
-    );
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn busy_trade_cancels_represented_trade_and_sends_status_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let partner_guid = ObjectGuid::create_player(1, 88);
-    session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-
-    session.handle_busy_trade(WorldPacket::new_empty()).await;
-
-    assert_eq!(
-        session.represented_trade_cancel_statuses_like_cpp(),
-        &[TRADE_STATUS_PLAYER_BUSY_LIKE_CPP]
-    );
-    assert!(
-        session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    let bytes = send_rx.try_recv().expect("trade status");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::TradeStatus as u16
-    );
-    assert_eq!(bytes[2], TRADE_STATUS_PLAYER_BUSY_LIKE_CPP << 1);
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
 async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
     let (mut source_session, source_send_rx) = make_session();
     let (mut partner_session, partner_send_rx) = make_session();
@@ -219,45 +128,6 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
 }
 
 #[tokio::test]
-async fn begin_trade_without_active_trade_is_noop_like_cpp() {
-    let (mut session, send_rx) = make_session();
-
-    session.handle_begin_trade(WorldPacket::new_empty()).await;
-
-    assert!(
-        session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn begin_trade_sends_initiated_status_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let partner_guid = ObjectGuid::create_player(1, 88);
-    session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-
-    session.handle_begin_trade(WorldPacket::new_empty()).await;
-
-    assert_eq!(
-        session.represented_active_trade_partner_like_cpp(),
-        Some(partner_guid)
-    );
-    let bytes = send_rx.try_recv().expect("trade status");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::TradeStatus as u16
-    );
-    assert_eq!(bytes[2], TRADE_STATUS_INITIATED_LIKE_CPP << 2);
-    assert_eq!(
-        u32::from_le_bytes([bytes[3], bytes[4], bytes[5], bytes[6]]),
-        0
-    );
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
 async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
     let (mut source_session, source_send_rx) = make_session();
     let (mut partner_session, partner_send_rx) = make_session();
@@ -310,46 +180,6 @@ async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
         ]),
         0
     );
-}
-
-#[tokio::test]
-async fn ignore_trade_without_active_trade_is_noop_like_cpp() {
-    let (mut session, send_rx) = make_session();
-
-    session.handle_ignore_trade(WorldPacket::new_empty()).await;
-
-    assert!(
-        session
-            .represented_trade_cancel_statuses_like_cpp()
-            .is_empty()
-    );
-    assert!(send_rx.try_recv().is_err());
-}
-
-#[tokio::test]
-async fn ignore_trade_cancels_represented_trade_and_sends_status_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    let partner_guid = ObjectGuid::create_player(1, 88);
-    session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-
-    session.handle_ignore_trade(WorldPacket::new_empty()).await;
-
-    assert_eq!(
-        session.represented_trade_cancel_statuses_like_cpp(),
-        &[TRADE_STATUS_PLAYER_IGNORED_LIKE_CPP]
-    );
-    assert!(
-        session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    let bytes = send_rx.try_recv().expect("trade status");
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        ServerOpcodes::TradeStatus as u16
-    );
-    assert_eq!(bytes[2], TRADE_STATUS_PLAYER_IGNORED_LIKE_CPP << 2);
-    assert!(send_rx.try_recv().is_err());
 }
 
 #[tokio::test]

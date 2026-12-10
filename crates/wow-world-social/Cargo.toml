@@ -32,7 +32,11 @@ wow-world-inventory = { workspace = true }
 wow-world-spell = { workspace = true }
 
 [dev-dependencies]
+flume = { workspace = true }
+wow-map = { workspace = true }
+wow-session = { workspace = true }
 wow-world-core = { workspace = true, features = ["test-fixtures"] }
+wow-world-entities = { workspace = true, features = ["test-fixtures"] }
 wow-world-inventory = { workspace = true, features = ["test-fixtures"] }
 wow-world-spell = { workspace = true, features = ["test-fixtures"] }
 

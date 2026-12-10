@@ -258,22 +258,6 @@ impl WorldSession {
             .await;
     }
 
-    // Petitions and the tapper-pet kill hook (from `session/pets/pet.rs`).
-    pub(crate) fn represented_sign_petitions_like_cpp(&self) -> &[RepresentedSignPetitionLikeCpp] {
-        self.social.represented_sign_petitions_for_test_like_cpp()
-    }
-    pub(crate) fn represented_decline_petitions_like_cpp(
-        &self,
-    ) -> &[RepresentedDeclinePetitionLikeCpp] {
-        self.social
-            .represented_decline_petitions_for_test_like_cpp()
-    }
-    pub(crate) fn represented_query_petitions_like_cpp(
-        &self,
-    ) -> &[RepresentedQueryPetitionLikeCpp] {
-        self.social.represented_query_petitions_for_test_like_cpp()
-    }
-
     // Combat stat recalculations (from `session/combat/state.rs`).
     pub(crate) fn represented_combat_stat_recalculations_like_cpp(
         &self,

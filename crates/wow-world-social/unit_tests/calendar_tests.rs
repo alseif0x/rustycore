@@ -1,15 +1,27 @@
 // Copyright (c) 2026 alseif0x
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-//! Calendar handler behavior tests.
+//! Calendar handler behavior tests migrated from `wow-world` under `#1441` T2.
 
-use super::*;
+use crate::test_host_support::SocialTestHost;
+use crate::{
+    RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp,
+    RepresentedCalendarRemoveEventLikeCpp,
+};
+use wow_constants::ServerOpcodes;
+use wow_core::ObjectGuid;
+use wow_packet::WorldPacket;
+use wow_packet::packets::misc::{
+    CalendarAddEvent, CalendarCommunityInvite, CalendarComplain, CalendarCopyEvent,
+    CalendarEventSignUp, CalendarGetEvent, CalendarInvite, CalendarModeratorStatusQuery,
+    CalendarRemoveEvent, CalendarRemoveInvite, CalendarRsvp, CalendarStatus, CalendarUpdateEvent,
+};
 
 #[tokio::test]
 async fn calendar_get_num_pending_sends_zero_pending_like_cpp_without_calendar_mgr() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_get_num_pending(WorldPacket::new_empty())
         .await;
 
@@ -25,10 +37,10 @@ async fn calendar_get_num_pending_sends_zero_pending_like_cpp_without_calendar_m
 
 #[tokio::test]
 async fn calendar_complain_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
     let invited_by_guid = ObjectGuid::create_player(1, 0xAABB_CCDD);
 
-    session
+    host.calendar_cx()
         .handle_calendar_complain(CalendarComplain {
             invited_by_guid,
             event_id: 0x0102_0304_0506_0708,
@@ -41,9 +53,11 @@ async fn calendar_complain_is_silent_like_cpp() {
 
 #[tokio::test]
 async fn calendar_get_sends_empty_calendar_like_cpp_without_calendar_mgr() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session.handle_calendar_get(WorldPacket::new_empty()).await;
+    host.calendar_cx()
+        .handle_calendar_get(WorldPacket::new_empty())
+        .await;
 
     let bytes = send_rx.try_recv().expect("calendar send calendar packet");
     assert_eq!(
@@ -60,9 +74,9 @@ async fn calendar_get_sends_empty_calendar_like_cpp_without_calendar_mgr() {
 
 #[tokio::test]
 async fn calendar_get_event_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_get_event(CalendarGetEvent {
             event_id: 0x0102_0304_0506_0708,
         })
@@ -82,9 +96,9 @@ async fn calendar_get_event_without_calendar_mgr_sends_event_invalid_like_cpp() 
 
 #[tokio::test]
 async fn calendar_copy_event_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_copy_event(CalendarCopyEvent {
             event_id: 0x1111_2222_3333_4444,
             moderator_id: 0x5555_6666_7777_8888,
@@ -107,9 +121,9 @@ async fn calendar_copy_event_without_calendar_mgr_sends_event_invalid_like_cpp()
 
 #[tokio::test]
 async fn calendar_event_sign_up_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_event_sign_up(CalendarEventSignUp {
             event_id: 0x1111_2222_3333_4444,
             club_id: 0x5555_6666_7777_8888,
@@ -131,9 +145,9 @@ async fn calendar_event_sign_up_without_calendar_mgr_sends_event_invalid_like_cp
 
 #[tokio::test]
 async fn calendar_invite_existing_event_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_invite(CalendarInvite {
             event_id: 0x1111_2222_3333_4444,
             moderator_id: 0x5555_6666_7777_8888,
@@ -158,9 +172,9 @@ async fn calendar_invite_existing_event_without_calendar_mgr_sends_event_invalid
 
 #[tokio::test]
 async fn calendar_update_event_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_update_event(CalendarUpdateEvent {
             club_id: 0x1111_2222_3333_4444,
             event_id: 0x5555_6666_7777_8888,
@@ -189,9 +203,9 @@ async fn calendar_update_event_without_calendar_mgr_sends_event_invalid_like_cpp
 
 #[tokio::test]
 async fn calendar_remove_invite_without_calendar_mgr_sends_no_invite_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_remove_invite(CalendarRemoveInvite {
             guid: ObjectGuid::create_player(1, 0x1111_2222),
             invite_id: 0x3333_4444_5555_6666,
@@ -214,9 +228,9 @@ async fn calendar_remove_invite_without_calendar_mgr_sends_no_invite_like_cpp() 
 
 #[tokio::test]
 async fn calendar_rsvp_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_rsvp(CalendarRsvp {
             event_id: 0x1111_2222_3333_4444,
             invite_id: 0x5555_6666_7777_8888,
@@ -238,10 +252,10 @@ async fn calendar_rsvp_without_calendar_mgr_sends_event_invalid_like_cpp() {
 
 #[tokio::test]
 async fn calendar_moderator_status_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
     let guid = ObjectGuid::new(0x0102_0304_0506_0708, 0x1111_2222_3333_4444);
 
-    session
+    host.calendar_cx()
         .handle_calendar_moderator_status(CalendarModeratorStatusQuery {
             guid,
             event_id: 0x5555_6666_7777_8888,
@@ -265,10 +279,10 @@ async fn calendar_moderator_status_without_calendar_mgr_sends_event_invalid_like
 
 #[tokio::test]
 async fn calendar_status_without_calendar_mgr_sends_event_invalid_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
     let guid = ObjectGuid::new(0x0102_0304_0506_0708, 0x1111_2222_3333_4444);
 
-    session
+    host.calendar_cx()
         .handle_calendar_status(CalendarStatus {
             guid,
             event_id: 0x5555_6666_7777_8888,
@@ -292,10 +306,10 @@ async fn calendar_status_without_calendar_mgr_sends_event_invalid_like_cpp() {
 
 #[tokio::test]
 async fn calendar_community_invite_without_guild_is_silent_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    session.set_represented_guild_id_like_cpp(0);
+    let (mut host, send_rx) = SocialTestHost::new();
+    host.set_guild_id(0);
 
-    session
+    host.calendar_cx()
         .handle_calendar_community_invite(CalendarCommunityInvite {
             club_id: 0x0102_0304_0506_0708,
             min_level: 10,
@@ -305,7 +319,7 @@ async fn calendar_community_invite_without_guild_is_silent_like_cpp() {
         .await;
 
     assert!(
-        session
+        host.social
             .represented_calendar_community_invites_like_cpp()
             .is_empty()
     );
@@ -314,10 +328,10 @@ async fn calendar_community_invite_without_guild_is_silent_like_cpp() {
 
 #[tokio::test]
 async fn calendar_community_invite_records_represented_guild_mass_invite_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    session.set_represented_guild_id_like_cpp(42);
+    let (mut host, send_rx) = SocialTestHost::new();
+    host.set_guild_id(42);
 
-    session
+    host.calendar_cx()
         .handle_calendar_community_invite(CalendarCommunityInvite {
             club_id: 0x0102_0304_0506_0708,
             min_level: 10,
@@ -327,8 +341,9 @@ async fn calendar_community_invite_records_represented_guild_mass_invite_like_cp
         .await;
 
     assert_eq!(
-        session.represented_calendar_community_invites_like_cpp(),
-        &[crate::session::RepresentedCalendarCommunityInviteLikeCpp {
+        host.social
+            .represented_calendar_community_invites_like_cpp(),
+        &[RepresentedCalendarCommunityInviteLikeCpp {
             guild_id: 42,
             min_level: 10,
             max_level: 70,
@@ -340,10 +355,10 @@ async fn calendar_community_invite_records_represented_guild_mass_invite_like_cp
 
 #[tokio::test]
 async fn calendar_add_event_guild_scoped_without_guild_sends_not_in_guild_like_cpp() {
-    let (mut session, send_rx) = make_session();
-    session.set_represented_guild_id_like_cpp(0);
+    let (mut host, send_rx) = SocialTestHost::new();
+    host.set_guild_id(0);
 
-    session
+    host.calendar_cx()
         .handle_calendar_add_event(CalendarAddEvent {
             club_id: 0x1111_2222_3333_4444,
             event_type: 7,
@@ -358,7 +373,7 @@ async fn calendar_add_event_guild_scoped_without_guild_sends_not_in_guild_like_c
         .await;
 
     assert!(
-        session
+        host.social
             .represented_calendar_add_events_like_cpp()
             .is_empty()
     );
@@ -376,9 +391,9 @@ async fn calendar_add_event_guild_scoped_without_guild_sends_not_in_guild_like_c
 
 #[tokio::test]
 async fn calendar_add_event_records_represented_creation_intent_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_add_event(CalendarAddEvent {
             club_id: 0x1111_2222_3333_4444,
             event_type: 7,
@@ -393,8 +408,8 @@ async fn calendar_add_event_records_represented_creation_intent_like_cpp() {
         .await;
 
     assert_eq!(
-        session.represented_calendar_add_events_like_cpp(),
-        &[crate::session::RepresentedCalendarAddEventLikeCpp {
+        host.social.represented_calendar_add_events_like_cpp(),
+        &[RepresentedCalendarAddEventLikeCpp {
             guild_id: None,
             club_id: 0x1111_2222_3333_4444,
             event_type: 7,
@@ -412,9 +427,9 @@ async fn calendar_add_event_records_represented_creation_intent_like_cpp() {
 
 #[tokio::test]
 async fn calendar_remove_event_records_represented_remove_request_like_cpp() {
-    let (mut session, send_rx) = make_session();
+    let (mut host, send_rx) = SocialTestHost::new();
 
-    session
+    host.calendar_cx()
         .handle_calendar_remove_event(CalendarRemoveEvent {
             event_id: 0x1111_2222_3333_4444,
             moderator_id: 0x5555_6666_7777_8888,
@@ -424,8 +439,9 @@ async fn calendar_remove_event_records_represented_remove_request_like_cpp() {
         .await;
 
     assert_eq!(
-        session.represented_calendar_remove_events_like_cpp(),
-        &[crate::session::RepresentedCalendarRemoveEventLikeCpp {
+        host.social
+            .represented_calendar_remove_events_for_test_like_cpp(),
+        &[RepresentedCalendarRemoveEventLikeCpp {
             event_id: 0x1111_2222_3333_4444,
         }]
     );

@@ -4790,6 +4790,7 @@ dependencies = [
 name = "wow-world-social"
 version = "0.1.0"
 dependencies = [
+ "flume",
  "tokio",
  "tracing",
  "wow-chat",
@@ -4798,9 +4799,11 @@ dependencies = [
  "wow-data",
  "wow-entities",
  "wow-handler",
+ "wow-map",
  "wow-packet",
  "wow-persistence",
  "wow-progression",
+ "wow-session",
  "wow-social",
  "wow-world-core",
  "wow-world-entities",
