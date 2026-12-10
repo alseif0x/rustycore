@@ -11,6 +11,7 @@ mod module_hooks;
 pub use module_hooks::{
     PlayerLevelChangedHookEventLikeCpp, PlayerMoneyChangedHookEventLikeCpp,
     QuestAcceptedHookEventLikeCpp, QuestModuleHookPortLikeCpp, QuestRewardedHookEventLikeCpp,
+    XpPolicyGainSourceLikeCpp, XpPolicyHookEventLikeCpp,
 };
 mod quest;
 mod quest_handlers;

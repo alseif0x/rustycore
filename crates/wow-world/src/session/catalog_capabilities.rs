@@ -110,7 +110,7 @@ impl Default for SessionHandlerCatalogsLikeCpp {
         Self {
             object_mgr: Arc::new(ObjectMgrCatalogsLikeCpp::default()),
             area_triggers: Arc::new(AreaTriggerCatalogsLikeCpp::default()),
-            player_grid_loader: Arc::new(|_, _, _| PlayerGridLoadOutcomeLikeCpp {
+            player_grid_loader: Arc::new(|_, _, _| super::PlayerGridLoadOutcomeLikeCpp {
                 map_unavailable: true,
                 ..Default::default()
             }),

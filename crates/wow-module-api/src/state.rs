@@ -237,6 +237,18 @@ impl StateValue {
     }
 }
 
+/// Monotonically increasing revision tag for optimistic concurrency control
+/// (`outer read -> nested mutation -> stale outer write` rejection).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct StateRevision(u64);
+
+impl StateRevision {
+    #[must_use]
+    pub const fn as_u64(self) -> u64 {
+        self.0
+    }
+}
+
 /// Why a host-managed state operation was rejected.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ModuleStateError {
@@ -256,6 +268,10 @@ pub enum ModuleStateError {
         guid: ObjectGuid,
         expected: Option<u64>,
         actual: u64,
+    },
+    StaleRevision {
+        expected: StateRevision,
+        actual: StateRevision,
     },
 }
 
@@ -277,19 +293,32 @@ impl fmt::Display for ModuleStateError {
                 f,
                 "stale incarnation {actual} for {guid:?} (active: {expected:?})"
             ),
+            Self::StaleRevision { expected, actual } => write!(
+                f,
+                "stale state revision {} (current: {})",
+                expected.as_u64(),
+                actual.as_u64()
+            ),
         }
     }
 }
 
 impl std::error::Error for ModuleStateError {}
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct VersionedStateEntry {
+    revision: StateRevision,
+    value: StateValue,
+}
+
 /// Host-managed, module-namespaced state store enforcing incarnation fencing,
-/// payload bounds, and automatic ephemeral scope disposal.
+/// payload bounds, optimistic concurrency, and automatic ephemeral scope disposal.
 #[derive(Clone, Debug, Default)]
 pub struct ModuleStateStore {
     active_incarnations: BTreeMap<ObjectGuid, u64>,
     high_water_incarnations: BTreeMap<ObjectGuid, u64>,
-    entries: BTreeMap<(ModuleId, StateScope, StateKey), StateValue>,
+    next_revision: u64,
+    entries: BTreeMap<(ModuleId, StateScope, StateKey), VersionedStateEntry>,
 }
 
 impl ModuleStateStore {
@@ -340,6 +369,11 @@ impl ModuleStateStore {
         Ok(())
     }
 
+    fn allocate_revision(&mut self) -> StateRevision {
+        self.next_revision = self.next_revision.saturating_add(1);
+        StateRevision(self.next_revision)
+    }
+
     /// Read one state value inside `(module_id, scope, key)`.
     pub fn get(
         &self,
@@ -347,8 +381,23 @@ impl ModuleStateStore {
         scope: &StateScope,
         key: &StateKey,
     ) -> Result<Option<&StateValue>, ModuleStateError> {
+        Ok(self
+            .get_versioned(module_id, scope, key)?
+            .map(|(_, value)| value))
+    }
+
+    /// Read one state value together with its optimistic-concurrency revision.
+    pub fn get_versioned(
+        &self,
+        module_id: &ModuleId,
+        scope: &StateScope,
+        key: &StateKey,
+    ) -> Result<Option<(StateRevision, &StateValue)>, ModuleStateError> {
         self.check_scope(scope)?;
-        Ok(self.entries.get(&(module_id.clone(), *scope, key.clone())))
+        Ok(self
+            .entries
+            .get(&(module_id.clone(), *scope, key.clone()))
+            .map(|entry| (entry.revision, &entry.value)))
     }
 
     /// Write one state value inside `(module_id, scope, key)`, enforcing
@@ -360,6 +409,34 @@ impl ModuleStateStore {
         key: StateKey,
         value: StateValue,
     ) -> Result<(), ModuleStateError> {
+        self.write_checked(module_id, scope, key, None, value)
+            .map(|_| ())
+    }
+
+    /// Conditionally write one state value only if its current revision matches
+    /// `expected_revision` (`None` requires the key to be absent).
+    ///
+    /// Rejects stale outer writes after a nested mutation with
+    /// [`ModuleStateError::StaleRevision`] without overwriting the newer value.
+    pub fn compare_and_set(
+        &mut self,
+        module_id: &ModuleId,
+        scope: StateScope,
+        key: StateKey,
+        expected_revision: Option<StateRevision>,
+        value: StateValue,
+    ) -> Result<StateRevision, ModuleStateError> {
+        self.write_checked(module_id, scope, key, Some(expected_revision), value)
+    }
+
+    fn write_checked(
+        &mut self,
+        module_id: &ModuleId,
+        scope: StateScope,
+        key: StateKey,
+        expected_revision: Option<Option<StateRevision>>,
+        value: StateValue,
+    ) -> Result<StateRevision, ModuleStateError> {
         self.check_scope(&scope)?;
         let len = value.payload_len();
         if len > MAX_STATE_VALUE_BYTES {
@@ -369,7 +446,16 @@ impl ModuleStateStore {
             });
         }
         let composite = (module_id.clone(), scope, key);
-        if !self.entries.contains_key(&composite) {
+        let current_revision = self.entries.get(&composite).map(|entry| entry.revision);
+        if let Some(expected) = expected_revision
+            && current_revision != expected
+        {
+            return Err(ModuleStateError::StaleRevision {
+                expected: expected.unwrap_or_default(),
+                actual: current_revision.unwrap_or_default(),
+            });
+        }
+        if current_revision.is_none() {
             let module_count = self
                 .entries
                 .keys()
@@ -382,8 +468,10 @@ impl ModuleStateStore {
                 });
             }
         }
-        self.entries.insert(composite, value);
-        Ok(())
+        let revision = self.allocate_revision();
+        self.entries
+            .insert(composite, VersionedStateEntry { revision, value });
+        Ok(revision)
     }
 
     /// Delete one state value inside `(module_id, scope, key)`.

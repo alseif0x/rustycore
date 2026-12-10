@@ -78,7 +78,7 @@ pub(in crate::session) struct SessionWorldView {
     pub(in crate::session) active_area_trigger: Option<u32>,
     #[cfg(test)]
     pub(in crate::session) area_trigger_script_dispatcher_like_cpp:
-        Option<AreaTriggerScriptDispatcherLikeCpp>,
+        Option<crate::session::AreaTriggerScriptDispatcherLikeCpp>,
 }
 
 /// The canonical producer's phase rail for this session (#787), separate from

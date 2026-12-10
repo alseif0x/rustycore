@@ -40,6 +40,7 @@ use wow_world_loot_ops::{LootItemHookEventLikeCpp, LootMoneyHookEventLikeCpp};
 use wow_world_quest::{
     PlayerLevelChangedHookEventLikeCpp, PlayerMoneyChangedHookEventLikeCpp,
     QuestAcceptedHookEventLikeCpp, QuestModuleHookPortLikeCpp, QuestRewardedHookEventLikeCpp,
+    XpPolicyHookEventLikeCpp,
 };
 use wow_world_social::{
     ChatHookVerdictLikeCpp, ChatMessageHookEventLikeCpp, ChatModuleHookPortLikeCpp,
@@ -276,8 +277,16 @@ impl ChatModuleHookPortLikeCpp for SessionModuleHooksLikeCpp {
     }
 }
 
-/// The quest and progression context port (#1444 H1).
+/// The quest and progression context port (#1444 H1, #583 M1).
 impl QuestModuleHookPortLikeCpp for SessionModuleHooksLikeCpp {
+    fn xp_policy_hook_wanted_like_cpp(&self) -> bool {
+        self.wants_like_cpp(HookFamily::XpPolicy)
+    }
+
+    fn resolve_xp_gain_policy_like_cpp(&self, event: &XpPolicyHookEventLikeCpp) -> u32 {
+        crate::module_policy::resolve_xp_gain_policy_like_cpp(&self.registry, event)
+    }
+
     fn level_changed_hook_wanted_like_cpp(&self) -> bool {
         self.wants_player_hook_like_cpp(PlayerHook::LevelChanged)
     }

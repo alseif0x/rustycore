@@ -343,10 +343,11 @@ impl QuestRewardCx<'_> {
             // C++ `Player::RewardQuest` calls `GiveXP(XP, nullptr)`: quest XP
             // does not consume rested XP. RAF remains mutually exclusive with
             // rested XP and may still apply inside `GiveXP`.
-            self.give_xp_like_cpp(
+            self.give_xp_with_source_like_cpp(
                 xp,
                 ObjectGuid::EMPTY,
                 1.0,
+                crate::XpPolicyGainSourceLikeCpp::Quest,
                 #[cfg(any(test, feature = "test-fixtures"))]
                 xp_fixtures,
             )

@@ -25,9 +25,34 @@ impl QuestRewardCx<'_> {
     /// already scaled `xp` before this operation is called.
     pub fn give_xp_runtime_like_cpp(
         &mut self,
+        xp: u32,
+        victim: ObjectGuid,
+        group_rate: f32,
+        #[cfg(any(test, feature = "test-fixtures"))] fixtures: &mut QuestXpGainFixtureRefsLikeCpp<
+            '_,
+        >,
+    ) -> bool {
+        let source = if victim.is_any_type_creature() {
+            crate::XpPolicyGainSourceLikeCpp::Kill
+        } else {
+            crate::XpPolicyGainSourceLikeCpp::Other
+        };
+        self.give_xp_runtime_with_source_like_cpp(
+            xp,
+            victim,
+            group_rate,
+            source,
+            #[cfg(any(test, feature = "test-fixtures"))]
+            fixtures,
+        )
+    }
+
+    pub(super) fn give_xp_runtime_with_source_like_cpp(
+        &mut self,
         mut xp: u32,
         victim: ObjectGuid,
         group_rate: f32,
+        source: crate::XpPolicyGainSourceLikeCpp,
         #[cfg(any(test, feature = "test-fixtures"))] fixtures: &mut QuestXpGainFixtureRefsLikeCpp<
             '_,
         >,
@@ -102,6 +127,17 @@ impl QuestRewardCx<'_> {
         }
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = wow_script::player::on_give_player_xp_like_cpp(script_context, &mut xp);
+
+        if self.module_hooks.xp_policy_hook_wanted_like_cpp() {
+            xp = self.module_hooks.resolve_xp_gain_policy_like_cpp(
+                &crate::XpPolicyHookEventLikeCpp {
+                    guid: player_guid.unwrap_or(ObjectGuid::EMPTY),
+                    level: old_level,
+                    base_xp: xp,
+                    source,
+                },
+            );
+        }
 
         let is_max_level = {
             let player = self.xp_gain_access_like_cpp();
@@ -319,6 +355,32 @@ impl QuestRewardCx<'_> {
             '_,
         >,
     ) {
+        let source = if victim.is_any_type_creature() {
+            crate::XpPolicyGainSourceLikeCpp::Kill
+        } else {
+            crate::XpPolicyGainSourceLikeCpp::Other
+        };
+        self.give_xp_with_source_like_cpp(
+            xp,
+            victim,
+            group_rate,
+            source,
+            #[cfg(any(test, feature = "test-fixtures"))]
+            fixtures,
+        )
+        .await;
+    }
+
+    pub(super) async fn give_xp_with_source_like_cpp(
+        &mut self,
+        xp: u32,
+        victim: ObjectGuid,
+        group_rate: f32,
+        source: crate::XpPolicyGainSourceLikeCpp,
+        #[cfg(any(test, feature = "test-fixtures"))] fixtures: &mut QuestXpGainFixtureRefsLikeCpp<
+            '_,
+        >,
+    ) {
         let old_level = {
             let player = self.xp_gain_access_like_cpp();
             player.player_level_like_cpp(
@@ -342,10 +404,11 @@ impl QuestRewardCx<'_> {
         let (Some(old_rest_bonus), Some(old_rest_state)) = (old_rest_bonus, old_rest_state) else {
             return;
         };
-        if !self.give_xp_runtime_like_cpp(
+        if !self.give_xp_runtime_with_source_like_cpp(
             xp,
             victim,
             group_rate,
+            source,
             #[cfg(any(test, feature = "test-fixtures"))]
             fixtures,
         ) {

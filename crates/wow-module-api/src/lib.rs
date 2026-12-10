@@ -66,8 +66,8 @@ pub use registry::{
 pub use state::{
     ExecutorKind, IncarnationStamp, MAX_MODULE_STATE_KEYS, MAX_STATE_VALUE_BYTES, ModuleStateError,
     ModuleStateStore, RewardAdmission, RewardReceiptKey, RewardReceiptLedger, RewardReceiptStatus,
-    StateFormatVersion, StateKey, StateLifecycleEvent, StatePortabilityError, StateScope,
-    StateValue, validate_state_portability,
+    StateFormatVersion, StateKey, StateLifecycleEvent, StatePortabilityError, StateRevision,
+    StateScope, StateValue, validate_state_portability,
 };
 pub use world::{
     ConfigLoadedSnapshot, WorldEffect, WorldEffects, WorldModule, WorldShutdownSnapshot,
