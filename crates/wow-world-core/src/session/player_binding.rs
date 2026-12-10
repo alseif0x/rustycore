@@ -200,13 +200,15 @@ impl crate::session::state::SessionCore {
             return *fixture_race;
         }
         #[cfg(not(any(test, feature = "test-fixtures")))]
-        if self.player_handle_like_cpp.is_some() {
-            return 0;
+        {
+            if self.player_handle_like_cpp.is_some() {
+                return 0;
+            }
+            self.player_identity_bootstrap_like_cpp
+                .as_ref()
+                .map(|identity| identity.race)
+                .unwrap_or_default()
         }
-        self.player_identity_bootstrap_like_cpp
-            .as_ref()
-            .map(|identity| identity.race)
-            .unwrap_or_default()
     }
 
     pub(crate) fn player_class_with_fixture_like_cpp(
@@ -221,13 +223,15 @@ impl crate::session::state::SessionCore {
             return *fixture_class;
         }
         #[cfg(not(any(test, feature = "test-fixtures")))]
-        if self.player_handle_like_cpp.is_some() {
-            return 0;
+        {
+            if self.player_handle_like_cpp.is_some() {
+                return 0;
+            }
+            self.player_identity_bootstrap_like_cpp
+                .as_ref()
+                .map(|identity| identity.class)
+                .unwrap_or_default()
         }
-        self.player_identity_bootstrap_like_cpp
-            .as_ref()
-            .map(|identity| identity.class)
-            .unwrap_or_default()
     }
 
     pub(crate) fn player_level_with_fixture_like_cpp(
@@ -257,13 +261,15 @@ impl crate::session::state::SessionCore {
             return *fixture_gender;
         }
         #[cfg(not(any(test, feature = "test-fixtures")))]
-        if self.player_handle_like_cpp.is_some() {
-            return 0;
+        {
+            if self.player_handle_like_cpp.is_some() {
+                return 0;
+            }
+            self.player_identity_bootstrap_like_cpp
+                .as_ref()
+                .map(|identity| identity.gender)
+                .unwrap_or_default()
         }
-        self.player_identity_bootstrap_like_cpp
-            .as_ref()
-            .map(|identity| identity.gender)
-            .unwrap_or_default()
     }
 
     pub(crate) fn player_level_without_owned_player_like_cpp(&self) -> u8 {
@@ -325,13 +331,16 @@ impl crate::session::HubRef<'_> {
         {
             return self.fixtures.identity.player_name.clone();
         }
-        if self.core.player_handle_like_cpp.is_some() {
-            return None;
+        #[cfg(not(any(test, feature = "test-fixtures")))]
+        {
+            if self.core.player_handle_like_cpp.is_some() {
+                return None;
+            }
+            self.core
+                .player_identity_bootstrap_like_cpp
+                .as_ref()
+                .and_then(|identity| identity.name.clone())
         }
-        self.core
-            .player_identity_bootstrap_like_cpp
-            .as_ref()
-            .and_then(|identity| identity.name.clone())
     }
 
     pub fn player_faction_template_id_like_cpp(&self) -> Option<u32> {

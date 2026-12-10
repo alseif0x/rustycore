@@ -163,8 +163,7 @@ pub async fn handle_trainer_buy_spell_with_generator_like_cpp<H>(
         return;
     };
     let fresh_resolution = {
-        let context =
-            trainer_buy_context_like_cpp(host, item_guid_generator, battle_pet_selection_store);
+        let context = trainer_buy_context_like_cpp(host);
         context.resolve_buy_spell_after_boundary_like_cpp(trainer_guid, trainer_id, spell_id as u32)
     };
     let fresh_trainer_spell = match fresh_resolution {
@@ -285,8 +284,7 @@ pub async fn handle_trainer_buy_spell_with_generator_like_cpp<H>(
         return;
     };
     let completion = {
-        let mut runtime =
-            trainer_buy_context_like_cpp(host, item_guid_generator, battle_pet_selection_store);
+        let mut runtime = trainer_buy_context_like_cpp(host);
         runtime
             .execute_admitted_acquisition_like_cpp(
                 money_persistence,

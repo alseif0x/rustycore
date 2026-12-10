@@ -5,9 +5,7 @@ use std::sync::Arc;
 use crate::session::ItemValuationCatalogsLikeCpp;
 use wow_constants::{ItemBondingType, ItemEnchantmentType, ItemFlags};
 #[cfg(any(test, feature = "test-fixtures"))]
-use wow_data::{
-    ItemDisenchantLootStore, SpellEnchantProcEntryLikeCpp, SpellEnchantProcStoreLikeCpp,
-};
+use wow_data::{ItemDisenchantLootStore, SpellEnchantProcStoreLikeCpp};
 use wow_data::{ItemRandomEnchantmentTemplateStore, SpellItemEnchantmentStore};
 use wow_entities::{
     ApplyEnchantmentEffectRef, ApplyEnchantmentRandomSuffixRef, ApplyEnchantmentTemplateRef,

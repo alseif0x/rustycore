@@ -10,8 +10,6 @@
 
 use std::sync::Arc;
 
-use wow_core::ObjectGuidGenerator;
-use wow_data::battle_pet_selection::BattlePetSelectionStoreLikeCpp;
 use wow_world_core::session::HubMut;
 use wow_world_player_conditions::PlayerConditionProjectionInputsLikeCpp;
 
@@ -25,8 +23,6 @@ use super::{
 /// `cfg(test)` status, even when the shared fixture feature is enabled.
 pub(crate) fn trainer_buy_context_like_cpp<'a, H: TrainerSessionHostLikeCpp>(
     host: &'a mut H,
-    item_guid_generator: &'a ObjectGuidGenerator,
-    battle_pet_selection: &'a BattlePetSelectionStoreLikeCpp,
 ) -> AppTrainerBuyCx<'a> {
     let world_test = host.world_test_consumer_like_cpp();
     let TrainerSessionFieldsLikeCpp {
@@ -89,8 +85,6 @@ pub(crate) fn trainer_buy_context_like_cpp<'a, H: TrainerSessionHostLikeCpp>(
         session_catalogs
             .trainer_store_like_cpp()
             .map(|store| store.as_ref()),
-        battle_pet_selection,
-        item_guid_generator,
     )
 }
 
@@ -444,10 +438,6 @@ pub(crate) fn trainer_list_publication_context_like_cpp<H: TrainerSessionHostLik
         session_catalogs.inventory_valuation_catalog_view_like_cpp(),
         #[cfg(any(test, feature = "test-fixtures"))]
         &fixtures.progression.reputation_state_like_cpp,
-        #[cfg(any(test, feature = "test-fixtures"))]
-        &fixtures
-            .battleground
-            .represented_battleground_status_like_cpp,
         #[cfg(any(test, feature = "test-fixtures"))]
         &fixtures
             .progression

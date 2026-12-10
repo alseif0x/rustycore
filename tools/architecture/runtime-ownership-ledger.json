@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 15036,
-          "test_lines": 172711,
-          "total_lines": 187747,
+          "production_lines": 15024,
+          "test_lines": 171350,
+          "total_lines": 186374,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-07 #33. Zero production lines added to session/mod.rs; added deterministic proc-system unit tests in unit_tests/session/tests/player_cast_lifecycle/proc_system.rs (+912 test lines) covering chance/PPM/rPPM, ICD, charges/stacks, failure burn, trigger-spell-with-value, trigger-damage, breakable CC, recursion guards, periodic DoT procs, and weapon-enchant combat procs. Previous review: 2026-12-06 #41 (+12 prod lines, zero new WorldSession inherent methods).",
+          "latest_growth_review": "2026-12-10 #1441 T1 Waves 1-4 (#1601-#1604) + fixture pruning: tightened wow-world session ceiling after migrating session-free unit tests to owning domain crates and pruning unused fixture plumbing (-12 prod / -1,361 test / -1,373 total lines). Previous review: 2026-12-07 #33.",
           "open_retirement_issues": [
             584
           ],
@@ -799,11 +799,11 @@
         },
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
-          "production_lines": 1799,
-          "test_lines": 19407,
-          "total_lines": 21206,
+          "production_lines": 1772,
+          "test_lines": 17785,
+          "total_lines": 19557,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
-          "latest_growth_review": "2026-11-21 #45 integrated review: production 1799 -> 1799, tests 19262 -> 19406. Login composition tests exercise the preattached Player entering ICC against the exact leader lock. | 2026-11-20 PR1494: Exact +110 test lines cover both gossip auction producers with canonical faction templates and reject GameObject auction options; production ownership is unchanged. Acceptance pending; existing #584 retirement boundaries remain unchanged and this grants no general headroom. Previous review: 2026-11-20 PR 1491 follow-up: +32 World unit-test lines extend the existing direct-service scenario with a catalog-backed empty menu; no new test identity or production owner. Totals: production 1799, tests 19152, total 20951. Previous review: Integration with PR1488: retain its +1 customization fixture line alongside the +67 PR1491 regression lines. Review PR1491 / issue1490: exact +67 test lines for the empty-questgiver reply regression including catalog-backed menu and broadcast assertions; one new test identity, no production owner change. Previous review: 2026-10-31 #43 grouped capture repairs: production remains 1799; tests 19051 -> 19052 (+1), total 20850 -> 20851. One existing character fixture hydrates BaseVariance for the expanded lifecycle record; no test identity, production owner or authority changes. Previous review: 2026-10-29 #43 fixture correction after 2f6574782 (UNVALIDATED): production remains 1799; tests 19048 -> 19051 (+3), total 20847 -> 20850. The existing sanctuary case retains dirty-mask checks and exact changed-value packets while requiring no queue admission or packet for its no-op assignment. No new identity or production owner; retain the existing #584 exit. Previous review: 2026-10-29 #43 reviewed acceptance repair at dd54ae2cd (UNVALIDATED): production remains 1799; tests 18923 -> 19048 (+125), total 20722 -> 20847. post_add_rest.rs adds 117 test lines for sanctuary authority, exact masks and Map-tail publication; transfer_routing.rs adds 8 for realm CancelCombat and transfer fencing. No production ownership change; retain existing thin-capability-adapter retirement condition.",
+          "latest_growth_review": "2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604): tightened character handler ceiling after migrating session-free unit tests and retiring dead test-only shims (-27 prod / -1,622 test / -1,649 total lines). Previous review: 2026-11-21 #45.",
           "open_retirement_issues": [
             584
           ],
@@ -811,15 +811,15 @@
         },
         {
           "path": "crates/wow-world/src/handlers/loot/mod.rs",
-          "production_lines": 885,
-          "test_lines": 19699,
-          "total_lines": 20584,
+          "production_lines": 880,
+          "test_lines": 19035,
+          "total_lines": 19915,
           "owner": "wow-world loot handler plus transitional loot/map/persistence coordination.",
           "open_retirement_issues": [
             584
           ],
           "retirement_condition": "Loot handlers adapt typed wow-loot/Player/Map/persistence outcomes and no longer coordinate dual authorities or durable trackers. #371 changes no loot production path; its test assertions read stable logical corpse deadlines, increasing test LOC 16240 -> 16257. #452 removes the stored-item SQLx transaction, reconciliation and concrete driver error vocabulary from the handler, reducing production 13764 -> 13470; typed-port missing/success coverage and retained reconciliation fixtures raise tests 16257 -> 16317. #454 adds missing-port and successful group payout seam coverage, raising tests 16317 -> 16413 without growing loot production logic. #489 replaces the creature-loot item-addon query with a typed outcome, raising production 13470 -> 13478 while removing its statement and database access. #578 makes stored-item and shared loot-money application resolve the generation-checked canonical Player before applying an already-durable balance or publishing its notification.",
-          "latest_growth_review": "2026-11-26 #1339. The loot host links the committed criterion result to the existing payout. Recipient eligibility, delayed delivery and replay are exercised on the canonical player."
+          "latest_growth_review": "2026-12-10 #1441 T1 Waves 1 & 3 (#1601, #1603): tightened loot handler ceiling after migrating session-free loot unit tests and retiring dead test-only shims (-5 prod / -664 test / -669 total lines). Previous review: 2026-11-26 #1339."
         },
         {
           "path": "crates/world-server/src/lib.rs",
@@ -837,10 +837,10 @@
         {
           "path": "crates/wow-world/src/handlers/quest/mod.rs",
           "production_lines": 371,
-          "test_lines": 13666,
-          "total_lines": 14037,
+          "test_lines": 13564,
+          "total_lines": 13935,
           "owner": "wow-world quest handler plus represented Player/persistence logic.",
-          "latest_growth_review": "2026-12-06 #41. Wired 1 post-commit wow_world_spell::execute_quest_reward_spells_like_cpp call in handlers/quest/rewards/controller.rs (+10 prod lines), plus focused #41 admission/AreaTrigger/reward tests in quest_tests/lifecycle_41.rs and updated breadcrumb push test in quest_tests/quest_5.rs (+484 test lines). Previous review: Integration with PR1491 (+2 prod) and PR1493 (+4 prod/+15 tests).",
+          "latest_growth_review": "2026-12-10 #1441 T1 Wave 3 (#1603): tightened quest handler ceiling after migrating session-free quest unit tests and retiring dead test-only shims (-102 test / -102 total lines). Previous review: 2026-12-06 #41.",
           "open_retirement_issues": [
             584
           ],

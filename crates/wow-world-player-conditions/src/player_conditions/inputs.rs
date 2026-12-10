@@ -18,8 +18,6 @@ pub struct PlayerConditionProjectionInputsLikeCpp<'a> {
     #[cfg(any(test, feature = "test-fixtures"))]
     reputation_state: &'a wow_entities::PlayerReputationStateLikeCpp,
     #[cfg(any(test, feature = "test-fixtures"))]
-    battleground_status: &'a Option<u8>,
-    #[cfg(any(test, feature = "test-fixtures"))]
     player_skill_records_complete: &'a bool,
     #[cfg(any(test, feature = "test-fixtures"))]
     in_combat: &'a bool,
@@ -40,7 +38,6 @@ impl<'a> PlayerConditionProjectionInputsLikeCpp<'a> {
         valuation_catalogs: wow_world_core::session::InventoryValuationCatalogViewLikeCpp<'a>,
         #[cfg(any(test, feature = "test-fixtures"))]
         reputation_state: &'a wow_entities::PlayerReputationStateLikeCpp,
-        #[cfg(any(test, feature = "test-fixtures"))] battleground_status: &'a Option<u8>,
         #[cfg(any(test, feature = "test-fixtures"))] player_skill_records_complete: &'a bool,
         #[cfg(any(test, feature = "test-fixtures"))] in_combat: &'a bool,
         #[cfg(any(test, feature = "test-fixtures"))] consumer_test: bool,
@@ -58,8 +55,6 @@ impl<'a> PlayerConditionProjectionInputsLikeCpp<'a> {
             valuation_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             reputation_state,
-            #[cfg(any(test, feature = "test-fixtures"))]
-            battleground_status,
             #[cfg(any(test, feature = "test-fixtures"))]
             player_skill_records_complete,
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -92,8 +87,6 @@ impl<'a> PlayerConditionProjectionInputsLikeCpp<'a> {
             self.valuation_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             self.reputation_state,
-            #[cfg(any(test, feature = "test-fixtures"))]
-            self.battleground_status,
             #[cfg(any(test, feature = "test-fixtures"))]
             self.player_skill_records_complete,
             #[cfg(any(test, feature = "test-fixtures"))]

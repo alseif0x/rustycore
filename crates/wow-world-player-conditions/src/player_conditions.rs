@@ -73,8 +73,6 @@ pub struct PlayerConditionProjectionCxLikeCpp<'a> {
     #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) reputation_state: &'a wow_entities::PlayerReputationStateLikeCpp,
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub(crate) battleground_status: &'a Option<u8>,
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub(crate) player_skill_records_complete: &'a bool,
     #[cfg(any(test, feature = "test-fixtures"))]
     pub in_combat: &'a bool,
@@ -97,7 +95,6 @@ impl<'a> PlayerConditionProjectionCxLikeCpp<'a> {
         valuation_catalogs: InventoryValuationCatalogViewLikeCpp<'a>,
         #[cfg(any(test, feature = "test-fixtures"))]
         reputation_state: &'a wow_entities::PlayerReputationStateLikeCpp,
-        #[cfg(any(test, feature = "test-fixtures"))] battleground_status: &'a Option<u8>,
         #[cfg(any(test, feature = "test-fixtures"))] player_skill_records_complete: &'a bool,
         #[cfg(any(test, feature = "test-fixtures"))] in_combat: &'a bool,
         #[cfg(any(test, feature = "test-fixtures"))] consumer_test: bool,
@@ -118,8 +115,6 @@ impl<'a> PlayerConditionProjectionCxLikeCpp<'a> {
             valuation_catalogs,
             #[cfg(any(test, feature = "test-fixtures"))]
             reputation_state,
-            #[cfg(any(test, feature = "test-fixtures"))]
-            battleground_status,
             #[cfg(any(test, feature = "test-fixtures"))]
             player_skill_records_complete,
             #[cfg(any(test, feature = "test-fixtures"))]
@@ -359,10 +354,6 @@ pub fn player_condition_projection_cx_like_cpp<'a>(
         hub.catalogs.inventory_valuation_catalog_view_like_cpp(),
         #[cfg(any(test, feature = "test-fixtures"))]
         &hub.fixtures.progression.reputation_state_like_cpp,
-        #[cfg(any(test, feature = "test-fixtures"))]
-        &hub.fixtures
-            .battleground
-            .represented_battleground_status_like_cpp,
         #[cfg(any(test, feature = "test-fixtures"))]
         &hub.fixtures
             .progression
