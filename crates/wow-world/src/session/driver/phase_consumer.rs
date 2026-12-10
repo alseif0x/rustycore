@@ -18,10 +18,10 @@ use wow_world_application::{ResurrectionOperationCatalogs, run_logout_timer_with
 
 use super::super::{SessionHandlerCatalogsLikeCpp, SessionState, WorldSession};
 use crate::session::mailbox::{
-    MapPhaseAdmissionLikeCpp, PendingWorldPhaseFinalizationLikeCpp, PlayerRecoveryReply,
-    RunMapPhasePassLikeCppCommand, RunMapPhasePassResultLikeCpp, RunPlayerRecoveryRequest,
-    RunWorldPhasePassLikeCppRequest, RunWorldPhasePassResultLikeCpp, SessionPassKind,
-    SessionPhaseClaimLikeCpp, SessionPhasePassOutcomeLikeCpp, SessionPhaseRequestLikeCpp,
+    PendingWorldPhaseFinalizationLikeCpp, PlayerRecoveryReply, RunMapPhasePassLikeCppCommand,
+    RunMapPhasePassResultLikeCpp, RunWorldPhasePassLikeCppRequest, RunWorldPhasePassResultLikeCpp,
+    SessionPassKind, SessionPhaseClaimLikeCpp, SessionPhasePassOutcomeLikeCpp,
+    SessionPhaseRequestLikeCpp,
 };
 
 impl WorldSession {

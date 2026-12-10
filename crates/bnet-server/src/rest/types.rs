@@ -2,14 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Login form definition returned by GET /bnetserver/login/.
-#[derive(Serialize)]
-pub struct FormInputs {
-    #[serde(rename = "type")]
-    pub form_type: &'static str,
-    pub inputs: Vec<FormInput>,
-}
-
 #[derive(Serialize)]
 pub struct FormInput {
     pub input_id: &'static str,

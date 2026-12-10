@@ -9,7 +9,7 @@ use wow_conditions::{
     is_object_meeting_not_grouped_conditions_like_cpp,
 };
 use wow_constants::ConditionSourceType;
-use wow_data::{ConditionEntriesByTypeStore, ConditionId};
+use wow_data::ConditionId;
 use wow_entities::PhaseShift;
 
 /// C++ `PhasingHandler::OnConditionChange` over the canonical Player owner.
@@ -75,7 +75,7 @@ pub fn update_phase_shift_on_condition_change_like_cpp<H: QuestSessionHostLikeCp
             let aura_phase_ids = aura_phase_ids_like_cpp(player, &spell_store, false);
             let aura_phase_group_ids = aura_phase_ids_like_cpp(player, &spell_store, true);
 
-            let mut evaluate = |source_type, entry, object: &wow_entities::WorldObject| {
+            let evaluate = |source_type, entry, object: &wow_entities::WorldObject| {
                 let mut source_info = ConditionSourceInfo::from_targets(Some(object), None, None);
                 source_info.set_unit_target_snapshot(0, unit_snapshot);
                 source_info.set_unit_aura_target_snapshot(0, &aura_effects);

@@ -5,6 +5,7 @@ use crate::params::PreparedStatement;
 use crate::statements::CharStatements;
 use wow_persistence::{PlayerLifecycleAuraEffectSave, PlayerLifecycleAuraSave};
 
+#[cfg(test)]
 pub(super) fn delete(
     guid: u64,
     caster_guid_binary: [u8; 16],
@@ -22,6 +23,7 @@ pub(super) fn delete(
     statement
 }
 
+#[cfg(test)]
 pub(super) fn delete_effects(
     guid: u64,
     caster_guid_binary: [u8; 16],
@@ -98,6 +100,7 @@ pub(super) fn insert_effect(
     statement
 }
 
+#[cfg(test)]
 fn bind_key(
     statement: &mut PreparedStatement,
     guid: u64,

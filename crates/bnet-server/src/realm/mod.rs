@@ -199,13 +199,6 @@ impl RealmManager {
         }
     }
 
-    /// Find a realm by its external or local address + port.
-    pub fn find_realm_by_address(&self, address: &str, port: u16) -> Option<&Realm> {
-        self.realms.values().find(|r| {
-            r.port == port && (r.external_address == address || r.local_address == address)
-        })
-    }
-
     /// Find a realm from Battlenet::RealmHandle::GetAddress() like C++ JoinRealm.
     ///
     /// TrinityCore constructs `RealmHandle(realmAddress)` and `RealmHandle`
