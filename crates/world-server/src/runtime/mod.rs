@@ -17,6 +17,7 @@ mod map;
 mod map_session_pass;
 pub(crate) mod map_tick;
 mod native_player_death;
+mod respawn_writer;
 mod tick_summary;
 mod world_session_pass;
 
@@ -29,4 +30,5 @@ pub(crate) use game_events::{
 };
 pub(super) use map::*;
 pub(crate) use map_tick::*;
+pub(crate) use respawn_writer::*;
 pub(crate) use tick_summary::*;
