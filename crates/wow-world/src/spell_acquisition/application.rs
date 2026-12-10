@@ -15,17 +15,6 @@ use super::*;
 use crate::profession::{
     PrimaryProfessionCapacityPlanLikeCpp, PrimaryProfessionEquipmentSlotLikeCpp,
 };
-#[cfg(test)]
-use wow_persistence::{
-    PlayerSpellAcquisitionDurableOperationLikeCpp,
-    PlayerSpellAcquisitionSkillRowLikeCpp as DurablePlayerSkillRowLikeCpp,
-    PlayerSpellAcquisitionSpellRowLikeCpp as DurablePlayerSpellRowLikeCpp,
-};
-#[cfg(test)]
-use wow_persistence::{
-    PlayerSpellAcquisitionMoneyReconciliationLikeCpp,
-    classify_player_spell_acquisition_money_reconciliation_like_cpp,
-};
 
 #[cfg(test)]
 #[path = "../../unit_tests/spell_acquisition/application/tests/mod.rs"]

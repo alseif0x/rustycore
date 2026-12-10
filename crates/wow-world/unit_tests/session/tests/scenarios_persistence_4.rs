@@ -277,14 +277,6 @@ fn vendor_currency_purchase_publishes_only_committed_plan_like_cpp() {
     );
 }
 #[test]
-fn vendor_currency_unknown_commit_is_quarantined_without_money_evidence_like_cpp() {
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 100, Some(100)),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::Indeterminate,
-        "currency-only vendor transactions use equal money markers, so a lost COMMIT reply must require relog instead of guessing"
-    );
-}
-#[test]
 fn load_character_titles_parses_known_title_words_like_cpp() {
     let (mut session, _, _) = make_session();
     session.represented_learn_title_like_cpp(999);

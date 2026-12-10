@@ -23,6 +23,12 @@ mod melee_and_armor_rules_tests;
 #[cfg(test)]
 #[path = "../unit_tests/spell_acquisition_planner_tests.rs"]
 mod spell_acquisition_planner_tests;
+#[cfg(test)]
+#[path = "../unit_tests/spell_acquisition_application_runtime_tests.rs"]
+mod spell_acquisition_application_runtime_tests;
+#[cfg(test)]
+#[path = "../unit_tests/spell_acquisition_application_validation_tests.rs"]
+mod spell_acquisition_application_validation_tests;
 mod module_hooks;
 pub mod player_cast;
 mod player_cast_session;

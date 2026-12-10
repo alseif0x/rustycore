@@ -182,30 +182,6 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
     // The SQLx-free request has no quest-status field: C++ `_SaveQuestStatus`
     // consumes only its dirty set, which this represented snapshot does not own.
 }
-#[test]
-fn ambiguous_absolute_money_commit_requires_exact_changed_row_evidence_like_cpp() {
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 75, Some(75)),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::Committed
-    );
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 75, Some(100)),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::RolledBack
-    );
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 75, Some(90)),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::Indeterminate
-    );
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 75, None),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::Indeterminate
-    );
-    assert_eq!(
-        reconcile_absolute_player_money_commit_like_cpp(100, 100, Some(100)),
-        AbsolutePlayerMoneyCommitReconciliationLikeCpp::Indeterminate,
-        "an unchanged money row cannot prove whether bundled non-money statements committed"
-    );
-}
 #[tokio::test]
 async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_admission() {
     let (mut session, _, _) = make_session();
@@ -259,25 +235,6 @@ async fn indeterminate_money_state_blocks_full_save_reconciliation_like_cpp() {
             .is_none(),
         "an indeterminate money transaction must prevent every partial full-save plan"
     );
-}
-#[test]
-fn cancelled_money_commit_fence_permanently_closes_admission_before_disconnect_save() {
-    let tracker = Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default());
-    {
-        let _armed = PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(&tracker));
-    }
-
-    assert!(tracker.is_indeterminate_like_cpp());
-    assert!(tracker.begin_like_cpp().is_err());
-
-    let safe_tracker = Arc::new(DurableLootMoneyPersistenceTrackerLikeCpp::default());
-    {
-        let mut known_outcome =
-            PlayerMoneyCommitCancellationFenceLikeCpp::new(Arc::clone(&safe_tracker));
-        known_outcome.disarm_like_cpp();
-    }
-    assert!(!safe_tracker.is_indeterminate_like_cpp());
-    assert!(safe_tracker.begin_like_cpp().is_ok());
 }
 #[test]
 fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {

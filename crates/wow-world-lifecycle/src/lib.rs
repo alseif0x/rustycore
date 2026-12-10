@@ -54,6 +54,9 @@ pub mod loot_template_rules;
 #[path = "../unit_tests/loot_template_rules_tests.rs"]
 mod loot_template_rules_tests;
 #[cfg(test)]
+#[path = "../unit_tests/money_persistence_tests.rs"]
+mod money_persistence_tests;
+#[cfg(test)]
 #[path = "../unit_tests/pet_aura_rules_tests.rs"]
 mod pet_aura_rules_tests;
 

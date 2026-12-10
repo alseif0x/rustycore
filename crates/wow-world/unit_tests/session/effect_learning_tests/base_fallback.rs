@@ -317,25 +317,6 @@ fn base_learn_spell_fallback_clears_trait_override_before_reactivation_like_cpp(
 }
 
 #[test]
-fn learn_spell_capacity_rejection_cannot_enter_shallow_fallback() {
-    assert!(!may_shallow_fallback_after_profession_plan_error_like_cpp(
-        crate::profession::PrimaryProfessionCapacityPlanErrorLikeCpp::CapacityExceeded {
-            configured_max: 2,
-            used: 2,
-            requested_new: 1,
-        },
-    ));
-    assert!(may_shallow_fallback_after_profession_plan_error_like_cpp(
-        crate::profession::PrimaryProfessionCapacityPlanErrorLikeCpp::MissingPlayerSkillSnapshot,
-    ));
-    assert!(!may_shallow_fallback_after_profession_plan_error_like_cpp(
-        crate::profession::PrimaryProfessionCapacityPlanErrorLikeCpp::InvalidConfiguredMaximum {
-            configured: 3,
-        },
-    ));
-}
-
-#[test]
 fn base_learn_spell_fallback_replaces_temporary_row_with_durable_new_row_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let spell_id = 13_350_i32;

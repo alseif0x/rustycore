@@ -35,6 +35,9 @@ mod static_data_overlay;
 mod stored_item;
 mod vendor_trade;
 mod world;
+#[cfg(test)]
+#[path = "../unit_tests/account_collections_tests.rs"]
+mod account_collections_tests;
 
 pub use auction::{
     AuctionBidPersistenceRequestLikeCpp, AuctionBuyoutPersistenceRequestLikeCpp,
