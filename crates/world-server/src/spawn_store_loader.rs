@@ -129,9 +129,6 @@ use wow_persistence::{
 const DIFFICULTY_NONE_LIKE_CPP: Difficulty = 0;
 const PERSONAL_PHASE_FLAG_LIKE_CPP: u32 = 0x8000_0000;
 const TRANSPORT_MAP_IDS_REPRESENTED: &[u32] = &[];
-const GAME_EVENT_MINUTE_SECS_LIKE_CPP: u64 = 60;
-/// C++ `#define max_ge_check_delay DAY` in `GameEventMgr.h:31`.
-pub const MAX_GAME_EVENT_CHECK_DELAY_SECS_LIKE_CPP: u64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpawnKindLoadReport {
@@ -205,7 +202,6 @@ pub struct PoolMgrLoadReportLikeCpp {
 }
 
 mod creature_movement_loader;
-mod game_event_catalog;
 mod game_event_loader;
 mod game_event_runtime;
 mod pool_loader;
@@ -221,7 +217,38 @@ use game_event_loader::*;
 pub use pool_loader::spawn_group_templates_for_spawn_store;
 use pool_loader::*;
 use spawn_object_loader::*;
-pub use {game_event_catalog::*, world_state_catalog::*};
+pub use world_state_catalog::*;
+pub use wow_game_events::{
+    GAME_EVENT_MINUTE_SECS_LIKE_CPP, GameEventActiveSetLikeCpp, GameEventCheckOutcomeLikeCpp,
+    GameEventConditionApplyOutcomeLikeCpp, GameEventConditionCheckOutcomeLikeCpp,
+    GameEventConditionCheckSummaryLikeCpp, GameEventConditionLikeCpp,
+    GameEventConditionLoadReportLikeCpp, GameEventConditionProgressOutcomeLikeCpp,
+    GameEventConditionProgressSummaryLikeCpp, GameEventConditionSaveApplyOutcomeLikeCpp,
+    GameEventConditionSaveLoadReportLikeCpp, GameEventConditionSaveRowLikeCpp,
+    GameEventDataLikeCpp, GameEventDataLoadReportLikeCpp, GameEventDataStoreLikeCpp,
+    GameEventHolidayActiveOutcomeLikeCpp, GameEventMgrLikeCpp,
+    GameEventModelEquipBaselineChangeSummaryLikeCpp,
+    GameEventModelEquipBaselineRecordOutcomeLikeCpp, GameEventModelEquipLikeCpp,
+    GameEventModelEquipLoadReportLikeCpp, GameEventModelEquipRecordLikeCpp,
+    GameEventNextCheckOutcomeLikeCpp, GameEventNpcFlagLoadReportLikeCpp,
+    GameEventNpcFlagRecordLikeCpp, GameEventNpcFlagsLikeCpp,
+    GameEventNpcVendorCacheUpdateSummaryLikeCpp, GameEventNpcVendorLoadReportLikeCpp,
+    GameEventNpcVendorRecordLikeCpp, GameEventNpcVendorsLikeCpp,
+    GameEventObjectGuidLoadReportLikeCpp, GameEventPoolIdsLikeCpp,
+    GameEventPoolLoadReportLikeCpp, GameEventPrerequisiteInsertOutcomeLikeCpp,
+    GameEventPrerequisiteLoadReportLikeCpp, GameEventQuestCompleteOutcomeLikeCpp,
+    GameEventQuestConditionLoadReportLikeCpp, GameEventQuestConditionRecordLikeCpp,
+    GameEventQuestRelationCacheUpdateSummaryLikeCpp, GameEventQuestRelationFamilyLoadReportLikeCpp,
+    GameEventQuestRelationRecordLikeCpp, GameEventQuestRelationsLikeCpp,
+    GameEventQuestRelationsLoadReportLikeCpp, GameEventSizingLikeCpp,
+    GameEventSpawnGuidLoadReportLikeCpp, GameEventSpawnGuidsLikeCpp, GameEventStartOutcomeLikeCpp,
+    GameEventStartSummaryLikeCpp, GameEventStateLikeCpp, GameEventStopOutcomeLikeCpp,
+    GameEventStopSummaryLikeCpp, GameEventUpdateOutcomeLikeCpp,
+    GameEventWorldNextPhaseFinishedLikeCpp, GameEventWorldStateSaveEvidenceLikeCpp,
+    GameEventWorldStateUpdateEvidenceLikeCpp, GameEventWorldStateUpdateOutcomeLikeCpp,
+    GameEventWorldStateUpdateSkipLikeCpp, GameEventWorldStateUpdateSourceLikeCpp,
+    GameEventWorldStateValueSkipReasonLikeCpp, MAX_GAME_EVENT_CHECK_DELAY_SECS_LIKE_CPP,
+};
 
 #[derive(Debug, Clone, Default)]
 pub struct CanonicalSpawnMetadataLikeCpp {
@@ -229,20 +256,7 @@ pub struct CanonicalSpawnMetadataLikeCpp {
     spawn_group_templates: BTreeMap<u32, SpawnGroupTemplateData>,
     linked_respawns: LinkedRespawnStoreLikeCpp,
     pool_mgr: PoolMgrLikeCpp,
-    game_events: GameEventDataStoreLikeCpp,
-    game_event_active_set: GameEventActiveSetLikeCpp,
-    game_event_pools: GameEventPoolIdsLikeCpp,
-    game_event_spawn_guids: GameEventSpawnGuidsLikeCpp,
-    game_event_model_equip: GameEventModelEquipLikeCpp,
-    game_event_quest_relations: GameEventQuestRelationsLikeCpp,
-    game_event_quest_conditions_by_quest: BTreeMap<u32, GameEventQuestConditionRecordLikeCpp>,
-    game_event_npc_flags: GameEventNpcFlagsLikeCpp,
-    game_event_npc_vendors: GameEventNpcVendorsLikeCpp,
-    game_event_active_creature_quest_relations_by_giver:
-        BTreeMap<u32, Vec<GameEventQuestRelationRecordLikeCpp>>,
-    game_event_active_gameobject_quest_relations_by_giver:
-        BTreeMap<u32, Vec<GameEventQuestRelationRecordLikeCpp>>,
-    game_event_vendor_cache_by_entry: BTreeMap<u32, Vec<GameEventNpcVendorRecordLikeCpp>>,
+    game_event_mgr: GameEventMgrLikeCpp,
     waypoint_paths: WaypointPathStoreLikeCpp,
     creature_runtime_rows: BTreeMap<SpawnId, CreatureSpawnRuntimeRowLikeCpp>,
     gameobject_runtime_rows: BTreeMap<SpawnId, GameObjectSpawnRuntimeRowLikeCpp>,
@@ -260,18 +274,7 @@ impl CanonicalSpawnMetadataLikeCpp {
             spawn_group_templates,
             linked_respawns: LinkedRespawnStoreLikeCpp::new(),
             pool_mgr: PoolMgrLikeCpp::new(),
-            game_events: GameEventDataStoreLikeCpp::default(),
-            game_event_active_set: GameEventActiveSetLikeCpp::default(),
-            game_event_pools: GameEventPoolIdsLikeCpp::default(),
-            game_event_spawn_guids: GameEventSpawnGuidsLikeCpp::default(),
-            game_event_model_equip: GameEventModelEquipLikeCpp::default(),
-            game_event_quest_relations: GameEventQuestRelationsLikeCpp::default(),
-            game_event_quest_conditions_by_quest: BTreeMap::new(),
-            game_event_npc_flags: GameEventNpcFlagsLikeCpp::default(),
-            game_event_npc_vendors: GameEventNpcVendorsLikeCpp::default(),
-            game_event_active_creature_quest_relations_by_giver: BTreeMap::new(),
-            game_event_active_gameobject_quest_relations_by_giver: BTreeMap::new(),
-            game_event_vendor_cache_by_entry: BTreeMap::new(),
+            game_event_mgr: GameEventMgrLikeCpp::default(),
             waypoint_paths: WaypointPathStoreLikeCpp::default(),
             creature_runtime_rows: BTreeMap::new(),
             gameobject_runtime_rows: BTreeMap::new(),
@@ -320,7 +323,7 @@ impl CanonicalSpawnMetadataLikeCpp {
     }
 
     pub fn with_game_events_like_cpp(mut self, game_events: GameEventDataStoreLikeCpp) -> Self {
-        self.game_events = game_events;
+        self.game_event_mgr.set_game_events_like_cpp(game_events);
         self
     }
 
@@ -328,7 +331,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_pools: GameEventPoolIdsLikeCpp,
     ) -> Self {
-        self.game_event_pools = game_event_pools;
+        self.game_event_mgr
+            .set_game_event_pools_like_cpp(game_event_pools);
         self
     }
 
@@ -336,7 +340,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_spawn_guids: GameEventSpawnGuidsLikeCpp,
     ) -> Self {
-        self.game_event_spawn_guids = game_event_spawn_guids;
+        self.game_event_mgr
+            .set_game_event_spawn_guids_like_cpp(game_event_spawn_guids);
         self
     }
 
@@ -344,7 +349,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_model_equip: GameEventModelEquipLikeCpp,
     ) -> Self {
-        self.game_event_model_equip = game_event_model_equip;
+        self.game_event_mgr
+            .set_game_event_model_equip_like_cpp(game_event_model_equip);
         self
     }
 
@@ -352,7 +358,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_npc_flags: GameEventNpcFlagsLikeCpp,
     ) -> Self {
-        self.game_event_npc_flags = game_event_npc_flags;
+        self.game_event_mgr
+            .set_game_event_npc_flags_like_cpp(game_event_npc_flags);
         self
     }
 
@@ -360,7 +367,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_quest_relations: GameEventQuestRelationsLikeCpp,
     ) -> Self {
-        self.game_event_quest_relations = game_event_quest_relations;
+        self.game_event_mgr
+            .set_game_event_quest_relations_like_cpp(game_event_quest_relations);
         self
     }
 
@@ -368,7 +376,8 @@ impl CanonicalSpawnMetadataLikeCpp {
         mut self,
         game_event_quest_conditions_by_quest: BTreeMap<u32, GameEventQuestConditionRecordLikeCpp>,
     ) -> Self {
-        self.game_event_quest_conditions_by_quest = game_event_quest_conditions_by_quest;
+        self.game_event_mgr
+            .set_game_event_quest_conditions_like_cpp(game_event_quest_conditions_by_quest);
         self
     }
 
@@ -376,14 +385,16 @@ impl CanonicalSpawnMetadataLikeCpp {
         &self,
         quest_id: u32,
     ) -> Option<&GameEventQuestConditionRecordLikeCpp> {
-        self.game_event_quest_conditions_by_quest.get(&quest_id)
+        self.game_event_mgr
+            .game_event_quest_condition_like_cpp(quest_id)
     }
 
     pub fn with_game_event_npc_vendors_like_cpp(
         mut self,
         game_event_npc_vendors: GameEventNpcVendorsLikeCpp,
     ) -> Self {
-        self.game_event_npc_vendors = game_event_npc_vendors;
+        self.game_event_mgr
+            .set_game_event_npc_vendors_like_cpp(game_event_npc_vendors);
         self
     }
 
@@ -409,17 +420,17 @@ impl CanonicalSpawnMetadataLikeCpp {
 
     #[allow(dead_code)]
     pub fn game_events_like_cpp(&self) -> &GameEventDataStoreLikeCpp {
-        &self.game_events
+        self.game_event_mgr.game_events_like_cpp()
     }
 
     #[allow(dead_code)]
     pub fn game_event_active_set_like_cpp(&self) -> &GameEventActiveSetLikeCpp {
-        &self.game_event_active_set
+        self.game_event_mgr.game_event_active_set_like_cpp()
     }
 
     #[allow(dead_code)]
     pub fn game_event_active_set_mut_like_cpp(&mut self) -> &mut GameEventActiveSetLikeCpp {
-        &mut self.game_event_active_set
+        self.game_event_mgr.game_event_active_set_mut_like_cpp()
     }
 
     pub fn creature_runtime_row_like_cpp(

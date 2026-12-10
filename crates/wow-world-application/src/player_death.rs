@@ -640,7 +640,7 @@ fn remove_death_auras<H: PlayerCastHostLikeCpp>(host: &mut H) -> Result<(), &'st
                                         && applied.caster_guid == aura.caster_guid
                                 })
                                 .copied();
-                            return Ok(Some((
+                            return Ok::<_, &'static str>(Some((
                                 aura.slot,
                                 wow_entities::AuraRef::new(aura.spell_id as u32, aura.caster_guid),
                                 applied,

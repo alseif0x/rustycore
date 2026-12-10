@@ -33,6 +33,7 @@ members = [
     "crates/wow-world-visibility",
     "crates/wow-world-test-support",
     "crates/wow-conditions",
+    "crates/wow-game-events",
     "crates/wow-progression",
     "crates/wow-spell-acquisition",
     "crates/wow-map",
@@ -189,6 +190,7 @@ wow-world-spell = { path = "crates/wow-world-spell" }
 wow-world-visibility = { path = "crates/wow-world-visibility" }
 wow-world-test-support = { path = "crates/wow-world-test-support" }
 wow-conditions = { path = "crates/wow-conditions" }
+wow-game-events = { path = "crates/wow-game-events" }
 wow-progression = { path = "crates/wow-progression" }
 wow-spell-acquisition = { path = "crates/wow-spell-acquisition" }
 wow-map = { path = "crates/wow-map" }

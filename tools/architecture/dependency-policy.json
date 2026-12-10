@@ -16,6 +16,7 @@
       "wow-chat",
       "wow-combat",
       "wow-entities",
+      "wow-game-events",
       "wow-instances",
       "wow-loot",
       "wow-map",
@@ -829,6 +830,10 @@
         "build": []
       },
       "wow-progression": {
+        "normal": [],
+        "build": []
+      },
+      "wow-game-events": {
         "normal": [],
         "build": []
       },

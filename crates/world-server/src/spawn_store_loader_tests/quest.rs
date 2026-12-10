@@ -355,16 +355,10 @@ fn game_event_quest_relation_events_touched_counts_non_empty_buckets_like_cpp() 
         &mut report.game_event_quest_relations.gameobject,
     );
 
-    report.game_event_quest_relations.creature.events_touched = quests
-        .creature_records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
-    report.game_event_quest_relations.gameobject.events_touched = quests
-        .gameobject_records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
+    report.game_event_quest_relations.creature.events_touched =
+        quests.creature_events_touched_like_cpp();
+    report.game_event_quest_relations.gameobject.events_touched =
+        quests.gameobject_events_touched_like_cpp();
 
     assert_eq!(report.game_event_quest_relations.creature.events_touched, 2);
     assert_eq!(
