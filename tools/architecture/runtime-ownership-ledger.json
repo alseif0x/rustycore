@@ -776,10 +776,10 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 15024,
-          "test_lines": 171350,
-          "total_lines": 186374,
+          "test_lines": 170130,
+          "total_lines": 185154,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-10 #1441 T1 Waves 1-4 (#1601-#1604) + fixture pruning: tightened wow-world session ceiling after migrating session-free unit tests to owning domain crates and pruning unused fixture plumbing (-12 prod / -1,361 test / -1,373 total lines). Previous review: 2026-12-07 #33.",
+          "latest_growth_review": "2026-12-10 #1441 T1 Waves 5 & 6 (#1607 + Wave 6): tightened wow-world session ceiling after migrating 42 more session-free spell-acquisition, persistence, and creature/entity unit tests to owning domain crates (-1,220 test / -1,220 total lines). Previous review: 2026-12-10 #1441 T1 Waves 1-4 (#1601-#1604).",
           "open_retirement_issues": [
             584
           ],

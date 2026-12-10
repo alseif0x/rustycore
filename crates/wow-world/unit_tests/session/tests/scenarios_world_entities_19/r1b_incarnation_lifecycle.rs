@@ -136,61 +136,6 @@ fn lifecycle_respawn_fresh_incarnation_allocates_one_incarnation_like_cpp() {
     );
 }
 
-#[test]
-fn lifecycle_respawn_without_canonical_incarnation_defers_publication_like_cpp() {
-    // F6-7 R7b-1 contract. A canonical manager without a canonical map instance
-    // for this key provides no owner, so the ready respawn must not be
-    // published; the built candidate is held until legitimate admission.
-    let canonical = shared_map_manager();
-    let now = Instant::now();
-    let guid = test_creature_guid(91_302);
-
-    let outcome = run_respawn_tick_like_cpp(&canonical, guid, 105, now - Duration::from_secs(1));
-    assert_eq!(
-        outcome.respawns_processed, 0,
-        "a respawn with no canonical owner is not published"
-    );
-    assert_eq!(outcome.canonical_inserts, 0);
-    assert!(
-        canonical_creature_like_cpp(&canonical, guid).is_none(),
-        "no canonical incarnation was admitted"
-    );
-    assert_eq!(
-        canonical
-            .lock()
-            .unwrap()
-            .deferred_creature_respawn_count_like_cpp(wow_map::MapKey::new(0, 0)),
-        1,
-        "the built respawn candidate waits for legitimate admission"
-    );
-
-    // Eventual admission: once the canonical instance legitimately exists, the
-    // next lifecycle phase publishes the deferred respawn.
-    canonical.lock().unwrap().create_world_map(0, 0);
-    let second = run_canonical_creature_lifecycle_phase_for_test_like_cpp(
-        &canonical,
-        &lifecycle_test_map_store_like_cpp(0, wow_data::map::MAP_COMMON, 0),
-        now + Duration::from_secs(2),
-    );
-    assert_eq!(
-        canonical.lock().unwrap().respawn_queue_len(0, 0),
-        0,
-        "the deferred respawn is no longer waiting"
-    );
-    assert_eq!(
-        second.respawns_processed, 1,
-        "the deferred respawn is published once it can be admitted"
-    );
-    let canonical_creature =
-        canonical_creature_like_cpp(&canonical, guid).expect("the incarnation is admitted");
-    assert_eq!(canonical_creature.unit().data().health, 105);
-    assert_eq!(
-        second.refresh_map_keys,
-        vec![(0, 0)],
-        "the map key is signalled so sessions recompute visibility"
-    );
-}
-
 #[tokio::test]
 async fn in_place_respawn_retains_allocation_and_invalidates_old_leases_like_cpp() {
     let canonical = shared_map_manager();

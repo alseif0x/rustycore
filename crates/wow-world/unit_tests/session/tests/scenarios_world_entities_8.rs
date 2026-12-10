@@ -761,52 +761,6 @@ fn mutate_world_creature_relocates_canonical_map_object_like_cpp() {
         .expect("creature remains a typed Creature entity");
     assert_eq!(typed.position(), moved);
 }
-#[test]
-fn canonical_creature_relocation_helper_uses_explicit_map_and_instance_like_cpp() {
-    let canonical = shared_canonical_map_manager();
-    let guid = test_creature_guid(613);
-    let player_guid = ObjectGuid::create_player(1, 613);
-    let initial = Position::new(10.0, 20.0, 30.0, 1.0);
-    add_canonical_test_creature_on_map(&canonical, guid, 9001, initial, 0, 609, 7);
-    add_canonical_test_player_on_map(&canonical, player_guid, initial, 609, 7);
-    {
-        let mut manager = canonical.lock().unwrap();
-        let map = manager.find_map_mut(609, 7).unwrap().map_mut();
-        let threat_ref = {
-            let creature = map.get_typed_creature_mut(guid).unwrap();
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .set_threat(player_guid, 25.0);
-            *creature
-                .unit()
-                .subsystems()
-                .combat
-                .threat_ref(player_guid)
-                .unwrap()
-        };
-        map.get_typed_player_mut(player_guid)
-            .unwrap()
-            .unit_mut()
-            .subsystems_mut()
-            .combat
-            .put_threatened_by_me_ref(guid, threat_ref);
-    }
-
-    let relocated = Position::new(15.0, 25.0, 35.0, 2.0);
-    relocate_canonical_creature_map_object_on_map_like_cpp(&canonical, 609, 7, guid, relocated);
-    {
-        let guard = canonical.lock().unwrap();
-        let creature = guard
-            .find_map(609, 7)
-            .unwrap()
-            .map()
-            .get_creature(guid)
-            .expect("creature remains in explicit map instance");
-        assert_eq!(creature.position(), relocated);
-    }
-}
 /// #1263 F6-8E-2: C++ `Cell::VisitGridObjects(_player, searcher,
 /// AELootCreatureCheck::LootDistance)` (`LootHandler.cpp:236-242`) finds only
 /// the dead creatures on the nearby grid cells within 30 yards: a live one,
