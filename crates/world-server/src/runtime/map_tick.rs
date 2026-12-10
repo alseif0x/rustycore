@@ -63,6 +63,7 @@ impl CanonicalMapRecoveryPrelude {
     }
 
     /// Respawn DB intents and counts produced by the synchronous prelude.
+    #[cfg(test)]
     pub(crate) fn summary(&self) -> &CanonicalSpawnGroupConditionTickSummaryLikeCpp {
         &self.summary
     }
@@ -154,6 +155,7 @@ pub(crate) fn canonical_map_tick_begin_like_cpp(
 
 /// The rest of the same canonical tick, resumed with the diff saved at the
 /// split. Runs exactly once per plan.
+#[cfg(test)]
 pub(crate) fn canonical_map_tick_resume_like_cpp(
     manager: &mut wow_map::MapManager,
     plan: wow_map::MapTickPlanLikeCpp,
@@ -188,6 +190,7 @@ pub(crate) type CanonicalMapCreaturePhaseLikeCpp<'a> =
 /// owner, so the canonical map's own partial creature visitor never ticks a
 /// creature a second time.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub(crate) fn canonical_map_tick_resume_with_creature_owner_like_cpp(
     manager: &mut wow_map::MapManager,
     plan: wow_map::MapTickPlanLikeCpp,
@@ -305,6 +308,7 @@ pub(crate) fn continue_map_recovery_prelude(
     canonical_map_tick_tail_like_cpp(manager, prelude.summary, map_store)
 }
 
+#[cfg(test)]
 pub(crate) fn canonical_map_update_tick_set_inactive_like_cpp(
     manager: &mut wow_map::MapManager,
     diff_ms: u32,

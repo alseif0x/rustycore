@@ -515,18 +515,6 @@ pub(super) fn format_ipv4(ip: [u8; 4]) -> String {
     format!("{}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3])
 }
 
-/// Decode a hex string into raw bytes.
-pub(super) fn hex_to_bytes(hex: &str) -> Vec<u8> {
-    let hex = hex.trim();
-    if hex.is_empty() {
-        return Vec::new();
-    }
-    (0..hex.len())
-        .step_by(2)
-        .filter_map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
-        .collect()
-}
-
 /// Map DBC.Locale config value to the folder name.
 ///
 /// The config can be a numeric ID (C# style) or already a locale name.

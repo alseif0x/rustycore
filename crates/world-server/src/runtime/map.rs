@@ -8,6 +8,7 @@ use wow_persistence::{
 use super::map_tick::canonical_map_tick_begin_like_cpp;
 use super::*;
 mod creature_addon_provenance;
+#[cfg(test)]
 pub(crate) use creature_addon_provenance::creature_addon_spell_x_spell_visual_id_like_cpp;
 
 /// Supply the Group owner's loaded-difficulty port from the DB2 store.
@@ -66,6 +67,7 @@ impl CanonicalRespawnConditionSchedulerLikeCpp {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) struct RespawnDbDeleteLikeCpp {
     pub(crate) object_type: wow_map::SpawnObjectType,
@@ -83,6 +85,7 @@ pub(crate) enum RespawnDbDeleteQueueOutcomeLikeCpp {
     SkippedInvalidMapId,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) struct RespawnDbSaveLikeCpp {
     pub(crate) object_type: wow_map::SpawnObjectType,

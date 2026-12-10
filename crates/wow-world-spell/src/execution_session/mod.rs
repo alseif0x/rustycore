@@ -102,11 +102,11 @@ pub use channel_and_missile::*;
 pub use checks::*;
 pub use completion::execute_quest_reward_spells_like_cpp;
 pub use destinations::*;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use execution::spell_go_original_cast_id_like_cpp;
 pub use execution::*;
 pub use execution_support::validate_server_normal_spell_execution_availability_like_cpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use execution_support::validate_spell_effect_routes_like_cpp;
 pub use farsight::*;
 pub use item_effects::*;

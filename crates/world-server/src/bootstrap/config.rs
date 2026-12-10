@@ -260,14 +260,17 @@ pub(crate) fn declined_names_used_like_cpp(
     )
 }
 
+#[cfg(test)]
 pub(crate) fn min_world_update_time_ms_like_cpp() -> u32 {
     wow_config::get_value_default("MinWorldUpdateTime", 1_u32)
 }
 
+#[cfg(test)]
 pub(crate) fn max_core_stuck_time_secs_like_cpp() -> u32 {
     wow_config::get_value_default("MaxCoreStuckTime", 60_u32)
 }
 
+#[cfg(test)]
 pub(crate) fn max_core_stuck_time_ms_like_cpp() -> u32 {
     max_core_stuck_time_secs_like_cpp().wrapping_mul(1_000)
 }
