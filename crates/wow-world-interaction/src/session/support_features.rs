@@ -14,15 +14,9 @@ impl InteractionState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_support_tickets_enabled_like_cpp(&self) -> bool {
+    pub(crate) fn represented_support_tickets_enabled_like_cpp(&self) -> bool {
         self.support_feature_test_fixture_like_cpp
             .represented_support_tickets_enabled_like_cpp
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn set_represented_support_tickets_enabled_like_cpp(&mut self, enabled: bool) {
-        self.support_feature_test_fixture_like_cpp
-            .represented_support_tickets_enabled_like_cpp = enabled;
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]

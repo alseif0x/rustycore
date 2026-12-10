@@ -44,11 +44,6 @@ impl SessionCore {
 
 impl crate::session::state::SessionWorldConfig {
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn set_chat_fake_message_preventing_like_cpp(&mut self, enabled: bool) {
-        self.chat_fake_message_preventing_like_cpp = enabled;
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn set_chat_level_requirements_like_cpp(
         &mut self,
         requirements: ChatLevelRequirementsLikeCpp,

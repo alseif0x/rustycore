@@ -239,13 +239,7 @@ impl SessionSpellState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn has_represented_self_res_spell_for_test_like_cpp(&self, spell_id: i32) -> bool {
-        self.represented_self_res_spells_like_cpp
-            .contains(&spell_id)
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn replace_represented_override_spell_fixture_like_cpp(
+    pub(crate) fn replace_represented_override_spell_fixture_like_cpp(
         &mut self,
         overrides: HashMap<i32, BTreeSet<i32>>,
         complete: bool,

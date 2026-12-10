@@ -455,7 +455,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn set_player_item_level_caps_for_test_like_cpp(
+    pub(crate) fn set_player_item_level_caps_for_test_like_cpp(
         &mut self,
         caps: PlayerItemLevelCapsLikeCpp,
     ) {
@@ -465,7 +465,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_item_mod_reapply_event_for_test_like_cpp(
+    pub(crate) fn record_represented_item_mod_reapply_event_for_test_like_cpp(
         &mut self,
         item_guid: ObjectGuid,
         slot: u8,

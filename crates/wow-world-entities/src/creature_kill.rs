@@ -95,7 +95,7 @@ impl WorldEntitiesState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_creature_kill_event_like_cpp(
+    pub(crate) fn record_represented_creature_kill_event_like_cpp(
         &mut self,
         event: RepresentedCreatureKillEventLikeCpp,
     ) {

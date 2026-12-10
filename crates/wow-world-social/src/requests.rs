@@ -1,13 +1,13 @@
 use crate::SessionSocialLimits;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use crate::{RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp};
 use wow_world_core::session::HubMut;
 #[cfg(any(test, feature = "test-fixtures"))]
 use wow_world_core::session::HubRef;
 
 impl SessionSocialLimits {
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_calendar_community_invites_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_calendar_community_invites_like_cpp(
         &self,
     ) -> &[RepresentedCalendarCommunityInviteLikeCpp] {
         &self
@@ -15,8 +15,8 @@ impl SessionSocialLimits {
             .represented_calendar_community_invites_like_cpp
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_calendar_add_events_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_calendar_add_events_like_cpp(
         &self,
     ) -> &[RepresentedCalendarAddEventLikeCpp] {
         &self

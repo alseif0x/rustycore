@@ -363,7 +363,7 @@ impl crate::InventoryState {
     }
 
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    pub fn record_represented_auction_remove_item_like_cpp(
+    pub(crate) fn record_represented_auction_remove_item_like_cpp(
         &mut self,
         remove: RepresentedAuctionRemoveItemLikeCpp,
     ) {
@@ -379,7 +379,7 @@ impl crate::InventoryState {
     }
 
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    pub fn record_represented_auction_sell_item_like_cpp(
+    pub(crate) fn record_represented_auction_sell_item_like_cpp(
         &mut self,
         sell: RepresentedAuctionSellItemLikeCpp,
     ) {

@@ -1,13 +1,15 @@
 //! Represented guild fixtures and flag queries owned by Social.
 
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use crate::PLAYER_FLAGS_AUTO_DECLINE_GUILD_LIKE_CPP;
 use crate::SessionSocialLimits;
 use wow_world_core::session::HubRef;
 
 impl SessionSocialLimits {
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_guild_state_for_test_like_cpp(&self) -> wow_entities::PlayerGuildState {
+    pub(crate) fn represented_guild_state_for_test_like_cpp(
+        &self,
+    ) -> wow_entities::PlayerGuildState {
         wow_entities::PlayerGuildState {
             guild_id: (self
                 .guild_test_fixture_like_cpp
@@ -33,7 +35,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn mutate_represented_guild_state_for_test_like_cpp<R>(
+    pub(crate) fn mutate_represented_guild_state_for_test_like_cpp<R>(
         &mut self,
         mut state: wow_entities::PlayerGuildState,
         mutate: impl FnOnce(&mut wow_entities::PlayerGuildState) -> R,
@@ -49,21 +51,24 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_guild_accept_invite_for_test_like_cpp(&mut self, guild_id: u64) {
+    pub(crate) fn record_represented_guild_accept_invite_for_test_like_cpp(
+        &mut self,
+        guild_id: u64,
+    ) {
         self.guild_test_fixture_like_cpp
             .represented_guild_accept_invites_like_cpp
             .push(guild_id);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_guild_accept_invites_like_cpp(&self) -> &[u64] {
+    #[cfg(test)]
+    pub(crate) fn represented_guild_accept_invites_like_cpp(&self) -> &[u64] {
         &self
             .guild_test_fixture_like_cpp
             .represented_guild_accept_invites_like_cpp
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_auto_decline_guild_invites_like_cpp(&self, hub: HubRef<'_>) -> bool {
+    #[cfg(test)]
+    pub(crate) fn represented_auto_decline_guild_invites_like_cpp(&self, hub: HubRef<'_>) -> bool {
         let Some(guid) = hub.core.player_guid() else {
             return false;
         };

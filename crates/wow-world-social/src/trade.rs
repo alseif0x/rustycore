@@ -6,7 +6,9 @@ use wow_entities::PlayerTradeStateLikeCpp;
 
 impl SessionSocialLimits {
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_trade_state_for_test_like_cpp(&self) -> Option<PlayerTradeStateLikeCpp> {
+    pub(crate) fn represented_trade_state_for_test_like_cpp(
+        &self,
+    ) -> Option<PlayerTradeStateLikeCpp> {
         self.trade_test_fixture_like_cpp
             .represented_active_trade_partner_like_cpp
             .map(|partner_guid| PlayerTradeStateLikeCpp {
@@ -37,7 +39,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn set_represented_trade_state_for_test_like_cpp(
+    pub(crate) fn set_represented_trade_state_for_test_like_cpp(
         &mut self,
         state: Option<PlayerTradeStateLikeCpp>,
     ) {
