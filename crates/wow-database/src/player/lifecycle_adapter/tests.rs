@@ -73,6 +73,7 @@ fn minimal_character_request() -> PlayerCharacterSaveRequestLikeCpp {
         },
         reputations: Vec::new(),
         cuf_profiles: None,
+        trait_configs: Vec::new(),
     }
 }
 

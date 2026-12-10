@@ -11,7 +11,7 @@ use wow_persistence::{
     PlayerCharacterSaveRequestLikeCpp, PlayerEquipmentSetStateLikeCpp,
     PlayerEquipmentSetTypeLikeCpp, PlayerItemSaveLikeCpp, PlayerItemSaveStateLikeCpp,
     PlayerLifecycleAuraFamilySave, PlayerLifecycleAuraSave, PlayerSpellSaveGroupLikeCpp,
-    PlayerSpellStateLikeCpp,
+    PlayerSpellStateLikeCpp, PlayerTraitConfigSaveMutationLikeCpp,
 };
 
 pub(super) fn player_character_save_statements_like_cpp(
@@ -395,6 +395,62 @@ pub(super) fn player_character_save_statements_like_cpp(
                 profile_id: slot.profile_id,
             },
         }));
+    }
+    for mutation in &request.trait_configs {
+        match mutation {
+            PlayerTraitConfigSaveMutationLikeCpp::Changed {
+                trait_config_id,
+                config_type,
+                chr_specialization_id,
+                combat_config_flags,
+                local_identifier,
+                skill_line_id,
+                trait_system_id,
+                name,
+                entries,
+            } => {
+                steps.push(Step::DeleteTraitEntries {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                });
+                steps.push(Step::DeleteTraitConfig {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                });
+                steps.push(Step::InsertTraitConfig {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                    config_type: *config_type,
+                    chr_specialization_id: *chr_specialization_id,
+                    combat_config_flags: *combat_config_flags,
+                    local_identifier: *local_identifier,
+                    skill_line_id: *skill_line_id,
+                    trait_system_id: *trait_system_id,
+                    name: name.clone(),
+                });
+                for entry in entries {
+                    steps.push(Step::InsertTraitEntry {
+                        guid,
+                        trait_config_id: *trait_config_id,
+                        entry: *entry,
+                    });
+                }
+            }
+            PlayerTraitConfigSaveMutationLikeCpp::Removed { trait_config_id } => {
+                steps.push(Step::DeleteTraitEntries {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                });
+                steps.push(Step::DeleteTraitConfig {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                });
+                steps.push(Step::DeleteActionButtonsByTraitConfig {
+                    guid,
+                    trait_config_id: *trait_config_id,
+                });
+            }
+        }
     }
     let mut statements = Vec::new();
     for index in 0..=steps.len() {

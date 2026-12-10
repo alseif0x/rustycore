@@ -497,7 +497,9 @@ pub use player::{
     PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp, PlayerSpellChargeSaveLikeCpp,
     PlayerSpellCooldownSaveLikeCpp, PlayerSpellSaveGroupLikeCpp, PlayerSpellSaveLikeCpp,
     PlayerSpellStateLikeCpp, PlayerTalentResetPersistenceRequestLikeCpp,
-    PlayerTalentResetSaveRowLikeCpp, PlayerTalentSaveLikeCpp, PlayerTutorialsSaveLikeCpp,
+    PlayerTalentResetSaveRowLikeCpp, PlayerTalentSaveLikeCpp,
+    PlayerTraitConfigSaveMutationLikeCpp, PlayerTraitEntrySaveLikeCpp,
+    PlayerTutorialsSaveLikeCpp,
     PlayerVoidStorageSaveLikeCpp, PlayerVoidStorageSlotSaveLikeCpp,
     PlayerXpPersistenceRequestLikeCpp, PlayerXpRestStateSaveLikeCpp,
 };
