@@ -32,6 +32,7 @@ wow-world-core = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }
+wow-session = { workspace = true }
 wow-world-core = { workspace = true, features = ["test-fixtures"] }
 
 [lints]

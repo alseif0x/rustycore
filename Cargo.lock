@@ -4686,6 +4686,7 @@ dependencies = [
  "wow-packet",
  "wow-persistence",
  "wow-progression",
+ "wow-session",
  "wow-social",
  "wow-world-core",
  "wow-world-visibility",

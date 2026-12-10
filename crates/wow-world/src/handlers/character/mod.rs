@@ -195,8 +195,6 @@ fn plan_direct_inventory_swap_persistence_like_cpp(
     updates
 }
 
-#[cfg(test)]
-const TACT_KEY_TABLE_HASH_LIKE_CPP: u32 = 0xDF2F_53CF;
 const QUEST_GIVER_STATUS_TRACKED_QUERY_MAX_GUIDS_LIKE_CPP: u32 = 1000;
 // Test-only since #1363 slice 8d (the rename result uses the character crate's own).
 #[cfg(test)]

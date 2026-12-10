@@ -75,27 +75,6 @@ impl WorldSession {
     /// stores implemented here may answer Valid; missing typed storage follows
     /// the C++ Invalid branch and lets the client use its local DB2 cache.
 
-    /// Test-only entry point for the DB2 bulk-query handler owned by
-    /// `wow-world-lifecycle` (#1263 F5; #1363 slice A3).
-    #[cfg(test)]
-    pub(crate) async fn handle_db_query_bulk(
-        &mut self,
-        query: wow_packet::packets::misc::DbQueryBulk,
-    ) {
-        let tact_keys = self
-            .tact_key_store_for_test_like_cpp()
-            .cloned()
-            .unwrap_or_else(|| Arc::new(wow_data::TactKeyStore::from_entries([])));
-        let hotfixes = wow_data::HotfixBlobCache::new();
-        wow_world_lifecycle::DataServiceHandlerCxLikeCpp::new(
-            crate::session::hub_mut(self),
-            &hotfixes,
-            tact_keys.as_ref(),
-        )
-        .handle_db_query_bulk(query)
-        .await;
-    }
-
     #[cfg(test)]
     pub(crate) async fn handle_quest_giver_status_multiple_query(&mut self) {
         let catalogs = self.session_handler_catalogs_for_test_like_cpp();

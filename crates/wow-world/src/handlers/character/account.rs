@@ -72,34 +72,4 @@ impl WorldSession {
 
         self.send_packet(&connect_to);
     }
-
-    /// Handle CMSG_REQUEST_PLAYED_TIME (0x327A).
-    ///
-    /// C# ref: `MiscHandler.HandlePlayedTime`.
-    /// Client sends this when the player types `/played`.
-    /// We respond with total and level played time in seconds.
-    /// `trigger_event` mirrors the client flag (TriggerScriptEvent).
-    /// Handle CMSG_HOTFIX_REQUEST — client requests hotfix data.
-    /// Borrows C++ `sDB2Manager.GetHotfixData()`; Session owns no catalog.
-    /// C++ `Handlers/HotfixHandler.cpp:77-135`.
-    /// Test-only entry point for the hotfix handler owned by
-    /// `wow-world-lifecycle` (#1263 F5; #1363 slice A3).
-    #[cfg(test)]
-    pub(crate) async fn handle_hotfix_request(
-        &mut self,
-        cache: &wow_data::HotfixBlobCache,
-        req: wow_packet::packets::misc::HotfixRequest,
-    ) {
-        let tact_keys = self
-            .tact_key_store_for_test_like_cpp()
-            .cloned()
-            .unwrap_or_else(|| Arc::new(wow_data::TactKeyStore::from_entries([])));
-        wow_world_lifecycle::DataServiceHandlerCxLikeCpp::new(
-            crate::session::hub_mut(self),
-            cache,
-            tact_keys.as_ref(),
-        )
-        .handle_hotfix_request(req)
-        .await;
-    }
 }

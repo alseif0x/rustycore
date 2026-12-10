@@ -14,9 +14,6 @@ impl crate::session::WorldSession {
     ) -> Option<UnitPvpFlags> {
         crate::session::hub_ref(self).canonical_player_pvp_flags_like_cpp(guid)
     }
-    pub(crate) fn represented_advanced_combat_logging_enabled_like_cpp(&self) -> bool {
-        crate::session::hub_ref(self).represented_advanced_combat_logging_enabled_like_cpp()
-    }
     #[cfg(test)]
     pub(crate) fn set_player_pvp_state_like_cpp(
         &mut self,

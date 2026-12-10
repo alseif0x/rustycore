@@ -153,31 +153,6 @@ pub(crate) fn reclaim_corpse_packet(corpse_guid: ObjectGuid) -> WorldPacket {
     pkt
 }
 
-pub(crate) fn update_account_data_packet(
-    player_guid: ObjectGuid,
-    data_type: u8,
-    time: i64,
-    data: &str,
-) -> WorldPacket {
-    let compressed_data = compress_account_data_like_cpp(data).unwrap();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_packed_guid(&player_guid);
-    pkt.write_int64(time);
-    pkt.write_uint32(data.len() as u32);
-    pkt.write_bits(u32::from(data_type), 4);
-    pkt.write_uint32(compressed_data.len() as u32);
-    pkt.write_bytes(&compressed_data);
-    pkt
-}
-
-pub(crate) fn request_account_data_packet(player_guid: ObjectGuid, data_type: u8) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_packed_guid(&player_guid);
-    pkt.write_bits(u32::from(data_type), 4);
-    pkt.flush_bits();
-    pkt
-}
-
 pub(crate) fn activate_taxi_packet(
     vendor: ObjectGuid,
     node: u32,
@@ -189,93 +164,6 @@ pub(crate) fn activate_taxi_packet(
     pkt.write_uint32(node);
     pkt.write_uint32(ground_mount_id);
     pkt.write_uint32(flying_mount_id);
-    pkt
-}
-
-pub(crate) fn bug_report_packet(report_type: bool, diag_info: &str, text: &str) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_bit(report_type);
-    pkt.write_bits(diag_info.len() as u32, 12);
-    pkt.write_bits(text.len() as u32, 10);
-    pkt.flush_bits();
-    pkt.write_string(diag_info);
-    pkt.write_string(text);
-    pkt.reset_read();
-    pkt
-}
-
-pub(crate) fn submit_user_feedback_packet(is_suggestion: bool, note: &str) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(571);
-    pkt.write_float(1.25);
-    pkt.write_float(2.5);
-    pkt.write_float(3.75);
-    pkt.write_float(4.0);
-    pkt.write_int32(9);
-    pkt.write_bits((note.len() + 1) as u32, 24);
-    pkt.write_bit(is_suggestion);
-    pkt.write_string(note);
-    pkt.write_uint8(0);
-    pkt.reset_read();
-    pkt
-}
-
-pub(crate) fn support_ticket_submit_bug_packet(message: &str) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_int32(571);
-    pkt.write_float(1.25);
-    pkt.write_float(2.5);
-    pkt.write_float(3.75);
-    pkt.write_float(4.0);
-    pkt.write_int32(9);
-    pkt.write_bits(message.len() as u32, 10);
-    pkt.write_string(message);
-    pkt
-}
-
-pub(crate) fn support_ticket_submit_complaint_packet(note: &str) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    let target = ObjectGuid::create_player(1, 42);
-    pkt.write_int32(571);
-    pkt.write_float(1.25);
-    pkt.write_float(2.5);
-    pkt.write_float(3.75);
-    pkt.write_float(4.0);
-    pkt.write_int32(9);
-    pkt.write_packed_guid(&target);
-    pkt.write_int32(1);
-    pkt.write_int32(2);
-    pkt.write_int32(4);
-    pkt.write_uint32(0); // ChatLog.Lines.Count
-    pkt.write_bit(false); // ReportLineIndex.HasValue
-    pkt.flush_bits();
-    pkt.write_bits(note.len() as u32, 10);
-    pkt.write_bit(false); // MailInfo
-    pkt.write_bit(false); // CalendarInfo
-    pkt.write_bit(false); // PetInfo
-    pkt.write_bit(false); // GuildInfo
-    pkt.write_bit(false); // LFGListSearchResult
-    pkt.write_bit(false); // LFGListApplicant
-    pkt.write_bit(false); // ClubMessage
-    pkt.write_bit(false); // ClubFinderResult
-    pkt.write_bit(false); // Unused910
-    pkt.flush_bits();
-    pkt.write_uint32(0); // HorusChatLog.Lines.Count
-    pkt.write_string(note);
-    pkt
-}
-
-pub(crate) fn support_ticket_submit_suggestion_packet(message: &str) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_bits(message.len() as u32, 10);
-    pkt.write_string(message);
-    pkt
-}
-
-pub(crate) fn object_update_recovery_packet(guid: ObjectGuid) -> WorldPacket {
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_packed_guid(&guid);
-    pkt.reset_read();
     pkt
 }
 
@@ -354,33 +242,6 @@ pub(crate) fn set_trade_spell_packet(
     pkt.write_uint8(item_slot_in_pack);
     pkt.reset_read();
     pkt
-}
-
-pub(crate) fn save_cuf_profiles_packet(
-    profiles: impl IntoIterator<Item = wow_packet::packets::misc::CufProfile>,
-) -> WorldPacket {
-    let profiles: Vec<_> = profiles.into_iter().collect();
-    let mut pkt = WorldPacket::new_empty();
-    pkt.write_uint16(ClientOpcodes::SaveCufProfiles as u16);
-    pkt.write_uint32(profiles.len() as u32);
-    for profile in profiles {
-        pkt.write_bits(profile.profile_name.len() as u32, 7);
-        for option in 0..wow_packet::packets::misc::CUF_BOOL_OPTIONS_COUNT_LIKE_CPP {
-            pkt.write_bit(profile.bool_options & (1 << option) != 0);
-        }
-        pkt.write_uint16(profile.frame_height);
-        pkt.write_uint16(profile.frame_width);
-        pkt.write_uint8(profile.sort_by);
-        pkt.write_uint8(profile.health_text);
-        pkt.write_uint8(profile.top_point);
-        pkt.write_uint8(profile.bottom_point);
-        pkt.write_uint8(profile.left_point);
-        pkt.write_uint16(profile.top_offset);
-        pkt.write_uint16(profile.bottom_offset);
-        pkt.write_uint16(profile.left_offset);
-        pkt.write_string(&profile.profile_name);
-    }
-    WorldPacket::from_bytes(pkt.data())
 }
 
 pub(crate) fn collection_item_set_favorite_packet(

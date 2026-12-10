@@ -141,20 +141,3 @@ pub(crate) fn trade_test_spell_info(spell_id: i32) -> SpellInfo {
         effects: Vec::new(),
     }
 }
-
-pub(crate) fn cuf_profile(name: &str, frame_height: u16) -> wow_packet::packets::misc::CufProfile {
-    wow_packet::packets::misc::CufProfile {
-        profile_name: name.to_string(),
-        frame_height,
-        frame_width: 128,
-        sort_by: 2,
-        health_text: 3,
-        top_point: 4,
-        bottom_point: 5,
-        left_point: 6,
-        top_offset: 7,
-        bottom_offset: 8,
-        left_offset: 9,
-        bool_options: (1 << 0) | (1 << 26),
-    }
-}
