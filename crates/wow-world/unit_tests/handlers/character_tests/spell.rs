@@ -403,19 +403,6 @@ fn account_mount_spells_are_dependent_and_not_saved_to_character_spell_like_cpp(
         "C++ CollectionMgr::AddMount calls Player::LearnSpell(spellId, true); Player::_SaveSpells skips dependent spells, so account mounts must not be persisted into character_spell"
     );
 }
-#[test]
-fn top_level_bank_destination_applies_obtain_spells_like_cpp_store_item() {
-    assert!(bank_store_destination_applies_obtain_spells_like_cpp(
-        INVENTORY_SLOT_BAG_0
-    ));
-    assert!(bank_store_destination_applies_obtain_spells_like_cpp(
-        wow_entities::INVENTORY_SLOT_BAG_START
-    ));
-    assert!(
-        !bank_store_destination_applies_obtain_spells_like_cpp(wow_entities::BANK_SLOT_BAG_START),
-        "C++ _StoreItem excludes bank-bag containers but not bag-0 bank slots"
-    );
-}
 #[tokio::test]
 async fn binder_activate_fans_spell_go_to_visible_nearby_observers_like_cpp() {
     let (mut session, sender_rx, canonical) = make_bank_slot_session(16);

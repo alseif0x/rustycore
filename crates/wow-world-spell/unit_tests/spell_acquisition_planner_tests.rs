@@ -1,7 +1,19 @@
-//! Production-boundary scenarios retained with the world adapters.
-use super::*;
+//! Session-free spell acquisition planner application tests moved from
+//! `wow-world` (`unit_tests/spell_acquisition/tests/planner_application.rs`)
+//! under #1441 T1.
+
+use crate::profession::{
+    PlayerSkillProfessionSnapshotLikeCpp, PrimaryProfessionCapacityPlanLikeCpp,
+    PrimaryProfessionEquipmentSlotLikeCpp, analyze_primary_professions_like_cpp,
+    plan_primary_professions_like_cpp,
+};
+use crate::{
+    PreparedPlayerSpellAcquisitionOutcomeLikeCpp, prepare_player_spell_acquisition_like_cpp,
+};
 use wow_data::SpellLearnSkillNodeLikeCpp;
 use wow_data::skill::SKILL_LINE_ABILITY_LEARNED_ON_SKILL_LEARN_LIKE_CPP;
+use wow_spell_acquisition::test_fixtures::*;
+use wow_spell_acquisition::*;
 
 #[test]
 fn effect_learn_spell_preserves_base_row_and_defers_unavailable_nested_cast_atomically() {
@@ -53,7 +65,7 @@ fn effect_learn_spell_preserves_base_row_and_defers_unavailable_nested_cast_atom
             ..
         }
     )));
-    let profession_plan = crate::profession::PrimaryProfessionCapacityPlanLikeCpp {
+    let profession_plan = PrimaryProfessionCapacityPlanLikeCpp {
         configured_max: 2,
         used_before: 0,
         free_before: 2,
@@ -129,13 +141,13 @@ fn existing_zero_profession_association_follows_transitive_new_reward_profession
         &[REWARD_PROFESSION, EXISTING_PROFESSION]
     );
 
-    let analysis = crate::profession::analyze_primary_professions_like_cpp(
+    let analysis = analyze_primary_professions_like_cpp(
         2,
         &metadata.skill_lines,
-        std::iter::empty::<crate::profession::PlayerSkillProfessionSnapshotLikeCpp>(),
+        std::iter::empty::<PlayerSkillProfessionSnapshotLikeCpp>(),
     )
     .expect("complete primary-profession metadata");
-    let capacity = crate::profession::plan_primary_professions_like_cpp(
+    let capacity = plan_primary_professions_like_cpp(
         &analysis,
         &metadata.skill_lines,
         plan.root_primary_profession_skill_ids,
@@ -148,9 +160,9 @@ fn existing_zero_profession_association_follows_transitive_new_reward_profession
             .map(|profession| {
                 (
                     profession.skill_id,
-                    profession.equipment_slot.map(
-                        crate::profession::PrimaryProfessionEquipmentSlotLikeCpp::db_value_like_cpp,
-                    ),
+                    profession
+                        .equipment_slot
+                        .map(PrimaryProfessionEquipmentSlotLikeCpp::db_value_like_cpp),
                 )
             })
             .collect::<Vec<_>>(),
@@ -181,7 +193,7 @@ fn recursive_three_rank_supersedes_prepare_against_causal_state() {
         metadata.metadata(),
         SpellAcquisitionRootLikeCpp::DirectLearn(HIGHER),
     ));
-    let profession_plan = crate::profession::PrimaryProfessionCapacityPlanLikeCpp {
+    let profession_plan = PrimaryProfessionCapacityPlanLikeCpp {
         configured_max: 2,
         used_before: 0,
         free_before: 2,

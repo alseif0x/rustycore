@@ -20,6 +20,9 @@ mod player;
 #[path = "session/directory.rs"]
 pub mod player_directory;
 #[cfg(test)]
+#[path = "../unit_tests/admission_and_mmap_tests.rs"]
+mod admission_and_mmap_tests;
+#[cfg(test)]
 #[path = "../unit_tests/player_registry_tests.rs"]
 mod player_registry_tests;
 pub mod runtime_plan;

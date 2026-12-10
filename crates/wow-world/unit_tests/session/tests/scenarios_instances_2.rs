@@ -50,18 +50,6 @@ fn represented_failed_map_difficulty_x_condition_matches_cpp_first_failed_order(
     );
 }
 #[test]
-fn mmap_runtime_config_matches_cpp_pathfinding_gate() {
-    let mut config = MMapRuntimeConfigLikeCpp::default();
-    config.disabled_map_ids.insert(571);
-
-    assert!(config.should_try_pathfinding_like_cpp(0, false));
-    assert!(!config.should_try_pathfinding_like_cpp(571, false));
-    assert!(!config.should_try_pathfinding_like_cpp(0, true));
-
-    config.enabled = false;
-    assert!(!config.should_try_pathfinding_like_cpp(0, false));
-}
-#[test]
 fn canonical_visibility_uses_player_instance() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let canonical = shared_canonical_map_manager();

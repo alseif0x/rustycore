@@ -17,6 +17,12 @@ mod absorb_and_positivity_tests;
 #[cfg(test)]
 #[path = "../unit_tests/login_spell_rules_tests.rs"]
 mod login_spell_rules_tests;
+#[cfg(test)]
+#[path = "../unit_tests/melee_and_armor_rules_tests.rs"]
+mod melee_and_armor_rules_tests;
+#[cfg(test)]
+#[path = "../unit_tests/spell_acquisition_planner_tests.rs"]
+mod spell_acquisition_planner_tests;
 mod module_hooks;
 pub mod player_cast;
 mod player_cast_session;

@@ -21,6 +21,9 @@ mod object_accessor;
 mod pet;
 mod player;
 mod player_gameplay_state;
+#[cfg(test)]
+#[path = "../unit_tests/player_interaction_data_tests.rs"]
+mod player_interaction_data_tests;
 pub mod player_rules;
 mod quest_objectives;
 mod scene_object;

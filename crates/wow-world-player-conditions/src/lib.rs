@@ -12,6 +12,9 @@
 //! it reads (inventory, social, instances, spell).
 
 mod trainer_admission;
+#[cfg(test)]
+#[path = "../unit_tests/trainer_admission_tests.rs"]
+mod trainer_admission_tests;
 pub use trainer_admission::{
     TrainerAdmissionProofLikeCpp, trainer_condition_admission_proof_like_cpp,
 };
