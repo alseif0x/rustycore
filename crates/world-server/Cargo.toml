@@ -41,6 +41,7 @@ wow-game-events = { workspace = true }
 wow-map = { workspace = true }
 wow-world-spell = { workspace = true }
 wow-social = { workspace = true }
+world-static-data = { workspace = true }
 
 [dev-dependencies]
 wow-world = { workspace = true, features = ["test-fixtures"] }

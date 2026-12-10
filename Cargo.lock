@@ -4010,6 +4010,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "world-static-data",
  "wow-config",
  "wow-constants",
  "wow-core",
@@ -4037,6 +4038,21 @@ dependencies = [
  "wow-world-social",
  "wow-world-spell",
  "wow-world-test-support",
+]
+
+[[package]]
+name = "world-static-data"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tokio",
+ "tracing",
+ "wow-constants",
+ "wow-core",
+ "wow-data",
+ "wow-entities",
+ "wow-movement",
+ "wow-persistence",
 ]
 
 [[package]]

@@ -64,7 +64,8 @@
       "bnet-server",
       "rustycore-db",
       "world-modules",
-      "world-server"
+      "world-server",
+      "world-static-data"
     ],
     "tooling": [
       "capture-diff",
@@ -106,6 +107,13 @@
     ]
   },
   "restricted_packages": {
+    "world-static-data": [
+      "wow-constants",
+      "wow-core",
+      "wow-data",
+      "wow-entities",
+      "wow-persistence"
+    ],
     "wow-handler": [
       "wow-constants",
       "wow-packet"
@@ -528,6 +536,7 @@
       "application"
     ],
     "protected_packages": [
+      "world-static-data",
       "wow-data",
       "wow-handler",
       "wow-network",
@@ -835,6 +844,13 @@
       },
       "wow-game-events": {
         "normal": [],
+        "build": []
+      },
+      "world-static-data": {
+        "normal": [
+          "anyhow",
+          "tracing"
+        ],
         "build": []
       },
       "wow-recastdetour": {

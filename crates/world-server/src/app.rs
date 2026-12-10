@@ -87,6 +87,8 @@ mod static_data_core;
 mod static_data_items;
 mod static_data_skills_spells;
 mod static_data_world;
+#[cfg(test)]
+mod static_data_wiring_tests;
 
 async fn run_inner(
     args: Vec<String>,

@@ -1,0 +1,21 @@
+[package]
+name = "world-static-data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "World static-data catalog loaders adapting wow-persistence rows into wow-data stores"
+
+[dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+wow-constants = { workspace = true }
+wow-core = { workspace = true }
+wow-data = { workspace = true }
+wow-entities = { workspace = true }
+wow-persistence = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+wow-movement = { workspace = true }
