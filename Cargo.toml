@@ -61,6 +61,7 @@ members = [
     "crates/rustycore-db",
     "crates/world-modules",
     "crates/world-server",
+    "crates/world-static-data",
     # Tooling
     "crates/capture-diff",
     "crates/wow-util-collections",
@@ -204,6 +205,7 @@ wow-handler = { path = "crates/wow-handler" }
 wow-session = { path = "crates/wow-session" }
 wow-chat = { path = "crates/wow-chat" }
 world-server = { path = "crates/world-server" }
+world-static-data = { path = "crates/world-static-data" }
 wow-module-api = { path = "crates/wow-module-api" }
 wow-module-wasm = { path = "crates/wow-module-wasm" }
 wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std", "wat"] }

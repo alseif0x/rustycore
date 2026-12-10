@@ -82,17 +82,17 @@ use wow_world::{
 
 mod account_lookup;
 mod area;
-mod catalogs;
 mod creature_loaded_grid;
 mod gameobject_loaded_grid;
 mod handler_registry;
-mod hotfix;
-mod hotfix_delivery_metadata;
 mod module_hooks;
-mod player;
 mod session_resources;
 mod spawn_store_loader;
-mod spell;
+
+pub(crate) use world_static_data::{
+    catalogs, hotfix, hotfix_delivery_metadata, player, skill_world_rules, spell,
+    static_data_overlay, world,
+};
 
 use account_lookup::DbAccountLookup;
 use session_resources::{
@@ -590,9 +590,6 @@ mod shutdown;
 use shutdown::*;
 
 mod bootstrap;
-mod skill_world_rules;
-mod static_data_overlay;
-mod world;
 use bootstrap::*;
 
 async fn load_loot_stores_like_cpp(
