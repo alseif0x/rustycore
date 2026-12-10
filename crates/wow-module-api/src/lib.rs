@@ -32,10 +32,12 @@ mod config;
 mod creature;
 mod decision;
 mod effect;
+mod encounter;
 mod hook;
 mod player;
 mod policy;
 mod registry;
+mod runtime;
 mod state;
 mod world;
 
@@ -48,6 +50,11 @@ pub use decision::ChatDecision;
 pub use effect::{
     EffectBatch, HookOutcome, ModuleEffectError, NotificationEffect, PlayerLoginEffect,
     PlayerLoginEffects, ScopedEffects,
+};
+pub use encounter::{
+    EncounterActionError, EncounterCommittedEffect, EncounterHost, EncounterId,
+    EncounterStepContext, EncounterTimerId, MAX_ENCOUNTER_ACTIONS_PER_STEP,
+    MAX_ENCOUNTER_REENTRY_DEPTH, ScheduledEncounterTimer,
 };
 pub use hook::{PlayerLoginModule, PlayerLoginSnapshot};
 pub use player::{
@@ -63,6 +70,7 @@ pub use registry::{
     HookFamily, ModuleDescriptor, ModuleHooks, ModuleId, ModuleRegistrationError, ModuleRegistry,
     ModuleVersion, module_callback_in_progress,
 };
+pub use runtime::ModuleRuntimeHost;
 pub use state::{
     ExecutorKind, IncarnationStamp, MAX_MODULE_STATE_KEYS, MAX_STATE_VALUE_BYTES, ModuleStateError,
     ModuleStateStore, RewardAdmission, RewardReceiptKey, RewardReceiptLedger, RewardReceiptStatus,
@@ -94,3 +102,7 @@ mod tests;
 #[cfg(test)]
 #[path = "stateful_tests.rs"]
 mod stateful_tests;
+
+#[cfg(test)]
+#[path = "encounter_tests.rs"]
+mod encounter_tests;
