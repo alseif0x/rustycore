@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "BnetNetworkJsonConfig": {
+      "additionalProperties": false,
+      "description": "Non-secret network settings consumed by `bnet-server`.",
+      "properties": {
+        "battlenet_port": {
+          "default": 1119,
+          "description": "Battle.net TLS RPC listener port (`BattlenetPort`, default 1119).",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "bind_ip": {
+          "default": "0.0.0.0",
+          "description": "IP address the server binds its TCP listeners to (maps to `BindIP` / `TC_BIND_IP`).",
+          "maxLength": 253,
+          "minLength": 1,
+          "type": "string"
+        },
+        "login_rest_port": {
+          "default": 8081,
+          "description": "Battle.net HTTPS REST login listener port (`LoginREST.Port`, default 8081).",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "realms_state_update_delay_secs": {
+          "default": 10,
+          "description": "Realm list refresh interval in seconds (`RealmsStateUpdateDelay`, default 10).",
+          "format": "uint32",
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Typed JSON configuration root for `bnet-server` (non-secret migrated vertical).",
+  "properties": {
+    "$schema": {
+      "description": "Optional local JSON Schema reference for editor validation and completion.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "network": {
+      "$ref": "#/$defs/BnetNetworkJsonConfig",
+      "default": {
+        "battlenet_port": 1119,
+        "bind_ip": "0.0.0.0",
+        "login_rest_port": 8081,
+        "realms_state_update_delay_secs": 10
+      },
+      "description": "Listener bind address, RPC/REST ports, and realm refresh delay."
+    }
+  },
+  "title": "BnetServerJsonConfig",
+  "type": "object"
+}

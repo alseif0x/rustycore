@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/worldserver.schema.json",
+  "network": {
+    "bind_ip": "0.0.0.0",
+    "world_server_port": 8085,
+    "instance_server_port": 8086,
+    "realm_id": 1
+  },
+  "runtime": {
+    "player_limit": 100,
+    "player_save_interval_ms": 900000,
+    "map_update_threads": 1
+  }
+}

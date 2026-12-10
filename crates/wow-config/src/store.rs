@@ -26,6 +26,10 @@ pub enum ConfigError {
     /// A database connection string could not be parsed.
     #[error("invalid {key}: {message}")]
     InvalidDatabaseInfo { key: String, message: String },
+
+    /// A typed JSON configuration failed schema or range validation.
+    #[error("{0}")]
+    JsonConfig(#[from] crate::json_config::JsonConfigError),
 }
 
 // ---------------------------------------------------------------------------
@@ -305,6 +309,33 @@ pub fn load_config_with_fallbacks(
     else {
         return Err(ConfigError::NoConfigFile(config_candidates.join(", ")));
     };
+
+    if Path::new(initial_file)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+    {
+        let kind = crate::json_config::infer_server_kind_from_path(Path::new(initial_file));
+        let (validated, mut report) = crate::json_config::load_and_validate_json_config_with_env(
+            kind,
+            Path::new(initial_file),
+            Some(Path::new(config_dir)),
+            |key| env::var_os(key).map(|value| value.to_string_lossy().into_owned()),
+        )?;
+        report.candidate_index = candidate_index;
+        let mut store = ConfigStore::default();
+        for (key, value) in validated.to_conf_pairs() {
+            store.values.insert(
+                key.to_ascii_lowercase(),
+                ConfigEntry {
+                    original_key: key,
+                    value,
+                },
+            );
+        }
+        let mut global = CONFIG.write();
+        *global = store;
+        return Ok(report);
+    }
 
     let mut store = ConfigStore::default();
     store.parse(&content)?;
