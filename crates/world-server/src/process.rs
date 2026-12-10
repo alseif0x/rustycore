@@ -2,6 +2,7 @@ use super::*;
 
 pub(crate) const SHUTDOWN_EXIT_CODE_LIKE_CPP: i32 = 0;
 pub(crate) const ERROR_EXIT_CODE_LIKE_CPP: i32 = 1;
+#[cfg(test)]
 pub(crate) const RESTART_EXIT_CODE_LIKE_CPP: i32 = 2;
 pub(crate) const WORLD_SESSION_SHUTDOWN_FLUSH_TIMEOUT_LIKE_CPP: Duration =
     Duration::from_millis(500);
@@ -20,6 +21,7 @@ pub(crate) const SEC_ADMINISTRATOR_LIKE_CPP: u8 = 3;
 pub(crate) struct WorldRuntimeStateLikeCpp {
     pub(crate) stop_event: AtomicBool,
     pub(crate) exit_code: AtomicI32,
+    #[allow(dead_code)]
     pub(crate) world_loop_counter: AtomicU32,
 }
 
@@ -32,6 +34,7 @@ impl WorldRuntimeStateLikeCpp {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn is_stopped_like_cpp(&self) -> bool {
         self.stop_event.load(Ordering::Acquire)
     }
@@ -45,10 +48,12 @@ impl WorldRuntimeStateLikeCpp {
         self.exit_code.load(Ordering::Acquire)
     }
 
+    #[cfg(test)]
     pub(crate) fn increment_world_loop_counter_like_cpp(&self) -> u32 {
         self.world_loop_counter.fetch_add(1, Ordering::AcqRel) + 1
     }
 
+    #[cfg(test)]
     pub(crate) fn world_loop_counter_like_cpp(&self) -> u32 {
         self.world_loop_counter.load(Ordering::Acquire)
     }
@@ -429,6 +434,7 @@ impl ActiveWorldSessionRegistryLikeCpp {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FreezeDetectorPollOutcomeLikeCpp {
     Advanced,
@@ -436,6 +442,7 @@ pub(crate) enum FreezeDetectorPollOutcomeLikeCpp {
     Abort { stuck_ms: u32 },
 }
 
+#[cfg(test)]
 #[derive(Debug)]
 pub(crate) struct FreezeDetectorLikeCpp {
     pub(crate) world_loop_counter: u32,
@@ -443,6 +450,7 @@ pub(crate) struct FreezeDetectorLikeCpp {
     pub(crate) max_core_stuck_time_in_ms: u32,
 }
 
+#[cfg(test)]
 impl FreezeDetectorLikeCpp {
     pub(crate) fn new(max_core_stuck_time_in_ms: u32, start_ms_time: u32) -> Self {
         Self {
@@ -474,6 +482,7 @@ impl FreezeDetectorLikeCpp {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WorldUpdateLoopStepOutcomeLikeCpp {
     Sleep {
@@ -486,11 +495,13 @@ pub(crate) enum WorldUpdateLoopStepOutcomeLikeCpp {
     },
 }
 
+#[cfg(test)]
 pub(crate) fn half_max_core_stuck_time_like_cpp(max_core_stuck_time_ms: u32) -> u32 {
     let half = max_core_stuck_time_ms / 2;
     if half == 0 { u32::MAX } else { half }
 }
 
+#[cfg(test)]
 pub(crate) fn world_update_loop_step_like_cpp(
     world: &WorldRuntimeStateLikeCpp,
     real_prev_time_ms: u32,

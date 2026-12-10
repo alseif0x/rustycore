@@ -6,13 +6,10 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
-use super::{INVENTORY_DEFAULT_SIZE, PLAYER_FLAGS_IN_PVP_LIKE_CPP, PhaseShift, Player};
-use super::{PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp};
 use super::{
-    PlayerTeleportStateLikeCpp, Position, RepresentedPlayerSpellRuntimeLikeCpp, UnitFlags,
+    INVENTORY_DEFAULT_SIZE, PhaseShift, Player, Position, UnitFlags,
+    WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType, WorldSession,
 };
-use super::{UnitPvpFlags, WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType};
-use super::{WorldSession, player_cuf_profile_from_packet_like_cpp};
 use wow_world_application::{ContinueLoginHostLikeCpp, gender_from_u8};
 
 impl WorldSession {

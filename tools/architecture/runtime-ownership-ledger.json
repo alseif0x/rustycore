@@ -824,11 +824,11 @@
         {
           "path": "crates/world-server/src/lib.rs",
           "logical_scope": "crate",
-          "production_lines": 34516,
-          "test_lines": 33148,
-          "total_lines": 67664,
+          "production_lines": 20416,
+          "test_lines": 19025,
+          "total_lines": 39441,
           "owner": "world-server crate composition root, bootstrap/loaders and runtime orchestration.",
-          "latest_growth_review": "2026-11-26 #1339. Account lookup resolves the effective achievement permission and the session factory installs it with the account time offset and configured announcement distance.",
+          "latest_growth_review": "2026-12-10 #1443 S2-S4 (#1597, #1598, #1599) + warning cleanup: tightened world-server baseline after extracting wow-game-events, world-static-data, and wow-world-spawn (-14,100 prod / -14,123 test / -28,223 total lines).",
           "open_retirement_issues": [
             584
           ],
