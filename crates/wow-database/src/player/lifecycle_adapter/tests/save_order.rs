@@ -261,6 +261,7 @@ fn character_save_adapter_preserves_the_frozen_statement_order_like_cpp() {
                 profile: None,
             },
         ]),
+        trait_configs: Vec::new(),
     };
     let statements = player_character_save_statements_like_cpp(&request);
     let durability_sql = CharStatements::UPD_ITEM_INSTANCE_DURABILITY_OWNED.sql();
@@ -773,4 +774,153 @@ fn cooldown_and_charge_groups_drop_expired_rows_but_keep_the_group_replace_like_
     );
     assert!(sql.contains(&CharStatements::DEL_CHAR_SPELL_COOLDOWNS.sql()));
     assert!(sql.contains(&CharStatements::DEL_CHAR_SPELL_CHARGES.sql()));
+}
+
+#[test]
+fn save_traits_emits_exact_cpp_statement_order_and_type_null_bindings() {
+    use crate::SqlParam;
+
+    let mut request = minimal_character_request();
+    assert!(!request.committed_groups_like_cpp().trait_configs);
+    assert!(
+        player_character_save_statements_like_cpp(&request)
+            .iter()
+            .all(
+                |stmt| stmt.sql() != CharStatements::INS_CHAR_TRAIT_CONFIGS.sql()
+                    && stmt.sql() != CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql()
+            )
+    );
+
+    request.trait_configs = vec![
+        wow_persistence::PlayerTraitConfigSaveMutationLikeCpp::Changed {
+            trait_config_id: 10,
+            config_type: 1, // Combat
+            chr_specialization_id: 71,
+            combat_config_flags: 4,
+            local_identifier: 2,
+            skill_line_id: 999,
+            trait_system_id: 888,
+            name: "Arms".to_owned(),
+            entries: vec![wow_persistence::PlayerTraitEntrySaveLikeCpp {
+                trait_node_id: 1001,
+                trait_node_entry_id: 2001,
+                rank: 2,
+                granted_ranks: 1,
+            }],
+        },
+        wow_persistence::PlayerTraitConfigSaveMutationLikeCpp::Changed {
+            trait_config_id: 20,
+            config_type: 2, // Profession
+            chr_specialization_id: 71,
+            combat_config_flags: 4,
+            local_identifier: 2,
+            skill_line_id: 164,
+            trait_system_id: 888,
+            name: "Blacksmithing".to_owned(),
+            entries: Vec::new(),
+        },
+        wow_persistence::PlayerTraitConfigSaveMutationLikeCpp::Changed {
+            trait_config_id: 30,
+            config_type: 3, // Generic
+            chr_specialization_id: 71,
+            combat_config_flags: 4,
+            local_identifier: 2,
+            skill_line_id: 164,
+            trait_system_id: 9,
+            name: "Dragonriding".to_owned(),
+            entries: Vec::new(),
+        },
+        wow_persistence::PlayerTraitConfigSaveMutationLikeCpp::Removed {
+            trait_config_id: 40,
+        },
+    ];
+    assert!(request.committed_groups_like_cpp().trait_configs);
+
+    let statements = player_character_save_statements_like_cpp(&request);
+    let trait_statements = statements
+        .iter()
+        .filter(|stmt| {
+            [
+                CharStatements::DEL_CHAR_TRAIT_ENTRIES.sql(),
+                CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql(),
+                CharStatements::INS_CHAR_TRAIT_CONFIGS.sql(),
+                CharStatements::INS_CHAR_TRAIT_ENTRIES.sql(),
+                CharStatements::DEL_CHAR_ACTION_BY_TRAIT_CONFIG.sql(),
+            ]
+            .contains(&stmt.sql())
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        trait_statements
+            .iter()
+            .map(|stmt| stmt.sql())
+            .collect::<Vec<_>>(),
+        vec![
+            CharStatements::DEL_CHAR_TRAIT_ENTRIES.sql(),
+            CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::INS_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::INS_CHAR_TRAIT_ENTRIES.sql(),
+            CharStatements::DEL_CHAR_TRAIT_ENTRIES.sql(),
+            CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::INS_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::DEL_CHAR_TRAIT_ENTRIES.sql(),
+            CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::INS_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::DEL_CHAR_TRAIT_ENTRIES.sql(),
+            CharStatements::DEL_CHAR_TRAIT_CONFIGS.sql(),
+            CharStatements::DEL_CHAR_ACTION_BY_TRAIT_CONFIG.sql(),
+        ]
+    );
+
+    // Combat config: spec/flags/local set, skill_line & trait_system NULL.
+    assert_eq!(
+        trait_statements[2].params(),
+        &[
+            SqlParam::U64(1),
+            SqlParam::I32(10),
+            SqlParam::I32(1),
+            SqlParam::I32(71),
+            SqlParam::I32(4),
+            SqlParam::I32(2),
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::String("Arms".to_owned()),
+        ]
+    );
+    // Profession config: only skill_line set, combat & trait_system NULL.
+    assert_eq!(
+        trait_statements[6].params(),
+        &[
+            SqlParam::U64(1),
+            SqlParam::I32(20),
+            SqlParam::I32(2),
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::I32(164),
+            SqlParam::Null,
+            SqlParam::String("Blacksmithing".to_owned()),
+        ]
+    );
+    // Generic config: only trait_system set, combat & skill_line NULL.
+    assert_eq!(
+        trait_statements[9].params(),
+        &[
+            SqlParam::U64(1),
+            SqlParam::I32(30),
+            SqlParam::I32(3),
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::Null,
+            SqlParam::I32(9),
+            SqlParam::String("Dragonriding".to_owned()),
+        ]
+    );
+    // Removed config deletes entries, config, and associated action buttons.
+    assert_eq!(
+        trait_statements[12].params(),
+        &[SqlParam::U64(1), SqlParam::I32(40)]
+    );
 }

@@ -532,6 +532,7 @@ impl WorldSession {
             played_time,
             reputations,
             cuf_profiles,
+            trait_configs: Vec::new(),
         })
     }
 

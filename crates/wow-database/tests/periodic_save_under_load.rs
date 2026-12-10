@@ -29,8 +29,9 @@ use wow_persistence::{
     PlayerItemSaveStateLikeCpp, PlayerLifecyclePortLikeCpp, PlayerPlayedTimeSaveLikeCpp,
     PlayerPositionSaveLikeCpp, PlayerQuestStatusPersistenceRequestLikeCpp,
     PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp, PlayerSpellSaveGroupLikeCpp,
-    PlayerSpellSaveLikeCpp, PlayerSpellStateLikeCpp, PlayerTutorialsSaveLikeCpp,
-    QuestObjectiveCountPersistenceLikeCpp, QuestStatusPersistenceLikeCpp,
+    PlayerSpellSaveLikeCpp, PlayerSpellStateLikeCpp, PlayerTraitConfigSaveMutationLikeCpp,
+    PlayerTraitEntrySaveLikeCpp, PlayerTutorialsSaveLikeCpp, QuestObjectiveCountPersistenceLikeCpp,
+    QuestStatusPersistenceLikeCpp,
 };
 
 const TEST: &str = "concurrent_periodic_saves_survive_process_restart";
@@ -283,6 +284,42 @@ fn periodic_save_request(guid: u64, params: &WaveParams) -> PlayerCharacterSaveR
                 left_offset: 0,
             }),
         }]),
+        trait_configs: {
+            let mut mutations = vec![PlayerTraitConfigSaveMutationLikeCpp::Changed {
+                trait_config_id: 10,
+                config_type: 1,
+                chr_specialization_id: 71,
+                combat_config_flags: 4,
+                local_identifier: wave as i32,
+                skill_line_id: 0,
+                trait_system_id: 0,
+                name: format!("Wave{wave}Build{guid}"),
+                entries: vec![PlayerTraitEntrySaveLikeCpp {
+                    trait_node_id: 5000 + guid as i32,
+                    trait_node_entry_id: 6000 + guid as i32,
+                    rank: wave as i32,
+                    granted_ranks: 1,
+                }],
+            }];
+            if params.removed_temp_item {
+                mutations.push(PlayerTraitConfigSaveMutationLikeCpp::Removed {
+                    trait_config_id: 99,
+                });
+            } else {
+                mutations.push(PlayerTraitConfigSaveMutationLikeCpp::Changed {
+                    trait_config_id: 99,
+                    config_type: 2,
+                    chr_specialization_id: 0,
+                    combat_config_flags: 0,
+                    local_identifier: 0,
+                    skill_line_id: 164,
+                    trait_system_id: 0,
+                    name: format!("TempProf{wave}"),
+                    entries: Vec::new(),
+                });
+            }
+            mutations
+        },
     }
 }
 
@@ -464,6 +501,36 @@ async fn create_disposable_schema(pool: &MySqlPool) -> Result<()> {
             tut5 INT UNSIGNED NOT NULL DEFAULT 0,
             tut6 INT UNSIGNED NOT NULL DEFAULT 0,
             tut7 INT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_trait_config (
+            guid BIGINT UNSIGNED NOT NULL,
+            traitConfigId INT NOT NULL,
+            type INT NOT NULL,
+            chrSpecializationId INT NULL,
+            combatConfigFlags INT NULL,
+            localIdentifier INT NULL,
+            skillLineId INT NULL,
+            traitSystemId INT NULL,
+            name VARCHAR(255) NOT NULL DEFAULT '',
+            PRIMARY KEY (guid, traitConfigId)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_trait_entry (
+            guid BIGINT UNSIGNED NOT NULL,
+            traitConfigId INT NOT NULL,
+            traitNodeId INT NOT NULL,
+            traitNodeEntryId INT NOT NULL,
+            `rank` INT NOT NULL DEFAULT 0,
+            grantedRanks INT NOT NULL DEFAULT 0,
+            PRIMARY KEY (guid, traitConfigId, traitNodeId, traitNodeEntryId)
+        ) ENGINE=InnoDB",
+        "CREATE TABLE character_action (
+            guid BIGINT UNSIGNED NOT NULL,
+            spec TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            traitConfigId INT NOT NULL DEFAULT 0,
+            button TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            action INT UNSIGNED NOT NULL DEFAULT 0,
+            type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (guid, spec, traitConfigId, button)
         ) ENGINE=InnoDB",
     ] {
         sqlx::query(ddl).execute(pool).await?;
@@ -802,6 +869,37 @@ async fn restart_verify_epoch(db: Arc<CharacterDatabase>) -> Result<()> {
                 .fetch_one(db.pool())
                 .await?;
         ensure!(tut0 == 3 && tut1 == guid as u32);
+
+        // Trait configs (#524 _SaveTraits): config 10 persisted at wave 3, temp config 99 removed.
+        let (trait_name, trait_local_id, trait_skill_line): (String, Option<i32>, Option<i32>) =
+            sqlx::query_as(
+                "SELECT name, localIdentifier, skillLineId FROM character_trait_config WHERE guid = ? AND traitConfigId = 10",
+            )
+            .bind(guid)
+            .fetch_one(db.pool())
+            .await?;
+        ensure!(
+            trait_name == format!("Wave3Build{guid}")
+                && trait_local_id == Some(3)
+                && trait_skill_line.is_none()
+        );
+        let (trait_rank, trait_granted): (i32, i32) = sqlx::query_as(
+            "SELECT `rank`, grantedRanks FROM character_trait_entry WHERE guid = ? AND traitConfigId = 10",
+        )
+        .bind(guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(trait_rank == 3 && trait_granted == 1);
+        let removed_trait_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM character_trait_config WHERE guid = ? AND traitConfigId = 99",
+        )
+        .bind(guid)
+        .fetch_one(db.pool())
+        .await?;
+        ensure!(
+            removed_trait_count == 0,
+            "removed trait config 99 must be deleted for guid {guid}"
+        );
     }
     Ok(())
 }

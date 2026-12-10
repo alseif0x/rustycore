@@ -50,6 +50,8 @@ pub struct PlayerCharacterSaveRequestLikeCpp {
     pub played_time: PlayerPlayedTimeSaveLikeCpp,
     pub reputations: Vec<PlayerReputationSaveLikeCpp>,
     pub cuf_profiles: Option<Vec<PlayerCufProfileSlotSaveLikeCpp>>,
+    /// Dirty trait configurations captured for C++ `Player::_SaveTraits` (`Player.cpp:26803-26892`).
+    pub trait_configs: Vec<PlayerTraitConfigSaveMutationLikeCpp>,
 }
 
 impl PlayerCharacterSaveRequestLikeCpp {
@@ -79,6 +81,7 @@ impl PlayerCharacterSaveRequestLikeCpp {
             inventory_items: self.inventory_items.is_some(),
             currencies: self.currencies.is_some(),
             quest_statuses: self.quest_statuses.is_some(),
+            trait_configs: !self.trait_configs.is_empty(),
         }
     }
 }
@@ -98,6 +101,8 @@ pub struct PlayerCharacterCommittedGroupsLikeCpp {
     pub currencies: bool,
     /// A coherent dirty quest-status group was included in this transaction.
     pub quest_statuses: bool,
+    /// One or more dirty trait configurations were included in this transaction.
+    pub trait_configs: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -346,6 +351,34 @@ pub struct PlayerEquipmentSetSaveLikeCpp {
     pub pieces: Vec<u64>,
     pub appearances: Vec<i32>,
     pub enchants: [i32; 2],
+}
+
+/// One trait entry row for `CHAR_INS_CHAR_TRAIT_ENTRIES` (`Player.cpp:26857-26867`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerTraitEntrySaveLikeCpp {
+    pub trait_node_id: i32,
+    pub trait_node_entry_id: i32,
+    pub rank: i32,
+    pub granted_ranks: i32,
+}
+
+/// Dirty trait configuration mutation for C++ `Player::_SaveTraits` (`Player.cpp:26803-26892`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlayerTraitConfigSaveMutationLikeCpp {
+    Changed {
+        trait_config_id: i32,
+        config_type: i32,
+        chr_specialization_id: i32,
+        combat_config_flags: i32,
+        local_identifier: i32,
+        skill_line_id: i32,
+        trait_system_id: i32,
+        name: String,
+        entries: Vec<PlayerTraitEntrySaveLikeCpp>,
+    },
+    Removed {
+        trait_config_id: i32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

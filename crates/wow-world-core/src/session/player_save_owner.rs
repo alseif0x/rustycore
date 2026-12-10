@@ -13,7 +13,8 @@ use std::time::Instant;
 
 use wow_entities::{
     Player, PlayerEquipmentSetTypeLikeCpp as EntitiesPlayerEquipmentSetTypeLikeCpp,
-    PlayerEquipmentSetUpdateStateLikeCpp, PlayerSpellLoadState,
+    PlayerEquipmentSetUpdateStateLikeCpp, PlayerSpellLoadState, PlayerTraitConfigSaveState,
+    PlayerTraitConfigState,
 };
 use wow_map::{PlayerHandle, PlayerResidenceLikeCpp};
 use wow_persistence::{
@@ -25,8 +26,9 @@ use wow_persistence::{
     PlayerInstanceLockTimeSaveLikeCpp, PlayerPlayedTimeSaveLikeCpp, PlayerPositionSaveLikeCpp,
     PlayerReputationSaveLikeCpp, PlayerSkillSaveLikeCpp, PlayerSpellChargeSaveLikeCpp,
     PlayerSpellCooldownSaveLikeCpp, PlayerSpellSaveGroupLikeCpp, PlayerSpellSaveLikeCpp,
-    PlayerSpellStateLikeCpp, PlayerTalentSaveLikeCpp, PlayerTutorialsSaveLikeCpp,
-    PlayerVoidStorageSaveLikeCpp, PlayerVoidStorageSlotSaveLikeCpp,
+    PlayerSpellStateLikeCpp, PlayerTalentSaveLikeCpp, PlayerTraitConfigSaveMutationLikeCpp,
+    PlayerTraitEntrySaveLikeCpp, PlayerTutorialsSaveLikeCpp, PlayerVoidStorageSaveLikeCpp,
+    PlayerVoidStorageSlotSaveLikeCpp,
 };
 
 #[cfg(any(test, feature = "test-fixtures"))]
@@ -108,6 +110,7 @@ pub struct PlayerSaveReceiptLikeCpp {
     expected: PlayerCharacterCommittedGroupsLikeCpp,
     resurrection_inventory_covered: bool,
     tutorials: Option<PlayerTutorialsSaveLikeCpp>,
+    saved_trait_configs: Vec<(i32, PlayerTraitConfigState)>,
 }
 
 /// Session-owned tutorial work to publish after canonical Player acknowledgement.
@@ -246,6 +249,17 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            let saved_trait_configs = player
+                .spell_runtime_like_cpp()
+                .trait_config_rows_like_cpp()
+                .iter()
+                .filter(|(_, row)| match row.save_state {
+                    PlayerTraitConfigSaveState::Changed => row.details.is_some(),
+                    PlayerTraitConfigSaveState::Removed => true,
+                    PlayerTraitConfigSaveState::Unchanged => false,
+                })
+                .map(|(id, row)| (*id, row.clone()))
+                .collect::<Vec<_>>();
             Some(CapturedPlayerSaveLikeCpp {
                 receipt: PlayerSaveReceiptLikeCpp {
                     handle,
@@ -262,6 +276,7 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
                     ),
                     expected: request.committed_groups_like_cpp(),
                     tutorials: request.tutorials.clone(),
+                    saved_trait_configs,
                 },
                 request,
                 header,
@@ -375,6 +390,7 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
             inventory_items: expected.inventory_items && committed.inventory_items,
             currencies: expected.currencies && committed.currencies,
             quest_statuses: expected.quest_statuses && committed.quest_statuses,
+            trait_configs: expected.trait_configs && committed.trait_configs,
         };
         let handle = receipt.handle;
         if core.player_handle_like_cpp != Some(handle) || core.player_guid() != Some(handle.guid())
@@ -401,6 +417,34 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
                             quest_statuses: groups.quest_statuses,
                         },
                     );
+                    if groups.trait_configs {
+                        let mut spell_runtime = player.spell_runtime_like_cpp().clone();
+                        let complete = spell_runtime.trait_config_rows_complete_like_cpp();
+                        let mut trait_rows = spell_runtime.trait_config_rows_like_cpp().clone();
+                        let mut changed = false;
+                        for (config_id, captured) in &receipt.saved_trait_configs {
+                            if trait_rows.get(config_id) != Some(captured) {
+                                continue;
+                            }
+                            match captured.save_state {
+                                PlayerTraitConfigSaveState::Changed => {
+                                    if let Some(row) = trait_rows.get_mut(config_id) {
+                                        row.save_state = PlayerTraitConfigSaveState::Unchanged;
+                                        changed = true;
+                                    }
+                                }
+                                PlayerTraitConfigSaveState::Removed => {
+                                    trait_rows.remove(config_id);
+                                    changed = true;
+                                }
+                                PlayerTraitConfigSaveState::Unchanged => {}
+                            }
+                        }
+                        if changed {
+                            spell_runtime.replace_trait_config_rows_like_cpp(trait_rows, complete);
+                            player.replace_spell_runtime_like_cpp(spell_runtime);
+                        }
+                    }
                 })
             })
             .is_some();
@@ -1050,6 +1094,51 @@ fn request(
         _ => None,
     };
 
+    let mut trait_configs = player
+        .spell_runtime_like_cpp()
+        .trait_config_rows_like_cpp()
+        .iter()
+        .filter_map(|(&trait_config_id, row)| match row.save_state {
+            PlayerTraitConfigSaveState::Changed => {
+                let details = row.details.as_ref()?;
+                let (config_type, chr_specialization_id, combat_config_flags) = row.header;
+                Some((
+                    trait_config_id,
+                    PlayerTraitConfigSaveMutationLikeCpp::Changed {
+                        trait_config_id,
+                        config_type,
+                        chr_specialization_id,
+                        combat_config_flags,
+                        local_identifier: details.local_identifier,
+                        skill_line_id: details.skill_line_id,
+                        trait_system_id: details.trait_system_id,
+                        name: details.name.clone(),
+                        entries: details
+                            .entries
+                            .iter()
+                            .map(|entry| PlayerTraitEntrySaveLikeCpp {
+                                trait_node_id: entry.trait_node_id,
+                                trait_node_entry_id: entry.trait_node_entry_id,
+                                rank: entry.rank,
+                                granted_ranks: entry.granted_ranks,
+                            })
+                            .collect(),
+                    },
+                ))
+            }
+            PlayerTraitConfigSaveState::Removed => Some((
+                trait_config_id,
+                PlayerTraitConfigSaveMutationLikeCpp::Removed { trait_config_id },
+            )),
+            PlayerTraitConfigSaveState::Unchanged => None,
+        })
+        .collect::<Vec<_>>();
+    trait_configs.sort_by_key(|(id, _)| *id);
+    let trait_configs = trait_configs
+        .into_iter()
+        .map(|(_, mutation)| mutation)
+        .collect();
+
     Some(PlayerCharacterSaveRequestLikeCpp {
         player_guid: guid_counter,
         account_id: core.account_id,
@@ -1075,6 +1164,7 @@ fn request(
         played_time,
         reputations,
         cuf_profiles,
+        trait_configs,
     })
 }
 

@@ -6,7 +6,7 @@ use crate::params::PreparedStatement;
 use crate::statements::CharStatements;
 use wow_persistence::{
     PlayerCufProfileSaveLikeCpp, PlayerEquipmentSetSaveLikeCpp, PlayerLifecycleAuraEffectSave,
-    PlayerLifecycleAuraSave, PlayerVoidStorageSaveLikeCpp,
+    PlayerLifecycleAuraSave, PlayerTraitEntrySaveLikeCpp, PlayerVoidStorageSaveLikeCpp,
 };
 
 mod lifecycle_auras;
@@ -269,6 +269,34 @@ pub(super) enum PlayerCharacterSaveStepLikeCpp {
     DeleteCufProfile {
         guid: u64,
         profile_id: u8,
+    },
+    DeleteTraitEntries {
+        guid: u64,
+        trait_config_id: i32,
+    },
+    DeleteTraitConfig {
+        guid: u64,
+        trait_config_id: i32,
+    },
+    InsertTraitConfig {
+        guid: u64,
+        trait_config_id: i32,
+        config_type: i32,
+        chr_specialization_id: i32,
+        combat_config_flags: i32,
+        local_identifier: i32,
+        skill_line_id: i32,
+        trait_system_id: i32,
+        name: String,
+    },
+    InsertTraitEntry {
+        guid: u64,
+        trait_config_id: i32,
+        entry: PlayerTraitEntrySaveLikeCpp,
+    },
+    DeleteActionButtonsByTraitConfig {
+        guid: u64,
+        trait_config_id: i32,
     },
 }
 
@@ -818,6 +846,96 @@ pub(super) fn player_character_save_statement_like_cpp(
                 PreparedStatement::for_statement(CharStatements::DEL_CHAR_CUF_PROFILES_BY_ID);
             stmt.set_u64(0, *guid);
             stmt.set_u8(1, *profile_id);
+            stmt
+        }
+        Step::DeleteTraitEntries {
+            guid,
+            trait_config_id,
+        } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::DEL_CHAR_TRAIT_ENTRIES);
+            stmt.set_u64(0, *guid);
+            stmt.set_i32(1, *trait_config_id);
+            stmt
+        }
+        Step::DeleteTraitConfig {
+            guid,
+            trait_config_id,
+        } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::DEL_CHAR_TRAIT_CONFIGS);
+            stmt.set_u64(0, *guid);
+            stmt.set_i32(1, *trait_config_id);
+            stmt
+        }
+        Step::InsertTraitConfig {
+            guid,
+            trait_config_id,
+            config_type,
+            chr_specialization_id,
+            combat_config_flags,
+            local_identifier,
+            skill_line_id,
+            trait_system_id,
+            name,
+        } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::INS_CHAR_TRAIT_CONFIGS);
+            stmt.set_u64(0, *guid);
+            stmt.set_i32(1, *trait_config_id);
+            stmt.set_i32(2, *config_type);
+            match *config_type {
+                1 => {
+                    stmt.set_i32(3, *chr_specialization_id);
+                    stmt.set_i32(4, *combat_config_flags);
+                    stmt.set_i32(5, *local_identifier);
+                    stmt.set_null(6);
+                    stmt.set_null(7);
+                }
+                2 => {
+                    stmt.set_null(3);
+                    stmt.set_null(4);
+                    stmt.set_null(5);
+                    stmt.set_i32(6, *skill_line_id);
+                    stmt.set_null(7);
+                }
+                3 => {
+                    stmt.set_null(3);
+                    stmt.set_null(4);
+                    stmt.set_null(5);
+                    stmt.set_null(6);
+                    stmt.set_i32(7, *trait_system_id);
+                }
+                _ => {
+                    stmt.set_null(3);
+                    stmt.set_null(4);
+                    stmt.set_null(5);
+                    stmt.set_null(6);
+                    stmt.set_null(7);
+                }
+            }
+            stmt.set_string(8, name.clone());
+            stmt
+        }
+        Step::InsertTraitEntry {
+            guid,
+            trait_config_id,
+            entry,
+        } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::INS_CHAR_TRAIT_ENTRIES);
+            stmt.set_u64(0, *guid);
+            stmt.set_i32(1, *trait_config_id);
+            stmt.set_i32(2, entry.trait_node_id);
+            stmt.set_i32(3, entry.trait_node_entry_id);
+            stmt.set_i32(4, entry.rank);
+            stmt.set_i32(5, entry.granted_ranks);
+            stmt
+        }
+        Step::DeleteActionButtonsByTraitConfig {
+            guid,
+            trait_config_id,
+        } => {
+            let mut stmt =
+                PreparedStatement::for_statement(CharStatements::DEL_CHAR_ACTION_BY_TRAIT_CONFIG);
+            stmt.set_u64(0, *guid);
+            stmt.set_i32(1, *trait_config_id);
             stmt
         }
     };
