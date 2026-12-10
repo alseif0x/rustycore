@@ -53,22 +53,30 @@ macro_rules! wc_bool { ($c:expr, $k:literal, $d:expr) => { world_config_bool(&$c
 macro_rules! wc_u8 { ($c:expr, $k:literal, $d:expr) => { world_config_u8(&$c, $k, $d) }; }
 macro_rules! wc_u32 { ($c:expr, $k:literal, $d:expr) => { world_config_u32(&$c, $k, $d) }; }
 macro_rules! wc_f32 { ($c:expr, $k:literal, $d:expr) => { world_config_f32(&$c, $k, $d) }; }
-macro_rules! mdb_adapter { ($ty:ident, $db:expr) => { wow_database::$ty::new(Arc::clone($db)) }; }
 
-macro_rules! load_async_arc {
-    ($fut:expr, $ctx:literal) => { Arc::new(($fut).await.context($ctx)?) };
-    ($fut:expr, $ctx:literal, $fmt:literal) => {{
-        let s = Arc::new(($fut).await.context($ctx)?);
-        info!($fmt, s.len());
-        s
-    }};
+async fn load_async_arc<T, E>(
+    fut: impl std::future::Future<Output = std::result::Result<T, E>>,
+    ctx: &'static str,
+) -> anyhow::Result<Arc<T>>
+where
+    std::result::Result<T, E>: anyhow::Context<T, E>,
+{
+    Ok(Arc::new(fut.await.context(ctx)?))
 }
-macro_rules! mdb_port {
-    ($port:path, $ty:ident, $db:expr) => {{
-        let p: Arc<dyn $port> = Arc::new(wow_database::$ty::new(Arc::clone($db)));
-        p
-    }};
+
+async fn load_async_arc_logged<T, E>(
+    fut: impl std::future::Future<Output = std::result::Result<T, E>>,
+    ctx: &'static str,
+    log: impl FnOnce(&T),
+) -> anyhow::Result<Arc<T>>
+where
+    std::result::Result<T, E>: anyhow::Context<T, E>,
+{
+    let store = Arc::new(fut.await.context(ctx)?);
+    log(&store);
+    Ok(store)
 }
+
 macro_rules! log_err_each {
     ($iter:expr, $pat:pat => $($arg:tt)+) => { for $pat in $iter { tracing::error!($($arg)+); } };
 }
@@ -295,7 +303,7 @@ async fn run_inner(
     );
     wow_world::conditions::set_condition_mgr_store_like_cpp(Arc::clone(&condition_store));
     let graveyard_store = Arc::new(core.graveyard_store);
-    let npc_spell_click_store = load_async_arc!(catalogs::gameplay_rule::load_npc_spell_click_store_like_cpp( &gameplay_rule_catalog_persistence, core.creature_template_lifecycle_store.as_ref(), &skills.spell_store, ), "Failed to load C++ npc_spellclick_spells rows");
+    let npc_spell_click_store = load_async_arc(catalogs::gameplay_rule::load_npc_spell_click_store_like_cpp( &gameplay_rule_catalog_persistence, core.creature_template_lifecycle_store.as_ref(), &skills.spell_store, ), "Failed to load C++ npc_spellclick_spells rows").await?;
     let spellclick_templates_without_data = npc_spell_click_store
         .templates_with_spellclick_flag_but_no_data_like_cpp(
             core.creature_template_lifecycle_store
@@ -322,7 +330,7 @@ async fn run_inner(
         spellclick_templates_without_data.len(),
         spellclick_template_flags_removed
     );
-    let spell_target_position_store = load_async_arc!(crate::spell::world_catalog::load_spell_target_position_like_cpp( &world.spell_world_catalog_persistence, &skills.spell_store, |map_id| core.map_store.get(u32::from(map_id)).is_some(), ), "Failed to load C++ spell_target_position rows");
+    let spell_target_position_store = load_async_arc(crate::spell::world_catalog::load_spell_target_position_like_cpp( &world.spell_world_catalog_persistence, &skills.spell_store, |map_id| core.map_store.get(u32::from(map_id)).is_some(), ), "Failed to load C++ spell_target_position rows").await?;
     info!(
         "Loaded {} C++ spell_target_position rows ({} missing maps, {} missing spells, {} missing effects, {} zero positions, {} unsupported target rows skipped)",
         spell_target_position_store.len(),
@@ -504,7 +512,7 @@ async fn run_inner(
     // Shared group registry, pending invites, and Auction House manager (#39)
     let group_registry = Arc::new(GroupRegistry::new());
     let pending_invites = Arc::new(PendingInvites::new());
-    let player_mail_adapter = Arc::new(mdb_adapter!(MariaDbPlayerMailPersistenceAdapterLikeCpp, &char_db));
+    let player_mail_adapter = Arc::new(wow_database::MariaDbPlayerMailPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)));
     let auction_house = Arc::new(wow_world_core::auction::AuctionHouseMgrLikeCpp::new(Some(Arc::new(wow_database::MariaDbAuctionHousePersistenceAdapterLikeCpp::with_shared_mail_ids(Arc::clone(&char_db), player_mail_adapter.shared_mail_ids())))));
     let loaded_auctions = auction_house.load_from_persistence_like_cpp(realm_id).await.unwrap_or_else(|e| { warn!("Auction startup load skipped: {e}"); 0 });
     info!("Loaded {loaded_auctions} auctions from character DB");
@@ -527,7 +535,7 @@ async fn run_inner(
     // creatures with real `.map` heights (issue #15). DataDir-rooted, lazy;
     // shared by every session and the canonical creature runtime.
     let live_terrain = Arc::new(wow_world::terrain::LiveTerrainHeights::new_with_static_vmap_config_like_cpp(&core.data_dir, wow_config::get_value_default("vmap.enableLOS", true), wow_config::get_value_default("vmap.enableHeight", true), Some(Arc::clone(&world.disable_mgr))));
-    let instance_lock_persistence_port = mdb_port!(wow_persistence::InstanceLockPersistencePortLikeCpp, MariaDbInstanceLockPersistenceAdapterLikeCpp, &char_db);
+    let instance_lock_persistence_port = Arc::new(wow_database::MariaDbInstanceLockPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::InstanceLockPersistencePortLikeCpp>;
     let group_loot_money_adapter =
         wow_database::group_loot_money_adapter::MariaDbGroupLootMoneyPersistenceAdapterLikeCpp::new(
             Arc::clone(&char_db),
@@ -828,11 +836,11 @@ async fn run_inner(
             Arc::clone(&character_identity_cache),
         ),
     );
-    let character_enumeration_persistence_port = mdb_port!(wow_persistence::CharacterEnumerationPersistencePortLikeCpp, MariaDbCharacterEnumerationPersistenceAdapterLikeCpp, &char_db);
-    let item_template_addon_catalog_persistence_port = mdb_port!(wow_persistence::ItemTemplateAddonCatalogPersistencePortLikeCpp, MariaDbItemTemplateAddonCatalogPersistenceAdapterLikeCpp, &world_db);
-    let loot_template_catalog_persistence_port = mdb_port!(wow_persistence::LootTemplateCatalogPersistencePortLikeCpp, MariaDbLootTemplateCatalogPersistenceAdapterLikeCpp, &world_db);
-    let vendor_catalog_persistence_port = mdb_port!(wow_persistence::VendorCatalogPersistencePortLikeCpp, MariaDbVendorCatalogPersistenceAdapterLikeCpp, &world_db);
-    let visibility_spawn_catalog_persistence_port = mdb_port!(wow_persistence::VisibilitySpawnCatalogPersistencePortLikeCpp, MariaDbVisibilitySpawnCatalogPersistenceAdapterLikeCpp, &world_db);
+    let character_enumeration_persistence_port = Arc::new(wow_database::MariaDbCharacterEnumerationPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::CharacterEnumerationPersistencePortLikeCpp>;
+    let item_template_addon_catalog_persistence_port = Arc::new(wow_database::MariaDbItemTemplateAddonCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::ItemTemplateAddonCatalogPersistencePortLikeCpp>;
+    let loot_template_catalog_persistence_port = Arc::new(wow_database::MariaDbLootTemplateCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::LootTemplateCatalogPersistencePortLikeCpp>;
+    let vendor_catalog_persistence_port = Arc::new(wow_database::MariaDbVendorCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::VendorCatalogPersistencePortLikeCpp>;
+    let visibility_spawn_catalog_persistence_port = Arc::new(wow_database::MariaDbVisibilitySpawnCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&world_db))) as Arc<dyn wow_persistence::VisibilitySpawnCatalogPersistencePortLikeCpp>;
     let gossip_catalog_persistence_port: Arc<
         dyn wow_persistence::GossipCatalogPersistencePortLikeCpp,
     > = core.gossip_catalog_adapter.clone();
@@ -893,13 +901,13 @@ async fn run_inner(
         ),
     );
     let spell_acquisition_port = spell_acquisition_port(Arc::clone(&char_db));
-    let battle_pet_purchase_persistence_port = mdb_port!(wow_persistence::BattlePetPurchasePersistencePortLikeCpp, CharacterBattlePetPurchasePersistenceAdapterLikeCpp, &char_db);
+    let battle_pet_purchase_persistence_port = Arc::new(wow_database::CharacterBattlePetPurchasePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::BattlePetPurchasePersistencePortLikeCpp>;
     // Build session resources
-    let stored_item_persistence_port = mdb_port!(wow_persistence::StoredItemPersistencePortLikeCpp, MariaDbStoredItemPersistenceAdapterLikeCpp, &char_db);
-    let player_inventory_persistence_port = mdb_port!(wow_persistence::PlayerInventoryPersistencePortLikeCpp, MariaDbPlayerInventoryPersistenceAdapterLikeCpp, &char_db);
-    let player_quest_persistence_port = mdb_port!(wow_persistence::PlayerQuestPersistencePortLikeCpp, MariaDbPlayerQuestPersistenceAdapterLikeCpp, &char_db);
-    let player_quest_reward_persistence_port = mdb_port!(wow_persistence::PlayerQuestRewardPersistencePortLikeCpp, MariaDbPlayerQuestRewardPersistenceAdapterLikeCpp, &char_db);
-    let vendor_trade_persistence_port = mdb_port!(wow_persistence::VendorTradePersistencePortLikeCpp, MariaDbVendorTradePersistenceAdapterLikeCpp, &char_db);
+    let stored_item_persistence_port = Arc::new(wow_database::MariaDbStoredItemPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::StoredItemPersistencePortLikeCpp>;
+    let player_inventory_persistence_port = Arc::new(wow_database::MariaDbPlayerInventoryPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerInventoryPersistencePortLikeCpp>;
+    let player_quest_persistence_port = Arc::new(wow_database::MariaDbPlayerQuestPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerQuestPersistencePortLikeCpp>;
+    let player_quest_reward_persistence_port = Arc::new(wow_database::MariaDbPlayerQuestRewardPersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::PlayerQuestRewardPersistencePortLikeCpp>;
+    let vendor_trade_persistence_port = Arc::new(wow_database::MariaDbVendorTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))) as Arc<dyn wow_persistence::VendorTradePersistencePortLikeCpp>;
     let persistence = wow_world::session::SessionPersistencePortsLikeCpp::required_like_cpp(
         wow_world::session::SessionAdmissionPersistenceLikeCpp::required_like_cpp(
             Arc::clone(&character_administration_persistence_port),
@@ -923,7 +931,7 @@ async fn run_inner(
             Arc::clone(&instance_lock_persistence_port),
             Arc::clone(&battle_pet_purchase_persistence_port),
         )
-        .with_player_trade_like_cpp(Arc::new(mdb_adapter!(MariaDbPlayerTradePersistenceAdapterLikeCpp, &char_db)))
+        .with_player_trade_like_cpp(Arc::new(wow_database::MariaDbPlayerTradePersistenceAdapterLikeCpp::new(Arc::clone(&char_db))))
         .with_player_mail_like_cpp(Arc::clone(&player_mail_persistence_port)),
         wow_world::session::WorldPersistenceCapabilitiesLikeCpp::required_like_cpp(
             Arc::clone(&map_corpse_persistence_port),

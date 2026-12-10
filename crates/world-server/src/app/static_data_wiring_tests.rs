@@ -16,7 +16,6 @@ fn combined_app_static_data_sources() -> String {
 fn count_adapter_constructions(source: &str, adapter: &str) -> usize {
     let compact: String = source.chars().filter(|ch| !ch.is_whitespace()).collect();
     compact.matches(&format!("{adapter}::new(")).count()
-        + compact.matches(&format!("mdb_adapter!({adapter},")).count()
 }
 
 #[test]

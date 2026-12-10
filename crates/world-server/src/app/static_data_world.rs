@@ -1,5 +1,5 @@
 use super::super::*;
-use super::catalog_validation;
+use super::{catalog_validation, load_async_arc};
 
 pub(super) struct StaticDataWorldLikeCpp {
     pub quest_store: Arc<wow_data::quest::QuestStore>,
@@ -49,15 +49,15 @@ pub(super) async fn load_like_cpp(
 ) -> Result<StaticDataWorldLikeCpp> {
     let (d, l) = (&core.data_dir, &core.locale);
     // Load quest store (templates + objectives + NPC relations)
-    let quest_store = load_async_arc!(
+    let quest_store = load_async_arc(
         catalogs::quest::load_quests_like_cpp(&db.quest_catalog_persistence),
-        "Failed to load quest store"
-    );
+        "Failed to load quest store",
+    )
+    .await?;
     let lfg_load_outcome = catalogs::lfg_world::load_lfg_dungeon_store_like_cpp(
-        &mdb_adapter!(
-            MariaDbLfgWorldCatalogPersistenceAdapterLikeCpp,
-            &db.world_db
-        ),
+        &wow_database::MariaDbLfgWorldCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.world_db,
+        )),
         skills.lfg_dungeons_store.as_ref(),
         skills.map_difficulty_store.as_ref(),
         quest_store.as_ref(),
@@ -103,10 +103,10 @@ pub(super) async fn load_like_cpp(
             "RUST_LFG_TRACE random entries level80 expansion2"
         );
     }
-    let spell_world_catalog_persistence = mdb_adapter!(
-        MariaDbSpellWorldCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
-    );
+    let spell_world_catalog_persistence =
+        wow_database::MariaDbSpellWorldCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.world_db,
+        ));
     let spell_area_outcome = crate::spell::world_catalog::load_spell_area_like_cpp(
         &spell_world_catalog_persistence,
         |spell_id| skills.spell_store.get(spell_id as i32).is_some(),
@@ -234,9 +234,8 @@ pub(super) async fn load_like_cpp(
     // unavailable table as an empty catalog.
     let battle_pet_selection_store = Arc::new(
         catalogs::battle_pet_selection::load_battle_pet_selection_store_like_cpp(
-            &mdb_adapter!(
-                MariaDbBattlePetSelectionCatalogPersistenceAdapterLikeCpp,
-                &db.world_db
+            &wow_database::MariaDbBattlePetSelectionCatalogPersistenceAdapterLikeCpp::new(
+                Arc::clone(&db.world_db),
             ),
             |species| {
                 items
@@ -286,10 +285,11 @@ pub(super) async fn load_like_cpp(
         Arc::new(table)
     };
     let exploration_base_xp_store = Arc::new(
-        catalogs::exploration_base_xp::load_exploration_base_xp_catalog_like_cpp(&mdb_adapter!(
-            MariaDbExplorationBaseXpCatalogPersistenceAdapterLikeCpp,
-            &db.world_db
-        ))
+        catalogs::exploration_base_xp::load_exploration_base_xp_catalog_like_cpp(
+            &wow_database::MariaDbExplorationBaseXpCatalogPersistenceAdapterLikeCpp::new(
+                Arc::clone(&db.world_db),
+            ),
+        )
         .await?,
     );
     // Load QuestXP.db2 for accurate XP rewards
@@ -336,15 +336,16 @@ pub(super) async fn load_like_cpp(
     .await?;
     let spell_visual_store = wow_data::SpellVisualStore::load(d, l)
         .context("Failed to load SpellVisual.db2 for C++ jump_charge_params validation")?;
-    let spell_x_spell_visual_store = load_async_arc!(
+    let spell_x_spell_visual_store = load_async_arc(
         spell::core_db2_hotfix::load_spell_x_spell_visual_store_like_cpp(
             d,
             l,
             &skills.spell_core_hotfix_persistence,
             &core.db2_hotfix_removals,
         ),
-        "Failed to load effective SpellXSpellVisual authority for creature casts"
-    );
+        "Failed to load effective SpellXSpellVisual authority for creature casts",
+    )
+    .await?;
     catalog_validation::load_and_validate_jump_charge_like_cpp(
         &db.world_db,
         &spell_visual_store,
@@ -381,10 +382,10 @@ pub(super) async fn load_like_cpp(
         l,
         "ParagonReputation.db2"
     );
-    let reputation_catalog_persistence = mdb_adapter!(
-        MariaDbReputationCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
-    );
+    let reputation_catalog_persistence =
+        wow_database::MariaDbReputationCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.world_db,
+        ));
     let (reputation_reward_rate_store, reputation_reward_rate_report) =
         catalogs::reputation::load_reward_rate_store_like_cpp(
             &reputation_catalog_persistence,
