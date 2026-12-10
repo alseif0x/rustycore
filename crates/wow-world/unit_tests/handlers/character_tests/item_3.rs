@@ -463,54 +463,6 @@ fn autostore_bank_move_plan_returns_item_to_backpack_like_cpp() {
     );
 }
 #[test]
-fn bank_move_quest_removal_follows_opcode_not_direction_like_cpp() {
-    assert_eq!(
-        autostore_bank_quest_checks_like_cpp(InventoryStorageTargetLikeCpp::Bank),
-        InventoryStorageQuestChecksLikeCpp::None,
-        "C++ AutoStore inventory-to-bank must select no quest check even though its target is Bank"
-    );
-    assert_eq!(
-        autostore_bank_quest_checks_like_cpp(InventoryStorageTargetLikeCpp::Inventory),
-        InventoryStorageQuestChecksLikeCpp::AutoStoreBankItemAdded
-    );
-}
-#[test]
-fn legacy_zero_inventory_slots_loads_base_backpack_capacity() {
-    assert_eq!(
-        loaded_inventory_slot_count_with_legacy_rust_compat(0),
-        INVENTORY_DEFAULT_SIZE
-    );
-    assert_eq!(loaded_inventory_slot_count_with_legacy_rust_compat(24), 24);
-}
-#[test]
-fn inventory_move_quest_checks_only_cross_bank_boundary_like_cpp() {
-    assert_eq!(
-        inventory_storage_move_quest_directions_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            InventoryStorageTargetLikeCpp::Inventory,
-        ),
-        (false, false),
-        "ordinary and child inventory relocations must not re-credit quest items"
-    );
-    assert_eq!(
-        inventory_storage_move_quest_directions_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            wow_entities::BANK_SLOT_ITEM_START,
-            InventoryStorageTargetLikeCpp::Inventory,
-        ),
-        (false, true)
-    );
-    assert_eq!(
-        inventory_storage_move_quest_directions_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            InventoryStorageTargetLikeCpp::Bank,
-        ),
-        (true, false)
-    );
-}
-#[test]
 fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
     let (mut session, _send_rx, _canonical) = make_bank_slot_session(1);
     attach_stat_update_player_with_mana(&mut session, ObjectGuid::create_player(1, 42), 0, 0);

@@ -53,6 +53,9 @@ pub mod loot_template_rules;
 #[cfg(test)]
 #[path = "../unit_tests/loot_template_rules_tests.rs"]
 mod loot_template_rules_tests;
+#[cfg(test)]
+#[path = "../unit_tests/pet_aura_rules_tests.rs"]
+mod pet_aura_rules_tests;
 
 pub use finalization::{
     FinalizationDisposition, FinalizationMode, FinalizationOutcome, FinalizationReport,

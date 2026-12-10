@@ -33,6 +33,9 @@ pub use quest_failure::{
     update_zone_dependent_auras_like_cpp,
 };
 mod session_lifecycle;
+#[cfg(test)]
+#[path = "../unit_tests/application_rules_tests.rs"]
+mod application_rules_tests;
 pub use continue_login::{
     ContinueLoginHostLikeCpp, PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP,
     PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP, PlayerLoginHookEventLikeCpp,

@@ -7,32 +7,6 @@ use super::*;
 use wow_constants::UnitStandStateType;
 use wow_core::GameTime;
 
-#[test]
-fn item_purchase_contents_skip_season_earned_currency_like_cpp() {
-    let extended_cost = wow_data::item::extended_cost::ItemExtendedCostEntry {
-        id: 1,
-        required_arena_rating: 0,
-        arena_bracket: 0,
-        flags: ItemExtendedCostFlags::REQUIRE_SEASON_EARNED_2,
-        min_faction_id: 0,
-        min_reputation: 0,
-        required_achievement: 0,
-        item_id: [100, 0, 0, 0, 0],
-        item_count: [2, 0, 0, 0, 0],
-        currency_id: [390, 391, 0, 0, 0],
-        currency_count: [5, 7, 0, 0, 0],
-    };
-
-    let contents = item_purchase_contents_from_extended_cost(&extended_cost, 123);
-    assert_eq!(contents.money, 123);
-    assert_eq!(contents.items[0].item_id, 100);
-    assert_eq!(contents.items[0].item_count, 2);
-    assert_eq!(contents.currencies[0].currency_id, 390);
-    assert_eq!(contents.currencies[0].currency_count, 5);
-    assert_eq!(contents.currencies[1].currency_id, 0);
-    assert_eq!(contents.currencies[1].currency_count, 0);
-}
-
 #[tokio::test]
 async fn set_action_button_adds_packed_action_like_cpp() {
     let (mut session, send_rx) = make_session();

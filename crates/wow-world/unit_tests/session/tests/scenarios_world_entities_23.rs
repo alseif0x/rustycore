@@ -670,54 +670,6 @@ fn creature_aggro_tick_once_fails_closed_for_script_ai_registry_gap_like_cpp() {
     assert!(outcome.commands.is_empty());
 }
 #[test]
-fn creature_ai_spell_target_restrictions_require_hostile_unit_only_wire_like_cpp() {
-    const SPELL_ID: u32 = 70_189;
-    let rejects = |targets: i32, target_creature_type: i16| {
-        let config = CreatureAggroConfigLikeCpp {
-            spell_target_restrictions_store: Some(Arc::new(
-                wow_data::SpellTargetRestrictionsStore::from_entries([
-                    wow_data::SpellTargetRestrictionsEntry {
-                        id: 1,
-                        difficulty_id: 0,
-                        cone_degrees: 0.0,
-                        max_targets: 0,
-                        max_target_level: 0,
-                        target_creature_type,
-                        targets,
-                        width: 0.0,
-                        spell_id: SPELL_ID,
-                    },
-                ]),
-            )),
-            ..Default::default()
-        };
-        creature_ai_spell_has_unrepresented_target_restrictions_like_cpp(SPELL_ID, 0, &config)
-    };
-
-    for targets in [0, 0x0000_0002, 0x0000_0080, 0x0000_0082] {
-        assert!(!rejects(targets, 0), "represented target mask {targets:#x}");
-    }
-    for targets in [
-        0x0000_0004,
-        0x0000_0008,
-        0x0000_0010,
-        0x0000_0020,
-        0x0000_0040,
-        0x0000_0100,
-        0x0000_0400,
-        0x0000_0800,
-        0x0001_0000,
-        0x0010_0000,
-        i32::MIN,
-    ] {
-        assert!(
-            rejects(targets, 0),
-            "unrepresented target mask {targets:#x}"
-        );
-    }
-    assert!(rejects(0, 1), "creature-type masks remain fail-closed");
-}
-#[test]
 fn creature_ai_spell_peaceful_only_attribute_is_rejected_in_combat_like_cpp() {
     const SPELL_ID: u32 = 70_188;
     let mut config = creature_ai_spell_test_config_like_cpp(

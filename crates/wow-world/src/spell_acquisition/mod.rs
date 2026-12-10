@@ -22,7 +22,3 @@ mod runtime_adapter;
 pub(crate) use application::*;
 pub(crate) use effect_learning::*;
 pub(crate) use wow_spell_acquisition::*;
-
-#[cfg(test)]
-#[path = "../../unit_tests/spell_acquisition/tests/mod.rs"]
-mod tests;

@@ -432,3 +432,124 @@ fn loaded_refund_metadata_matches_cpp_load_cleanup() {
         LoadedItemRefundDecision::None
     );
 }
+
+#[test]
+fn send_new_item_plan_maps_entity_fields_to_item_push_result_like_cpp() {
+    use crate::item_push_result_from_send_new_item_plan;
+    use wow_core::ObjectGuid;
+    use wow_entities::{
+        SendNewItemDelivery, SendNewItemDisplayText, SendNewItemInstancePlan, SendNewItemModifier,
+        SendNewItemPlan,
+    };
+    use wow_packet::packets::item::{ItemMod, ItemPushResultDisplayType};
+
+    let plan = SendNewItemPlan {
+        player_guid: ObjectGuid::create_player(1, 42),
+        item_guid: ObjectGuid::create_item(1, 500),
+        item_entry: 9001,
+        item_instance: SendNewItemInstancePlan {
+            item_id: 9001,
+            random_properties_seed: 456,
+            random_properties_id: -77,
+            modifications: vec![
+                SendNewItemModifier {
+                    value: 123,
+                    modifier_type: 3,
+                },
+                SendNewItemModifier {
+                    value: 25,
+                    modifier_type: 5,
+                },
+            ],
+        },
+        slot: 4,
+        slot_in_bag: 7,
+        quest_log_item_id: 777,
+        quantity: 3,
+        quantity_in_inventory: 9,
+        battle_pet_species_id: 123,
+        battle_pet_breed_id: 0xBC,
+        battle_pet_breed_quality: 0x1A,
+        battle_pet_level: 25,
+        pushed: true,
+        created: false,
+        display_text: SendNewItemDisplayText::EncounterLoot,
+        dungeon_encounter_id: 615,
+        is_encounter_loot: true,
+        delivery: SendNewItemDelivery::Direct,
+    };
+    let packet = item_push_result_from_send_new_item_plan(&plan);
+
+    assert_eq!(packet.player_guid, plan.player_guid);
+    assert_eq!(packet.item_guid, plan.item_guid);
+    assert_eq!(packet.slot, 4);
+    assert_eq!(packet.slot_in_bag, 7);
+    assert_eq!(packet.quest_log_item_id, 777);
+    assert_eq!(packet.quantity, 3);
+    assert_eq!(packet.quantity_in_inventory, 9);
+    assert_eq!(packet.dungeon_encounter_id, 615);
+    assert_eq!(
+        packet.display_text,
+        ItemPushResultDisplayType::EncounterLoot
+    );
+    assert!(packet.pushed);
+    assert!(!packet.created);
+    assert!(!packet.is_bonus_roll);
+    assert!(packet.is_encounter_loot);
+    assert_eq!(packet.item.item_id, 9001);
+    assert_eq!(packet.item.random_properties_seed, 456);
+    assert_eq!(packet.item.random_properties_id, -77);
+    assert!(packet.item.item_bonus.is_none());
+    assert_eq!(
+        packet.item.modifications.values,
+        vec![ItemMod::new(123, 3), ItemMod::new(25, 5)]
+    );
+}
+
+#[test]
+fn bank_move_quest_removal_follows_opcode_not_direction_like_cpp() {
+    use crate::{
+        InventoryStorageQuestChecksLikeCpp, InventoryStorageTargetLikeCpp,
+        autostore_bank_quest_checks_like_cpp,
+    };
+
+    assert_eq!(
+        autostore_bank_quest_checks_like_cpp(InventoryStorageTargetLikeCpp::Bank),
+        InventoryStorageQuestChecksLikeCpp::None,
+        "C++ AutoStore inventory-to-bank must select no quest check even though its target is Bank"
+    );
+    assert_eq!(
+        autostore_bank_quest_checks_like_cpp(InventoryStorageTargetLikeCpp::Inventory),
+        InventoryStorageQuestChecksLikeCpp::AutoStoreBankItemAdded
+    );
+}
+
+#[test]
+fn item_purchase_contents_skip_season_earned_currency_like_cpp() {
+    use crate::vendor::item_purchase_contents_from_extended_cost;
+    use wow_constants::ItemExtendedCostFlags;
+    use wow_data::item::extended_cost::ItemExtendedCostEntry;
+
+    let extended_cost = ItemExtendedCostEntry {
+        id: 1,
+        required_arena_rating: 0,
+        arena_bracket: 0,
+        flags: ItemExtendedCostFlags::REQUIRE_SEASON_EARNED_2,
+        min_faction_id: 0,
+        min_reputation: 0,
+        required_achievement: 0,
+        item_id: [100, 0, 0, 0, 0],
+        item_count: [2, 0, 0, 0, 0],
+        currency_id: [390, 391, 0, 0, 0],
+        currency_count: [5, 7, 0, 0, 0],
+    };
+
+    let contents = item_purchase_contents_from_extended_cost(&extended_cost, 123);
+    assert_eq!(contents.money, 123);
+    assert_eq!(contents.items[0].item_id, 100);
+    assert_eq!(contents.items[0].item_count, 2);
+    assert_eq!(contents.currencies[0].currency_id, 390);
+    assert_eq!(contents.currencies[0].currency_count, 5);
+    assert_eq!(contents.currencies[1].currency_id, 0);
+    assert_eq!(contents.currencies[1].currency_count, 0);
+}
