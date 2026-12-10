@@ -29,7 +29,8 @@ use crate::policy::{
     XpGainSnapshot, XpPolicyConflict, XpPolicyContribution, XpPolicyModule, XpPolicyResolution,
     XpPolicyTraceEntry, apply_xp_contribution,
 };
-use crate::state::ExecutorKind;
+use crate::runtime::ModuleRuntimeHost;
+use crate::state::{ExecutorKind, StateLifecycleEvent};
 use crate::world::{
     ConfigLoadedSnapshot, WorldEffect, WorldEffects, WorldModule, WorldShutdownSnapshot,
     WorldStartupSnapshot, WorldUpdateSnapshot,
@@ -389,6 +390,7 @@ struct RegisteredModule {
 #[derive(Default)]
 pub struct ModuleRegistry {
     modules: BTreeMap<ModuleId, RegisteredModule>,
+    runtime: Arc<ModuleRuntimeHost>,
 }
 
 impl ModuleRegistry {
@@ -498,6 +500,19 @@ impl ModuleRegistry {
         self.modules.get(id).map(|m| m.hooks.executor_kind())
     }
 
+    /// Borrow the process-owned stateful module runtime host (#583 M2).
+    #[must_use]
+    pub fn runtime(&self) -> &Arc<ModuleRuntimeHost> {
+        &self.runtime
+    }
+
+    /// Forward an explicit host lifecycle event (such as `PlayerTransfer`,
+    /// `EncounterReset`, `EntityDespawn`, or `MapInstanceDestroyed`) to
+    /// dispose matching ephemeral module state while retaining durable state.
+    pub fn notify_lifecycle_event(&self, event: StateLifecycleEvent) -> usize {
+        self.runtime.on_lifecycle_event(event)
+    }
+
     /// Run every registered login module and return the validated batch.
     ///
     /// The batch is validated as a whole before the caller applies anything,
@@ -518,6 +533,9 @@ impl ModuleRegistry {
         &self,
         snapshot: &PlayerLoginSnapshot,
     ) -> HookOutcome<NotificationEffect> {
+        if !self.modules.is_empty() {
+            self.runtime.activate_incarnation(snapshot.guid);
+        }
         self.dispatch_notifications(
             |hooks| hooks.player_login.as_ref(),
             |module, effects| module.on_player_login(snapshot, effects),
@@ -529,10 +547,15 @@ impl ModuleRegistry {
         &self,
         snapshot: &PlayerLogoutSnapshot,
     ) -> HookOutcome<NotificationEffect> {
-        self.dispatch_notifications(
+        let outcome = self.dispatch_notifications(
             |hooks| hooks.player_for(PlayerHook::Logout),
             |module, _effects| module.on_logout(snapshot),
-        )
+        );
+        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+            self.runtime
+                .on_lifecycle_event(StateLifecycleEvent::PlayerLogout(snapshot.guid));
+        }
+        outcome
     }
 
     /// `player.level_changed`.
@@ -600,7 +623,12 @@ impl ModuleRegistry {
         &self,
         snapshot: &WorldShutdownSnapshot,
     ) -> HookOutcome<WorldEffect> {
-        self.dispatch_world(|module, effects| module.on_shutdown(snapshot, effects))
+        let outcome = self.dispatch_world(|module, effects| module.on_shutdown(snapshot, effects));
+        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+            self.runtime
+                .on_lifecycle_event(StateLifecycleEvent::ServerShutdown);
+        }
+        outcome
     }
 
     /// `world.update`.
@@ -838,11 +866,16 @@ impl ModuleRegistry {
         &self,
         snapshot: &CreatureDiedSnapshot,
     ) -> HookOutcome<WorldEffect> {
-        self.dispatch_family(
+        let outcome = self.dispatch_family(
             |hooks| hooks.creature.as_ref(),
             |module, batch, id| module.on_died(snapshot, &mut WorldEffects::new(batch, id)),
             None,
-        )
+        );
+        if !self.modules.is_empty() || self.runtime.state_entry_count() > 0 {
+            self.runtime
+                .on_lifecycle_event(StateLifecycleEvent::EntityDespawn(snapshot.guid));
+        }
+        outcome
     }
 
     /// [`Self::dispatch_notifications`] for the `world.*` effects.
