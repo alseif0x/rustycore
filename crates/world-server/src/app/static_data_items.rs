@@ -1,5 +1,5 @@
 use super::super::*;
-use super::spawn_and_events;
+use super::{load_async_arc, load_async_arc_logged, spawn_and_events};
 
 pub(super) struct StaticDataItemsLikeCpp {
     pub item_appearance_store: Arc<wow_data::ItemAppearanceStore>,
@@ -176,16 +176,16 @@ pub(super) async fn load_like_cpp(
         creature_equipment_store.len()
     );
     let game_event_persistence: Arc<dyn wow_persistence::GameEventPersistencePortLikeCpp> =
-        Arc::new(mdb_adapter!(
-            MariaDbGameEventPersistenceAdapterLikeCpp,
-            &char_db
-        ));
+        Arc::new(
+            wow_database::MariaDbGameEventPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+        );
     let game_event_world_catalog: Arc<
         dyn wow_persistence::GameEventWorldCatalogPersistencePortLikeCpp,
-    > = Arc::new(mdb_adapter!(
-        MariaDbGameEventWorldCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
-    ));
+    > = Arc::new(
+        wow_database::MariaDbGameEventWorldCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.world_db,
+        )),
+    );
     let canonical_spawn_metadata = spawn_and_events::load_canonical_spawn_metadata_phase_like_cpp(
         &db.world_db,
         &game_event_persistence,
@@ -205,10 +205,9 @@ pub(super) async fn load_like_cpp(
         script_name_interner.len_like_cpp(),
         script_name_interner.all_db_script_names_like_cpp().len()
     );
-    let respawn_persistence: Arc<dyn RespawnPersistencePortLikeCpp> = Arc::new(mdb_adapter!(
-        MariaDbRespawnPersistenceAdapterLikeCpp,
-        &char_db
-    ));
+    let respawn_persistence: Arc<dyn RespawnPersistencePortLikeCpp> = Arc::new(
+        wow_database::MariaDbRespawnPersistenceAdapterLikeCpp::new(Arc::clone(&char_db)),
+    );
     let (persisted_respawn_times, persisted_respawn_report) =
         load_persisted_respawn_times_like_cpp(
             respawn_persistence.as_ref(),
@@ -270,14 +269,20 @@ pub(super) async fn load_like_cpp(
     }
     let mount_store = Arc::new(mount_store);
     info!("Loaded {} mounts from Mount.db2", mount_store.len());
-    let mount_definition_store = load_async_arc!(
+    let mount_definition_store = load_async_arc_logged(
         catalogs::mount::load_mount_definition_store_like_cpp(
             &mount_store,
             &mount_catalog_persistence,
         ),
         "Failed to load mount_definitions",
-        "Loaded {} faction-specific mount definitions from mount_definitions"
-    );
+        |s| {
+            info!(
+                "Loaded {} faction-specific mount definitions from mount_definitions",
+                s.len()
+            )
+        },
+    )
+    .await?;
     let (mount_capability_store, mount_capability_hotfix_rows) =
         catalogs::mount::load_mount_capability_store_like_cpp(d, l, &mount_catalog_persistence)
             .await
@@ -337,7 +342,7 @@ pub(super) async fn load_like_cpp(
     let player_condition_store =
         load_db2_plain!(wow_data::PlayerConditionStore, d, l, "PlayerCondition.db2");
     let condition_presence_persistence =
-        mdb_adapter!(MariaDbConditionPresencePersistenceAdapter, &db.hotfix_db);
+        wow_database::MariaDbConditionPresencePersistenceAdapter::new(Arc::clone(&db.hotfix_db));
     let condition_presence_catalog =
         crate::hotfix::condition_presence::load_condition_presence_catalog(
             d,
@@ -368,14 +373,15 @@ pub(super) async fn load_like_cpp(
         "WorldStateExpression.db2"
     );
     let conversation_line_store = load_db2_id!(d, l, "ConversationLine.db2");
-    let conversation_line_template_store = load_async_arc!(
+    let conversation_line_template_store = load_async_arc(
         crate::world::reference_catalog::load_filtering_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::ConversationLineTemplate,
             |line_id| conversation_line_store.contains(line_id),
         ),
-        "Failed to load conversation_line_template ids for C++ ConditionMgr validation"
-    );
+        "Failed to load conversation_line_template ids for C++ ConditionMgr validation",
+    )
+    .await?;
     info!(
         "Loaded condition validation DB2 id stores: {} factions, {} achievements, {} criteria, {} battlemaster lists, {} typed battlemaster holiday-world-state rows, {} titles, {} battle pet species, {} scenario steps, {} scene script packages, {} player conditions, {} world state expressions, {} conversation lines",
         faction_store.len(),
@@ -403,13 +409,14 @@ pub(super) async fn load_like_cpp(
         "ItemSearchName.db2",
         "item search-name rows"
     );
-    let trinity_string_store = load_async_arc!(
+    let trinity_string_store = load_async_arc_logged(
         crate::world::auxiliary_catalog::load_trinity_strings_like_cpp(
             &db.world_auxiliary_catalog_persistence,
         ),
         "Failed to load C++ trinity_string rows",
-        "Loaded {} C++ trinity_string rows"
-    );
+        |s| info!("Loaded {} C++ trinity_string rows", s.len()),
+    )
+    .await?;
     // Load battle-pet stat DB2 stores used by BattlePet::CalculateStats.
     let battle_pet_breed_quality_store = load_db2_plain!(
         wow_data::BattlePetBreedQualityStore,
@@ -527,7 +534,7 @@ pub(super) async fn load_like_cpp(
     // C++ ObjectMgr::LoadPlayerInfo: class/level stats + race modifiers
     // only for `_playerInfo` race/class pairs, with create mana read from
     // gt/BaseMp.txt.
-    let player_stats = load_async_arc!(
+    let player_stats = load_async_arc_logged(
         crate::player::base_stats::load_player_base_stats_like_cpp(
             &db.player_base_stats_persistence,
             &core.data_dir,
@@ -535,14 +542,21 @@ pub(super) async fn load_like_cpp(
             &valid_player_race_classes,
         ),
         "Failed to load C++ player class/race level stats",
-        "Loaded {} C++ player race/class/level stat entries"
-    );
-    let player_create_cast_spell_store = load_async_arc!(
+        |s| {
+            info!(
+                "Loaded {} C++ player race/class/level stat entries",
+                s.len()
+            )
+        },
+    )
+    .await?;
+    let player_create_cast_spell_store = load_async_arc(
         crate::player::creation_catalog::load_player_create_cast_spell_store_like_cpp(
             &db.player_creation_catalog_persistence,
         ),
-        "Failed to load playercreateinfo_cast_spell"
-    );
+        "Failed to load playercreateinfo_cast_spell",
+    )
+    .await?;
     let player_create_cast_spell_report = player_create_cast_spell_store
         .load_report_like_cpp()
         .clone();
@@ -553,12 +567,13 @@ pub(super) async fn load_like_cpp(
         skipped_invalid_create_mode = player_create_cast_spell_report.skipped_invalid_create_mode,
         "Loaded C++ player create cast spell assignments"
     );
-    let player_create_custom_spell_store = load_async_arc!(
+    let player_create_custom_spell_store = load_async_arc(
         crate::player::creation_catalog::load_player_create_custom_spell_store_like_cpp(
             &db.player_creation_catalog_persistence,
         ),
-        "Failed to load playercreateinfo_spell_custom"
-    );
+        "Failed to load playercreateinfo_spell_custom",
+    )
+    .await?;
     let player_create_custom_spell_report = player_create_custom_spell_store
         .load_report_like_cpp()
         .clone();
@@ -570,10 +585,9 @@ pub(super) async fn load_like_cpp(
     );
     let (gameobject_quest_item_store, creature_quest_item_store) =
         catalogs::quest_item::load_quest_item_catalogs_like_cpp(
-            &mdb_adapter!(
-                MariaDbQuestItemCatalogPersistenceAdapterLikeCpp,
-                &db.world_db
-            ),
+            &wow_database::MariaDbQuestItemCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+                &db.world_db,
+            )),
             |entry| {
                 core.gameobject_template_lifecycle_store
                     .get(entry)
@@ -673,14 +687,15 @@ pub(super) async fn load_like_cpp(
         wow_database::MariaDbItemRandomEnchantmentCatalogPersistenceAdapterLikeCpp::new(
             Arc::clone(&db.world_db),
         );
-    let item_random_enchantment_template_store = load_async_arc!(
+    let item_random_enchantment_template_store = load_async_arc(
         catalogs::item_random_enchantment::load_item_random_enchantment_store_like_cpp(
             &item_random_enchantment_persistence,
             &item_random_properties_store,
             &item_random_suffix_store,
         ),
-        "Failed to load item_random_enchantment_template"
-    );
+        "Failed to load item_random_enchantment_template",
+    )
+    .await?;
     // Load SpellItemEnchantment.db2 for ApplyEnchantment and arena enchantment checks.
     let spell_item_enchantment_store = load_db2_arc!(
         wow_data::SpellItemEnchantmentStore,
@@ -746,7 +761,7 @@ pub(super) async fn load_like_cpp(
         len
     );
     // Load spell metadata (cast time, cooldown, effects, etc.) — Phase 2
-    let spell_radius_store = load_async_arc!(
+    let spell_radius_store = load_async_arc_logged(
         spell::core_db2_hotfix::load_spell_radius_store_like_cpp(
             d,
             l,
@@ -754,9 +769,10 @@ pub(super) async fn load_like_cpp(
             &core.db2_hotfix_removals,
         ),
         "Failed to load effective SpellRadius authority",
-        "Loaded {} spell radius rows"
-    );
-    let spell_range_store = load_async_arc!(
+        |s| info!("Loaded {} spell radius rows", s.len()),
+    )
+    .await?;
+    let spell_range_store = load_async_arc_logged(
         spell::core_db2_hotfix::load_spell_range_store_like_cpp(
             d,
             l,
@@ -764,8 +780,9 @@ pub(super) async fn load_like_cpp(
             &core.db2_hotfix_removals,
         ),
         "Failed to load effective SpellRange authority",
-        "Loaded {} spell range rows"
-    );
+        |s| info!("Loaded {} spell range rows", s.len()),
+    )
+    .await?;
     let serverside_spell_effect_outcome =
         spell::acquisition_loader::load_serverside_spell_effects_like_cpp(
             &skills.spell_acquisition_startup_persistence,
@@ -822,9 +839,8 @@ pub(super) async fn load_like_cpp(
     // Load area trigger store (collision detection + teleportation)
     let area_trigger_world_catalogs =
         crate::area::trigger_world_catalog::load_area_trigger_world_catalogs_like_cpp(
-            &mdb_adapter!(
-                MariaDbAreaTriggerWorldCatalogPersistenceAdapterLikeCpp,
-                &db.world_db
+            &wow_database::MariaDbAreaTriggerWorldCatalogPersistenceAdapterLikeCpp::new(
+                Arc::clone(&db.world_db),
             ),
             core.area_trigger_db2_store.as_ref(),
             Arc::make_mut(&mut script_name_interner),

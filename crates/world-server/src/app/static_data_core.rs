@@ -1,4 +1,5 @@
 use super::super::*;
+use super::{load_async_arc, load_async_arc_logged};
 
 pub(super) struct StaticDataCoreLikeCpp {
     pub data_dir: String,
@@ -164,29 +165,22 @@ pub(super) async fn load_like_cpp(
         "ItemSetSpell.db2",
         "item set spell rows"
     );
-    let hotfix_delivery_metadata_persistence = mdb_adapter!(
-        MariaDbHotfixDeliveryMetadataPersistenceAdapterLikeCpp,
-        &db.hotfix_db
-    );
+    let hotfix_delivery_metadata_persistence =
+        wow_database::MariaDbHotfixDeliveryMetadataPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        ));
     let db2_hotfix_removals = crate::hotfix_delivery_metadata::load_db2_hotfix_removals_like_cpp(
         &hotfix_delivery_metadata_persistence,
     )
     .await
     .context("Failed to load effective DB2 hotfix removals")?;
     // Load effective ChrSpecialization authority for C++ specialization validation.
-    let chr_specialization_store = load_async_arc!(
-        hotfix::chr_specialization::load_chr_specialization_store_like_cpp(
+    let chr_specialization_store = load_async_arc_logged(hotfix::chr_specialization::load_chr_specialization_store_like_cpp(
             d,
             l,
-            &mdb_adapter!(
-                MariaDbChrSpecializationHotfixPersistenceAdapterLikeCpp,
-                &db.hotfix_db
-            ),
+            &wow_database::MariaDbChrSpecializationHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&db.hotfix_db)),
             &db2_hotfix_removals,
-        ),
-        "Failed to load effective ChrSpecialization store — check DataDir and DBC.Locale config",
-        "Loaded {} effective chr specializations from ChrSpecialization.db2 and SQL overlays"
-    );
+        ), "Failed to load effective ChrSpecialization store — check DataDir and DBC.Locale config", |s| info!("Loaded {} effective chr specializations from ChrSpecialization.db2 and SQL overlays", s.len())).await?;
     // Load DungeonEncounter.db2 for C++ instance encounter lock/loot metadata.
     let dungeon_encounter_store = load_db2_arc!(
         wow_data::DungeonEncounterStore,
@@ -211,22 +205,24 @@ pub(super) async fn load_like_cpp(
         world_safe_loc_report.invalid_positions.len()
     );
     let world_safe_loc_store = Arc::new(world_safe_loc_store);
-    let ui_map_x_map_art_store = load_async_arc!(
+    let ui_map_x_map_art_store = load_async_arc(
         crate::static_data_overlay::load_ui_map_x_map_art_store_like_cpp(
             d,
             l,
             &db.static_data_overlay_persistence,
         ),
-        "Failed to load UiMapXMapArt.db2 / hotfix rows"
-    );
-    let area_table_store = load_async_arc!(
+        "Failed to load UiMapXMapArt.db2 / hotfix rows",
+    )
+    .await?;
+    let area_table_store = load_async_arc(
         crate::static_data_overlay::load_area_table_store_like_cpp(
             d,
             l,
             &db.static_data_overlay_persistence,
         ),
-        "Failed to load AreaTable.db2 / hotfix rows"
-    );
+        "Failed to load AreaTable.db2 / hotfix rows",
+    )
+    .await?;
     let area_trigger_db2_store = load_db2_arc!(
         wow_data::AreaTriggerDb2Store,
         d,
@@ -234,15 +230,16 @@ pub(super) async fn load_like_cpp(
         "AreaTrigger.db2",
         "area trigger DB2 rows"
     );
-    let fishing_base_skill_store = load_async_arc!(
+    let fishing_base_skill_store = load_async_arc(
         crate::skill_world_rules::load_fishing_base_skill_store_like_cpp(
             &db.skill_world_rules_persistence,
             &area_table_store,
         ),
-        "Failed to load skill_fishing_base_level"
-    );
+        "Failed to load skill_fishing_base_level",
+    )
+    .await?;
     let phase_hotfix_adapter =
-        mdb_adapter!(MariaDbPhaseHotfixPersistenceAdapterLikeCpp, &db.hotfix_db);
+        wow_database::MariaDbPhaseHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&db.hotfix_db));
     let (phase_store, phase_group_store) =
         catalogs::phase_hotfix::load_phase_stores_like_cpp(d, l, &phase_hotfix_adapter)
             .await
@@ -254,9 +251,8 @@ pub(super) async fn load_like_cpp(
         phase_store.len(),
         phase_group_store.len()
     );
-    let phase_world_adapter = mdb_adapter!(
-        MariaDbPhaseWorldCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
+    let phase_world_adapter = wow_database::MariaDbPhaseWorldCatalogPersistenceAdapterLikeCpp::new(
+        Arc::clone(&db.world_db),
     );
     let (phase_info_store, phase_name_store, terrain_swap_store) =
         catalogs::phase_world::load_phase_world_catalogs_like_cpp(
@@ -285,10 +281,9 @@ pub(super) async fn load_like_cpp(
         graveyard_report.missing_zones.len(),
         graveyard_report.duplicates.len()
     );
-    let gossip_catalog_adapter = Arc::new(mdb_adapter!(
-        MariaDbGossipCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
-    ));
+    let gossip_catalog_adapter = Arc::new(
+        wow_database::MariaDbGossipCatalogPersistenceAdapterLikeCpp::new(Arc::clone(&db.world_db)),
+    );
     let (gossip_store, gossip_load_report) =
         catalogs::gossip_startup::load_gossip_startup_catalog_like_cpp(
             gossip_catalog_adapter.as_ref(),
@@ -315,58 +310,51 @@ pub(super) async fn load_like_cpp(
         spawn_group_report.system_manual_spawn_flags.len(),
         spawn_group_report.inserted_default_groups.len()
     );
-    let creature_template_store = load_async_arc!(
+    let creature_template_store = load_async_arc(
         crate::world::reference_catalog::load_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::CreatureTemplate,
         ),
-        "Failed to load creature_template ids for C++ ConditionMgr validation"
-    );
-    let gameobject_template_store = load_async_arc!(
+        "Failed to load creature_template ids for C++ ConditionMgr validation",
+    )
+    .await?;
+    let gameobject_template_store = load_async_arc(
         crate::world::reference_catalog::load_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::GameObjectTemplate,
         ),
-        "Failed to load gameobject_template ids for C++ ConditionMgr validation"
-    );
+        "Failed to load gameobject_template ids for C++ ConditionMgr validation",
+    )
+    .await?;
     info!(
         "Loaded condition validation world id stores: {} creature templates, {} gameobject templates",
         creature_template_store.len(),
         gameobject_template_store.len()
     );
-    let creature_template_classification_store = load_async_arc!(
+    let creature_template_classification_store = load_async_arc(
         crate::world::object_catalog::load_creature_classifications_like_cpp(
             &db.world_object_catalog_persistence,
         ),
-        "Failed to load creature_template classifications for C++ creature difficulty damage rates"
-    );
-    let creature_template_lifecycle_store = load_async_arc!(
-        crate::world::object_catalog::load_creature_templates_like_cpp(
+        "Failed to load creature_template classifications for C++ creature difficulty damage rates",
+    )
+    .await?;
+    let creature_template_lifecycle_store = load_async_arc_logged(crate::world::object_catalog::load_creature_templates_like_cpp(
             &db.world_object_catalog_persistence,
-        ),
-        "Failed to load DB-backed creature_template lifecycle rows for C++ Creature::LoadFromDB",
-        "Loaded {} DB-backed creature_template lifecycle rows for loaded-grid Creature::LoadFromDB"
-    );
-    let creature_template_sparring_store = load_async_arc!(
-        crate::world::object_catalog::load_creature_sparring_like_cpp(
+        ), "Failed to load DB-backed creature_template lifecycle rows for C++ Creature::LoadFromDB", |s| info!("Loaded {} DB-backed creature_template lifecycle rows for loaded-grid Creature::LoadFromDB", s.len())).await?;
+    let creature_template_sparring_store = load_async_arc_logged(crate::world::object_catalog::load_creature_sparring_like_cpp(
             &db.world_object_catalog_persistence,
             creature_template_lifecycle_store.as_ref(),
-        ),
-        "Failed to load creature_template_sparring rows for C++ Creature::LoadCreaturesSparringHealth",
-        "Loaded {} creature template sparring rows"
-    );
-    let gameobject_template_lifecycle_store = load_async_arc!(
-        crate::world::object_catalog::load_gameobject_templates_like_cpp(
+        ), "Failed to load creature_template_sparring rows for C++ Creature::LoadCreaturesSparringHealth", |s| info!("Loaded {} creature template sparring rows", s.len())).await?;
+    let gameobject_template_lifecycle_store = load_async_arc(crate::world::object_catalog::load_gameobject_templates_like_cpp(
             &db.world_object_catalog_persistence,
-        ),
-        "Failed to load DB-backed gameobject_template lifecycle rows for C++ GameObject::LoadFromDB"
-    );
-    let gameobject_override_lifecycle_store = load_async_arc!(
+        ), "Failed to load DB-backed gameobject_template lifecycle rows for C++ GameObject::LoadFromDB").await?;
+    let gameobject_override_lifecycle_store = load_async_arc(
         crate::world::object_catalog::load_gameobject_overrides_like_cpp(
             &db.world_object_catalog_persistence,
         ),
-        "Failed to load DB-backed gameobject_overrides lifecycle rows for C++ GameObject::Create"
-    );
+        "Failed to load DB-backed gameobject_overrides lifecycle rows for C++ GameObject::Create",
+    )
+    .await?;
     info!(
         "Loaded C++ GameObject lifecycle stores: {} template rows, {} spawn override rows",
         gameobject_template_lifecycle_store.len(),
@@ -406,19 +394,24 @@ pub(super) async fn load_like_cpp(
         trivial: world_config_f32(&world_configs, "Rate.Creature.Health.Trivial", 1.0),
         minus_mob: world_config_f32(&world_configs, "Rate.Creature.Health.MinusMob", 1.0),
     };
-    let difficulty_store = load_async_arc!(
+    let difficulty_store = load_async_arc_logged(
         hotfix::difficulty::load_difficulty_store_like_cpp(
             d,
             l,
-            &mdb_adapter!(
-                MariaDbDifficultyHotfixPersistenceAdapterLikeCpp,
-                &db.hotfix_db
-            ),
+            &wow_database::MariaDbDifficultyHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+                &db.hotfix_db,
+            )),
             &db2_hotfix_removals,
         ),
         "Failed to load effective Difficulty store — check DataDir and DBC.Locale config",
-        "Loaded {} effective difficulties from Difficulty.db2 and SQL overlays"
-    );
+        |s| {
+            info!(
+                "Loaded {} effective difficulties from Difficulty.db2 and SQL overlays",
+                s.len()
+            )
+        },
+    )
+    .await?;
     let creature_difficulty_store = Arc::new(
         crate::world::object_catalog::load_creature_difficulties_like_cpp(
             &db.world_object_catalog_persistence,
@@ -439,56 +432,61 @@ pub(super) async fn load_like_cpp(
             "Failed to load creature_template_difficulty rows with C++ classification damage rates",
         )?,
     );
-    let creature_base_stats_store = load_async_arc!(
+    let creature_base_stats_store = load_async_arc(
         crate::world::object_catalog::load_creature_base_stats_like_cpp(
             &db.world_object_catalog_persistence,
         ),
-        "Failed to load creature_classlevelstats rows"
-    );
+        "Failed to load creature_classlevelstats rows",
+    )
+    .await?;
     info!(
         "Loaded C++ creature runtime data stores: {} template classifications, {} difficulty rows, {} base stat rows",
         creature_template_classification_store.len(),
         creature_difficulty_store.len(),
         creature_base_stats_store.len()
     );
-    let creature_template_mount_store = load_async_arc!(
+    let creature_template_mount_store = load_async_arc_logged(
         crate::world::object_catalog::load_creature_mounts_like_cpp(
             &db.world_object_catalog_persistence,
         ),
         "Failed to load creature_template mount fallback rows",
-        "Loaded {} creature template mount fallback rows"
-    );
-    let creature_display_hotfix_persistence = mdb_adapter!(
-        MariaDbCreatureDisplayHotfixPersistenceAdapterLikeCpp,
-        &db.hotfix_db
-    );
-    let creature_display_info_store = load_async_arc!(
+        |s| info!("Loaded {} creature template mount fallback rows", s.len()),
+    )
+    .await?;
+    let creature_display_hotfix_persistence =
+        wow_database::MariaDbCreatureDisplayHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        ));
+    let creature_display_info_store = load_async_arc_logged(
         hotfix::creature_display::load_creature_display_info_store_like_cpp(
             d,
             l,
             &creature_display_hotfix_persistence,
         ),
         "Failed to load CreatureDisplayInfo.db2 / hotfix rows",
-        "Loaded {} creature display info rows"
-    );
-    let creature_model_data_store = load_async_arc!(
+        |s| info!("Loaded {} creature display info rows", s.len()),
+    )
+    .await?;
+    let creature_model_data_store = load_async_arc_logged(
         hotfix::creature_display::load_creature_model_data_store_like_cpp(
             d,
             l,
             &creature_display_hotfix_persistence,
         ),
         "Failed to load CreatureModelData.db2 / hotfix rows",
-        "Loaded {} creature model data rows"
-    );
-    let creature_model_info_store = load_async_arc!(
+        |s| info!("Loaded {} creature model data rows", s.len()),
+    )
+    .await?;
+    let creature_model_info_store = load_async_arc_logged(
         crate::world::object_catalog::load_creature_model_info_like_cpp(
             &db.world_object_catalog_persistence,
             creature_display_info_store.as_ref(),
             creature_model_data_store.as_ref(),
         ),
         "Failed to load creature_model_info rows",
-        "Loaded {} creature model info rows"
-    );
+        |s| info!("Loaded {} creature model info rows", s.len()),
+    )
+    .await?;
     let creature_display_info_extra_store = load_db2_arc_like_cpp!(
         wow_data::CreatureDisplayInfoExtraStore,
         d,
@@ -544,43 +542,49 @@ pub(super) async fn load_like_cpp(
         len
     );
     let vehicle_hotfix_persistence =
-        mdb_adapter!(MariaDbVehicleHotfixPersistenceAdapterLikeCpp, &db.hotfix_db);
-    let vehicle_store = load_async_arc!(
-        catalogs::vehicle::load_vehicle_store_like_cpp(d, l, &vehicle_hotfix_persistence,),
+        wow_database::MariaDbVehicleHotfixPersistenceAdapterLikeCpp::new(Arc::clone(&db.hotfix_db));
+    let vehicle_store = load_async_arc_logged(
+        catalogs::vehicle::load_vehicle_store_like_cpp(d, l, &vehicle_hotfix_persistence),
         "Failed to load Vehicle.db2 / hotfix rows",
-        "Loaded {} vehicle rows"
-    );
-    let vehicle_seat_store = load_async_arc!(
-        catalogs::vehicle::load_vehicle_seat_store_like_cpp(d, l, &vehicle_hotfix_persistence,),
+        |s| info!("Loaded {} vehicle rows", s.len()),
+    )
+    .await?;
+    let vehicle_seat_store = load_async_arc_logged(
+        catalogs::vehicle::load_vehicle_seat_store_like_cpp(d, l, &vehicle_hotfix_persistence),
         "Failed to load VehicleSeat.db2 / hotfix rows",
-        "Loaded {} vehicle seat rows"
-    );
-    let vehicle_world_persistence = mdb_adapter!(
-        MariaDbVehicleWorldCatalogPersistenceAdapterLikeCpp,
-        &db.world_db
-    );
-    let _vehicle_template_store = load_async_arc!(
+        |s| info!("Loaded {} vehicle seat rows", s.len()),
+    )
+    .await?;
+    let vehicle_world_persistence =
+        wow_database::MariaDbVehicleWorldCatalogPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.world_db,
+        ));
+    let _vehicle_template_store = load_async_arc(
         catalogs::vehicle::load_vehicle_template_store_like_cpp(&vehicle_world_persistence),
-        "Failed to load C++ vehicle_template rows"
-    );
-    let vehicle_accessory_store = load_async_arc!(
+        "Failed to load C++ vehicle_template rows",
+    )
+    .await?;
+    let vehicle_accessory_store = load_async_arc(
         catalogs::vehicle::load_vehicle_accessory_store_like_cpp(&vehicle_world_persistence),
-        "Failed to load C++ vehicle accessory rows"
-    );
-    let creature_spawn_store = load_async_arc!(
+        "Failed to load C++ vehicle accessory rows",
+    )
+    .await?;
+    let creature_spawn_store = load_async_arc(
         crate::world::reference_catalog::load_world_spawn_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldSpawnCatalogKindLikeCpp::Creature,
         ),
-        "Failed to load creature spawn ids for C++ ConditionMgr validation"
-    );
-    let gameobject_spawn_store = load_async_arc!(
+        "Failed to load creature spawn ids for C++ ConditionMgr validation",
+    )
+    .await?;
+    let gameobject_spawn_store = load_async_arc(
         crate::world::reference_catalog::load_world_spawn_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldSpawnCatalogKindLikeCpp::GameObject,
         ),
-        "Failed to load gameobject spawn ids for C++ ConditionMgr validation"
-    );
+        "Failed to load gameobject spawn ids for C++ ConditionMgr validation",
+    )
+    .await?;
     info!(
         "Loaded condition validation spawn id stores: {} creature spawns, {} gameobject spawns",
         creature_spawn_store.len(),

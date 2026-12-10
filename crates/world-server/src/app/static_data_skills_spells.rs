@@ -1,5 +1,5 @@
 use super::super::*;
-use super::spawn_and_events;
+use super::{load_async_arc, load_async_arc_logged, spawn_and_events};
 
 pub(super) struct StaticDataSkillsSpellsLikeCpp {
     pub skill_line_store: Arc<wow_data::SkillLineStore>,
@@ -61,19 +61,20 @@ pub(super) async fn load_like_cpp(
     // C++ skill authority follows table-granular startup order: SkillLine,
     // SkillLineAbility, SkillLineXTraitTree, then SkillRaceClassInfo. Keep the
     // WDC4/SQL stages separate so a failed table cannot be hidden by a combined read.
-    let skill_catalog_hotfix_persistence = mdb_adapter!(
-        MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp,
-        &db.hotfix_db
-    );
-    let skill_line_store = load_async_arc!(
+    let skill_catalog_hotfix_persistence =
+        wow_database::MariaDbSkillCatalogHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        ));
+    let skill_line_store = load_async_arc(
         hotfix::skill_catalog::load_skill_line_store_like_cpp(
             d,
             l,
             &skill_catalog_hotfix_persistence,
             &core.db2_hotfix_removals,
         ),
-        "Failed to load effective SkillLine store"
-    );
+        "Failed to load effective SkillLine store",
+    )
+    .await?;
     info!(
         "Loaded {} hydrated SkillLine rows and {} effective C++ lookup identities",
         skill_line_store.len(),
@@ -106,12 +107,13 @@ pub(super) async fn load_like_cpp(
     let trait_tree_skill_line_index = skill_catalog_stages.trait_tree_skill_line_index;
     let trait_definition_store = skill_catalog_stages.trait_definition_store;
     let trait_node_entry_store = Arc::clone(&skill_catalog_stages.trait_node_entry_store);
-    let skill_tiers_store = load_async_arc!(
+    let skill_tiers_store = load_async_arc(
         crate::skill_world_rules::load_skill_tiers_store_like_cpp(
             &db.skill_world_rules_persistence,
         ),
-        "Failed to load world.skill_tiers"
-    );
+        "Failed to load world.skill_tiers",
+    )
+    .await?;
     let talent_store = load_db2_ctx!(wow_data::TalentStore, d, l, "Failed to load Talent.db2");
     let talent_tab_store = load_db2_ctx!(
         wow_data::TalentTabStore,
@@ -173,14 +175,15 @@ pub(super) async fn load_like_cpp(
         chr_customization_display_info_store.len(),
         shapeshift_display_links_absent
     );
-    let power_type_store = load_async_arc!(
+    let power_type_store = load_async_arc(
         crate::static_data_overlay::load_power_type_store_like_cpp(
             d,
             l,
             &db.static_data_overlay_persistence,
         ),
-        "Failed to load PowerType.db2 / hotfix rows"
-    );
+        "Failed to load PowerType.db2 / hotfix rows",
+    )
+    .await?;
     info!(
         "Loaded {} class rows and {} effective power-type rows from DB2/hotfixes",
         chr_classes_store.len(),
@@ -204,20 +207,19 @@ pub(super) async fn load_like_cpp(
         "Loaded {} creature family rows from CreatureFamily.db2",
         len
     );
-    let spell_core_hotfix_persistence = mdb_adapter!(
-        MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp,
-        &db.hotfix_db
-    );
-    let spell_levels_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_levels_store(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+    use spell::core_db2_hotfix as sdb;
+    let spell_core_hotfix_persistence =
+        wow_database::MariaDbSpellCoreDb2HotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        ));
+    let sp = &spell_core_hotfix_persistence;
+    let sr = &core.db2_hotfix_removals;
+    let spell_levels_store = load_async_arc_logged(
+        sdb::load_spell_levels_store(d, l, sp, sr),
         "Failed to load effective SpellLevels store",
-        "Loaded {} effective spell level rows"
-    );
+        |s| info!("Loaded {} effective spell level rows", s.len()),
+    )
+    .await?;
     let spell_acquisition_startup_persistence =
         wow_database::MariaDbSpellAcquisitionStartupPersistenceAdapterLikeCpp::new(
             Arc::clone(&db.hotfix_db),
@@ -242,10 +244,9 @@ pub(super) async fn load_like_cpp(
     let spell_store_seed = spell::info_key_hotfix::load_spell_store_seed_like_cpp(
         d,
         l,
-        &mdb_adapter!(
-            MariaDbSpellInfoKeyHotfixPersistenceAdapterLikeCpp,
-            &db.hotfix_db
-        ),
+        &wow_database::MariaDbSpellInfoKeyHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+            &db.hotfix_db,
+        )),
         &spell_name_store,
         &core.db2_hotfix_removals,
     )
@@ -319,98 +320,62 @@ pub(super) async fn load_like_cpp(
         "Loaded {} summonable creature default spell templates",
         pet_default_spell_store.count()
     );
-    let spell_category_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_category_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+    let spell_category_store = load_async_arc_logged(
+        sdb::load_spell_category_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellCategory authority",
-        "Loaded {} spell categories from SpellCategory.db2"
-    );
-    let spell_aura_options_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_aura_options_store(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell categories from SpellCategory.db2", s.len()),
+    )
+    .await?;
+    let spell_aura_options_store = load_async_arc_logged(
+        sdb::load_spell_aura_options_store(d, l, sp, sr),
         "Failed to load effective SpellAuraOptions store",
-        "Loaded {} effective spell aura options rows"
-    );
-    let spell_aura_restrictions_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_aura_restrictions_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} effective spell aura options rows", s.len()),
+    )
+    .await?;
+    let spell_aura_restrictions_store = load_async_arc_logged(
+        sdb::load_spell_aura_restrictions_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellAuraRestrictions authority",
-        "Loaded {} spell aura restriction rows"
-    );
-    let spell_casting_requirements_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_casting_requirements_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell aura restriction rows", s.len()),
+    )
+    .await?;
+    let spell_casting_requirements_store = load_async_arc_logged(
+        sdb::load_spell_casting_requirements_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellCastingRequirements authority",
-        "Loaded {} spell casting requirement rows"
-    );
-    let spell_class_options_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_class_options_store(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell casting requirement rows", s.len()),
+    )
+    .await?;
+    let spell_class_options_store = load_async_arc_logged(
+        sdb::load_spell_class_options_store(d, l, sp, sr),
         "Failed to load effective SpellClassOptions store",
-        "Loaded {} effective spell class options rows"
-    );
+        |s| info!("Loaded {} effective spell class options rows", s.len()),
+    )
+    .await?;
     // C++ `sSpellMgr` label authority, read by `SpellInfo::HasLabel`
     // (`SpellInfo.cpp`) for the damage-taken-from-caster-by-label term.
-    let spell_label_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_label_store(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+    let spell_label_store = load_async_arc_logged(
+        sdb::load_spell_label_store(d, l, sp, sr),
         "Failed to load effective SpellLabel store",
-        "Loaded {} effective spell label rows"
-    );
-    let spell_equipped_items_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_equipped_items_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} effective spell label rows", s.len()),
+    )
+    .await?;
+    let spell_equipped_items_store = load_async_arc_logged(
+        sdb::load_spell_equipped_items_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellEquippedItems authority",
-        "Loaded {} spell equipped items rows"
-    );
-    let spell_target_restrictions_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_target_restrictions_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell equipped items rows", s.len()),
+    )
+    .await?;
+    let spell_target_restrictions_store = load_async_arc_logged(
+        sdb::load_spell_target_restrictions_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellTargetRestrictions authority",
-        "Loaded {} spell target restriction rows"
-    );
-    let spell_misc_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_misc_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell target restriction rows", s.len()),
+    )
+    .await?;
+    let spell_misc_store = load_async_arc_logged(
+        sdb::load_spell_misc_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellMisc authority",
-        "Loaded {} effective spell misc rows"
-    );
+        |s| info!("Loaded {} effective spell misc rows", s.len()),
+    )
+    .await?;
     let pet_family_spell_store = Arc::new(wow_data::PetFamilySpellStoreLikeCpp::load_like_cpp(
         skill_store.as_ref(),
         creature_family_store.entries_like_cpp(),
@@ -435,36 +400,24 @@ pub(super) async fn load_like_cpp(
         pet_family_spell_store.spell_count(),
         pet_family_spell_store.family_count()
     );
-    let spell_procs_per_minute_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_procs_per_minute_store(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+    let spell_procs_per_minute_store = load_async_arc_logged(
+        sdb::load_spell_procs_per_minute_store(d, l, sp, sr),
         "Failed to load effective SpellProcsPerMinute store",
-        "Loaded {} spell procs-per-minute rows"
-    );
-    let spell_duration_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_duration_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell procs-per-minute rows", s.len()),
+    )
+    .await?;
+    let spell_duration_store = load_async_arc_logged(
+        sdb::load_spell_duration_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellDuration authority",
-        "Loaded {} spell duration rows"
-    );
-    let spell_cooldowns_store = load_async_arc!(
-        spell::core_db2_hotfix::load_spell_cooldowns_store_like_cpp(
-            d,
-            l,
-            &spell_core_hotfix_persistence,
-            &core.db2_hotfix_removals,
-        ),
+        |s| info!("Loaded {} spell duration rows", s.len()),
+    )
+    .await?;
+    let spell_cooldowns_store = load_async_arc_logged(
+        sdb::load_spell_cooldowns_store_like_cpp(d, l, sp, sr),
         "Failed to load effective SpellCooldowns authority",
-        "Loaded {} spell cooldown rows"
-    );
+        |s| info!("Loaded {} spell cooldown rows", s.len()),
+    )
+    .await?;
     let spell_shapeshift_form_store = load_db2_arc_like_cpp!(
         wow_data::SpellShapeshiftFormStore,
         d,
@@ -492,33 +445,41 @@ pub(super) async fn load_like_cpp(
         "Loaded {} represented creature addon rows",
         creature_addon_store.len()
     );
-    let active_event_store = load_async_arc!(
+    let active_event_store = load_async_arc(
         crate::world::reference_catalog::load_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::GameEvent,
         ),
-        "Failed to load game_event ids for C++ ConditionMgr validation"
-    );
-    let world_state_store = load_async_arc!(
+        "Failed to load game_event ids for C++ ConditionMgr validation",
+    )
+    .await?;
+    let world_state_store = load_async_arc(
         crate::world::reference_catalog::load_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::WorldState,
         ),
-        "Failed to load world_state ids for C++ ConditionMgr validation"
-    );
+        "Failed to load world_state ids for C++ ConditionMgr validation",
+    )
+    .await?;
     info!(
         "Loaded condition validation world id stores: {} valid game events, {} world states",
         active_event_store.len(),
         world_state_store.len()
     );
-    let trainer_store = load_async_arc!(
+    let trainer_store = load_async_arc_logged(
         crate::world::reference_catalog::load_world_id_store_like_cpp(
             &db.world_reference_catalog_persistence,
             wow_persistence::WorldObjectIdCatalogKindLikeCpp::Trainer,
         ),
         "Failed to load trainer ids for C++ ConditionMgr validation",
-        "Loaded condition validation trainer id store: {} trainers"
-    );
+        |s| {
+            info!(
+                "Loaded condition validation trainer id store: {} trainers",
+                s.len()
+            )
+        },
+    )
+    .await?;
     let curve_store = load_db2_ctx!(
         wow_data::progression_rewards::CurveStore,
         d,
@@ -571,18 +532,23 @@ pub(super) async fn load_like_cpp(
         "MapDifficultyXCondition.db2",
         "map difficulty conditions"
     );
-    let lfg_dungeons_store = load_async_arc!(
+    let lfg_dungeons_store = load_async_arc_logged(
         hotfix::lfg_dungeons::load_lfg_dungeons_like_cpp(
             d,
             l,
-            &mdb_adapter!(
-                MariaDbLfgDungeonsHotfixPersistenceAdapterLikeCpp,
-                &db.hotfix_db
-            ),
+            &wow_database::MariaDbLfgDungeonsHotfixPersistenceAdapterLikeCpp::new(Arc::clone(
+                &db.hotfix_db,
+            )),
         ),
         "Failed to load LFGDungeons.db2 / hotfix rows — check DataDir and DBC.Locale config",
-        "Loaded {} LFG dungeons from LFGDungeons.db2 / hotfix rows"
-    );
+        |s| {
+            info!(
+                "Loaded {} LFG dungeons from LFGDungeons.db2 / hotfix rows",
+                s.len()
+            )
+        },
+    )
+    .await?;
     Ok(StaticDataSkillsSpellsLikeCpp {
         skill_line_store,
         skill_store,
