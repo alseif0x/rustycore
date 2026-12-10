@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "WorldNetworkJsonConfig": {
+      "additionalProperties": false,
+      "description": "Non-secret network settings consumed by `world-server`.",
+      "properties": {
+        "bind_ip": {
+          "default": "0.0.0.0",
+          "description": "IP address the server binds its TCP listeners to (maps to `BindIP` / `TC_BIND_IP`).",
+          "maxLength": 253,
+          "minLength": 1,
+          "type": "string"
+        },
+        "instance_server_port": {
+          "default": 8086,
+          "description": "Instance TCP listener port (`InstanceServerPort`, default 8086).",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "realm_id": {
+          "default": 1,
+          "description": "Realm identifier matching `auth.realmlist.id` (`RealmID`, default 1).",
+          "format": "uint32",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "world_server_port": {
+          "default": 8085,
+          "description": "Primary realm world TCP listener port (`WorldServerPort`, default 8085).",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "WorldRuntimeJsonConfig": {
+      "additionalProperties": false,
+      "description": "Non-secret runtime capacity and save-cadence settings consumed by `world-server`.",
+      "properties": {
+        "map_update_threads": {
+          "default": 1,
+          "description": "Number of map update worker threads (`MapUpdate.Threads`, 0..=64, default 1).",
+          "format": "uint32",
+          "maximum": 64,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "player_limit": {
+          "default": 100,
+          "description": "Maximum concurrent non-GM players (`PlayerLimit`, -1 = unlimited, default 100).",
+          "format": "int32",
+          "maximum": 100000,
+          "minimum": -1,
+          "type": "integer"
+        },
+        "player_save_interval_ms": {
+          "default": 900000,
+          "description": "Periodic player save interval in milliseconds (`PlayerSaveInterval`, default 900000).",
+          "format": "uint32",
+          "maximum": 86400000,
+          "minimum": 1000,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Typed JSON configuration root for `world-server` (non-secret migrated vertical).",
+  "properties": {
+    "$schema": {
+      "description": "Optional local JSON Schema reference for editor validation and completion.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "network": {
+      "$ref": "#/$defs/WorldNetworkJsonConfig",
+      "default": {
+        "bind_ip": "0.0.0.0",
+        "instance_server_port": 8086,
+        "realm_id": 1,
+        "world_server_port": 8085
+      },
+      "description": "Listener bind address, ports, and realm identity."
+    },
+    "runtime": {
+      "$ref": "#/$defs/WorldRuntimeJsonConfig",
+      "default": {
+        "map_update_threads": 1,
+        "player_limit": 100,
+        "player_save_interval_ms": 900000
+      },
+      "description": "Player capacity, periodic save cadence, and map update threading."
+    }
+  },
+  "title": "WorldServerJsonConfig",
+  "type": "object"
+}

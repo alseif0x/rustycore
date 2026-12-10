@@ -1,0 +1,9 @@
+{
+  "$schema": "../schemas/bnetserver.schema.json",
+  "network": {
+    "bind_ip": "0.0.0.0",
+    "battlenet_port": 1119,
+    "login_rest_port": 8081,
+    "realms_state_update_delay_secs": 10
+  }
+}

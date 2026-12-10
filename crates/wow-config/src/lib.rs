@@ -22,10 +22,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+mod json_config;
 mod store;
 mod world_registry;
 mod world_validation;
 
+pub use json_config::*;
 pub use store::*;
 pub use world_registry::*;
 pub use world_validation::*;
