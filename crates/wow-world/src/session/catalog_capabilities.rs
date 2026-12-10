@@ -12,8 +12,8 @@ use super::{AdventureMapPoiStore, Arc, AreaTriggerDb2Store, AreaTriggerScriptDis
 use super::{AreaTriggerScriptStoreLikeCpp, AreaTriggerStore, BankBagSlotPricesStore};
 use super::{EmotesStore, EmotesTextStore};
 
+use super::PlayerGridLoadResolverLikeCpp;
 use super::TavernAreaTriggerStoreLikeCpp;
-use super::{PlayerGridLoadOutcomeLikeCpp, PlayerGridLoadResolverLikeCpp};
 use super::{PlayerRegenerationRatesLikeCpp, QuestInfoStore, TactKeyStore};
 pub use wow_world_core::session::ChatPolicyCatalogsLikeCpp;
 use wow_world_core::session::SupportFeaturePolicyLikeCpp;

@@ -92,21 +92,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
         std::mem::take(&mut self.update_phase_shift)
     }
 
-    pub(in crate::quest) fn current_quest_status_like_cpp(&self, quest_id: u32) -> Option<u8> {
-        let owner = self.reward.player.quest_objective_access_like_cpp();
-        current_quest_gameplay_snapshot_like_cpp(
-            &owner,
-            self.reward.quest_state,
-            self.reward.world_test_consumer,
-        )
-        .and_then(|state| {
-            state
-                .statuses_like_cpp()
-                .get(&quest_id)
-                .map(|status| status.status)
-        })
-    }
-
     fn sync_player_registry_state_like_cpp(&self, owner: &QuestObjectiveAccessLikeCpp<'_>) {
         #[cfg(any(test, feature = "test-fixtures"))]
         let (health, max_health, alive) = self.xp_fixtures.vitals_fixture_refs_like_cpp();
@@ -612,7 +597,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                                 &mut quests_to_complete,
                             )
                             .await;
-                        owner = self.reward.player.quest_objective_access_like_cpp();
                     }
                     self.deferred_completion_spell = Some(deferred);
                     return;
@@ -811,7 +795,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                                 &mut quests_to_complete,
                             )
                             .await;
-                        owner = self.reward.player.quest_objective_access_like_cpp();
                     }
                     self.deferred_completion_spell = Some(deferred);
                     return;
@@ -983,7 +966,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                                 &mut quests_to_complete,
                             )
                             .await;
-                        owner = self.reward.player.quest_objective_access_like_cpp();
                     }
                     self.deferred_completion_spell = Some(deferred);
                     return;
@@ -1166,7 +1148,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                                 &mut quests_to_complete,
                             )
                             .await;
-                        owner = self.reward.player.quest_objective_access_like_cpp();
                     }
                     self.deferred_completion_spell = Some(deferred);
                     return;
@@ -1361,7 +1342,6 @@ impl<'cx, 'session> QuestObjectiveProgressCx<'cx, 'session> {
                                 &mut quests_to_complete,
                             )
                             .await;
-                        owner = self.reward.player.quest_objective_access_like_cpp();
                     }
                     self.deferred_completion_spell = Some(deferred);
                     return;

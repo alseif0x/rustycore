@@ -909,6 +909,7 @@ fn validate_rows_affected(
 /// landed, and C++ reconciles that with a durable token rather than guessing.
 /// Collapsing `Unknown` into either neighbour is the silent data-loss bug this
 /// golden has to be able to see.
+#[cfg(test)]
 pub(crate) fn commit_outcome_like_cpp(
     result: &Result<(), SqlTransactionCommitError>,
 ) -> CommitOutcome {

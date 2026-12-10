@@ -49,7 +49,7 @@ use wow_packet::WorldPacket;
 use wow_packet::packets::loot::{LootResponse, LootRoll};
 use wow_world_core::session::mailbox::ApplyLootMoneyResultLikeCpp;
 use wow_world_core::session::{
-    HubRef, ItemValuationCatalogsLikeCpp, OwnedLootAuthorityLookupOutcomeLikeCpp,
+    ItemValuationCatalogsLikeCpp, OwnedLootAuthorityLookupOutcomeLikeCpp,
 };
 use wow_world_loot::{LootState, RepresentedCreatureLootStateLikeCpp};
 use wow_world_loot_ops::{LootHandlerCxLikeCpp, LootHandlerHostLikeCpp, LootReleaseCxLikeCpp};

@@ -161,12 +161,14 @@ pub(super) enum PlayerCharacterSaveStepLikeCpp {
         action: u32,
         action_type: u8,
     },
+    #[cfg(test)]
     DeleteLifecycleAuraFamily {
         guid: u64,
         caster_guid_binary: [u8; 16],
         item_guid_binary: [u8; 16],
         spell_id: u32,
     },
+    #[cfg(test)]
     DeleteLifecycleAuraEffects {
         guid: u64,
         caster_guid_binary: [u8; 16],
@@ -578,12 +580,14 @@ pub(super) fn player_character_save_statement_like_cpp(
             stmt.set_u8(5, *action_type);
             stmt
         }
+        #[cfg(test)]
         Step::DeleteLifecycleAuraFamily {
             guid,
             caster_guid_binary,
             item_guid_binary,
             spell_id,
         } => lifecycle_auras::delete(*guid, *caster_guid_binary, *item_guid_binary, *spell_id),
+        #[cfg(test)]
         Step::DeleteLifecycleAuraEffects {
             guid,
             caster_guid_binary,
