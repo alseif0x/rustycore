@@ -1,0 +1,23 @@
+# Pinned database baseline manifest for RustyCore 3.4.3 (#255).
+#
+# Normal server startup and routine `rustycore-db migrate` NEVER download this
+# artifact. Only explicit fresh-environment bootstrap (`rustycore-db bootstrap`)
+# acquires or verifies cached baseline artifacts against the exact size and
+# SHA-256 recorded below.
+
+format = 1
+baseline_id = "TDB343.24081"
+expected_world_version = "TDB 343.24081"
+expected_cache_id = 24081
+provenance = "TrinityCore official WotLK Classic 3.4.3 database release TDB343.24081"
+license = "GPL-2.0-only (TrinityCore / TDB)"
+release_page = "https://github.com/TrinityCore/TrinityCore/releases/tag/TDB343.24081"
+
+[[artifacts]]
+id = "tdb_full_343_24081"
+filename = "TDB_full_343.24081_2024_08_17.7z"
+url = "https://github.com/TrinityCore/TrinityCore/releases/download/TDB343.24081/TDB_full_343.24081_2024_08_17.7z"
+size_bytes = 84836093
+sha256 = "147c053d35d06b73af1d91c3053d0f199a7f583c138b414f459fb4a362b8765e"
+databases = ["world", "hotfixes"]
+description = "Pinned TDB 343.24081 world and hotfixes SQL baseline archive"
