@@ -670,11 +670,7 @@ fn game_event_npc_flag_loader_preserves_order_skips_range_and_u64_like_cpp() {
     ] {
         apply_game_event_npc_flag_row_like_cpp(row, &mut npc_flags, &mut report);
     }
-    report.events_touched = npc_flags
-        .records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
+    report.events_touched = npc_flags.events_touched_like_cpp();
 
     let event_one = npc_flags
         .records_like_cpp(1)

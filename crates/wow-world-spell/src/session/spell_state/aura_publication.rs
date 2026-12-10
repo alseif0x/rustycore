@@ -117,7 +117,7 @@ impl SessionSpellState {
                 .collect::<Vec<_>>();
             visible.sort_by_key(|aura| aura.slot);
             if visible.is_empty() {
-                return Ok(Some((player.guid(), Vec::new())));
+                return Ok::<_, &'static str>(Some((player.guid(), Vec::new())));
             }
 
             let sickness = sickness_spell_for_race(catalogs, player.race_like_cpp())?;

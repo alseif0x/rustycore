@@ -1,0 +1,11 @@
+[package]
+name = "wow-game-events"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Synchronous GameEventMgr core (catalog, active set, conditions, and state transitions)"
+
+[dependencies]
+wow-map = { path = "../wow-map" }

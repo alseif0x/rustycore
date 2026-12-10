@@ -4016,6 +4016,7 @@ dependencies = [
  "wow-data",
  "wow-database",
  "wow-entities",
+ "wow-game-events",
  "wow-handler",
  "wow-instances",
  "wow-logging",
@@ -4172,6 +4173,13 @@ dependencies = [
  "wow-core",
  "wow-loot",
  "wow-movement",
+]
+
+[[package]]
+name = "wow-game-events"
+version = "0.1.0"
+dependencies = [
+ "wow-map",
 ]
 
 [[package]]

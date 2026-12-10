@@ -439,16 +439,10 @@ pub(super) fn load_game_event_quest_relations_like_cpp(
         report,
     );
 
-    report.game_event_quest_relations.creature.events_touched = quest_relations
-        .creature_records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
-    report.game_event_quest_relations.gameobject.events_touched = quest_relations
-        .gameobject_records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
+    report.game_event_quest_relations.creature.events_touched =
+        quest_relations.creature_events_touched_like_cpp();
+    report.game_event_quest_relations.gameobject.events_touched =
+        quest_relations.gameobject_events_touched_like_cpp();
 
     quest_relations
 }
@@ -549,11 +543,7 @@ pub(super) fn load_game_event_npc_flags_like_cpp(
         );
     }
 
-    report.game_event_npc_flags.events_touched = npc_flags
-        .records_by_event_id
-        .iter()
-        .filter(|records| !records.is_empty())
-        .count();
+    report.game_event_npc_flags.events_touched = npc_flags.events_touched_like_cpp();
 
     npc_flags
 }

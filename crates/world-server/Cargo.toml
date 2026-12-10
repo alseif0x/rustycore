@@ -37,6 +37,7 @@ wow-instances = { workspace = true }
 wow-packet = { workspace = true }
 wow-constants = { workspace = true }
 wow-entities = { workspace = true }
+wow-game-events = { workspace = true }
 wow-map = { workspace = true }
 wow-world-spell = { workspace = true }
 wow-social = { workspace = true }
