@@ -49,7 +49,6 @@ impl WorldSession {
                     &self.fixtures.identity.player_race,
                     &self.fixtures.identity.player_class,
                     &self.fixtures.combat.player_health_like_cpp,
-                    &self.fixtures.combat.player_max_health_like_cpp,
                     &self.fixtures.combat.player_alive_like_cpp,
                     &self.fixtures.progression.reputation_state_like_cpp,
                     &self.fixtures.vehicles.taxi_destinations_like_cpp,

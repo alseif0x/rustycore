@@ -8,8 +8,6 @@ use std::time::Instant;
 use wow_constants::{MovementFlag, ServerOpcodes};
 use wow_core::ObjectGuid;
 use wow_entities::RepresentedAuraEffectLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_packet::ServerPacket;
 
 impl AuraMountControlAccessLikeCpp<'_> {
     pub fn update_flight_flags_for_aura_like_cpp(

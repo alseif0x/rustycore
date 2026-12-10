@@ -84,7 +84,7 @@ impl AuraNpcAccessBuilderLikeCpp<'_> {
         stats: &'b AuraStatsAccessBuilderLikeCpp<'_>,
     ) -> NpcInteractionAccessLikeCpp<'b> {
         #[cfg(any(test, feature = "test-fixtures"))]
-        let (health, max_health, alive) = stats.health_refs_like_cpp();
+        let (health, _max_health, alive) = stats.health_refs_like_cpp();
         #[cfg(not(any(test, feature = "test-fixtures")))]
         let _ = stats;
         self.core
@@ -99,7 +99,6 @@ impl AuraNpcAccessBuilderLikeCpp<'_> {
                     self.player_race,
                     self.player_class,
                     health,
-                    max_health,
                     alive,
                     self.reputation_state,
                     self.taxi_destinations,

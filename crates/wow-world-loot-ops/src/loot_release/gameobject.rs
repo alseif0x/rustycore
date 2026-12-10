@@ -520,11 +520,6 @@ impl LootReleaseCxLikeCpp<'_> {
             #[cfg(any(test, feature = "test-fixtures"))]
             &self
                 .fixtures
-                .battleground
-                .represented_battleground_status_like_cpp,
-            #[cfg(any(test, feature = "test-fixtures"))]
-            &self
-                .fixtures
                 .progression
                 .player_skill_test_fixture_like_cpp
                 .player_skill_records_complete_like_cpp,

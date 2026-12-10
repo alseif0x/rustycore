@@ -29,7 +29,7 @@ use wow_movement::{
     TaxiPathSegment,
 };
 use wow_packet::packets::misc::{
-    ActivateTaxiReply, ERR_TAXINOTENOUGHMONEY_LIKE_CPP, ERR_TAXINOSUCHPATH_LIKE_CPP,
+    ActivateTaxiReply, ERR_TAXINOSUCHPATH_LIKE_CPP, ERR_TAXINOTENOUGHMONEY_LIKE_CPP,
     ERR_TAXINOTVISITED_LIKE_CPP, ERR_TAXIOK_LIKE_CPP, ERR_TAXIPLAYERBUSY_LIKE_CPP,
     ERR_TAXIUNSPECIFIEDSERVERERROR_LIKE_CPP, NewTaxiPath, ShowTaxiNodes, ShowTaxiNodesWindowInfo,
     TaxiNodeStatusPkt,
@@ -58,11 +58,9 @@ fn next_taxi_spline_id() -> u32 {
 
 #[derive(Debug, Clone, Copy)]
 pub struct FlightMasterSnapshotLikeCpp {
-    pub guid: ObjectGuid,
     pub entry: u32,
     pub position: Position,
     pub map_id: u32,
-    pub faction_template_id: u32,
     pub is_hostile: bool,
 }
 
@@ -124,11 +122,9 @@ pub fn resolve_flightmaster_like_cpp(
                 })
                 .unwrap_or(faction_template_id == 14 || faction_template_id == 16);
             Some(FlightMasterSnapshotLikeCpp {
-                guid: unit_guid,
                 entry: creature.entry(),
                 position: creature.unit().world().position(),
                 map_id,
-                faction_template_id,
                 is_hostile,
             })
         })
@@ -478,9 +474,7 @@ fn launch_flight_spline_from_segments_like_cpp(
     let teleport_flag = last_in_segment
         .is_some_and(|node| (node.flags & (TAXI_PATH_NODE_FLAG_TELEPORT as u32)) != 0);
     let current_node = PlayerTaxiFlightNodeLikeCpp {
-        map_id: last_in_segment
-            .map(|n| n.continent_id)
-            .unwrap_or(map_id),
+        map_id: last_in_segment.map(|n| n.continent_id).unwrap_or(map_id),
         position: destination,
         teleport_flag,
     };
@@ -524,13 +518,14 @@ fn launch_flight_spline_from_segments_like_cpp(
     });
 
     if let Some(update) = player_update {
-        hub.shared().core.send_player_values_update_like_cpp(&update);
+        hub.shared()
+            .core
+            .send_player_values_update_like_cpp(&update);
     }
 
-    let spline_flags = (MoveSplineFlag::FLYING
-        | MoveSplineFlag::CATMULLROM
-        | MoveSplineFlag::UNCOMPRESSED_PATH)
-        .bits();
+    let spline_flags =
+        (MoveSplineFlag::FLYING | MoveSplineFlag::CATMULLROM | MoveSplineFlag::UNCOMPRESSED_PATH)
+            .bits();
     let monster_move = MonsterMove {
         mover_guid: player_guid,
         current_pos: player_pos,
@@ -687,7 +682,9 @@ pub fn activate_taxi_with_network_like_cpp(
             delta.values_update(true)
         });
         if let Some(update) = money_update {
-            hub.shared().core.send_player_values_update_like_cpp(&update);
+            hub.shared()
+                .core
+                .send_player_values_update_like_cpp(&update);
         }
     }
 
@@ -698,13 +695,8 @@ pub fn activate_taxi_with_network_like_cpp(
             reply: ERR_TAXIOK_LIKE_CPP,
         });
 
-    let _ = launch_flight_spline_from_segments_like_cpp(
-        hub,
-        &route,
-        &segments,
-        mount_display_id,
-        1.0,
-    );
+    let _ =
+        launch_flight_spline_from_segments_like_cpp(hub, &route, &segments, mount_display_id, 1.0);
     true
 }
 
@@ -726,7 +718,9 @@ pub fn request_taxi_early_landing_like_cpp(hub: &mut HubMut<'_>) -> bool {
             .iter()
             .enumerate()
             .skip(1)
-            .find_map(|(idx, &node_id)| taxi.is_taximask_node_known_like_cpp(node_id).then_some(idx))
+            .find_map(|(idx, &node_id)| {
+                taxi.is_taximask_node_known_like_cpp(node_id).then_some(idx)
+            })
             .unwrap_or(1);
         if stop_index + 1 >= dests.len() {
             return None;

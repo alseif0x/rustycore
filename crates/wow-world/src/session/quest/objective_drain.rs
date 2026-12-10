@@ -124,9 +124,6 @@ pub(crate) fn quest_reward_fixture_refs_like_cpp<'a>(
         instances,
         &fixtures.battleground,
         &fixtures
-            .battleground
-            .represented_battleground_status_like_cpp,
-        &fixtures
             .progression
             .player_skill_test_fixture_like_cpp
             .player_skill_records_complete_like_cpp,

@@ -81,24 +81,6 @@ impl<'a> CoreXPGainFixtureRefsLikeCpp<'a> {
         }
     }
 
-    fn reborrow_like_cpp(&mut self) -> CoreXPGainFixtureRefsLikeCpp<'_> {
-        CoreXPGainFixtureRefsLikeCpp {
-            player_xp: &mut *self.player_xp,
-            player_next_level_xp: &mut *self.player_next_level_xp,
-            player_position: self.player_position,
-            battleground_type_id: self.battleground_type_id,
-            battleground_map_id: self.battleground_map_id,
-            battleground_status: self.battleground_status,
-            battleground_queue_slots: self.battleground_queue_slots,
-            battleground_arena_team_id_invited: self.battleground_arena_team_id_invited,
-            rest: &mut *self.rest,
-            aura_authority_complete: self.aura_authority_complete,
-            aura_spell_hit_tombstoned: self.aura_spell_hit_tombstoned,
-            visible_auras: self.visible_auras,
-            threat_aura_snapshots: self.threat_aura_snapshots,
-        }
-    }
-
     pub fn player_position_fixture_like_cpp(&self) -> &Option<Position> {
         self.player_position
     }

@@ -25,20 +25,6 @@ impl<'a> QuestRewardReputationFixtureRefsLikeCpp<'a> {
         &*self.state
     }
 
-    pub(in crate::quest) fn reborrow_like_cpp(
-        &mut self,
-    ) -> QuestRewardReputationFixtureRefsLikeCpp<'_> {
-        QuestRewardReputationFixtureRefsLikeCpp {
-            state: &mut *self.state,
-            gray_overrides: self.gray_overrides,
-            position: self.position,
-            aura_authority: self.aura_authority,
-            aura_tombstone: self.aura_tombstone,
-            visible_auras: self.visible_auras,
-            threat_auras: self.threat_auras,
-        }
-    }
-
     pub fn new_like_cpp(
         state: &'a mut wow_entities::PlayerReputationStateLikeCpp,
         gray_overrides: &'a std::collections::HashMap<u8, u8>,

@@ -33,7 +33,6 @@ pub struct QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
     spell_state: &'a wow_world_spell::SessionSpellState,
     instances: &'a wow_world_instances::InstanceState,
     battleground: &'a wow_world_core::session::BattlegroundState,
-    battleground_status: &'a Option<u8>,
     skills_complete: &'a bool,
     in_combat: &'a bool,
 }
@@ -108,7 +107,6 @@ impl<'a> QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
             self.race,
             self.class,
             vitals.0,
-            vitals.1,
             vitals.2,
             reputation,
             self.taxi_destinations,
@@ -124,7 +122,6 @@ impl<'a> QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
         &wow_world_spell::SessionSpellState,
         &wow_world_instances::InstanceState,
         &wow_world_core::session::BattlegroundState,
-        &Option<u8>,
         &bool,
         &bool,
     ) {
@@ -132,7 +129,6 @@ impl<'a> QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
             self.spell_state,
             self.instances,
             self.battleground,
-            self.battleground_status,
             self.skills_complete,
             self.in_combat,
         )
@@ -168,7 +164,6 @@ impl<'a> QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
         spell_state: &'a wow_world_spell::SessionSpellState,
         instances: &'a wow_world_instances::InstanceState,
         battleground: &'a wow_world_core::session::BattlegroundState,
-        battleground_status: &'a Option<u8>,
         skills_complete: &'a bool,
         in_combat: &'a bool,
     ) -> Self {
@@ -197,7 +192,6 @@ impl<'a> QuestRewardItemPlanningFixtureRefsLikeCpp<'a> {
             spell_state,
             instances,
             battleground,
-            battleground_status,
             skills_complete,
             in_combat,
         }
@@ -254,7 +248,7 @@ impl QuestRewardCx<'_> {
         reputation: &'b wow_entities::PlayerReputationStateLikeCpp,
     ) -> wow_world_player_conditions::PlayerConditionProjectionCxLikeCpp<'b> {
         #[cfg(any(test, feature = "test-fixtures"))]
-        let (spell_state, instances, battleground, battleground_status, skills_complete, in_combat) =
+        let (spell_state, instances, battleground, skills_complete, in_combat) =
             fixtures.condition_projection_fixtures_like_cpp();
         wow_world_player_conditions::PlayerConditionProjectionCxLikeCpp::new(
             player,
@@ -274,8 +268,6 @@ impl QuestRewardCx<'_> {
             self.catalogs.inventory_valuation_catalog_view_like_cpp(),
             #[cfg(any(test, feature = "test-fixtures"))]
             reputation,
-            #[cfg(any(test, feature = "test-fixtures"))]
-            battleground_status,
             #[cfg(any(test, feature = "test-fixtures"))]
             skills_complete,
             #[cfg(any(test, feature = "test-fixtures"))]

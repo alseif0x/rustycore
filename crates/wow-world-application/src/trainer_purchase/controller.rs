@@ -14,14 +14,13 @@ use super::{
 };
 use wow_constants::unit::NPCFlags1;
 use wow_core::ObjectGuid;
-use wow_core::ObjectGuidGenerator;
 use wow_data::{
     BattlePetClassificationLikeCpp, ConditionEntriesByTypeStore, PlayerConditionStore,
     SkillLineAbilityCoverageLikeCpp, SkillLineAbilityRecord,
     SkillRaceClassInfoMatchCoverageLikeCpp, SkillStore, SpellAcquisitionCatalogLikeCpp,
     SpellAcquisitionEffectsLookupLikeCpp, TRAINER_SPELL_STATE_AVAILABLE_LIKE_CPP,
     TRAINER_SPELL_STATE_KNOWN_LIKE_CPP, TRAINER_SPELL_STATE_UNAVAILABLE_LIKE_CPP, TrainerLikeCpp,
-    TrainerSpellLikeCpp, TrainerStoreLikeCpp, battle_pet_selection::BattlePetSelectionStoreLikeCpp,
+    TrainerSpellLikeCpp, TrainerStoreLikeCpp,
 };
 use wow_packet::packets::trainer::{TrainerListPacket, TrainerListSpell};
 use wow_spell_acquisition::PlayerSpellAcquisitionSnapshotLikeCpp;
@@ -597,14 +596,12 @@ impl AppTrainerListCx<'_> {
 }
 
 /// Selected participants for the complete TrainerBuy controller. The admitted
-/// acquisition runtime remains a sub-operation; interaction state, stores and
-/// the generator are borrowed from their existing owners.
+/// acquisition runtime remains a sub-operation; interaction state and the
+/// trainer store are borrowed from their existing owners.
 pub struct AppTrainerBuyCx<'a> {
     pub(super) acquisition: AppTrainerCx<'a>,
     pub(super) interaction: &'a mut InteractionState,
     pub(super) trainer_store: Option<&'a TrainerStoreLikeCpp>,
-    pub(super) battle_pet_selection: &'a BattlePetSelectionStoreLikeCpp,
-    pub(super) item_guid_generator: &'a ObjectGuidGenerator,
 }
 
 /// Resolve the loaded C++-shaped trainer mapping, including the target-fork
@@ -758,15 +755,11 @@ impl<'a> AppTrainerBuyCx<'a> {
         acquisition: AppTrainerCx<'a>,
         interaction: &'a mut InteractionState,
         trainer_store: Option<&'a TrainerStoreLikeCpp>,
-        battle_pet_selection: &'a BattlePetSelectionStoreLikeCpp,
-        item_guid_generator: &'a ObjectGuidGenerator,
     ) -> Self {
         Self {
             acquisition,
             interaction,
             trainer_store,
-            battle_pet_selection,
-            item_guid_generator,
         }
     }
 
