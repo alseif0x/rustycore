@@ -125,3 +125,72 @@ fn app_keeps_fishing_before_skill_tiers_with_one_adapter() {
         .expect("skill tiers must remain composed");
     assert!(fishing < tiers);
 }
+
+#[test]
+fn waypoint_path_store_initializes_world_creature_default_waypoint_like_cpp() {
+    use crate::spawn_store_loader::WaypointPathStoreLikeCpp;
+    use wow_core::{ObjectGuid, Position, guid::HighGuid};
+    use wow_persistence::{
+        WaypointPathNodePersistenceRowLikeCpp as WaypointPathNodeRowLikeCpp,
+        WaypointPathPersistenceRowLikeCpp as WaypointPathRowLikeCpp,
+    };
+
+    fn initialize_world_creature_default_waypoint_from_store_like_cpp(
+        creature: &mut wow_entities::Creature,
+        waypoint_paths: &WaypointPathStoreLikeCpp,
+    ) -> wow_movement::WaypointMovementAction {
+        wow_world::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
+            .initialize_default_waypoint_movement_with_path_resolver_like_cpp(|path_id| {
+                waypoint_paths.get(path_id).cloned()
+            })
+    }
+
+    let (store, _report) = WaypointPathStoreLikeCpp::from_rows_like_cpp(
+        [WaypointPathRowLikeCpp {
+            path_id: 30,
+            move_type: 1,
+            flags: 0,
+        }],
+        [WaypointPathNodeRowLikeCpp {
+            path_id: 30,
+            node_id: 7,
+            x: 11.0,
+            y: 12.0,
+            z: 13.0,
+            orientation: Some(1.5),
+            delay: 250,
+        }],
+    );
+    let guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 0, 0, 1, 54_340);
+    let mut creature = wow_world::creature_projection::new_runtime_creature_like_cpp(
+        guid,
+        1,
+        Position::new(10.0, 10.0, 0.0, 0.0),
+        50,
+        2,
+        5,
+        10,
+        20.0,
+        100,
+        14,
+        0,
+        0,
+    );
+    creature.load_path_like_cpp(30);
+
+    let action =
+        initialize_world_creature_default_waypoint_from_store_like_cpp(&mut creature, &store);
+
+    assert_eq!(action, wow_movement::WaypointMovementAction::StopMoving);
+    assert!(creature.unit().subsystems().motion.stopped);
+    assert!(matches!(
+        wow_world::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(&mut creature)
+            .update_default_waypoint_movement_like_cpp(
+                wow_movement::WAYPOINT_INITIAL_DELAY_MS_LIKE_CPP as u32
+            ),
+        wow_movement::WaypointMovementAction::Launch(launch)
+            if launch.path_id == 30
+                && launch.node_id == 7
+                && launch.destination == Position::new(11.0, 12.0, 13.0, 0.0)
+    ));
+}

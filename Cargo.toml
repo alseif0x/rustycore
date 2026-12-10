@@ -29,6 +29,7 @@ members = [
     "crates/wow-world-quest",
     "crates/wow-world-player-conditions",
     "crates/wow-world-social",
+    "crates/wow-world-spawn",
     "crates/wow-world-spell",
     "crates/wow-world-visibility",
     "crates/wow-world-test-support",
@@ -211,6 +212,7 @@ wow-module-wasm = { path = "crates/wow-module-wasm" }
 wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std", "wat"] }
 wow-social = { path = "crates/wow-social" }
 wow-world-social = { path = "crates/wow-world-social" }
+wow-world-spawn = { path = "crates/wow-world-spawn" }
 wow-world-loot = { path = "crates/wow-world-loot" }
 wow-world-loot-ops = { path = "crates/wow-world-loot-ops" }
 wow-world-quest = { path = "crates/wow-world-quest" }

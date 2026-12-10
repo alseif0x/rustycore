@@ -210,7 +210,6 @@ mod world_state_catalog;
 pub use creature_movement_loader::{
     CreatureFormationLoadReportLikeCpp, WaypointPathLoadReportLikeCpp, WaypointPathStoreLikeCpp,
     apply_creature_formation_rows_like_cpp,
-    initialize_world_creature_default_waypoint_from_store_like_cpp,
 };
 use creature_movement_loader::{load_creature_formations_like_cpp, load_waypoint_paths_like_cpp};
 use game_event_loader::*;
@@ -287,7 +286,7 @@ impl CanonicalSpawnMetadataLikeCpp {
         &self.spawn_store
     }
 
-    pub(crate) fn index_game_event_spawn_like_cpp(
+    pub fn index_game_event_spawn_like_cpp(
         &mut self,
         data: &SpawnData,
         phases: &wow_data::PhaseStore,
@@ -296,7 +295,7 @@ impl CanonicalSpawnMetadataLikeCpp {
             .index_object_spawn_in_grid(data, |phase| phases.is_personal_phase(phase));
     }
 
-    pub(crate) fn unindex_game_event_spawn_like_cpp(
+    pub fn unindex_game_event_spawn_like_cpp(
         &mut self,
         data: &SpawnData,
         phases: &wow_data::PhaseStore,
