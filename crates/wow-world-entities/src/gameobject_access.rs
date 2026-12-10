@@ -34,7 +34,7 @@ impl WorldEntitiesState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_gameobject_criteria_event_like_cpp(
+    pub(crate) fn record_represented_gameobject_criteria_event_like_cpp(
         &mut self,
         event: RepresentedGameObjectCriteriaEvent,
     ) {

@@ -92,7 +92,7 @@ impl crate::InventoryState {
     }
 
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    pub fn record_represented_auto_unequip_offhand_request_like_cpp(
+    pub(crate) fn record_represented_auto_unequip_offhand_request_like_cpp(
         &mut self,
         request: RepresentedAutoUnequipOffhandLikeCpp,
     ) {

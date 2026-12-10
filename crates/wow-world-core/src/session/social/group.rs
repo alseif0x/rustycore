@@ -16,11 +16,6 @@ impl crate::session::state::SessionWorldConfig {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn set_party_raid_warnings_like_cpp(&mut self, enabled: bool) {
-        self.party_raid_warnings_like_cpp = enabled;
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn set_allow_gm_group_like_cpp(&mut self, enabled: bool) {
         self.allow_gm_group_like_cpp = enabled;
     }

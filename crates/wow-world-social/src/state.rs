@@ -169,63 +169,63 @@ impl SessionSocialLimits {
         self.addon_filter.filter_addon_messages = filter_addon_messages;
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn registered_addon_prefixes_for_test_like_cpp(&self) -> &[String] {
+    #[cfg(test)]
+    pub(crate) fn registered_addon_prefixes_for_test_like_cpp(&self) -> &[String] {
         &self.addon_filter.registered_addon_prefixes
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn addon_message_filter_enabled_for_test_like_cpp(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn addon_message_filter_enabled_for_test_like_cpp(&self) -> bool {
         self.addon_filter.filter_addon_messages
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_sign_petition_for_test_like_cpp(
+    pub(crate) fn record_represented_sign_petition_for_test_like_cpp(
         &mut self,
         petition: RepresentedSignPetitionLikeCpp,
     ) {
         self.represented_sign_petitions_like_cpp.push(petition);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_sign_petitions_for_test_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_sign_petitions_for_test_like_cpp(
         &self,
     ) -> &[RepresentedSignPetitionLikeCpp] {
         &self.represented_sign_petitions_like_cpp
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_decline_petition_for_test_like_cpp(
+    pub(crate) fn record_represented_decline_petition_for_test_like_cpp(
         &mut self,
         petition: RepresentedDeclinePetitionLikeCpp,
     ) {
         self.represented_decline_petitions_like_cpp.push(petition);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_decline_petitions_for_test_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_decline_petitions_for_test_like_cpp(
         &self,
     ) -> &[RepresentedDeclinePetitionLikeCpp] {
         &self.represented_decline_petitions_like_cpp
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_query_petition_for_test_like_cpp(
+    pub(crate) fn record_represented_query_petition_for_test_like_cpp(
         &mut self,
         petition: RepresentedQueryPetitionLikeCpp,
     ) {
         self.represented_query_petitions_like_cpp.push(petition);
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_query_petitions_for_test_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_query_petitions_for_test_like_cpp(
         &self,
     ) -> &[RepresentedQueryPetitionLikeCpp] {
         &self.represented_query_petitions_like_cpp
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_calendar_community_invite_for_test_like_cpp(
+    pub(crate) fn record_calendar_community_invite_for_test_like_cpp(
         &mut self,
         invite: RepresentedCalendarCommunityInviteLikeCpp,
     ) {
@@ -235,7 +235,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_calendar_add_event_for_test_like_cpp(
+    pub(crate) fn record_calendar_add_event_for_test_like_cpp(
         &mut self,
         event: RepresentedCalendarAddEventLikeCpp,
     ) {
@@ -245,14 +245,14 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_calendar_remove_event_for_test_like_cpp(&mut self, event_id: u64) {
+    pub(crate) fn record_calendar_remove_event_for_test_like_cpp(&mut self, event_id: u64) {
         self.calendar_test_fixture_like_cpp
             .represented_calendar_remove_events_like_cpp
             .push(RepresentedCalendarRemoveEventLikeCpp { event_id });
     }
 
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn represented_calendar_remove_events_for_test_like_cpp(
+    #[cfg(test)]
+    pub(crate) fn represented_calendar_remove_events_for_test_like_cpp(
         &self,
     ) -> &[RepresentedCalendarRemoveEventLikeCpp] {
         &self
@@ -279,7 +279,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_force_deselect_for_test_like_cpp(
+    pub(crate) fn record_represented_force_deselect_for_test_like_cpp(
         &mut self,
         force_deselect: RepresentedForceDeselectLikeCpp,
     ) {

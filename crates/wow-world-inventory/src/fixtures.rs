@@ -70,21 +70,6 @@ impl Default for PlayerItemTestFixtureLikeCpp {
 
 impl crate::InventoryState {
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn buyback_price_for_test_like_cpp(&self) -> &[u32; BUYBACK_SLOT_COUNT] {
-        &self.player_item_test_fixture_like_cpp.buyback_price
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn buyback_timestamp_for_test_like_cpp(&self) -> &[i64; BUYBACK_SLOT_COUNT] {
-        &self.player_item_test_fixture_like_cpp.buyback_timestamp
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn current_buyback_slot_for_test_like_cpp(&self) -> u8 {
-        self.player_item_test_fixture_like_cpp.current_buyback_slot
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn player_gold_for_test_like_cpp(&self) -> u64 {
         self.player_gold
     }
@@ -201,7 +186,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_auction_place_bid_like_cpp(
+    pub(crate) fn record_represented_auction_place_bid_like_cpp(
         &mut self,
         bid: RepresentedAuctionPlaceBidLikeCpp,
     ) {
@@ -209,7 +194,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_auction_replicate_request_like_cpp(
+    pub(crate) fn record_represented_auction_replicate_request_like_cpp(
         &mut self,
         request: RepresentedAuctionReplicateRequestLikeCpp,
     ) {
@@ -259,7 +244,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_item_set_spell_events_for_test_like_cpp(
+    pub(crate) fn record_represented_item_set_spell_events_for_test_like_cpp(
         &mut self,
         events: &[RepresentedItemSetSpellEventLikeCpp],
     ) {
@@ -305,7 +290,7 @@ impl crate::InventoryState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_guild_repair_bank_withdraw_like_cpp(
+    pub(crate) fn record_represented_guild_repair_bank_withdraw_like_cpp(
         &mut self,
         withdraw: RepresentedGuildRepairBankWithdrawLikeCpp,
     ) {

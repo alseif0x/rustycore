@@ -214,7 +214,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_duel_request_for_test_like_cpp(
+    pub(crate) fn record_represented_duel_request_for_test_like_cpp(
         &mut self,
         request: RepresentedDuelRequestedLikeCpp,
     ) {
@@ -224,7 +224,7 @@ impl SessionSocialLimits {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn record_represented_duel_accept_for_test_like_cpp(
+    pub(crate) fn record_represented_duel_accept_for_test_like_cpp(
         &mut self,
         accepted: RepresentedDuelAcceptedLikeCpp,
     ) {

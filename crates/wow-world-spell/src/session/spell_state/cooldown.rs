@@ -228,11 +228,4 @@ impl SessionSpellState {
             self.represented_spell_history_packets_like_cpp = (history, charges);
         }
     }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
-    pub fn spell_history_packets_for_test_like_cpp(
-        &self,
-    ) -> (Vec<SpellHistoryEntry>, Vec<SpellChargeEntry>) {
-        self.represented_spell_history_packets_like_cpp.clone()
-    }
 }
