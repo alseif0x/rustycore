@@ -58,13 +58,6 @@ impl WorldSession {
         self.lifecycle
             .set_represented_group_persistence_port_like_cpp(port)
     }
-    pub(crate) fn set_support_bug_report_persistence_port_like_cpp(
-        &mut self,
-        port: Arc<dyn wow_persistence::SupportBugReportPersistencePortLikeCpp>,
-    ) {
-        self.lifecycle
-            .set_support_bug_report_persistence_port_like_cpp(port)
-    }
     pub(crate) fn set_gossip_catalog_persistence_port_like_cpp(
         &mut self,
         port: Arc<dyn wow_persistence::GossipCatalogPersistencePortLikeCpp>,

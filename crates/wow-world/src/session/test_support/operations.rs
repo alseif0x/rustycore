@@ -135,10 +135,6 @@ impl WorldSession {
         }
     }
     #[cfg(test)]
-    pub(crate) fn tact_key_store_for_test_like_cpp(&self) -> Option<&Arc<TactKeyStore>> {
-        self.catalogs.tact_key_store.as_ref()
-    }
-    #[cfg(test)]
     pub(crate) fn area_trigger_catalogs_for_test_like_cpp(&self) -> AreaTriggerCatalogsLikeCpp {
         AreaTriggerCatalogsLikeCpp {
             db2: self

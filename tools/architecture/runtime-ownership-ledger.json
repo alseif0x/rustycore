@@ -775,11 +775,11 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 15010,
-          "test_lines": 170067,
-          "total_lines": 185077,
+          "production_lines": 15005,
+          "test_lines": 170017,
+          "total_lines": 185022,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-10 #1441 T2 pilot (wow-world-social): migrated 64 social/calendar/reputation/petition/trade/guild/contacts tests (2,002 lines) onto SocialTestHost (169 lines, 8.44% <= 10% GO) and retired dead WorldSession/handler test shims (-14 prod / -63 test / -77 total lines in session/mod.rs; -1,900+ lines removed across wow-world handlers). Previous review: 2026-12-10 #1441 T1 Waves 5 & 6 (#1607-#1608).",
+          "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 50 lifecycle/account-data/client-state/support/battlenet/data-service tests (1,359 lines) onto LifecycleTestHost (124 lines, 9.12% <= 10% GO) and retired dead WorldSession/handler test shims (-5 prod / -50 test / -55 total lines in session/mod.rs; -53 retired entries in session-ownership-policy.json). Previous review: 2026-12-10 #1441 T2 pilot (#1609).",
           "open_retirement_issues": [
             584
           ],
@@ -799,11 +799,11 @@
         },
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
-          "production_lines": 1772,
-          "test_lines": 17785,
-          "total_lines": 19557,
+          "production_lines": 1721,
+          "test_lines": 17643,
+          "total_lines": 19364,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
-          "latest_growth_review": "2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604): tightened character handler ceiling after migrating session-free unit tests and retiring dead test-only shims (-27 prod / -1,622 test / -1,649 total lines). Previous review: 2026-11-21 #45.",
+          "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [
             584
           ],

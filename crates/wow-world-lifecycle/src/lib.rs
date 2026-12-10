@@ -45,6 +45,21 @@ pub use player_save::{
 };
 pub mod login_transport;
 #[cfg(test)]
+#[path = "../unit_tests/support.rs"]
+mod test_host_support;
+#[cfg(test)]
+#[path = "../unit_tests/account_data_tests.rs"]
+mod account_data_tests;
+#[cfg(test)]
+#[path = "../unit_tests/battlenet_tests.rs"]
+mod battlenet_tests;
+#[cfg(test)]
+#[path = "../unit_tests/client_state_tests.rs"]
+mod client_state_tests;
+#[cfg(test)]
+#[path = "../unit_tests/data_service_tests.rs"]
+mod data_service_tests;
+#[cfg(test)]
 #[path = "../unit_tests/login_transport_tests.rs"]
 mod login_transport_tests;
 pub mod loot_delivery_contracts;
@@ -59,6 +74,9 @@ mod money_persistence_tests;
 #[cfg(test)]
 #[path = "../unit_tests/pet_aura_rules_tests.rs"]
 mod pet_aura_rules_tests;
+#[cfg(test)]
+#[path = "../unit_tests/support_tests.rs"]
+mod support_tests;
 
 pub use finalization::{
     FinalizationDisposition, FinalizationMode, FinalizationOutcome, FinalizationReport,

@@ -19,9 +19,6 @@ impl crate::session::WorldSession {
         self.core
             .set_void_storage_item_id_generator_like_cpp(generator)
     }
-    pub(crate) fn realm_list_secret_like_cpp(&self) -> &[u8; 32] {
-        self.core.realm_list_secret_like_cpp()
-    }
     #[cfg(test)]
     pub fn guid_generator(&self) -> Option<&Arc<ObjectGuidGenerator>> {
         self.core.guid_generator()

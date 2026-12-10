@@ -7,60 +7,6 @@ use super::*;
 use crate::session::SessionPlayerController;
 
 #[tokio::test]
-async fn tact_key_db_query_bulk_miss_returns_invalid_like_cpp_client_cache_fallback() {
-    let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
-
-    session
-        .handle_db_query_bulk(wow_packet::packets::misc::DbQueryBulk {
-            table_hash: TACT_KEY_TABLE_HASH_LIKE_CPP,
-            queries: vec![3909],
-        })
-        .await;
-
-    let bytes = realm_rx.try_recv().expect("db reply");
-    assert!(instance_rx.try_recv().is_err());
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        wow_constants::ServerOpcodes::DbReply as u16
-    );
-    let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(pkt.read_uint32().unwrap(), TACT_KEY_TABLE_HASH_LIKE_CPP);
-    assert_eq!(pkt.read_int32().unwrap(), 3909);
-    let _timestamp = pkt.read_int32().unwrap();
-    assert_eq!(pkt.read_bits(3).unwrap(), 3);
-    assert_eq!(pkt.read_uint32().unwrap(), 0);
-}
-#[tokio::test]
-async fn tact_key_db_query_bulk_hit_returns_typed_valid_write_record_like_cpp() {
-    let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
-    let key = [0xA5; wow_data::TACTKEY_SIZE];
-    session.set_tact_key_store(Arc::new(wow_data::TactKeyStore::from_entries([
-        wow_data::TactKeyEntry { id: 3909, key },
-    ])));
-
-    session
-        .handle_db_query_bulk(wow_packet::packets::misc::DbQueryBulk {
-            table_hash: TACT_KEY_TABLE_HASH_LIKE_CPP,
-            queries: vec![3909],
-        })
-        .await;
-
-    let bytes = realm_rx.try_recv().expect("db reply");
-    assert!(instance_rx.try_recv().is_err());
-    assert_eq!(
-        u16::from_le_bytes([bytes[0], bytes[1]]),
-        wow_constants::ServerOpcodes::DbReply as u16
-    );
-    let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
-    assert_eq!(pkt.read_uint32().unwrap(), TACT_KEY_TABLE_HASH_LIKE_CPP);
-    assert_eq!(pkt.read_int32().unwrap(), 3909);
-    let _timestamp = pkt.read_int32().unwrap();
-    assert_eq!(pkt.read_bits(3).unwrap(), 1);
-    assert_eq!(pkt.read_uint32().unwrap(), wow_data::TACTKEY_SIZE as u32);
-    let data = pkt.read_bytes(wow_data::TACTKEY_SIZE).unwrap();
-    assert_eq!(data, key);
-}
-#[tokio::test]
 async fn db_query_bulk_raw_blob_cache_is_not_sent_as_typed_cpp_storage() {
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
     let mut cache = wow_data::HotfixBlobCache::new();

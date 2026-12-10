@@ -4,16 +4,11 @@
 //! Client-state handlers that remain in the World shell.
 //!
 //! The client-state, telemetry, cinematic and inert movement-ack handlers and
-//! their registration moved to `wow-world-lifecycle` (#1263 F5; #1363 slice A3). The
-//! currency-flags handler body and the typed `Ping` entry (registered by the
-//! character/account world-query family) stay here: the former publishes
-//! through the currency/condition chain that still lives in the shell, and
-//! every scenario that drives a moved handler keeps a cfg(test) entry point so
-//! it can exercise one handler without composing a dispatch table.
-//!
-//! `#1263 F5 remaining families`: the `CMSG_SET_CURRENCY_FLAGS` registration
-//! also moved to the `ApplicationClientState` area registrar; only the body
-//! above remains shell-owned.
+//! their registration moved to `wow-world-lifecycle` (#1263 F5; #1363 slice A3),
+//! and their standalone handler unit tests moved under `#1441` T3a. The
+//! currency-flags handler body stays here because it publishes through the
+//! currency/condition chain in the shell; only the few cfg(test) shims still
+//! exercised by World-composition tests remain below.
 
 use tracing::warn;
 use wow_packet::ClientPacket;
@@ -52,46 +47,6 @@ mod session_shims {
             ClientStateHandlerCxLikeCpp::new(crate::session::hub_mut(self))
         }
 
-        pub(crate) async fn handle_add_battlenet_friend(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_add_battlenet_friend(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_client_telemetry_null_like_cpp(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_client_telemetry_null_like_cpp(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_complete_cinematic(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_complete_cinematic(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_complete_movie(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_complete_movie(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_get_account_character_list(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_get_account_character_list(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_get_account_notifications(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_get_account_notifications(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_loading_screen_notify(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_loading_screen_notify(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_log_streaming_error(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_log_streaming_error(pkt)
-                .await;
-        }
         pub(crate) async fn handle_logout_instant(&mut self, pkt: WorldPacket) {
             self.client_state_test_cx_like_cpp()
                 .handle_logout_instant(pkt)
@@ -100,76 +55,6 @@ mod session_shims {
         pub(crate) async fn handle_next_cinematic_camera(&mut self, pkt: WorldPacket) {
             self.client_state_test_cx_like_cpp()
                 .handle_next_cinematic_camera(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_override_screen_flash(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_override_screen_flash(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_queued_messages_end(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_queued_messages_end(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_report_client_variables(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_report_client_variables(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_report_enabled_addons(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_report_enabled_addons(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_report_frozen_while_loading_map(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_report_frozen_while_loading_map(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_report_keybinding_execution_counts(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_report_keybinding_execution_counts(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_request_countdown_timer(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_request_countdown_timer(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_set_action_bar_toggles(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_set_action_bar_toggles(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_set_advanced_combat_logging(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_set_advanced_combat_logging(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_set_ammo(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_set_ammo(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_set_game_event_debug_view_state(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_set_game_event_debug_view_state(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_set_insert_items_left_to_right(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_set_insert_items_left_to_right(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_showing_cloak(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_showing_cloak(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_showing_helm(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_showing_helm(pkt)
                 .await;
         }
         pub(crate) async fn handle_spawn_tracking_update(&mut self, pkt: WorldPacket) {
@@ -182,11 +67,6 @@ mod session_shims {
                 .handle_time_adjustment_response(pkt)
                 .await;
         }
-        pub(crate) async fn handle_unhandled_client_null_like_cpp(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_unhandled_client_null_like_cpp(pkt)
-                .await;
-        }
         pub(crate) async fn handle_update_spell_visual(&mut self, pkt: WorldPacket) {
             self.client_state_test_cx_like_cpp()
                 .handle_update_spell_visual(pkt)
@@ -195,11 +75,6 @@ mod session_shims {
         pub(crate) async fn handle_used_follow(&mut self, pkt: WorldPacket) {
             self.client_state_test_cx_like_cpp()
                 .handle_used_follow(pkt)
-                .await;
-        }
-        pub(crate) async fn handle_violence_level(&mut self, pkt: WorldPacket) {
-            self.client_state_test_cx_like_cpp()
-                .handle_violence_level(pkt)
                 .await;
         }
     }
