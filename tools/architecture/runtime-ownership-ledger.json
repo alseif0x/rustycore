@@ -776,10 +776,10 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 15005,
-          "test_lines": 170017,
-          "total_lines": 185022,
+          "test_lines": 169985,
+          "total_lines": 184990,
           "owner": "wow-world WorldSession/application monolith.",
-          "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 50 lifecycle/account-data/client-state/support/battlenet/data-service tests (1,359 lines) onto LifecycleTestHost (124 lines, 9.12% <= 10% GO) and retired dead WorldSession/handler test shims (-5 prod / -50 test / -55 total lines in session/mod.rs; -53 retired entries in session-ownership-policy.json). Previous review: 2026-12-10 #1441 T2 pilot (#1609).",
+          "latest_growth_review": "2026-12-10 #1441 T3b (wow-world-instances): migrated 41 battleground/dungeon-finding/instance-reset/difficulty/extend tests (2,055 lines) onto InstancesTestHost (169 lines, 8.22% <= 10% GO) and retired dead WorldSession/handler test shims (-32 test / -32 total lines in session/mod.rs; -16 retired entries in session-ownership-policy.json). Previous review: 2026-12-10 #1441 T3a (#1610).",
           "open_retirement_issues": [
             584
           ],

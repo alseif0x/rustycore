@@ -4605,7 +4605,9 @@ dependencies = [
 name = "wow-world-instances"
 version = "0.1.0"
 dependencies = [
+ "flume",
  "rand",
+ "tokio",
  "tracing",
  "wow-ai",
  "wow-conditions",
@@ -4618,6 +4620,7 @@ dependencies = [
  "wow-map",
  "wow-packet",
  "wow-persistence",
+ "wow-session",
  "wow-social",
  "wow-world-core",
  "wow-world-entities",

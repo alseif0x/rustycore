@@ -2459,54 +2459,6 @@
           "module": "crate::handlers::battlegrounds::test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "handle_battlefield_leave",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_battlefield_leave (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_battlefield_list",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_battlefield_list (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_battlefield_port",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_battlefield_port (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_battlemaster_hello",
           "visibility": "pub (crate)",
           "signature": "async fn handle_battlemaster_hello (& mut self , pkt : WorldPacket)",
@@ -2523,89 +2475,9 @@
           "module": "crate::handlers::battlegrounds::test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "handle_battlemaster_join",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_battlemaster_join (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_battlemaster_join_arena",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_battlemaster_join_arena (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_query_arena_team",
           "visibility": "pub (crate)",
           "signature": "async fn handle_query_arena_team (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_request_battlefield_status",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_request_battlefield_status (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_request_pvp_rewards",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_request_pvp_rewards (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::battlegrounds::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_request_rated_pvp_info",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_request_rated_pvp_info (& mut self , pkt : WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],
@@ -6778,41 +6650,9 @@
           "module": "crate::handlers::dungeon_finding::test_shims",
           "trait_path": null,
           "kind": "method",
-          "name": "handle_df_get_join_status",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_df_get_join_status (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::dungeon_finding::test_shims",
-          "trait_path": null,
-          "kind": "method",
           "name": "handle_lfg_list_get_status",
           "visibility": "pub (crate)",
           "signature": "async fn handle_lfg_list_get_status (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::dungeon_finding::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_request_conquest_formula_constants",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_request_conquest_formula_constants (& mut self , pkt : WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],
@@ -8975,38 +8815,6 @@
           "name": "handle_request_raid_info",
           "visibility": "pub (crate)",
           "signature": "async fn handle_request_raid_info (& mut self , pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::instances::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_reset_instances",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_reset_instances (& mut self , pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::instances::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_saved_instance_extend",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_saved_instance_extend (& mut self , query : SetSavedInstanceExtend)",
           "cfg": [
             "cfg (test)"
           ],
@@ -26791,36 +26599,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_battlefield_lists_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battlefield_lists_like_cpp (& self ,) -> & [RepresentedBattlefieldListLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battlefield_ports_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battlefield_ports_like_cpp (& self ,) -> & [RepresentedBattlefieldPortLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_battleground_leave_requests_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_battleground_leave_requests_like_cpp (& self) -> u32",
@@ -26866,39 +26644,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_battlemaster_join_arenas_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battlemaster_join_arenas_like_cpp (& self ,) -> & [RepresentedBattlemasterJoinArenaLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_battlemaster_join_skirmishes_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_battlemaster_join_skirmishes_like_cpp (& self ,) -> & [RepresentedBattlemasterJoinSkirmishLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battlemaster_joins_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battlemaster_joins_like_cpp (& self ,) -> & [RepresentedBattlemasterJoinLikeCpp]",
           "cfg": [
             "cfg (test)"
           ],

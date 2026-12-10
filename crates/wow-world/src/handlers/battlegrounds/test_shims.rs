@@ -89,30 +89,6 @@ impl WorldSession {
         BattlegroundHandlerCxLikeCpp::new(hub, world_entities, instances, social, cfg!(test))
     }
 
-    pub(crate) async fn handle_battlefield_port(&mut self, pkt: WorldPacket) {
-        self.battleground_test_cx_like_cpp()
-            .handle_battlefield_port(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_battlefield_leave(&mut self, pkt: WorldPacket) {
-        self.battleground_test_cx_like_cpp()
-            .handle_battlefield_leave(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_request_rated_pvp_info(&mut self, pkt: WorldPacket) {
-        self.battleground_test_cx_like_cpp()
-            .handle_request_rated_pvp_info(pkt)
-            .await;
-    }
-
-    pub(crate) async fn handle_request_pvp_rewards(&mut self, pkt: WorldPacket) {
-        self.battleground_test_cx_like_cpp()
-            .handle_request_pvp_rewards(pkt)
-            .await;
-    }
-
     pub(crate) fn apply_toggle_pvp_like_cpp(&mut self) {
         let changed = self
             .battleground_test_cx_like_cpp()
@@ -143,23 +119,7 @@ impl WorldSession {
             .await;
     }
 
-    pub(crate) async fn handle_request_battlefield_status(&mut self, pkt: WorldPacket) {
-        dispatch_registered_like_cpp(self, ClientOpcodes::RequestBattlefieldStatus, pkt).await;
-    }
-
     pub(crate) async fn handle_battlemaster_hello(&mut self, pkt: WorldPacket) {
         dispatch_registered_like_cpp(self, ClientOpcodes::BattlemasterHello, pkt).await;
-    }
-
-    pub(crate) async fn handle_battlefield_list(&mut self, pkt: WorldPacket) {
-        dispatch_registered_like_cpp(self, ClientOpcodes::BattlefieldList, pkt).await;
-    }
-
-    pub(crate) async fn handle_battlemaster_join(&mut self, pkt: WorldPacket) {
-        dispatch_registered_like_cpp(self, ClientOpcodes::BattlemasterJoin, pkt).await;
-    }
-
-    pub(crate) async fn handle_battlemaster_join_arena(&mut self, pkt: WorldPacket) {
-        dispatch_registered_like_cpp(self, ClientOpcodes::BattlemasterJoinArena, pkt).await;
     }
 }

@@ -43,6 +43,9 @@ wow-world-social = { workspace = true }
 wow-world-spell = { workspace = true }
 
 [dev-dependencies]
+flume = { workspace = true }
+tokio = { workspace = true }
+wow-session = { workspace = true }
 wow-world-core = { workspace = true, features = ["test-fixtures"] }
 # Keep this crate and its concrete participants cfg-aligned in all-targets tests.
 wow-world-instances = { workspace = true, features = ["test-fixtures"] }
