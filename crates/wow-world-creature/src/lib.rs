@@ -204,5 +204,11 @@ use wow_world_core::{creature_projection, creature_respawn};
 #[path = "../unit_tests/canonical_creatures.rs"]
 pub mod canonical_creatures;
 #[cfg(test)]
+#[path = "../unit_tests/creature_lifecycle_and_relocation_tests.rs"]
+mod creature_lifecycle_and_relocation_tests;
+#[cfg(test)]
+#[path = "../unit_tests/creature_spell_rules_tests.rs"]
+mod creature_spell_rules_tests;
+#[cfg(test)]
 #[path = "../unit_tests/scenarios.rs"]
 mod scenarios;
