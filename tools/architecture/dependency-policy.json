@@ -44,6 +44,7 @@
       "wow-world-player-conditions",
       "wow-world-quest",
       "wow-world-social",
+      "wow-world-spawn",
       "wow-world-spell",
       "wow-world-visibility"
     ],
@@ -112,6 +113,16 @@
       "wow-core",
       "wow-data",
       "wow-entities",
+      "wow-persistence"
+    ],
+    "wow-world-spawn": [
+      "wow-constants",
+      "wow-core",
+      "wow-data",
+      "wow-entities",
+      "wow-game-events",
+      "wow-map",
+      "wow-movement",
       "wow-persistence"
     ],
     "wow-handler": [
@@ -795,6 +806,13 @@
       "wow-world-social": {
         "normal": [
           "tokio",
+          "tracing"
+        ],
+        "build": []
+      },
+      "wow-world-spawn": {
+        "normal": [
+          "anyhow",
           "tracing"
         ],
         "build": []

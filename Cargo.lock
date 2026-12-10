@@ -4036,6 +4036,7 @@ dependencies = [
  "wow-world-inventory",
  "wow-world-lifecycle",
  "wow-world-social",
+ "wow-world-spawn",
  "wow-world-spell",
  "wow-world-test-support",
 ]
@@ -4805,6 +4806,23 @@ dependencies = [
  "wow-world-entities",
  "wow-world-inventory",
  "wow-world-spell",
+]
+
+[[package]]
+name = "wow-world-spawn"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tokio",
+ "tracing",
+ "wow-constants",
+ "wow-core",
+ "wow-data",
+ "wow-entities",
+ "wow-game-events",
+ "wow-map",
+ "wow-movement",
+ "wow-persistence",
 ]
 
 [[package]]

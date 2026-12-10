@@ -82,16 +82,16 @@ use wow_world::{
 
 mod account_lookup;
 mod area;
-mod creature_loaded_grid;
-mod gameobject_loaded_grid;
 mod handler_registry;
 mod module_hooks;
 mod session_resources;
-mod spawn_store_loader;
 
 pub(crate) use world_static_data::{
     catalogs, hotfix, hotfix_delivery_metadata, player, skill_world_rules, spell,
     static_data_overlay, world,
+};
+pub(crate) use wow_world_spawn::{
+    creature_loaded_grid, gameobject_loaded_grid, spawn_store_loader,
 };
 
 use account_lookup::DbAccountLookup;

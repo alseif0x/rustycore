@@ -1,0 +1,23 @@
+[package]
+name = "wow-world-spawn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Loaded-grid spawn resolvers, canonical spawn store loader, and world-state catalog"
+
+[dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+wow-constants = { workspace = true }
+wow-core = { workspace = true }
+wow-data = { workspace = true }
+wow-entities = { workspace = true }
+wow-game-events = { workspace = true }
+wow-map = { workspace = true }
+wow-movement = { workspace = true }
+wow-persistence = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
