@@ -11,6 +11,7 @@ use wow_database::migration::{
 };
 use wow_database::{Database, StatementDef, build_connection_string_with_ssl_like_cpp};
 
+mod bootstrap;
 mod endpoints;
 mod module;
 
@@ -71,6 +72,12 @@ async fn run(args: Vec<String>) -> Result<u8> {
     }
     if args.first().map(String::as_str) == Some("endpoints") {
         return endpoints::run(args[1..].to_vec()).await;
+    }
+    if args.first().map(String::as_str) == Some("doctor") {
+        return bootstrap::run_doctor(args[1..].to_vec()).await;
+    }
+    if args.first().map(String::as_str) == Some("bootstrap") {
+        return bootstrap::run_bootstrap(args[1..].to_vec()).await;
     }
     let cli = match Cli::parse(args) {
         Ok(cli) => cli,
@@ -288,6 +295,8 @@ fn print_human(output: &Output) {
 fn print_help() {
     println!(
         "rustycore-db <status|validate|migrate> [--dry-run] [--json] [--config PATH] [--manifest PATH] [--lock PATH]\n\
+         rustycore-db doctor [--json] [--config PATH] [--manifest PATH] [--baseline-manifest PATH] [--cache-dir DIR] [--lock PATH]\n\
+         rustycore-db bootstrap <--plan|--verify-cache|--apply --offline> [--replace-existing] [--json] [--config PATH] [--manifest PATH] [--baseline-manifest PATH] [--cache-dir DIR]\n\
          rustycore-db endpoints [--realm-id N] [--json] [--config PATH]\n\
          rustycore-db module <apply|remove|purge> <id> [--yes] [--json] [--config PATH] [--manifest PATH] [--lock PATH]\n\
          \nmigrate applies core migrations only; module SQL recorded in the lock (default modules.lock.toml)\n\

@@ -1,0 +1,18 @@
+# RustyCore bnet-server example configuration (secret-free template).
+# Copy outside Git (or to a gitignored local path) and replace every
+# REPLACE_WITH_LOCAL_SECRET placeholder and TLS certificate path before starting.
+# Typed JSON configuration is also supported: see configs/bnetserver.example.json
+# and docs/operations/json-configuration.md.
+
+[bnetserver]
+BindIP = "0.0.0.0"
+BattlenetPort = 1119
+LoginREST.Port = 8081
+RealmsStateUpdateDelay = 10
+
+# Database connection string: "host;port_or_socket;username;password;database[;ssl]"
+LoginDatabaseInfo = "127.0.0.1;3306;rustycore_runtime;REPLACE_WITH_LOCAL_SECRET;auth"
+
+# Local TLS certificate and private key (never commit private keys to Git).
+CertificatesFile = "/path/to/local/bnetserver.cert.pem"
+PrivateKeyFile   = "/path/to/local/bnetserver.key.pem"

@@ -1,0 +1,23 @@
+# RustyCore world-server example configuration (secret-free template).
+# Copy outside Git (or to a gitignored local path) and replace every
+# REPLACE_WITH_LOCAL_SECRET placeholder before starting the server.
+# Typed JSON configuration is also supported: see configs/worldserver.example.json
+# and docs/operations/json-configuration.md.
+
+[worldserver]
+RealmID = 1
+DataDir = "./data"
+BindIP = "0.0.0.0"
+WorldServerPort = 8085
+InstanceServerPort = 8086
+
+# Database connection strings: "host;port_or_socket;username;password;database[;ssl]"
+# Prefer separate least-privilege runtime credentials vs. administrative migration credentials.
+LoginDatabaseInfo     = "127.0.0.1;3306;rustycore_runtime;REPLACE_WITH_LOCAL_SECRET;auth"
+WorldDatabaseInfo     = "127.0.0.1;3306;rustycore_runtime;REPLACE_WITH_LOCAL_SECRET;world"
+CharacterDatabaseInfo = "127.0.0.1;3306;rustycore_runtime;REPLACE_WITH_LOCAL_SECRET;characters"
+HotfixDatabaseInfo    = "127.0.0.1;3306;rustycore_runtime;REPLACE_WITH_LOCAL_SECRET;hotfixes"
+
+PlayerLimit = 100
+PlayerSaveInterval = 900000
+MapUpdate.Threads = 1
