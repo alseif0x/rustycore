@@ -89,28 +89,3 @@ fn query_pet_name_handler_registration_matches_cpp() {
     assert_eq!(entry.processing, PacketProcessing::Inplace);
     assert_eq!(entry.handler_name, "handle_query_pet_name");
 }
-#[test]
-fn enum_character_pet_data_stays_zero_for_ghost_non_pet_class_or_missing_template_like_cpp() {
-    let store = enum_pet_template_store(416, 8);
-
-    assert_eq!(
-        enum_character_pet_data_like_cpp(
-            PLAYER_FLAGS_GHOST_LIKE_CPP,
-            0,
-            CLASS_HUNTER_LIKE_CPP,
-            416,
-            1234,
-            27,
-            Some(&store),
-        ),
-        (0, 0, 0)
-    );
-    assert_eq!(
-        enum_character_pet_data_like_cpp(0, 0, 1, 416, 1234, 27, Some(&store)),
-        (0, 0, 0)
-    );
-    assert_eq!(
-        enum_character_pet_data_like_cpp(0, 0, CLASS_HUNTER_LIKE_CPP, 999, 1234, 27, Some(&store)),
-        (0, 0, 0)
-    );
-}

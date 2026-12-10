@@ -20,6 +20,9 @@ mod login_session;
 mod session_init;
 pub use session_init::send_session_init_packets_with_policy_like_cpp;
 mod worldport_session;
+#[cfg(test)]
+#[path = "../unit_tests/character_rules_tests.rs"]
+mod character_rules_tests;
 
 // The exact `ApplicationCharacter` owner facade the handler-contract checker
 // requires: the three canonical exports as one use item. The remaining

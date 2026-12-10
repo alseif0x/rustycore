@@ -901,43 +901,6 @@ async fn swap_inv_item_rejects_bank_positions_without_bank_access_like_cpp() {
     );
 }
 #[test]
-fn equip_destination_uses_visualize_binding_rule_like_cpp() {
-    let mut equipped = wow_entities::Item::default();
-    equipped.set_bonding(ItemBondingType::OnEquip);
-    let unequipped = equipped.clone();
-    bind_inventory_item_for_destination_like_cpp(
-        &mut equipped,
-        wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND),
-    );
-    assert!(
-        equipped.is_soul_bound(),
-        "C++ Player::VisualizeItem binds BIND_ON_EQUIP before EquipItem persistence"
-    );
-    assert!(
-        item_dynamic_flags_changed_like_cpp(&unequipped, &equipped),
-        "the equip path must publish ITEM_DATA_DYNAMIC_FLAGS after applying binding"
-    );
-
-    let mut backpack = wow_entities::Item::default();
-    backpack.set_bonding(ItemBondingType::OnEquip);
-    bind_inventory_item_for_destination_like_cpp(
-        &mut backpack,
-        wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-    );
-    assert!(
-        !backpack.is_soul_bound(),
-        "ordinary C++ _StoreItem destinations keep BIND_ON_EQUIP unbound"
-    );
-
-    let mut equipped_bag = wow_entities::Item::default();
-    equipped_bag.set_bonding(ItemBondingType::OnEquip);
-    bind_inventory_item_for_destination_like_cpp(
-        &mut equipped_bag,
-        wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_START),
-    );
-    assert!(equipped_bag.is_soul_bound());
-}
-#[test]
 fn autostore_bank_target_depends_on_source_domain_like_cpp() {
     assert_eq!(
         autostore_bank_target_like_cpp(INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START,),

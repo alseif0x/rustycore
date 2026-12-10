@@ -218,53 +218,11 @@ pub(crate) use wow_constants::character::{
     CHAR_NAME_INVALID_CHARACTER_LIKE_CPP, CHAR_NAME_NO_NAME_LIKE_CPP, CHAR_NAME_TOO_LONG_LIKE_CPP,
     CHAR_NAME_TOO_SHORT_LIKE_CPP,
 };
-/// C++ `Player::Create` seeds the represented RAF rest state from the account's
-/// recruiter role.
-///
-/// The body moved to the `wow-world-character` owner (#1263 F5, #1363 A5);
-/// the character scenarios still call this entry point.
-#[cfg(test)]
-fn initial_character_rest_state_like_cpp(is_a_recruiter: bool, recruiter_id: u32) -> u8 {
-    wow_world_character::initial_character_rest_state_like_cpp(is_a_recruiter, recruiter_id)
-}
 
 #[cfg(test)]
 use wow_packet::packets::{gossip::*, misc::*, query::*, spell::SpellCastVisual};
 
 use crate::session::{InventoryItem, WorldSession};
-
-// ── Hardcoded data ──────────────────────────────────────────────────
-
-/// Reverse-map an equipment slot (0-18) to its InventoryType.
-///
-/// Used as a fallback when Item.db2 store is not available.
-
-/// Parse a space-separated equipment cache string into VisualItemInfo array.
-///
-/// C++ `EnumCharactersResult::CharacterInfo` parses `equipmentCache` as five
-/// fields per slot: InvType, DisplayID, DisplayEnchantID, Subclass, and
-/// SecondaryItemModifiedAppearanceID. The body moved to the
-/// `wow-world-character` owner (#1263 F5, #1363 A5); the character scenarios
-/// still call this entry point.
-#[cfg(test)]
-fn parse_equipment_cache(cache: &str) -> [VisualItemInfo; 34] {
-    wow_world_character::parse_equipment_cache(cache)
-}
-
-// Test-only: the spawn-row helpers moved to `wow_world_entities::visibility_session`
-// with the visibility bodies (#1363 slice 8a); the creature scenarios still call them.
-#[cfg(test)]
-use wow_world_entities::{
-    WAYPOINT_MOTION_TYPE_LIKE_CPP, choose_creature_flags_like_cpp,
-    creature_create_movement_flags_like_cpp, creature_create_position_after_hover_offset_like_cpp,
-    creature_movement_generator_type_from_db_like_cpp,
-    normalize_creature_template_speed_run_like_cpp,
-    normalize_creature_template_speed_walk_like_cpp, normalized_creature_wander_distance_like_cpp,
-    spawn_difficulties_contains_spawn_mode_like_cpp,
-};
-
-#[cfg(test)]
-use wow_world_application::item_spell_charges_db_string;
 
 // Test-only (#1363 slice 8c): the production readers of these names moved to
 // `wow-world-inventory` with the item handler bodies; the scenarios still use them.
@@ -277,8 +235,7 @@ use wow_packet::packets::item::*;
 #[cfg(test)]
 use wow_world_inventory::{
     DestroyQuestItemLikeCpp, InventoryEquipChildPlanLikeCpp, autostore_bank_quest_checks_like_cpp,
-    autostore_bank_target_like_cpp, bind_inventory_item_for_destination_like_cpp,
-    item_dynamic_flags_changed_like_cpp, item_storage_mutable_persistence_like_cpp,
+    autostore_bank_target_like_cpp,
 };
 
 #[cfg(test)]

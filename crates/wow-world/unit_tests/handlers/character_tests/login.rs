@@ -751,16 +751,6 @@ async fn account_collection_empty_and_adapter_failure_clear_represented_rows_lik
         ]
     );
 }
-#[test]
-fn void_storage_login_context_preserves_cpp_field_five_bug() {
-    let selected_context_column = ItemContext::Timewalking as u8;
-
-    assert_eq!(
-        void_storage_login_context_like_cpp(29, selected_context_column),
-        29
-    );
-    assert_ne!(29, selected_context_column);
-}
 #[tokio::test]
 async fn handle_player_login_prelude_resends_account_state_and_orders_packets_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(32);
@@ -851,111 +841,6 @@ async fn handle_player_login_prelude_resends_account_state_and_orders_packets_li
     }
 
     assert!(session.has_represented_battle_pet_journal_lock_like_cpp());
-}
-#[test]
-fn battleground_login_fallback_prefers_valid_entry_point_then_homebind_like_cpp() {
-    let map_store = wow_data::MapStore::from_entries([
-        wow_data::MapEntry {
-            id: 1,
-            instance_type: wow_data::map::MAP_COMMON,
-            expansion_id: 0,
-            parent_map_id: -1,
-            cosmetic_parent_map_id: -1,
-            flags1: 0,
-            flags2: 0,
-        },
-        wow_data::MapEntry {
-            id: 0,
-            instance_type: wow_data::map::MAP_COMMON,
-            expansion_id: 0,
-            parent_map_id: -1,
-            cosmetic_parent_map_id: -1,
-            flags1: 0,
-            flags2: 0,
-        },
-    ]);
-    let entry_point = CharacterLoginLocationLikeCpp {
-        map_id: 1,
-        bind_area_id: None,
-        position: Position::new(10.0, 20.0, 30.0, 1.0),
-    };
-    let homebind = CharacterLoginLocationLikeCpp {
-        map_id: 0,
-        bind_area_id: Some(12),
-        position: Position::new(-1.0, -2.0, 3.0, 0.0),
-    };
-    let bg_data = CharacterBattlegroundLoginDataLikeCpp { entry_point };
-
-    assert!(usable_character_homebind_like_cpp(
-        homebind,
-        Some(&map_store),
-        2,
-    ));
-    assert!(!usable_character_homebind_like_cpp(
-        entry_point,
-        Some(&map_store),
-        2,
-    ));
-
-    assert_eq!(
-        login_location_zone_area_like_cpp(entry_point, |map_id, position| {
-            assert_eq!(map_id, 1);
-            assert_eq!(position, entry_point.position);
-            Ok((34, 56))
-        })
-        .unwrap(),
-        (34, 56)
-    );
-    assert_eq!(
-        login_location_zone_area_like_cpp(homebind, |map_id, position| {
-            assert_eq!(map_id, 0);
-            assert_eq!(position, homebind.position);
-            Ok((78, 90))
-        })
-        .unwrap(),
-        (78, 90)
-    );
-    let bind_update = login_bind_point_update_like_cpp(homebind);
-    assert_eq!(bind_update.x, homebind.position.x);
-    assert_eq!(bind_update.y, homebind.position.y);
-    assert_eq!(bind_update.z, homebind.position.z);
-    assert_eq!(bind_update.map_id, homebind.map_id);
-    assert_eq!(bind_update.area_id, 12);
-
-    assert_eq!(
-        battleground_login_fallback_location_like_cpp(
-            Some(bg_data),
-            Some(homebind),
-            Some(&map_store),
-        ),
-        Some(entry_point)
-    );
-    assert_eq!(
-        battleground_login_fallback_location_like_cpp(
-            Some(CharacterBattlegroundLoginDataLikeCpp {
-                entry_point: CharacterLoginLocationLikeCpp {
-                    map_id: u32::from(u16::MAX),
-                    bind_area_id: None,
-                    position: Position::ZERO,
-                },
-                ..bg_data
-            }),
-            Some(homebind),
-            Some(&map_store),
-        ),
-        Some(homebind)
-    );
-    assert_eq!(
-        battleground_login_fallback_location_like_cpp(
-            None,
-            Some(CharacterLoginLocationLikeCpp {
-                position: Position::new(f32::NAN, 0.0, 0.0, 0.0),
-                ..homebind
-            }),
-            Some(&map_store),
-        ),
-        None
-    );
 }
 #[test]
 fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {

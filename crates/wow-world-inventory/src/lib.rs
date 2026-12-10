@@ -41,6 +41,9 @@ mod persistence;
 mod persistence_load;
 mod player_items_session;
 mod publication;
+#[cfg(test)]
+#[path = "../unit_tests/loaded_item_fields_tests.rs"]
+mod loaded_item_fields_tests;
 pub use new_item_push::send_new_item_plan;
 pub use stat_planning::plan_player_stats;
 mod currency_session;

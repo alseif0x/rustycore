@@ -424,13 +424,6 @@ async fn query_corpse_transport_without_runtime_corpse_sends_cpp_default_shape()
     assert_eq!(&bytes[30..34], &0.0_f32.to_le_bytes());
     assert_eq!(bytes.len(), 34);
 }
-#[test]
-fn start_zones_are_valid() {
-    for race in [1, 2, 3, 4, 5, 6, 7, 8, 10, 11] {
-        let zone = start_zone(race);
-        assert!(zone > 0, "Race {race} has invalid zone");
-    }
-}
 #[tokio::test]
 async fn cancel_temp_enchantment_ignores_missing_enchant_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(8);

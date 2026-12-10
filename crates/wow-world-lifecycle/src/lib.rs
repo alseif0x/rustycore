@@ -44,6 +44,9 @@ pub use player_save::{
     save_canonical_player_like_cpp, save_current_player_to_db_with_generator_like_cpp,
 };
 pub mod login_transport;
+#[cfg(test)]
+#[path = "../unit_tests/login_transport_tests.rs"]
+mod login_transport_tests;
 pub mod loot_delivery_contracts;
 pub mod loot_money_persistence;
 pub mod loot_template_rules;

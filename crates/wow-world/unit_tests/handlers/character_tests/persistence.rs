@@ -4,11 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use wow_world_inventory::vendor::{LoadedItemRefundDecision, loaded_item_refund_decision};
-use wow_world_spell::login_spell_rules::{
-    SKILL_FIST_WEAPONS_LIKE_CPP, SKILL_UNARMED_LIKE_CPP,
-    sync_loaded_fist_weapons_with_unarmed_like_cpp,
-};
 
 #[test]
 fn continue_login_has_no_concrete_persistence_after_remaining_writes_move() {
@@ -151,125 +146,6 @@ async fn account_collection_loads_cross_the_typed_port_in_login_order_like_cpp()
     );
 }
 
-#[test]
-fn persisted_transport_login_resolves_valid_offset_to_current_world_position_like_cpp() {
-    let guid = ObjectGuid::create_transport(HighGuid::Transport, 7_002);
-    let offset = Position::new(10.0, 20.0, 3.0, 0.25);
-    let transport_create = MapTransportCreateLikeCpp {
-        guid_low: 7_002,
-        entry: 192_241,
-        display_id: 3_012,
-        scale: 1.0,
-        taxi_path_id: 784,
-        move_speed: 30,
-        accel_rate: 10,
-        allow_stopping: false,
-        phase_use_flags: 0,
-        phase_id: 0,
-        phase_group_id: 0,
-        gameobject_flags: 0,
-        faction_template: 0,
-    };
-    let transport_position = TransportCreatePositionLikeCpp {
-        map_id: 571,
-        position: Position::new(100.0, 200.0, 10.0, PI / 2.0),
-        timer_ms: 1,
-        total_time_ms: 2,
-    };
-    let resolved = validate_persisted_transport_login_like_cpp(
-        guid,
-        offset,
-        transport_position,
-        transport_create,
-    )
-    .expect("valid passenger attachment");
-
-    assert_eq!(resolved.guid, guid);
-    assert_eq!(resolved.map_id, 571);
-    assert_eq!(resolved.offset, offset);
-    assert_eq!(
-        resolved.transport_create, transport_create,
-        "SendInitSelf must not need a second DB query for the own transport CREATE"
-    );
-    assert_eq!(
-        resolved.transport_position, transport_position,
-        "SendInitSelf must reuse the validated path-time snapshot"
-    );
-    assert!((resolved.world_position.x - 80.0).abs() < 0.001);
-    assert!((resolved.world_position.y - 210.0).abs() < 0.001);
-    assert!((resolved.world_position.z - 13.0).abs() < 0.001);
-    assert!((resolved.world_position.orientation - (PI / 2.0 + 0.25)).abs() < 0.001);
-}
-
-#[test]
-fn persisted_transport_login_rejects_corrupt_offsets_and_world_coordinates_like_cpp() {
-    let guid = ObjectGuid::create_transport(HighGuid::Transport, 7_003);
-    let transport_create = MapTransportCreateLikeCpp {
-        guid_low: 7_003,
-        entry: 192_241,
-        display_id: 3_012,
-        scale: 1.0,
-        taxi_path_id: 784,
-        move_speed: 30,
-        accel_rate: 10,
-        allow_stopping: false,
-        phase_use_flags: 0,
-        phase_id: 0,
-        phase_group_id: 0,
-        gameobject_flags: 0,
-        faction_template: 0,
-    };
-    let valid_transport = TransportCreatePositionLikeCpp {
-        map_id: 571,
-        position: Position::ZERO,
-        timer_ms: 1,
-        total_time_ms: 2,
-    };
-
-    for invalid_offset in [
-        Position::new(250.01, 0.0, 0.0, 0.0),
-        Position::new(0.0, -250.01, 0.0, 0.0),
-        Position::new(0.0, 0.0, f32::INFINITY, 0.0),
-        Position::new(0.0, 0.0, 0.0, f32::NAN),
-    ] {
-        assert!(
-            validate_persisted_transport_login_like_cpp(
-                guid,
-                invalid_offset,
-                valid_transport,
-                transport_create,
-            )
-            .is_none()
-        );
-    }
-
-    assert!(
-        validate_persisted_transport_login_like_cpp(
-            guid,
-            Position::new(1.0, 0.0, 0.0, 0.0),
-            TransportCreatePositionLikeCpp {
-                position: Position::new(Position::MAP_HALFSIZE_LIKE_CPP, 0.0, 0.0, 0.0,),
-                ..valid_transport
-            },
-            transport_create,
-        )
-        .is_none(),
-        "C++ rejects an attachment whose calculated world coordinate is outside the map"
-    );
-}
-
-#[test]
-fn persisted_transport_login_requires_saved_map_in_transport_route_like_cpp() {
-    assert!(transport_route_contains_saved_map_like_cpp(
-        [0, 1, 571],
-        571
-    ));
-    assert!(
-        !transport_route_contains_saved_map_like_cpp([0, 1, 571], 530),
-        "C++ GetTransport(savedMap) rejects a same-GUID transport absent from that map"
-    );
-}
-
 #[tokio::test]
 async fn typed_map_corpse_empty_load_marks_the_map_once_like_cpp() {
     let (session, manager, port) =
@@ -300,45 +176,6 @@ async fn typed_map_corpse_empty_load_marks_the_map_once_like_cpp() {
     );
 }
 
-#[test]
-fn loaded_positive_random_property_ignores_stale_seed_like_cpp() {
-    let mut item = wow_entities::Item::default();
-    let properties =
-        wow_data::ItemRandomPropertiesStore::from_entries([wow_data::ItemRandomPropertiesEntry {
-            id: 77,
-            enchantments: [1001, 1002, 1003, 0, 0],
-        }]);
-    let effective_enchantments =
-        [wow_packet::packets::update::ItemEnchantmentValuesUpdate::default();
-            wow_entities::MAX_ENCHANTMENT_SLOT];
-    let random_properties =
-        loaded_item_random_properties_like_cpp(77, 456, Some(&properties), None);
-
-    apply_loaded_item_instance_fields_like_cpp(
-        &mut item,
-        &effective_enchantments,
-        random_properties,
-    );
-
-    assert_eq!(item.data().random_properties_id, 77);
-    assert_eq!(item.data().property_seed, 0);
-}
-
-#[test]
-fn loaded_missing_random_property_records_are_rejected_like_cpp() {
-    let properties = wow_data::ItemRandomPropertiesStore::from_entries([]);
-    let suffixes = wow_data::ItemRandomSuffixStore::from_entries([]);
-
-    assert_eq!(
-        loaded_item_random_properties_like_cpp(77, 456, Some(&properties), Some(&suffixes)),
-        None
-    );
-    assert_eq!(
-        loaded_item_random_properties_like_cpp(-77, 456, Some(&properties), Some(&suffixes)),
-        None
-    );
-}
-
 #[tokio::test]
 async fn initial_world_state_port_applies_saved_overlay_after_templates_like_cpp() {
     let port = CollectionLoadPortLikeCpp::for_initial_world_states([
@@ -364,112 +201,6 @@ async fn initial_world_state_port_applies_saved_overlay_after_templates_like_cpp
 
     assert!(states.contains(&(10, 22)));
     assert!(!states.contains(&(10, 1)));
-}
-
-#[test]
-fn loaded_fist_weapons_mirrors_unarmed_after_all_skill_rows_like_cpp() {
-    fn skill_info(skill_id: u16, rank: u16, max_rank: u16) -> wow_data::SkillInfoEntry {
-        wow_data::SkillInfoEntry {
-            skill_id,
-            step: 0,
-            rank,
-            starting_rank: 1,
-            max_rank,
-            temp_bonus: 0,
-            perm_bonus: 0,
-        }
-    }
-
-    let mut records = HashMap::from([
-        (
-            SKILL_UNARMED_LIKE_CPP,
-            crate::session::RepresentedPlayerSkillLikeCpp {
-                skill_id: SKILL_UNARMED_LIKE_CPP,
-                step: 0,
-                value: 37,
-                max: 400,
-                profession_slot: -1,
-                state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
-            },
-        ),
-        (
-            SKILL_FIST_WEAPONS_LIKE_CPP,
-            crate::session::RepresentedPlayerSkillLikeCpp {
-                skill_id: SKILL_FIST_WEAPONS_LIKE_CPP,
-                step: 0,
-                value: 12,
-                max: 400,
-                profession_slot: -1,
-                state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
-            },
-        ),
-    ]);
-    let mut skill_info_by_id = BTreeMap::from([
-        (
-            SKILL_UNARMED_LIKE_CPP,
-            skill_info(SKILL_UNARMED_LIKE_CPP, 37, 400),
-        ),
-        (
-            SKILL_FIST_WEAPONS_LIKE_CPP,
-            skill_info(SKILL_FIST_WEAPONS_LIKE_CPP, 12, 400),
-        ),
-    ]);
-
-    sync_loaded_fist_weapons_with_unarmed_like_cpp(&mut records, &mut skill_info_by_id, 80);
-
-    assert_eq!(
-        skill_info_by_id
-            .get(&SKILL_FIST_WEAPONS_LIKE_CPP)
-            .expect("loaded Fist Weapons slot")
-            .rank,
-        37
-    );
-    assert_eq!(
-        records
-            .get(&SKILL_FIST_WEAPONS_LIKE_CPP)
-            .expect("active persisted Fist Weapons")
-            .value,
-        37
-    );
-}
-
-#[test]
-fn loaded_fist_weapons_without_unarmed_is_cleared_like_cpp_set_skill_zero() {
-    let mut records = HashMap::from([(
-        SKILL_FIST_WEAPONS_LIKE_CPP,
-        crate::session::RepresentedPlayerSkillLikeCpp {
-            skill_id: SKILL_FIST_WEAPONS_LIKE_CPP,
-            step: 0,
-            value: 12,
-            max: 400,
-            profession_slot: -1,
-            state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
-        },
-    )]);
-    let mut skill_info_by_id = BTreeMap::from([(
-        SKILL_FIST_WEAPONS_LIKE_CPP,
-        wow_data::SkillInfoEntry {
-            skill_id: SKILL_FIST_WEAPONS_LIKE_CPP,
-            step: 0,
-            rank: 12,
-            starting_rank: 1,
-            max_rank: 400,
-            temp_bonus: 0,
-            perm_bonus: 0,
-        },
-    )]);
-
-    sync_loaded_fist_weapons_with_unarmed_like_cpp(&mut records, &mut skill_info_by_id, 80);
-
-    assert!(
-        !records.contains_key(&SKILL_FIST_WEAPONS_LIKE_CPP),
-        "C++ marks the persisted skill deleted"
-    );
-    let cleared = skill_info_by_id
-        .get(&SKILL_FIST_WEAPONS_LIKE_CPP)
-        .expect("C++ retains the cleared initial update-field slot");
-    assert_eq!(cleared.rank, 0);
-    assert_eq!(cleared.max_rank, 0);
 }
 
 #[test]
@@ -529,17 +260,6 @@ fn homebind_retry_refreshes_zone_when_saved_coordinates_already_match_like_cpp()
             Some(wow_map::MapKey::new(1, 0))
         );
     });
-}
-
-#[test]
-fn restored_saved_health_preserves_dead_zero_like_cpp() {
-    assert_eq!(restored_saved_health_like_cpp(Some(0), 110), 0);
-}
-
-#[test]
-fn restored_saved_health_clamps_to_recomputed_max_like_cpp() {
-    assert_eq!(restored_saved_health_like_cpp(Some(500), 110), 110);
-    assert_eq!(restored_saved_health_like_cpp(Some(77), 110), 77);
 }
 
 #[test]
@@ -767,34 +487,6 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
             .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START, 0)
             .map(|item| item.guid),
         Some(backpack_guid)
-    );
-}
-
-#[test]
-fn loaded_refund_metadata_matches_cpp_load_cleanup() {
-    let refundable_flags = (ItemFieldFlags::SOULBOUND | ItemFieldFlags::REFUNDABLE).bits();
-    assert_eq!(
-        loaded_item_refund_decision(refundable_flags, 7_200, Some(123), Some(45)),
-        LoadedItemRefundDecision::Valid {
-            paid_money: 123,
-            paid_extended_cost: 45,
-        }
-    );
-    assert_eq!(
-        loaded_item_refund_decision(refundable_flags, 7_201, Some(123), Some(45)),
-        LoadedItemRefundDecision::Clear {
-            new_flags: ItemFieldFlags::SOULBOUND.bits(),
-        }
-    );
-    assert_eq!(
-        loaded_item_refund_decision(refundable_flags, 10, None, Some(45)),
-        LoadedItemRefundDecision::Clear {
-            new_flags: ItemFieldFlags::SOULBOUND.bits(),
-        }
-    );
-    assert_eq!(
-        loaded_item_refund_decision(ItemFieldFlags::SOULBOUND.bits(), 10, Some(123), Some(45)),
-        LoadedItemRefundDecision::None
     );
 }
 
