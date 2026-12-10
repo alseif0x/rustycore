@@ -53,6 +53,7 @@
       "wow-database",
       "wow-handler",
       "wow-logging",
+      "wow-module-wasm",
       "wow-network",
       "wow-packet",
       "wow-proto",

@@ -46,6 +46,7 @@ members = [
     "crates/wow-session",
     "crates/wow-chat",
     "crates/wow-module-api",
+    "crates/wow-module-wasm",
     "crates/wow-social",
     "crates/wow-loot",
     "crates/wow-instances",
@@ -200,6 +201,8 @@ wow-session = { path = "crates/wow-session" }
 wow-chat = { path = "crates/wow-chat" }
 world-server = { path = "crates/world-server" }
 wow-module-api = { path = "crates/wow-module-api" }
+wow-module-wasm = { path = "crates/wow-module-wasm" }
+wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std", "wat"] }
 wow-social = { path = "crates/wow-social" }
 wow-world-social = { path = "crates/wow-world-social" }
 wow-world-loot = { path = "crates/wow-world-loot" }

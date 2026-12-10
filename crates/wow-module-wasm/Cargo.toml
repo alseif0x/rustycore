@@ -1,0 +1,16 @@
+[package]
+name = "wow-module-wasm"
+description = "Operator-optional Wasmtime Core Wasm executor for RustyCore gameplay modules (#583 M4)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+tracing = { workspace = true }
+wasmtime = { workspace = true }
+wow-module-api = { workspace = true }
+
+[lints]
+workspace = true
