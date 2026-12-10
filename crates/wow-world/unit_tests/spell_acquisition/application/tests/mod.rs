@@ -1,7 +1,6 @@
 use super::*;
 use wow_spell_acquisition::test_fixtures::SpellAcquisitionPlanFixtureLikeCpp;
 
-mod faults;
 mod preparation;
 mod runtime;
 mod validation;
@@ -143,74 +142,4 @@ fn direct_learn_plan() -> (
     }
     .build();
     (source, plan)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum FakeRuntimeEvent {
-    Install,
-    Begin,
-    Record(SpellAcquisitionPostCommitActionLikeCpp),
-    GrantDualWield,
-    Publish(SpellAcquisitionPostCommitActionLikeCpp, Option<i32>),
-}
-
-#[derive(Default)]
-struct FakeRuntime {
-    character_guid: Option<wow_core::ObjectGuid>,
-    canonical_player: bool,
-    fail_install: bool,
-    dual_wield_grants: usize,
-    events: Vec<FakeRuntimeEvent>,
-}
-
-impl PlayerSpellAcquisitionRuntimeLikeCpp for FakeRuntime {
-    fn character_guid(&self) -> Option<wow_core::ObjectGuid> {
-        self.character_guid
-    }
-    fn has_canonical_player(&self) -> bool {
-        self.canonical_player
-    }
-    fn install_snapshot(
-        &mut self,
-        _snapshot: &PlayerSpellAcquisitionSnapshotLikeCpp,
-        _new_non_durable_skill_tombstone_ids: &BTreeSet<u16>,
-    ) -> Result<(), PlayerSpellAcquisitionRuntimeApplyErrorLikeCpp> {
-        if self.fail_install {
-            return Err(PlayerSpellAcquisitionRuntimeApplyErrorLikeCpp::InvalidPreparedRuntime);
-        }
-        self.events.push(FakeRuntimeEvent::Install);
-        Ok(())
-    }
-    fn begin_action_batch(&mut self) {
-        self.events.push(FakeRuntimeEvent::Begin);
-    }
-    fn record_action(&mut self, action: SpellAcquisitionPostCommitActionLikeCpp) {
-        self.events.push(FakeRuntimeEvent::Record(action));
-    }
-    fn grant_dual_wield(&mut self) -> bool {
-        self.dual_wield_grants += 1;
-        self.events.push(FakeRuntimeEvent::GrantDualWield);
-        self.canonical_player
-    }
-    fn publish_action(
-        &mut self,
-        action: &SpellAcquisitionPostCommitActionLikeCpp,
-        trait_definition_id: Option<i32>,
-    ) {
-        self.events.push(FakeRuntimeEvent::Publish(
-            action.clone(),
-            trait_definition_id,
-        ));
-    }
-}
-
-fn prepared_direct_learn_for_fake_runtime() -> PreparedPlayerSpellAcquisitionLikeCpp {
-    let (source, plan) = direct_learn_plan();
-    let PreparedPlayerSpellAcquisitionOutcomeLikeCpp::Ready(prepared) =
-        prepare_player_spell_acquisition_like_cpp(&plan, &no_profession_changes(), &source)
-            .expect("direct learn plan is valid")
-    else {
-        panic!("expected ready direct learn plan");
-    };
-    prepared
 }
