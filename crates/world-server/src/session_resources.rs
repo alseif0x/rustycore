@@ -179,13 +179,6 @@ pub(super) struct SessionPlayerCatalogCapabilitiesLikeCpp {
     pub(super) gem_properties_store: Arc<wow_data::GemPropertiesStore>,
     pub(super) skill_store: Arc<wow_data::SkillStore>,
     pub(super) trait_definition_store: Arc<wow_data::trait_tree::TraitDefinitionStore>,
-    /// Locale projections are composed at startup and retained with the
-    /// Player catalog capabilities until a packet/runtime consumer is wired.
-    /// Keeping them here prevents a second SQL reader or a detached store from
-    /// becoming the effective localization authority.
-    pub(super) trait_definition_locale_store: Arc<wow_data::trait_tree::TraitDefinitionLocaleStore>,
-    pub(super) trait_currency_source_locale_store:
-        Arc<wow_data::trait_tree::TraitCurrencySourceLocaleStore>,
     pub(super) trait_tree_skill_line_index:
         Arc<wow_data::trait_tree::TraitTreeSkillLineIndexLikeCpp>,
     pub(super) skill_line_store: Arc<wow_data::SkillLineStore>,
@@ -272,7 +265,8 @@ pub(super) struct SessionWorldCatalogCapabilitiesLikeCpp {
     pub(super) map_difficulty_x_condition_store: Arc<wow_data::MapDifficultyXConditionStore>,
     pub(super) access_requirement_store: Arc<wow_data::AccessRequirementStoreLikeCpp>,
     pub(super) lfg_dungeons_store: Arc<wow_data::LfgDungeonsStore>,
-    pub(super) creature_template_lifecycle_store: Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
+    pub(super) creature_template_lifecycle_store:
+        Arc<wow_data::CreatureTemplateLifecycleStoreLikeCpp>,
     pub(super) creature_template_mount_store: Arc<wow_data::CreatureTemplateMountStoreLikeCpp>,
     pub(super) creature_display_info_store: Arc<wow_data::CreatureDisplayInfoStore>,
     pub(super) creature_display_info_extra_store: Arc<wow_data::CreatureDisplayInfoExtraStore>,
@@ -509,13 +503,19 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_world_safe_loc_store_like_cpp(Arc::clone(&self.world_safe_loc_store));
         session.set_graveyard_store(Arc::clone(&self.graveyards));
         session.set_map_difficulty_store(Arc::clone(&self.map_difficulty_store));
-        session.set_map_difficulty_x_condition_store(Arc::clone(&self.map_difficulty_x_condition_store));
+        session.set_map_difficulty_x_condition_store(Arc::clone(
+            &self.map_difficulty_x_condition_store,
+        ));
         session.set_access_requirement_store(Arc::clone(&self.access_requirement_store));
         session.set_lfg_dungeons_store(Arc::clone(&self.lfg_dungeons_store));
-        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(&self.creature_template_lifecycle_store));
+        session.set_creature_template_lifecycle_store_like_cpp(Arc::clone(
+            &self.creature_template_lifecycle_store,
+        ));
         session.set_creature_template_mount_store(Arc::clone(&self.creature_template_mount_store));
         session.set_creature_display_info_store(Arc::clone(&self.creature_display_info_store));
-        session.set_creature_display_info_extra_store(Arc::clone(&self.creature_display_info_extra_store));
+        session.set_creature_display_info_extra_store(Arc::clone(
+            &self.creature_display_info_extra_store,
+        ));
         session.set_gameobject_display_info_store(Arc::clone(&self.gameobject_display_info_store));
         session.set_creature_model_info_store(Arc::clone(&self.creature_model_info_store));
         session.set_creature_model_data_store(Arc::clone(&self.creature_model_data_store));
@@ -532,8 +532,14 @@ impl SessionWorldCatalogCapabilitiesLikeCpp {
         session.set_phase_store(Arc::clone(&self.phase_store));
         session.set_phase_group_store(Arc::clone(&self.phase_group_store));
         session.set_player_area_phases_like_cpp(Arc::clone(&self.player_area_phases));
-        wow_world::session::install_taxi_network_catalog(session, Arc::clone(&self.taxi_network_catalog));
-        wow_world::session::install_cinematic_sequences_store(session, Arc::clone(&self.cinematic_sequences_store));
+        wow_world::session::install_taxi_network_catalog(
+            session,
+            Arc::clone(&self.taxi_network_catalog),
+        );
+        wow_world::session::install_cinematic_sequences_store(
+            session,
+            Arc::clone(&self.cinematic_sequences_store),
+        );
     }
 }
 
@@ -551,8 +557,12 @@ impl SessionProgressionCapabilitiesLikeCpp {
         session.set_friendship_rep_reaction_store(Arc::clone(&self.friendship_rep_reaction_store));
         session.set_paragon_reputation_store(Arc::clone(&self.paragon_reputation_store));
         session.set_reputation_reward_rate_store(Arc::clone(&self.reputation_reward_rate_store));
-        session.set_creature_onkill_reputation_store(Arc::clone(&self.creature_onkill_reputation_store));
-        session.set_reputation_spillover_template_store(Arc::clone(&self.reputation_spillover_template_store));
+        session.set_creature_onkill_reputation_store(Arc::clone(
+            &self.creature_onkill_reputation_store,
+        ));
+        session.set_reputation_spillover_template_store(Arc::clone(
+            &self.reputation_spillover_template_store,
+        ));
         session.set_min_quest_scaled_xp_ratio_like_cpp(self.min_quest_scaled_xp_ratio);
         session.set_max_player_level_config_like_cpp(self.max_player_level_config);
         session.set_max_primary_trade_skills_like_cpp(self.max_primary_trade_skills);
@@ -606,8 +616,13 @@ impl SessionRuntimePolicyCapabilitiesLikeCpp {
         session.set_socket_timeouts_like_cpp(socket_timeouts);
         session.set_packet_spoof_config_like_cpp(self.packet_spoof_config);
         session.set_player_save_interval_ms_like_cpp(self.player_save_interval_ms);
-        session.set_group_registry(Arc::clone(&self.group_registry), Arc::clone(&self.pending_invites));
-        wow_world_core::session::SessionHubHostLikeCpp::core_mut(session).directory.auction_house = Some(Arc::clone(&self.auction_house));
+        session.set_group_registry(
+            Arc::clone(&self.group_registry),
+            Arc::clone(&self.pending_invites),
+        );
+        wow_world_core::session::SessionHubHostLikeCpp::core_mut(session)
+            .directory
+            .auction_house = Some(Arc::clone(&self.auction_house));
     }
 }
 

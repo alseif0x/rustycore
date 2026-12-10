@@ -299,17 +299,12 @@ pub(crate) struct SkillCatalogStagesLikeCpp {
     pub trait_tree_skill_line_index: Arc<wow_data::trait_tree::TraitTreeSkillLineIndexLikeCpp>,
     pub trait_node_entry_store: Arc<wow_data::trait_tree::TraitNodeEntryStore>,
     pub trait_definition_store: Arc<wow_data::trait_tree::TraitDefinitionStore>,
-    pub trait_definition_locale_store: Arc<wow_data::trait_tree::TraitDefinitionLocaleStore>,
-    pub trait_currency_source_locale_store:
-        Arc<wow_data::trait_tree::TraitCurrencySourceLocaleStore>,
 }
 
 struct TraitMgrCatalogLikeCpp {
     index: Arc<wow_data::trait_tree::TraitTreeSkillLineIndexLikeCpp>,
     trait_node_entry_store: Arc<wow_data::trait_tree::TraitNodeEntryStore>,
     trait_definition_store: Arc<wow_data::trait_tree::TraitDefinitionStore>,
-    trait_definition_locale_store: Arc<wow_data::trait_tree::TraitDefinitionLocaleStore>,
-    trait_currency_source_locale_store: Arc<wow_data::trait_tree::TraitCurrencySourceLocaleStore>,
 }
 
 /// Load the relation catalog in the exact C++ table order. Keeping this
@@ -358,8 +353,6 @@ pub(crate) async fn load_skill_catalog_stages_like_cpp(
         trait_tree_skill_line_index: trait_mgr_catalog.index,
         trait_node_entry_store: trait_mgr_catalog.trait_node_entry_store,
         trait_definition_store: trait_mgr_catalog.trait_definition_store,
-        trait_definition_locale_store: trait_mgr_catalog.trait_definition_locale_store,
-        trait_currency_source_locale_store: trait_mgr_catalog.trait_currency_source_locale_store,
     })
 }
 
@@ -503,29 +496,27 @@ async fn load_trait_index_like_cpp(
         &mut locale_batches,
         wow_data::trait_tree::TraitCatalogOverlayTableLikeCpp::TraitDefinitionLocale,
     );
-    let trait_definition_locale_store = Arc::new(
+    let trait_definition_locale_store =
         wow_data::trait_tree::compose_trait_definition_locale_like_cpp(
             &trait_definition_store,
             locale,
             trait_definition_locale_official,
             trait_definition_locale_custom,
         )
-        .context("Failed to apply TraitDefinition locale hotfix overlays")?,
-    );
+        .context("Failed to apply TraitDefinition locale hotfix overlays")?;
     let (trait_currency_source_locale_official, trait_currency_source_locale_custom) = take_locale(
         &mut locale_batches,
         wow_data::trait_tree::TraitCatalogOverlayTableLikeCpp::TraitCurrencySourceLocale,
     );
-    let trait_currency_source_locale_store = Arc::new(
+    let trait_currency_source_locale_store =
         wow_data::trait_tree::compose_trait_currency_source_locale_like_cpp(
             &trait_currency_source_store,
             locale,
             trait_currency_source_locale_official,
             trait_currency_source_locale_custom,
         )
-        .context("Failed to apply TraitCurrencySource locale hotfix overlays")?,
-    );
-    let _trait_definition_effect_points_store = trait_store!(
+        .context("Failed to apply TraitCurrencySource locale hotfix overlays")?;
+    let trait_definition_effect_points_store = trait_store!(
         wow_data::trait_tree::TraitDefinitionEffectPointsStore,
         "TraitDefinitionEffectPoints.db2",
         TraitDefinitionEffectPoints
@@ -623,6 +614,11 @@ async fn load_trait_index_like_cpp(
             &trait_currency_source_store,
             &trait_tree_x_trait_currency_store,
             &spec_set_member_store,
+        )
+        .with_trait_definition_effect_points_like_cpp(&trait_definition_effect_points_store)
+        .with_trait_locale_stores_like_cpp(
+            trait_definition_locale_store,
+            trait_currency_source_locale_store,
         ),
     );
     info!(
@@ -630,14 +626,13 @@ async fn load_trait_index_like_cpp(
         trait_graph_nodes = trait_node_store.len(),
         trait_graph_groups = trait_node_group_store.len(),
         trait_graph_loadouts = trait_tree_loadout_store.len(),
+        trait_effect_point_modifiers = trait_definition_effect_points_store.len(),
         "Loaded C++ TraitMgr skill-line/combat and node graph index"
     );
     Ok(TraitMgrCatalogLikeCpp {
         index,
         trait_node_entry_store: Arc::new(trait_node_entry_store),
         trait_definition_store: Arc::new(trait_definition_store),
-        trait_definition_locale_store,
-        trait_currency_source_locale_store,
     })
 }
 
@@ -742,6 +737,8 @@ mod tests {
         assert!(body.contains("load_skill_line_x_trait_tree_hotfix_rows_like_cpp"));
         assert!(body.contains("apply_hotfix_overlays_and_removals_like_cpp"));
         assert!(body.contains("class_ids_for_skill_line_like_cpp"));
+        assert!(body.contains("with_trait_definition_effect_points_like_cpp"));
+        assert!(body.contains("with_trait_locale_stores_like_cpp"));
         assert!(body.contains("removals"));
     }
 

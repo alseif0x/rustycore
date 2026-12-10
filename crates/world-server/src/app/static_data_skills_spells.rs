@@ -6,9 +6,6 @@ pub(super) struct StaticDataSkillsSpellsLikeCpp {
     pub skill_store: Arc<wow_data::SkillStore>,
     pub trait_tree_skill_line_index: Arc<wow_data::trait_tree::TraitTreeSkillLineIndexLikeCpp>,
     pub trait_definition_store: Arc<wow_data::trait_tree::TraitDefinitionStore>,
-    pub trait_definition_locale_store: Arc<wow_data::trait_tree::TraitDefinitionLocaleStore>,
-    pub trait_currency_source_locale_store:
-        Arc<wow_data::trait_tree::TraitCurrencySourceLocaleStore>,
     pub trait_node_entry_store: Arc<wow_data::trait_tree::TraitNodeEntryStore>,
     pub skill_tiers_store: Arc<wow_data::SkillTiersStoreLikeCpp>,
     pub talent_store: Arc<wow_data::TalentStore>,
@@ -108,9 +105,6 @@ pub(super) async fn load_like_cpp(
     let skill_store = Arc::new(skill_store_outcome.store);
     let trait_tree_skill_line_index = skill_catalog_stages.trait_tree_skill_line_index;
     let trait_definition_store = skill_catalog_stages.trait_definition_store;
-    let trait_definition_locale_store = skill_catalog_stages.trait_definition_locale_store;
-    let trait_currency_source_locale_store =
-        skill_catalog_stages.trait_currency_source_locale_store;
     let trait_node_entry_store = Arc::clone(&skill_catalog_stages.trait_node_entry_store);
     let skill_tiers_store = load_async_arc!(
         crate::skill_world_rules::load_skill_tiers_store_like_cpp(
@@ -594,8 +588,6 @@ pub(super) async fn load_like_cpp(
         skill_store,
         trait_tree_skill_line_index,
         trait_definition_store,
-        trait_definition_locale_store,
-        trait_currency_source_locale_store,
         trait_node_entry_store,
         skill_tiers_store,
         talent_store,
