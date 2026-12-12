@@ -8,20 +8,24 @@ fn player(counter: i64) -> ObjectGuid {
     ObjectGuid::new(0x10, counter)
 }
 
-fn encounter(id: u32, difficulty_id: i32) -> DungeonEncounterEntry {
+fn encounter(id: u32, difficulty_id: i32) -> DungeonEncounterMetadataLikeCpp {
     encounter_with_bit(id, difficulty_id, 0)
 }
 
-fn encounter_with_bit(id: u32, difficulty_id: i32, bit: i8) -> DungeonEncounterEntry {
-    DungeonEncounterEntry {
+fn encounter_with_bit(id: u32, difficulty_id: i32, bit: i8) -> DungeonEncounterMetadataLikeCpp {
+    DungeonEncounterMetadataLikeCpp {
         id,
-        map_id: 631,
         difficulty_id,
-        order_index: 0,
         bit,
-        flags: 0,
-        faction: -1,
     }
+}
+
+fn encounter_lookup(
+    entries: impl IntoIterator<Item = DungeonEncounterMetadataLikeCpp>,
+) -> impl Fn(u32) -> Option<DungeonEncounterMetadataLikeCpp> {
+    let by_id: HashMap<u32, DungeonEncounterMetadataLikeCpp> =
+        entries.into_iter().map(|entry| (entry.id, entry)).collect();
+    move |id| by_id.get(&id).copied()
 }
 
 fn raid_entries() -> MapDb2Entries {

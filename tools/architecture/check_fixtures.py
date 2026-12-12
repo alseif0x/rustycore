@@ -653,9 +653,9 @@ def run_fixture_self_tests(policy: dict[str, Any]) -> None:
             "narrowed workspace default-members fail-closed self-test failed"
         )
 
-    # #140 retired the wow-network exceptions this fixture used to pin. Any live
-    # issue-linked debt edge exercises the same classification path.
-    exception_edge = ("wow-instances", "wow-data")
+    # #140 retired the wow-network exceptions and #584 retired wow-instances ->
+    # wow-data. Any live issue-linked debt edge exercises the same path.
+    exception_edge = ("wow-data", "wow-entities")
     if classify_edge(policy, *exception_edge)[0] != "exception":
         raise ArchitectureError("baseline exception classification self-test failed")
 

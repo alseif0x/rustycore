@@ -229,10 +229,7 @@ fn instance_script_encounter_progress_helpers_match_cpp() {
 
 #[test]
 fn instance_script_encounter_completed_by_dungeon_encounter_id_matches_cpp() {
-    let store = DungeonEncounterStore::from_entries([
-        encounter_with_bit(10, 4, 1),
-        encounter_with_bit(20, 4, 2),
-    ]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 1), encounter_with_bit(20, 4, 2)]);
     let mut script = InstanceScriptBase::new(4, 2);
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
     script.load_dungeon_encounter_data(&store, 1, [20, 0, 0, 0]);
@@ -246,7 +243,7 @@ fn instance_script_encounter_completed_by_dungeon_encounter_id_matches_cpp() {
 
 #[test]
 fn instance_script_encounter_completed_mask_by_boss_id_matches_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter_with_bit(10, 4, 3)]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 3)]);
     let mut script = InstanceScriptBase::new(4, 1);
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
 
@@ -261,7 +258,7 @@ fn instance_script_encounter_completed_mask_by_boss_id_matches_cpp() {
 
 #[test]
 fn set_boss_state_loading_initializes_without_effects_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter_with_bit(10, 4, 3)]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 3)]);
     let mut script = InstanceScriptBase::new(4, 1);
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
 
@@ -273,7 +270,7 @@ fn set_boss_state_loading_initializes_without_effects_like_cpp() {
 
 #[test]
 fn set_boss_state_in_progress_plans_cpp_start_effects() {
-    let store = DungeonEncounterStore::from_entries([encounter_with_bit(10, 4, 3)]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 3)]);
     let mut script = InstanceScriptBase::new(4, 1);
     script.create_like_cpp();
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
@@ -295,7 +292,7 @@ fn set_boss_state_in_progress_plans_cpp_start_effects() {
 
 #[test]
 fn set_boss_state_done_plans_cpp_completion_effects() {
-    let store = DungeonEncounterStore::from_entries([encounter_with_bit(10, 4, 3)]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 3)]);
     let mut script = InstanceScriptBase::new(4, 1);
     script.create_like_cpp();
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
@@ -318,7 +315,7 @@ fn set_boss_state_done_plans_cpp_completion_effects() {
 
 #[test]
 fn set_boss_state_blocks_cpp_invalid_transitions() {
-    let store = DungeonEncounterStore::from_entries([encounter_with_bit(10, 4, 3)]);
+    let store = encounter_lookup([encounter_with_bit(10, 4, 3)]);
     let mut script = InstanceScriptBase::new(4, 1);
     script.create_like_cpp();
     script.load_dungeon_encounter_data(&store, 0, [10, 0, 0, 0]);
@@ -470,7 +467,7 @@ fn area_trigger_done_set_matches_cpp_mark_reset_query() {
 
 #[test]
 fn boss_info_selects_first_any_or_matching_difficulty_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter(1, 0), encounter(2, 4)]);
+    let store = encounter_lookup([encounter(1, 0), encounter(2, 4)]);
     let mut script = InstanceScriptBase::new(4, 1);
 
     script.load_dungeon_encounter_data(&store, 0, [1, 2, 0, 0]);
@@ -480,7 +477,7 @@ fn boss_info_selects_first_any_or_matching_difficulty_like_cpp() {
 
 #[test]
 fn boss_info_skips_non_matching_difficulty_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter(1, 3), encounter(2, 4)]);
+    let store = encounter_lookup([encounter(1, 3), encounter(2, 4)]);
     let mut script = InstanceScriptBase::new(4, 1);
 
     script.load_dungeon_encounter_data(&store, 0, [1, 2, 0, 0]);
@@ -490,7 +487,7 @@ fn boss_info_skips_non_matching_difficulty_like_cpp() {
 
 #[test]
 fn load_dungeon_encounter_data_ignores_invalid_boss_or_missing_rows_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter(2, 4)]);
+    let store = encounter_lookup([encounter(2, 4)]);
     let mut script = InstanceScriptBase::new(4, 1);
 
     script.load_dungeon_encounter_data(&store, 99, [2, 0, 0, 0]);
@@ -502,7 +499,7 @@ fn load_dungeon_encounter_data_ignores_invalid_boss_or_missing_rows_like_cpp() {
 
 #[test]
 fn creature_overload_uses_boss_ai_boss_id_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter(2, 4)]);
+    let store = encounter_lookup([encounter(2, 4)]);
     let mut script = InstanceScriptBase::new(4, 2);
     let boss_ai = BossAiRef::new(1);
 
@@ -519,7 +516,7 @@ fn creature_overload_uses_boss_ai_boss_id_like_cpp() {
 
 #[test]
 fn creature_overload_returns_none_when_dynamic_cast_fails_like_cpp() {
-    let store = DungeonEncounterStore::from_entries([encounter(2, 4)]);
+    let store = encounter_lookup([encounter(2, 4)]);
     let mut script = InstanceScriptBase::new(4, 2);
 
     script.load_dungeon_encounter_data(&store, 1, [2, 0, 0, 0]);

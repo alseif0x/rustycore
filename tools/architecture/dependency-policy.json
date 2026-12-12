@@ -448,12 +448,6 @@
       "reason": "Static-data rows still reuse mutable entity-domain types."
     },
     {
-      "from": "wow-instances",
-      "to": "wow-data",
-      "tracking_issue": 584,
-      "reason": "Instance state still reads concrete static-data stores."
-    },
-    {
       "from": "wow-packet",
       "to": "wow-movement",
       "tracking_issue": 584,

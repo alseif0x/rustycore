@@ -37,7 +37,7 @@ use wow_database::{
     LoginBattlePetPersistenceLikeCpp, LoginDatabase, LoginStatements, SqlResult, SqlTransaction,
     StatementDef, WorldDatabase, WorldStatements, warn_about_sync_queries_scope_like_cpp,
 };
-use wow_instances::{InstanceLockMgr, MapDb2Entries, ResetSchedule};
+use wow_instances::{InstanceLockMgr, ResetSchedule};
 use wow_loot::{
     LootConditionId, LootConditionLinkReport, LootConditionReferenceUseLikeCpp,
     LootReferenceCheckReport, LootStore, LootStoreKind, LootStores, LootTemplateRow,
@@ -846,7 +846,6 @@ fn loot_store_all_rows_statement_like_cpp(kind: LootStoreKind) -> WorldStatement
         LootStoreKind::Spell => WorldStatements::SEL_SPELL_LOOT_TEMPLATE_ALL_ROWS,
     }
 }
-
 
 mod session_factory;
 use session_factory::*;

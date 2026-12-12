@@ -22,14 +22,7 @@ pub(crate) fn create_canonical_map_manager(configs: &WorldConfigSet) -> wow_map:
     manager
 }
 
-pub(crate) fn map_db2_entries_from_stores(
-    map_store: &wow_data::MapStore,
-    map_difficulty_store: &wow_data::MapDifficultyStore,
-    map_id: u32,
-    difficulty_id: u8,
-) -> Option<MapDb2Entries> {
-    MapDb2Entries::from_stores_like_cpp(map_store, map_difficulty_store, map_id, difficulty_id)
-}
+pub(crate) use wow_world_application::map_db2_entries_from_stores_like_cpp as map_db2_entries_from_stores;
 
 /// Recover saved instance locks and retire obsolete chest sources before the
 /// map manager registers ids or admits players (InstanceLockMgr::Load).

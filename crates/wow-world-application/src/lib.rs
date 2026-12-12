@@ -32,10 +32,10 @@ pub use quest_failure::{
     update_area_dependent_auras_like_cpp, update_zone_and_area_dependent_auras_like_cpp,
     update_zone_dependent_auras_like_cpp,
 };
-mod session_lifecycle;
 #[cfg(test)]
 #[path = "../unit_tests/application_rules_tests.rs"]
 mod application_rules_tests;
+mod session_lifecycle;
 pub use continue_login::{
     ContinueLoginHostLikeCpp, PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP,
     PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP, PlayerLoginHookEventLikeCpp,
@@ -67,15 +67,16 @@ pub use session_lifecycle::{
     execute_finalization_step,
 };
 pub use session_lifecycle::{
-    PlayerLogoutHookEventLikeCpp, SessionAccountSaveCxLikeCpp, SessionLifecycleHostLikeCpp,
+    ConfirmRespecWipeAdmissionFailureLikeCpp, PlayerLogoutHookEventLikeCpp,
+    SessionAccountSaveCxLikeCpp, SessionLifecycleHostLikeCpp, admit_confirm_respec_wipe_like_cpp,
     cleanup_shared_runtime_state, finalize_session_with_generator_like_cpp,
     finalize_session_with_resurrection_catalogs,
-    ConfirmRespecWipeAdmissionFailureLikeCpp, admit_confirm_respec_wipe_like_cpp,
     handle_confirm_respec_wipe_with_generator_like_cpp,
     process_pending_periodic_player_save_with_generator_like_cpp,
     resume_deferred_player_save_with_generator_like_cpp, run_logout_timer_with_catalogs,
 };
 pub use wow_world_entities::ResurrectionOperationCatalogs;
+pub use wow_world_instances::map_db2_entries_from_stores_like_cpp;
 mod spell_handlers;
 mod stand_state_session;
 pub use stand_state_session::{

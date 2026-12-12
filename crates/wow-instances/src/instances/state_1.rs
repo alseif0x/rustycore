@@ -173,55 +173,39 @@ pub struct MapDb2Entries {
     pub is_using_encounter_locks: bool,
 }
 
+/// Minimal encounter metadata consumed by `InstanceScriptBase` / `BossInfo`
+/// without coupling `wow-instances` to concrete static-data stores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DungeonEncounterMetadataLikeCpp {
+    pub id: u32,
+    pub difficulty_id: i32,
+    pub bit: i8,
+}
+
 impl MapDb2Entries {
-    pub fn from_stores_like_cpp(
-        map_store: &wow_data::MapStore,
-        map_difficulty_store: &wow_data::MapDifficultyStore,
+    /// Construct `MapDb2Entries` from already-resolved static-data fields.
+    pub const fn from_raw_fields_like_cpp(
         map_id: u32,
         difficulty_id: u8,
-    ) -> Option<Self> {
-        let map = map_store.get(map_id)?;
-        let map_difficulty = map_difficulty_store.get(map_id, difficulty_id)?;
-
-        Some(Self {
+        lock_id: u32,
+        reset_interval_raw: u8,
+        max_players: u32,
+        is_flex_locking: bool,
+        is_using_encounter_locks: bool,
+    ) -> Self {
+        Self {
             map_id,
             difficulty_id,
-            lock_id: u32::from(map_difficulty.lock_id),
-            reset_interval: match map_difficulty.reset_interval {
+            lock_id,
+            reset_interval: match reset_interval_raw {
                 1 => MapDifficultyResetInterval::Daily,
                 2 => MapDifficultyResetInterval::Weekly,
                 _ => MapDifficultyResetInterval::Anytime,
             },
-            max_players: map_difficulty.max_players,
-            is_flex_locking: map.is_flex_locking(),
-            is_using_encounter_locks: map_difficulty.is_using_encounter_locks(),
-        })
-    }
-
-    pub fn from_downscaled_stores_like_cpp(
-        map_store: &wow_data::MapStore,
-        map_difficulty_store: &wow_data::MapDifficultyStore,
-        difficulty_store: &wow_data::DifficultyStore,
-        map_id: u32,
-        difficulty_id: u8,
-    ) -> Option<Self> {
-        let map = map_store.get(map_id)?;
-        let (map_difficulty, effective_difficulty_id) = map_difficulty_store
-            .downscaled_for_map_like_cpp(map_id, difficulty_id, difficulty_store)?;
-
-        Some(Self {
-            map_id,
-            difficulty_id: effective_difficulty_id,
-            lock_id: u32::from(map_difficulty.lock_id),
-            reset_interval: match map_difficulty.reset_interval {
-                1 => MapDifficultyResetInterval::Daily,
-                2 => MapDifficultyResetInterval::Weekly,
-                _ => MapDifficultyResetInterval::Anytime,
-            },
-            max_players: map_difficulty.max_players,
-            is_flex_locking: map.is_flex_locking(),
-            is_using_encounter_locks: map_difficulty.is_using_encounter_locks(),
-        })
+            max_players,
+            is_flex_locking,
+            is_using_encounter_locks,
+        }
     }
 
     /// C++ null-guarded `MapDb2Entries::GetKey`.
@@ -570,15 +554,15 @@ impl Default for BossInfo {
 
 impl BossInfo {
     /// C++ `BossInfo::GetDungeonEncounterForDifficulty`.
-    pub fn dungeon_encounter_for_difficulty<'a>(
+    pub fn dungeon_encounter_for_difficulty(
         &self,
-        store: &'a DungeonEncounterStore,
+        lookup_encounter: impl Fn(u32) -> Option<DungeonEncounterMetadataLikeCpp>,
         difficulty_id: u32,
-    ) -> Option<&'a DungeonEncounterEntry> {
+    ) -> Option<DungeonEncounterMetadataLikeCpp> {
         self.dungeon_encounters
             .iter()
             .flatten()
-            .filter_map(|encounter_id| store.get(*encounter_id))
+            .filter_map(|encounter_id| lookup_encounter(*encounter_id))
             .find(|encounter| {
                 encounter.difficulty_id == 0
                     || u32::try_from(encounter.difficulty_id).ok() == Some(difficulty_id)
