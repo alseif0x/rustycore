@@ -37220,6 +37220,19 @@
           "module": "crate::session",
           "trait_path": "SupportHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
+          "name": "logout_player_after_object_update_failed_like_cpp",
+          "visibility": "private",
+          "signature": "fn logout_player_after_object_update_failed_like_cpp < 'a > (& 'a mut self , catalogs : & 'a SessionHandlerCatalogsLikeCpp ,) -> HandlerFuture < 'a , () >",
+          "cfg": [],
+          "source_class": "production",
+          "guards": [
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::session",
+          "trait_path": "SupportHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
+          "kind": "method",
           "name": "support_handler_cx_like_cpp",
           "visibility": "private",
           "signature": "fn support_handler_cx_like_cpp < 'a > (& 'a mut self , catalogs : & 'a SessionHandlerCatalogsLikeCpp ,) -> SupportHandlerCxLikeCpp < 'a >",

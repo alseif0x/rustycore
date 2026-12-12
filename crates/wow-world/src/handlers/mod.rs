@@ -10,7 +10,7 @@ pub mod battlegrounds;
 pub mod battlenet;
 pub mod calendar;
 pub mod character;
-mod character_login_host;
+pub(crate) mod character_login_host;
 #[cfg(test)]
 pub mod chat;
 pub mod collections;
