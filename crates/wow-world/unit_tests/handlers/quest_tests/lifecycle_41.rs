@@ -248,9 +248,8 @@ async fn area_trigger_advances_quest_objective_areatrigger_and_explore_completio
     let _ = drain_packets(&send_rx);
 
     // 1. Leave (entered = false) and dead enter must NOT credit explore objectives.
-    session
-        .handle_area_trigger(area_trigger_packet(4101, false))
-        .await;
+    use crate::handlers::test_support::handle_area_trigger_for_test as send_at;
+    send_at(&mut session, area_trigger_packet(4101, false)).await;
     assert_eq!(
         canonical_player_quest_status_like_cpp(&session, q_obj_id)
             .expect("q_obj status")
@@ -262,9 +261,7 @@ async fn area_trigger_advances_quest_objective_areatrigger_and_explore_completio
             .unit_mut()
             .set_death_state(wow_constants::DeathState::Dead);
     });
-    session
-        .handle_area_trigger(area_trigger_packet(4102, true))
-        .await;
+    send_at(&mut session, area_trigger_packet(4102, true)).await;
     assert!(
         !canonical_player_quest_status_like_cpp(&session, q_exp_id)
             .expect("q_exp status")
@@ -278,9 +275,7 @@ async fn area_trigger_advances_quest_objective_areatrigger_and_explore_completio
     let _ = drain_packets(&send_rx);
 
     // 2. Alive enter on trigger 4101 completes QUEST_OBJECTIVE_AREATRIGGER + quest.
-    session
-        .handle_area_trigger(area_trigger_packet(4101, true))
-        .await;
+    send_at(&mut session, area_trigger_packet(4101, true)).await;
     let frames1 = drain_packets(&send_rx);
     assert_eq!(
         find_packets(&frames1, ServerOpcodes::QuestUpdateAddCreditSimple).len(),
@@ -293,9 +288,7 @@ async fn area_trigger_advances_quest_objective_areatrigger_and_explore_completio
 
     // 3. Alive enter on trigger 4102 runs AreaExploredOrEventHappens -> explored=true,
     // SMSG_QUEST_UPDATE_COMPLETE, and status=COMPLETE.
-    session
-        .handle_area_trigger(area_trigger_packet(4102, true))
-        .await;
+    send_at(&mut session, area_trigger_packet(4102, true)).await;
     let frames2 = drain_packets(&send_rx);
     assert!(
         !find_packets(&frames2, ServerOpcodes::QuestUpdateComplete).is_empty(),

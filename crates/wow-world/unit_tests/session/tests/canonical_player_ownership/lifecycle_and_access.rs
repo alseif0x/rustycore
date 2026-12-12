@@ -369,7 +369,10 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    assert!(session.set_represented_homebind_like_cpp(original));
+    assert!(wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        original
+    ));
     assert_eq!(session.represented_homebind_like_cpp(), Some(original));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -396,7 +399,10 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
         .expect("replacement owner");
 
     assert_eq!(session.represented_homebind_like_cpp(), None);
-    assert!(!session.set_represented_homebind_like_cpp(original));
+    assert!(!wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        original
+    ));
     assert_eq!(
         canonical
             .lock()

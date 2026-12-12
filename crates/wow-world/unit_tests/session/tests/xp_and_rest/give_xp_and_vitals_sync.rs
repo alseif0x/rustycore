@@ -30,7 +30,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     pkt.write_bit(true);
     pkt.write_bit(false);
     pkt.flush_bits();
-    session.handle_area_trigger(pkt).await;
+    handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(
         session.represented_is_resting_like_cpp(),
@@ -42,7 +42,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     leave.write_bit(false);
     leave.write_bit(false);
     leave.flush_bits();
-    session.handle_area_trigger(leave).await;
+    handle_area_trigger_for_test(&mut session, leave).await;
     assert!(!session.represented_is_resting_like_cpp());
 
     session.set_area_trigger_script_dispatcher_like_cpp(Arc::new(
@@ -53,7 +53,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     consumed.write_bit(true);
     consumed.write_bit(false);
     consumed.flush_bits();
-    session.handle_area_trigger(consumed).await;
+    handle_area_trigger_for_test(&mut session, consumed).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 }

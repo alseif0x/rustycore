@@ -775,7 +775,9 @@ fn add_farsight_set_viewpoint_target_visibility_sends_far_dynamic_object_like_cp
         }),
     };
 
-    assert!(session.consume_add_farsight_set_seer_outcome_like_cpp(&outcome));
+    assert!(
+        wow_world_spell::consume_add_farsight_set_seer_outcome_like_cpp(&mut session, &outcome)
+    );
     assert_eq!(
         session.represented_seer_guid_like_cpp(),
         Some(dynamic_object_guid)
@@ -832,7 +834,12 @@ fn set_viewpoint_target_visibility_already_visible_sends_no_duplicate_like_cpp()
         .client_visible_guids_like_cpp
         .insert(dynamic_object_guid);
 
-    assert!(!session.send_set_viewpoint_target_visibility_like_cpp(dynamic_object_guid));
+    assert!(
+        !wow_world_spell::send_set_viewpoint_target_visibility_like_cpp(
+            &mut session,
+            dynamic_object_guid
+        )
+    );
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
     assert!(
         session

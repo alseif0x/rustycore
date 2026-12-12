@@ -386,8 +386,9 @@ fn instance_owner_follows_the_group_authority_like_cpp() {
 fn login_group_publishes_exact_party_roster_to_current_and_online_members_like_cpp() {
     let (mut session, group_guid, remote, remote_command_rx, realm_rx) =
         login_group_session_like_cpp();
+    let (s, mut h) = crate::session::split_social_mut(&mut session);
     assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(0),
+        s.next_group_update_sequence_number_like_cpp(&mut h, 0),
         Some(0)
     );
 

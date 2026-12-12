@@ -728,7 +728,7 @@ async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
     pkt.write_bit(false);
     pkt.flush_bits();
 
-    session.handle_area_trigger(pkt).await;
+    handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(session.represented_is_resting_like_cpp());
 }
@@ -747,7 +747,7 @@ async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
     pkt.write_bit(false);
     pkt.flush_bits();
 
-    session.handle_area_trigger(pkt).await;
+    handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 }
@@ -766,7 +766,7 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
     enter.write_bit(true);
     enter.write_bit(false);
     enter.flush_bits();
-    session.handle_area_trigger(enter).await;
+    handle_area_trigger_for_test(&mut session, enter).await;
     assert!(session.represented_is_resting_like_cpp());
 
     let mut inside_leave = WorldPacket::new_empty();
@@ -774,7 +774,7 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
     inside_leave.write_bit(false);
     inside_leave.write_bit(false);
     inside_leave.flush_bits();
-    session.handle_area_trigger(inside_leave).await;
+    handle_area_trigger_for_test(&mut session, inside_leave).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 }
@@ -801,7 +801,7 @@ async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
     pkt.write_bit(true);
     pkt.write_bit(false);
     pkt.flush_bits();
-    session.handle_area_trigger(pkt).await;
+    handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 }
@@ -817,7 +817,7 @@ async fn truncated_area_trigger_packet_cannot_enter_tavern_like_cpp() {
 
     let mut truncated = WorldPacket::new_empty();
     truncated.write_uint32(42);
-    session.handle_area_trigger(truncated).await;
+    handle_area_trigger_for_test(&mut session, truncated).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 }
@@ -850,7 +850,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     pkt.write_bit(true);
     pkt.write_bit(false);
     pkt.flush_bits();
-    session.handle_area_trigger(pkt).await;
+    handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(!session.represented_is_resting_like_cpp());
 
@@ -872,7 +872,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     unsupported.write_bit(true);
     unsupported.write_bit(false);
     unsupported.flush_bits();
-    session.handle_area_trigger(unsupported).await;
+    handle_area_trigger_for_test(&mut session, unsupported).await;
 
     assert!(
         !session.represented_is_resting_like_cpp(),
@@ -895,7 +895,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     scripted_condition.write_bit(true);
     scripted_condition.write_bit(false);
     scripted_condition.flush_bits();
-    session.handle_area_trigger(scripted_condition).await;
+    handle_area_trigger_for_test(&mut session, scripted_condition).await;
 
     assert!(
         !session.represented_is_resting_like_cpp(),

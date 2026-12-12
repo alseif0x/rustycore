@@ -328,7 +328,12 @@ fn set_viewpoint_target_visibility_wrong_instance_does_not_fabricate_like_cpp() 
         0,
     );
 
-    assert!(!session.send_set_viewpoint_target_visibility_like_cpp(dynamic_object_guid));
+    assert!(
+        !wow_world_spell::send_set_viewpoint_target_visibility_like_cpp(
+            &mut session,
+            dynamic_object_guid
+        )
+    );
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
     assert!(
         !session

@@ -753,12 +753,13 @@ fn item_template_flags_use_item_sparse_flags_like_cpp() {
 
     assert!(
         session
+            .catalogs
             .item_template_flags(100)
             .is_some_and(|flags| flags.contains(ItemFlags::IS_BOUND_TO_ACCOUNT))
     );
     assert!(session.is_item_bound_account_wide(100));
     assert!(!session.is_item_bound_account_wide(101));
-    assert_eq!(session.item_template_flags(102), None);
+    assert_eq!(session.catalogs.item_template_flags(102), None);
 }
 #[test]
 fn item_durability_repair_cost_uses_cpp_db2_cost_and_quality() {

@@ -286,18 +286,9 @@ fn reset_group_update_sequence_starts_loaded_group_at_one_like_cpp() {
     assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
 
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(1)
-    );
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(2)
-    );
+    let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(1));
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(2));
 }
 #[test]
 fn represented_group_leader_flag_is_set_for_loaded_leader_like_cpp() {
