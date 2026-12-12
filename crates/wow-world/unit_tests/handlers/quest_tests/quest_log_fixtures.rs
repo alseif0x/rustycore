@@ -81,7 +81,7 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
             .inventory
             .player_currencies_like_cpp(crate::session::hub_ref(session))
             .expect("unowned currency fixture state");
-        let fixture_money = session.player_gold_like_cpp();
+        let fixture_money = player_gold(&session);
         let fixture_inventory_slot_count = session
             .inventory
             .player_inventory_slot_count_for_test_like_cpp();

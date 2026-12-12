@@ -58,7 +58,7 @@ async fn reputation_min_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.reputation_changed_like_cpp(faction_id, 100).await;
+    reputation_changed(&mut session, faction_id, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -129,7 +129,7 @@ async fn increase_reputation_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.reputation_changed_like_cpp(faction_id, 100).await;
+    reputation_changed(&mut session, faction_id, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -198,7 +198,7 @@ async fn reputation_max_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.reputation_changed_like_cpp(faction_id, -100).await;
+    reputation_changed(&mut session, faction_id, -100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -515,7 +515,7 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
     );
     session.set_start_all_reputation_like_cpp(true);
 
-    let applied = session.apply_represented_first_login_reputation_like_cpp();
+    let applied = apply_first_login_reputation(&mut session);
 
     assert_eq!(
         applied,
@@ -574,14 +574,11 @@ fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
         &mut session.reputation_mgr_like_cpp_mut(),
     );
 
-    assert_eq!(
-        session.apply_represented_first_login_reputation_like_cpp(),
-        0
-    );
+    assert_eq!(apply_first_login_reputation(&mut session), 0);
     assert!(send_rx.try_recv().is_err());
 
     session.set_start_all_reputation_like_cpp(true);
-    let applied = session.apply_represented_first_login_reputation_like_cpp();
+    let applied = apply_first_login_reputation(&mut session);
 
     assert_eq!(
         applied,

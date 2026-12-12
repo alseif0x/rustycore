@@ -483,7 +483,7 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
         script_visual_id: 0,
     };
 
-    assert!(session.take_spell_power_like_cpp(&spell, ObjectGuid::EMPTY, spell.spell_id, &visual));
+    assert!(take_power(&mut session, &spell, ObjectGuid::EMPTY, &visual));
     assert_eq!(
         session
             .canonical_player_power_snapshot_like_cpp(PowerType::Mana)

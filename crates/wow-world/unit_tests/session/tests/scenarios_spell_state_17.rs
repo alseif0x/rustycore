@@ -35,8 +35,7 @@ async fn spell_force_deselect_effect_row_records_break_and_clear_packets_like_cp
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented force-deselect spell row should execute");
 
@@ -134,20 +133,20 @@ async fn spell_change_raid_marker_effect_row_stores_marker_and_fanouts_like_cpp(
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_target_data(
-            spell_id,
-            leader_guid,
-            SpellTargetData {
-                dst_location: Some(wow_packet::packets::spell::TargetLocation {
-                    transport: ObjectGuid::EMPTY,
-                    position: destination,
-                }),
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented change-raid-marker spell row should execute");
+    exec_spell_target(
+        &mut session,
+        spell_id,
+        leader_guid,
+        SpellTargetData {
+            dst_location: Some(wow_packet::packets::spell::TargetLocation {
+                transport: ObjectGuid::EMPTY,
+                position: destination,
+            }),
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented change-raid-marker spell row should execute");
 
     let group = group_registry
         .get(&group_guid)
@@ -242,20 +241,20 @@ async fn spell_change_raid_marker_raid_requires_leader_or_assistant_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_target_data(
-            spell_id,
-            member_guid,
-            SpellTargetData {
-                dst_location: Some(wow_packet::packets::spell::TargetLocation {
-                    transport: ObjectGuid::EMPTY,
-                    position: Position::xyz(1.0, 2.0, 3.0),
-                }),
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented change-raid-marker unauthorized raid member should no-op");
+    exec_spell_target(
+        &mut session,
+        spell_id,
+        member_guid,
+        SpellTargetData {
+            dst_location: Some(wow_packet::packets::spell::TargetLocation {
+                transport: ObjectGuid::EMPTY,
+                position: Position::xyz(1.0, 2.0, 3.0),
+            }),
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented change-raid-marker unauthorized raid member should no-op");
 
     assert_eq!(
         group_registry
@@ -319,8 +318,7 @@ async fn spell_quest_complete_effect_marks_active_event_quest_complete_like_cpp(
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented quest-complete spell row should execute");
 
@@ -399,8 +397,7 @@ async fn spell_quest_complete_effect_auto_rewards_active_tracking_event_like_cpp
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented tracking quest-complete spell row should execute");
     assert_eq!(
@@ -467,8 +464,7 @@ async fn spell_quest_complete_effect_rewards_unlogged_tracking_event_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented unlogged tracking quest-complete spell row should execute");
 
@@ -536,8 +532,7 @@ async fn spell_quest_complete_effect_keeps_failed_active_quest_unchanged_like_cp
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented failed quest-complete spell row should execute as no-op");
 
@@ -610,8 +605,7 @@ async fn spell_cpp_unused_effect_row_is_represented_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented C++ EffectUnused row should no-op");
 
@@ -660,8 +654,7 @@ async fn spell_play_movie_sends_trigger_movie_for_valid_player_target_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented C++ EffectPlayMovie should execute");
 
@@ -728,8 +721,7 @@ async fn spell_play_movie_skips_missing_movie_or_non_player_target_like_cpp() {
         (spell_id + 1, player_guid),
         (spell_id, other_player_guid),
     ] {
-        session
-            .execute_spell(cast_spell, target_guid)
+        exec_spell(&mut session, cast_spell, target_guid)
             .await
             .expect("represented C++ EffectPlayMovie guard should no-op");
         assert_eq!(session.represented_movie_like_cpp(), None);
@@ -877,8 +869,7 @@ async fn spell_cpp_empty_real_handler_is_represented_noop_like_cpp() {
         trade_skill_hydrated_spell_id,
         trade_skill_primary_spell_id,
     ] {
-        session
-            .execute_spell(spell_id, player_guid)
+        exec_spell(&mut session, spell_id, player_guid)
             .await
             .expect("C++ real no-op spell handler should no-op");
         assert_eq!(session.player_health_like_cpp(), 91);

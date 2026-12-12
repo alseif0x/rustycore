@@ -71,8 +71,7 @@ async fn spell_instakill_effect_row_kills_creature_and_logs_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented instakill effect row should execute");
 

@@ -75,8 +75,7 @@ async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() 
         .apply_aura(90_989, player_guid, 30_000, 1)
         .expect("apply versus-aurastate damage aura");
 
-    session
-        .execute_spell(plain_spell_id, guid)
+    exec_spell(&mut session, plain_spell_id, guid)
         .await
         .expect("school damage without the ignore-modifiers attribute");
     // `100 * (1 + 100/100)`.
@@ -90,8 +89,7 @@ async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() 
         800
     );
 
-    session
-        .execute_spell(gated_spell_id, guid)
+    exec_spell(&mut session, gated_spell_id, guid)
         .await
         .expect("school damage with the ignore-damage-modifiers attribute");
     assert_eq!(
@@ -104,8 +102,7 @@ async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() 
         700
     );
 
-    session
-        .execute_spell(caster_modifier_gated_spell_id, guid)
+    exec_spell(&mut session, caster_modifier_gated_spell_id, guid)
         .await
         .expect("school damage with the ignore-caster-modifiers attribute");
     assert_eq!(
@@ -144,8 +141,7 @@ async fn spell_school_damage_applies_ice_lance_frozen_triple_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("Ice Lance against a target that is not frozen");
     assert_eq!(
@@ -167,8 +163,7 @@ async fn spell_school_damage_applies_ice_lance_frozen_triple_like_cpp() {
                 .modify_aura_state(wow_entities::AURA_STATE_FROZEN, true);
         })
         .expect("frozen creature");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("Ice Lance against a frozen target");
     // `100 * 3`.
@@ -216,8 +211,7 @@ async fn spell_school_damage_applies_drain_soul_wounded_double_like_cpp() {
             player.unit_mut().update_health_aura_states_like_cpp();
         })
         .expect("native caster Unit health phase");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("Drain Soul from a healthy caster");
     assert_eq!(
@@ -237,8 +231,7 @@ async fn spell_school_damage_applies_drain_soul_wounded_double_like_cpp() {
             player.unit_mut().update_health_aura_states_like_cpp();
         })
         .expect("native caster Unit health phase");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("Drain Soul from a wounded caster");
     // `100 * 2`.
@@ -301,8 +294,7 @@ async fn spell_direct_heal_applies_damage_done_versus_aurastate_like_cpp() {
         .apply_aura(90_990, player_guid, 30_000, 1)
         .expect("apply versus-aurastate healing aura");
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("direct heal against a defensive-aurastate target");
     // `100 * (1 + 100/100)`.
@@ -370,8 +362,7 @@ async fn spell_direct_heal_respects_ignore_healing_modifiers_like_cpp() {
     spell_store.insert_spell_misc_attributes_for_difficulty_like_cpp(gated_spell_id, 0, attributes);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(plain_spell_id, guid)
+    exec_spell(&mut session, plain_spell_id, guid)
         .await
         .expect("direct heal without the ignore-healing-modifiers attribute");
     // `(100 + 100 * 0.5) * 1.5`.
@@ -385,8 +376,7 @@ async fn spell_direct_heal_respects_ignore_healing_modifiers_like_cpp() {
         325
     );
 
-    session
-        .execute_spell(gated_spell_id, guid)
+    exec_spell(&mut session, gated_spell_id, guid)
         .await
         .expect("direct heal with the ignore-healing-modifiers attribute");
     // The early-out only gates the percentage chain: the flat spell-power

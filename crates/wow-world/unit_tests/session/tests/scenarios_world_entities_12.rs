@@ -490,20 +490,20 @@ async fn spell_effect_grant_battle_pet_experience_requires_creature_target_like_
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented spell should execute as a no-op without unitTarget creature metadata");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented spell should execute as a no-op without unitTarget creature metadata");
 
     let pet = session
         .represented_battle_pet_like_cpp(pet_guid)

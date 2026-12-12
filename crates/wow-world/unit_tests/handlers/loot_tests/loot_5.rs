@@ -456,7 +456,7 @@ async fn loot_money_zero_money_still_notifies_like_cpp() {
     assert_eq!(sent.read_uint64().unwrap(), 0);
     assert_eq!(sent.read_uint64().unwrap(), 0);
     assert!(sent.read_bit().unwrap());
-    assert_eq!(session.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&session), 0);
     assert!(session.loot.is_active_loot_guid(loot_guid));
 }
 #[tokio::test]
@@ -583,7 +583,7 @@ async fn loot_money_consumes_all_active_loot_views_like_cpp() {
         wow_constants::ServerOpcodes::LootMoneyNotify as u16
     );
     assert_eq!(sent.read_uint64().unwrap(), 7);
-    assert_eq!(session.player_gold_like_cpp(), 10);
+    assert_eq!(player_gold(&session), 10);
     assert_eq!(
         session
             .loot
@@ -676,7 +676,7 @@ async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
 
     session.handle_loot_money(loot_money_packet()).await;
 
-    assert_eq!(session.player_gold_like_cpp(), 7);
+    assert_eq!(player_gold(&session), 7);
     assert!(
         session
             .player_quest_gameplay_snapshot_like_cpp()
@@ -810,7 +810,7 @@ async fn loot_money_splits_corpse_gold_to_near_group_members_like_cpp() {
     assert_eq!(sent.read_uint64().unwrap(), 4);
     assert_eq!(sent.read_uint64().unwrap(), 0);
     assert!(!sent.read_bit().unwrap());
-    assert_eq!(session.player_gold_like_cpp(), 4);
+    assert_eq!(player_gold(&session), 4);
     assert_eq!(
         session
             .loot

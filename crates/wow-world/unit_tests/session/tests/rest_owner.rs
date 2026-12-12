@@ -197,7 +197,7 @@ fn native_rest_bonus_set_and_add_match_previous_projection_for_active_and_detach
                     let mask = if add {
                         session.add_represented_xp_rest_bonus_like_cpp(bonus)
                     } else {
-                        session.set_represented_xp_rest_bonus_like_cpp(bonus)
+                        set_xp_rest_bonus(&mut session, bonus)
                     };
                     assert_eq!(mask, expected_mask);
                     assert_eq!(
@@ -320,7 +320,7 @@ fn rest_mutation_runs_once_under_active_and_detached_owner_and_matches_old_proje
                     )
                 };
                 session.with_owned_player_mut_like_cpp(prepare).unwrap();
-                assert!(session.replace_player_rest_state_like_cpp(state.clone()));
+                assert!(replace_rest_state(&mut session, state.clone()));
                 let expected = session.with_owned_player_like_cpp(projection).unwrap();
                 session.with_owned_player_mut_like_cpp(prepare).unwrap();
                 let calls = std::cell::Cell::new(0);

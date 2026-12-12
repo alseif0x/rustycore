@@ -378,7 +378,7 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
                         if saved {
                             session.fixture_mark_player_skills_saved_like_cpp();
                         } else {
-                            session.fixture_clear_player_skill_tombstones_like_cpp();
+                            clear_skill_tombstones(&mut session);
                         }
                         let expected = session.with_owned_player_like_cpp(projection);
                         session.with_owned_player_mut_like_cpp(prepare).unwrap();

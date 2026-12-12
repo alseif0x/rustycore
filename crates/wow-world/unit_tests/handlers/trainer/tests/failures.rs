@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 use wow_constants::ClientOpcodes;
 use wow_handler::{PacketProcessing, SessionStatus};
 
@@ -23,7 +24,7 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -51,7 +52,7 @@ async fn missing_character_database_never_charges_grants_or_publishes() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -79,7 +80,7 @@ async fn insufficient_money_uses_prepared_effective_price_without_mutation() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 19);
+    assert_eq!(player_gold(&fixture.session), 19);
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),
         TrainerBuyFailed {
@@ -301,7 +302,7 @@ async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure(
             DEFAULT_TRAINER_ID as i32,
         )
     );
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(fixture.send_rx.try_recv().is_err());
 }
 

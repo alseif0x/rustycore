@@ -68,30 +68,30 @@ async fn cast_sickness_with_visual(
     cast_id_counter: i64,
     packet_visual_id: u32,
 ) -> Result<(), &'static str> {
-    session
-        .execute_spell_with_visual_and_target_data(
-            SICKNESS_SPELL,
-            player_guid,
-            ObjectGuid::create_world_object(
-                HighGuid::Cast,
-                3,
-                1,
-                571,
-                0,
-                SICKNESS_SPELL as u32,
-                cast_id_counter,
-            ),
-            SpellCastVisual {
-                spell_visual_id: packet_visual_id,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x0000_0002,
-                unit: player_guid,
-                ..Default::default()
-            },
-        )
-        .await
+    exec_spell_vt(
+        session,
+        SICKNESS_SPELL,
+        player_guid,
+        ObjectGuid::create_world_object(
+            HighGuid::Cast,
+            3,
+            1,
+            571,
+            0,
+            SICKNESS_SPELL as u32,
+            cast_id_counter,
+        ),
+        SpellCastVisual {
+            spell_visual_id: packet_visual_id,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x0000_0002,
+            unit: player_guid,
+            ..Default::default()
+        },
+    )
+    .await
 }
 
 fn sickness_provenance(session: &WorldSession) -> wow_entities::AuraCastProvenanceLikeCpp {
@@ -360,34 +360,34 @@ async fn unavailable_visual_rejects_before_power_and_server_cast_id_is_allocated
 
     assert_eq!(sickness_mana(&session), 100);
     assert_eq!(
-        session
-            .execute_spell_with_visual_and_target_data_with_metadata(
-                SICKNESS_SPELL,
-                player_guid,
-                ObjectGuid::create_world_object(
-                    HighGuid::Cast,
-                    3,
-                    1,
-                    571,
-                    0,
-                    SICKNESS_SPELL as u32,
-                    43_892,
-                ),
-                SpellCastVisual {
-                    spell_visual_id: 44_444,
-                    script_visual_id: 0,
-                },
-                SpellTargetData {
-                    flags: 0x0000_0002,
-                    unit: player_guid,
-                    ..Default::default()
-                },
-                wow_entities::SpellCastMetadata {
-                    from_client: true,
-                    ..Default::default()
-                },
-            )
-            .await,
+        exec_spell_vtm(
+            &mut session,
+            SICKNESS_SPELL,
+            player_guid,
+            ObjectGuid::create_world_object(
+                HighGuid::Cast,
+                3,
+                1,
+                571,
+                0,
+                SICKNESS_SPELL as u32,
+                43_892,
+            ),
+            SpellCastVisual {
+                spell_visual_id: 44_444,
+                script_visual_id: 0,
+            },
+            SpellTargetData {
+                flags: 0x0000_0002,
+                unit: player_guid,
+                ..Default::default()
+            },
+            wow_entities::SpellCastMetadata {
+                from_client: true,
+                ..Default::default()
+            },
+        )
+        .await,
         Err("Missing SpellXSpellVisual store for selected aura creation")
     );
     assert_eq!(sickness_mana(&session), 100);
@@ -429,34 +429,34 @@ async fn visual_override_potential_rejects_before_power_and_publication() {
     let player_guid = session.player_guid().expect("canonical Player GUID");
 
     assert_eq!(
-        session
-            .execute_spell_with_visual_and_target_data_with_metadata(
-                SICKNESS_SPELL,
-                player_guid,
-                ObjectGuid::create_world_object(
-                    HighGuid::Cast,
-                    3,
-                    1,
-                    571,
-                    0,
-                    SICKNESS_SPELL as u32,
-                    43_902,
-                ),
-                SpellCastVisual {
-                    spell_visual_id: 44_444,
-                    script_visual_id: 0,
-                },
-                SpellTargetData {
-                    flags: 0x0000_0002,
-                    unit: player_guid,
-                    ..Default::default()
-                },
-                wow_entities::SpellCastMetadata {
-                    from_client: true,
-                    ..Default::default()
-                },
-            )
-            .await,
+        exec_spell_vtm(
+            &mut session,
+            SICKNESS_SPELL,
+            player_guid,
+            ObjectGuid::create_world_object(
+                HighGuid::Cast,
+                3,
+                1,
+                571,
+                0,
+                SICKNESS_SPELL as u32,
+                43_902,
+            ),
+            SpellCastVisual {
+                spell_visual_id: 44_444,
+                script_visual_id: 0,
+            },
+            SpellTargetData {
+                flags: 0x0000_0002,
+                unit: player_guid,
+                ..Default::default()
+            },
+            wow_entities::SpellCastMetadata {
+                from_client: true,
+                ..Default::default()
+            },
+        )
+        .await,
         Err("Selected aura visual override source/order is unavailable")
     );
     assert_eq!(sickness_mana(&session), 100);

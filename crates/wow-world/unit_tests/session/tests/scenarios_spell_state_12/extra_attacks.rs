@@ -40,8 +40,7 @@ async fn spell_add_extra_attacks_effect_records_selected_target_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectAddExtraAttacks should execute");
 
@@ -131,8 +130,7 @@ async fn spell_add_extra_attacks_prefers_last_damaged_target_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented primary EffectAddExtraAttacks should execute");
 
@@ -181,8 +179,7 @@ async fn spell_add_extra_attacks_without_target_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("target-less represented EffectAddExtraAttacks should execute as C++ no-op");
 

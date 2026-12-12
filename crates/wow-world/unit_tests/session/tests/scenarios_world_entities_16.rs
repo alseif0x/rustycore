@@ -582,7 +582,7 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
         .expect("canonical Player quest owner after reward");
     assert!(!quests.statuses_like_cpp().contains_key(&9_223));
     assert!(quests.rewarded_quest_ids_like_cpp().contains(&9_223));
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -647,7 +647,7 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(9_225)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]

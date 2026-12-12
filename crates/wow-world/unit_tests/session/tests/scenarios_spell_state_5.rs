@@ -544,19 +544,19 @@ async fn summon_object_slot_live_spell_without_focus_creates_visible_slotted_go_
         ),
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 703,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("live non-focus slotted GameObject summon should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 703,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("live non-focus slotted GameObject summon should execute");
 
     let summoned_guid = session
         .core
@@ -623,19 +623,19 @@ async fn summon_object_wild_live_spell_with_focus_uses_focus_orientation_like_cp
         0,
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 705,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("focus-backed wild GameObject summon should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 705,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("focus-backed wild GameObject summon should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -715,19 +715,19 @@ async fn focus_implicit_destination_uses_effect_facing_when_spell_attr4_requests
         0,
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 710,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("focus implicit destination with facing attr should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 710,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("focus implicit destination with facing attr should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -821,19 +821,19 @@ async fn db_implicit_destination_or_db_uses_spell_target_position_like_cpp() {
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 711,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("OR_DB implicit destination with DB target should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 711,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("OR_DB implicit destination with DB target should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");

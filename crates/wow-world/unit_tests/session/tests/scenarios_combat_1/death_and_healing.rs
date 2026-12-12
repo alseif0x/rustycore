@@ -75,8 +75,7 @@ async fn primary_heal_max_health_nonzero_damage_heals_target_missing_health_like
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented primary heal-max-health should execute");
 

@@ -48,8 +48,7 @@ async fn spell_threat_effect_adds_creature_threat_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented EffectThreat should execute");
 
@@ -117,11 +116,7 @@ async fn spell_modify_threat_percent_scales_existing_creature_threat_like_cpp() 
                 .add_threat(player_guid, 120.0);
         })
         .unwrap();
-    session.sync_represented_creature_threat_to_canonical_like_cpp(
-        creature_guid,
-        player_guid,
-        120.0,
-    );
+    sync_creature_threat(&mut session, creature_guid, player_guid, 120.0);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -133,8 +128,7 @@ async fn spell_modify_threat_percent_scales_existing_creature_threat_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented EffectModifyThreatPercent should execute");
 
@@ -254,15 +248,15 @@ async fn spell_taunt_effect_matches_caster_threat_to_highest_like_cpp() {
                 counter,
             )
         };
-        session
-            .execute_spell_with_visual(
-                spell_id,
-                creature_guid,
-                cast_id,
-                wow_packet::packets::spell::SpellCastVisual::default(),
-            )
-            .await
-            .expect("represented EffectTaunt should execute");
+        exec_spell_visual(
+            &mut session,
+            spell_id,
+            creature_guid,
+            cast_id,
+            wow_packet::packets::spell::SpellCastVisual::default(),
+        )
+        .await
+        .expect("represented EffectTaunt should execute");
 
         let (taunt_provenance, next_cast_counter) = {
             let mut manager = canonical.lock().unwrap();
@@ -430,20 +424,20 @@ async fn spell_threat_effect_skips_dead_caster_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            Default::default(),
-            wow_entities::SpellCastMetadata {
-                actual_spell_difficulty_id_like_cpp: Some(0),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("dead caster EffectThreat should execute as C++ no-op");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        Default::default(),
+        wow_entities::SpellCastMetadata {
+            actual_spell_difficulty_id_like_cpp: Some(0),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("dead caster EffectThreat should execute as C++ no-op");
 
     let legacy_threat = manager
         .lock()

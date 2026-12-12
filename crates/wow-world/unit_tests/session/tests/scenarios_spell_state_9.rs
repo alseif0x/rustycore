@@ -408,19 +408,19 @@ async fn add_farsight_live_spell_sets_session_seer_to_created_dynamic_object_lik
     configure_add_farsight_live_session_like_cpp(&mut session, &canonical, player_guid, spell_id);
     assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 678,
-                script_visual_id: 0,
-            },
-            add_farsight_target_data(Some(destination)),
-        )
-        .await
-        .expect("live AddFarsight spell should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 678,
+            script_visual_id: 0,
+        },
+        add_farsight_target_data(Some(destination)),
+    )
+    .await
+    .expect("live AddFarsight spell should execute");
 
     let seer_guid = session
         .represented_seer_guid_like_cpp()
@@ -461,19 +461,19 @@ async fn add_farsight_live_spell_without_destination_keeps_session_seer_like_cpp
 
     configure_add_farsight_live_session_like_cpp(&mut session, &canonical, player_guid, spell_id);
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 679,
-                script_visual_id: 0,
-            },
-            add_farsight_target_data(None),
-        )
-        .await
-        .expect("missing AddFarsight destination is a no-op effect, not a spell failure");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 679,
+            script_visual_id: 0,
+        },
+        add_farsight_target_data(None),
+    )
+    .await
+    .expect("missing AddFarsight destination is a no-op effect, not a spell failure");
 
     assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
     assert_eq!(
@@ -510,19 +510,19 @@ async fn add_farsight_live_spell_already_has_viewpoint_keeps_session_seer_like_c
         })
         .expect("canonical player should exist");
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 680,
-                script_visual_id: 0,
-            },
-            add_farsight_target_data(Some(Position::new(150.0, 250.0, 35.0, 1.0))),
-        )
-        .await
-        .expect("AlreadyHasViewpoint is represented as no-op SetSeer consumption");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 680,
+            script_visual_id: 0,
+        },
+        add_farsight_target_data(Some(Position::new(150.0, 250.0, 35.0, 1.0))),
+    )
+    .await
+    .expect("AlreadyHasViewpoint is represented as no-op SetSeer consumption");
 
     assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
     let guard = canonical.lock().unwrap();

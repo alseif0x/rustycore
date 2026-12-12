@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::set_xp_rest_bonus;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -56,7 +57,7 @@ impl WorldSession {
             else {
                 return 0;
             };
-            return self.set_represented_xp_rest_bonus_like_cpp(current + rest_bonus);
+            return set_xp_rest_bonus(self, current + rest_bonus);
         }
         let at_max = crate::session::hub_ref(self).player_is_at_configured_max_level_like_cpp();
         let raf = self.represented_recruit_a_friend_xp_rest_state_applies_like_cpp();

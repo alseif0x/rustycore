@@ -142,7 +142,8 @@ fn verify_player_spell_publication_with_logging(
         (source_packet, observer_packet)
     } else {
         let packet = spell_start_bytes(source_guid);
-        source.publish_player_cast_frame_like_cpp(
+        publish_cast_frame(
+            &mut source,
             SpellCastMetadata {
                 client_cast_id: Some(ObjectGuid::new(6, 0xA1)),
                 prepared_residence_revision: Some(source_revision),

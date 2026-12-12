@@ -36,8 +36,7 @@ async fn spell_dismiss_pet_effect_row_clears_represented_pet_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, pet_guid)
+    exec_spell(&mut session, spell_id, pet_guid)
         .await
         .expect("represented dismiss-pet spell row should execute");
 
@@ -90,8 +89,7 @@ async fn spell_dismiss_pet_effect_row_requires_represented_pet_target_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_pet_guid)
+    exec_spell(&mut session, spell_id, other_pet_guid)
         .await
         .expect("represented dismiss-pet non-active pet target should no-op");
 

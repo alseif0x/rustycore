@@ -70,8 +70,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, target_guid)
+    exec_spell(&mut session, spell_id, target_guid)
         .await
         .expect("represented EffectDuel should execute");
     target_session
@@ -200,8 +199,7 @@ async fn spell_duel_effect_ignores_target_already_dueling_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, target_guid)
+    exec_spell(&mut session, spell_id, target_guid)
         .await
         .expect("represented EffectDuel target-with-duel should execute as C++ no-op");
 
@@ -246,8 +244,7 @@ async fn spell_modify_cooldown_effect_adjusts_trigger_spell_history_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectModifyCooldown should execute");
 
@@ -294,8 +291,7 @@ async fn spell_modify_charges_effect_restores_consumed_charges_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectModifySpellCharges should execute");
 
@@ -372,8 +368,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         })
         .expect("canonical Player history");
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented stuck spell should execute");
 

@@ -89,8 +89,7 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
         .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented creature damage-taken aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -213,8 +212,7 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
         .apply_creature_aura_like_cpp(mechanic_aura_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented creature mechanic aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -322,8 +320,7 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
         .apply_creature_aura_like_cpp(cheat_death_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented creature cheat-death aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -432,8 +429,7 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
         .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented caster school aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -543,8 +539,7 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
         .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented creature mechanic aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -672,8 +667,7 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
         .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented caster spell aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -789,8 +783,7 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
         .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
         .expect("represented caster label aura should apply");
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 

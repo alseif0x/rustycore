@@ -3,6 +3,7 @@
 //! Moved out of the battle_pet_purchase.rs root under #656; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn recovery_after_account_transfer_compensates_without_applying_or_publishing_like_cpp() {
@@ -30,7 +31,7 @@ async fn recovery_after_account_transfer_compensates_without_applying_or_publish
     assert_eq!(summary.applied, 0);
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(SAGA_MONEY));
     assert_eq!(fixture.store.money_mutations(), 1);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert_eq!(fixture.persistence.pet_count(), 0);
     assert_eq!(fixture.persistence.receipt_count(), 0);
     assert_eq!(
@@ -321,7 +322,7 @@ async fn zero_price_purchase_grants_the_free_pet_like_cpp() {
     assert_eq!(command.status, BattlePetPurchaseStatusLikeCpp::Completed);
     assert_eq!(command.price, 0);
     assert_eq!(fixture.persistence.species_count(SAGA_SPECIES), 1);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     // No money update packet for a zero charge; the pet and learned
     // spell still publish once.
     assert_eq!(

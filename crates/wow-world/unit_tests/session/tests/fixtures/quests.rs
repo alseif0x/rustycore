@@ -122,7 +122,7 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
     let currencies = session
         .player_currencies_like_cpp()
         .expect("handle-less currency fixture");
-    let gold = session.player_gold_like_cpp();
+    let gold = player_gold(&session);
     let reputation = session.reputation_mgr_like_cpp().cloned_state_like_cpp();
     install_canonical_player_owner_for_test(session, 0, 0);
     session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(

@@ -292,8 +292,7 @@ async fn world_dead_caster_late_checkcast_rejects_direct_spell_before_go() {
     configure_dead_player(&mut session, wow_constants::DeathState::Dead);
     install_dead_gate_spell(&mut session, spell_for_dead_gate(0), &[0], &[], true);
 
-    session
-        .execute_spell(DEAD_CAST_ID, player_guid)
+    exec_spell(&mut session, DEAD_CAST_ID, player_guid)
         .await
         .expect("late CheckCast publishes an ordinary dead-caster rejection");
 

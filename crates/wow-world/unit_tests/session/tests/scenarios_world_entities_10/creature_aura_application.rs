@@ -60,8 +60,7 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
     spell_store.insert(spell_id + 1, detect);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature aura should apply");
 
@@ -116,8 +115,7 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
 
     // The registered effect data also feeds the other creature-aura consumers:
     // a detect-range aura changes the creature's own aggro modifier.
-    session
-        .execute_spell(spell_id + 1, creature_guid)
+    exec_spell(&mut session, spell_id + 1, creature_guid)
         .await
         .expect("represented detect-range aura should apply");
     let detect_range = session
@@ -219,20 +217,20 @@ async fn creature_aura_without_original_caster_keeps_caster_override_like_cpp() 
     spell_store.insert(spell_id, aura);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-            SpellCastMetadata {
-                caster_guid_override: Some(creature_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("creature-caster aura should apply");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+        SpellCastMetadata {
+            caster_guid_override: Some(creature_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("creature-caster aura should apply");
 
     let aura_caster = session
         .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
@@ -322,8 +320,7 @@ async fn spell_apply_aura_on_creature_keeps_each_effect_slot_amount_like_cpp() {
     spell_store.insert(spell_id, debuff);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature aura should apply");
 

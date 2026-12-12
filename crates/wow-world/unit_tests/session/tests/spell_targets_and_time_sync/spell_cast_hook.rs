@@ -112,16 +112,16 @@ async fn spell_cast_runs_after_spell_go_before_the_effects_with_no_map_lock() {
     let probe = install_cast_probe(&mut session, &canonical);
     let before = map_object_count(&canonical);
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("the summon cast executes");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("the summon cast executes");
 
     assert_eq!(
         map_object_count(&canonical),
@@ -168,16 +168,16 @@ async fn a_cast_that_fails_before_spell_go_raises_no_spell_cast() {
     ])));
     let probe = install_cast_probe(&mut session, &canonical);
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("BAD_IMPLICIT_TARGETS is reported as a cast failure");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("BAD_IMPLICIT_TARGETS is reported as a cast failure");
 
     assert!(
         probe.seen.lock().unwrap().is_empty(),
@@ -212,20 +212,20 @@ async fn a_creature_caster_override_raises_no_spell_cast() {
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     let probe = install_cast_probe(&mut session, &canonical);
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-            SpellCastMetadata {
-                caster_guid_override: Some(creature_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("the creature cast executes");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+        SpellCastMetadata {
+            caster_guid_override: Some(creature_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("the creature cast executes");
 
     assert!(
         probe.seen.lock().unwrap().is_empty(),

@@ -264,25 +264,24 @@ async fn cast_offer(
     hit_guid: ObjectGuid,
     caster_guid: ObjectGuid,
 ) {
-    fixture
-        .session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            hit_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            wow_packet::packets::spell::SpellTargetData {
-                flags: 0x2,
-                unit: hit_guid,
-                ..Default::default()
-            },
-            SpellCastMetadata {
-                caster_guid_override: Some(caster_guid),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("represented resurrection spell execution");
+    exec_spell_vtm(
+        &mut fixture.session,
+        spell_id,
+        hit_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        wow_packet::packets::spell::SpellTargetData {
+            flags: 0x2,
+            unit: hit_guid,
+            ..Default::default()
+        },
+        SpellCastMetadata {
+            caster_guid_override: Some(caster_guid),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("represented resurrection spell execution");
 }
 
 fn decode_offer(bytes: &[u8]) -> DecodedOffer {

@@ -334,7 +334,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
         crate::session::hub_ref(&session).player_gender_like_cpp(),
         1
     );
-    assert_eq!(session.player_gold_like_cpp(), 1234);
+    assert_eq!(player_gold(&session), 1234);
     assert_eq!(session.player_xp_like_cpp(), 55);
     assert_eq!(session.known_spells_like_cpp(), &[118, 133]);
 }
@@ -409,7 +409,7 @@ fn offline_rested_xp_zero_logout_time_is_rejected_instead_of_cpp_wrap() {
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    let extra = session.apply_offline_xp_rest_bonus_like_cpp(0, 4_600, true);
+    let extra = apply_offline_rest_bonus(&mut session, 0, 4_600, true);
 
     assert_eq!(extra, 0.0);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
@@ -425,7 +425,7 @@ fn offline_rested_xp_future_logout_time_is_rejected_instead_of_cpp_wrap() {
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    let extra = session.apply_offline_xp_rest_bonus_like_cpp(4_601, 4_600, true);
+    let extra = apply_offline_rest_bonus(&mut session, 4_601, 4_600, true);
 
     assert_eq!(extra, 0.0);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
@@ -443,7 +443,7 @@ fn offline_rested_xp_login_does_not_modify_current_health_or_power_like_cpp() {
     session.set_loaded_player_powers_like_cpp([17, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    let extra = session.apply_offline_xp_rest_bonus_like_cpp(1_000, 4_600, true);
+    let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, true);
 
     assert!(extra > 0.0);
     assert_eq!(session.player_health_like_cpp(), 41);
@@ -483,7 +483,7 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
             .unwrap_or(false)
     );
 
-    let applied = session.apply_offline_xp_rest_bonus_like_cpp(1_000, 1_100, true);
+    let applied = apply_offline_rest_bonus(&mut session, 1_000, 1_100, true);
 
     assert!(
         applied > 0.0,
@@ -519,7 +519,7 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
 
     let bonus_after_offline_accrual = session.represented_xp_rest_bonus_like_cpp();
     assert_eq!(
-        session.update_represented_online_xp_rest_bonus_like_cpp(1_200),
+        update_online_rest_bonus(&mut session, 1_200),
         (0.0, 0),
         "C++ LoadRestBonus does not initialize RestMgr::_restTime"
     );

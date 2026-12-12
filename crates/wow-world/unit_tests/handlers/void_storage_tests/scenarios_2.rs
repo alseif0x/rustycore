@@ -3,6 +3,7 @@
 //! Moved out of the void_storage_tests.rs root under #683; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn withdrawal_store_plan_merges_before_empty_slots_with_atomic_overlays_like_cpp() {
@@ -466,7 +467,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
     packet.write_packed_guid(&item_guid);
     void_storage_transfer(&mut session, packet).await;
 
-    assert_eq!(session.player_gold_like_cpp(), 500_000);
+    assert_eq!(player_gold(&session), 500_000);
     let (bag, slot, inventory_item) = session
         .get_inventory_item_by_guid_like_cpp(item_guid)
         .expect("rolled-back deposit must remain in inventory");
@@ -504,7 +505,7 @@ async fn deposit_commits_typed_plan_before_runtime_publication_like_cpp() {
     )
     .await;
 
-    assert_eq!(session.player_gold_like_cpp(), 400_000);
+    assert_eq!(player_gold(&session), 400_000);
     assert!(
         session
             .get_inventory_item_by_guid_like_cpp(item_guid)
@@ -544,7 +545,7 @@ async fn deposit_unknown_commit_reconciles_from_durable_money_like_cpp() {
     )
     .await;
 
-    assert_eq!(session.player_gold_like_cpp(), 400_000);
+    assert_eq!(player_gold(&session), 400_000);
     assert!(
         session
             .get_inventory_item_by_guid_like_cpp(item_guid)
@@ -563,7 +564,7 @@ async fn deposit_indeterminate_commit_quarantines_without_runtime_publication_li
     )
     .await;
 
-    assert_eq!(session.player_gold_like_cpp(), 500_000);
+    assert_eq!(player_gold(&session), 500_000);
     assert!(
         session
             .get_inventory_item_by_guid_like_cpp(item_guid)
@@ -786,7 +787,7 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
     packet.write_packed_guid(&ObjectGuid::create_item(1, 77));
     void_storage_transfer(&mut session, packet).await;
 
-    assert_eq!(session.player_gold_like_cpp(), 500_000);
+    assert_eq!(player_gold(&session), 500_000);
     assert!(
         session
             .get_inventory_item_by_guid_like_cpp(deposit_guid)

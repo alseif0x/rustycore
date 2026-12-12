@@ -62,7 +62,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_primary_everyone_like_c
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     let reward_item = session
         .inventory_items_like_cpp()
         .values()
@@ -160,7 +160,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_fallback_like_cpp() {
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     let reward_item = session
         .inventory_items_like_cpp()
         .values()
@@ -264,7 +264,7 @@ async fn quest_giver_choose_reward_rejects_quest_package_wrong_faction_like_cpp(
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]

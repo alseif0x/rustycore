@@ -839,19 +839,19 @@ async fn bind_uses_cross_map_db_destination_and_misc_area_like_cpp() {
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 719,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("TARGET_DEST_DB bind should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 719,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("TARGET_DEST_DB bind should execute");
 
     assert_eq!(
         player_homebind(&session),

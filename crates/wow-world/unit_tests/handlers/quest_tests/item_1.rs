@@ -441,7 +441,7 @@ async fn quest_giver_choose_reward_rejects_missing_reward_item_template_like_cpp
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -505,7 +505,7 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     let item = session
         .inventory_items_like_cpp()
         .values()
@@ -578,7 +578,7 @@ async fn quest_giver_choose_reward_direct_choice_inventory_failure_sends_quest_f
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert_eq!(
         send_rx.try_recv().unwrap(),
         QuestGiverQuestFailed {
@@ -648,7 +648,7 @@ async fn quest_giver_choose_reward_fixed_reward_inventory_failure_sends_quest_fa
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert_eq!(
         send_rx.try_recv().unwrap(),
         QuestGiverQuestFailed {
@@ -707,7 +707,7 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     let reward_item = session
         .inventory_items_like_cpp()
         .values()
@@ -818,7 +818,7 @@ async fn quest_reward_item_definite_and_unknown_commit_fail_closed_before_public
                 .quest_state
                 .fixture_has_rewarded_quest_like_cpp(quest_id)
         );
-        assert_eq!(session.player_gold_like_cpp(), 5);
+        assert_eq!(player_gold(&session), 5);
         // The operation mutated the in-memory inventory while it planned, as
         // C++ `StoreNewItem` does before its save. Nothing durable changed, so
         // the session is quarantined instead of being left showing an item the
@@ -891,7 +891,7 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     let reward_item = session
         .inventory_items_like_cpp()
         .values()

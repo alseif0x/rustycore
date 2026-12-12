@@ -33,7 +33,7 @@ impl WorldSession {
     pub(in crate::session) fn clear_player_skill_tombstones_like_cpp(&mut self) {
         #[cfg(test)]
         if self.core.player_handle_like_cpp.is_none() {
-            self.fixture_clear_player_skill_tombstones_like_cpp();
+            crate::handlers::test_support::progression_helpers::clear_skill_tombstones(self);
             return;
         }
         let _ = self.core.with_owned_player_mut_like_cpp(

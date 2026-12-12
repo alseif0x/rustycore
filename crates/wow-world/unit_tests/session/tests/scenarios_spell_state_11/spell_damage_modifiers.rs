@@ -99,8 +99,7 @@ async fn spell_school_damage_applies_damage_done_versus_like_cpp() {
     session
         .apply_aura(90_961, player_guid, 30_000, 1)
         .expect("apply unrelated versus aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with an unrelated versus aura");
     assert_eq!(
@@ -116,8 +115,7 @@ async fn spell_school_damage_applies_damage_done_versus_like_cpp() {
     session
         .apply_aura(90_960, player_guid, 30_000, 1)
         .expect("apply matching versus aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with the matching versus aura");
     // `100 * (1 + 100/100)`.
@@ -230,8 +228,7 @@ async fn spell_school_damage_applies_damage_done_versus_aurastate_like_cpp() {
     session
         .apply_aura(90_981, player_guid, 30_000, 1)
         .expect("apply unrelated aurastate aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with an unrelated aurastate aura");
     assert_eq!(
@@ -247,8 +244,7 @@ async fn spell_school_damage_applies_damage_done_versus_aurastate_like_cpp() {
     session
         .apply_aura(90_980, player_guid, 30_000, 1)
         .expect("apply matching aurastate aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with the matching aurastate aura");
     // `100 * (1 + 100/100)`.
@@ -361,8 +357,7 @@ async fn spell_school_damage_applies_damage_done_for_mechanic_like_cpp() {
     session
         .apply_aura(90_984, player_guid, 30_000, 1)
         .expect("apply non-matching mechanic aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with a non-matching mechanic aura");
     assert_eq!(
@@ -378,8 +373,7 @@ async fn spell_school_damage_applies_damage_done_for_mechanic_like_cpp() {
     session
         .apply_aura(90_983, player_guid, 30_000, 1)
         .expect("apply matching mechanic aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage with the matching mechanic aura");
     // `100 * (1 + 100/100)`.
@@ -525,8 +519,7 @@ async fn spell_school_damage_applies_damage_percent_done_by_target_aura_mechanic
                 .add_applied(wow_entities::AppliedAuraRef::new(90_986, player_guid, 0, 1));
         })
         .expect("creature with an unrelated mechanic aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against an unrelated victim mechanic");
     assert_eq!(
@@ -548,8 +541,7 @@ async fn spell_school_damage_applies_damage_percent_done_by_target_aura_mechanic
                 .add_applied(wow_entities::AppliedAuraRef::new(90_987, player_guid, 1, 1));
         })
         .expect("creature with the matching mechanic aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against the matching victim mechanic");
     // `100 * (1 + 100/100)`.

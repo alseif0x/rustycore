@@ -680,7 +680,7 @@ async fn loot_money_non_allowed_active_creature_does_not_take_coins_like_cpp() {
     session.handle_loot_money(loot_money_packet()).await;
 
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&session), 0);
     assert_eq!(
         session
             .loot

@@ -402,30 +402,30 @@ pub(super) async fn cast_sickness(
     player_guid: ObjectGuid,
     guid_counter: i64,
 ) -> Result<(), &'static str> {
-    session
-        .execute_spell_with_visual_and_target_data(
-            SICKNESS_SPELL,
-            player_guid,
-            ObjectGuid::create_world_object(
-                HighGuid::Cast,
-                3,
-                1,
-                571,
-                0,
-                SICKNESS_SPELL as u32,
-                guid_counter,
-            ),
-            SpellCastVisual {
-                spell_visual_id: 245_039,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x0000_0002,
-                unit: player_guid,
-                ..Default::default()
-            },
-        )
-        .await
+    exec_spell_vt(
+        session,
+        SICKNESS_SPELL,
+        player_guid,
+        ObjectGuid::create_world_object(
+            HighGuid::Cast,
+            3,
+            1,
+            571,
+            0,
+            SICKNESS_SPELL as u32,
+            guid_counter,
+        ),
+        SpellCastVisual {
+            spell_visual_id: 245_039,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x0000_0002,
+            unit: player_guid,
+            ..Default::default()
+        },
+    )
+    .await
 }
 
 #[tokio::test]
@@ -836,7 +836,7 @@ async fn selected_sickness_key_and_effect_resolution_failures_precede_spellgo_an
             session.catalogs.difficulty_store = None;
         }
 
-        let result = session.execute_spell(SICKNESS_SPELL, player_guid).await;
+        let result = exec_spell(&mut session, SICKNESS_SPELL, player_guid).await;
         assert_eq!(result, Err(expected_error));
         assert!(
             drain_packets(&send_rx).is_empty(),

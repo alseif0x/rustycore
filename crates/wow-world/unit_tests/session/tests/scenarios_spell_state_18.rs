@@ -446,8 +446,7 @@ async fn spell_cpp_null_primary_effect_is_represented_noop_like_cpp() {
 
     let mut observed_opcodes = Vec::new();
     for (spell_id, _) in primary_noop_spells {
-        session
-            .execute_spell(spell_id, player_guid)
+        exec_spell(&mut session, spell_id, player_guid)
             .await
             .expect("represented C++ EffectNULL primary field should no-op");
         observed_opcodes.extend(drain_server_opcodes(&send_rx));
@@ -522,8 +521,7 @@ async fn spell_dual_wield_effect_row_sets_canonical_player_flag_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented dual-wield spell row should execute");
 
@@ -600,8 +598,7 @@ async fn spell_titan_grip_effect_row_sets_canonical_player_flag_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented titan-grip spell row should execute");
 
@@ -673,8 +670,7 @@ async fn spell_dual_wield_effect_row_ignores_non_current_player_target_like_cpp(
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_guid)
+    exec_spell(&mut session, spell_id, other_guid)
         .await
         .expect("represented dual-wield non-current target should no-op");
 
@@ -745,8 +741,7 @@ async fn spell_parry_effect_row_sets_canonical_caster_flag_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_guid)
+    exec_spell(&mut session, spell_id, other_guid)
         .await
         .expect("represented parry spell row should set caster flag");
 
@@ -816,8 +811,7 @@ async fn spell_block_effect_row_sets_canonical_caster_flag_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_guid)
+    exec_spell(&mut session, spell_id, other_guid)
         .await
         .expect("represented block spell row should set caster flag");
 

@@ -331,19 +331,19 @@ async fn teleport_units_uses_cross_map_db_destination_for_player_like_cpp() {
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 717,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("TARGET_DEST_DB teleport should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 717,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("TARGET_DEST_DB teleport should execute");
 
     assert_eq!(
         session.pending_teleport_like_cpp(),
@@ -417,28 +417,28 @@ async fn teleport_units_target_dest_home_uses_represented_homebind_like_cpp() {
         Arc::new(std::collections::BTreeSet::new()),
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            player_guid,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 8690,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x0000_0042,
-                unit: player_guid,
-                dst_location: Some(wow_packet::packets::spell::TargetLocation {
-                    transport: ObjectGuid::EMPTY,
-                    position: Position::new(999.0, 998.0, 997.0, 0.0),
-                }),
-                map_id: Some(571),
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("TARGET_DEST_HOME hearthstone teleport should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        player_guid,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 8690,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x0000_0042,
+            unit: player_guid,
+            dst_location: Some(wow_packet::packets::spell::TargetLocation {
+                transport: ObjectGuid::EMPTY,
+                position: Position::new(999.0, 998.0, 997.0, 0.0),
+            }),
+            map_id: Some(571),
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("TARGET_DEST_HOME hearthstone teleport should execute");
 
     let bytes = send_rx.try_recv().expect("hearthstone SpellGo");
     let (packet_target, hit_targets) =
@@ -532,18 +532,18 @@ async fn teleport_units_target_dest_home_script_effect_requires_complete_hook_ab
             );
         }
 
-        let result = session
-            .execute_spell_with_visual_and_target_data(
-                spell_id,
-                player_guid,
-                ObjectGuid::EMPTY,
-                wow_packet::packets::spell::SpellCastVisual {
-                    spell_visual_id: 8690,
-                    script_visual_id: 0,
-                },
-                SpellTargetData::default(),
-            )
-            .await;
+        let result = exec_spell_vt(
+            &mut session,
+            spell_id,
+            player_guid,
+            ObjectGuid::EMPTY,
+            wow_packet::packets::spell::SpellCastVisual {
+                spell_visual_id: 8690,
+                script_visual_id: 0,
+            },
+            SpellTargetData::default(),
+        )
+        .await;
 
         assert_eq!(
             result,
@@ -589,19 +589,19 @@ async fn teleport_units_target_dest_home_without_homebind_is_noop_boundary_like_
     spell_store.insert(spell_id, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 8690,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("missing represented homebind keeps current bounded no-op");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 8690,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("missing represented homebind keeps current bounded no-op");
 
     assert_eq!(session.pending_teleport_like_cpp(), None);
     assert_ne!(session.core.state, SessionState::Transfer);
@@ -636,19 +636,19 @@ async fn teleport_units_without_destination_is_noop_like_cpp() {
     spell_store.insert(spell_id, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 718,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("destination-less teleport should execute as effect no-op");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 718,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("destination-less teleport should execute as effect no-op");
 
     assert_eq!(
         session.pending_teleport_like_cpp(),
@@ -699,28 +699,28 @@ async fn primary_teleport_units_uses_explicit_destination_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 730,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                dst_location: Some(wow_packet::packets::spell::TargetLocation {
-                    transport: ObjectGuid::EMPTY,
-                    position: destination,
-                }),
-                map_id: Some(1),
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented primary teleport should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 730,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            dst_location: Some(wow_packet::packets::spell::TargetLocation {
+                transport: ObjectGuid::EMPTY,
+                position: destination,
+            }),
+            map_id: Some(1),
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented primary teleport should execute");
 
     assert_eq!(
         session.pending_teleport_like_cpp(),

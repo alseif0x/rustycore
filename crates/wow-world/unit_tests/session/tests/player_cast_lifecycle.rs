@@ -258,7 +258,8 @@ fn reentry_changes_residence_revision_and_denies_prepared_cast_like_cpp() {
         .unwrap()
         .1;
     assert_ne!(first_revision, second_revision);
-    session.publish_player_cast_frame_like_cpp(
+    publish_cast_frame(
+        &mut session,
         prepared_cast(guid, first_revision).metadata,
         spell_start_bytes(guid),
     );
@@ -723,7 +724,8 @@ async fn normal_start_and_go_carry_cpp_cast_flags_like_cpp() {
         .and_then(|store| store.get(TEST_SPELL_ID))
         .cloned()
         .expect("the fixture spell");
-    let (go_data, go_flags) = session.player_cast_publication_like_cpp(
+    let (go_data, go_flags) = player_cast_pub(
+        &session,
         &spell,
         &SpellCastMetadata::default(),
         crate::session::player_cast::wire::PlayerCastPublicationPhaseLikeCpp::Go,
@@ -871,7 +873,8 @@ fn server_normal_physical_item_publication_keeps_actor_in_caster_unit() {
         "normal StartCooldown has no unconditional CooldownEvent publication"
     );
 
-    let (go_data, _) = session.player_cast_publication_like_cpp(
+    let (go_data, _) = player_cast_pub(
+        &session,
         &spell,
         &metadata,
         crate::session::player_cast::wire::PlayerCastPublicationPhaseLikeCpp::Go,

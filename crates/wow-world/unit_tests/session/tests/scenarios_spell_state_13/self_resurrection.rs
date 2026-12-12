@@ -236,24 +236,24 @@ async fn apply_native_self_resurrect_with_caster(
     let player_guid = session.player_guid().expect("fixture Player identity");
     let spell_id = 78_338_i32;
     install_self_resurrect_spell_like_cpp(session, spell_id, -35, 77);
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            wow_packet::packets::spell::SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..Default::default()
-            },
-            wow_entities::SpellCastMetadata {
-                actual_spell_difficulty_id_like_cpp: Some(0),
-                caster_guid_override: Some(caster_guid),
-                ..Default::default()
-            },
-        )
-        .await
+    exec_spell_vtm(
+        session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        wow_packet::packets::spell::SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..Default::default()
+        },
+        wow_entities::SpellCastMetadata {
+            actual_spell_difficulty_id_like_cpp: Some(0),
+            caster_guid_override: Some(caster_guid),
+            ..Default::default()
+        },
+    )
+    .await
 }
 
 #[tokio::test]
@@ -270,16 +270,16 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, -35, 77);
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            wow_packet::packets::spell::SpellTargetData::default(),
-        )
-        .await
-        .expect("represented self-resurrect flat effect should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        wow_packet::packets::spell::SpellTargetData::default(),
+    )
+    .await
+    .expect("represented self-resurrect flat effect should execute");
 
     assert!(session.player_is_alive_like_cpp());
     assert_eq!(session.player_health_like_cpp(), 35);
@@ -398,8 +398,7 @@ async fn spell_self_resurrect_percent_case_uses_max_health_and_mana_like_cpp() {
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 400);
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, 25, 999);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented self-resurrect percent effect should execute");
 
@@ -464,8 +463,7 @@ async fn spell_self_resurrect_skips_alive_player_like_cpp() {
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 40, 100);
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, -35, 77);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("alive player self-resurrect should be a C++ no-op");
 
@@ -706,8 +704,7 @@ async fn native_self_resurrect_current_native_setters_cap_flat_values() {
         .unwrap();
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, -200, 150);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("flat values are applied by the current native setters");
 
@@ -730,7 +727,11 @@ async fn native_self_resurrect_int_min_stops_before_resurrection_mutation() {
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 100);
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, i32::MIN, 77);
 
-    assert!(session.execute_spell(spell_id, player_guid).await.is_err());
+    assert!(
+        exec_spell(&mut session, spell_id, player_guid)
+            .await
+            .is_err()
+    );
 
     assert!(!session.player_is_alive_like_cpp());
     assert_eq!(session.player_health_like_cpp(), 0);

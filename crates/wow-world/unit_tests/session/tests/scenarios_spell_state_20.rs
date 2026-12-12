@@ -393,10 +393,7 @@ fn represented_spell_charge_restore_pops_last_charge_like_cpp() {
     record_loaded_spell_charge(&mut session, 7, 1_002, 1_040);
     mark_spell_charges_loaded(&mut session);
 
-    assert_eq!(
-        session.apply_modify_spell_charges_effect_like_cpp(1, 7, player_guid),
-        1
-    );
+    assert_eq!(apply_modify_charges(&mut session, 1, 7, player_guid), 1);
 
     assert_eq!(
         session
@@ -511,30 +508,30 @@ async fn spell_upgrade_heirloom_effect_uses_metadata_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                from_client: true,
-                misc: [44_000, 0],
-                cast_item_entry: Some(90_002),
-                cast_item_battle_pet_modifiers: None,
-                cast_flags_ex: wow_world_spell::CAST_FLAG_EX_USE_TOY_SPELL_LIKE_CPP,
-                original_cast_id: ObjectGuid::EMPTY,
-                unit_target_battle_pet_companion_guid: None,
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented upgrade-heirloom spell row should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            from_client: true,
+            misc: [44_000, 0],
+            cast_item_entry: Some(90_002),
+            cast_item_battle_pet_modifiers: None,
+            cast_flags_ex: wow_world_spell::CAST_FLAG_EX_USE_TOY_SPELL_LIKE_CPP,
+            original_cast_id: ObjectGuid::EMPTY,
+            unit_target_battle_pet_companion_guid: None,
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented upgrade-heirloom spell row should execute");
 
     assert_eq!(
         session.account_heirloom_rows_like_cpp(),
@@ -705,24 +702,24 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented battle-pet XP spell effect should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented battle-pet XP spell effect should execute");
 
     let pet = session
         .represented_battle_pet_like_cpp(pet_guid)
@@ -786,31 +783,31 @@ async fn spell_effect_uncage_battle_pet_rejects_disappeared_cast_item_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                cast_item_entry: Some(8_281),
-                cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
-                    source_item_guid: item_guid,
-                    species_id: 11,
-                    breed_data: 7 | (3 << 24),
-                    level: 3,
-                    display_id: 33,
-                }),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented cast should finish without applying a missing cast item");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            cast_item_entry: Some(8_281),
+            cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
+                source_item_guid: item_guid,
+                species_id: 11,
+                breed_data: 7 | (3 << 24),
+                level: 3,
+                display_id: 33,
+            }),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented cast should finish without applying a missing cast item");
 
     assert!(
         session

@@ -44,8 +44,7 @@ async fn spell_school_damage_applies_bonus_coefficient_from_ap_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(plain_spell_id, guid)
+    exec_spell(&mut session, plain_spell_id, guid)
         .await
         .expect("school damage without an AP coefficient");
     assert_eq!(
@@ -58,8 +57,7 @@ async fn spell_school_damage_applies_bonus_coefficient_from_ap_like_cpp() {
         900
     );
 
-    session
-        .execute_spell(ap_spell_id, guid)
+    exec_spell(&mut session, ap_spell_id, guid)
         .await
         .expect("school damage with a BonusCoefficientFromAP");
     // `100 + int32(3.0 * 100)`.
@@ -115,8 +113,7 @@ async fn spell_direct_heal_applies_bonus_coefficient_from_ap_like_cpp() {
     spell_store.insert(spell_id, heal);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("direct heal with a BonusCoefficientFromAP");
     // `100 + int32(2.0 * 100)`.
@@ -175,8 +172,7 @@ async fn spell_school_damage_ignores_the_flat_benefit_of_ignore_caster_modifiers
     spell_store.insert_spell_misc_attributes_for_difficulty_like_cpp(gated_spell_id, 0, attributes);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(plain_spell_id, guid)
+    exec_spell(&mut session, plain_spell_id, guid)
         .await
         .expect("school damage without the ignore-caster-modifiers attribute");
     // `100 + int32(100 * 0.5)`.
@@ -190,8 +186,7 @@ async fn spell_school_damage_ignores_the_flat_benefit_of_ignore_caster_modifiers
         850
     );
 
-    session
-        .execute_spell(gated_spell_id, guid)
+    exec_spell(&mut session, gated_spell_id, guid)
         .await
         .expect("school damage with the ignore-caster-modifiers attribute");
     // C++ returns before the flat advertised benefit as well.

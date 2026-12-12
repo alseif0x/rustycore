@@ -449,7 +449,7 @@ async fn quest_giver_choose_reward_accepts_existing_reward_currency_like_cpp() {
     assert!(canonical_player_has_rewarded_quest_like_cpp(
         &session, quest_id
     ));
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     assert_eq!(currency_qty(&session, currency_id), Some(5));
     assert_eq!(
         send_rx.try_recv().unwrap(),
@@ -530,7 +530,7 @@ async fn quest_giver_choose_reward_fixed_currency_rewards_like_cpp() {
     assert!(canonical_player_has_rewarded_quest_like_cpp(
         &session, quest_id
     ));
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
     assert_eq!(currency_qty(&session, currency_id), Some(7));
     assert_eq!(
         send_rx.try_recv().unwrap(),
@@ -611,7 +611,7 @@ async fn quest_giver_choose_reward_removes_timed_quest_before_rewards_like_cpp()
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_non_timed_quest_records_no_timed_removal_like_cpp() {
@@ -736,7 +736,7 @@ async fn quest_giver_choose_reward_emits_reward_skill_fields_like_cpp() {
         wow_packet::WorldPacket::from_bytes(&slot_update).server_opcode(),
         Some(wow_constants::ServerOpcodes::UpdateObject)
     );
-    assert_eq!(session.player_gold_like_cpp(), 42);
+    assert_eq!(player_gold(&session), 42);
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_records_title_and_talent_rewards_like_cpp() {

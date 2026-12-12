@@ -462,7 +462,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
     }));
     let mut xp_table = vec![0; 81];
     xp_table[80] = 10_000;
-    session.set_player_xp_table(Arc::new(xp_table));
+    set_xp_table(&mut session, Arc::new(xp_table));
     let mut stable = represented_hunter_pet_stable_like_cpp(42, 500);
     stable.active_pets[0].as_mut().unwrap().experience = 321;
     stable.active_pets[0].as_mut().unwrap().action_bar =

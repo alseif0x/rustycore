@@ -3,6 +3,7 @@
 //! Moved out of the battle_pet_purchase.rs root under #656; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn lost_journal_authority_defers_then_handoff_recovers_exactly_once_like_cpp() {
@@ -114,7 +115,7 @@ async fn cancelled_during_charge_pre_commit_leaves_no_trace_like_cpp() {
     assert_eq!(fixture.store.money_mutations(), 0);
     assert!(fixture.store.commands_snapshot().is_empty());
     assert_eq!(fixture.persistence.pet_count(), 0);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert!(!money_tracker.is_indeterminate_like_cpp());
     // No authority survived the cancellation: a fresh purchase works.
     let outcome =
@@ -304,7 +305,7 @@ async fn cancelled_before_compensation_refund_recovers_exactly_once_like_cpp() {
     );
     assert_eq!(restarted.persistence.species_count(SAGA_SPECIES), 3);
     // Login recovery staged the runtime restore without a values packet.
-    assert_eq!(restarted.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&restarted.session), SAGA_MONEY);
     assert_no_packets(&restarted);
 }
 
@@ -449,7 +450,7 @@ async fn handler_battle_pet_buy_runs_the_full_saga_like_cpp() {
     assert_eq!(commands[0].price, SAGA_PRICE);
     assert_eq!(commands[0].trainer_id, TRAINER_ID);
     assert_eq!(fixture.persistence.species_count(SAGA_SPECIES), 1);
-    assert_eq!(fixture.session.player_gold_like_cpp(), 750);
+    assert_eq!(player_gold(&fixture.session), 750);
     // Wire order with trainer visuals suppressed: money update, petAdded
     // journal update, dependent learned spell.
     assert_eq!(
@@ -706,7 +707,7 @@ async fn handler_castable_battle_pet_spell_fails_closed_before_money_like_cpp() 
         saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
     )
     .await;
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert!(
         !fixture
             .session
@@ -744,7 +745,7 @@ async fn handler_castable_battle_pet_spell_never_reaches_the_saga_even_uncapped_
         saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
     )
     .await;
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert_eq!(fixture.persistence.pet_count(), 1);
     assert!(fixture.store.commands_snapshot().is_empty());
     assert_eq!(

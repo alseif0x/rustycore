@@ -31,8 +31,7 @@ async fn spell_give_honor_effect_row_sends_pvp_credit_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented give-honor spell row should execute");
 
@@ -117,8 +116,7 @@ async fn spell_give_honor_effect_row_adds_honor_xp_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented give-honor spell row should add honor XP");
 
@@ -174,8 +172,7 @@ async fn spell_give_honor_effect_row_requires_current_player_target_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_player_guid)
+    exec_spell(&mut session, spell_id, other_player_guid)
         .await
         .expect("represented give-honor non-current player target should no-op");
 

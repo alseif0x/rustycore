@@ -21,8 +21,7 @@ async fn spell_energize_effect_restores_current_player_power_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectEnergize should execute");
 
@@ -96,8 +95,7 @@ async fn spell_energize_reports_the_applied_delta_and_over_energize_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectEnergize should execute");
 
@@ -140,8 +138,7 @@ async fn spell_energize_pct_effect_uses_target_max_power_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectEnergizePct should execute");
 
@@ -173,8 +170,7 @@ async fn spell_power_drain_effect_drains_current_player_active_power_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectPowerDrain should execute");
 
@@ -215,8 +211,7 @@ async fn spell_power_drain_publishes_take_target_power_execute_log_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectPowerDrain should execute");
 
@@ -283,8 +278,7 @@ async fn spell_power_drain_requires_active_power_type_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("mismatched represented EffectPowerDrain should be a no-op");
 
@@ -313,8 +307,7 @@ async fn spell_power_drain_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("negative represented EffectPowerDrain should execute as C++ no-op effect");
 
@@ -344,8 +337,7 @@ async fn spell_power_burn_effect_drains_power_and_damages_player_like_cpp_bounda
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectPowerBurn should execute");
 
@@ -370,7 +362,9 @@ async fn spell_power_burn_effect_drains_power_and_damages_player_like_cpp_bounda
     // Unit::Kill enters JUST_DIED; Player::KillPlayer must still run before CORPSE.
     crate::native_death_test_fixtures::prepare(&mut session);
     session.mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(5));
-    session.execute_spell(spell_id, player_guid).await.unwrap();
+    exec_spell(&mut session, spell_id, player_guid)
+        .await
+        .unwrap();
     assert_eq!(
         session.mutate_canonical_player_like_cpp(|player| (
             player.unit().data().health,
@@ -412,8 +406,7 @@ async fn spell_power_burn_scales_damage_by_the_value_multiplier_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectPowerBurn should execute");
 
@@ -484,12 +477,10 @@ async fn spell_energize_level_dependent_spells_scale_the_amount_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(blood_fury, player_guid)
+    exec_spell(&mut session, blood_fury, player_guid)
         .await
         .expect("represented Blood Fury should execute");
-    session
-        .execute_spell(burst_of_energy, player_guid)
+    exec_spell(&mut session, burst_of_energy, player_guid)
         .await
         .expect("represented Burst of Energy should execute");
 
@@ -536,8 +527,7 @@ async fn spell_energize_runic_mana_injector_engineering_bonus_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(injector, player_guid)
+    exec_spell(&mut session, injector, player_guid)
         .await
         .expect("represented Runic Mana Injector should execute");
     let without_skill = session
@@ -549,8 +539,7 @@ async fn spell_energize_runic_mana_injector_engineering_bonus_like_cpp() {
     );
 
     crate::session::hub_mut(&mut session).set_represented_player_skill_like_cpp(202, 1, 1, 450);
-    session
-        .execute_spell(injector, player_guid)
+    exec_spell(&mut session, injector, player_guid)
         .await
         .expect("represented Runic Mana Injector should execute for an engineer");
     let with_skill = session
@@ -621,11 +610,7 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
                 .add_threat(player_guid, 10.0);
         })
         .unwrap();
-    session.sync_represented_creature_threat_to_canonical_like_cpp(
-        creature_guid,
-        player_guid,
-        10.0,
-    );
+    sync_creature_threat(&mut session, creature_guid, player_guid, 10.0);
     // A threat entry would double the forwarded amount when modifiers applied.
     session.set_spell_threat_store(Arc::new(wow_data::SpellThreatStoreLikeCpp {
         entries_by_spell_id: HashMap::from([(
@@ -650,8 +635,7 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(energize_spell_id, player_guid)
+    exec_spell(&mut session, energize_spell_id, player_guid)
         .await
         .expect("represented energize should execute");
 
@@ -742,8 +726,7 @@ async fn spell_energize_interrupts_flagged_power_regen_like_cpp() {
         );
         session.set_spell_store(Arc::new(spell_store));
 
-        session
-            .execute_spell(spell_id, player_guid)
+        exec_spell(&mut session, spell_id, player_guid)
             .await
             .expect("represented EffectEnergize should execute");
 

@@ -470,10 +470,7 @@ async fn two_sessions_claim_one_authoritative_money_pool_exactly_once_like_cpp()
 
     let mut first = first_task.await.unwrap();
     let second = second_task.await.unwrap();
-    assert_eq!(
-        first.player_gold_like_cpp() + second.player_gold_like_cpp(),
-        9
-    );
+    assert_eq!(player_gold(&first) + player_gold(&second), 9);
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
     assert_eq!(
@@ -496,7 +493,7 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
     first.handle_loot_money(loot_money_packet()).await;
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
-    assert_eq!(first.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&first), 0);
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -508,7 +505,7 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
 
     first.set_loot_money_persistence_test_result_like_cpp(true);
     first.handle_loot_money(loot_money_packet()).await;
-    assert_eq!(first.player_gold_like_cpp(), 7);
+    assert_eq!(player_gold(&first), 7);
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -538,7 +535,7 @@ async fn stale_active_money_view_cannot_claim_replacement_generation_like_cpp() 
 
     first.handle_loot_money(loot_money_packet()).await;
 
-    assert_eq!(first.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&first), 0);
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
     assert_eq!(snapshot.generation, replacement_generation);
     assert_eq!(snapshot.loot.coins, 11);
@@ -582,7 +579,7 @@ async fn durable_money_delta_is_order_independent_near_gold_cap_like_cpp() {
         .handle_apply_loot_money_like_cpp_command(command(first_delta))
         .await;
 
-    assert_eq!(session.player_gold_like_cpp(), start + 5);
+    assert_eq!(player_gold(&session), start + 5);
     let opcodes = drain_server_opcodes_like_cpp(&send_rx);
     assert_eq!(
         opcodes,
@@ -631,7 +628,7 @@ async fn durable_old_generation_payout_does_not_touch_replacement_loot_like_cpp(
         })
         .await;
 
-    assert_eq!(first.player_gold_like_cpp(), 3);
+    assert_eq!(player_gold(&first), 3);
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
     assert_eq!(snapshot.loot.coins, 17);
     assert!(snapshot.loot.players_looting.contains(&first_guid));
@@ -673,8 +670,8 @@ async fn remote_group_money_is_one_atomic_durable_fanout_like_cpp() {
     second.process_represented_session_commands_like_cpp().await;
 
     // C++ divides integral copper and discards the remainder.
-    assert_eq!(first.player_gold_like_cpp(), 4);
-    assert_eq!(second.player_gold_like_cpp(), 4);
+    assert_eq!(player_gold(&first), 4);
+    assert_eq!(player_gold(&second), 4);
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)

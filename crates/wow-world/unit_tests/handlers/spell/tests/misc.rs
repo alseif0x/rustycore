@@ -170,8 +170,7 @@ async fn cancel_mod_speed_no_control_ignores_non_mover_guid_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(mod_speed_no_control_spell_store(12_345, false));
 
-    session
-        .execute_spell(12_345, player_guid)
+    exec_spell(&mut session, 12_345, player_guid)
         .await
         .expect("represented mod-speed-no-control aura should apply");
     let _ = drain_server_opcodes(&send_rx);

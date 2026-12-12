@@ -73,16 +73,14 @@ async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(threat_spell_id, creature_guid)
+    exec_spell(&mut session, threat_spell_id, creature_guid)
         .await
         .expect("represented EffectThreat should execute");
     assert_eq!(
         session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
         Some(35.0)
     );
-    session
-        .execute_spell(sanctuary_spell_id, player_guid)
+    exec_spell(&mut session, sanctuary_spell_id, player_guid)
         .await
         .expect("represented EffectSanctuary should execute");
 
