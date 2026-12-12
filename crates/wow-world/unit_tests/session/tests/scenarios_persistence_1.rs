@@ -676,8 +676,8 @@ fn account_mount_load_adds_faction_counterpart_like_cpp() {
         ],
         "C++ CollectionMgr::AddMount recursively stores the faction-specific counterpart with the same flags"
     );
-    assert!(session.known_spells_like_cpp().contains(&100));
-    assert!(session.known_spells_like_cpp().contains(&101));
+    assert!(known_spells(&session).contains(&100));
+    assert!(known_spells(&session).contains(&101));
     assert_eq!(
         session.account_mount_save_rows_like_cpp(),
         Some(vec![

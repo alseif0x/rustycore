@@ -51,13 +51,12 @@ fn white_swing_damage_rolls_the_published_range_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let swing = |session: &mut WorldSession| {
         session
@@ -159,24 +158,24 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            // C++ `Creature::UpdateLevelDependantStats` seeds
-            // `UNIT_MOD_ARMOR` from `CreatureBaseStats::GenerateArmor`.
-            creature.unit_mut().set_level(80);
-            creature.set_combat_log_stats_like_cpp(wow_entities::CreatureCombatLogStatsLikeCpp {
-                armor: 5_000,
-                ..Default::default()
-            });
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        // C++ `Creature::UpdateLevelDependantStats` seeds
+        // `UNIT_MOD_ARMOR` from `CreatureBaseStats::GenerateArmor`.
+        creature.unit_mut().set_level(80);
+        creature.set_combat_log_stats_like_cpp(wow_entities::CreatureCombatLogStatsLikeCpp {
+            armor: 5_000,
+            ..Default::default()
+        });
+    })
+    .unwrap();
 
-    let armor_before = session
-        .mutate_world_creature(guid, |creature| creature.combat_log_stats_like_cpp().armor)
-        .unwrap();
+    let armor_before = mut_creature(&mut session, guid, |creature| {
+        creature.combat_log_stats_like_cpp().armor
+    })
+    .unwrap();
     assert_eq!(armor_before, 5_000, "fixture armour must persist");
 
     let mitigation = session.represented_melee_armor_mitigation_like_cpp();

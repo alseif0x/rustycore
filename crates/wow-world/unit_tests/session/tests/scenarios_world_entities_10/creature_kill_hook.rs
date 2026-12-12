@@ -72,11 +72,10 @@ async fn a_player_kill_raises_creature_kill_once_with_no_map_lock() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
     let probe = install_kill_probe(&mut session, manager.clone());
-    let (entry, level, map_id) = session
-        .mutate_world_creature(guid, |creature| {
-            (creature.entry(), creature.level(), creature.map_id())
-        })
-        .expect("live creature");
+    let (entry, level, map_id) = mut_creature(&mut session, guid, |creature| {
+        (creature.entry(), creature.level(), creature.map_id())
+    })
+    .expect("live creature");
 
     apply_dmg(&mut session, None, guid, 100).await.unwrap();
     // A second blow on the corpse is no second `JUST_DIED`.

@@ -363,7 +363,8 @@ pub(crate) fn register_misc_test_creature(
         session,
     );
     session.set_player_faction_template_like_cpp(1);
-    session.register_world_creature(
+    super::world_entities_helpers::reg_creature(
+        session,
         571,
         Position::new(12.0, 0.0, 0.0, 0.0),
         misc_test_creature_create_data(guid, entry, npc_flags),

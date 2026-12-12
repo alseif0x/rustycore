@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mut_creature;
 
 #[tokio::test]
 async fn moving_creature_updates_stationary_observer_on_leaving_and_returning() {
@@ -31,12 +32,10 @@ async fn moving_creature_updates_stationary_observer_on_leaving_and_returning() 
         .map_mut()
         .load_grid(distant.x, distant.y);
     for destination in [far, near, distant, near] {
-        fixture
-            .session
-            .mutate_world_creature(fixture.creature, |creature| {
-                creature.set_ai_position(destination)
-            })
-            .expect("fixture creature belongs to this map");
+        mut_creature(&mut fixture.session, fixture.creature, |creature| {
+            creature.set_ai_position(destination)
+        })
+        .expect("fixture creature belongs to this map");
         let intents = fixture.tick();
         assert_eq!(intents.len(), 1);
         assert!(

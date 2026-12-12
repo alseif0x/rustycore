@@ -3,6 +3,7 @@
 //! Moved out of the battle_pet_purchase.rs root under #656; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
@@ -709,10 +710,7 @@ async fn handler_castable_battle_pet_spell_fails_closed_before_money_like_cpp() 
     .await;
     assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert!(
-        !fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&(SAGA_WRAPPER_LEARNED_SPELL as i32)),
+        !known_spells(&fixture.session).contains(&(SAGA_WRAPPER_LEARNED_SPELL as i32)),
         "the hybrid cast must not run while the planner rejects it"
     );
     assert_eq!(fixture.persistence.pet_count(), 0);

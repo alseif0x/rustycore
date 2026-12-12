@@ -146,15 +146,14 @@ async fn spell_school_damage_applies_damage_done_versus_aurastate_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
-        })
-        .expect("creature with an aura state");
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
+    })
+    .expect("creature with an aura state");
 
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {
@@ -510,15 +509,14 @@ async fn spell_school_damage_applies_damage_percent_done_by_target_aura_mechanic
         .expect("apply target-aura-mechanic damage aura");
 
     // The victim only carries an unrelated mechanic, so the aura does not apply.
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(90_986, player_guid, 0, 1));
-        })
-        .expect("creature with an unrelated mechanic aura");
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(90_986, player_guid, 0, 1));
+    })
+    .expect("creature with an unrelated mechanic aura");
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against an unrelated victim mechanic");
@@ -532,15 +530,14 @@ async fn spell_school_damage_applies_damage_percent_done_by_target_aura_mechanic
         900
     );
 
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(90_987, player_guid, 1, 1));
-        })
-        .expect("creature with the matching mechanic aura");
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(90_987, player_guid, 1, 1));
+    })
+    .expect("creature with the matching mechanic aura");
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against the matching victim mechanic");

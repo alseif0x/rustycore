@@ -60,19 +60,18 @@ fn neutral_creature_engaged_by_player_stays_engaged_and_attacks_back_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            // The player's first swing (damage 4): engage, then damage threat.
-            creature.engage_with_target_like_cpp(victim_guid);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(victim_guid, 4.0);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        // The player's first swing (damage 4): engage, then damage threat.
+        creature.engage_with_target_like_cpp(victim_guid);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(victim_guid, 4.0);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let candidates = vec![aggro_candidate_like_cpp(
         victim_guid,
         Position::new(11.0, 10.0, 0.0, 0.0),
@@ -138,12 +137,11 @@ fn neutral_creature_does_not_start_aggro_on_passer_by_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
     let passer_by = ObjectGuid::create_player(1, 91_347);
     let candidates = vec![aggro_candidate_like_cpp(
         passer_by,
@@ -164,11 +162,10 @@ fn neutral_creature_does_not_start_aggro_on_passer_by_like_cpp() {
 
     // Even with the base `MoveInLineOfSight` (`AggressorAI`), the start scan
     // stays hostile-only: the engaged clause never admits a new target.
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("AggressorAI", String::new());
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("AggressorAI", String::new());
+    })
+    .unwrap();
     let outcome = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
         &candidates,

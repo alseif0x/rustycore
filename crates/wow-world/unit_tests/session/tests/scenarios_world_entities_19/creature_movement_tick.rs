@@ -19,22 +19,21 @@ fn legacy_creature_movement_tick_once_moves_once_syncs_canonical_and_plans_fanou
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 25);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_default_movement_type_runtime_like_cpp(
-                wow_entities::MovementGeneratorType::Random,
-            );
-            let ai = creature.ai_ownership_mut();
-            ai.wander_delay_ms = 0;
-            ai.move_start_ms = 0;
-            ai.wander_radius = 3.0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x9008);
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                creature,
-                Duration::from_millis(10),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.set_default_movement_type_runtime_like_cpp(
+            wow_entities::MovementGeneratorType::Random,
+        );
+        let ai = creature.ai_ownership_mut();
+        ai.wander_delay_ms = 0;
+        ai.move_start_ms = 0;
+        ai.wander_radius = 3.0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x9008);
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            creature,
+            Duration::from_millis(10),
+        );
+    })
+    .unwrap();
 
     let mmap_config = MMapRuntimeConfigLikeCpp {
         enabled: false,
@@ -119,24 +118,23 @@ fn legacy_creature_movement_tick_once_uses_creature_visibility_override_like_cpp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 25);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_default_movement_type_runtime_like_cpp(
-                wow_entities::MovementGeneratorType::Random,
+    mut_creature(&mut session, guid, |creature| {
+        creature.set_default_movement_type_runtime_like_cpp(
+            wow_entities::MovementGeneratorType::Random,
+        );
+        let ai = creature.ai_ownership_mut();
+        ai.wander_delay_ms = 0;
+        ai.move_start_ms = 0;
+        ai.wander_radius = 3.0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x5757);
+        creature
+            .unit_mut()
+            .world_mut()
+            .set_visibility_distance_override_like_cpp(
+                wow_entities::VisibilityDistanceTypeLikeCpp::Gigantic,
             );
-            let ai = creature.ai_ownership_mut();
-            ai.wander_delay_ms = 0;
-            ai.move_start_ms = 0;
-            ai.wander_radius = 3.0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x5757);
-            creature
-                .unit_mut()
-                .world_mut()
-                .set_visibility_distance_override_like_cpp(
-                    wow_entities::VisibilityDistanceTypeLikeCpp::Gigantic,
-                );
-        })
-        .unwrap();
+    })
+    .unwrap();
 
     let mmap_config = MMapRuntimeConfigLikeCpp {
         enabled: false,
@@ -184,22 +182,21 @@ fn legacy_creature_movement_tick_publishes_the_canonical_runtime_state_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 25);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_default_movement_type_runtime_like_cpp(
-                wow_entities::MovementGeneratorType::Random,
-            );
-            let ai = creature.ai_ownership_mut();
-            ai.wander_delay_ms = 0;
-            ai.move_start_ms = 0;
-            ai.wander_radius = 3.0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x9011);
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                creature,
-                Duration::from_millis(10),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.set_default_movement_type_runtime_like_cpp(
+            wow_entities::MovementGeneratorType::Random,
+        );
+        let ai = creature.ai_ownership_mut();
+        ai.wander_delay_ms = 0;
+        ai.move_start_ms = 0;
+        ai.wander_radius = 3.0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x9011);
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            creature,
+            Duration::from_millis(10),
+        );
+    })
+    .unwrap();
 
     let mmap_config = MMapRuntimeConfigLikeCpp {
         enabled: false,

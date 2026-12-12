@@ -140,7 +140,8 @@ fn remove_world_creature_removes_canonical_map_object_like_cpp() {
     session.set_canonical_map_manager(manager);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -159,7 +160,7 @@ fn remove_world_creature_removes_canonical_map_object_like_cpp() {
         -1,
     );
 
-    assert!(session.remove_world_creature(guid).is_some());
+    assert!(remove_creature(&mut session, guid).is_some());
     let guard = canonical.lock().unwrap();
     assert!(
         guard
@@ -207,7 +208,8 @@ fn register_world_creature_applies_valid_terrain_swap_visible_map_like_cpp() {
     manager.lock().unwrap().create_world_map(571, 0);
     session.set_map_store(map_store);
     session.set_terrain_swap_store(terrain_swap_store);
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9001, 25),
@@ -256,7 +258,8 @@ fn register_world_creature_applies_db_phase_shift_like_cpp() {
     manager.lock().unwrap().create_world_map(571, 0);
     session.set_phase_store(phase_store);
     session.set_phase_group_store(phase_group_store);
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9001, 25),
@@ -412,18 +415,17 @@ fn creature_movement_phase_launches_real_move_spline_for_represented_wander() {
     let guid = test_creature_guid(77);
     register_test_creature(&mut session, manager, guid, 25);
     session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_default_movement_type_runtime_like_cpp(
-                wow_entities::MovementGeneratorType::Random,
-            );
-            let ai = creature.ai_ownership_mut();
-            ai.wander_delay_ms = 0;
-            ai.move_start_ms = 0;
-            ai.wander_radius = 3.0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x5757);
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.set_default_movement_type_runtime_like_cpp(
+            wow_entities::MovementGeneratorType::Random,
+        );
+        let ai = creature.ai_ownership_mut();
+        ai.wander_delay_ms = 0;
+        ai.move_start_ms = 0;
+        ai.wander_radius = 3.0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x5757);
+    })
+    .unwrap();
     session.core.client_visible_guids_like_cpp.insert(guid);
 
     let canonical = session.core.canonical_map_manager.clone().unwrap();
@@ -466,20 +468,19 @@ fn creature_movement_phase_launches_real_move_spline_for_represented_wander() {
     assert_eq!(packet_destination, Position::ZERO);
     assert!(!pkt.is_empty());
 
-    session
-        .mutate_world_creature(guid, |creature| {
-            let motion_spline = &creature.unit().subsystems().motion.spline;
-            assert!(motion_spline.enabled);
-            assert!(!motion_spline.finalized);
-            assert_eq!(motion_spline.spline_id, 2);
-            assert!(motion_spline.duration_ms > 0);
-            assert_eq!(motion_spline.final_destination, Some((10, 7, 0)));
-            assert_eq!(
-                creature.state(),
-                wow_entities::CreatureAiState::WalkingRandom
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        let motion_spline = &creature.unit().subsystems().motion.spline;
+        assert!(motion_spline.enabled);
+        assert!(!motion_spline.finalized);
+        assert_eq!(motion_spline.spline_id, 2);
+        assert!(motion_spline.duration_ms > 0);
+        assert_eq!(motion_spline.final_destination, Some((10, 7, 0)));
+        assert_eq!(
+            creature.state(),
+            wow_entities::CreatureAiState::WalkingRandom
+        );
+    })
+    .unwrap();
 }
 #[tokio::test]
 async fn spell_damage_syncs_canonical_creature_health() {
@@ -626,7 +627,7 @@ fn hostile_cast_level_threat_enters_combat_without_damage_like_cpp() {
         )]),
     }));
 
-    session.apply_spell_initial_threat_like_cpp(spell_id, caster_guid, creature_guid, false);
+    apply_spell_init_threat(&mut session, spell_id, caster_guid, creature_guid, false);
 
     let manager = manager.lock().unwrap();
     let creature = manager.find_creature(0, 0, creature_guid).unwrap();
@@ -851,16 +852,15 @@ async fn spell_damage_adds_threat_without_overwriting_current_victim_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 40);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(tank);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(tank, 100.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(tank);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(tank, 100.0);
+    })
+    .unwrap();
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await

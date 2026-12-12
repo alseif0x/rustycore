@@ -18,15 +18,14 @@ async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
-        })
-        .expect("creature with a defensive aura state");
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
+    })
+    .expect("creature with a defensive aura state");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[
         plain_spell_id,
@@ -154,15 +153,14 @@ async fn spell_school_damage_applies_ice_lance_frozen_triple_like_cpp() {
         900
     );
 
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .modify_aura_state(wow_entities::AURA_STATE_FROZEN, true);
-        })
-        .expect("frozen creature");
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .modify_aura_state(wow_entities::AURA_STATE_FROZEN, true);
+    })
+    .expect("frozen creature");
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("Ice Lance against a frozen target");
@@ -262,16 +260,15 @@ async fn spell_direct_heal_applies_damage_done_versus_aurastate_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.unit_mut().set_health(100);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
-        })
-        .expect("wounded creature with a defensive aura state");
+    mut_creature(&mut session, guid, |creature| {
+        creature.unit_mut().set_health(100);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .modify_aura_state(wow_entities::AURA_STATE_DEFENSIVE, true);
+    })
+    .expect("wounded creature with a defensive aura state");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[spell_id])));
     let mut spell_store =
@@ -326,11 +323,10 @@ async fn spell_direct_heal_respects_ignore_healing_modifiers_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.unit_mut().set_health(100);
-        })
-        .expect("wounded creature");
+    mut_creature(&mut session, guid, |creature| {
+        creature.unit_mut().set_health(100);
+    })
+    .expect("wounded creature");
     // `SpellHealingPctDone`: `ModHealingDonePercent = 1.5`.
     session
         .mutate_canonical_player_like_cpp(|player| {

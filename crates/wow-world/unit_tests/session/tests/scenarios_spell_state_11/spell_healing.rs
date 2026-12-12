@@ -217,11 +217,10 @@ async fn spell_direct_heal_scales_by_creature_missing_health_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.unit_mut().set_health(500);
-        })
-        .expect("damaged creature");
+    mut_creature(&mut session, guid, |creature| {
+        creature.unit_mut().set_health(500);
+    })
+    .expect("damaged creature");
 
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {

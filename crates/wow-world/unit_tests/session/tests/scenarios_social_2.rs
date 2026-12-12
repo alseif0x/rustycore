@@ -287,7 +287,8 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
         0,
     ));
     let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(summon, 9001, 25),

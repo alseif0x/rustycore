@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
@@ -17,12 +18,7 @@ async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publicat
     .await;
 
     assert_eq!(player_gold(&fixture.session), 100);
-    assert!(
-        !fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(!known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),
         TrainerBuyFailed {
@@ -52,12 +48,7 @@ async fn wrapper_ignores_covered_non_immunity_aura_like_cpp() {
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
 }
 
 #[tokio::test]
@@ -84,12 +75,7 @@ async fn wrapper_ignores_effect_immunity_for_an_unrelated_effect_like_cpp() {
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
 }
 
 #[tokio::test]
@@ -138,10 +124,7 @@ async fn wrapper_effect_immunity_removes_only_its_matching_effect_like_cpp() {
 
     assert_eq!(player_gold(&fixture.session), 75);
     assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL),
+        known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL),
         "C++ preserves the non-immunized learn effect bit"
     );
     assert!(
@@ -184,12 +167,7 @@ async fn wrapper_matches_negative_aura_link_to_the_cast_spell_like_cpp() {
     )
     .await;
     assert_eq!(player_gold(&matching.session), 75);
-    assert!(
-        !matching
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(!known_spells(&matching.session).contains(&WRAPPER_LEARNED_SPELL));
 }
 
 #[tokio::test]
@@ -216,12 +194,7 @@ async fn wrapper_with_full_immunity_still_charges_and_publishes_visuals_like_cpp
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    assert!(
-        !fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(!known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),
         wow_packet::packets::update::UpdateObject::player_money_update(
@@ -339,10 +312,7 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
     assert_eq!(fixture.session.core.current_map_difficulty_id_like_cpp(), 2);
     assert_eq!(player_gold(&fixture.session), 75);
     assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL),
+        known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL),
         "the retained difficulty-0 aura must not acquire its map-difficulty-2 immunity effect"
     );
 }
@@ -371,12 +341,7 @@ async fn wrapper_effect_no_immunity_attribute_bypasses_effect_immunity_like_cpp(
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
 }
 
 #[tokio::test]
@@ -403,12 +368,7 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    assert!(
-        fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
 
     let mut linked_id_immunity = trainer_wrapper_fixture();
     install_wrapper_and_aura_catalog(&mut linked_id_immunity.session, 999, 37, 36, 0, 0x2000_0000);
@@ -424,10 +384,5 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
     )
     .await;
     assert_eq!(player_gold(&linked_id_immunity.session), 75);
-    assert!(
-        !linked_id_immunity
-            .session
-            .known_spells_like_cpp()
-            .contains(&WRAPPER_LEARNED_SPELL)
-    );
+    assert!(!known_spells(&linked_id_immunity.session).contains(&WRAPPER_LEARNED_SPELL));
 }

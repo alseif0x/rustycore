@@ -37,7 +37,7 @@ fn creature_kill_reputation_applies_generic_and_faction_auras_like_cpp() {
         ),
     );
 
-    session.reward_reputation_from_creature_kill_like_cpp(9001, creature_guid, 80, 1.0);
+    reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
     assert_eq!(
         session
@@ -116,7 +116,7 @@ fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_l
     session.set_faction_store(Arc::new(faction_store));
     session.set_creature_onkill_reputation_store(Arc::new(onkill_store));
 
-    session.reward_reputation_from_creature_kill_like_cpp(9001, creature_guid, 80, 1.0);
+    reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
     assert_eq!(
         session
@@ -184,7 +184,7 @@ fn creature_kill_reputation_respects_team_dependent_horde_branch_like_cpp() {
     session.set_faction_store(Arc::new(faction_store));
     session.set_creature_onkill_reputation_store(Arc::new(onkill_store));
 
-    session.reward_reputation_from_creature_kill_like_cpp(9001, creature_guid, 80, 1.0);
+    reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
     assert_eq!(
         session
@@ -214,7 +214,8 @@ fn register_world_creature_mirrors_existing_canonical_map_like_cpp() {
     session.set_canonical_map_manager(manager);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -285,7 +286,8 @@ fn register_world_creature_preserves_create_state_in_canonical_like_cpp() {
     session.set_canonical_map_manager(manager);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         create_data.clone(),
@@ -373,7 +375,8 @@ fn register_world_creature_hydrates_db_waypoint_path_like_cpp() {
         (path_id == 77_001).then_some(path.clone())
     }));
     session.core.current_map_id = 571;
-    session.register_world_creature_with_flags_extra_movement_and_default_motion_like_cpp(
+    reg_creature_full(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -460,7 +463,8 @@ fn register_world_creature_applies_addon_lifecycle_like_cpp() {
         (path_id == 77_002).then_some(path.clone())
     }));
     session.core.current_map_id = 571;
-    session.register_world_creature_with_flags_extra_movement_and_default_motion_like_cpp(
+    reg_creature_full(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -557,7 +561,8 @@ fn registered_creature_addon_aura_effects_feed_canonical_consumers_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&manager));
     manager.lock().unwrap().create_world_map(571, 0);
     session.core.current_map_id = 571;
-    session.register_world_creature_with_flags_extra_movement_and_default_motion_like_cpp(
+    reg_creature_full(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -723,7 +728,8 @@ fn mutate_world_creature_relocates_canonical_map_object_like_cpp() {
     session.set_canonical_map_manager(manager);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(10.0, 20.0, 30.0, 1.0),
         test_creature_create_data(guid, 9001, 25),
@@ -743,7 +749,7 @@ fn mutate_world_creature_relocates_canonical_map_object_like_cpp() {
     );
 
     let moved = Position::new(15.0, 25.0, 35.0, 2.0);
-    session.mutate_world_creature(guid, |creature| {
+    mut_creature(&mut session, guid, |creature| {
         creature.set_ai_position(moved);
     });
 

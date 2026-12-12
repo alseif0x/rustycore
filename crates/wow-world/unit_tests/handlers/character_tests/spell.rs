@@ -360,36 +360,35 @@ fn login_known_spells_include_account_mounts_even_when_use_condition_fails_like_
 fn login_known_spells_filters_complete_has_spell_mirror_like_cpp() {
     let (mut session, _) = make_session_with_send_capacity(1);
     session.set_known_spells_like_cpp(vec![100, 200]);
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            crate::session::RepresentedPlayerSpellLikeCpp {
-                spell_id: 100,
-                active: false,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-            crate::session::RepresentedPlayerSpellLikeCpp {
-                spell_id: 200,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-            crate::session::RepresentedPlayerSpellLikeCpp {
-                spell_id: 300,
-                active: true,
-                disabled: true,
-                dependent: false,
-                favorite: false,
-                state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-        ])
-    );
+    let rows = [
+        crate::session::RepresentedPlayerSpellLikeCpp {
+            spell_id: 100,
+            active: false,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },
+        crate::session::RepresentedPlayerSpellLikeCpp {
+            spell_id: 200,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },
+        crate::session::RepresentedPlayerSpellLikeCpp {
+            spell_id: 300,
+            active: true,
+            disabled: true,
+            dependent: false,
+            favorite: false,
+            state: crate::session::RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },
+    ];
+    assert!(set_complete_spell_rows(&mut session, rows));
 
-    assert_eq!(session.known_spells_like_cpp(), &[100, 200]);
+    assert_eq!(known_spells(&session), &[100, 200]);
     assert_eq!(
         session.login_known_spells_after_account_collections_like_cpp(),
         vec![200],

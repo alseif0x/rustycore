@@ -64,15 +64,14 @@ fn mark_incarnation_lootable_like_cpp(
     manager: &SharedCanonicalMapManager,
     guid: ObjectGuid,
 ) {
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .world_mut()
-                .object_mut()
-                .set_dynamic_flag(UnitDynFlags::Lootable as u32);
-        })
-        .expect("the fixture marks one admitted incarnation lootable");
+    mut_creature(session, guid, |creature| {
+        creature
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .set_dynamic_flag(UnitDynFlags::Lootable as u32);
+    })
+    .expect("the fixture marks one admitted incarnation lootable");
     assert!(
         has_lootable_flag_like_cpp(
             &legacy_creature_like_cpp(manager, guid).expect("legacy representation")

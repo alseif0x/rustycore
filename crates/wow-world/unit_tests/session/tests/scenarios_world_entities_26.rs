@@ -21,13 +21,12 @@ fn legacy_creature_combat_ai_successful_cast_resets_swing_before_same_tick_melee
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     let mut spell = creature_ai_test_spell_info_like_cpp(spell_id, 6, 0);
     spell
         .power_costs
@@ -157,14 +156,13 @@ fn legacy_creature_combat_ai_mixed_noninstant_template_suppresses_15691_like_cpp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(instant_spell_id).unwrap());
-            creature.set_spell(1, u32::try_from(noninstant_spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(instant_spell_id).unwrap());
+        creature.set_spell(1, u32::try_from(noninstant_spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
 
     let instant_spell = creature_ai_test_spell_info_like_cpp(instant_spell_id, 6, 0);
     let mut noninstant_spell = creature_ai_test_spell_info_like_cpp(noninstant_spell_id, 6, 0);
@@ -222,13 +220,12 @@ fn legacy_creature_combat_ai_rearms_after_range_rejection_like_cpp() {
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     let config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),
         false,
@@ -270,13 +267,12 @@ fn legacy_creature_combat_ai_rearms_after_target_rejection_like_cpp() {
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     let config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),
         false,
@@ -345,13 +341,12 @@ fn legacy_creature_combat_ai_rejects_unhydrated_active_difficulty_metadata_like_
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
 
     let spell = creature_ai_test_spell_info_like_cpp(spell_id, 6, 0);
     let spell_id_u32 = u32::try_from(spell_id).unwrap();
@@ -435,13 +430,12 @@ fn legacy_creature_combat_ai_aggro_self_effect_fails_closed_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     // AICOND_AGGRO passes `who` as the explicit SpellCastTargets unit, but
     // TargetA=1 still selects the caster in Spell::SelectSpellTargets. The
     // current single-victim wire slice must not claim that `who` was hit.

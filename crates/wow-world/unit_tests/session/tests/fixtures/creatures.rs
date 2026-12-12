@@ -65,7 +65,8 @@ pub(in crate::session::tests) fn register_test_creature(
         session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
     }
     ensure_canonical_test_map_for_session_like_cpp(session);
-    session.register_world_creature(
+    reg_creature(
+        session,
         0,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9001, hp),
@@ -83,25 +84,22 @@ pub(in crate::session::tests) fn register_test_creature(
         0,
         -1,
     );
-    session
-        .mutate_world_creature(guid, |creature| {
-            // This test fixture represents a fully hydrated DB-backed
-            // creature with no addon/template-addon auras.
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .set_spell_hit_aura_authority_inert_like_cpp(true);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .set_spell_cast_log_aura_authority_inert_like_cpp(true);
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
-                creature, 0x5E11_117,
-            );
-        })
-        .expect("registered test creature must remain available");
+    mut_creature(session, guid, |creature| {
+        // This test fixture represents a fully hydrated DB-backed
+        // creature with no addon/template-addon auras.
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .set_spell_hit_aura_authority_inert_like_cpp(true);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .set_spell_cast_log_aura_authority_inert_like_cpp(true);
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x5E11_117);
+    })
+    .expect("registered test creature must remain available");
 
     // Fixtures assert exact melee damage terms, so the represented attack table
     // is inert for them until a test opts back in.

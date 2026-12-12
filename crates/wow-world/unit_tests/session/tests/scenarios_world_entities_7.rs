@@ -705,7 +705,7 @@ fn creature_kill_reputation_mutates_and_sends_state_like_cpp() {
     session.set_faction_store(Arc::new(faction_store));
     session.set_creature_onkill_reputation_store(Arc::new(onkill_store));
 
-    session.reward_reputation_from_creature_kill_like_cpp(9001, creature_guid, 80, 1.0);
+    reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
     let reputation = session.reputation_mgr_like_cpp();
     let state = reputation.get_state(5).expect("faction state");

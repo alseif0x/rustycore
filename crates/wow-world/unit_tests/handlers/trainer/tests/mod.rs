@@ -384,20 +384,19 @@ fn trainer_fixture_with_store_and_map_difficulty(
         ),
     ));
     session.set_known_spells_like_cpp(vec![KNOWN_TRAINER_SPELL]);
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id: KNOWN_TRAINER_SPELL,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-        ])
-    );
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id: KNOWN_TRAINER_SPELL,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },]
+    ));
+    assert!(set_complete_spell_traits(&mut session, []));
+    assert!(set_complete_override_spells(&mut session, []));
     session
         .ensure_canonical_world_map_for_current_player_like_cpp()
         .expect("canonical player map");

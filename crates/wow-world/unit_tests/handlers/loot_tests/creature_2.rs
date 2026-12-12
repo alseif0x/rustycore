@@ -14,15 +14,14 @@ async fn loot_release_keeps_unlooted_creature_loot_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
-    let _ = session.mutate_world_creature(loot_guid, |world_creature| {
+    let _ = mut_creature(&mut session, loot_guid, |world_creature| {
         world_creature.set_personal_loot_like_cpp(player_guid, CreatureOwnedLoot::new(0, 1));
     });
-    let corpse_despawn_before = session
-        .mutate_world_creature(loot_guid, |creature| {
-            corpse_despawn_deadline_ms_like_cpp(creature)
-        })
-        .unwrap()
-        .expect("C++ arms corpse removal when the creature reaches JUST_DIED");
+    let corpse_despawn_before = mut_creature(&mut session, loot_guid, |creature| {
+        corpse_despawn_deadline_ms_like_cpp(creature)
+    })
+    .unwrap()
+    .expect("C++ arms corpse removal when the creature reaches JUST_DIED");
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
         CreatureLoot {
@@ -76,11 +75,10 @@ async fn loot_release_keeps_unlooted_creature_loot_like_cpp() {
         vec![other_guid]
     );
     assert_eq!(
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                corpse_despawn_deadline_ms_like_cpp(creature)
-            })
-            .unwrap(),
+        mut_creature(&mut session, loot_guid, |creature| {
+            corpse_despawn_deadline_ms_like_cpp(creature)
+        })
+        .unwrap(),
         Some(corpse_despawn_before),
         "releasing partial loot must not change the existing corpse timer"
     );
@@ -96,12 +94,11 @@ async fn creature_owned_loot_release_partial_uses_canonical_is_fully_looted_like
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
-    let corpse_despawn_before = session
-        .mutate_world_creature(loot_guid, |creature| {
-            corpse_despawn_deadline_ms_like_cpp(creature)
-        })
-        .unwrap()
-        .expect("C++ arms corpse removal when the creature reaches JUST_DIED");
+    let corpse_despawn_before = mut_creature(&mut session, loot_guid, |creature| {
+        corpse_despawn_deadline_ms_like_cpp(creature)
+    })
+    .unwrap()
+    .expect("C++ arms corpse removal when the creature reaches JUST_DIED");
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
         CreatureLoot {
@@ -148,11 +145,10 @@ async fn creature_owned_loot_release_partial_uses_canonical_is_fully_looted_like
     );
     assert!(session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
     assert_eq!(
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                corpse_despawn_deadline_ms_like_cpp(creature)
-            })
-            .unwrap(),
+        mut_creature(&mut session, loot_guid, |creature| {
+            corpse_despawn_deadline_ms_like_cpp(creature)
+        })
+        .unwrap(),
         Some(corpse_despawn_before),
         "releasing partial canonical loot must not change the existing corpse timer"
     );
@@ -171,13 +167,11 @@ async fn creature_owned_loot_release_fully_consumed_uses_canonical_is_fully_loot
         ..LootDropRatesLikeCpp::default()
     });
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
-    let _ = session.mutate_world_creature(loot_guid, |creature| {
+    let _ = mut_creature(&mut session, loot_guid, |creature| {
         creature.set_corpse_delay(120, false);
     });
     assert_eq!(
-        session
-            .mutate_world_creature(loot_guid, |creature| creature.corpse_delay())
-            .unwrap(),
+        mut_creature(&mut session, loot_guid, |creature| creature.corpse_delay()).unwrap(),
         120
     );
     session.loot.insert_cached_loot_for_owner_like_cpp(
@@ -210,10 +204,11 @@ async fn creature_owned_loot_release_fully_consumed_uses_canonical_is_fully_loot
         Some(&CreatureOwnedLoot::default())
     );
     assert!(canonical.is_fully_looted_like_cpp());
-    let corpse_despawn_at = session
-        .mutate_world_creature(loot_guid, |creature| corpse_despawn_at(creature))
-        .unwrap()
-        .expect("fully looted corpse should start decay timer");
+    let corpse_despawn_at = mut_creature(&mut session, loot_guid, |creature| {
+        corpse_despawn_at(creature)
+    })
+    .unwrap()
+    .expect("fully looted corpse should start decay timer");
     let remaining = corpse_despawn_at.saturating_duration_since(Instant::now());
     assert!(
         (55..=60).contains(&remaining.as_secs()),
@@ -259,15 +254,14 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    let corpse_deadline_before = session
-        .mutate_world_creature(owner_guid, |creature| {
-            creature.set_corpse_delay(120, false);
-            let deadline = Instant::now() + Duration::from_secs(120);
-            set_corpse_despawn_at(creature, Some(deadline));
-            corpse_despawn_deadline_ms_like_cpp(creature)
-        })
-        .flatten()
-        .expect("dead creature should already own its normal corpse deadline");
+    let corpse_deadline_before = mut_creature(&mut session, owner_guid, |creature| {
+        creature.set_corpse_delay(120, false);
+        let deadline = Instant::now() + Duration::from_secs(120);
+        set_corpse_despawn_at(creature, Some(deadline));
+        corpse_despawn_deadline_ms_like_cpp(creature)
+    })
+    .flatten()
+    .expect("dead creature should already own its normal corpse deadline");
 
     session.set_player_guid(Some(first_player));
     assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, first_player));
@@ -289,11 +283,10 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
             .await
     );
     assert_eq!(
-        session
-            .mutate_world_creature(owner_guid, |creature| {
-                corpse_despawn_deadline_ms_like_cpp(creature)
-            })
-            .flatten(),
+        mut_creature(&mut session, owner_guid, |creature| {
+            corpse_despawn_deadline_ms_like_cpp(creature)
+        })
+        .flatten(),
         Some(corpse_deadline_before),
         "one empty personal pool must not start global corpse decay while a peer has loot"
     );
@@ -324,8 +317,8 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
             .await
     );
     assert!(authority.is_fully_looted_like_cpp());
-    let (corpse_deadline_after, runtime_elapsed_ms) = session
-        .mutate_world_creature(owner_guid, |creature| {
+    let (corpse_deadline_after, runtime_elapsed_ms) =
+        mut_creature(&mut session, owner_guid, |creature| {
             corpse_despawn_deadline_ms_like_cpp(creature)
                 .map(|deadline| (deadline, creature.runtime_elapsed_ms_like_cpp()))
         })
@@ -456,21 +449,19 @@ async fn creature_owned_loot_release_does_not_extend_expired_corpse_like_cpp() {
     });
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, true));
     let expired = Instant::now() - Duration::from_secs(1);
-    let deadline_before = session
-        .mutate_world_creature(loot_guid, |creature| {
-            creature.set_corpse_delay(0, false);
-            creature.mark_ai_dead(0);
-            creature.set_corpse_delay(120, false);
-            set_corpse_despawn_at(creature, Some(expired));
-            corpse_despawn_deadline_ms_like_cpp(creature).unwrap()
-        })
-        .unwrap();
+    let deadline_before = mut_creature(&mut session, loot_guid, |creature| {
+        creature.set_corpse_delay(0, false);
+        creature.mark_ai_dead(0);
+        creature.set_corpse_delay(120, false);
+        set_corpse_despawn_at(creature, Some(expired));
+        corpse_despawn_deadline_ms_like_cpp(creature).unwrap()
+    })
+    .unwrap();
     assert!(
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                crate::creature_respawn::creature_corpse_despawn_due_like_cpp(creature)
-            })
-            .unwrap()
+        mut_creature(&mut session, loot_guid, |creature| {
+            crate::creature_respawn::creature_corpse_despawn_due_like_cpp(creature)
+        })
+        .unwrap()
     );
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
@@ -495,19 +486,17 @@ async fn creature_owned_loot_release_does_not_extend_expired_corpse_like_cpp() {
 
     assert!(send_rx.try_recv().is_ok());
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
-    let deadline_after = session
-        .mutate_world_creature(loot_guid, |creature| {
-            corpse_despawn_deadline_ms_like_cpp(creature)
-        })
-        .unwrap()
-        .expect("expired corpse must retain its existing lifecycle deadline");
+    let deadline_after = mut_creature(&mut session, loot_guid, |creature| {
+        corpse_despawn_deadline_ms_like_cpp(creature)
+    })
+    .unwrap()
+    .expect("expired corpse must retain its existing lifecycle deadline");
     assert_eq!(deadline_after, deadline_before);
     assert!(
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                crate::creature_respawn::creature_corpse_despawn_due_like_cpp(creature)
-            })
-            .unwrap()
+        mut_creature(&mut session, loot_guid, |creature| {
+            crate::creature_respawn::creature_corpse_despawn_due_like_cpp(creature)
+        })
+        .unwrap()
     );
 }
 #[tokio::test]
@@ -521,15 +510,14 @@ async fn creature_owned_loot_release_fully_consumed_removes_lootable_dynflag_lik
     session.loot.set_active_loot_guid(loot_guid);
     session.core.client_visible_guids_like_cpp.insert(loot_guid);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
-    let _ = session.mutate_world_creature(loot_guid, |creature| {
+    let _ = mut_creature(&mut session, loot_guid, |creature| {
         creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
     });
     assert!(
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap()
+        mut_creature(&mut session, loot_guid, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap()
     );
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
@@ -561,11 +549,10 @@ async fn creature_owned_loot_release_fully_consumed_removes_lootable_dynflag_lik
         "C++ ForceUpdateFieldChange must become a visible VALUES update so the client removes the loot cursor"
     );
     assert!(
-        !session
-            .mutate_world_creature(loot_guid, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        !mut_creature(&mut session, loot_guid, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "C++ LootHandler::DoLootRelease removes UNIT_DYNFLAG_LOOTABLE when the creature is fully looted"
     );
 }
@@ -586,15 +573,14 @@ async fn forced_loot_release_dynamic_flags_keep_the_map_mark_without_the_fanout_
     attach_canonical_creature(&mut session, creature);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     let take_mark = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(loot_guid, |creature| {
-                creature
-                    .unit_mut()
-                    .world_mut()
-                    .object_mut()
-                    .take_dynamic_flags_change_like_cpp()
-            })
-            .unwrap()
+        mut_creature(session, loot_guid, |creature| {
+            creature
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .take_dynamic_flags_change_like_cpp()
+        })
+        .unwrap()
     };
     let _ = take_mark(&mut session);
 
@@ -637,7 +623,7 @@ async fn creature_skinning_loot_release_despawns_corpse_immediately_like_cpp() {
         ..LootDropRatesLikeCpp::default()
     });
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
-    let _ = session.mutate_world_creature(loot_guid, |creature| {
+    let _ = mut_creature(&mut session, loot_guid, |creature| {
         creature.set_corpse_delay(120, false);
     });
     session.loot.insert_cached_loot_for_owner_like_cpp(
@@ -662,10 +648,11 @@ async fn creature_skinning_loot_release_despawns_corpse_immediately_like_cpp() {
     loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
-    let corpse_despawn_at = session
-        .mutate_world_creature(loot_guid, |creature| corpse_despawn_at(creature))
-        .unwrap()
-        .expect("skinned corpse should start decay timer");
+    let corpse_despawn_at = mut_creature(&mut session, loot_guid, |creature| {
+        corpse_despawn_at(creature)
+    })
+    .unwrap()
+    .expect("skinned corpse should start decay timer");
     let remaining = corpse_despawn_at.saturating_duration_since(Instant::now());
     assert_eq!(
         remaining.as_secs(),

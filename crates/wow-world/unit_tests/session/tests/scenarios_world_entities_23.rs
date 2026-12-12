@@ -16,12 +16,11 @@ fn creature_aggro_tick_once_respects_no_gray_aggro_config_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
 
     let gray_player = ObjectGuid::create_player(1, 91_019);
     let allowed_player = ObjectGuid::create_player(1, 91_020);
@@ -71,12 +70,11 @@ fn creature_aggro_tick_once_rejects_untargetable_players_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
 
     let good_player = ObjectGuid::create_player(1, 91_026);
     let mut non_attackable = aggro_candidate_like_cpp(
@@ -147,12 +145,11 @@ fn creature_aggro_tick_once_rejects_invisible_player_without_detection_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
 
     let invisible_player = ObjectGuid::create_player(1, 91_035);
     let visible_player = ObjectGuid::create_player(1, 91_036);
@@ -188,12 +185,11 @@ fn creature_aggro_tick_once_alerts_stealthed_player_without_aggro_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 9.0;
-            creature.unit_mut().set_level(80);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 9.0;
+        creature.unit_mut().set_level(80);
+    })
+    .unwrap();
 
     let stealthed_player = ObjectGuid::create_player(1, 91_042);
     let mut candidate =
@@ -266,12 +262,11 @@ fn creature_aggro_tick_once_fails_closed_without_visibility_snapshot_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_040);
     let mut candidate = aggro_candidate_like_cpp(player, Position::new(10.5, 10.5, 0.0, 0.0));
@@ -299,13 +294,12 @@ fn creature_aggro_tick_once_allows_invisible_player_when_creature_detects_like_c
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_invisibility_detect_like_cpp(0, 100);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_invisibility_detect_like_cpp(0, 100);
+    })
+    .unwrap();
 
     let invisible_player = ObjectGuid::create_player(1, 91_038);
     let mut invisible_candidate =
@@ -337,12 +331,11 @@ fn creature_aggro_tick_once_rejects_reputation_without_at_war_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+    })
+    .unwrap();
 
     let rejected_player = ObjectGuid::create_player(1, 91_028);
     let allowed_player = ObjectGuid::create_player(1, 91_029);
@@ -392,11 +385,10 @@ fn creature_aggro_tick_once_honors_forced_reputation_rank_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+    })
+    .unwrap();
 
     let friendly_forced_player = ObjectGuid::create_player(1, 91_035);
     let hostile_forced_player = ObjectGuid::create_player(1, 91_036);
@@ -431,11 +423,10 @@ fn creature_aggro_tick_once_ignores_reputation_when_unit_flag2_says_so_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_038);
     let mut candidate = aggro_candidate_like_cpp(player, Position::new(10.5, 10.5, 0.0, 0.0));
@@ -464,11 +455,10 @@ fn creature_aggro_tick_once_rejects_unrepresented_faction_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_040);
     let candidate = aggro_candidate_like_cpp(player, Position::new(10.5, 10.5, 0.0, 0.0));
@@ -493,11 +483,10 @@ fn creature_aggro_tick_once_rejects_friendly_faction_templates_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_031);
     let mut candidate = aggro_candidate_like_cpp(player, Position::new(10.5, 10.5, 0.0, 0.0));
@@ -525,11 +514,10 @@ fn creature_aggro_tick_once_prefers_hostile_static_reaction_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_033);
     let mut candidate = aggro_candidate_like_cpp(player, Position::new(10.5, 10.5, 0.0, 0.0));
@@ -567,12 +555,11 @@ fn creature_aggro_tick_once_respects_react_state_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.set_react_state(wow_entities::ReactState::Passive);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.set_react_state(wow_entities::ReactState::Passive);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_011);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -612,12 +599,11 @@ fn creature_aggro_tick_once_suppresses_empty_los_ai_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.set_ai_identity_names_runtime_like_cpp("ReactorAI", String::new());
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.set_ai_identity_names_runtime_like_cpp("ReactorAI", String::new());
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_113);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -646,12 +632,11 @@ fn creature_aggro_tick_once_fails_closed_for_script_ai_registry_gap_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.set_ai_identity_names_runtime_like_cpp(String::new(), "npc_scripted_ai");
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.set_ai_identity_names_runtime_like_cpp(String::new(), "npc_scripted_ai");
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_115);
     let candidates = vec![aggro_candidate_like_cpp(

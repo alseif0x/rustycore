@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
+};
 use crate::spell_acquisition::*;
 
 #[test]
@@ -85,7 +88,7 @@ fn base_learn_spell_fallback_rejects_ranked_insertion_before_partial_mutation() 
         favorite: false,
         state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
     };
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp([lower_row]));
+    assert!(set_complete_spell_rows(&mut session, [lower_row]));
 
     assert!(!apply_base_learning_like_cpp(&mut session, higher_spell_id));
 
@@ -321,20 +324,19 @@ fn base_learn_spell_fallback_replaces_temporary_row_with_durable_new_row_like_cp
     let (mut session, _, send_rx) = make_session();
     let spell_id = 13_350_i32;
     session.set_spell_chain_store(Arc::new(wow_data::SpellChainStoreLikeCpp::default()));
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: true,
-                state: RepresentedPlayerSpellStateLikeCpp::Temporary,
-            },
-        ])
-    );
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: true,
+            state: RepresentedPlayerSpellStateLikeCpp::Temporary,
+        },]
+    ));
+    assert!(set_complete_spell_traits(&mut session, []));
+    assert!(set_complete_override_spells(&mut session, []));
 
     assert!(apply_base_learning_like_cpp(&mut session, spell_id));
 
@@ -389,9 +391,9 @@ fn base_learn_spell_fallback_rejects_disabled_row_without_dependency_authority()
         favorite: false,
         state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
     };
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp([original_row]));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
+    assert!(set_complete_spell_rows(&mut session, [original_row]));
+    assert!(set_complete_spell_traits(&mut session, []));
+    assert!(set_complete_override_spells(&mut session, []));
 
     assert!(!apply_base_learning_like_cpp(&mut session, spell_id));
 

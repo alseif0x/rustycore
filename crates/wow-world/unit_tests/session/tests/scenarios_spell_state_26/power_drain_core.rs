@@ -50,17 +50,16 @@ async fn spell_power_drain_on_an_empty_creature_pool_logs_zero_like_cpp() {
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 100);
-            unit.set_power(PowerType::Mana, 0);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 100);
+        unit.set_power(PowerType::Mana, 0);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     let mut spell = power_spell_info_like_cpp(
         spell_id,
@@ -179,17 +178,16 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {
             id: spell_id as u32,

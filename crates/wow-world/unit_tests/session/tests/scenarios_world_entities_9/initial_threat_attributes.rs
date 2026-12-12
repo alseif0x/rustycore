@@ -74,7 +74,8 @@ fn legacy_initial_threat_no_harmful_attribute_excludes_both_polarities() {
             )]),
         }));
 
-        session.apply_spell_initial_threat_like_cpp(
+        apply_spell_init_threat(
+            &mut session,
             spell_id,
             player_guid,
             if is_positive {

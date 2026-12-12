@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::exec_spell;
+use crate::handlers::test_support::session_helpers::{
+    known_spells, set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
+};
 
 #[tokio::test]
 async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_authority_like_cpp() {
@@ -86,7 +89,7 @@ async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_author
         .await
         .expect("represented learn-spell row should execute");
 
-    assert!(session.known_spells_like_cpp().contains(&learned_spell_id));
+    assert!(known_spells(&session).contains(&learned_spell_id));
     assert!(
         observer
             .player_registry()
@@ -197,7 +200,7 @@ async fn spell_learn_spell_fallback_rejects_mount_source_before_character_grant(
             .await
     );
 
-    assert!(!session.known_spells_like_cpp().contains(&learned_spell_id));
+    assert!(!known_spells(&session).contains(&learned_spell_id));
     assert!(
         session
             .spell_state
@@ -249,7 +252,7 @@ async fn spell_learn_spell_effect_row_rejects_missing_base_spell_like_cpp() {
         .await
         .expect("the parent spell still executes when its broken learn effect no-ops");
 
-    assert!(!session.known_spells_like_cpp().contains(&missing_spell_id));
+    assert!(!known_spells(&session).contains(&missing_spell_id));
     assert!(
         session
             .spell_state
@@ -276,20 +279,19 @@ async fn spell_learn_spell_fallback_preserves_disabled_inactive_state_like_cpp()
     session.set_spell_chain_store(Arc::new(wow_data::SpellChainStoreLikeCpp::default()));
     session.set_spell_required_store(Arc::new(wow_data::SpellRequiredStoreLikeCpp::default()));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([])));
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id: learned_spell_id,
-                active: false,
-                disabled: true,
-                dependent: false,
-                favorite: true,
-                state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-        ])
-    );
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id: learned_spell_id,
+            active: false,
+            disabled: true,
+            dependent: false,
+            favorite: true,
+            state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },]
+    ));
+    assert!(set_complete_spell_traits(&mut session, []));
+    assert!(set_complete_override_spells(&mut session, []));
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         learned_spell_id,
@@ -316,7 +318,7 @@ async fn spell_learn_spell_fallback_preserves_disabled_inactive_state_like_cpp()
             .await
     );
 
-    assert!(session.known_spells_like_cpp().contains(&learned_spell_id));
+    assert!(known_spells(&session).contains(&learned_spell_id));
     assert_eq!(
         session
             .spell_state
@@ -370,7 +372,7 @@ async fn spell_learn_spell_fallback_reactivates_inactive_known_spell_like_cpp() 
         0,
         BTreeSet::new(),
     ));
-    assert!(session.known_spells_like_cpp().contains(&learned_spell_id));
+    assert!(known_spells(&session).contains(&learned_spell_id));
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         learned_spell_id,
@@ -471,7 +473,7 @@ async fn spell_learn_spell_effect_row_does_not_duplicate_known_spell_like_cpp() 
         .await
         .expect("duplicate represented learn-spell row should execute as no-op");
 
-    assert_eq!(session.known_spells_like_cpp(), &[learned_spell_id]);
+    assert_eq!(known_spells(&session), &[learned_spell_id]);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::SpellGo],
@@ -516,6 +518,6 @@ async fn spell_learn_spell_effect_row_requires_current_player_target_like_cpp() 
         .await
         .expect("represented learn-spell non-current player target should no-op");
 
-    assert!(!session.known_spells_like_cpp().contains(&learned_spell_id));
+    assert!(!known_spells(&session).contains(&learned_spell_id));
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }

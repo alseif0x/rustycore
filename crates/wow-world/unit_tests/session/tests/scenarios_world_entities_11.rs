@@ -77,7 +77,7 @@ async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
         .await
         .expect("represented EffectThreat should execute");
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(35.0)
     );
     exec_spell(&mut session, sanctuary_spell_id, player_guid)
@@ -85,7 +85,7 @@ async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
         .expect("represented EffectSanctuary should execute");
 
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(0.0)
     );
     let legacy_threat = manager
@@ -116,13 +116,12 @@ async fn killing_moving_creature_sends_cpp_like_monster_move_stop() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
-                .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
-                .expect("valid represented spline");
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
+            .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
+            .expect("valid represented spline");
+    })
+    .unwrap();
 
     apply_dmg(&mut session, None, guid, 40).await.unwrap();
 
@@ -209,14 +208,13 @@ fn combat_tick_damage_adds_creature_threat_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
-    assert!(session.mirror_canonical_creature_threat_from_attacker_like_cpp(guid, player, 3.0));
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
+    assert!(mirror_creature_threat(&mut session, guid, player, 3.0));
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -289,9 +287,7 @@ async fn attack_stop_preserves_creature_combat_state_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| creature.enter_combat(player))
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| creature.enter_combat(player)).unwrap();
 
     session
         .handle_attack_stop(WorldPacket::from_bytes(&[]))
@@ -373,11 +369,10 @@ fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 
     let player_guid = session.player_guid().expect("test player");
-    session
-        .mutate_world_creature(victim, |creature| {
-            creature.set_tapped_by_player(player_guid, &[]);
-        })
-        .expect("test victim");
+    mut_creature(&mut session, victim, |creature| {
+        creature.set_tapped_by_player(player_guid, &[]);
+    })
+    .expect("test victim");
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 100);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 20.0);
@@ -414,7 +409,8 @@ fn player_attack_tracks_typed_creature_victim_attacker_set_like_cpp() {
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),
@@ -510,7 +506,8 @@ fn player_attack_dead_typed_creature_is_rejected_like_cpp() {
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),
@@ -528,11 +525,10 @@ fn player_attack_dead_typed_creature_is_rejected_like_cpp() {
         0,
         -1,
     );
-    session
-        .mutate_world_creature(victim, |creature| {
-            creature.take_damage(25);
-        })
-        .unwrap();
+    mut_creature(&mut session, victim, |creature| {
+        creature.take_damage(25);
+    })
+    .unwrap();
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 
@@ -586,7 +582,8 @@ fn player_attack_unseen_phase_creature_is_rejected_like_cpp() {
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),

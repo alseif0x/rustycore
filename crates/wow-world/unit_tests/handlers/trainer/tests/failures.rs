@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use wow_constants::ClientOpcodes;
 use wow_handler::{PacketProcessing, SessionStatus};
@@ -25,12 +26,7 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
     .await;
 
     assert_eq!(player_gold(&fixture.session), 100);
-    assert!(
-        !fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&AVAILABLE_TRAINER_SPELL)
-    );
+    assert!(!known_spells(&fixture.session).contains(&AVAILABLE_TRAINER_SPELL));
     assert!(fixture.send_rx.try_recv().is_err());
 }
 
@@ -53,12 +49,7 @@ async fn missing_character_database_never_charges_grants_or_publishes() {
     .await;
 
     assert_eq!(player_gold(&fixture.session), 100);
-    assert!(
-        !fixture
-            .session
-            .known_spells_like_cpp()
-            .contains(&AVAILABLE_TRAINER_SPELL)
-    );
+    assert!(!known_spells(&fixture.session).contains(&AVAILABLE_TRAINER_SPELL));
     assert!(fixture.send_rx.try_recv().is_err());
 }
 

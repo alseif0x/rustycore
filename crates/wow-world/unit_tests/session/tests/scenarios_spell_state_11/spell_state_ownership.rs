@@ -99,10 +99,10 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
     };
 
     session.set_known_spells_like_cpp(vec![635]);
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp([owned_row]));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([(635, 7)]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([(600, 635)]));
-    assert_eq!(session.resolved_known_spells_like_cpp(), Some(vec![635]));
+    assert!(set_complete_spell_rows(&mut session, [owned_row]));
+    assert!(set_complete_spell_traits(&mut session, [(635, 7)]));
+    assert!(set_complete_override_spells(&mut session, [(600, 635)]));
+    assert_eq!(resolved_known_spells(&session), Some(vec![635]));
     assert_eq!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session)
             .and_then(|rows| rows.get(&635).copied()),
@@ -151,7 +151,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.resolved_known_spells_like_cpp(), Some(vec![635]));
+    assert_eq!(resolved_known_spells(&session), Some(vec![635]));
     assert_eq!(
         wow_world_spell::complete_represented_spell_trait_definition_ids_like_cpp(&session),
         Some(HashMap::from([(635, 7)]))
@@ -214,7 +214,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_known_spells_like_cpp(), None);
+    assert_eq!(resolved_known_spells(&session), None);
     assert_eq!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session),
         None
@@ -229,7 +229,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
     );
     assert_eq!(session.player_spell_history_snapshot_like_cpp(), None);
     assert_eq!(session.completed_achievement_ids_snapshot_like_cpp(), None);
-    assert!(!session.set_complete_represented_player_spell_rows_like_cpp([owned_row]));
+    assert!(!set_complete_spell_rows(&mut session, [owned_row]));
     assert_eq!(session.mutate_player_spell_history_like_cpp(|_| ()), None);
     assert!(!session.replace_completed_achievement_ids_like_cpp([100]));
     set_loaded_customizations(

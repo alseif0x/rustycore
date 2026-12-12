@@ -13,12 +13,11 @@ async fn spell_heal_syncs_canonical_creature_health_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.take_damage(20);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.take_damage(20);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     apply_healing(&mut session, None, guid, 7).await.unwrap();
 
@@ -43,15 +42,14 @@ async fn spell_heal_skips_dead_creature_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.take_damage(20);
-            creature
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Corpse);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.take_damage(20);
+        creature
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Corpse);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     apply_healing(&mut session, None, guid, 7).await.unwrap();
 
@@ -103,14 +101,13 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(tank_guid);
-            let combat = &mut creature.unit_mut().subsystems_mut().combat;
-            combat.add_threat(tank_guid, 100.0);
-            combat.add_threat(player_guid, 10.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(tank_guid);
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.add_threat(tank_guid, 100.0);
+        combat.add_threat(player_guid, 10.0);
+    })
+    .unwrap();
     sync_creature_threat(&mut session, creature_guid, player_guid, 10.0);
     session.set_spell_threat_store(Arc::new(wow_data::SpellThreatStoreLikeCpp {
         entries_by_spell_id: HashMap::from([(
@@ -161,7 +158,7 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
         "C++ heal threat does not bypass the regular victim-selection thresholds"
     );
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(38.0)
     );
 

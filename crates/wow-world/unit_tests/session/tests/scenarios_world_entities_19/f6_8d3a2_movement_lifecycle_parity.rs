@@ -117,18 +117,17 @@ fn d3a2_world_like_cpp(
         unit.set_health(1_000);
         unit.set_death_state(wow_constants::DeathState::Alive);
     }
-    session
-        .mutate_world_creature(creature, |world_creature| {
-            let unit = world_creature.unit_mut();
-            unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Walk, 1.0);
-            unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Run, D3A2_RUN_RATE_LIKE_CPP);
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
-                world_creature,
-                D3A2_SEED_LIKE_CPP,
-            );
-            configure(world_creature, player);
-        })
-        .expect("the creature is admitted");
+    mut_creature(&mut session, creature, |world_creature| {
+        let unit = world_creature.unit_mut();
+        unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Walk, 1.0);
+        unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Run, D3A2_RUN_RATE_LIKE_CPP);
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
+            world_creature,
+            D3A2_SEED_LIKE_CPP,
+        );
+        configure(world_creature, player);
+    })
+    .expect("the creature is admitted");
     let candidates = candidate(player).into_iter().collect();
     D3a2WorldLikeCpp {
         canonical,

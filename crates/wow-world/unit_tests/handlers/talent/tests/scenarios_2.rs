@@ -3,6 +3,7 @@
 //! Moved out of the talent.rs root under #662; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
@@ -50,7 +51,7 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
             .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ sends SendTalentsInfoData after LearnTalent"
     );
-    assert!(session.known_spells_like_cpp().contains(&50_101));
+    assert!(known_spells(&session).contains(&50_101));
     assert!(
         wow_world_spell::represented_override_spells_like_cpp(&session)
             .get(&60_101)
@@ -78,7 +79,7 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
         }]
     );
     assert!(
-        !session.known_spells_like_cpp().contains(&50_101),
+        !known_spells(&session).contains(&50_101),
         "C++ RemoveTalent removes the active talent spell"
     );
     assert!(
@@ -270,7 +271,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ returns before the 14867 visual cast when ResetTalents fails"
     );
     assert!(
-        session.known_spells_like_cpp().contains(&50_101),
+        known_spells(&session).contains(&50_101),
         "C++ checks money before RemoveTalent"
     );
     assert_eq!(
@@ -333,7 +334,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
     assert_eq!(player_gold(&session), 20_000);
     assert_eq!(talent_reset_cost(&session), Some(0));
     assert_eq!(talent_reset_time(&session), Some(0));
-    assert!(session.known_spells_like_cpp().contains(&50_101));
+    assert!(known_spells(&session).contains(&50_101));
     assert_eq!(
         update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
@@ -663,8 +664,8 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
             rank: 2,
         }]
     );
-    assert!(!session.known_spells_like_cpp().contains(&50_101));
-    assert!(session.known_spells_like_cpp().contains(&50_103));
+    assert!(!known_spells(&session).contains(&50_101));
+    assert!(known_spells(&session).contains(&50_103));
 }
 
 #[tokio::test]

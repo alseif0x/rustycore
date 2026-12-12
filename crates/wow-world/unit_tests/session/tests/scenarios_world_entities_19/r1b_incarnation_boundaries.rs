@@ -113,7 +113,8 @@ fn missing_canonical_instance_defers_the_representation_instead_of_publishing_it
     );
 
     // Production registration, at exactly the key the legacy store publishes to.
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         0,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9_001, 100),
@@ -144,12 +145,11 @@ fn missing_canonical_instance_defers_the_representation_instead_of_publishing_it
     // run.
     let mut callback_runs = 0_usize;
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00B1;
-            })
-            .is_none(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00B1;
+        })
+        .is_none(),
         "a deferred creature has no admitted incarnation to mutate"
     );
     assert_eq!(callback_runs, 0);
@@ -188,12 +188,11 @@ fn missing_canonical_instance_defers_the_representation_instead_of_publishing_it
         "the published representation aliases the admitted incarnation's one allocation"
     );
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00B1;
-            })
-            .is_some(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00B1;
+        })
+        .is_some(),
         "a creature deferred at registration becomes mutable once it is admitted"
     );
     assert_eq!(callback_runs, 1);
@@ -254,16 +253,15 @@ async fn lifecycle_respawn_invalidates_the_pre_respawn_lease_like_cpp() {
     // C++ `Creature::setDeathState(JUST_DIED)` plus corpse decay: the tick
     // retires the dead lifetime and queues the map-owned respawn.
     let now = Instant::now();
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.ai_ownership_mut().respawn_time_secs = 0;
-            assert!(creature.take_damage(25));
-            crate::creature_projection::test_support::set_corpse_despawn_at(
-                creature,
-                Some(now - Duration::from_secs(1)),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.ai_ownership_mut().respawn_time_secs = 0;
+        assert!(creature.take_damage(25));
+        crate::creature_projection::test_support::set_corpse_despawn_at(
+            creature,
+            Some(now - Duration::from_secs(1)),
+        );
+    })
+    .unwrap();
 
     let despawned = run_canonical_creature_lifecycle_phase_for_test_like_cpp(
         &canonical,

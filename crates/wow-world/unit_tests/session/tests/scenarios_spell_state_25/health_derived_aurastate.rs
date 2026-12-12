@@ -97,11 +97,10 @@ async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cp
 
     // C++ `Unit::Update` sets `AURA_STATE_WOUNDED_20_PERCENT` while alive and
     // below 20% health; the creature's aura subsystem owns no such bit.
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.unit_mut().set_health(300);
-        })
-        .expect("wounded creature");
+    mut_creature(&mut session, guid, |creature| {
+        creature.unit_mut().set_health(300);
+    })
+    .expect("wounded creature");
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against a wounded target");

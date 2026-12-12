@@ -169,9 +169,9 @@ fn account_mount_load_learns_mount_spells_before_use_condition_like_cpp() {
         }],
         "C++ CollectionMgr::AddMount stores and learns both rows, but sends the partial AccountMountUpdate only after PlayerCondition succeeds"
     );
-    assert!(session.known_spells_like_cpp().contains(&100));
+    assert!(known_spells(&session).contains(&100));
     assert!(
-        session.known_spells_like_cpp().contains(&101),
+        known_spells(&session).contains(&101),
         "C++ CollectionMgr::AddMount stores/learns mounts before PlayerCondition; that condition applies to using the mount"
     );
     assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&100));
@@ -181,9 +181,9 @@ fn account_mount_load_learns_mount_spells_before_use_condition_like_cpp() {
     );
 
     session.set_known_spells_like_cpp(vec![635]);
-    assert!(session.known_spells_like_cpp().contains(&635));
-    assert!(session.known_spells_like_cpp().contains(&100));
-    assert!(session.known_spells_like_cpp().contains(&101));
+    assert!(known_spells(&session).contains(&635));
+    assert!(known_spells(&session).contains(&100));
+    assert!(known_spells(&session).contains(&101));
     assert!(!wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&635));
     assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&100));
     assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&101));
@@ -306,7 +306,7 @@ fn mount_store_injection_relearns_account_mount_spells_with_controller_like_cpp(
         flags: 0,
     }]);
     assert!(
-        !session.known_spells_like_cpp().contains(&100),
+        !known_spells(&session).contains(&100),
         "an unavailable Mount.db2 source spell must not become castable"
     );
 
@@ -324,7 +324,7 @@ fn mount_store_injection_relearns_account_mount_spells_with_controller_like_cpp(
     ])));
 
     assert!(
-        session.known_spells_like_cpp().contains(&100),
+        known_spells(&session).contains(&100),
         "C++ CollectionMgr account mounts must be castable through Player::HasSpell after the mount store is available"
     );
 }

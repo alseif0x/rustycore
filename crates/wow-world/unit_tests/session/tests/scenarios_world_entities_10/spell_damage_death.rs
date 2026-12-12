@@ -13,15 +13,14 @@ async fn spell_damage_skips_dead_creature_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.take_damage(20);
-            creature
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Corpse);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.take_damage(20);
+        creature
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Corpse);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     apply_dmg(&mut session, None, guid, 7).await.unwrap();
 

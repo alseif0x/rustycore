@@ -26,22 +26,19 @@ fn lethal_kill_operation_fires_each_lifecycle_fact_exactly_once_like_cpp() {
     // `creature_melee_tick.rs:80`): apply the lethal damage through the gated
     // root, then run the production kill-hook completion.
     let mut callback_runs = 0_usize;
-    let died = session
-        .mutate_world_creature(guid, |creature| {
-            callback_runs += 1;
-            creature.enter_combat(attacker);
-            creature.take_damage_before_death_state_like_cpp(1_000)
-        })
-        .expect("the lethal mutation is admitted against the live incarnation");
+    let died = mut_creature(&mut session, guid, |creature| {
+        callback_runs += 1;
+        creature.enter_combat(attacker);
+        creature.take_damage_before_death_state_like_cpp(1_000)
+    })
+    .expect("the lethal mutation is admitted against the live incarnation");
     assert!(died, "the lethal damage kills the creature");
     assert_eq!(
         callback_runs, 1,
         "the lethal mutation executes exactly once"
     );
 
-    let completed = session
-        .complete_represented_creature_death_state_after_kill_hooks_like_cpp(attacker, guid)
-        .is_some();
+    let completed = complete_creature_death_state(&mut session, attacker, guid).is_some();
     assert!(
         completed,
         "the canonical incarnation applies the lethal completion"
@@ -127,15 +124,13 @@ fn lethal_kill_operation_fires_each_lifecycle_fact_exactly_once_like_cpp() {
     let canonical_before_replay =
         observables_like_cpp(&canonical_creature_like_cpp(&canonical, guid).expect("canonical"));
     let mut replay_runs = 0_usize;
-    let _ = session.mutate_world_creature(guid, |creature| {
+    let _ = mut_creature(&mut session, guid, |creature| {
         replay_runs += 1;
         creature.complete_death_state_after_kill_hooks_like_cpp();
     });
     assert_eq!(replay_runs, 1, "the replay runs once, on the incarnation");
     assert!(
-        session
-            .complete_represented_creature_death_state_after_kill_hooks_like_cpp(attacker, guid)
-            .is_none(),
+        complete_creature_death_state(&mut session, attacker, guid).is_none(),
         "the completion performs no second JUST_DIED transition"
     );
     assert_eq!(

@@ -57,23 +57,22 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            // This test needs the real table, so it seeds the fixture's
-            // creature avoidance and the untrained player's zero hit rating:
-            // the C++ 5% miss, 3% dodge and 6% parry bands.
-            creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
-                dodge_pct: 3.0,
-                parry_pct: 6.0,
-                // Block has its own scenario; this one covers the
-                // damage-zeroing bands.
-                block_pct: 0.0,
-            });
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        // This test needs the real table, so it seeds the fixture's
+        // creature avoidance and the untrained player's zero hit rating:
+        // the C++ 5% miss, 3% dodge and 6% parry bands.
+        creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
+            dodge_pct: 3.0,
+            parry_pct: 6.0,
+            // Block has its own scenario; this one covers the
+            // damage-zeroing bands.
+            block_pct: 0.0,
+        });
+    })
+    .unwrap();
     session
         .mutate_canonical_player_like_cpp(|player| {
             let mut stats = *player.effective_combat_stats_like_cpp();
@@ -231,20 +230,19 @@ fn white_swing_publishes_a_block_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            // Dodge and parry stay zero, so the 100% block band is the first
-            // non-empty band after the (fixture-inert) miss band.
-            creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
-                dodge_pct: 0.0,
-                parry_pct: 0.0,
-                block_pct: 100.0,
-            });
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        // Dodge and parry stay zero, so the 100% block band is the first
+        // non-empty band after the (fixture-inert) miss band.
+        creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
+            dodge_pct: 0.0,
+            parry_pct: 0.0,
+            block_pct: 100.0,
+        });
+    })
+    .unwrap();
 
     let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
     let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();

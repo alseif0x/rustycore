@@ -64,21 +64,19 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([
         (91_190, 0),
@@ -174,12 +172,11 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
             .health
     };
     let swing = |_manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
         let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
         outcome.commands.last().expect("one swing command").clone()
     };
@@ -243,15 +240,14 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
     session
         .apply_aura(91_194, player, 30_000, 1)
         .expect("apply reduction aura");
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_195, player, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_195, player, 0, 1));
+    })
+    .unwrap();
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 10);
     assert_eq!(victim_health(&canonical), 35);
@@ -311,21 +307,19 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10_000;
-            creature.ai_ownership_mut().max_damage = 10_000;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10_000;
+        creature.ai_ownership_mut().max_damage = 10_000;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(91_310, 0)]);
     spell_store.insert(
@@ -375,12 +369,11 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
     };
     let tick = |session: &mut WorldSession,
                 expected_stat_store: Option<Arc<wow_data::ExpectedStatStore>>| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
         let config = crate::session::CreatureAggroConfigLikeCpp {
             spell_store: Some(Arc::clone(&spell_store)),
             expected_stat_store,
@@ -433,31 +426,34 @@ fn legacy_creature_melee_tick_once_applies_creature_attacker_done_bonus_like_cpp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), victim_guid, 100);
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(victim_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.unit_mut().subsystems_mut().auras.add_applied(
-                wow_entities::AppliedAuraRef::new(91_923, attacker_guid, 0, 1),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
+    mut_creature(&mut session, victim_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(
+                91_923,
+                attacker_guid,
+                0,
+                1,
+            ));
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     for (spell_id, aura_type, amount, misc_value) in [
@@ -507,16 +503,29 @@ fn legacy_creature_melee_tick_once_applies_creature_attacker_done_bonus_like_cpp
     }
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().subsystems_mut().auras.add_applied(
-                wow_entities::AppliedAuraRef::new(91_920, attacker_guid, 0, 1),
-            );
-            creature.unit_mut().subsystems_mut().auras.add_applied(
-                wow_entities::AppliedAuraRef::new(91_921, attacker_guid, 0, 1),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(
+                91_920,
+                attacker_guid,
+                0,
+                1,
+            ));
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(
+                91_921,
+                attacker_guid,
+                0,
+                1,
+            ));
+    })
+    .unwrap();
     let config = crate::session::CreatureAggroConfigLikeCpp {
         spell_store: Some(spell_store),
         creature_template_lifecycle_store: Some(Arc::new(

@@ -47,14 +47,13 @@ fn ported_melee_execution_consumes_the_canonical_swing_timer_in_the_production_t
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x94_102);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, 0x94_102);
+    })
+    .unwrap();
 
     let canonical_swing_timer_like_cpp = |manager: &SharedCanonicalMapManager| {
         manager

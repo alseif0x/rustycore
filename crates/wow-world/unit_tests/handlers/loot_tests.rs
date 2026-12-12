@@ -560,8 +560,10 @@ fn register_test_creature_like_cpp(session: &mut WorldSession, creature: Creatur
     };
     let guid = creature.guid;
     let is_alive = creature.is_alive;
-    session.register_world_creature(
-        session.core.player_map_id_like_cpp(),
+    let map_id = session.core.player_map_id_like_cpp();
+    reg_creature(
+        session,
+        map_id,
         creature.current_pos,
         create_data,
         creature.min_dmg,
@@ -579,7 +581,7 @@ fn register_test_creature_like_cpp(session: &mut WorldSession, creature: Creatur
         -1,
     );
     if !is_alive {
-        let _ = session.mutate_world_creature(guid, |world_creature| {
+        let _ = mut_creature(session, guid, |world_creature| {
             world_creature.mark_ai_dead(0);
         });
     }
@@ -658,7 +660,7 @@ fn tap_test_creature_like_cpp(
     creature_guid: ObjectGuid,
     player_guid: ObjectGuid,
 ) {
-    let _ = session.mutate_world_creature(creature_guid, |world_creature| {
+    let _ = mut_creature(session, creature_guid, |world_creature| {
         world_creature.set_tapped_by_player(player_guid, &[]);
     });
 }

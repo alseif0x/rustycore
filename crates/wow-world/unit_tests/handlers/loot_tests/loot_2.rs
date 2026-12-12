@@ -495,12 +495,11 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    first
-        .mutate_world_creature(owner, |creature| {
-            creature.set_corpse_delay(120, false);
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-        })
-        .unwrap();
+    mut_creature(&mut first, owner, |creature| {
+        creature.set_corpse_delay(120, false);
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+    })
+    .unwrap();
 
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
@@ -588,11 +587,10 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
         "the pre-COMMIT route publishes the roll removal exactly once"
     );
     assert!(
-        !first
-            .mutate_world_creature(owner, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        !mut_creature(&mut first, owner, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "post-COMMIT completion must finish the corpse lifecycle without an active view"
     );
 }

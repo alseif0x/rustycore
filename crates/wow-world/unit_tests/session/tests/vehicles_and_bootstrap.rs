@@ -136,7 +136,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         crate::session::hub_ref(&session).selection_guid_like_cpp(),
         Some(test_creature_guid(77))
     );
-    assert_eq!(session.known_spells_like_cpp(), &[118, 133]);
+    assert_eq!(known_spells(&session), &[118, 133]);
     assert_eq!(currency_qty(&session, 395), Some(9));
     assert_eq!(session.inventory_items_like_cpp()[&23].guid, item_guid);
     assert_eq!(
@@ -167,7 +167,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     );
     assert_eq!(player_gold(&session), 2000);
     assert_eq!(session.player_xp_like_cpp(), 66);
-    assert!(session.known_spells_like_cpp().contains(&116));
+    assert!(known_spells(&session).contains(&116));
     assert!(!session.inventory_items_like_cpp().contains_key(&23));
     assert_eq!(session.fixtures.movement.player_position, Some(moved));
     assert_eq!(session.core.current_map_id, 1);

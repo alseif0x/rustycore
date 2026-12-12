@@ -28,14 +28,13 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    let corpse_before = first
-        .mutate_world_creature(owner, |creature| {
-            creature.set_corpse_delay(120, false);
-            set_corpse_despawn_at(creature, Some(Instant::now() + Duration::from_secs(120)));
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-            corpse_despawn_at(creature)
-        })
-        .unwrap();
+    let corpse_before = mut_creature(&mut first, owner, |creature| {
+        creature.set_corpse_delay(120, false);
+        set_corpse_despawn_at(creature, Some(Instant::now() + Duration::from_secs(120)));
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+        corpse_despawn_at(creature)
+    })
+    .unwrap();
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
     let claim = authority
@@ -101,14 +100,13 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
         drain_server_opcodes_like_cpp(&second_rx)
             .contains(&(wow_constants::ServerOpcodes::LootRemoved as u16))
     );
-    let corpse_after = first
-        .mutate_world_creature(owner, |creature| {
-            (
-                corpse_despawn_at(creature),
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
-            )
-        })
-        .unwrap();
+    let corpse_after = mut_creature(&mut first, owner, |creature| {
+        (
+            corpse_despawn_at(creature),
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
+        )
+    })
+    .unwrap();
     assert!(!corpse_after.1);
     assert!(corpse_after.0 <= corpse_before);
 }

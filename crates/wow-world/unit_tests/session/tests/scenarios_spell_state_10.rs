@@ -263,7 +263,8 @@ async fn represented_spellclick_executes_clicker_cast_to_clickee_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(creature_guid);
     session.set_canonical_map_manager(manager.clone());
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(12.0, 0.0, 0.0, 0.0),
         test_creature_create_data(creature_guid, 9001, 40),
@@ -455,7 +456,8 @@ async fn represented_spellclick_executes_clickee_caster_self_damage_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(creature_guid);
     session.set_canonical_map_manager(manager.clone());
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(12.0, 0.0, 0.0, 0.0),
         test_creature_create_data(creature_guid, 9002, 40),
@@ -779,7 +781,8 @@ async fn represented_spellclick_executes_owner_original_caster_when_owner_is_cli
         .client_visible_guids_like_cpp
         .insert(creature_guid);
     session.set_canonical_map_manager(manager.clone());
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(12.0, 0.0, 0.0, 0.0),
         test_creature_create_data(creature_guid, 9004, 40),

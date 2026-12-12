@@ -53,20 +53,19 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            // A +100% `SPELL_AURA_MOD_DODGE_PERCENT` pushes the dodge band past
-            // the roll, so the swing is guaranteed to be dodged.
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_152, player, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        // A +100% `SPELL_AURA_MOD_DODGE_PERCENT` pushes the dodge band past
+        // the roll, so the swing is guaranteed to be dodged.
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_152, player, 0, 1));
+    })
+    .unwrap();
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         91_152,
@@ -124,13 +123,12 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
         Some((0, VICTIM_STATE_DODGE))
     );
     // C++ clears both avoidance gates for a `UNIT_STATE_CONTROLLED` victim.
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature
-                .unit_mut()
-                .add_unit_state(UnitState::CONTROLLED.bits());
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature
+            .unit_mut()
+            .add_unit_state(UnitState::CONTROLLED.bits());
+    })
+    .unwrap();
     let facts = session.represented_melee_outcome_facts_like_cpp();
     assert!(facts.1.is_controlled);
     assert_eq!(
@@ -195,13 +193,12 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     // `SPELL_AURA_MOD_CRIT_CHANCE_FOR_CASTER` only applies when the attacker
     // cast it; the fixture's foreign caster must not add critical chance.
@@ -290,15 +287,14 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     let apply = |session: &mut WorldSession, spell_id: u32, caster: ObjectGuid| {
-        session
-            .mutate_world_creature(guid, |creature| {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .auras
-                    .add_applied(wow_entities::AppliedAuraRef::new(spell_id, caster, 0, 1));
-            })
-            .expect("victim aura");
+        mut_creature(session, guid, |creature| {
+            creature
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .add_applied(wow_entities::AppliedAuraRef::new(spell_id, caster, 0, 1));
+        })
+        .expect("victim aura");
     };
     let swing = |session: &mut WorldSession| {
         let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
@@ -561,11 +557,10 @@ fn white_swing_publishes_an_evade_like_cpp() {
     assert_eq!(swing(&mut session).map(|s| s[0].damage), Some(7));
 
     // C++ `IsEvadingAttacks()` returns `MELEE_HIT_EVADE` before any band.
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_in_evade_mode_like_cpp(true);
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.set_in_evade_mode_like_cpp(true);
+    })
+    .unwrap();
     let facts = session.represented_melee_outcome_facts_like_cpp();
     assert!(facts.1.is_evading_attacks);
     let swings = swing(&mut session).expect("white swing resolves");

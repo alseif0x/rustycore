@@ -154,7 +154,7 @@ fn remove_known_spell_removes_non_talent_higher_ranks_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[40],
         "C++ Player::RemoveSpell recursively removes known non-talent higher ranks before removing the current spell"
     );
@@ -234,7 +234,7 @@ fn remove_known_spell_preserves_talent_higher_rank_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[20],
         "C++ skips recursive higher-rank removal when the next spell has SPELL_ATTR0_CU_IS_TALENT"
     );
@@ -274,7 +274,7 @@ fn remove_known_spell_removes_spells_requiring_it_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[200],
         "C++ Player::RemoveSpell removes spells returned by GetSpellsRequiringSpellBounds recursively"
     );
@@ -290,7 +290,7 @@ fn remove_known_spell_removes_spells_requiring_it_like_cpp() {
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 11);
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[200],
         "C++ returns before recursive required-spell cleanup when the removed spell is not known"
     );
@@ -315,7 +315,7 @@ fn remove_known_spell_removes_learned_dependent_spells_and_overrides_like_cpp() 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[30],
         "C++ Player::RemoveSpell removes spells returned by GetSpellLearnSpellMapBounds"
     );
@@ -451,7 +451,7 @@ fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[30],
         "C++ Player::RemoveSpell removes the known first-rank spell itself"
     );
@@ -615,11 +615,11 @@ fn remove_known_spell_marks_previous_rank_dependent_like_cpp() {
         ),
     ));
     session.set_known_spells_like_cpp(vec![10, 20]);
-    session.learn_dependent_known_spell_like_cpp(20);
+    learn_dep_spell(&mut session, 20);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
-    assert_eq!(session.known_spells_like_cpp(), &[10]);
+    assert_eq!(known_spells(&session), &[10]);
     assert!(
         wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&10),
         "C++ RemoveSpell copies cur_dependent to the previous rank before AddSpell reactivates it"
@@ -644,11 +644,11 @@ fn remove_known_spell_clears_previous_rank_dependent_when_current_is_independent
         ),
     ));
     session.set_known_spells_like_cpp(vec![10, 20]);
-    session.learn_dependent_known_spell_like_cpp(10);
+    learn_dep_spell(&mut session, 10);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
-    assert_eq!(session.known_spells_like_cpp(), &[10]);
+    assert_eq!(known_spells(&session), &[10]);
     assert!(
         !wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&10),
         "C++ RemoveSpell updates previous-rank dependent state when it differs from the removed rank"
@@ -677,7 +677,7 @@ fn remove_known_spell_does_not_create_missing_previous_rank_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert!(
-        session.known_spells_like_cpp().is_empty(),
+        known_spells(&session).is_empty(),
         "C++ RemoveSpell only reactivates a previous rank when prev_id already exists in PlayerSpellMap; Rust does not invent an absent previous row in the represented model"
     );
 }
@@ -723,7 +723,7 @@ fn remove_known_spell_removes_trait_definition_override_like_cpp() {
     ])));
     wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 10, 20);
     wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 30, 40);
-    session.set_represented_spell_trait_definition_id_like_cpp(20, 7);
+    set_spell_trait_def_id(&mut session, 20, 7);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 

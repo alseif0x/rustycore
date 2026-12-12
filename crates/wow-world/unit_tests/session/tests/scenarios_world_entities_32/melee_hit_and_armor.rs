@@ -65,22 +65,20 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            // The first stages assert an exact landed damage, so the creature's
-            // flat 5% critical chance is disabled until the crit stage opts in.
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        // The first stages assert an exact landed damage, so the creature's
+        // flat 5% critical chance is disabled until the crit stage opts in.
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([
         (91_150, 0),
@@ -170,12 +168,11 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
             .health
     };
     let reset_swing = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
     };
     // The fixture player's published parry is non-zero, so every stage sets the
     // avoidance it wants explicitly through the canonical victim's stats.
@@ -337,11 +334,10 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     // victim that is not in a stand state while the critical chance is
     // non-zero, so the creature's flat 5% is enough once the flag is cleared.
     set_victim_avoidance(&mut session, 100.0, 100.0);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_flags_extra_runtime_like_cpp(0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_flags_extra_runtime_like_cpp(0);
+    })
+    .unwrap();
     session
         .mutate_canonical_player_like_cpp(|player| {
             player
@@ -453,25 +449,23 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            // C++ `CalcArmorReducedDamage`'s `levelModifier` is the attacker's
-            // level, so the fixture creature is a level-80 attacker.
-            creature.unit_mut().set_level(80);
-            // The fixture asserts exact mitigated damage, so the flat 5% crit
-            // stays off.
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        // C++ `CalcArmorReducedDamage`'s `levelModifier` is the attacker's
+        // level, so the fixture creature is a level-80 attacker.
+        creature.unit_mut().set_level(80);
+        // The fixture asserts exact mitigated damage, so the flat 5% crit
+        // stays off.
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let keys = [(91_170, 0), (91_171, 0), (91_172, 0)];
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store(keys);
@@ -530,12 +524,11 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
             .health
     };
     let reset_swing = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
     };
     let swing = |_manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
         reset_swing(session);

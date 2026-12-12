@@ -278,13 +278,12 @@ fn combat_tick_base_attack_casts_current_melee_spell_instead_of_damage_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -370,13 +369,12 @@ fn combat_tick_removes_attacking_interrupt_auras_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -442,13 +440,12 @@ fn combat_tick_casting_player_skips_melee_update_without_reset_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -740,16 +737,18 @@ fn exact_player_spell_rows_preserve_flags_and_active_only_updates_fail_closed() 
             state: RepresentedPlayerSpellStateLikeCpp::Removed,
         },
     ];
-    assert!(
-        session.replace_loaded_represented_player_spell_rows_like_cpp(exact_rows.clone(), false,)
-    );
-    assert!(session.represented_player_spell_rows_loaded_like_cpp());
+    assert!(replace_loaded_spell_rows(
+        &mut session,
+        exact_rows.clone(),
+        false,
+    ));
+    assert!(spell_rows_loaded(&session));
     assert!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session).is_none(),
         "lossless retained rows are not automatically a complete post-AddSpell snapshot"
     );
 
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp(exact_rows.clone()));
+    assert!(set_complete_spell_rows(&mut session, exact_rows.clone()));
     assert_eq!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session)
             .map(|rows| rows.values().copied().collect::<Vec<_>>()),
@@ -767,9 +766,9 @@ fn exact_player_spell_rows_preserve_flags_and_active_only_updates_fail_closed() 
         "a low-level runtime learn cannot preserve authority without the full AddSpell closure"
     );
 
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp(exact_rows));
+    assert!(set_complete_spell_traits(&mut session, []));
+    assert!(set_complete_override_spells(&mut session, []));
+    assert!(set_complete_spell_rows(&mut session, exact_rows));
     assert!(
         wow_world_spell::complete_represented_spell_trait_definition_ids_like_cpp(&session)
             .is_none()
@@ -841,14 +840,14 @@ fn acquisition_runtime_preserves_inactive_has_spell_rows_after_apply_and_save_li
         BTreeSet::new(),
     ));
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[100, 200],
         "C++ Player::HasSpell includes inactive non-disabled lower ranks"
     );
 
     session.mark_player_spells_saved_like_cpp();
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[100, 200],
         "normalizing PlayerSpell persistence state must not change HasSpell semantics"
     );

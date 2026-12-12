@@ -15,6 +15,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::mut_creature;
 use crate::session::WorldSession;
 use crate::session::directory::PlayerRegistry;
 
@@ -168,12 +169,10 @@ pub(super) fn overworld_personal_loot_test_fixture_like_cpp()
         u32::from(owner_guid.map_id()),
         0,
     );
-    session
-        .mutate_world_creature(owner_guid, |world_creature| {
-            world_creature
-                .set_tapped_by_player(disconnected_tapper, &[first_tapper, second_tapper]);
-        })
-        .expect("the adopted incarnation admits the fixture's tap mutation");
+    mut_creature(&mut session, owner_guid, |world_creature| {
+        world_creature.set_tapped_by_player(disconnected_tapper, &[first_tapper, second_tapper]);
+    })
+    .expect("the adopted incarnation admits the fixture's tap mutation");
 
     OverworldPersonalLootTestFixtureLikeCpp {
         session,

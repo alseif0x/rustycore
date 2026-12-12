@@ -336,7 +336,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
     );
     assert_eq!(player_gold(&session), 1234);
     assert_eq!(session.player_xp_like_cpp(), 55);
-    assert_eq!(session.known_spells_like_cpp(), &[118, 133]);
+    assert_eq!(known_spells(&session), &[118, 133]);
 }
 #[test]
 fn first_login_start_all_explored_sets_all_cpp_blocks_and_sends_update() {
