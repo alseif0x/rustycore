@@ -6,6 +6,7 @@
 #[allow(unused_imports)]
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_quest_gameplay;
+use crate::handlers::test_support::session_helpers::player_res_snapshot;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -111,7 +112,7 @@ impl WorldSession {
         &self,
         resurrecter: ObjectGuid,
     ) -> bool {
-        self.player_resurrection_state_snapshot_like_cpp()
+        player_res_snapshot(&self)
             .and_then(|state| state.request)
             .is_some_and(|request| {
                 request.resurrecter != ObjectGuid::EMPTY && request.resurrecter == resurrecter

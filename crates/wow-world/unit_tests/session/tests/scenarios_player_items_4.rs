@@ -319,24 +319,25 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
     item_object.object_mut().set_entry(inventory_item.entry_id);
     item_object.set_count(5);
     assert_eq!(
-        session.insert_inventory_item_like_cpp(INVENTORY_SLOT_ITEM_START, inventory_item.clone()),
+        insert_inv_item(
+            &mut session,
+            INVENTORY_SLOT_ITEM_START,
+            inventory_item.clone()
+        ),
         None
     );
-    assert_eq!(session.insert_inventory_item_object(item_object), None);
+    assert_eq!(insert_inv_item_obj(&mut session, item_object), None);
     insert_buyback_item(&mut session, BUYBACK_SLOT_START, inventory_item.clone());
     set_buyback_slot_meta(&mut session, BUYBACK_SLOT_START, 77, 88);
 
     assert_eq!(
-        session
-            .resolved_inventory_item_like_cpp(INVENTORY_SLOT_ITEM_START)
+        resolved_inv_item(&session, INVENTORY_SLOT_ITEM_START)
             .as_ref()
             .map(|item| (item.guid, item.entry_id)),
         Some((item_guid, 12_345))
     );
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(item_guid)
-            .map(|item| item.count()),
+        resolved_inv_item_obj(&session, item_guid).map(|item| item.count()),
         Some(5)
     );
     assert_eq!(
@@ -353,9 +354,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(item_guid)
-            .map(|item| item.count()),
+        resolved_inv_item_obj(&session, item_guid).map(|item| item.count()),
         Some(5)
     );
 
@@ -393,7 +392,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_inventory_items_like_cpp(), None);
+    assert_eq!(resolved_inv_items(&session), None);
     assert_eq!(resolved_inv_item_objs(&session), None);
     assert_eq!(
         session.mutate_player_inventory_runtime_like_cpp(|inventory| {
@@ -475,7 +474,8 @@ fn canonical_access_requirement_item_or_item2_matches_cpp() {
     );
 
     let item_guid = ObjectGuid::create_item(1, 701);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         23,
         InventoryItem {
             guid: item_guid,
@@ -493,7 +493,7 @@ fn canonical_access_requirement_item_or_item2_matches_cpp() {
         ItemContext::None,
         23,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     assert!(matches!(
         ensure_world_map(&mut session),
@@ -578,7 +578,8 @@ fn loaded_player_visible_items_for_create_includes_loaded_enchant_visual_like_cp
             max_level: 0,
         },
     ])));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_MAINHAND,
         InventoryItem {
             guid: item_guid,
@@ -597,7 +598,7 @@ fn loaded_player_visible_items_for_create_includes_loaded_enchant_visual_like_cp
         EQUIPMENT_SLOT_MAINHAND,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 908, 0, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let visible_items = session
         .loaded_player_visible_items_for_create_like_cpp()
@@ -666,7 +667,8 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         .expect("canonical handle");
 
     session.clear_represented_equipment_sets_like_cpp();
-    assert!(session.load_represented_equipment_set_row_like_cpp(
+    assert!(load_equip_set_row(
+        &mut session,
         700,
         7,
         "Tank".to_string(),

@@ -21,6 +21,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
 use wow_loot::OwnedLootAuthority;
@@ -172,9 +173,7 @@ fn lookup_uses_designated_incarnation_authority() {
             );
         }
 
-        let outcome = fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid);
+        let outcome = owned_loot_auth_outcome(&mut fixture.session, fixture.owner_guid);
 
         match expected {
             ExpectedDesignatedOwnerLikeCpp::CanonicalAllocation => {

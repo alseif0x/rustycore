@@ -48,7 +48,7 @@ async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
         .await;
 
     assert_eq!(session.player_health_like_cpp(), 95);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     let health_packet = send_rx
         .try_recv()
         .expect("the committed nonlethal hit presents its health update");

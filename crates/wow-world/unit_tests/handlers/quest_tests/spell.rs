@@ -200,7 +200,7 @@ async fn quest_confirm_accept_source_item_bound_objective_broadcasts_to_group_li
 
     let canonical: crate::session::SharedCanonicalMapManager =
         Arc::new(std::sync::Mutex::new(wow_map::MapManager::default()));
-    session.set_loaded_player_name_like_cpp("Receiver".to_string());
+    set_loaded_player_name(&mut session, "Receiver".to_string());
     session.set_canonical_map_manager(Arc::clone(&canonical));
     install_native_quest_log_player_like_cpp(&mut session);
 
@@ -211,7 +211,7 @@ async fn quest_confirm_accept_source_item_bound_objective_broadcasts_to_group_li
 
     let (mut sender_session, sender_rx) = make_session();
     sender_session.set_player_guid(Some(sender_guid));
-    sender_session.set_loaded_player_name_like_cpp("Sender".to_string());
+    set_loaded_player_name(&mut sender_session, "Sender".to_string());
     sender_session.set_canonical_map_manager(Arc::clone(&canonical));
     install_native_quest_log_player_like_cpp(&mut sender_session);
     add_active_quest_in_slot_with_status(
@@ -226,7 +226,7 @@ async fn quest_confirm_accept_source_item_bound_objective_broadcasts_to_group_li
 
     let (mut other_session, other_rx) = make_session();
     other_session.set_player_guid(Some(other_guid));
-    other_session.set_loaded_player_name_like_cpp("Other".to_string());
+    set_loaded_player_name(&mut other_session, "Other".to_string());
     other_session.set_canonical_map_manager(canonical);
     install_native_quest_log_player_like_cpp(&mut other_session);
     other_session.set_player_registry(Arc::clone(&player_registry));

@@ -84,7 +84,7 @@ async fn hearth_and_resurrect_rejects_area_without_cpp_flag() {
 
     wow_world_character::handle_hearth_and_resurrect(&mut session, WorldPacket::new_empty()).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -103,7 +103,7 @@ async fn hearth_and_resurrect_rejects_player_in_flight_like_cpp() {
 
     wow_world_character::handle_hearth_and_resurrect(&mut session, WorldPacket::new_empty()).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -200,7 +200,7 @@ async fn binder_activate_sets_current_homebind_and_sends_bind_packets_like_cpp()
         "C++ routes PlayerBound and GossipComplete on realm"
     );
     assert!(
-        session.player_interaction_source_guid_like_cpp().is_none(),
+        interaction_source_guid(&session).is_none(),
         "C++ PlayerMenu::SendCloseGossip resets interaction provenance"
     );
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
@@ -288,7 +288,7 @@ async fn binder_activate_rejects_player_outside_world_like_cpp() {
             .is_some(),
         "canonical player fixture"
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
 
     binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
@@ -318,7 +318,7 @@ async fn binder_activate_rejects_player_missing_from_canonical_world_like_cpp() 
             .is_some(),
         "remove canonical player fixture"
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
 
     binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
@@ -529,7 +529,7 @@ async fn valid_direct_service_hello_replaces_stale_trainer_provenance_like_cpp()
     );
     assert!(!canonical_player_has_died_state_like_cpp(&mut session));
     assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
+        interaction_source_guid(&session),
         Some(vendor),
         "Rust's direct-service shortcut must preserve C++ SendGossipMenu source ownership"
     );
@@ -578,10 +578,7 @@ async fn gossip_hello_mixed_direct_service_keeps_service_like_cpp() {
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::NpcInteractionOpenResult]
     );
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
     assert!(
         session
@@ -646,10 +643,7 @@ async fn gossip_hello_canonical_only_direct_fallback_uses_resolved_flags_like_cp
         vec![ServerOpcodes::NpcInteractionOpenResult],
         "C++-resolved canonical NPC flags must drive fallback interactions when the legacy mirror has no creature"
     );
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 }
 
@@ -730,10 +724,7 @@ async fn gossip_hello_trainer_fallback_uses_canonical_access_like_cpp() {
 
     let bytes = send_rx.try_recv().expect("canonical trainer gossip menu");
     assert_eq!(gossip_message_counts(&bytes, guid), (1, 0));
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp()[0].option_npc,
@@ -828,10 +819,7 @@ async fn gossip_select_trainer_only_source_opens_resolved_trainer_without_close_
         wow_world_character::GOSSIP_OPTION_ID_AUTO_TRAINER_LIKE_CPP
     );
     assert_eq!(option.option_npc, GOSSIP_OPTION_NPC_TRAINER_LIKE_CPP);
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 
     seed_represented_feign_death_like_cpp(&mut session, FEIGN_SLOT);
@@ -911,16 +899,10 @@ async fn gossip_select_requires_exact_active_source_and_routes_exact_match_like_
             1
         );
         if active_source == Some(requested) {
-            assert_eq!(
-                session.player_interaction_source_guid_like_cpp(),
-                Some(requested)
-            );
+            assert_eq!(interaction_source_guid(&session), Some(requested));
             assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
         } else {
-            assert_eq!(
-                session.player_interaction_source_guid_like_cpp(),
-                active_source
-            );
+            assert_eq!(interaction_source_guid(&session), active_source);
             assert_eq!(
                 session.player_interaction_trainer_id_like_cpp(),
                 if active_source.is_some() { 77 } else { 0 }

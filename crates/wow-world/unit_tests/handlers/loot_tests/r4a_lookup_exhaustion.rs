@@ -30,6 +30,9 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::{
+    close_stale_loot_view, owned_loot_auth_outcome, prepare_owned_loot_auth,
+};
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
 use wow_loot::OwnedLootAuthority;
@@ -158,9 +161,7 @@ fn unavailable_designated_owner_session_like_cpp() -> (
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    let registered = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let registered = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     session.loot.set_active_loot_guid(owner_guid);
     session
         .loot
@@ -192,7 +193,7 @@ fn unavailable_designated_owner_rejects_loot_open_without_side_effects_like_cpp(
 
     assert!(
         matches!(
-            session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
+            owned_loot_auth_outcome(&mut session, owner_guid),
             OwnedLootAuthorityLookupOutcomeLikeCpp::Unavailable
         ),
         "an unresolved residence must report Unavailable, not absent loot"
@@ -240,7 +241,7 @@ fn absent_loot_authority_keeps_the_existing_open_and_release_paths_like_cpp() {
     );
     assert!(session.core.canonical_map_manager.is_some());
     assert!(matches!(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
+        owned_loot_auth_outcome(&mut session, owner_guid),
         OwnedLootAuthorityLookupOutcomeLikeCpp::Absent
     ));
 
@@ -262,7 +263,7 @@ fn absent_loot_authority_keeps_the_existing_open_and_release_paths_like_cpp() {
     session
         .loot
         .ensure_active_loot_view_generation_like_cpp(owner_guid, 3);
-    session.close_stale_active_loot_view_like_cpp(owner_guid, player_guid);
+    close_stale_loot_view(&mut session, owner_guid, player_guid);
     assert!(
         send_rx.try_recv().is_ok(),
         "the release reply still publishes"
@@ -290,8 +291,7 @@ fn found_loot_authority_still_opens_and_records_the_view_like_cpp() {
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
     session.loot.set_active_loot_guid(owner_guid);
 
-    let outcome = session
-        .prepare_owned_loot_authority_for_active_request_outcome_like_cpp(owner_guid, player_guid);
+    let outcome = prepare_owned_loot_auth(&mut session, owner_guid, player_guid);
     assert!(
         matches!(outcome, OwnedLootAuthorityLookupOutcomeLikeCpp::Found(_)),
         "a single readable mirror is still a found authority"
@@ -344,9 +344,7 @@ fn rejected_response_enqueue_still_rolls_back_the_open_like_cpp() {
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     session.loot.set_active_loot_guid(owner_guid);
 
     let response = authoritative_test_loot_response_like_cpp(

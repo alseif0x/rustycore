@@ -553,7 +553,7 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
         ItemContext::None,
         EQUIPMENT_SLOT_CHEST,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
 

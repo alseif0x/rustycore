@@ -215,7 +215,10 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     ));
     let handle = session.core.player_handle_like_cpp.unwrap();
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
-    assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((1, Position::default()))
+    ));
     assert!(set_far_teleport_pending(&mut session, true));
     session.core.state = SessionState::Transfer;
     wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
@@ -265,7 +268,10 @@ async fn recovery_missing_or_invalid_homebind_terminates_without_replacing_sourc
         install_canonical_player_owner_for_test(&mut session, 0, 0);
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
         assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
-        assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
+        assert!(set_pending_teleport(
+            &mut session,
+            Some((1, Position::default()))
+        ));
         assert!(set_far_teleport_pending(&mut session, true));
         if invalid {
             assert!(wow_world_spell::set_represented_homebind_like_cpp(

@@ -152,7 +152,7 @@ pub(in crate::session::tests) fn represented_vehicle_interact_session_like_cpp(
     group_registry.register_group_like_cpp(group_guid, group);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_name_like_cpp("RideVehicleInteractTester".to_string());
+    set_loaded_player_name(&mut session, "RideVehicleInteractTester".to_string());
     session.set_player_map_position_like_cpp(571, Position::new(0.0, 0.0, 0.0, 0.0));
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));

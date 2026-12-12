@@ -4,6 +4,7 @@
 //! pvp capability handler tests.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_loaded_player_name;
 use wow_constants::unit::NPCFlags1;
 use wow_world_social::handle_accept_wargame_invite;
 
@@ -281,7 +282,7 @@ async fn accept_wargame_invite_records_ready_to_queue_when_groups_match_like_cpp
     player_registry.register_or_replace(inviter_guid, inviter_info, Default::default());
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_name_like_cpp("Player".to_string());
+    set_loaded_player_name(&mut session, "Player".to_string());
     session
         .social
         .set_group_guid_for_test_like_cpp(Some(player_group_guid));

@@ -22,7 +22,7 @@ fn configure_outdoor_pvp_tf_authority_fixture_like_cpp(session: &mut WorldSessio
         },
     ])));
     crate::session::hub_mut(session).set_player_zone_area_like_cpp(3_519, 3_697);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(session, true);
 }
 
 #[test]

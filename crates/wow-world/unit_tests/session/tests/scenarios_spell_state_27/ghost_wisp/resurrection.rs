@@ -121,7 +121,7 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         continuation_phase(&fixture),
         Some(wow_entities::PlayerResurrectionPhase::ResurrectPlayerInFlight)
     );
-    assert!(!fixture.session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&fixture.session));
     assert_eq!(
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
@@ -160,7 +160,7 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         continuation_phase(&fixture),
         Some(wow_entities::PlayerResurrectionPhase::ResurrectPlayerInFlight)
     );
-    assert!(!fixture.session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&fixture.session));
     assert_eq!(
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
@@ -221,7 +221,7 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
         continuation_phase(&fixture),
         Some(wow_entities::PlayerResurrectionPhase::ResurrectPlayerInFlight)
     );
-    assert!(!fixture.session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&fixture.session));
     assert_eq!(
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
@@ -251,7 +251,7 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
         continuation_phase(&fixture),
         Some(wow_entities::PlayerResurrectionPhase::ResurrectPlayerInFlight)
     );
-    assert!(!fixture.session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&fixture.session));
     assert_eq!(
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
@@ -303,7 +303,7 @@ async fn resurrection_request_clears_ghost_and_wisp_before_completing() {
         (player.unit().is_alive(), player.unit().data().health)
     });
     assert!(
-        fixture.session.player_is_alive_like_cpp(),
+        player_is_alive(&fixture.session),
         "canonical vitals after reported completion: {canonical_vitals:?}"
     );
     assert_eq!(fixture.session.player_health_like_cpp(), 450);

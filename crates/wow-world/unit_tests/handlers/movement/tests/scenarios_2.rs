@@ -6,6 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
+use crate::handlers::test_support::session_helpers::set_player_gm;
 use wow_world_entities::{
     apply_move_set_vehicle_rec_id_ack_like_cpp, record_validated_movement_ack_like_cpp,
     sanitize_movement_info_flags_represented_like_cpp, sanitize_movement_info_represented_like_cpp,
@@ -158,7 +159,7 @@ fn validate_movement_info_keeps_water_walk_for_ghost_like_cpp() {
 #[test]
 fn validate_movement_info_keeps_fly_for_gm_like_cpp() {
     let mut session = make_session();
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     let mut info = MovementInfo {
         flags: MovementFlag::FLYING | MovementFlag::CAN_FLY,
         ..MovementInfo::default()

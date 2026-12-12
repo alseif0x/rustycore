@@ -33,7 +33,7 @@ async fn release_publishes_exact_corpse_before_dead_cleanup_and_water_walk() {
     peer.set_player_guid(Some(peer_guid));
     peer.set_canonical_map_manager(Arc::clone(&canonical));
     peer.set_player_registry(registry);
-    peer.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut peer, 571, 1, 1, 80, 0);
     let handle = {
         let mut manager = canonical.lock().unwrap();
         let mut player = Box::new(wow_entities::Player::new(Some(1), false));

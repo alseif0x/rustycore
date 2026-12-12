@@ -128,8 +128,9 @@ pub(in crate::session::tests) fn equip_represented_test_item_like_cpp(
         ItemContext::None,
         slot,
     );
-    session.insert_inventory_item_object(item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(session, item);
+    insert_inv_item(
+        session,
         slot,
         InventoryItem {
             guid: item_guid,

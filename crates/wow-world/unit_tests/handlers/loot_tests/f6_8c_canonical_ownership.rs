@@ -14,6 +14,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
 use wow_core::{ObjectGuid, Position};
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
@@ -34,7 +35,7 @@ fn loot_consumer_path_resolves_the_canonical_designated_authority_like_cpp() {
 
     // 1. The registration admitted the canonical incarnation: it is the
     // designated owner and the consumer resolves its own allocation.
-    let found = session.represented_owned_loot_authority_outcome_like_cpp(owner_guid);
+    let found = owned_loot_auth_outcome(&mut session, owner_guid);
     let OwnedLootAuthorityLookupOutcomeLikeCpp::Found(canonical_authority) = &found else {
         panic!("the canonical incarnation is the designated owner; got {found:?}");
     };
@@ -49,7 +50,7 @@ fn loot_consumer_path_resolves_the_canonical_designated_authority_like_cpp() {
     // proves the object absent (#1263 F6-8E: there is no other store whose
     // surviving copy could make that unreadable).
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    let absent = session.represented_owned_loot_authority_outcome_like_cpp(owner_guid);
+    let absent = owned_loot_auth_outcome(&mut session, owner_guid);
     assert!(
         matches!(absent, OwnedLootAuthorityLookupOutcomeLikeCpp::Absent),
         "an addressed canonical map without the incarnation is proven absence; got {absent:?}"

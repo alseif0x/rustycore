@@ -40,7 +40,7 @@ pub(super) fn install_race(session: &mut crate::session::WorldSession, sickness_
             },
         ]),
     ));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(session, 571, 1, 1, 10, 0);
 }
 
 fn set_application_duration(
@@ -278,9 +278,7 @@ async fn selected_lifetime_expires_zero_in_spell_and_application_order() {
 async fn selected_lifetime_missing_race_or_stale_owner_leaves_duration_unchanged() {
     let mut fixture = fixture();
     fixture.session.core.state = crate::session::SessionState::LoggedIn;
-    fixture
-        .session
-        .set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut fixture.session, 571, 1, 1, 10, 0);
     cast_selected(&mut fixture, GHOST, None).await;
     outgoing(&fixture);
     let (slot, _) = set_application_duration(&fixture, GHOST, -1, 50);

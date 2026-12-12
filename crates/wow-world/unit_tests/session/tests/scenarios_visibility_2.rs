@@ -524,7 +524,7 @@ fn player_exit_visibility_refresh_uses_same_full_diff_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
     session.set_player_registry(Arc::clone(&registry));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     let self_handle = {
         let mut manager = canonical.lock().unwrap();
@@ -595,7 +595,7 @@ fn visible_other_players_skips_out_of_visibility_range_like_cpp() {
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     add_canonical_test_player_on_map(&canonical, guid, Position::ZERO, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
@@ -651,7 +651,7 @@ async fn player_visibility_diff_creates_then_removes_registry_player_like_cpp() 
     session.set_player_guid(Some(viewer_guid));
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
@@ -844,7 +844,7 @@ fn visible_other_players_rejects_registry_only_target_like_cpp() {
     session.set_player_guid(Some(viewer_guid));
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
@@ -876,7 +876,7 @@ fn visible_other_players_applies_canonical_phase_gate_like_cpp() {
     session.set_player_guid(Some(viewer_guid));
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
     session.set_player_position_like_cpp(Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);

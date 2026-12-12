@@ -217,7 +217,7 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 90_525);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session
@@ -280,7 +280,7 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
         EQUIPMENT_SLOT_CHEST,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 907, 0, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 

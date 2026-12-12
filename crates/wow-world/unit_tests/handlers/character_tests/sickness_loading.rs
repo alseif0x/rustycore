@@ -83,7 +83,7 @@ fn canonical_aura_session(
     let player_guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(player_guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
 
     let mut race = chr_race_entry(1, 0);
     race.res_sickness_spell_id = resurrection_sickness_spell_id;

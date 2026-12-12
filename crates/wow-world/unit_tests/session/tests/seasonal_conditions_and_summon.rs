@@ -91,7 +91,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
 
     session.set_player_guid(None);
 
-    assert!(session.player_interaction_source_guid_like_cpp().is_none());
+    assert!(interaction_source_guid(&session).is_none());
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
     assert!(
         session
@@ -124,7 +124,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
     );
 
     session.set_player_guid(Some(second_player));
-    assert!(session.player_interaction_source_guid_like_cpp().is_none());
+    assert!(interaction_source_guid(&session).is_none());
     assert!(
         session
             .interaction
@@ -470,22 +470,16 @@ fn represented_taxi_edge_distance_matches_cpp_condition_filter() {
         },
     ])));
 
+    assert_eq!(taxi_edge_distance(&session, true, 42, 1234), 1234);
     assert_eq!(
-        session.represented_taxi_edge_distance_like_cpp(true, 42, 1234),
-        1234
-    );
-    assert_eq!(
-        session.represented_taxi_edge_distance_like_cpp(true, 43, 1234),
+        taxi_edge_distance(&session, true, 43, 1234),
         u16::MAX as u32
     );
     assert_eq!(
-        session.represented_taxi_edge_distance_like_cpp(false, 42, 1234),
+        taxi_edge_distance(&session, false, 42, 1234),
         u16::MAX as u32
     );
-    assert_eq!(
-        session.represented_taxi_edge_distance_like_cpp(true, 999, 1234),
-        1234
-    );
+    assert_eq!(taxi_edge_distance(&session, true, 999, 1234), 1234);
 }
 #[test]
 fn represented_mount_x_display_usable_matches_cpp_condition_filter() {

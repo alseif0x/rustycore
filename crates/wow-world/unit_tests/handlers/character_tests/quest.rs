@@ -33,7 +33,7 @@ async fn persisted_transport_login_requests_world_row_by_guid_and_keeps_absence_
 #[test]
 fn skill_rewarded_quest_fallback_uses_future_player_condition_like_cpp() {
     let (mut session, _) = make_session_with_send_capacity(1);
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 10, 0);
     session.set_spell_misc_store(Arc::new(SpellMiscStore::from_entries([
         SpellMiscEntry {
             id: 1,
@@ -62,7 +62,7 @@ fn skill_rewarded_quest_fallback_uses_future_player_condition_like_cpp() {
         "C++ MeetsFutureSpellPlayerCondition returns false when the condition id is zero"
     );
 
-    session.set_loaded_player_identity_like_cpp(0, 1, 2, 10, 0);
+    set_loaded_identity(&mut session, 0, 1, 2, 10, 0);
     assert!(
         !wow_world_character::skill_rewarded_quest_fallback_allowed_like_cpp(&session, 900),
         "the fallback must evaluate the real PlayerCondition against the current player"
@@ -196,7 +196,7 @@ async fn alter_appearance_on_represented_barber_chair_records_request_like_cpp()
     let chair_position = Position::new(1.0, 2.0, 3.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     assert!(session.use_represented_gameobject_barber_chair_like_cpp(
         gameobject_guid,
         player_guid,
@@ -372,10 +372,7 @@ async fn quest_giver_hello_trainer_questgiver_sends_mixed_gossip_like_cpp() {
 
     let bytes = send_rx.try_recv().expect("mixed prepared gossip menu");
     assert_eq!(gossip_message_counts(&bytes, guid), (1, 1));
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),
@@ -483,7 +480,7 @@ async fn quest_giver_hello_plain_questgiver_keeps_direct_quest_open_like_cpp() {
 #[test]
 fn gossip_quest_text_filters_race_class_and_level_like_cpp() {
     let (mut session, _send_rx) = make_quest_status_session();
-    session.set_loaded_player_identity_like_cpp(571, 10, 3, 3, 0);
+    set_loaded_identity(&mut session, 571, 10, 3, 3, 0);
     let entry = 15_278;
 
     let blood_elf_mask = 1u64 << (10 - 1);
@@ -538,7 +535,7 @@ fn gossip_quest_text_filters_race_class_and_level_like_cpp() {
 #[test]
 fn gossip_quest_text_offers_sallina_followup_after_hunter_training_rewarded_like_cpp() {
     let (mut session, _send_rx) = make_quest_status_session();
-    session.set_loaded_player_identity_like_cpp(530, 10, 3, 3, 0);
+    set_loaded_identity(&mut session, 530, 10, 3, 3, 0);
     let sallina_entry = 15_513;
     let blood_elf_mask = 1u64 << (10 - 1);
     let hunter_mask = 1u32 << (3 - 1);

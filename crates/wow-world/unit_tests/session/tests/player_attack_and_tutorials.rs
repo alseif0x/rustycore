@@ -265,7 +265,7 @@ fn mounted_player_attack_is_rejected_like_cpp() {
         80,
         0,
     ));
-    session.set_player_mounted_like_cpp(true);
+    set_player_mounted(&mut session, true);
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 

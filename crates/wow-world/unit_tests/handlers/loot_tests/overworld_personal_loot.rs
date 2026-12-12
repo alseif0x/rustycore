@@ -16,6 +16,7 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::mut_creature;
+use crate::handlers::test_support::session_helpers::set_loaded_identity;
 use crate::session::WorldSession;
 use crate::session::directory::PlayerRegistry;
 
@@ -41,7 +42,7 @@ pub(super) fn overworld_personal_loot_test_fixture_like_cpp()
     let alliance_item_id = 80_102;
 
     session.set_player_guid(Some(first_tapper));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 10, 0);
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
             id: 0,

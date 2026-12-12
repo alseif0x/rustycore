@@ -578,12 +578,12 @@ fn gameobject_use_mover_guard_matches_cpp_remote_control_branch() {
         wow_world_entities::represented_gameobject_use_allowed_by_mover_like_cpp(&session, true)
     );
 
-    session.set_player_mounted_like_cpp(true);
+    set_player_mounted(&mut session, true);
     assert!(
         wow_world_entities::represented_gameobject_use_allowed_by_mover_like_cpp(&session, false)
     );
 
-    session.set_player_mounted_like_cpp(false);
+    set_player_mounted(&mut session, false);
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp = Some(0);
     assert!(
         wow_world_entities::represented_gameobject_use_allowed_by_mover_like_cpp(&session, false)
@@ -633,7 +633,7 @@ fn gameobject_use_preamble_matches_cpp_player_branch() {
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 4);
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_mounted_like_cpp(true);
+    set_player_mounted(&mut session, true);
     assert!(
         wow_world_entities::apply_represented_gameobject_player_use_preamble_like_cpp(
             &mut session,

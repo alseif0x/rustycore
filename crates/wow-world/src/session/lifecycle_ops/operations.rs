@@ -51,7 +51,7 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(crate) fn represented_at_login_flags_like_cpp(&self) -> u16 {
-        self.resolved_represented_at_login_flags_like_cpp()
+        wow_world_spell::resolved_represented_at_login_flags_like_cpp(self)
             .expect("test Player persistent-capability owner must resolve")
     }
     pub fn kick(&mut self, reason: &str) {

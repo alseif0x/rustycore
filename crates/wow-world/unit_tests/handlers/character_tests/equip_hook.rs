@@ -116,9 +116,7 @@ async fn a_failed_or_unknown_equip_raises_no_item_equipped() {
         .await;
         assert!(probe.seen.lock().unwrap().is_empty());
         assert!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-                .is_none()
+            get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none()
         );
     }
 }
@@ -155,8 +153,7 @@ async fn a_swap_raises_item_equipped_only_for_the_item_that_reaches_the_slot() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
             .map(|item| item.guid),
         Some(new),
         "the swap committed"

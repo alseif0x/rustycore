@@ -43,7 +43,7 @@ fn ensure_native_quest_log_player_owner_like_cpp(session: &mut WorldSession, map
             .player_name_like_cpp()
             .is_none()
         {
-            session.set_loaded_player_name_like_cpp("QuestLogFixture".to_owned());
+            set_loaded_player_name(session, "QuestLogFixture".to_owned());
         }
         let player = session
             .initial_player_fixture_like_cpp()

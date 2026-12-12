@@ -32,7 +32,7 @@ async fn registered_item_text_query_preserves_payload_failure_invalid_and_valid_
     let mut item =
         session.make_inventory_item_object(guid, 8000, owner, 1, 0, ItemContext::None, 0);
     item.set_text("abc");
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     let mut request = WorldPacket::new_empty();
     request.write_guid(&guid);
     (entry.handler)(&mut session, &catalogs, request).await;
@@ -57,7 +57,7 @@ async fn registered_item_text_query_does_not_read_fixture_item_after_same_guid_o
     let mut item =
         session.make_inventory_item_object(guid, 8000, owner, 1, 0, ItemContext::None, 0);
     item.set_text("fixture text must not leak");
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     let canonical = Arc::new(std::sync::Mutex::new(wow_map::MapManager::new(60_000, 10)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     let mut first = Box::new(wow_entities::Player::new(Some(1), false));
@@ -524,10 +524,7 @@ async fn gossip_banker_selection_replaces_trainer_provenance_like_cpp() {
         WorldPacket::from_bytes(&send_rx.try_recv().unwrap()).server_opcode(),
         Some(ServerOpcodes::NpcInteractionOpenResult)
     );
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(banker)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(banker));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 }
 #[tokio::test]
@@ -558,7 +555,7 @@ async fn item_text_query_inventory_item_sends_text_like_cpp() {
     let mut item =
         session.make_inventory_item_object(item_guid, 8000, owner_guid, 1, 0, ItemContext::None, 0);
     item.set_text("abc");
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     session
         .handle_item_text_query(ItemTextQuery { id: item_guid })
@@ -640,7 +637,8 @@ fn extended_cost_item_turnin_plan_matches_cpp_destroy_order() {
 
     for (slot, db_guid, count) in [(35, 10_u64, 4_u32), (36, 11_u64, 5_u32)] {
         let item_guid = ObjectGuid::create_item(1, db_guid as i64);
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item(
+            &mut session,
             slot,
             InventoryItem {
                 guid: item_guid,
@@ -658,7 +656,7 @@ fn extended_cost_item_turnin_plan_matches_cpp_destroy_order() {
             ItemContext::Vendor,
             slot,
         );
-        session.insert_inventory_item_object(item);
+        insert_inv_item_obj(&mut session, item);
     }
 
     assert!(has_direct_inv_item_count(&session, 700, 9));

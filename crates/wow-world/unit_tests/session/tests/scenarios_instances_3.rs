@@ -129,21 +129,15 @@ fn canonical_player_dungeon_encounter_lock_query_uses_catalog_and_instance_lock_
     ])));
 
     assert!(ensure_world_map(&mut session).is_some());
+    assert_eq!(locked_to_encounter(&session, player_guid, 733), Some(true));
     assert_eq!(
-        session.player_is_locked_to_dungeon_encounter_like_cpp(player_guid, 733),
-        Some(true)
-    );
-    assert_eq!(
-        session.player_is_locked_to_dungeon_encounter_like_cpp(player_guid, u32::MAX),
+        locked_to_encounter(&session, player_guid, u32::MAX),
         Some(false)
     );
     session.set_instance_lock_mgr(Arc::new(std::sync::RwLock::new(
         wow_instances::InstanceLockMgr::default(),
     )));
-    assert_eq!(
-        session.player_is_locked_to_dungeon_encounter_like_cpp(player_guid, 733),
-        Some(false)
-    );
+    assert_eq!(locked_to_encounter(&session, player_guid, 733), Some(false));
 }
 
 #[test]
@@ -1124,11 +1118,10 @@ fn canonical_loot_object_lookups_and_mutations_use_player_instance_like_cpp() {
         Some(37)
     );
     assert!(
-        session
-            .mutate_canonical_gameobject_by_guid_like_cpp(gameobject_guid, |gameobject| {
-                gameobject.set_created_by(player_guid)
-            },)
-            .is_some()
+        mut_gameobject(&mut session, gameobject_guid, |gameobject| {
+            gameobject.set_created_by(player_guid)
+        },)
+        .is_some()
     );
 
     let guard = canonical.lock().unwrap();
@@ -1270,7 +1263,7 @@ async fn loot_authority_lookup_uses_player_instance_like_cpp() {
     }
 
     let wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp::Found(selected_authority) =
-        session.represented_owned_loot_authority_outcome_like_cpp(creature_guid)
+        owned_loot_auth_outcome(&mut session, creature_guid)
     else {
         panic!("the player's instance owns the creature's loot");
     };

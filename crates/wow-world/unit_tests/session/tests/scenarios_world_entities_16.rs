@@ -540,7 +540,7 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
     let mut quest_store = wow_data::quest::QuestStore::from_quests_like_cpp([quest]);
     quest_store.ender_quests.insert(792, vec![9_223]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     mutate_quest_gameplay(&mut session, |quests| {
         quests.insert_status_like_cpp(
             9_223,
@@ -595,7 +595,7 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 794, 42);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_map_position_like_cpp(571, position);
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 794, position);
     record_go_runtime(

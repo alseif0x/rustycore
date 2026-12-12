@@ -425,7 +425,7 @@ fn represented_gameobject_group_loot_keeps_round_robin_empty_like_cpp() {
     install_master_loot_group(&mut session, opener, candidate);
 
     let (loot_method, loot_master, round_robin_player) =
-        session.represented_gameobject_chest_group_state_like_cpp(true, opener);
+        go_chest_group_state(&session, true, opener);
 
     assert_eq!(loot_method, LOOT_METHOD_MASTER_LIKE_CPP);
     assert_eq!(loot_master, opener);

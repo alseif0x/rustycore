@@ -257,7 +257,7 @@ fn rest_load_resets_transient_location_but_preserves_loaded_flags_and_unrelated_
                         player.clear_data_changes();
                     })
                     .unwrap();
-                session.load_represented_xp_rest_bonus_like_cpp(state_id, 42.5);
+                load_xp_rest_bonus(&mut session, state_id, 42.5);
                 let normalized = if wow_entities::valid_player_rest_state_like_cpp(state_id) {
                     state_id
                 } else {
@@ -439,7 +439,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
         .rest_mgr_test_fixture_like_cpp
         .represented_rest_flag_mask_like_cpp = REST_FLAG_IN_CITY_LIKE_CPP;
     assert_eq!(visible_resting(&session), None);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 99.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 99.0);
     assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
     assert_eq!(
         session.mutate_player_rest_state_like_cpp(|_| panic!("stale owner")),
@@ -450,7 +450,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
         None
     );
     session.core.canonical_map_manager = None;
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 99.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 99.0);
     assert_eq!(
         session.mutate_player_rest_state_like_cpp(|_| panic!("missing owner")),
         None::<()>

@@ -5,7 +5,7 @@ use wow_persistence::PersistenceOutcomeLikeCpp;
 pub(super) fn install_selected_sickness_snapshot(session: &mut WorldSession) -> i32 {
     const SPELL_ID: i32 = 74_321;
     let player_guid = session.player_guid().expect("canonical Player GUID");
-    session.set_loaded_player_identity_like_cpp(571, 2, 5, 80, 0);
+    set_loaded_identity(session, 571, 2, 5, 80, 0);
     session
         .with_owned_player_mut_like_cpp(|player| {
             player.unit_mut().set_race(2);

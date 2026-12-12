@@ -14,6 +14,7 @@ use super::{
     represented_loot_object_guid_like_cpp, resolved_group_guid, set_owned_group, test_creature,
     test_creature_guid,
 };
+use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
 use crate::session::WorldSession;
 
 pub(super) fn install_master_loot_group(
@@ -153,9 +154,7 @@ pub(super) fn replace_generation_guarded_group_loot_like_cpp(
     player_guid: ObjectGuid,
     candidate_guid: ObjectGuid,
 ) -> u64 {
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(session, owner_guid));
     let previous_generation = authority.generation_like_cpp();
     let retired_generation = authority.retire_like_cpp();
     let replacement =

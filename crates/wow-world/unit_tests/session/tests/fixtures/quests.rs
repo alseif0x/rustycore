@@ -117,9 +117,7 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
         .cloned()
         .collect::<Vec<_>>();
     quest_statuses.sort_by_key(|status| (status.slot, status.quest_id));
-    let currencies = session
-        .player_currencies_like_cpp()
-        .expect("handle-less currency fixture");
+    let currencies = player_currencies(&session).expect("handle-less currency fixture");
     let gold = player_gold(&session);
     let reputation = session.reputation_mgr_like_cpp().cloned_state_like_cpp();
     install_canonical_player_owner_for_test(session, 0, 0);
@@ -127,8 +125,8 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
         HighGuid::Item,
         1,
     )));
-    assert!(session.set_player_currencies_like_cpp(currencies));
-    session.set_player_gold_like_cpp(gold);
+    assert!(set_player_currencies(session, currencies));
+    set_player_gold(session, gold);
     assert!(
         session
             .mutate_reputation_mgr_like_cpp(|manager| manager.replace_state_like_cpp(reputation))

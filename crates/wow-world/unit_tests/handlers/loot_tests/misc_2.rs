@@ -71,12 +71,11 @@ fn personal_fishing_hole_restock_accepts_second_lifecycle_and_rejects_old_observ
     let stale_observation = session
         .represented_gameobject_loot_install_observation_like_cpp(owner_guid)
         .unwrap();
-    session
-        .mutate_canonical_gameobject_by_guid_like_cpp(owner_guid, |gameobject| {
-            gameobject.clear_loot_like_cpp();
-            gameobject.set_loot_state(LootState::Ready, None);
-        })
-        .unwrap();
+    mut_gameobject(&mut session, owner_guid, |gameobject| {
+        gameobject.clear_loot_like_cpp();
+        gameobject.set_loot_state(LootState::Ready, None);
+    })
+    .unwrap();
 
     let mut stale_pool = authoritative_test_loot_like_cpp(0, true);
     stale_pool.loot_guid = represented_loot_object_guid_like_cpp(owner_guid);

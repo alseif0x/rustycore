@@ -5,6 +5,9 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    plan_add_currency_vendor, player_currencies, set_player_currencies,
+};
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -23,9 +26,9 @@ impl WorldSession {
         currency_id: u32,
         amount: u32,
     ) -> Result<Option<PlayerCurrencyDelta>, ()> {
-        let mut currencies = self.player_currencies_like_cpp().ok_or(())?;
-        let delta = self.plan_add_currency_vendor_like_cpp(&mut currencies, currency_id, amount)?;
-        if !self.set_player_currencies_like_cpp(currencies) {
+        let mut currencies = player_currencies(&self).ok_or(())?;
+        let delta = plan_add_currency_vendor(&self, &mut currencies, currency_id, amount)?;
+        if !set_player_currencies(self, currencies) {
             return Err(());
         }
         Ok(delta)

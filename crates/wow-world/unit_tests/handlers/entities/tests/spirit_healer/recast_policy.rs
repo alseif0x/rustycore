@@ -26,7 +26,7 @@ fn aura_update_removes_slot(bytes: &[u8], expected_slot: u8) -> bool {
 async fn high_level_sickness_recast_preserves_duration_without_a_shortening_request() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_419).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 20, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 20, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
     let spell_info = session

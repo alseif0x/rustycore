@@ -5,16 +5,16 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::{resolved_inv_item_obj, resolved_inv_items};
 
 impl WorldSession {
     pub(crate) fn loaded_player_visible_items_for_create_like_cpp(
         &self,
     ) -> Option<[(i32, u16, u16); 19]> {
         let mut visible_items = [(0i32, 0u16, 0u16); 19];
-        for (slot, item) in self.resolved_inventory_items_like_cpp()? {
+        for (slot, item) in resolved_inv_items(&self)? {
             if (slot as usize) < 19 {
-                visible_items[slot as usize] = self
-                    .resolved_inventory_item_object_like_cpp(item.guid)
+                visible_items[slot as usize] = resolved_inv_item_obj(&self, item.guid)
                     .map(|item_object| {
                         let (s, h) = crate::session::split_inventory_ref(self);
                         s.loaded_inventory_item_visible_fields_like_cpp(h, &item_object)

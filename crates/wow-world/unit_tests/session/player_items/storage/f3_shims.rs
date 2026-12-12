@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::resolved_inv_item_obj;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -112,10 +113,7 @@ impl WorldSession {
         if bag != INVENTORY_SLOT_BAG_0 || slot >= INVENTORY_SLOT_BAG_END {
             return false;
         }
-        if self
-            .resolved_inventory_item_object_like_cpp(item_guid)
-            .is_some_and(|item| item.is_broken())
-        {
+        if resolved_inv_item_obj(&self, item_guid).is_some_and(|item| item.is_broken()) {
             return false;
         }
 

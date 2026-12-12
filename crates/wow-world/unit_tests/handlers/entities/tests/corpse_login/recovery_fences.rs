@@ -73,7 +73,7 @@ async fn recovery_fences_login_confirmed_bones_resurrect_without_sickness_or_ful
 
     assert_eq!(corpse_port.delete_requests(), vec![43_240]);
     assert!(super::super::corpse::current_corpse_guid_like_cpp(&session, player_guid).is_none());
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         save_port.character_save_count(),
         0,
@@ -132,7 +132,7 @@ async fn recovery_fences_login_cancelled_delete_keeps_ghost_flag_and_canonical_o
         super::super::corpse::current_corpse_guid_like_cpp(&session, player_guid),
         None
     );
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(save_port.character_save_count(), 0);
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| player
@@ -170,7 +170,7 @@ async fn recovery_fences_ordinary_dead_login_restores_ghost_auras_and_clears_own
         .expect("ordinary dead login restores ghost auras and completes its owner");
 
     assert_eq!(session.player_guid(), Some(guid));
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         phase(&session),
         None,
@@ -202,7 +202,7 @@ async fn recovery_fences_login_delete_failure_precedes_native_resurrection_and_f
     let result = restore_corpse(&mut session, Some(corpse_location_row(571))).await;
 
     assert!(result.is_err());
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(corpse_port.delete_requests(), vec![43_241]);
     assert_eq!(
         save_port.character_save_count(),

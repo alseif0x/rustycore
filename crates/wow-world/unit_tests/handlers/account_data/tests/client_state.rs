@@ -5,6 +5,7 @@
 //! handler tests live in `wow-world-lifecycle/unit_tests/client_state_tests.rs`).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{player_currencies, set_player_currencies};
 
 #[tokio::test]
 async fn set_currency_flags_updates_existing_currency_and_sends_setup_like_cpp() {
@@ -18,18 +19,21 @@ async fn set_currency_flags_updates_existing_currency_and_sends_setup_like_cpp()
             ..currency_entry(395)
         },
     ])));
-    session.set_player_currencies_like_cpp(HashMap::from([(
-        395,
-        crate::session::PlayerCurrency {
-            state: crate::session::PlayerCurrencyState::Unchanged,
-            quantity: 123,
-            weekly_quantity: 20,
-            tracked_quantity: 7,
-            increased_cap_quantity: 0,
-            earned_quantity: 300,
-            flags: 0,
-        },
-    )]));
+    set_player_currencies(
+        &mut session,
+        HashMap::from([(
+            395,
+            crate::session::PlayerCurrency {
+                state: crate::session::PlayerCurrencyState::Unchanged,
+                quantity: 123,
+                weekly_quantity: 20,
+                tracked_quantity: 7,
+                increased_cap_quantity: 0,
+                earned_quantity: 300,
+                flags: 0,
+            },
+        )]),
+    );
 
     let mut request = WorldPacket::new_empty();
     request.write_uint32(395);
@@ -37,7 +41,7 @@ async fn set_currency_flags_updates_existing_currency_and_sends_setup_like_cpp()
     request.reset_read();
     session.handle_set_currency_flags(request).await;
 
-    let currencies = session.player_currencies_like_cpp().unwrap();
+    let currencies = player_currencies(&session).unwrap();
     let currency = currencies.get(&395).unwrap();
     assert_eq!(currency.flags, 0x1f);
     assert_eq!(currency.state, crate::session::PlayerCurrencyState::Changed);
@@ -77,13 +81,7 @@ async fn set_currency_flags_missing_player_currency_still_replays_like_cpp() {
     request.reset_read();
     session.handle_set_currency_flags(request).await;
 
-    assert!(
-        session
-            .player_currencies_like_cpp()
-            .unwrap()
-            .get(&395)
-            .is_none()
-    );
+    assert!(player_currencies(&session).unwrap().get(&395).is_none());
     let sent = send_rx.try_recv().expect("C++ still calls SendCurrencies");
     assert_eq!(
         WorldPacket::from_bytes(&sent).server_opcode(),

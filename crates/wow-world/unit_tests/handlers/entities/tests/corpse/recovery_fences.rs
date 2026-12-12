@@ -56,7 +56,7 @@ async fn recovery_fences_reclaim_failed_delete_retains_the_nonreplayable_owner()
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
     assert!(
-        session.player_is_alive_like_cpp(),
+        player_is_alive(&session),
         "native resurrection precedes deletion"
     );
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
@@ -222,12 +222,15 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let old_position = session.player_position_like_cpp().unwrap();
-    assert!(session.set_pending_teleport_like_cpp(Some((571, old_position))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((571, old_position))
+    ));
     assert!(set_far_teleport_pending(&mut session, true));
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(corpse_port.delete_requests(), vec![4_439]);
     assert_eq!(save_port.character_save_count(), 0);
     assert_eq!(
@@ -335,7 +338,7 @@ async fn recovery_fences_registered_near_ack_resumes_ready_to_save_without_repla
 
     assert_eq!(save_port.character_save_count(), 1);
     assert_eq!(continuation_phase(&session), None);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(
         !send_rx.try_iter().any(|packet| {
             u16::from_le_bytes([packet[0], packet[1]]) == ServerOpcodes::MoveTeleport as u16
@@ -391,7 +394,7 @@ async fn recovery_fences_reclaim_post_native_conversion_without_corpse_finishes(
         .await
     );
     assert_eq!(session.player_guid(), Some(player_guid));
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(corpse_port.delete_requests().is_empty());
     assert_eq!(save_port.character_save_count(), 0);
     assert_eq!(continuation_phase(&session), None);
@@ -414,7 +417,7 @@ async fn recovery_fences_reclaim_missing_corpse_rejects_before_operation_admissi
         .await
     );
     assert!(current_corpse_guid_like_cpp(&session, player_guid).is_none());
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
 
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
@@ -426,7 +429,7 @@ async fn recovery_fences_reclaim_missing_corpse_rejects_before_operation_admissi
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
-    assert!(session.player_is_alive_like_cpp() == false);
+    assert!(player_is_alive(&session) == false);
     assert_eq!(corpse_port.delete_requests(), Vec::<u64>::new());
     assert_eq!(save_port.character_save_count(), 0);
     assert_eq!(continuation_phase(&session), None);

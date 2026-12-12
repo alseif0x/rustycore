@@ -120,8 +120,7 @@ fn personal_loot_pools_receive_distinct_map_owned_guids_like_cpp() {
             .expect("the base personal pool should receive a map-owned LootObject");
     loot.allowed_looters = vec![second_player, first_player];
 
-    let (shared, personal) = session
-        .represented_loot_authority_pools_like_cpp(owner_guid, first_player, loot, true)
+    let (shared, personal) = loot_auth_pools(&mut session, owner_guid, first_player, loot, true)
         .expect("both personal pools should materialize");
 
     assert!(shared.is_none());
@@ -169,8 +168,7 @@ async fn represented_loot_response_acquire_reason_uses_cpp_loot_type_mapping() {
     );
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
 
-    let response = session
-        .represented_loot_response_for_owner_like_cpp(owner_guid, player_guid, false)
+    let response = loot_response_for_owner(&mut session, owner_guid, player_guid, false)
         .await
         .unwrap();
 
@@ -337,9 +335,7 @@ async fn full_loot_response_queue_rolls_back_open_without_blocking_authority_lik
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -404,9 +400,7 @@ async fn successful_loot_open_queues_response_before_claim_removal_like_cpp() {
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -456,14 +450,14 @@ async fn two_sessions_claim_one_authoritative_money_pool_exactly_once_like_cpp()
     let first_task = tokio::spawn(async move {
         let mut first = first;
         first_barrier.wait().await;
-        first.handle_loot_money(loot_money_packet()).await;
+        handle_loot_money(&mut first, loot_money_packet()).await;
         first
     });
     let second_barrier = Arc::clone(&barrier);
     let second_task = tokio::spawn(async move {
         let mut second = second;
         second_barrier.wait().await;
-        second.handle_loot_money(loot_money_packet()).await;
+        handle_loot_money(&mut second, loot_money_packet()).await;
         second
     });
     barrier.wait().await;
@@ -471,8 +465,7 @@ async fn two_sessions_claim_one_authoritative_money_pool_exactly_once_like_cpp()
     let mut first = first_task.await.unwrap();
     let second = second_task.await.unwrap();
     assert_eq!(player_gold(&first) + player_gold(&second), 9);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -490,9 +483,8 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
         ));
     first.set_loot_money_persistence_test_result_like_cpp(false);
 
-    first.handle_loot_money(loot_money_packet()).await;
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    handle_loot_money(&mut first, loot_money_packet()).await;
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     assert_eq!(player_gold(&first), 0);
     assert_eq!(
         authority
@@ -504,7 +496,7 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
     );
 
     first.set_loot_money_persistence_test_result_like_cpp(true);
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 7);
     assert_eq!(
         authority
@@ -521,8 +513,7 @@ async fn stale_active_money_view_cannot_claim_replacement_generation_like_cpp() 
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             7, false,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let opened_generation = *first
         .loot
         .active_loot_view_generation_like_cpp(owner)
@@ -533,7 +524,7 @@ async fn stale_active_money_view_cannot_claim_replacement_generation_like_cpp() 
     let replacement_generation = authority.replace_like_cpp(Some(replacement), HashMap::new());
     assert_ne!(opened_generation, replacement_generation);
 
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
 
     assert_eq!(player_gold(&first), 0);
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
@@ -550,7 +541,7 @@ async fn durable_money_delta_is_order_independent_near_gold_cap_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(8);
     let player_guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(start);
+    set_player_gold(&mut session, start);
     let committed = Arc::new(AtomicBool::new(false));
     let command_authority = OwnedLootAuthority::new();
     let command = |durable_delta| ApplyLootMoneyLikeCppCommand {
@@ -572,12 +563,8 @@ async fn durable_money_delta_is_order_independent_near_gold_cap_like_cpp() {
     };
 
     // Runtime delivery is deliberately opposite to the locked DB order.
-    session
-        .handle_apply_loot_money_like_cpp_command(command(second_delta))
-        .await;
-    session
-        .handle_apply_loot_money_like_cpp_command(command(first_delta))
-        .await;
+    handle_apply_loot_money_cmd(&mut session, command(second_delta)).await;
+    handle_apply_loot_money_cmd(&mut session, command(first_delta)).await;
 
     assert_eq!(player_gold(&session), start + 5);
     let opcodes = drain_server_opcodes_like_cpp(&send_rx);
@@ -596,8 +583,7 @@ async fn durable_old_generation_payout_does_not_touch_replacement_loot_like_cpp(
             7, false,
         ));
     let _ = drain_server_opcodes_like_cpp(&first_rx);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let old_generation = *first
         .loot
         .active_loot_view_generation_like_cpp(owner)
@@ -608,8 +594,9 @@ async fn durable_old_generation_payout_does_not_touch_replacement_loot_like_cpp(
     authority.replace_like_cpp(Some(replacement), HashMap::new());
     authority.add_viewer_like_cpp(first_guid).unwrap();
 
-    first
-        .handle_apply_loot_money_like_cpp_command(ApplyLootMoneyLikeCppCommand {
+    handle_apply_loot_money_cmd(
+        &mut first,
+        ApplyLootMoneyLikeCppCommand {
             criteria: None,
             recipient: first_guid,
             loot_owner: owner,
@@ -625,8 +612,9 @@ async fn durable_old_generation_payout_does_not_touch_replacement_loot_like_cpp(
             send_coin_removed: Arc::new(AtomicBool::new(true)),
             applied: Arc::new(AtomicBool::new(false)),
             published: Arc::new(AtomicBool::new(false)),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(player_gold(&first), 3);
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
@@ -661,12 +649,11 @@ async fn remote_group_money_is_one_atomic_durable_fanout_like_cpp() {
     second_info.command_tx = second.session_command_tx();
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let _ = drain_server_opcodes_like_cpp(&first_rx);
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
 
     // C++ divides integral copper and discards the remainder.

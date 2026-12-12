@@ -243,9 +243,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         "C++ RemoveItem removes the direct offhand slot before Bag::StoreItem"
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START, 0)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_START, 0).map(|item| item.guid),
         Some(offhand_guid),
         "represented Bag::StoreItem lookup resolves the moved offhand item"
     );
@@ -438,7 +436,7 @@ fn remove_known_spell_downgrades_learned_skill_rank_range_like_cpp() {
 #[test]
 fn remove_known_spell_downgrades_learned_skill_without_race_class_info_to_zero_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 12, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 12, 0);
     session.set_spell_chain_store(Arc::new(
         wow_data::SpellChainStoreLikeCpp::from_skill_line_ability_supercedes_like_cpp(
             [wow_data::SpellRankEdgeLikeCpp {

@@ -5,7 +5,10 @@
 
 use super::*;
 use crate::entity_update_bridge::player_values_update_to_update_object;
-use crate::handlers::test_support::session_helpers::{get_inv_item_by_guid, set_account_mounts};
+use crate::handlers::test_support::session_helpers::{
+    get_inv_item_by_guid, insert_inv_item, insert_inv_item_obj, set_account_mounts,
+    set_loaded_identity, set_player_mounted,
+};
 use crate::session::RepresentedAuctionPlaceBidLikeCpp;
 use wow_constants::InventoryResult;
 use wow_constants::unit::NPCFlags1;
@@ -28,7 +31,7 @@ async fn can_duel_uses_mounted_spell_when_source_is_mounted_like_cpp() {
         0,
     );
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_player_mounted_like_cpp(true);
+    set_player_mounted(&mut session, true);
 
     session
         .handle_can_duel(can_duel_packet(target_guid, false))
@@ -260,7 +263,8 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
         },
     ])));
     session.load_represented_account_toys_like_cpp([(toy_item_id, false, false)]);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         bag_slot,
         crate::session::InventoryItem {
             guid: bag_guid,
@@ -278,7 +282,7 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
         wow_constants::ItemContext::None,
         bag_slot,
     );
-    session.insert_inventory_item_object(bag_item);
+    insert_inv_item_obj(&mut session, bag_item);
     let mut toy_item = session.make_inventory_item_object(
         toy_guid,
         toy_item_id,
@@ -289,7 +293,7 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
         toy_slot,
     );
     toy_item.set_container_guid_and_slot(bag_guid, bag_slot);
-    session.insert_inventory_item_object(toy_item);
+    insert_inv_item_obj(&mut session, toy_item);
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint16(ClientOpcodes::AddToy as u16);
@@ -319,7 +323,7 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
     let toy_item_id_i32 = i32::try_from(toy_item_id).unwrap();
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     install_add_toy_item_templates(
         &mut session,
         toy_item_id,
@@ -334,7 +338,8 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
             source_type_enum: 0,
         },
     ])));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         toy_slot,
         crate::session::InventoryItem {
             guid: toy_guid,
@@ -352,7 +357,7 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
         wow_constants::ItemContext::None,
         toy_slot,
     );
-    session.insert_inventory_item_object(toy_item);
+    insert_inv_item_obj(&mut session, toy_item);
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint16(ClientOpcodes::AddToy as u16);
@@ -386,7 +391,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(crate::session::SessionPlayerController::new(
         player_guid,
@@ -416,7 +421,8 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
             source_type_enum: 0,
         },
     ])));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         toy_slot,
         crate::session::InventoryItem {
             guid: toy_guid,
@@ -434,7 +440,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
         wow_constants::ItemContext::None,
         toy_slot,
     );
-    session.insert_inventory_item_object(toy_item);
+    insert_inv_item_obj(&mut session, toy_item);
 
     let (_, _, preflight_item) = get_inv_item_by_guid(&session, toy_guid)
         .expect("toy item guid should resolve before AddToy");
@@ -483,7 +489,7 @@ async fn add_player_toy_dynamic_field_sends_update_object_like_cpp() {
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(crate::session::SessionPlayerController::new(
         player_guid,

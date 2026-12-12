@@ -10,7 +10,7 @@ async fn save_first_durable_money_completion_preserves_and_drains_money_event() 
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 70_003);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
     let tracker = loot_money_tracker(&session);
     let mut worker = tracker.begin_like_cpp().expect("payout admitted first");
     let applied = Arc::new(AtomicBool::new(false));
@@ -90,8 +90,7 @@ fn load_represented_player_difficulties_accepts_selectable_cpp_types() {
     assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
     assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
     assert_eq!(
-        session
-            .represented_dungeon_difficulty_packet_like_cpp()
+        dungeon_difficulty_pkt(&session)
             .expect("test Player difficulty owner resolves")
             .difficulty_id,
         2
@@ -313,18 +312,19 @@ fn represented_group_leader_flag_is_set_for_loaded_leader_like_cpp() {
 #[test]
 fn load_character_reputation_rows_like_cpp_merges_rows_after_identity_and_store() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
     let mut faction = FactionEntry::for_test_like_cpp(72, 4);
     faction.reputation_flags[0] = ReputationFlagsLikeCpp::VISIBLE.bits();
     session.set_faction_store(Arc::new(FactionStore::from_entries([faction])));
 
-    assert!(session.load_character_reputation_rows_like_cpp([
-        wow_progression::mgr::CharacterReputationRowLikeCpp {
+    assert!(load_char_reputation_rows(
+        &mut session,
+        [wow_progression::mgr::CharacterReputationRowLikeCpp {
             faction_id: 72,
             standing: 3500,
             flags: (ReputationFlagsLikeCpp::VISIBLE | ReputationFlagsLikeCpp::AT_WAR).bits(),
-        },
-    ]));
+        },]
+    ));
 
     let reputation = session.reputation_mgr_like_cpp();
     let state = reputation.get_state(4).expect("reputation state");
@@ -471,7 +471,7 @@ fn load_seasonal_quest_status_repeated_bit_counts_no_change_like_cpp() {
 fn initial_canonical_player_preserves_loaded_seasonal_unique_bit_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 12_345)));
-    session.set_loaded_player_name_like_cpp("SeasonalBit".to_string());
+    set_loaded_player_name(&mut session, "SeasonalBit".to_string());
     session.fixtures.movement.player_position = Some(Position::new(1.0, 2.0, 3.0, 0.0));
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
     let quest_v2_store = seasonal_quest_v2_store_like_cpp([(12_345, 65)]);
@@ -722,7 +722,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_represented_at_login_flags_like_cpp(0x24));
+    assert!(set_at_login_flags(&mut session, 0x24));
     assert_eq!(
         session.mutate_player_persistent_capability_state_like_cpp(|state| {
             state.weapon_proficiency = 0x10;
@@ -738,10 +738,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.resolved_represented_at_login_flags_like_cpp(),
-        Some(0x24)
-    );
+    assert_eq!(resolved_at_login_flags(&session), Some(0x24));
 
     let replacement_state = wow_entities::PlayerPersistentCapabilityStateLikeCpp {
         at_login_flags: 0x40,
@@ -761,8 +758,8 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_represented_at_login_flags_like_cpp(), None);
-    assert!(!session.set_represented_at_login_flags_like_cpp(0x2));
+    assert_eq!(resolved_at_login_flags(&session), None);
+    assert!(!set_at_login_flags(&mut session, 0x2));
     assert_eq!(
         session.mutate_player_persistent_capability_state_like_cpp(|state| {
             state.weapon_proficiency = 0;

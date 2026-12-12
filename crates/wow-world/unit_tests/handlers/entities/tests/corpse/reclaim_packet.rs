@@ -21,7 +21,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
         packet.write_uint16(ClientOpcodes::ReclaimCorpse as u16);
         packet.write_bytes(body);
         session.dispatch_packet(&catalogs, packet.clone()).await;
-        assert!(!session.player_is_alive_like_cpp());
+        assert!(!player_is_alive(&session));
         assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
         assert_eq!(
             current_corpse_guid_like_cpp(&session, player_guid),
@@ -86,7 +86,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
         session.set_player_registry(registry);
         session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
         session.dispatch_packet(&catalogs, packet.clone()).await;
-        assert!(session.player_is_alive_like_cpp());
+        assert!(player_is_alive(&session));
         assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
         assert_eq!(
             session.canonical_player_health_snapshot_like_cpp(),

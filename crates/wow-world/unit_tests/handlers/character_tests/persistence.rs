@@ -269,7 +269,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 81);
     let item_guid = ObjectGuid::create_item(1, 82);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 77, 110);
     session
@@ -334,7 +334,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     );
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 920, 0, 0);
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 921, 0, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(outcome.send_stat_update);
@@ -421,7 +421,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
     let nested_guid = ObjectGuid::create_item(1, 81);
     let backpack_guid = ObjectGuid::create_item(1, 82);
     session.set_player_guid(Some(player_guid));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_BAG_START,
         InventoryItem {
             guid: bag_guid,
@@ -430,7 +431,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: backpack_guid,
@@ -448,7 +450,7 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag);
+    insert_inv_item_obj(&mut session, bag);
     let mut nested = session.make_inventory_item_object(
         nested_guid,
         700,
@@ -459,7 +461,7 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
         0,
     );
     nested.set_container_guid_and_slot(bag_guid, INVENTORY_SLOT_BAG_START);
-    session.insert_inventory_item_object(nested);
+    insert_inv_item_obj(&mut session, nested);
     let backpack = session.make_inventory_item_object(
         backpack_guid,
         701,
@@ -469,7 +471,7 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(backpack);
+    insert_inv_item_obj(&mut session, backpack);
 
     assert!(apply_inv_swap(
         &mut session,
@@ -479,15 +481,12 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
         INVENTORY_SLOT_ITEM_START,
     ));
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(nested_guid)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START, 0)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_START, 0).map(|item| item.guid),
         Some(backpack_guid)
     );
 }

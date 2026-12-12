@@ -40,8 +40,7 @@ fn enchantment_persistence_missing_catalog_zeros_fields_without_clearing_live_it
     session.update_inventory_item_object_like_cpp(guid, |item| {
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 940, 3_000, 2);
     });
-    let before = session
-        .resolved_inventory_item_object_like_cpp(guid)
+    let before = resolved_inv_item_obj(&session, guid)
         .unwrap()
         .data()
         .enchantments
@@ -51,8 +50,7 @@ fn enchantment_persistence_missing_catalog_zeros_fields_without_clearing_live_it
     assert_eq!(persisted, "0 0 0 ".repeat(before.len()));
     assert!(cleared.is_empty());
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(guid)
+        resolved_inv_item_obj(&session, guid)
             .unwrap()
             .data()
             .enchantments,
@@ -104,9 +102,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
         item.set_enchantment(EnchantmentSlot::Property0, 942, 2_000, 3);
         item.set_enchantment(EnchantmentSlot::Property1, 943, 1_000, 4);
     });
-    let mut timed = session
-        .resolved_inventory_item_object_like_cpp(guid)
-        .unwrap();
+    let mut timed = resolved_inv_item_obj(&session, guid).unwrap();
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.add_enchantment_duration(
@@ -116,8 +112,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
             )
         })
         .unwrap();
-    let before = session
-        .resolved_inventory_item_object_like_cpp(guid)
+    let before = resolved_inv_item_obj(&session, guid)
         .unwrap()
         .data()
         .enchantments
@@ -135,8 +130,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
     assert!(not_cleared.starts_with("940 4000 2 "));
     assert!(slots.is_empty());
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(guid)
+        resolved_inv_item_obj(&session, guid)
             .unwrap()
             .data()
             .enchantments,

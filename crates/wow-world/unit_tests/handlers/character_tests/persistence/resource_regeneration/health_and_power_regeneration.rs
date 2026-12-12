@@ -49,7 +49,7 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 90);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -112,7 +112,7 @@ fn health_regeneration_tick_suppresses_in_combat_without_modifiers_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 91);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -155,7 +155,7 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 113);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -323,7 +323,7 @@ fn non_mana_power_regeneration_tick_decays_rage_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 92);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -368,7 +368,7 @@ fn non_mana_power_regeneration_tick_throttles_energy_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 93);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 4, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 4, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -434,7 +434,7 @@ fn regeneration_rates_scale_mana_and_health_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 94);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,

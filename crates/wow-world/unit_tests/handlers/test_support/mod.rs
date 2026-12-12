@@ -13,9 +13,11 @@
 pub(crate) mod battle_pet_helpers;
 pub(crate) mod continue_login_helpers;
 pub(crate) mod entries;
+pub(crate) mod loot_helpers;
 pub(crate) mod packets;
 pub(crate) mod progression_helpers;
 pub(crate) mod quest_handler_helpers;
+pub(crate) mod retired_forward_helpers;
 mod session_helpers_2;
 mod session_helpers_3;
 mod session_helpers_4;
@@ -80,6 +82,18 @@ pub(crate) use session_helpers::*;
 pub(crate) mod session_helpers {
     pub(crate) use super::battle_pet_helpers::*;
     pub(crate) use super::continue_login_helpers::*;
+    pub(crate) use super::loot_helpers::{
+        apply_pending_loot_completions, close_stale_loot_view, creature_loot_state,
+        ensure_creature_kill_loot, eval_creature_loot_cond, gen_creature_loot,
+        gen_creature_loot_items, gen_loot_rand_props, go_chest_group_state,
+        group_looters_at_distance, handle_apply_loot_money_cmd, handle_loot_money,
+        has_incomplete_quest_item, item_loot_quest_allows, item_loot_quest_allows_player,
+        loot_auth_pools, loot_response_for_owner, next_loot_obj_guid, owned_loot_auth_outcome,
+        prepare_owned_loot_auth, reconcile_loot_cache, refresh_loot_owner_summary,
+        req_remote_loot_winner_store, send_loot_item_push, stored_existing_item_dyn_flags,
+        stored_new_item_dyn_flags, sync_creature_loot_canonical, tick_loot_rolls,
+        wait_loot_persistence,
+    };
     pub(crate) use super::progression_helpers::*;
     pub(crate) use super::quest_handler_helpers::{
         adv_map_start_quest, clear_pending_quest_share, pending_quest_share, push_quest_to_party,
@@ -87,6 +101,7 @@ pub(crate) mod session_helpers {
         qg_status_query, quest_confirm_accept, quest_log_remove, quest_poi_query,
         quest_push_result, req_world_quest_update, set_pending_quest_share,
     };
+    pub(crate) use super::retired_forward_helpers::*;
     pub(crate) use super::session_helpers_2::*;
     pub(crate) use super::session_helpers_3::*;
     pub(crate) use super::session_helpers_4::*;
@@ -758,9 +773,7 @@ pub(crate) mod session_helpers {
     pub(crate) fn delayed_res_after_teleport(
         session: &crate::session::WorldSession,
     ) -> Option<wow_entities::PlayerResurrectionContinuation> {
-        session
-            .player_resurrection_state_snapshot_like_cpp()
-            .and_then(|state| state.delayed_after_teleport)
+        player_res_snapshot(session).and_then(|state| state.delayed_after_teleport)
     }
 
     pub(crate) fn teleport_ack_events(

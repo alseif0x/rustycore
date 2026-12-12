@@ -324,7 +324,7 @@ fn represented_condition_total_avg_item_level_counts_contained_items_for_max_cou
         0,
     );
     contained_chest.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(contained_chest);
+    insert_inv_item_obj(&mut session, contained_chest);
     let mut second_contained_chest = session.make_inventory_item_object(
         second_contained_chest_guid,
         limited_chest_item_id,
@@ -335,7 +335,7 @@ fn represented_condition_total_avg_item_level_counts_contained_items_for_max_cou
         1,
     );
     second_contained_chest.set_container_guid_and_slot(bag_guid, 1);
-    session.insert_inventory_item_object(second_contained_chest);
+    insert_inv_item_obj(&mut session, second_contained_chest);
 
     let owned = session
         .represented_player_condition_context_like_cpp()
@@ -458,7 +458,7 @@ fn represented_condition_total_avg_item_level_uses_represented_bag_contents_like
         0,
     );
     contained_chest.set_container_guid_and_slot(bag_guid, INVENTORY_SLOT_BAG_START);
-    session.insert_inventory_item_object(contained_chest);
+    insert_inv_item_obj(&mut session, contained_chest);
 
     let owned = session
         .represented_player_condition_context_like_cpp()
@@ -680,7 +680,7 @@ fn represented_condition_total_avg_item_level_uses_represented_bank_bag_contents
         0,
     );
     contained_chest.set_container_guid_and_slot(bank_bag_guid, BANK_SLOT_BAG_START);
-    session.insert_inventory_item_object(contained_chest);
+    insert_inv_item_obj(&mut session, contained_chest);
 
     let owned = session
         .represented_player_condition_context_like_cpp()
@@ -803,7 +803,7 @@ fn represented_condition_total_avg_item_level_uses_represented_reagent_bank_cont
         0,
     );
     contained_chest.set_container_guid_and_slot(reagent_bag_guid, REAGENT_BAG_SLOT_START);
-    session.insert_inventory_item_object(contained_chest);
+    insert_inv_item_obj(&mut session, contained_chest);
 
     let owned = session
         .represented_player_condition_context_like_cpp()

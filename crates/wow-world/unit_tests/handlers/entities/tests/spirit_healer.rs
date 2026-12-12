@@ -146,7 +146,7 @@ async fn spirit_healer_gate_rejects_wrong_flag_and_distant_npc() {
         .handle_spirit_healer_activate(healer_packet(far_healer))
         .await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert!(send_rx.try_recv().is_err());
 }
@@ -220,7 +220,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     let player_guid = session.player_guid().unwrap();
     let position = session.player_position_like_cpp().unwrap();
     let healer = insert_healer(&session, 43_202, position, NPCFlags1::SPIRIT_HEALER.bits());
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     session.set_death_policy_like_cpp(wow_world_core::session::DeathPolicyLikeCpp {
         sickness_level: 11,
         corpse_reclaim_delay_pve: false,
@@ -503,7 +503,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
         })
         .expect("canonical Player after spirit-healer resurrection");
     assert!(
-        session.player_is_alive_like_cpp(),
+        player_is_alive(&session),
         "spirit-healer resurrection should leave positive health: {post_resurrection_vitals:?}"
     );
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
@@ -906,7 +906,7 @@ async fn sickness_uses_configured_threshold_and_race_spell_even_without_visible_
             session.player_position_like_cpp().unwrap(),
             NPCFlags1::SPIRIT_HEALER.bits(),
         );
-        session.set_loaded_player_identity_like_cpp(571, 1, 1, level, 0);
+        set_loaded_identity(&mut session, 571, 1, 1, level, 0);
         if let Some(sickness_level) = configured_threshold {
             session.set_death_policy_like_cpp(wow_world_core::session::DeathPolicyLikeCpp {
                 sickness_level,
@@ -1255,7 +1255,8 @@ fn add_top_level_item(
     durability: u32,
     state: ItemUpdateState,
 ) {
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         slot,
         crate::session::InventoryItem {
             guid,
@@ -1269,7 +1270,7 @@ fn add_top_level_item(
     item.set_max_durability(max_durability);
     item.set_durability(durability);
     item.force_state(state);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -1312,20 +1313,18 @@ fn add_bag_child(
     item.set_max_durability(max_durability);
     item.set_durability(durability);
     item.force_state(state);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
 }
 
 fn item_durability(session: &WorldSession, guid: ObjectGuid) -> u32 {
-    session
-        .resolved_inventory_item_object_like_cpp(guid)
+    resolved_inv_item_obj(&session, guid)
         .expect("inventory item object")
         .data()
         .durability
 }
 
 fn item_update_state(session: &WorldSession, guid: ObjectGuid) -> ItemUpdateState {
-    session
-        .resolved_inventory_item_object_like_cpp(guid)
+    resolved_inv_item_obj(&session, guid)
         .expect("inventory item object")
         .update_state()
 }

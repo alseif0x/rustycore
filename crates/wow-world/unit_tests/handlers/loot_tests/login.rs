@@ -11,8 +11,7 @@ fn retired_object_authority_releases_every_session_window_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             9, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let _ = drain_server_opcodes_like_cpp(&first_rx);
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
@@ -131,8 +130,7 @@ async fn authoritative_partial_release_clears_round_robin_for_all_sessions_and_f
     // current round-robin holder from the opened first session.
     let opened_first = first.player_guid().unwrap();
     let opened_second = second.player_guid().unwrap();
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner_guid));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner_guid));
     let generation = authority
         .snapshot_for_player_like_cpp(opened_first)
         .unwrap()
@@ -155,7 +153,7 @@ async fn authoritative_partial_release_clears_round_robin_for_all_sessions_and_f
     first
         .loot
         .insert_active_loot_view_authority_for_test_like_cpp(owner_guid, authority.clone());
-    assert!(first.reconcile_represented_loot_cache_like_cpp(owner_guid, opened_first));
+    assert!(reconcile_loot_cache(&mut first, owner_guid, opened_first));
     let _ = mut_creature(&mut first, owner_guid, |creature| {
         creature
             .unit_mut()
@@ -180,7 +178,7 @@ async fn authoritative_partial_release_clears_round_robin_for_all_sessions_and_f
             .round_robin_player
             .is_empty()
     );
-    assert!(second.reconcile_represented_loot_cache_like_cpp(owner_guid, opened_second));
+    assert!(reconcile_loot_cache(&mut second, owner_guid, opened_second));
     assert!(
         second
             .loot

@@ -201,14 +201,14 @@ fn player_attack_can_always_see_unit_being_moved_like_cpp() {
 #[test]
 fn offline_rested_xp_tavern_accrues_more_than_wilderness_like_cpp() {
     let (mut wilderness, _, _) = make_session();
-    wilderness.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut wilderness, 1, 1, 8, 10, 0);
     wilderness.set_player_next_level_xp_like_cpp(72_000);
-    wilderness.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut wilderness, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let (mut tavern, _, _) = make_session();
-    tavern.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut tavern, 1, 1, 8, 10, 0);
     tavern.set_player_next_level_xp_like_cpp(72_000);
-    tavern.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut tavern, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let wilderness_extra = apply_offline_rest_bonus(&mut wilderness, 1_000, 4_600, false);
     let tavern_extra = apply_offline_rest_bonus(&mut tavern, 1_000, 4_600, true);
@@ -233,16 +233,16 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
         ingame: 4.0,
     };
     let (mut wilderness, _, _) = make_session();
-    wilderness.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut wilderness, 1, 1, 8, 10, 0);
     wilderness.set_player_next_level_xp_like_cpp(72_000);
     wilderness.set_max_player_level_config_like_cpp(80);
-    wilderness.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut wilderness, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let (mut tavern, _, _) = make_session();
-    tavern.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut tavern, 1, 1, 8, 10, 0);
     tavern.set_player_next_level_xp_like_cpp(72_000);
     tavern.set_max_player_level_config_like_cpp(80);
-    tavern.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut tavern, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let wilderness_extra =
         wilderness.apply_offline_xp_rest_bonus_with_policy_like_cpp(&policy, 1_000, 4_600, false);
@@ -253,10 +253,10 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
     assert!((tavern_extra - 1_350.0).abs() < 0.01);
 
     let (mut online, _, _) = make_session();
-    online.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut online, 1, 1, 8, 10, 0);
     online.set_player_next_level_xp_like_cpp(72_000);
     online.set_max_player_level_config_like_cpp(80);
-    online.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut online, REST_STATE_NORMAL_LIKE_CPP, 0.0);
     assert!(set_rest_flag(&mut online, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     online
         .fixtures
@@ -272,10 +272,10 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
 #[test]
 fn negative_rest_rate_is_preserved_and_clamped_by_rest_bonus_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.set_rested_xp_config_like_cpp(80, -1.0, 1.0, 1.0);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, false);
 
@@ -289,9 +289,9 @@ fn negative_rest_rate_is_preserved_and_clamped_by_rest_bonus_like_cpp() {
 #[test]
 fn offline_rested_xp_caps_at_cpp_next_level_threshold_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 700.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 700.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1, 1_000_000, true);
 
@@ -307,12 +307,12 @@ fn offline_rested_xp_caps_at_cpp_next_level_threshold_like_cpp() {
 fn rested_xp_uses_configured_max_player_level_like_cpp() {
     let (mut session, _, _) = make_session();
     let victim = test_creature_guid(88);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 70, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 70, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.set_rested_xp_config_like_cpp(70, 1.0, 1.0, 1.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 100.0);
     assert_eq!(
@@ -327,7 +327,7 @@ fn give_xp_uses_active_expansion_max_level_like_cpp() {
     for (expansion, max_level) in [(0, 60), (1, 70)] {
         let (mut session, _, send_rx) = make_session();
         session.core.expansion = expansion;
-        session.set_loaded_player_identity_like_cpp(1, 1, 8, max_level, 0);
+        set_loaded_identity(&mut session, 1, 1, 8, max_level, 0);
         crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
         session.set_rested_xp_config_like_cpp(80, 1.0, 1.0, 1.0);
 
@@ -352,7 +352,7 @@ fn active_player_max_level_combines_expansion_and_config_like_cpp() {
 fn scaling_player_level_delta_uses_half_xp_and_compile_time_max_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_rested_xp_config_like_cpp(60, 1.0, 1.0, 1.0);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 79, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 79, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(499);
     assert_eq!(session.player_scaling_level_delta_like_cpp(), -1);
@@ -368,7 +368,7 @@ fn scaling_player_level_delta_uses_half_xp_and_compile_time_max_like_cpp() {
 fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
     let (mut session, _, _) = make_session();
     session.core.expansion = 2;
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 80, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 80, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.set_rested_xp_config_like_cpp(85, 1.0, 1.0, 1.0);
 
@@ -378,9 +378,9 @@ fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
 #[test]
 fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
     let (mut no_next_level_xp, _, _) = make_session();
-    no_next_level_xp.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut no_next_level_xp, 1, 1, 8, 10, 0);
     no_next_level_xp.set_player_next_level_xp_like_cpp(0);
-    no_next_level_xp.load_represented_xp_rest_bonus_like_cpp(99, f32::NAN);
+    load_xp_rest_bonus(&mut no_next_level_xp, 99, f32::NAN);
 
     let no_next_extra = apply_offline_rest_bonus(&mut no_next_level_xp, 10, 3_610, true);
 
@@ -392,9 +392,9 @@ fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
     );
 
     let (mut max_level, _, _) = make_session();
-    max_level.set_loaded_player_identity_like_cpp(1, 1, 8, 80, 0);
+    set_loaded_identity(&mut max_level, 1, 1, 8, 80, 0);
     max_level.set_player_next_level_xp_like_cpp(72_000);
-    max_level.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
+    load_xp_rest_bonus(&mut max_level, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     let max_level_extra = apply_offline_rest_bonus(&mut max_level, 10, 3_610, true);
 
@@ -592,7 +592,7 @@ fn zero_integer_rest_award_normalizes_raf_state_without_touching_rest_flags_like
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
     assert!(set_rest_flag(
         &mut session,
         REST_FLAG_IN_TAVERN_LIKE_CPP,
@@ -649,9 +649,9 @@ fn zero_integer_rest_award_normalizes_raf_state_without_touching_rest_flags_like
 #[test]
 fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     session
         .fixtures
@@ -683,9 +683,9 @@ fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
 #[test]
 fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     session
         .fixtures
@@ -828,7 +828,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 0xA7C0);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
     session.set_tavern_area_trigger_store(Arc::new(outcome.store));
     session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([

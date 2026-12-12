@@ -44,9 +44,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         item.set_soulbound_tradeable([guid]);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
-    let mut item = session
-        .resolved_inventory_item_object_like_cpp(item_guid)
-        .unwrap();
+    let mut item = resolved_inv_item_obj(&session, item_guid).unwrap();
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.add_tradeable_item(&item);
         let _ = player.add_item_durations(&item);
@@ -79,8 +77,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         Some((false, true, true))
     );
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(item_guid)
+        resolved_inv_item_obj(&session, item_guid)
             .unwrap()
             .data()
             .enchantments[EnchantmentSlot::EnhancementTemporary as usize]
@@ -138,9 +135,7 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
         guid,
         &[EnchantmentSlot::EnhancementTemporary],
     );
-    let item = session
-        .resolved_inventory_item_object_like_cpp(guid)
-        .unwrap();
+    let item = resolved_inv_item_obj(&session, guid).unwrap();
     assert!(!item.has_item_flag2(ItemFieldFlags2::EQUIPPED));
     assert_eq!(
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id,
@@ -153,8 +148,7 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
         guid,
     );
     assert!(
-        session
-            .resolved_inventory_item_object_like_cpp(guid)
+        resolved_inv_item_obj(&session, guid)
             .unwrap()
             .has_item_flag2(ItemFieldFlags2::EQUIPPED)
     );
@@ -215,8 +209,7 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
         guid
     ));
     assert!(
-        session
-            .resolved_inventory_item_object_like_cpp(guid)
+        resolved_inv_item_obj(&session, guid)
             .unwrap()
             .has_item_flag2(ItemFieldFlags2::EQUIPPED)
     );
@@ -282,11 +275,7 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
-    assert!(
-        session
-            .resolved_inventory_item_object_like_cpp(item_guid)
-            .is_some()
-    );
+    assert!(resolved_inv_item_obj(&session, item_guid).is_some());
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
@@ -482,7 +471,7 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
         571,
     );
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_name_like_cpp("ScalingRegistryOwner".to_string());
+    set_loaded_player_name(&mut session, "ScalingRegistryOwner".to_string());
     session.set_player_registry(Arc::clone(&registry));
     install_represented_pvp_item_level_fixture_like_cpp(&mut session, item_id, 10);
     equip_represented_test_item_like_cpp(
@@ -1240,8 +1229,9 @@ fn represented_condition_total_avg_item_level_skips_socketed_gem_limit_candidate
         context: 0,
         bonus_list_ids: Vec::new(),
     }]);
-    session.insert_inventory_item_object(equipped_chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, equipped_chest);
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: equipped_chest_guid,
@@ -1265,8 +1255,9 @@ fn represented_condition_total_avg_item_level_skips_socketed_gem_limit_candidate
         context: 0,
         bonus_list_ids: Vec::new(),
     }]);
-    session.insert_inventory_item_object(candidate_chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, candidate_chest);
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: rejected_chest_guid,

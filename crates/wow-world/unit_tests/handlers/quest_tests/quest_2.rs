@@ -841,7 +841,7 @@ async fn quest_giver_choose_reward_removes_currency_objective_before_rewards_lik
         completion_effect: None,
         description: String::new(),
     });
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_currency_types_store(Arc::new(CurrencyTypesStore::from_entries([
         currency_entry_like_cpp(currency_id),
     ])));

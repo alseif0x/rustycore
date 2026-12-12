@@ -8,7 +8,8 @@ fn install_cast_item(session: &mut WorldSession, guid_counter: i64, count: u32) 
     crate::session::tests::install_stackable_test_item_template(session, CAST_ITEM, 20);
     let guid = ObjectGuid::create_item(1, guid_counter);
     let owner = session.player_guid().expect("recovery Player GUID");
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         CAST_ITEM_SLOT,
         crate::session::InventoryItem {
             guid,
@@ -27,7 +28,7 @@ fn install_cast_item(session: &mut WorldSession, guid_counter: i64, count: u32) 
         CAST_ITEM_SLOT,
     );
     item.set_spell_charges(0, -1);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     session
         .with_owned_player_mut_like_cpp(|player| {
             player

@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_loaded_player_name};
 
 #[test]
 fn party_update_serializes_raid_group_flag_like_cpp() {
@@ -255,7 +256,7 @@ async fn party_invite_server_uses_cpp_inviter_values_like_cpp() {
     let inviter_name = "Leader";
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_name_like_cpp(inviter_name.to_string());
+    set_loaded_player_name(&mut session, inviter_name.to_string());
     session.set_realm_handle_like_cpp(5, 6, 9);
     session.set_realm_names_like_cpp([(
         0x0506_0009,
@@ -332,7 +333,7 @@ async fn party_invite_and_result_route_through_realm_like_cpp() {
     let target = ObjectGuid::create_player(1, 77);
     let target_name = format!("Player{}", target.low_value());
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_name_like_cpp("Leader".to_string());
+    set_loaded_player_name(&mut session, "Leader".to_string());
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let (target_instance_tx, target_instance_rx) = bounded(8);
@@ -378,7 +379,7 @@ async fn party_invite_waits_through_command_backpressure_like_cpp() {
     let target = ObjectGuid::create_player(1, 77);
     let target_name = format!("Player{}", target.low_value());
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_name_like_cpp("Leader".to_string());
+    set_loaded_player_name(&mut session, "Leader".to_string());
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let (target_send_tx, target_send_rx) = bounded(8);
@@ -635,7 +636,7 @@ async fn party_invite_rejects_gm_target_like_cpp_default_config() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),
@@ -668,7 +669,7 @@ async fn party_invite_rejects_cross_faction_like_cpp_default_config() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),
@@ -709,7 +710,7 @@ async fn party_invite_allows_gm_target_when_cpp_config_enabled() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_allow_gm_group_like_cpp(true);
     session.set_player_registry(player_registry);
     session.set_group_registry(
@@ -742,7 +743,7 @@ async fn party_invite_allows_cross_faction_when_cpp_config_enabled() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     let policy = GroupInvitePolicyLikeCpp {
         allow_two_side_interaction: true,
         ..GroupInvitePolicyLikeCpp::default()
@@ -783,7 +784,7 @@ async fn party_invite_rejects_low_level_non_friend_like_cpp() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     let policy = GroupInvitePolicyLikeCpp {
         minimum_level: 2,
         ..GroupInvitePolicyLikeCpp::default()
@@ -829,7 +830,7 @@ async fn party_invite_ignore_port_short_circuits_friend_lookup_like_cpp() {
     );
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_party_level_req_like_cpp(2);
     session.set_player_registry(player_registry);
     session.set_group_registry(

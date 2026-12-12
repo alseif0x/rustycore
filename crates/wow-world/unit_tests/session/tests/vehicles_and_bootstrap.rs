@@ -66,7 +66,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let guid = ObjectGuid::create_player(1, 42);
     let start = Position::new(1.0, 2.0, 3.0, 4.0);
-    session.set_player_gold_like_cpp(1234);
+    set_player_gold(&mut session, 1234);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(55);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(4000);
     crate::session::hub_mut(&mut session).set_selection_guid_like_cpp(Some(test_creature_guid(77)));
@@ -84,7 +84,8 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         },
     );
     let item_guid = ObjectGuid::create_item(1, 500);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         23,
         InventoryItem {
             guid: item_guid,
@@ -152,7 +153,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     let moved = Position::new(5.0, 6.0, 7.0, 8.0);
     session.set_player_map_position_like_cpp(1, moved);
     session.set_player_level_like_cpp(71);
-    session.set_player_gold_like_cpp(2000);
+    set_player_gold(&mut session, 2000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(66);
     wow_world_spell::learn_known_spell_like_cpp(&mut session, 116);
     remove_inv_item(&mut session, 23);
@@ -220,7 +221,7 @@ fn canonical_player_identity_is_the_post_install_authority_like_cpp() {
         1
     );
 
-    session.set_loaded_player_identity_like_cpp(571, 2, 8, 60, 0);
+    set_loaded_identity(&mut session, 571, 2, 8, 60, 0);
     assert_eq!(crate::session::hub_ref(&session).player_race_like_cpp(), 2);
     assert_eq!(crate::session::hub_ref(&session).player_class_like_cpp(), 8);
     assert_eq!(
@@ -417,7 +418,7 @@ fn player_registry_publishes_player_vehicle_kit_snapshot_like_cpp() {
         571,
     );
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_name_like_cpp("VehicleKitPublisher".to_string());
+    set_loaded_player_name(&mut session, "VehicleKitPublisher".to_string());
     session.set_player_map_position_like_cpp(571, Position::ZERO);
     session.set_player_registry(Arc::clone(&registry));
 

@@ -103,7 +103,7 @@ fn stat_update_preserves_current_mana_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 77);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana(&mut session, player_guid, 777, 1320);
 
@@ -124,7 +124,7 @@ fn stat_update_clamps_current_mana_to_new_max_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 78);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana(&mut session, player_guid, 2_000, 2_500);
 
@@ -145,7 +145,7 @@ fn stat_update_preserves_current_health_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 79);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 7, 500);
 
@@ -166,7 +166,7 @@ fn stat_update_clamps_current_health_to_new_max_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 80);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 500, 500);
 
@@ -188,7 +188,7 @@ fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 83);
     let spell_id = 90_083;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1_000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1_320, 5, 10);
     session.set_player_health_like_cpp(5, 10);
@@ -318,7 +318,7 @@ async fn char_customize_non_owned_guid_kicks_like_cpp() {
 async fn alter_appearance_without_barber_chair_sends_not_on_chair_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(4);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
 
     session
         .handle_alter_appearance(alter_appearance_packet(1, 1, 0, &[(20, 200)]))
@@ -426,28 +426,27 @@ fn child_redirect_validates_both_steps_without_mutating_runtime_like_upstream_cp
         CHILD_EQUIPMENT_SLOT_START
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
             .map(|item| item.guid),
         Some(child_guid),
         "the validation overlay must restore the visible child slot"
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::EQUIPMENT_SLOT_OFFHAND,)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::EQUIPMENT_SLOT_OFFHAND,
+        )
+        .map(|item| item.guid),
         Some(parent_guid)
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, CHILD_EQUIPMENT_SLOT_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, CHILD_EQUIPMENT_SLOT_START).is_none()
     );
 }
 #[test]
@@ -515,28 +514,27 @@ fn rejected_child_redirect_restores_validation_overlay_before_error_like_cpp() {
         Err(InventoryResult::PlayerDead)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
             .map(|item| item.guid),
         Some(child_guid),
         "a rejected redirected move must not persist the child in a hidden slot"
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::EQUIPMENT_SLOT_OFFHAND,)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::EQUIPMENT_SLOT_OFFHAND,
+        )
+        .map(|item| item.guid),
         Some(parent_guid)
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, CHILD_EQUIPMENT_SLOT_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, CHILD_EQUIPMENT_SLOT_START).is_none()
     );
 }
 #[test]
@@ -557,7 +555,7 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(parent);
+    insert_inv_item_obj(&mut session, parent);
     let mut child_bag = session.make_inventory_item_object(
         child_bag_guid,
         601,
@@ -568,11 +566,11 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
         0,
     );
     child_bag.set_container_guid_and_slot(parent_guid, INVENTORY_SLOT_ITEM_START);
-    session.insert_inventory_item_object(child_bag);
+    insert_inv_item_obj(&mut session, child_bag);
     let mut leaf =
         session.make_inventory_item_object(leaf_guid, 700, player_guid, 1, 0, ItemContext::None, 0);
     leaf.set_container_guid_and_slot(child_bag_guid, 0);
-    session.insert_inventory_item_object(leaf);
+    insert_inv_item_obj(&mut session, leaf);
 
     let descendants = inv_descendants_postorder(&session, parent_guid)
         .expect("fixture canonical inventory owner");

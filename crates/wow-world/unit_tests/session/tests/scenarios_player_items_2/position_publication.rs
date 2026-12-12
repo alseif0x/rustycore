@@ -8,7 +8,7 @@ fn inventory_position_publication_deduplicates_and_sends_bag_then_player_then_st
     let (mut session, _, send_rx) = make_session();
     let owner = ObjectGuid::create_player(1, 30_210);
     session.set_player_guid(Some(owner));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -28,7 +28,7 @@ fn inventory_position_publication_deduplicates_and_sends_bag_then_player_then_st
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
@@ -176,9 +176,7 @@ fn inventory_position_publication_bag_slot_does_not_reconstruct_no_handle_fixtur
         InventoryType::Bag,
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_START)
-            .is_some()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_START).is_some()
     );
     let _ = drain_server_packet_bytes(&send_rx);
     publish_inv_pos_changes(

@@ -124,7 +124,7 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
     session.set_player_guid(Some(guid));
     session.set_player_level_like_cpp(70);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(12_345);
-    session.set_player_gold_like_cpp(67_890);
+    set_player_gold(&mut session, 67_890);
     set_loaded_player_powers(&mut session, [321, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert!(session.set_complete_player_skill_records_like_cpp(
         HashMap::from([(
@@ -187,7 +187,7 @@ async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 5_012);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
     session.set_loot_money_persistence_test_result_like_cpp(false);
     let tracker = loot_money_tracker(&session);
 
@@ -433,10 +433,10 @@ fn loaded_xp_is_clamped_below_next_level_threshold_like_cpp() {
 #[test]
 fn load_rested_xp_preserves_saved_bonus_and_state_before_offline_accrual_like_cpp() {
     let (mut capped, _, _) = make_session();
-    capped.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut capped, 1, 1, 8, 10, 0);
     capped.set_player_next_level_xp_like_cpp(1_000);
 
-    capped.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 900.0);
+    load_xp_rest_bonus(&mut capped, REST_STATE_RESTED_LIKE_CPP, 900.0);
 
     assert_eq!(capped.represented_xp_rest_bonus_like_cpp(), 900.0);
     assert_eq!(capped.represented_xp_rest_threshold_like_cpp(), 900);
@@ -446,10 +446,10 @@ fn load_rested_xp_preserves_saved_bonus_and_state_before_offline_accrual_like_cp
     );
 
     let (mut max_level, _, _) = make_session();
-    max_level.set_loaded_player_identity_like_cpp(1, 1, 8, 80, 0);
+    set_loaded_identity(&mut max_level, 1, 1, 8, 80, 0);
     max_level.set_player_next_level_xp_like_cpp(1_000);
 
-    max_level.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
+    load_xp_rest_bonus(&mut max_level, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     assert_eq!(max_level.represented_xp_rest_bonus_like_cpp(), 100.0);
     assert_eq!(max_level.represented_xp_rest_threshold_like_cpp(), 100);
@@ -461,10 +461,10 @@ fn load_rested_xp_preserves_saved_bonus_and_state_before_offline_accrual_like_cp
 #[test]
 fn load_rested_xp_repairs_legacy_rust_zero_state_without_clamping_bonus() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
 
-    session.load_represented_xp_rest_bonus_like_cpp(0, 123.5);
+    load_xp_rest_bonus(&mut session, 0, 123.5);
 
     assert_eq!(
         session.represented_xp_rest_state_like_cpp(),
@@ -480,7 +480,7 @@ fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     session.ensure_login_player_controller_like_cpp(
         guid,
         "RestFlags".to_string(),
@@ -595,7 +595,7 @@ fn load_rest_bonus_preserves_db_resting_flag_until_zone_rebuild_like_cpp() {
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     session.apply_loaded_player_flags_to_canonical_like_cpp();
 
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     assert!(
         session
@@ -684,7 +684,7 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
     let guid = ObjectGuid::create_player(1, 0xE1B1);
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     session.ensure_login_player_controller_like_cpp(
         guid,
         "RestSwap".to_string(),
@@ -725,7 +725,7 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
     // mask is still stale here, while the persisted flag for the new row is not.
     set_loaded_player_flags(&mut session, 0);
     assert!(session.represented_is_resting_like_cpp());
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     assert!(!session.represented_is_resting_like_cpp());
     assert_eq!(
@@ -753,10 +753,10 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
 #[test]
 fn saved_raf_linked_rest_state_is_preserved_until_bonus_is_normalized_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
 
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
 
     assert_eq!(
         session.represented_xp_rest_state_like_cpp(),

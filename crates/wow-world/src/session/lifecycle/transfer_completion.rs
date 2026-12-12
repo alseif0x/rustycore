@@ -48,7 +48,7 @@ mod tests {
                 orientation,
             )
             .position();
-            assert!(session.set_pending_teleport_like_cpp(Some((1, requested))));
+            assert!(set_pending_teleport(&mut session, Some((1, requested))));
             assert!(
                 crate::session::hub_mut(&mut session)
                     .update_player_teleport_state_like_cpp(|state| state.far_pending = true)

@@ -14,6 +14,7 @@
 
 use super::*;
 
+use crate::handlers::test_support::session_helpers::set_loaded_identity;
 use crate::session::SessionState;
 use crate::session::mailbox::{ApplyGroupRemovalLikeCppCommand, ApplyGroupSubgroupLikeCppCommand};
 
@@ -122,7 +123,7 @@ fn group_reconciliation_fixture_like_cpp(
         target_socket_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    target_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut target_session, 0, 1, 1, 80, 0);
     target_session.set_player_guid(Some(target));
     target_session.set_canonical_map_manager(canonical);
     target_session.set_player_registry(Arc::clone(&player_registry));

@@ -7,7 +7,7 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_200);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -27,7 +27,7 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
 
     // C++ 3.4.3 aura types consumed by `Player::UpdateArmor`
     // (`StatSystem.cpp:251-276`).
@@ -134,7 +134,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_300);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -154,7 +154,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     assert!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -238,7 +238,7 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
     let weapon_guid = ObjectGuid::create_item(1, 61_400);
     let weapon_id = 61_400u32;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -258,7 +258,7 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: weapon_id,
         class_id: ItemClass::Weapon as u8,
@@ -364,8 +364,9 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
         ItemContext::None,
         wow_entities::EQUIPMENT_SLOT_MAINHAND,
     );
-    session.insert_inventory_item_object(weapon);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, weapon);
+    insert_inv_item(
+        &mut session,
         wow_entities::EQUIPMENT_SLOT_MAINHAND,
         InventoryItem {
             guid: weapon_guid,

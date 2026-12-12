@@ -40,14 +40,8 @@ fn represented_failed_map_difficulty_x_condition_matches_cpp_first_failed_order(
         ]),
     ));
 
-    assert_eq!(
-        session.represented_failed_map_difficulty_x_condition_like_cpp(7),
-        Some(100)
-    );
-    assert_eq!(
-        session.represented_failed_map_difficulty_x_condition_like_cpp(8),
-        None
-    );
+    assert_eq!(failed_map_diff_condition(&session, 7), Some(100));
+    assert_eq!(failed_map_diff_condition(&session, 8), None);
 }
 #[test]
 fn canonical_visibility_uses_player_instance() {
@@ -697,13 +691,13 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.replace_player_difficulty_preferences_like_cpp(2, 15, 4));
+    assert!(replace_difficulty_prefs(&mut session, 2, 15, 4));
     assert!(session.set_pass_on_group_loot_like_cpp(true));
     assert_eq!(
         session.player_difficulty_preferences_snapshot_like_cpp(),
         Some((2, 15, 4))
     );
-    assert_eq!(session.resolved_pass_on_group_loot_like_cpp(), Some(true));
+    assert_eq!(resolved_pass_on_loot(&session), Some(true));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -713,13 +707,13 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(session.replace_player_difficulty_preferences_like_cpp(1, 14, 3));
+    assert!(replace_difficulty_prefs(&mut session, 1, 14, 3));
     assert!(session.set_pass_on_group_loot_like_cpp(false));
     assert_eq!(
         session.player_difficulty_preferences_snapshot_like_cpp(),
         Some((1, 14, 3))
     );
-    assert_eq!(session.resolved_pass_on_group_loot_like_cpp(), Some(false));
+    assert_eq!(resolved_pass_on_loot(&session), Some(false));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -739,8 +733,8 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         session.player_difficulty_preferences_snapshot_like_cpp(),
         None
     );
-    assert_eq!(session.resolved_pass_on_group_loot_like_cpp(), None);
-    assert!(!session.replace_player_difficulty_preferences_like_cpp(2, 15, 4));
+    assert_eq!(resolved_pass_on_loot(&session), None);
+    assert!(!replace_difficulty_prefs(&mut session, 2, 15, 4));
     assert!(!session.set_pass_on_group_loot_like_cpp(false));
     assert_eq!(
         canonical

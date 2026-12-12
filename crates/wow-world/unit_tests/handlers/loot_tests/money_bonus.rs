@@ -66,7 +66,7 @@ async fn loot_money_criteria_gate_and_base_share_belong_to_each_recipient() {
                 chest: None,
             },
         ));
-        first.handle_loot_money(loot_money_packet()).await;
+        handle_loot_money(&mut first, loot_money_packet()).await;
         second.process_represented_session_commands_like_cpp().await;
         for (session, rx, eligible) in [
             (&first, &first_rx, !restricted_local),
@@ -208,7 +208,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         .core
         .with_owned_player_mut_like_cpp(|p| p.set_player_aura_authority_complete_like_cpp(false))
         .unwrap();
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!((player_gold(&first), player_gold(&second)), (0, 0));
     for rx in [&first_rx, &second_rx] {
         let opcodes = drain_server_opcodes_like_cpp(rx);
@@ -219,7 +219,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         .core
         .with_owned_player_mut_like_cpp(|p| p.set_player_aura_authority_complete_like_cpp(true))
         .unwrap();
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     // A change after commit cannot change the already-earned remote share.
     second
         .core
@@ -237,7 +237,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         assert_eq!(packet.read_uint64().unwrap(), expected_bonus);
         assert!(!packet.read_bit().unwrap());
     }
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!((player_gold(&first), player_gold(&second)), (13, 16));
 }

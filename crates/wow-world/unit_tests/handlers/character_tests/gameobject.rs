@@ -189,10 +189,7 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             canonical_player_has_died_state_like_cpp(&mut session),
             "{case}: rejected source must preserve DIED state"
         );
-        assert_eq!(
-            session.player_interaction_source_guid_like_cpp(),
-            Some(gameobject)
-        );
+        assert_eq!(interaction_source_guid(&session), Some(gameobject));
     }
 }
 #[tokio::test]
@@ -239,10 +236,7 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
         vec![ServerOpcodes::AuraUpdate],
         "C++ revalidates the GO and removes fake death before rejecting its NPC service option"
     );
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(goober)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(goober));
     assert!(
         !session
             .resolved_player_visible_auras_like_cpp()

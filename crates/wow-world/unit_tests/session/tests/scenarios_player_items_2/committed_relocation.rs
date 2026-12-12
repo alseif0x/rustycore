@@ -42,17 +42,19 @@ fn committed_relocation_same_position_and_occupied_destination_preserve_both_ite
         7
     ));
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         source
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1)
-            .unwrap()
-            .guid,
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1
+        )
+        .unwrap()
+        .guid,
         destination
     );
     let objects = resolved_inv_item_objs(&session).unwrap();
@@ -90,8 +92,7 @@ fn committed_relocation_stale_same_guid_owner_rejects_available_fixture_source()
         InventoryType::NonEquip,
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         source
@@ -157,13 +158,9 @@ fn committed_relocation_moves_count_and_can_reverse_temporary_projection_without
         3
     ));
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START).is_none()
     );
-    let item = session
-        .resolved_inventory_item_object_like_cpp(source)
-        .unwrap();
+    let item = resolved_inv_item_obj(&session, source).unwrap();
     assert_eq!(item.count(), 3);
     assert_eq!(item.slot(), INVENTORY_SLOT_ITEM_START + 1);
     assert_eq!(item.data().contained_in, owner);
@@ -176,19 +173,12 @@ fn committed_relocation_moves_count_and_can_reverse_temporary_projection_without
         1
     ));
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         source
     );
-    assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(source)
-            .unwrap()
-            .count(),
-        1
-    );
+    assert_eq!(resolved_inv_item_obj(&session, source).unwrap().count(), 1);
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 
@@ -222,7 +212,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
     let mut item =
         session.make_inventory_item_object(child, 30_212, owner, 1, 0, ItemContext::None, 2);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player
             .register_bag_storage(INVENTORY_SLOT_BAG_START, bag, 4)
@@ -249,9 +239,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
         }),
         Some((bag, 4, Some(child)))
     );
-    let item = session
-        .resolved_inventory_item_object_like_cpp(child)
-        .unwrap();
+    let item = resolved_inv_item_obj(&session, child).unwrap();
     assert_eq!(item.container_guid(), bag);
     assert_eq!(item.bag_slot(), INVENTORY_SLOT_BAG_START + 1);
     assert_eq!(item.slot(), 2);
@@ -288,17 +276,13 @@ fn committed_relocation_missing_source_or_container_preserves_fixture_source() {
         1
     ));
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         source
     );
     assert_eq!(
-        session
-            .resolved_inventory_item_object_like_cpp(source)
-            .unwrap()
-            .slot(),
+        resolved_inv_item_obj(&session, source).unwrap().slot(),
         INVENTORY_SLOT_ITEM_START
     );
     assert!(drain_server_opcodes(&send_rx).is_empty());

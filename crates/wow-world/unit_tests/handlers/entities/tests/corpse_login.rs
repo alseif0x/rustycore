@@ -44,7 +44,7 @@ fn build_corpse_login_session(
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
-    session.set_loaded_player_identity_like_cpp(current_map as u16, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, current_map as u16, 1, 1, 80, 0);
     session.core.with_owned_player_mut_like_cpp(|player| {
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(if dead { 0 } else { 100 });
@@ -131,7 +131,7 @@ async fn alive_player_clears_stale_canonical_corpse_location_and_resurrect_flag(
             .at_login_flags),
         Some(0)
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
 }
 
 #[tokio::test]
@@ -205,7 +205,7 @@ async fn dead_player_without_corpse_keeps_location_empty() {
         wow_world_entities::player_corpse_location_like_cpp(&session),
         None
     );
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
 }
 
 #[tokio::test]
@@ -253,7 +253,7 @@ async fn at_login_resurrect_ignores_saved_location_and_resurrects_player() {
         .await
         .expect("at-login resurrection completes with valid metadata");
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         wow_world_entities::player_corpse_location_like_cpp(&session),
         None

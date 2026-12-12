@@ -240,7 +240,7 @@ async fn shutdown_refuses_recovery_before_claim_without_timer_effect() {
 
 fn install_recovery_save_snapshot_inputs(session: &mut WorldSession) {
     let position = Position::new(1.0, 2.0, 3.0, 0.5);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(session, 571, 1, 5, 80, 0);
     session.set_player_position_like_cpp(position);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_chr_classes_store(Arc::new(

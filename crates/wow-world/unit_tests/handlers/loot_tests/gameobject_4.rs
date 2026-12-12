@@ -154,7 +154,7 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
         ..Default::default()
     };
     session.record_represented_gameobject_chest_release_metadata_like_cpp(owner_guid, source);
-    assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, player_guid));
+    assert!(reconcile_loot_cache(&mut session, owner_guid, player_guid));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -275,7 +275,7 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
     );
 
     session.set_player_guid(Some(first_player));
-    assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, first_player));
+    assert!(reconcile_loot_cache(&mut session, owner_guid, first_player));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -313,7 +313,11 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
     );
 
     session.set_player_guid(Some(second_player));
-    assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, second_player));
+    assert!(reconcile_loot_cache(
+        &mut session,
+        owner_guid,
+        second_player
+    ));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,

@@ -56,7 +56,7 @@ const LOCK_KEY_SPELL_LIKE_CPP: u8 = 3;
 const SPELL_EFFECT_OPEN_LOCK_LIKE_CPP: u32 = 33;
 
 #[cfg(test)]
-use super::loot_test_shims::*;
+use super::test_support::loot_helpers::loot_test_reexports::*;
 
 // Gameobject interaction geometry is shared with the application layer's
 // LootRelease context; the canonical implementation lives in

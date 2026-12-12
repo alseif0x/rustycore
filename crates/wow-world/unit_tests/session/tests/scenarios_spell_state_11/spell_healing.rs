@@ -355,6 +355,6 @@ async fn spell_self_heal_skips_dead_player_like_cpp() {
     apply_healing(&mut session, None, guid, 20).await.unwrap();
 
     assert_eq!(session.player_health_like_cpp(), 0);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(send_rx.try_recv().is_err());
 }

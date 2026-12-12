@@ -11,8 +11,7 @@ async fn stale_release_keeps_replacement_viewer_and_pool_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             7, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let mut replacement = authoritative_test_loot_like_cpp(13, true);
     replacement.loot_guid = represented_loot_object_guid_like_cpp(owner);
     replacement.allowed_looters = vec![first_guid, second_guid];
@@ -51,8 +50,7 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
     })
     .unwrap();
 
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority
         .reserve_item_for_award_like_cpp(second_guid, 0)
         .await
@@ -142,8 +140,7 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
     })
     .unwrap();
 
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(second_guid)
         .unwrap()
@@ -178,7 +175,8 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
     install_limited_test_item_template(&mut second, entry.item_id, 0);
     second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
-    let request = first.request_represented_remote_loot_roll_winner_store_like_cpp(
+    let request = req_remote_loot_winner_store(
+        &first,
         second_guid,
         owner,
         represented_loot_object_guid_like_cpp(owner),
@@ -227,8 +225,7 @@ async fn failed_disenchant_batch_grants_zero_and_original_slot_retries_like_cpp(
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(session.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(player_guid)
         .unwrap()
@@ -291,8 +288,7 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
     })
     .unwrap();
 
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(second_guid)
         .unwrap()
@@ -325,18 +321,17 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
     let commit_gate = Arc::new(tokio::sync::Notify::new());
     second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
 
-    let mut request = Box::pin(
-        first.request_represented_remote_loot_roll_winner_store_like_cpp(
-            second_guid,
-            owner,
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-            0,
-            materials,
-            true,
-            Some(claim),
-        ),
-    );
+    let mut request = Box::pin(req_remote_loot_winner_store(
+        &first,
+        second_guid,
+        owner,
+        represented_loot_object_guid_like_cpp(owner),
+        0,
+        0,
+        materials,
+        true,
+        Some(claim),
+    ));
     let mut target = Box::pin(async {
         tokio::task::yield_now().await;
         second.process_represented_session_commands_like_cpp().await;
@@ -401,16 +396,12 @@ async fn dungeon_encounter_builds_independent_unlocked_personal_pools_like_cpp()
         .loot
         .insert_locked_dungeon_encounter_for_test_like_cpp(fixture.second_tapper, encounter_id);
 
-    fixture
-        .session
-        .ensure_represented_creature_kill_loot_like_cpp(fixture.owner_guid)
-        .await;
+    ensure_creature_kill_loot(&mut fixture.session, fixture.owner_guid).await;
 
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     let personal = authority.personal_snapshots_like_cpp();
     assert_eq!(personal.len(), 1);
     assert!(personal.contains_key(&fixture.first_tapper));
@@ -733,11 +724,8 @@ fn historical_stack_binding_adds_only_soulbound_like_cpp() {
         0,
         ItemBondingType::OnAcquire,
     );
-    let flags = session.stored_existing_item_dynamic_flags_like_cpp(
-        item_id,
-        INVENTORY_SLOT_ITEM_START,
-        &historical,
-    );
+    let flags =
+        stored_existing_item_dyn_flags(&session, item_id, INVENTORY_SLOT_ITEM_START, &historical);
     assert_eq!(flags, ItemFieldFlags::SOULBOUND.bits());
     assert_eq!(flags & ItemFieldFlags::NEW_ITEM.bits(), 0);
 
@@ -749,7 +737,8 @@ fn historical_stack_binding_adds_only_soulbound_like_cpp() {
         ItemBondingType::OnEquip,
     );
     assert_eq!(
-        session.stored_existing_item_dynamic_flags_like_cpp(
+        stored_existing_item_dyn_flags(
+            &session,
             item_id,
             wow_entities::INVENTORY_SLOT_BAG_START,
             &historical,
@@ -758,11 +747,7 @@ fn historical_stack_binding_adds_only_soulbound_like_cpp() {
         "C++ binds an OnEquip item when that item is stored in a bag-equipment position"
     );
     assert_eq!(
-        session.stored_existing_item_dynamic_flags_like_cpp(
-            item_id,
-            INVENTORY_SLOT_ITEM_START,
-            &historical,
-        ),
+        stored_existing_item_dyn_flags(&session, item_id, INVENTORY_SLOT_ITEM_START, &historical,),
         0,
         "C++ does not bind an OnEquip stack in an ordinary backpack slot"
     );
@@ -785,7 +770,8 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
         0,
         ItemBondingType::OnAcquire,
     );
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -803,7 +789,7 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let (persistence, requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(
         PersistenceOutcomeLikeCpp::Failed {

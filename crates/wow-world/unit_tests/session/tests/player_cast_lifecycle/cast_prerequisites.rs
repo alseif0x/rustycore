@@ -928,7 +928,8 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
 
     // 1. Only 1 reagent in backpack (needs 2) -> prepare rejects with Reagents + fail_arg1 = item_id
     let reagent_guid = ObjectGuid::create_item(1, 61_061);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         crate::session::InventoryItem {
             guid: reagent_guid,
@@ -946,7 +947,7 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(stack_one);
+    insert_inv_item_obj(&mut session, stack_one);
     session
         .core
         .with_owned_player_mut_like_cpp(|p| {

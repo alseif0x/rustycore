@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::{player_currencies, set_player_currencies};
 
 impl crate::session::WorldSession {
     pub(crate) fn account_heirloom_save_rows_like_cpp(
@@ -47,7 +48,7 @@ impl WorldSession {
         else {
             return Ok(());
         };
-        let Some(mut currencies) = self.player_currencies_like_cpp() else {
+        let Some(mut currencies) = player_currencies(&self) else {
             return Err(wow_persistence::PersistenceOutcomeLikeCpp::Failed {
                 reason: "canonical Player currency owner is unavailable".to_string(),
             });
@@ -55,7 +56,7 @@ impl WorldSession {
         let request = self
             .catalogs
             .plan_player_currency_save_like_cpp(character_guid, &mut currencies);
-        if !self.set_player_currencies_like_cpp(currencies) {
+        if !set_player_currencies(self, currencies) {
             return Err(wow_persistence::PersistenceOutcomeLikeCpp::Failed {
                 reason: "canonical Player currency owner became unavailable".to_string(),
             });
@@ -67,7 +68,7 @@ impl WorldSession {
         ) {
             Ok(())
         } else {
-            self.set_player_currencies_like_cpp(pre_save_snapshot);
+            set_player_currencies(self, pre_save_snapshot);
             Err(outcome)
         }
     }

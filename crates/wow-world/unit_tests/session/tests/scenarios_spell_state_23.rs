@@ -186,7 +186,7 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
     let second_item_id = 20_105;
     let broken_item_id = 20_106;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -512,9 +512,9 @@ fn login_passive_known_spell_auras_apply_like_cpp_addspell() {
         "C++ keeps the previous rank inactive when a higher known rank supersedes it"
     );
     set_known_spells(&mut session, known_spells.clone());
-    assert_eq!(session.apply_login_passive_known_spell_auras_like_cpp(), 2);
+    assert_eq!(apply_login_passive_auras(&mut session), 2);
     assert_eq!(
-        session.apply_loaded_known_spell_previous_rank_passive_auras_like_cpp(&known_spells),
+        apply_prev_rank_passive_auras(&mut session, &known_spells),
         1,
         "C++ AddSpell recursively adds/casts previous passive ranks during load"
     );
@@ -591,7 +591,7 @@ fn login_total_stat_percentage_aura_records_cpp_multiplier_and_misc_b_mask() {
         wow_data::character_progression::ChrRacesStore::from_entries([]),
     ));
 
-    assert_eq!(session.apply_login_passive_known_spell_auras_like_cpp(), 1);
+    assert_eq!(apply_login_passive_auras(&mut session), 1);
     assert_eq!(
         session.represented_total_stat_multipliers_like_cpp(),
         [1.03; 5]

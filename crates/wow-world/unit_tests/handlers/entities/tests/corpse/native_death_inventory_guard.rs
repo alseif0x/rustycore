@@ -51,7 +51,8 @@ async fn native_quest_item_destroy_stops_after_player_retires_during_commit() {
         wow_entities::INVENTORY_DEFAULT_SIZE
     ));
     assert_eq!(
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item(
+            &mut session,
             inventory_slot,
             crate::session::InventoryItem {
                 guid: item_guid,
@@ -71,7 +72,7 @@ async fn native_quest_item_destroy_stops_after_player_retires_during_commit() {
         wow_constants::ItemContext::None,
         inventory_slot,
     );
-    session.insert_inventory_item_object(item_object);
+    insert_inv_item_obj(&mut session, item_object);
     session.set_player_inventory_persistence_port_like_cpp(Arc::new(
         RetirePlayerAfterInventoryCommitLikeCpp {
             manager,

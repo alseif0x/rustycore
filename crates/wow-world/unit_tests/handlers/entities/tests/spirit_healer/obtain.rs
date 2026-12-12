@@ -260,7 +260,7 @@ async fn healer_resurrection_runs_obtain_between_visibility_and_optional_sicknes
         .handle_spirit_healer_activate(healer_packet(healer))
         .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(!visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
     let packets = drain_packets(&send_rx);
     assert_eq!(
@@ -302,7 +302,7 @@ async fn known_missing_obtain_spell_is_ignored_and_healer_continues_to_sickness(
         .handle_spirit_healer_activate(healer_packet(healer))
         .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(!visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
     let packets = drain_packets(&send_rx);
     assert_eq!(
@@ -343,7 +343,7 @@ async fn healer_holds_obtain_phase_when_item_effect_catalog_is_unavailable() {
         .handle_spirit_healer_activate(healer_packet(healer))
         .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
     assert_eq!(
         spell_opcode_count(&drain_packets(&send_rx), ServerOpcodes::SpellGo),
@@ -468,7 +468,7 @@ async fn reclaim_holds_after_an_obtain_item_authority_error_without_replaying_pr
         !wow_world_entities::reclaim_corpse_like_cpp(&mut session, catalogs()).await,
         "the second physical item has no effective item-level authority"
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| player
             .resurrection_state_like_cpp()

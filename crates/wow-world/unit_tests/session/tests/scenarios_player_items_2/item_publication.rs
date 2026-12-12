@@ -23,8 +23,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
     });
     session.set_player_map_position_like_cpp(489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
-    let relocation_values = session
-        .resolved_inventory_item_object_like_cpp(guid)
+    let relocation_values = resolved_inv_item_obj(&session, guid)
         .unwrap()
         .data()
         .clone();
@@ -70,8 +69,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         object_data: None,
         item_data: Some(wow_entities::ItemDataUpdate {
             mask: dynamic_mask,
-            values: session
-                .resolved_inventory_item_object_like_cpp(guid)
+            values: resolved_inv_item_obj(&session, guid)
                 .unwrap()
                 .data()
                 .clone(),
@@ -118,7 +116,7 @@ fn inventory_container_publication_clears_old_slot_and_uses_fresh_children_and_m
     let mut item =
         session.make_inventory_item_object(child, 30_202, owner, 1, 0, ItemContext::None, 1);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     session.set_player_map_position_like_cpp(489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
     let publish = |session: &WorldSession, slot| {
@@ -204,11 +202,7 @@ fn inventory_item_and_container_publication_reject_stale_owner_without_fixture_p
         30_203,
         InventoryType::Bag,
     );
-    assert!(
-        session
-            .resolved_inventory_item_object_like_cpp(guid)
-            .is_some()
-    );
+    assert!(resolved_inv_item_obj(&session, guid).is_some());
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement

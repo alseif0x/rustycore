@@ -742,8 +742,7 @@ pub(super) fn durability_update_packet(session: &WorldSession, guid: ObjectGuid)
         object_data: None,
         item_data: Some(wow_entities::ItemDataUpdate {
             mask,
-            values: session
-                .resolved_inventory_item_object_like_cpp(guid)
+            values: resolved_inv_item_obj(&session, guid)
                 .expect("durability item")
                 .data()
                 .clone(),

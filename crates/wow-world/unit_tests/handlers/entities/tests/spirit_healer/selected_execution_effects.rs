@@ -241,7 +241,7 @@ async fn selected_session_with_visual_inputs_and_key_seed(
     cooldown_rows: Vec<wow_data::spell_db2::SpellCooldownsEntry>,
 ) -> (WorldSession, flume::Receiver<Vec<u8>>, ObjectGuid) {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(guid_counter).await;
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
 

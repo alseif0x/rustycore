@@ -139,7 +139,7 @@ async fn request_cemetery_list_ignores_payload_and_sends_zone_ids_like_cpp() {
 async fn request_cemetery_list_filters_conditions_and_caps_at_sixteen_like_cpp() {
     let (mut session, send_rx) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(2222, 3333);
     let conditions = [
         graveyard_team_condition(2222, 100, wow_data::TEAM_HORDE_LIKE_CPP),
@@ -169,7 +169,7 @@ async fn repop_request_dead_non_ghost_sets_ghost_and_repop_count_like_cpp() {
 
     handle_repop_request(&mut session, repop_request_packet(true)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert_eq!(
         session.fixtures.combat.represented_repop_at_graveyard_count,
@@ -188,7 +188,7 @@ async fn repop_request_alive_or_already_ghost_returns_like_cpp() {
     let canonical = shared_canonical_map_manager_for_misc_test();
     let player_guid = ObjectGuid::create_player(1, 43);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -222,7 +222,7 @@ async fn client_port_graveyard_dead_ghost_repops_like_cpp() {
     let canonical = shared_canonical_map_manager_for_misc_test();
     let player_guid = ObjectGuid::create_player(1, 4301);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -239,7 +239,7 @@ async fn client_port_graveyard_dead_ghost_repops_like_cpp() {
         .await;
 
     assert!(handled);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert_eq!(
         session.fixtures.combat.represented_repop_at_graveyard_count,
@@ -254,7 +254,7 @@ async fn client_port_graveyard_alive_or_not_ghost_returns_like_cpp() {
     let canonical = shared_canonical_map_manager_for_misc_test();
     let player_guid = ObjectGuid::create_player(1, 4302);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -274,7 +274,7 @@ async fn client_port_graveyard_alive_or_not_ghost_returns_like_cpp() {
         session.fixtures.combat.represented_repop_at_graveyard_count,
         0
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, false);
@@ -306,7 +306,7 @@ async fn reclaim_corpse_without_corpse_returns_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 44);
     let corpse_guid = ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, 571, 0, 0, 99);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -322,7 +322,7 @@ async fn reclaim_corpse_without_corpse_returns_like_cpp() {
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
     // C++ `HandleReclaimCorpse` returns when `GetCorpse()` is null.
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert!(send_rx.try_recv().is_err());
 }
@@ -334,7 +334,7 @@ async fn reclaim_corpse_alive_or_not_ghost_returns_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 45);
     let corpse_guid = ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, 571, 0, 0, 100);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -346,12 +346,12 @@ async fn reclaim_corpse_alive_or_not_ghost_returns_like_cpp() {
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, true);
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
 }
 
@@ -920,7 +920,7 @@ fn dead_player_session_on_map_with_optional_port(
         &mut session,
     );
     install_release_cast_spell_fixture(&mut session);
-    session.set_loaded_player_identity_like_cpp(map_id as u16, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, map_id as u16, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_player_health_like_cpp(0, 1_000);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
@@ -978,7 +978,7 @@ async fn repop_request_creates_saved_corpse_and_releases_to_graveyard_like_cpp()
     handle_repop_request(&mut session, repop_request_packet(true)).await;
 
     // BuildPlayerRepop: ghost at 1 health, corpse on the map at the death spot.
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     let player_flags = session
         .core
@@ -1114,7 +1114,7 @@ async fn failed_bones_delete_disconnects_and_fences_immediate_resurrection() {
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 450);
     assert_eq!(port.delete_requests(), vec![4_311]);
     assert_eq!(
@@ -1355,7 +1355,7 @@ async fn repop_in_dungeon_skips_corpse_save_and_revives_at_teleport_like_cpp() {
         wow_world_entities::player_corpse_location_like_cpp(&session),
         None
     );
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),
         Some((500, 1_000))
@@ -1585,7 +1585,7 @@ async fn reclaim_corpse_in_range_resurrects_half_and_spawns_bones_like_cpp() {
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
     // ResurrectPlayer(0.5f): alive, ghost cleared, half health.
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),
@@ -1640,7 +1640,7 @@ async fn reclaim_corpse_out_of_range_is_ignored_like_cpp() {
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert!(port.deletes.lock().unwrap().is_empty());
     assert!(sent_opcodes(&send_rx).is_empty());
@@ -1660,6 +1660,6 @@ async fn reclaim_corpse_before_reclaim_delay_is_ignored_like_cpp() {
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(port.deletes.lock().unwrap().is_empty());
 }

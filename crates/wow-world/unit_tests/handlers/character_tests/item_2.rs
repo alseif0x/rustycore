@@ -25,11 +25,7 @@ fn inventory_move_planning_preserves_exact_store_and_bank_destinations_without_m
             validate_swap_bag0(&session, INVENTORY_SLOT_ITEM_START, slot, false, true),
             Some((InventoryResult::Ok, target))
         );
-        assert!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, slot)
-                .is_none()
-        );
+        assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, slot).is_none());
     }
     let (result, destinations, _) = plan_store_existing_item(
         &session,
@@ -56,8 +52,7 @@ fn inventory_move_planning_preserves_exact_store_and_bank_destinations_without_m
     assert_eq!(destinations.len(), 1);
     assert_eq!(destinations[0].count, 3);
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(guid)
     );
@@ -270,7 +265,8 @@ fn relocate_bag_exchange_child_like_cpp(
 async fn use_equipment_set_ignored_guid_preserves_slot_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let item_guid = ObjectGuid::create_item(1, 57);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         2,
         InventoryItem {
             guid: item_guid,
@@ -291,16 +287,13 @@ async fn use_equipment_set_ignored_guid_preserves_slot_like_cpp() {
         (0x0102, 0)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, 2)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, 2)
             .unwrap()
             .guid,
         item_guid
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START).is_none()
     );
 }
 #[tokio::test]
@@ -309,7 +302,8 @@ async fn use_equipment_set_skips_non_weapon_slots_in_combat_like_cpp() {
     session.fixtures.combat.in_combat = true;
     let head_guid = ObjectGuid::create_item(1, 58);
     let mainhand_guid = ObjectGuid::create_item(1, 59);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: head_guid,
@@ -318,7 +312,8 @@ async fn use_equipment_set_skips_non_weapon_slots_in_combat_like_cpp() {
             inventory_type: Some(InventoryType::Head as u8),
         },
     );
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START + 1,
         InventoryItem {
             guid: mainhand_guid,
@@ -339,21 +334,15 @@ async fn use_equipment_set_skips_non_weapon_slots_in_combat_like_cpp() {
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
         (0x0103, 0)
     );
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, 0)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, 0).is_none());
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         head_guid
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
             .unwrap()
             .guid,
         mainhand_guid
@@ -411,7 +400,8 @@ async fn swap_inv_item_empty_source_returns_without_moving_destination_like_cpp(
     let (mut session, send_rx) = make_session_with_send_capacity(4);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     let destination_guid = ObjectGuid::create_item(1, 62);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START + 1,
         InventoryItem {
             guid: destination_guid,
@@ -433,14 +423,15 @@ async fn swap_inv_item_empty_source_returns_without_moving_destination_like_cpp(
     .await;
 
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START).is_none()
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1,)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1,
+        )
+        .map(|item| item.guid),
         Some(destination_guid)
     );
     assert!(
@@ -470,15 +461,17 @@ async fn swap_inv_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(item_guid)
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1)
-            .is_none()
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1
+        )
+        .is_none()
     );
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -508,17 +501,12 @@ async fn auto_equip_item_slot_without_persistence_keeps_runtime_unchanged_like_c
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         item_guid
     );
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none());
     let error = send_rx
         .try_recv()
         .expect("missing persistence should report an inventory failure");
@@ -585,16 +573,11 @@ async fn auto_equip_item_slot_commit_failure_does_not_apply_item_mods_like_cpp()
         "set-bonus events must not be exposed after a failed commit"
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(item_guid)
     );
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::InventoryChangeFailure],
@@ -609,7 +592,8 @@ fn direct_inventory_move_from_equipment_removes_represented_item_mods_like_cpp()
     let entry_id = 110;
     session.set_player_guid(Some(player_guid));
     session.set_item_stats_store(Arc::new(strength_item_stats_store(entry_id, 9)));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -627,7 +611,7 @@ fn direct_inventory_move_from_equipment_removes_represented_item_mods_like_cpp()
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     assert_eq!(
         session.move_represented_direct_inventory_item_with_item_mods_like_cpp(
             INVENTORY_SLOT_ITEM_START,
@@ -657,7 +641,8 @@ async fn auto_equip_item_slot_rejects_bad_inv_count_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     let item_guid = ObjectGuid::create_item(1, 61);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -677,14 +662,9 @@ async fn auto_equip_item_slot_rejects_bad_inv_count_like_cpp() {
     )
     .await;
 
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none());
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         item_guid
@@ -695,7 +675,8 @@ async fn auto_equip_item_slot_rejects_source_position_mismatch_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     let item_guid = ObjectGuid::create_item(1, 62);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -713,14 +694,9 @@ async fn auto_equip_item_slot_rejects_source_position_mismatch_like_cpp() {
     )
     .await;
 
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none());
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         item_guid
@@ -731,7 +707,8 @@ async fn auto_equip_item_slot_rejects_non_equipment_destination_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     let item_guid = ObjectGuid::create_item(1, 63);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -750,16 +727,18 @@ async fn auto_equip_item_slot_rejects_non_equipment_destination_like_cpp() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         item_guid
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1)
-            .is_none()
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1
+        )
+        .is_none()
     );
 }
 #[tokio::test]
@@ -869,8 +848,7 @@ async fn swap_inv_item_rejects_bank_positions_without_bank_access_like_cpp() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid)
     );
@@ -1080,9 +1058,12 @@ fn child_equip_plan_preflights_displaced_equipment_storage_like_cpp() {
         ))
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::EQUIPMENT_SLOT_OFFHAND,)
-            .map(|item| item.entry_id),
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::EQUIPMENT_SLOT_OFFHAND,
+        )
+        .map(|item| item.entry_id),
         Some(displaced_entry),
         "CanEquipChildItem must not mutate the destination during preflight"
     );

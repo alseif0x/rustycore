@@ -6,6 +6,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::{
+    mark_talents_loaded, set_at_login_flags, set_player_gold,
+};
 
 #[tokio::test]
 async fn learn_talent_adds_override_spell_pair_like_cpp() {
@@ -15,7 +18,7 @@ async fn learn_talent_adds_override_spell_pair_like_cpp() {
     talent.overrides_spell_id = 60_101;
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![talent], 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -41,8 +44,8 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![talent], 1);
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(20_000);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 20_000);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -142,8 +145,8 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
     session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(42));
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(20_000);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 20_000);
 
     session
         .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
@@ -194,7 +197,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![talent], 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -207,8 +210,9 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
     session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(43));
-    session.set_player_gold_like_cpp(9_999);
-    session.set_represented_at_login_flags_like_cpp(
+    set_player_gold(&mut session, 9_999);
+    set_at_login_flags(
+        &mut session,
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
 
@@ -302,7 +306,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![talent], 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -313,8 +317,9 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
     session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(143));
-    session.set_player_gold_like_cpp(20_000);
-    session.set_represented_at_login_flags_like_cpp(
+    set_player_gold(&mut session, 20_000);
+    set_at_login_flags(
+        &mut session,
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
     session.set_loot_money_persistence_test_result_like_cpp(false);
@@ -401,8 +406,8 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
     ));
     ensure_world_map(&mut session).expect("canonical player map");
     session.set_player_faction_template_like_cpp(35);
-    session.set_player_gold_like_cpp(9_999);
-    session.mark_represented_talents_loaded_like_cpp();
+    set_player_gold(&mut session, 9_999);
+    mark_talents_loaded(&mut session);
     add_canonical_test_trainer_like_cpp(
         &canonical,
         trainer,
@@ -593,8 +598,8 @@ async fn confirm_respec_wipe_rejects_mismatched_trainer_class_like_cpp() {
     let trainer = test_creature_guid(81);
     register_test_trainer_with_class(&mut session, trainer, NPCFlags1::TRAINER.bits(), 2);
     session.set_player_class_like_cpp(1);
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(20_000);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 20_000);
 
     session
         .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
@@ -626,7 +631,7 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
         vec![talent],
         spell_store,
     );
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     // Learn rank 0 first (1 point spent), then cap remaining character points to 1.
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
@@ -680,7 +685,7 @@ async fn learn_talent_fresh_multi_rank_enforces_rank_plus_one_points_like_cpp() 
         vec![talent],
         spell_store,
     );
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     // Fresh learn at rank 2 requires 3 points: reject with 2, succeed with 3.
     session.set_player_character_points_like_cpp(2);
@@ -705,7 +710,7 @@ async fn learn_talent_fresh_multi_rank_enforces_rank_plus_one_points_like_cpp() 
 async fn learn_talent_rejects_zero_spell_rank_slot_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     // Rank 1 has SpellRank[1] == 0: must reject before learning.
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 1))

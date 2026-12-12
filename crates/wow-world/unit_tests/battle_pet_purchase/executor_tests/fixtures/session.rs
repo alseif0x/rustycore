@@ -5,7 +5,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{
     ensure_world_map, set_complete_override_spells, set_complete_spell_rows,
-    set_complete_spell_traits, set_known_spells,
+    set_complete_spell_traits, set_known_spells, set_player_gold,
 };
 
 pub(crate) struct SagaFixtureLikeCpp {
@@ -46,7 +46,7 @@ pub(crate) fn make_saga_session_like_cpp(
         0,
     ));
     session.set_battlenet_account_id(ACCOUNT_ID);
-    session.set_player_gold_like_cpp(money);
+    set_player_gold(&mut session, money);
     session.set_battle_pet_species_store(saga_species_store_like_cpp());
     session.set_battle_pet_purchase_selection_override_like_cpp(Some(saga_selection_like_cpp(
         SAGA_SPECIES,

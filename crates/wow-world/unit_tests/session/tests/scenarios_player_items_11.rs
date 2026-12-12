@@ -127,7 +127,7 @@ fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_categor
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag);
+    insert_inv_item_obj(&mut session, bag);
     let mut child = session.make_inventory_item_object(
         child_guid,
         700,
@@ -138,7 +138,7 @@ fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_categor
         0,
     );
     child.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(child);
+    insert_inv_item_obj(&mut session, child);
 
     let (result, dest, no_space) =
         wow_world_application::plan_store_new_direct_inventory_item(&session, 700, 1)
@@ -248,7 +248,7 @@ fn direct_inventory_store_plan_allocates_represented_bag_slot_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag);
+    insert_inv_item_obj(&mut session, bag);
 
     for slot_offset in 0..INVENTORY_DEFAULT_SIZE {
         let slot = INVENTORY_SLOT_ITEM_START + slot_offset;
@@ -272,7 +272,7 @@ fn direct_inventory_store_plan_allocates_represented_bag_slot_like_cpp() {
             ItemContext::None,
             slot,
         );
-        session.insert_inventory_item_object(item);
+        insert_inv_item_obj(&mut session, item);
     }
 
     let (result, dest, no_space) =
@@ -297,7 +297,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 90_511);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_skill_values_like_cpp(HashMap::from([(333, 80)]));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
@@ -323,7 +323,8 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
         },
     ])));
 
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_MAINHAND,
         InventoryItem {
             guid: item_guid,
@@ -342,7 +343,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
         EQUIPMENT_SLOT_MAINHAND,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
-    session.insert_inventory_item_object(item.clone());
+    insert_inv_item_obj(&mut session, item.clone());
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.add_enchantment_duration(
@@ -397,7 +398,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 90_521);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session
@@ -449,7 +450,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
     );
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 904, 0, 0);
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
@@ -532,7 +533,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
     let player_guid = ObjectGuid::create_player(1, 90_530);
     let item_guid = ObjectGuid::create_item(1, 90_531);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -585,7 +586,8 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
                 ),
             ]),
     ));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: item_guid,
@@ -610,7 +612,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
     }]);
     item.set_enchantment(EnchantmentSlot::EnhancementSocket, 913, 0, 0);
     item.set_enchantment(EnchantmentSlot::EnhancementSocketPrismatic, 914, 0, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     session.set_player_skill_values_like_cpp(HashMap::from([(755, 349), (202, 299)]));
     let prismatic_blocked = apply_enchant_plan(
@@ -670,7 +672,7 @@ fn loaded_broken_equipped_item_skips_enchantment_replay_like_cpp() {
     item.set_max_durability(100);
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
     assert!(item.is_broken());
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
@@ -701,7 +703,7 @@ fn loaded_top_level_bag_skips_enchantment_replay_like_cpp_item_is_equipped() {
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
     assert!(!item.is_equipped());
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
@@ -722,7 +724,7 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 90_529);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session
@@ -743,7 +745,7 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
         EQUIPMENT_SLOT_MAINHAND,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
@@ -764,7 +766,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 90_523);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session
@@ -803,7 +805,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
         EQUIPMENT_SLOT_CHEST,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 906, 0, 0);
-    session.insert_inventory_item_object(item.clone());
+    insert_inv_item_obj(&mut session, item.clone());
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
@@ -851,7 +853,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
         "logout discards the old Player's item modifier state"
     );
 
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     let relogin = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     assert!(relogin.enchantments.send_stat_update);
     assert_eq!(

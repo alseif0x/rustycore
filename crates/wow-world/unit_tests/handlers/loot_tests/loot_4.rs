@@ -276,7 +276,7 @@ async fn loot_roll_timer_expiry_finishes_current_winner_like_cpp() {
         .represented_loot_roll_mut_like_cpp(loot_object, 0)
         .unwrap()
         .end_time = Instant::now() - Duration::from_millis(1);
-    session.tick_represented_loot_rolls_like_cpp().await;
+    tick_loot_rolls(&mut session).await;
 
     let mut local_final_replay =
         recv_packet_with_opcode(&send_rx, wow_constants::ServerOpcodes::LootRoll);
@@ -390,9 +390,7 @@ async fn stale_loot_roll_vote_does_not_mutate_replacement_generation_like_cpp() 
             .is_empty()
     );
 
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     let replacement = authority.shared_snapshot_like_cpp().unwrap();
     assert_eq!(replacement.generation, replacement_generation);
     let entry = &replacement.loot.items[0];
@@ -424,7 +422,7 @@ async fn stale_loot_roll_expiry_does_not_mutate_replacement_generation_like_cpp(
         .unwrap()
         .end_time = Instant::now() - Duration::from_millis(1);
 
-    session.tick_represented_loot_rolls_like_cpp().await;
+    tick_loot_rolls(&mut session).await;
 
     assert!(
         !session
@@ -442,9 +440,7 @@ async fn stale_loot_roll_expiry_does_not_mutate_replacement_generation_like_cpp(
             .is_empty()
     );
 
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     let replacement = authority.shared_snapshot_like_cpp().unwrap();
     assert_eq!(replacement.generation, replacement_generation);
     let entry = &replacement.loot.items[0];
@@ -794,8 +790,7 @@ async fn loot_roll_remote_session_routes_vote_to_owner_session_like_cpp() {
     assert!(player_registry.bind_canonical_map_manager(Arc::clone(&canonical_manager)));
     owner_session.set_canonical_map_manager(Arc::clone(&canonical_manager));
     remote_session.set_canonical_map_manager(canonical_manager);
-    let loot_object = owner_session
-        .next_represented_loot_object_guid_like_cpp(owner_guid)
+    let loot_object = next_loot_obj_guid(&mut owner_session, owner_guid)
         .expect("the canonical owner map must allocate the C++ LootObject identity");
 
     register_test_creature_like_cpp(&mut owner_session, test_creature(owner_guid, false));
@@ -804,14 +799,11 @@ async fn loot_roll_remote_session_routes_vote_to_owner_session_like_cpp() {
     owner_session
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
-    owner_session
-        .sync_represented_creature_loot_to_canonical_like_cpp(owner_guid, player_guid)
+    sync_creature_loot_canonical(&mut owner_session, owner_guid, player_guid)
         .expect("the fixture loot must be installed into the object-owned authority");
-    let installed = expect_found_like_cpp(
-        owner_session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    )
-    .shared_snapshot_like_cpp()
-    .expect("the canonical creature must expose the installed shared loot");
+    let installed = expect_found_like_cpp(owned_loot_auth_outcome(&mut owner_session, owner_guid))
+        .shared_snapshot_like_cpp()
+        .expect("the canonical creature must expose the installed shared loot");
     assert_eq!(installed.loot.loot_guid, loot_object);
 
     loot_unit(&mut owner_session, loot_unit_packet(owner_guid)).await;

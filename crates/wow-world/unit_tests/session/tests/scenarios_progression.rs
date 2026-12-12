@@ -423,7 +423,7 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
 #[test]
 fn reputation_low_level_rate_uses_script_adjusted_gray_level_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_reputation_rates_like_cpp(ReputationRatesLikeCpp {
         low_level_quest: 0.5,
         ..ReputationRatesLikeCpp::default()
@@ -460,7 +460,7 @@ fn reputation_gain_recruit_a_friend_bonus_requires_configured_distance_like_cpp(
     let player_guid = ObjectGuid::create_player(1, 1);
     let recruit_guid = ObjectGuid::create_player(1, 2);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
     session.set_reputation_rates_like_cpp(ReputationRatesLikeCpp {
@@ -504,7 +504,7 @@ fn reputation_gain_recruit_a_friend_bonus_requires_configured_distance_like_cpp(
 #[test]
 fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
     let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
         &mut session.reputation_mgr_like_cpp_mut(),
@@ -564,7 +564,7 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
 #[test]
 fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 2, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 2, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
     let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
         &mut session.reputation_mgr_like_cpp_mut(),
@@ -724,7 +724,7 @@ fn player_registry_reputation_snapshot_syncs_from_canonical_player_like_cpp() {
 #[test]
 fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_faction_store(Arc::new(FactionStore::from_entries([
         FactionEntry::for_test_like_cpp(72, 1),
     ])));
@@ -768,7 +768,7 @@ fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_
 #[test]
 fn represented_get_reaction_player_controlled_reputation_branch_matches_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_faction_store(Arc::new(FactionStore::from_entries([
         FactionEntry::for_test_like_cpp(930, 2),
     ])));

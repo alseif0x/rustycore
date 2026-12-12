@@ -100,7 +100,7 @@ async fn native_resurrection_failure_returns_error_and_keeps_player_dead() {
     .await;
 
     assert!(result.is_err());
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session
             .core
@@ -184,7 +184,7 @@ async fn native_resurrection_success_returns_ok_for_canonical_player() {
                 Err("canonical Player incarnation or residence changed after visibility update")
             );
         }
-        assert!(session.player_is_alive_like_cpp());
+        assert!(player_is_alive(&session));
         session
             .core
             .with_owned_player_like_cpp(|player| {
@@ -251,7 +251,7 @@ async fn reclaim_resurrection_failure_keeps_corpse_and_dead_state() {
     .await;
 
     assert!(!reclaimed);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session
             .core
@@ -295,7 +295,7 @@ async fn reclaim_resurrection_success_still_converts_corpse() {
     .await;
 
     assert!(reclaimed);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         corpse::current_corpse_guid_like_cpp(&session, player_guid),
         None,
@@ -364,7 +364,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
     .await;
 
     assert_eq!(item_durability(&session, item_guid), 100);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session
             .core
@@ -422,7 +422,7 @@ async fn healer_resurrection_success_still_applies_durability_and_bones() {
     )
     .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(item_durability(&session, item_guid), 75);
     assert!(!port.delete_requests().is_empty());
 }
@@ -444,7 +444,7 @@ async fn login_resurrection_failure_returns_error_and_retains_at_login_flag() {
     let result = super::super::corpse_login::restore_corpse(&mut session, None).await;
 
     assert!(result.is_err());
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| {
             player.persistent_capability_state_like_cpp().at_login_flags & AT_LOGIN_RESURRECT

@@ -75,8 +75,11 @@ fn player_spell_hit_source_authority_gates_update_zone_aura_producers_like_cpp()
             )
         )
     );
-    assert_eq!(session.represented_player_flags_value_like_cpp(), Some(0));
-    assert!(!session.represented_player_has_flag_like_cpp(PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP));
+    assert_eq!(player_flags_value(&session), Some(0));
+    assert!(!player_has_flag(
+        &session,
+        PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP
+    ));
     assert_eq!(
         (
             wow_world_spell::represented_spell_area_autocast_source_is_empty_like_cpp(&session),
@@ -96,20 +99,20 @@ fn player_spell_hit_source_authority_gates_update_zone_aura_producers_like_cpp()
 
     set_loaded_player_flags(&mut session, 0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(4_197, 4_197);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "BattlefieldWG adds control phase-shift auras on zone entry"
     );
 
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(3_518, 3_697);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     assert!(
         session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "OutdoorPvPNA spell 33795 is audited as incoming SpellHitResult-inert aura type 79"
     );
 
-    session.set_player_zone_area_authority_complete_like_cpp(false);
+    set_zone_area_auth_complete(&mut session, false);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "an unverified zone cannot prove OutdoorPvP/Battlefield sources hit-inert"

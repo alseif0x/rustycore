@@ -4,7 +4,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    empty_inv_positions, item_storage_tmpl, set_inventory_slot_count, set_loaded_player_flags,
+    apply_committed_new_inv_item, empty_inv_positions, insert_inv_item, insert_inv_item_obj,
+    item_storage_tmpl, set_inventory_slot_count, set_loaded_identity, set_loaded_player_flags,
+    set_player_gold,
 };
 
 #[test]
@@ -79,7 +81,7 @@ fn login_load_adds_default_void_item_appearance_like_cpp() {
     let (mut session, _, canonical) = make_void_storage_session();
     let entry = 19019;
     let player_guid = ObjectGuid::create_player(1, 42);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     let mut canonical_player = wow_entities::Player::new(Some(1), false);
     canonical_player
         .unit_mut()
@@ -258,7 +260,7 @@ fn locked_login_discards_residual_void_rows_and_initializes_empty_storage_like_c
 async fn unlock_submits_one_semantic_write_before_runtime_publication_like_cpp() {
     let (mut session, _, canonical) = make_void_storage_session();
     set_loaded_player_flags(&mut session, 0);
-    session.set_player_gold_like_cpp(2_000_000);
+    set_player_gold(&mut session, 2_000_000);
     let vault_keeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1918, 43);
     insert_vault_keeper(&canonical, vault_keeper, 1918);
     let port = Arc::new(RecordingVoidStoragePersistencePortLikeCpp::new(
@@ -571,7 +573,8 @@ fn committed_withdrawn_bag_registers_canonical_storage_before_child_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    assert!(session.apply_committed_new_inventory_item_at_like_cpp(
+    assert!(apply_committed_new_inv_item(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_BAG_START,
         InventoryItem {
@@ -592,7 +595,8 @@ fn committed_withdrawn_bag_registers_canonical_storage_before_child_like_cpp() {
         ItemContext::None,
         0,
     );
-    assert!(session.apply_committed_new_inventory_item_at_like_cpp(
+    assert!(apply_committed_new_inv_item(
+        &mut session,
         INVENTORY_SLOT_BAG_START,
         0,
         InventoryItem {
@@ -631,7 +635,7 @@ fn mixed_transfer_publishes_deposit_destroy_before_withdrawal_create_like_cpp() 
         INVENTORY_SLOT_ITEM_START,
     );
     withdrawn_item.set_item_flag(ItemFieldFlags::NEW_ITEM);
-    session.insert_inventory_item_object(withdrawn_item.clone());
+    insert_inv_item_obj(&mut session, withdrawn_item.clone());
     let mut post_store_item = withdrawn_item.clone();
     wow_world_application::clear_item_publication_changes_like_cpp(&mut post_store_item);
 
@@ -771,7 +775,8 @@ fn nested_withdrawal_resolves_planned_bag_database_and_item_guids_like_cpp() {
     let (mut session, _, _) = make_void_storage_session();
     let bag_slot = wow_entities::INVENTORY_SLOT_BAG_START;
     let runtime_bag_guid = ObjectGuid::create_item(1, 600);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         bag_slot,
         InventoryItem {
             guid: runtime_bag_guid,

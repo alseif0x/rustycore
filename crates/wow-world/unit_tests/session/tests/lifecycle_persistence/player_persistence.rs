@@ -65,7 +65,7 @@ fn uncage_item_state_seam_no_longer_names_statement_or_driver_errors() {
 async fn exclusive_money_mutation_reaches_the_sqlx_free_lifecycle_port_before_publication() {
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7400_0101)));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
 
     assert_eq!(
         session
@@ -90,7 +90,7 @@ async fn rolled_back_money_mutation_does_not_publish_runtime_state() {
         reason: "forced rollback".to_owned(),
     });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7400_0102)));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
 
     assert_eq!(
         session
@@ -108,7 +108,8 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
     let player_guid = ObjectGuid::create_player(1, 0x7400_0104);
     let item_guid = ObjectGuid::create_item(1, 0x7400_0105);
     session.set_player_guid(Some(player_guid));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -128,7 +129,7 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
     );
     item.set_max_durability(50);
     item.set_durability(10);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     assert!(repair_item_durability(&mut session, item_guid, false, 0.0, 1.0).await);
     assert_eq!(
@@ -196,7 +197,7 @@ async fn quest_currency_save_reaches_the_sqlx_free_port_before_publication_like_
         currency_entry(395),
     ])));
 
-    let snapshot = session.player_currencies_like_cpp().unwrap();
+    let snapshot = player_currencies(&session).unwrap();
     assert!(
         session
             .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
@@ -220,8 +221,7 @@ async fn quest_currency_save_reaches_the_sqlx_free_port_before_publication_like_
     assert_eq!(requests[0].rows[0].currency_id, 395);
     assert_eq!(requests[0].rows[0].quantity, 7);
     assert_eq!(
-        session
-            .player_currencies_like_cpp()
+        player_currencies(&session)
             .unwrap()
             .get(&395)
             .map(|currency| currency.state),
@@ -238,7 +238,7 @@ async fn missing_currency_persistence_port_keeps_the_existing_unsaved_state_like
         currency_entry(395),
     ])));
 
-    let snapshot = session.player_currencies_like_cpp().unwrap();
+    let snapshot = player_currencies(&session).unwrap();
     assert!(
         session
             .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
@@ -252,8 +252,7 @@ async fn missing_currency_persistence_port_keeps_the_existing_unsaved_state_like
     );
     assert_eq!(currency_qty(&session, 395), Some(7));
     assert_eq!(
-        session
-            .player_currencies_like_cpp()
+        player_currencies(&session)
             .unwrap()
             .get(&395)
             .map(|currency| currency.state),
@@ -272,7 +271,7 @@ async fn unknown_quest_currency_commit_restores_the_pre_save_snapshot_like_cpp()
         currency_entry(395),
     ])));
 
-    let snapshot = session.player_currencies_like_cpp().unwrap();
+    let snapshot = player_currencies(&session).unwrap();
     assert!(
         session
             .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
@@ -385,9 +384,9 @@ async fn represented_xp_reaches_the_port_for_every_classified_outcome_like_cpp()
         let guid = ObjectGuid::create_player(1, 0x7500_0301);
         let victim = test_creature_guid(0x7500_0302);
         session.set_player_guid(Some(guid));
-        session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+        set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
         crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-        session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+        load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
         install_tapped_xp_victim_like_cpp(&mut session, victim);
 
         session.give_xp(50, victim, 1.0).await;
@@ -470,7 +469,7 @@ fn level_session(
     let guid = ObjectGuid::create_player(1, counter);
     let victim = test_creature_guid(counter + 1);
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     (session, port, probe, victim)
 }

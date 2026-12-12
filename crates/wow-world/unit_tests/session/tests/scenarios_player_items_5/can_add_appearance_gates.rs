@@ -58,7 +58,7 @@ fn can_add_item_appearance_uses_learned_weapon_proficiency_like_cpp() {
         ],
     );
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     grant_learned_weapon_proficiency_like_cpp(&mut session, 1 << (ItemSubClassWeapon::Mace as u32));
 
     // C++ `CollectionMgr::CanAddAppearance` reads the learned
@@ -200,7 +200,7 @@ fn can_add_item_appearance_applies_can_use_item_template_gates_like_cpp() {
         ),
     )));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     grant_learned_weapon_proficiency_like_cpp(
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),
@@ -400,7 +400,7 @@ fn can_add_item_appearance_applies_can_use_item_learning_effect_gate_like_cpp() 
         },
     ])));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     grant_learned_weapon_proficiency_like_cpp(
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),
@@ -528,7 +528,7 @@ fn can_add_item_appearance_applies_can_use_item_reputation_gate_like_cpp() {
         ),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     grant_learned_weapon_proficiency_like_cpp(
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),
@@ -567,7 +567,7 @@ fn can_add_item_appearance_represented_applies_cpp_gates() {
         0,
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     grant_learned_weapon_proficiency_like_cpp(
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),

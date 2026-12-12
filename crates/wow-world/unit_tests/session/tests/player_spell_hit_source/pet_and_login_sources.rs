@@ -125,7 +125,7 @@ fn player_spell_hit_source_first_login_tombstone_survives_area_change_like_cpp()
             flags: 0,
         },
     ])));
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "an unknown FIRST-login cast can leave a permanent aura across later area changes"

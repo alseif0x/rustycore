@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn level_up_deltas_use_cpp_class_race_stats_and_base_mp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 1, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 1, 0);
     session.set_player_stats(Arc::new(PlayerStatsStore::from_entries([
         (
             (1, 5, 1),
@@ -45,7 +45,7 @@ fn level_up_stat_update_refills_health_and_mana_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 76);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 3, 10);
 
@@ -64,7 +64,7 @@ fn level_up_stat_update_refills_health_and_mana_like_cpp() {
 #[tokio::test]
 async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(4);
-    session.set_loaded_player_identity_like_cpp(571, 1, 8, 1, 0);
+    set_loaded_identity(&mut session, 571, 1, 8, 1, 0);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1);
     session.set_chr_classes_store(Arc::new(ChrClassesStore::from_entries([chr_class_entry(
         8, 111,
@@ -85,7 +85,7 @@ async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {
     assert_eq!(send_rx.try_recv().unwrap(), expected_trigger_cinematic(111));
 
     let (mut fallback, fallback_rx) = make_session_with_send_capacity(4);
-    fallback.set_loaded_player_identity_like_cpp(571, 1, 8, 1, 0);
+    set_loaded_identity(&mut fallback, 571, 1, 8, 1, 0);
     fallback.set_player_xp_like_cpp(0);
     fallback.set_chr_classes_store(Arc::new(ChrClassesStore::from_entries([chr_class_entry(
         8, 0,

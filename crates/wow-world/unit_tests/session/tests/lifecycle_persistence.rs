@@ -490,8 +490,8 @@ fn talent_reset_session_with_port(
 ) -> (WorldSession, Arc<RecordingPortLikeCpp>) {
     let (mut session, port) = session_with_port(outcome);
     session.set_player_guid(Some(ObjectGuid::create_player(1, guid_counter)));
-    session.set_player_gold_like_cpp(100_000);
-    session.mark_represented_talents_loaded_like_cpp();
+    set_player_gold(&mut session, 100_000);
+    mark_talents_loaded(&mut session);
     set_talent_reset_state(&mut session, 0, 0);
     (session, port)
 }

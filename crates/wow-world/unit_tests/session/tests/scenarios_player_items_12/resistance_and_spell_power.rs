@@ -7,7 +7,7 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_500);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -27,7 +27,7 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
 
     // C++ `Unit::UpdateResistances` (`Unit.cpp:9148-9163`) with the aura
     // producers of `HandleAuraModResistance` and `HandleModResistancePercent`.
@@ -103,7 +103,7 @@ async fn attack_power_aura_producers_follow_update_attack_power_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_600);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -123,7 +123,7 @@ async fn attack_power_aura_producers_follow_update_attack_power_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
 
     // C++ `HandleAuraModAttackPower`/`HandleAuraModAttackPowerPercent` and the
     // ranged variants (`SpellAuraEffects.cpp:4434-4492`).
@@ -204,7 +204,7 @@ async fn override_attack_power_by_spell_power_aura_replaces_both_attack_mods_lik
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_700);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -224,7 +224,7 @@ async fn override_attack_power_by_spell_power_aura_replaces_both_attack_mods_lik
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
 
     // C++ `Player::ApplySpellPowerBonus` (`StatSystem.cpp:153-168`) feeds the
     // `ModHealingDonePos`/`ModDamageDonePos` fields the override reads.
@@ -300,7 +300,7 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_800);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -320,7 +320,7 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     // C++ `Player::ApplySpellPowerBonus` (`StatSystem.cpp:153-168`) accumulates
     // the item spell power into `GetBaseSpellPowerBonus()`.
     assert!(apply_item_bonus_action(
@@ -501,7 +501,7 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_850);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -521,7 +521,7 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     assert!(apply_item_bonus_action(
         &mut session,
         ApplyEnchantmentEffectAction::SpellPowerBonus {

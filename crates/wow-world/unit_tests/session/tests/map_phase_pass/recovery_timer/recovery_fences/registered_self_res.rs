@@ -222,7 +222,8 @@ fn install_reagent_item(session: &mut WorldSession, guid_counter: i64) -> Object
     crate::session::tests::install_stackable_test_item_template(session, REAGENT_ITEM, 20);
     let guid = ObjectGuid::create_item(1, guid_counter);
     let owner = session.player_guid().expect("recovery Player GUID");
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         23,
         crate::session::InventoryItem {
             guid,
@@ -233,7 +234,7 @@ fn install_reagent_item(session: &mut WorldSession, guid_counter: i64) -> Object
     );
     let item =
         session.make_inventory_item_object(guid, REAGENT_ITEM, owner, 1, 0, ItemContext::None, 23);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     session
         .with_owned_player_mut_like_cpp(|player| {
             player
@@ -440,7 +441,7 @@ async fn registered_self_res_casts_with_cost_and_saves_restored_native_state_bef
     dispatch.as_mut().await;
     drop(dispatch);
     assert_eq!(save.character_save_count(), 1);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert!(
         session
             .with_owned_player_like_cpp(|player| player.self_res_spells().is_empty())
@@ -567,7 +568,7 @@ async fn registered_self_res_without_a_corpse_keeps_cost_and_cooldown_dirty_with
         .await;
     assert_eq!(save.character_save_count(), 0);
     assert!(corpse.deletes.lock().unwrap().is_empty());
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 20);
     assert!(
         session

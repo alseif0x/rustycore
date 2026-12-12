@@ -475,7 +475,7 @@ fn trainer_wrapper_fixture_with_map_difficulty(map_difficulty: u8) -> TrainerFix
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);

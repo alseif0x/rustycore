@@ -3,7 +3,7 @@ use super::*;
 #[tokio::test]
 async fn selected_lifetime_sickness_expiry_restores_stats_through_map_values() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_429).await;
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, None);
     let spell_info = session

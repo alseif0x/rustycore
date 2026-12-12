@@ -35,7 +35,7 @@ async fn failed_item_persistence_publishes_no_removal_or_release_like_cpp() {
     .unwrap();
     assert!(result.is_err());
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
 
     assert!(!session.is_disconnecting());
     assert!(session.loot.is_active_loot_guid(owner_guid));
@@ -58,7 +58,7 @@ async fn cancelled_stored_item_money_before_commit_retries_without_local_consump
     let player_guid = ObjectGuid::create_player(1, 61_845);
     let owner_guid = ObjectGuid::create_item(1, 61_846);
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 7);
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
 
     let durable_source_row = Arc::new(AtomicBool::new(true));
     let first_source = Arc::clone(&durable_source_row);
@@ -101,7 +101,7 @@ async fn cancelled_stored_item_money_before_commit_retries_without_local_consump
     first_worker.abort();
     assert!(first_worker.await.unwrap_err().is_cancelled());
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
     assert!(durable_source_row.load(Ordering::Acquire));
     assert_eq!(player_gold(&session), 100);
     assert_eq!(
@@ -150,7 +150,7 @@ async fn cancelled_stored_item_money_before_commit_retries_without_local_consump
     .unwrap()
     .unwrap();
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
     assert!(!durable_source_row.load(Ordering::Acquire));
     assert_eq!(player_gold(&session), 107);
     assert_eq!(
@@ -170,7 +170,7 @@ async fn cancelled_stored_item_money_after_commit_is_replayed_before_disconnect_
     let player_guid = ObjectGuid::create_player(1, 61_847);
     let owner_guid = ObjectGuid::create_item(1, 61_848);
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 7);
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
 
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (commit_tx, commit_rx) = tokio::sync::oneshot::channel();
@@ -228,7 +228,7 @@ async fn stored_item_money_save_reconciled_balance_still_publishes_source_once_l
     let player_guid = ObjectGuid::create_player(1, 61_848);
     let owner_guid = ObjectGuid::create_item(1, 61_849);
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 7);
-    session.set_player_gold_like_cpp(113);
+    set_player_gold(&mut session, 113);
     let balance_applied = Arc::new(AtomicBool::new(true));
     let publication_applied = Arc::new(AtomicBool::new(false));
     let mut guard = session.begin_durable_item_loot_persistence_like_cpp();
@@ -249,9 +249,7 @@ async fn stored_item_money_save_reconciled_balance_still_publishes_source_once_l
     });
     drop(guard);
 
-    session
-        .apply_pending_durable_item_loot_completions_like_cpp()
-        .await;
+    apply_pending_loot_completions(&mut session).await;
 
     assert_eq!(player_gold(&session), 113);
     assert_eq!(
@@ -278,9 +276,7 @@ async fn stored_item_money_save_reconciled_balance_still_publishes_source_once_l
     assert_eq!(notify.read_uint64().unwrap(), 7);
     assert_eq!(notify.read_uint64().unwrap(), 6);
 
-    session
-        .apply_pending_durable_item_loot_completions_like_cpp()
-        .await;
+    apply_pending_loot_completions(&mut session).await;
     assert!(
         drain_server_opcodes_like_cpp(&send_rx).is_empty(),
         "durable balance and aura publication are each applied once"
@@ -297,7 +293,7 @@ async fn stored_item_money_delete_cas_allows_exactly_one_durable_grant_like_cpp(
     let player_guid = ObjectGuid::create_player(1, 61_849);
     let owner_guid = ObjectGuid::create_item(1, 61_850);
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 7);
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
 
     let source_row = Arc::new(AtomicBool::new(true));
     let durable_grants = Arc::new(AtomicUsize::new(0));
@@ -348,7 +344,7 @@ async fn stored_item_money_delete_cas_allows_exactly_one_durable_grant_like_cpp(
             successes += 1;
         }
     }
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
 
     assert_eq!(successes, 1);
     assert_eq!(durable_grants.load(Ordering::SeqCst), 1);
@@ -422,11 +418,11 @@ async fn cancelled_zero_stored_item_money_notifies_once_and_normal_completion_do
             waiter.abort();
             let _ = waiter.await;
             commit_tx.send(()).unwrap();
-            session.wait_for_active_loot_persistence_like_cpp().await;
+            wait_loot_persistence(&mut session).await;
         } else {
             session.set_loot_money_persistence_test_result_like_cpp(true);
-            session.handle_loot_money(loot_money_packet()).await;
-            session.wait_for_active_loot_persistence_like_cpp().await;
+            handle_loot_money(&mut session, loot_money_packet()).await;
+            wait_loot_persistence(&mut session).await;
         }
 
         let opcodes = drain_server_opcodes_like_cpp(&send_rx);
@@ -440,7 +436,7 @@ async fn cancelled_zero_stored_item_money_notifies_once_and_normal_completion_do
             1,
             "zero money still notifies, while a normally published completion is not replayed"
         );
-        session.wait_for_active_loot_persistence_like_cpp().await;
+        wait_loot_persistence(&mut session).await;
         assert!(drain_server_opcodes_like_cpp(&send_rx).is_empty());
     }
 }
@@ -532,38 +528,23 @@ fn represented_personal_loot_remote_inventory_and_objective_conditions_use_regis
     };
 
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(2, 9001, 2, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(2, 9001, 2, 0), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(2, 9001, 3, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(2, 9001, 3, 0), &remote_context,),
         Some(false)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(2, 9001, 2, 1),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(2, 9001, 2, 1), &remote_context,),
         None
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(48, 11, 0, 5),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(48, 11, 0, 5), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(48, 11, 0, 4),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(48, 11, 0, 4), &remote_context,),
         Some(false)
     );
 }
@@ -607,7 +588,8 @@ fn represented_personal_loot_remote_has_quest_for_item_objective_like_cpp() {
         is_current: false,
     };
 
-    assert!(session.item_loot_quest_status_allows_for_player_like_cpp(
+    assert!(item_loot_quest_allows_player(
+        &session,
         7001,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -617,7 +599,8 @@ fn represented_personal_loot_remote_has_quest_for_item_objective_like_cpp() {
     remote_context
         .active_quest_objective_counts
         .insert(100, vec![3]);
-    assert!(!session.item_loot_quest_status_allows_for_player_like_cpp(
+    assert!(!item_loot_quest_allows_player(
+        &session,
         7001,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -652,7 +635,8 @@ fn represented_personal_loot_remote_has_quest_for_item_drop_like_cpp() {
         is_current: false,
     };
 
-    assert!(session.item_loot_quest_status_allows_for_player_like_cpp(
+    assert!(item_loot_quest_allows_player(
+        &session,
         7002,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -660,7 +644,8 @@ fn represented_personal_loot_remote_has_quest_for_item_drop_like_cpp() {
     ));
 
     remote_context.inventory_item_counts.insert(7002, 4);
-    assert!(!session.item_loot_quest_status_allows_for_player_like_cpp(
+    assert!(!item_loot_quest_allows_player(
+        &session,
         7002,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -703,7 +688,8 @@ async fn loot_item_added_progresses_incomplete_quest_item_objective_like_cpp() {
             },
         );
 
-    assert!(session.item_loot_quest_status_allows_like_cpp(
+    assert!(item_loot_quest_allows(
+        &session,
         item_id,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -729,7 +715,7 @@ async fn loot_item_added_progresses_incomplete_quest_item_objective_like_cpp() {
 fn banked_quest_item_recomputes_objective_and_reopens_quest_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 1, 0);
     let quest_id = 8_338;
     let item_id = 20_484;
     let mut quest = test_quest_template(quest_id);
@@ -907,8 +893,9 @@ async fn loot_item_eligibility_does_not_treat_complete_quest_as_incomplete_like_
             },
         );
 
-    assert!(!session.has_incomplete_quest_objective_for_item_like_cpp(item_id));
-    assert!(!session.item_loot_quest_status_allows_like_cpp(
+    assert!(!has_incomplete_quest_item(&session, item_id));
+    assert!(!item_loot_quest_allows(
+        &session,
         item_id,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
@@ -939,7 +926,7 @@ fn stored_new_item_flags_follow_cpp_new_and_binding_rules() {
         ItemBondingType::OnAcquire,
     );
     assert_eq!(
-        session.stored_new_item_dynamic_flags_like_cpp(item_id, INVENTORY_SLOT_ITEM_START),
+        stored_new_item_dyn_flags(&session, item_id, INVENTORY_SLOT_ITEM_START),
         (ItemFieldFlags::NEW_ITEM | ItemFieldFlags::SOULBOUND).bits()
     );
 
@@ -951,7 +938,7 @@ fn stored_new_item_flags_follow_cpp_new_and_binding_rules() {
         ItemBondingType::None,
     );
     assert_eq!(
-        session.stored_new_item_dynamic_flags_like_cpp(item_id, INVENTORY_SLOT_ITEM_START),
+        stored_new_item_dyn_flags(&session, item_id, INVENTORY_SLOT_ITEM_START),
         ItemFieldFlags::NEW_ITEM.bits(),
         "an unbound backpack item must not acquire SOULBOUND"
     );
@@ -964,7 +951,7 @@ fn stored_new_item_flags_follow_cpp_new_and_binding_rules() {
         ItemBondingType::OnEquip,
     );
     assert_eq!(
-        session.stored_new_item_dynamic_flags_like_cpp(item_id, INVENTORY_SLOT_ITEM_START),
+        stored_new_item_dyn_flags(&session, item_id, INVENTORY_SLOT_ITEM_START),
         ItemFieldFlags::NEW_ITEM.bits(),
         "C++ bind-if-stored does not bind OnEquip items in backpack slots"
     );

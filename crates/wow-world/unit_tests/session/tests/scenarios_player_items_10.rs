@@ -382,7 +382,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
         ItemContext::None,
         EQUIPMENT_SLOT_CHEST,
     );
-    session.insert_inventory_item_object(chest_item);
+    insert_inv_item_obj(&mut session, chest_item);
     let chest_proto = item_storage_tmpl(&session, 100);
     session.fixtures.combat.in_combat = true;
     assert_eq!(
@@ -417,7 +417,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag_item);
+    insert_inv_item_obj(&mut session, bag_item);
     let child_guid = ObjectGuid::create_item(1, 1002);
     let mut child = session.make_inventory_item_object(
         child_guid,
@@ -429,7 +429,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
         0,
     );
     child.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(child);
+    insert_inv_item_obj(&mut session, child);
 
     let bag_proto = item_storage_tmpl(&session, 101);
     assert!(direct_item_has_items(&session, bag_guid));
@@ -541,7 +541,7 @@ fn inventory_item_object_uses_template_durability_and_runtime_fields() {
         35,
     );
     item.set_state(ItemUpdateState::Unchanged);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let stored = session
         .inventory
@@ -604,7 +604,7 @@ fn canonical_player_logout_cleanup_removes_player_before_session_inventory_like_
             ItemContext::None,
             23,
         );
-        session.insert_inventory_item_object(item);
+        insert_inv_item_obj(&mut session, item);
 
         insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
         assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
@@ -707,7 +707,7 @@ fn direct_inventory_store_plan_uses_cpp_can_store_merge_then_empty_order() {
         ItemContext::None,
         35,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let (result, dest, no_space) =
         wow_world_application::plan_store_new_direct_inventory_item(&session, 700, 5)
@@ -773,7 +773,7 @@ fn direct_inventory_store_plan_respects_cpp_explicit_stack_before_other_merge() 
             ItemContext::None,
             slot,
         );
-        session.insert_inventory_item_object(item);
+        insert_inv_item_obj(&mut session, item);
     }
 
     let (result, dest, no_space) =

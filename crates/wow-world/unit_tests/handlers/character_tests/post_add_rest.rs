@@ -23,7 +23,7 @@ fn same_area_sanctuary_uses_known_catalog_and_publishes_only_native_map_values()
             571,
             0,
         );
-        session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+        set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
         crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(20, 20);
         if mode != "missing_catalog" {
             let rows = if mode == "missing_row" {
@@ -141,7 +141,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     session.set_player_guid(Some(guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(position);
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
         wow_data::AreaTableEntry {

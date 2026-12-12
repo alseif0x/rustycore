@@ -38,6 +38,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
 use crate::handlers::test_support::session_helpers::remove_creature;
 use crate::session::{
     SharedCanonicalMapManager, WorldSession, insert_canonical_creature_map_object_on_map_like_cpp,
@@ -83,7 +84,7 @@ fn session_authority_like_cpp(
     session: &mut WorldSession,
     guid: ObjectGuid,
 ) -> Option<OwnedLootAuthority> {
-    match session.represented_owned_loot_authority_outcome_like_cpp(guid) {
+    match owned_loot_auth_outcome(session, guid) {
         wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp::Found(authority) => {
             Some(authority)
         }

@@ -720,7 +720,8 @@ fn represented_viewer_dependent_npc_flags_clears_hidden_spellclick_like_cpp() {
         (UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32) | wow_constants::unit::NPCFlags1::GOSSIP.bits(),
     );
 
-    let filtered = session.represented_viewer_dependent_creature_npc_flags_like_cpp(
+    let filtered = viewer_creature_npc_flags(
+        &session,
         creature_guid,
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP
             | u64::from(wow_constants::unit::NPCFlags1::GOSSIP.bits()),
@@ -773,10 +774,7 @@ fn represented_viewer_dependent_npc_flags_keeps_unrepresented_spellclick_context
         RepresentedCanSeeSpellClickOutcomeLikeCpp::ExactContextUnrepresented
     );
     assert_eq!(
-        session.represented_viewer_dependent_creature_npc_flags_like_cpp(
-            creature_guid,
-            UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
-        ),
+        viewer_creature_npc_flags(&session, creature_guid, UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,),
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP
     );
 }

@@ -1136,7 +1136,7 @@ fn login_identity_hydrates_race_faction_into_registry_and_canonical_player_like_
     // Mirror the real LoadFromDB order: identity is loaded from the
     // character row before the controller/map/registry publication.
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
     assert!(session.ensure_login_player_controller_like_cpp(
         guid,
         "FactionLogin".to_string(),
@@ -1165,7 +1165,7 @@ fn login_passive_parry_and_block_capabilities_feed_first_stat_projection_like_cp
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let player_guid = ObjectGuid::create_player(1, 86);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(PlayerStatsStore::from_entries([(
         (1, 1, 80),
         PlayerLevelStats {

@@ -37,10 +37,7 @@ fn represented_personal_loot_remote_quest_and_spell_conditions_use_registry_like
         (loot_condition(47, 100, 0x08, 0), Some(true)),
     ] {
         assert_eq!(
-            session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-                &cond,
-                &remote_context,
-            ),
+            eval_creature_loot_cond(&session, &cond, &remote_context,),
             expected
         );
     }
@@ -169,9 +166,7 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
     }
     install_valid_loot_target(&mut session, loot_guid, player_guid);
     assert!(
-        session
-            .represented_creature_loot_state_like_cpp(loot_guid)
-            .is_some_and(|creature| !creature.is_alive)
+        creature_loot_state(&mut session, loot_guid).is_some_and(|creature| !creature.is_alive)
     );
 
     let auras_before = session

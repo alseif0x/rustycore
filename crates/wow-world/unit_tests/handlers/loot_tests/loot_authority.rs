@@ -20,6 +20,9 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::loot::rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp;
+use crate::handlers::test_support::session_helpers::{
+    owned_loot_auth_outcome, reconcile_loot_cache, sync_creature_loot_canonical,
+};
 use crate::session::{SharedCanonicalMapManager, WorldSession};
 use wow_loot::{
     OwnedLootAuthority, OwnedLootAuthorityLifecycle, OwnedLootAuthorityStamp, OwnedLootSnapshot,
@@ -71,7 +74,7 @@ pub(super) fn insert_allowed_coin_loot_like_cpp(
         },
     );
     if matches!(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
+        owned_loot_auth_outcome(session, owner_guid),
         OwnedLootAuthorityLookupOutcomeLikeCpp::Found(_)
     ) {
         install_cached_test_creature_loot_authority_like_cpp(session, owner_guid, player_guid);
@@ -92,8 +95,7 @@ pub(super) fn install_cached_test_creature_loot_authority_like_cpp(
         // would erase negative eligibility cases the fixture represents.
         rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp(loot);
     }
-    session
-        .sync_represented_creature_loot_to_canonical_like_cpp(owner_guid, scope_player)
+    sync_creature_loot_canonical(session, owner_guid, scope_player)
         .expect("the kill-time loot fixture must install into its creature authority");
 }
 
@@ -134,9 +136,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
     first
         .loot
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
-    first
-        .sync_represented_creature_loot_to_canonical_like_cpp(owner_guid, first_guid)
-        .unwrap();
+    sync_creature_loot_canonical(&mut first, owner_guid, first_guid).unwrap();
 
     first.set_active_loot_guid(owner_guid);
     let first_response = authoritative_test_loot_response_like_cpp(
@@ -148,7 +148,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
         first_guid,
     );
     first.represented_on_loot_opened_like_cpp(owner_guid, first_guid, first_response);
-    assert!(second.reconcile_represented_loot_cache_like_cpp(owner_guid, second_guid));
+    assert!(reconcile_loot_cache(&mut second, owner_guid, second_guid));
     second.set_active_loot_guid(owner_guid);
     let second_response = authoritative_test_loot_response_like_cpp(
         owner_guid,

@@ -438,7 +438,7 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
     let (mut session, _, _send_rx) = make_session();
     const AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP: u16 = 0x010;
 
-    session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP);
+    set_at_login_flags(&mut session, AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP);
     session.load_represented_pet_stable_rows_like_cpp(
         42,
         [
@@ -540,7 +540,7 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 0xC501);
     session.core.player_guid = Some(player_guid);
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_player_create_mode_like_cpp(wow_data::PLAYER_CREATE_MODE_NPE_LIKE_CPP);
     session.set_player_create_cast_spell_store_like_cpp(Arc::new(
         first_login_cast_spell_store_like_cpp(70_001, 70_002),
@@ -577,14 +577,14 @@ async fn first_login_cast_spells_noop_without_store_or_player_like_cpp() {
     assert!(send_rx.try_recv().is_err());
 
     session.core.player_guid = Some(ObjectGuid::create_player(1, 0xC502));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     assert_eq!(apply_first_login_cast_spells(&mut session).await, 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
 fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_player_create_custom_spell_store_like_cpp(Arc::new(
         player_create_custom_spell_store_like_cpp(),
     ));
@@ -617,7 +617,7 @@ fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
 #[test]
 fn start_all_spells_uses_loaded_race_class_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(0, 2, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 2, 1, 1, 0);
     session.set_player_create_custom_spell_store_like_cpp(Arc::new(
         player_create_custom_spell_store_like_cpp(),
     ));

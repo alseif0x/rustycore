@@ -9,7 +9,7 @@ use super::*;
 async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_derivation() {
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 70_002)));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
     let tracker = loot_money_tracker(&session);
     let mut worker = tracker.begin_like_cpp().expect("payout admitted first");
     let applied = Arc::new(AtomicBool::new(false));
@@ -65,7 +65,7 @@ async fn money_changed_tracking_event_objective_auto_rewards_like_cpp() {
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(90);
+    set_player_gold(&mut session, 90);
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [quest],
     )));
@@ -142,7 +142,7 @@ async fn apply_player_money_change_sets_gold_and_drains_objective_queue_like_cpp
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(90);
+    set_player_gold(&mut session, 90);
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [quest],
     )));
@@ -208,7 +208,7 @@ async fn money_changed_loss_marks_complete_money_objective_incomplete_like_cpp()
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [quest],
     )));
@@ -270,7 +270,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
         });
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(0);
+    set_player_gold(&mut session, 0);
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [reward_quest.clone(), money_objective_quest],
     )));
@@ -540,7 +540,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    assert!(session.set_player_gold_like_cpp(123));
+    assert!(set_player_gold(&mut session, 123));
     assert_eq!(resolved_money(&session), Some(123));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -567,7 +567,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
         .expect("replacement owner");
 
     assert_eq!(resolved_money(&session), None);
-    assert!(!session.set_player_gold_like_cpp(1));
+    assert!(!set_player_gold(&mut session, 1));
     session.set_loot_money_persistence_test_result_like_cpp(true);
     assert_eq!(
         session
@@ -758,7 +758,7 @@ async fn loot_money_consumes_only_current_active_loot_like_cpp() {
     pkt.write_bit(false);
     pkt.flush_bits();
     pkt.reset_read();
-    session.handle_loot_money(pkt).await;
+    handle_loot_money(&mut session, pkt).await;
 
     assert_eq!(session.inventory.player_gold_for_test_like_cpp(), 137);
     assert_eq!(
