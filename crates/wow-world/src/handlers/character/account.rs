@@ -47,12 +47,7 @@ impl WorldSession {
         let addr = self.instance_address();
         let port = self.instance_port();
 
-        // Build where_buffer for RSA signature: [type(1B)][ip(4B)]
-        let mut where_buffer = Vec::with_capacity(5);
-        where_buffer.push(1u8); // IPv4
-        where_buffer.extend_from_slice(&addr);
-
-        let signature = rsa_sign_connect_to(&where_buffer, 1, port);
+        let signature = wow_network::sign_connect_to_ipv4(addr, port);
 
         let connect_to = ConnectTo {
             signature,

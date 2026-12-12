@@ -35,6 +35,15 @@ pub struct InstanceLink {
     pub pkt_rx: Option<flume::Receiver<wow_packet::WorldPacket>>,
 }
 
+/// Sign an IPv4 `SMSG_CONNECT_TO` endpoint (`[1u8, ip0, ip1, ip2, ip3]`,
+/// address_type = `1`, port) with the server's ConnectTo RSA key.
+pub fn sign_connect_to_ipv4(addr: [u8; 4], port: u16) -> [u8; 256] {
+    let mut where_buffer = [0u8; 5];
+    where_buffer[0] = 1; // IPv4
+    where_buffer[1..].copy_from_slice(&addr);
+    wow_crypto::rsa_sign::rsa_sign_connect_to(&where_buffer, 1, port)
+}
+
 /// Thread-safe manager for pending ConnectTo sessions.
 pub struct SessionManager {
     /// Pending connections indexed by account_id.
@@ -187,5 +196,13 @@ mod tests {
         mgr.remove(42);
         let result = mgr.validate_and_take(42, 100);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn sign_connect_to_ipv4_matches_rsa_sign_connect_to() {
+        let addr = [127, 0, 0, 1];
+        let port = 8086;
+        let expected = wow_crypto::rsa_sign::rsa_sign_connect_to(&[1, 127, 0, 0, 1], 1, port);
+        assert_eq!(sign_connect_to_ipv4(addr, port), expected);
     }
 }

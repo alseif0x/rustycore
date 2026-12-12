@@ -4409,7 +4409,6 @@ dependencies = [
  "wow-conditions",
  "wow-constants",
  "wow-core",
- "wow-crypto",
  "wow-data",
  "wow-entities",
  "wow-handler",
