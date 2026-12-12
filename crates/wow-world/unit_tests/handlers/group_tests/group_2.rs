@@ -649,7 +649,7 @@ fn group_party_update_member_info_uses_loaded_member_slot_like_cpp() {
     assert_eq!(info.subgroup, 3);
     assert_eq!(info.flags, 0x04);
     assert_eq!(info.roles_assigned, 2);
-    assert_eq!(info.faction_group, 2);
+    assert_eq!(info.faction_group, 5);
 }
 #[tokio::test]
 async fn raid_target_symbol_out_of_range_does_not_mutate_or_fanout_like_cpp() {
