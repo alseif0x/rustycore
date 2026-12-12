@@ -10,8 +10,8 @@ use wow_packet::packets::loot::LOOT_TYPE_CORPSE_LIKE_CPP;
 use wow_social::group::{GroupInfo, GroupRegistry, PendingInvites};
 
 use super::{
-    broadcast_info, install_cached_test_creature_loot_authority_like_cpp, loot_unit_packet,
-    make_session_with_send_capacity, register_test_creature_like_cpp,
+    broadcast_info, install_cached_test_creature_loot_authority_like_cpp, loot_unit,
+    loot_unit_packet, make_session_with_send_capacity, register_test_creature_like_cpp,
     represented_loot_object_guid_like_cpp, set_owned_group, test_creature, test_creature_guid,
 };
 use crate::session::WorldSession;
@@ -119,7 +119,7 @@ pub(super) async fn open_generation_guarded_group_roll_like_cpp(
     );
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
 
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     while send_rx.try_recv().is_ok() {}
     while candidate_rx.try_recv().is_ok() {}
 

@@ -17,12 +17,11 @@ async fn failed_quest_bound_loot_persistence_rolls_back_credit_and_claim_like_cp
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(grants.load(Ordering::SeqCst), 0);
     let status = first

@@ -139,7 +139,7 @@ async fn loot_unit_dead_player_returns_silently_like_cpp() {
     );
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -177,7 +177,7 @@ async fn loot_unit_master_looter_first_open_sends_candidate_list_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, master_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let response = send_rx.try_recv().unwrap();
     let mut response = WorldPacket::from_bytes(&response);
@@ -244,8 +244,8 @@ async fn loot_unit_master_looter_candidate_list_is_first_open_only_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, master_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let mut master_candidate_lists = 0;
     while let Ok(sent) = send_rx.try_recv() {
@@ -312,7 +312,7 @@ async fn loot_unit_master_loot_notify_list_fans_out_to_allowed_looters_like_cpp(
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, master_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let _response = send_rx.try_recv().unwrap();
     let local_loot_list = send_rx.try_recv().unwrap();
@@ -401,7 +401,7 @@ async fn loot_unit_group_loot_can_only_roll_greed_removes_need_from_start_mask_l
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
@@ -499,7 +499,7 @@ async fn loot_unit_group_loot_disenchant_mask_uses_cpp_skill_required_gate() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
@@ -560,7 +560,7 @@ async fn loot_unit_group_loot_single_candidate_unblocks_under_threshold_like_cpp
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
@@ -629,7 +629,7 @@ async fn loot_unit_group_loot_pass_on_loot_suppresses_current_prompt_like_cpp() 
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();

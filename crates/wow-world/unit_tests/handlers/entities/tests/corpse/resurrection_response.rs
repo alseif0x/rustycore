@@ -76,10 +76,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         session.represented_resurrection_request_like_cpp(),
         Some(request)
     );
-    assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
-        Some(awaiting)
-    );
+    assert_eq!(delayed_res_after_teleport(&session), Some(awaiting));
     assert_eq!(
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(1)
@@ -92,10 +89,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         session.represented_resurrection_request_like_cpp(),
         Some(request)
     );
-    assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
-        Some(awaiting)
-    );
+    assert_eq!(delayed_res_after_teleport(&session), Some(awaiting));
     assert_eq!(
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(2)
@@ -130,7 +124,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         ..awaiting
     };
     assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
+        delayed_res_after_teleport(&session),
         Some(teleport_completed)
     );
 
@@ -138,7 +132,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
 
     assert!(!session.player_is_alive_like_cpp());
     assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
+        delayed_res_after_teleport(&session),
         Some(teleport_completed),
         "a post-ACK repeat cannot restart the completed teleport"
     );
@@ -149,7 +143,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     assert!(
         completed,
         "resurrection continuation remains {:?}",
-        session.represented_delayed_resurrection_after_teleport_like_cpp()
+        delayed_res_after_teleport(&session)
     );
 
     assert!(session.player_is_alive_like_cpp());
@@ -167,11 +161,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         })
         .unwrap();
     assert_eq!(session.player_position_like_cpp(), Some(target_position));
-    assert!(
-        session
-            .represented_delayed_resurrection_after_teleport_like_cpp()
-            .is_none()
-    );
+    assert!(delayed_res_after_teleport(&session).is_none());
     let realm = realm_rx.try_iter().collect::<Vec<_>>();
     assert_eq!(realm.len(), 7);
     assert_eq!(
@@ -252,10 +242,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
         operation: wow_entities::PlayerResurrectionOperation::RequestData(request),
         phase: wow_entities::PlayerResurrectionPhase::AwaitingTeleport,
     };
-    assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
-        Some(awaiting)
-    );
+    assert_eq!(delayed_res_after_teleport(&session), Some(awaiting));
     let inconsistent = wow_entities::PlayerResurrectionContinuation {
         operation: wow_entities::PlayerResurrectionOperation::RequestData(
             wow_entities::PlayerResurrectionRequestLikeCpp {
@@ -277,7 +264,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
         Some(request)
     );
     assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
+        delayed_res_after_teleport(&session),
         Some(inconsistent),
         "a continuation for another resurrecter is rejected without mutation"
     );
@@ -297,7 +284,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
         Some(request)
     );
     assert_eq!(
-        session.represented_delayed_resurrection_after_teleport_like_cpp(),
+        delayed_res_after_teleport(&session),
         Some(awaiting),
         "a subsequent matching accept advances the repeated teleport"
     );

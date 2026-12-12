@@ -1140,7 +1140,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
     assert_eq!(session.delayed_operations_processed_like_cpp(), 1);
 
-    let event = session.move_teleport_ack_events_like_cpp().last().unwrap();
+    let event = teleport_ack_events(&session).last().unwrap();
     assert_eq!(event.action, MoveTeleportAckActionLikeCpp::Accepted);
     assert_eq!(event.old_zone_id, Some(10));
     assert_eq!(event.new_zone_id, Some(20));

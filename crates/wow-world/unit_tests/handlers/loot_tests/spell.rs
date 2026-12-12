@@ -95,7 +95,7 @@ async fn loot_unit_valid_target_interrupts_active_cast_like_cpp() {
     install_active_spell_cast(&mut session, player_guid);
     install_valid_loot_target(&mut session, loot_guid, player_guid);
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
 }
@@ -181,7 +181,7 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
     assert!(auras_before.contains_key(&4));
     drop(auras_before);
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     let auras_after = session
         .resolved_player_visible_auras_like_cpp()
@@ -231,19 +231,21 @@ async fn loot_roll_need_vote_broadcasts_immediate_roll_like_cpp() {
             taken: false,
         }],
     );
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
     let _start_roll = send_rx.try_recv().unwrap();
     let _remote_loot_list = candidate_rx.try_recv().unwrap();
     let _remote_start_roll = candidate_rx.try_recv().unwrap();
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_NEED_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
 
     let local_roll = send_rx.try_recv().unwrap();
     let mut local_roll = WorldPacket::from_bytes(&local_roll);

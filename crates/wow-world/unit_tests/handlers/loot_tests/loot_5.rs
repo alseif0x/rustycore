@@ -18,7 +18,7 @@ async fn loot_unit_new_main_target_releases_existing_view_like_cpp() {
     register_test_creature_like_cpp(&mut session, test_creature(new_guid, false));
     insert_allowed_coin_loot_like_cpp(&mut session, new_guid, player_guid, 7);
 
-    session.handle_loot_unit(loot_unit_packet(new_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(new_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -48,7 +48,7 @@ async fn loot_unit_response_uses_loot_owner_not_player_like_cpp() {
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
     insert_allowed_coin_loot_like_cpp(&mut session, owner_guid, player_guid, 7);
 
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -86,7 +86,7 @@ async fn loot_unit_ae_loot_sends_targets_and_secondary_ack_like_cpp() {
     insert_allowed_coin_loot_like_cpp(&mut session, main_guid, player_guid, 7);
     insert_allowed_coin_loot_like_cpp(&mut session, secondary_guid, player_guid, 7);
 
-    session.handle_loot_unit(loot_unit_packet(main_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(main_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -166,9 +166,7 @@ async fn new_loot_after_primary_ae_release_closes_secondary_before_replacing_tra
     let secondary_authority =
         open_test_ae_pair_like_cpp(&mut session, player_guid, primary_guid, secondary_guid).await;
 
-    session
-        .handle_loot_release(loot_release_packet(primary_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(primary_guid)).await;
     assert!(session.loot.active_loot_guid_like_cpp().is_empty());
     assert!(
         session
@@ -179,7 +177,7 @@ async fn new_loot_after_primary_ae_release_closes_secondary_before_replacing_tra
     session.set_enable_ae_loot_like_cpp(false);
     register_test_creature_like_cpp(&mut session, test_creature(new_guid, false));
     insert_allowed_coin_loot_like_cpp(&mut session, new_guid, player_guid, 7);
-    session.handle_loot_unit(loot_unit_packet(new_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(new_guid)).await;
 
     assert!(session.loot.is_active_loot_guid(new_guid));
     assert_eq!(
@@ -237,7 +235,7 @@ async fn loot_unit_empty_visible_loot_returns_silently_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, loot_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -280,7 +278,7 @@ async fn loot_unit_fully_looted_existing_loot_returns_silently_like_cpp() {
         },
     );
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -325,7 +323,7 @@ async fn loot_unit_without_allowed_loot_for_player_returns_silently_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, loot_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -349,7 +347,7 @@ async fn loot_unit_non_tapper_existing_tap_list_returns_silently_like_cpp() {
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     tap_test_creature_like_cpp(&mut session, loot_guid, other_guid);
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -365,7 +363,7 @@ async fn loot_unit_existing_coin_loot_without_allowed_looter_returns_silently_li
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     insert_allowed_coin_loot_like_cpp(&mut session, loot_guid, other_guid, 7);
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -827,13 +825,15 @@ async fn loot_roll_without_canonical_roll_state_returns_silently_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: test_creature_guid(19_006),
             loot_list_id: 0,
             roll_type: 1,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -857,24 +857,16 @@ async fn set_loot_specialization_matches_cpp_class_validation() {
         },
     ])));
 
-    session
-        .handle_set_loot_specialization(SetLootSpecialization { spec_id: 65 })
-        .await;
+    set_loot_spec(&mut session, SetLootSpecialization { spec_id: 65 }).await;
     assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
 
-    session
-        .handle_set_loot_specialization(SetLootSpecialization { spec_id: 71 })
-        .await;
+    set_loot_spec(&mut session, SetLootSpecialization { spec_id: 71 }).await;
     assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
 
-    session
-        .handle_set_loot_specialization(SetLootSpecialization { spec_id: 999 })
-        .await;
+    set_loot_spec(&mut session, SetLootSpecialization { spec_id: 999 }).await;
     assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
 
-    session
-        .handle_set_loot_specialization(SetLootSpecialization { spec_id: 0 })
-        .await;
+    set_loot_spec(&mut session, SetLootSpecialization { spec_id: 0 }).await;
     assert_eq!(session.loot_specialization_id_like_cpp(), Some(0));
     assert!(send_rx.try_recv().is_err());
 }
@@ -891,9 +883,7 @@ async fn set_loot_specialization_without_loaded_player_is_ignored_like_cpp_statu
         },
     ])));
 
-    session
-        .handle_set_loot_specialization(SetLootSpecialization { spec_id: 65 })
-        .await;
+    set_loot_spec(&mut session, SetLootSpecialization { spec_id: 65 }).await;
 
     assert_eq!(session.loot_specialization_id_like_cpp(), Some(0));
 }
@@ -924,9 +914,7 @@ async fn loot_release_ignores_guid_outside_active_view_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(spoofed_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(spoofed_guid)).await;
 
     assert!(session.loot.is_active_loot_guid(active_guid));
     assert!(
@@ -944,9 +932,7 @@ async fn loot_release_ignores_active_guid_without_represented_loot_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(active_guid);
 
-    session
-        .handle_loot_release(loot_release_packet(active_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(active_guid)).await;
 
     assert!(session.loot.is_active_loot_guid(active_guid));
     assert!(send_rx.try_recv().is_err());

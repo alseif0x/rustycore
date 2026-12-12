@@ -335,7 +335,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 921, 0, 0);
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(outcome.send_stat_update);
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().stats_base,

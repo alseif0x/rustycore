@@ -800,8 +800,8 @@
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
           "production_lines": 1695,
-          "test_lines": 17486,
-          "total_lines": 19181,
+          "test_lines": 17477,
+          "total_lines": 19172,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [
@@ -812,8 +812,8 @@
         {
           "path": "crates/wow-world/src/handlers/loot/mod.rs",
           "production_lines": 880,
-          "test_lines": 19013,
-          "total_lines": 19893,
+          "test_lines": 18937,
+          "total_lines": 19817,
           "owner": "wow-world loot handler plus transitional loot/map/persistence coordination.",
           "open_retirement_issues": [
             584

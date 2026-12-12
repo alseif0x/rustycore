@@ -704,9 +704,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
             .set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_spell);
     });
 
-    session
-        .teleport_to_with_options(0, destination, TELE_TO_SPELL_LIKE_CPP)
-        .await;
+    teleport_with_options(&mut session, 0, destination, TELE_TO_SPELL_LIKE_CPP).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

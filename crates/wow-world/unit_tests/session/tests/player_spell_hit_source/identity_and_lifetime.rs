@@ -6,7 +6,7 @@ fn rejected_spell_linked_trigger_blocks_hookless_inert_candidate_like_cpp() {
 
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
     assert!(session.spell_has_no_unrepresented_runtime_hooks_like_cpp(CANDIDATE_SPELL_ID));
-    assert!(session.player_target_spell_is_hit_inert_like_cpp(CANDIDATE_SPELL_ID, 0));
+    assert!(target_spell_hit_inert(&session, CANDIDATE_SPELL_ID, 0));
 
     session
         .spell_state
@@ -26,7 +26,7 @@ fn rejected_spell_linked_trigger_blocks_hookless_inert_candidate_like_cpp() {
         !session.spell_has_no_unrepresented_runtime_hooks_like_cpp(CANDIDATE_SPELL_ID),
         "a rejected spell_linked_spell row still represents a possible C++ hook"
     );
-    assert!(!session.player_target_spell_is_hit_inert_like_cpp(CANDIDATE_SPELL_ID, 0));
+    assert!(!target_spell_hit_inert(&session, CANDIDATE_SPELL_ID, 0));
 }
 
 #[test]

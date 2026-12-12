@@ -57,15 +57,17 @@ async fn master_loot_item_target_not_allowed_for_loot_sends_master_other_like_cp
         },
     );
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: master_guid,
             loot: vec![wow_packet::packets::loot::LootItemRequest {
                 object: loot_object,
                 loot_list_id: 0,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -150,15 +152,17 @@ async fn master_loot_item_self_target_can_store_maps_unique_error_like_cpp() {
         },
     );
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: master_guid,
             loot: vec![wow_packet::packets::loot::LootItemRequest {
                 object: loot_object,
                 loot_list_id: 0,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -328,13 +332,16 @@ async fn master_loot_item_remote_target_can_store_error_is_reported_by_target_se
     );
     target_session.insert_inventory_item_object(item);
 
-    let master_future = master_session.handle_master_loot_item(MasterLootItem {
-        target: target_guid,
-        loot: vec![wow_packet::packets::loot::LootItemRequest {
-            object: loot_object,
-            loot_list_id: 0,
-        }],
-    });
+    let master_future = master_loot_item(
+        &mut master_session,
+        MasterLootItem {
+            target: target_guid,
+            loot: vec![wow_packet::packets::loot::LootItemRequest {
+                object: loot_object,
+                loot_list_id: 0,
+            }],
+        },
+    );
     let target_future = async {
         for _ in 0..8 {
             target_session.process_pending().await;
@@ -427,15 +434,17 @@ async fn master_loot_item_remote_target_unavailable_command_reports_player_not_f
         },
     );
 
-    master_session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut master_session,
+        MasterLootItem {
             target: target_guid,
             loot: vec![wow_packet::packets::loot::LootItemRequest {
                 object: loot_object,
                 loot_list_id: 0,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = master_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -489,9 +498,7 @@ async fn loot_item_request_uses_loot_object_to_find_active_owner_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_object_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_object_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -555,9 +562,7 @@ async fn loot_item_request_can_use_secondary_active_loot_object_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(secondary_loot_object, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(secondary_loot_object, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

@@ -223,7 +223,7 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let old_position = session.player_position_like_cpp().unwrap();
     assert!(session.set_pending_teleport_like_cpp(Some((571, old_position))));
-    assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+    assert!(set_far_teleport_pending(&mut session, true));
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 

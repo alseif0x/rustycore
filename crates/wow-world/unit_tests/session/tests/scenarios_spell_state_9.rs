@@ -108,9 +108,9 @@ fn represented_mount_source_spell_usable_matches_cpp_mount_condition_filter() {
         },
     ])));
 
-    assert!(session.represented_mount_source_spell_usable_like_cpp(100));
-    assert!(!session.represented_mount_source_spell_usable_like_cpp(101));
-    assert!(!session.represented_mount_source_spell_usable_like_cpp(999));
+    assert!(mount_source_spell_usable(&session, 100));
+    assert!(!mount_source_spell_usable(&session, 101));
+    assert!(!mount_source_spell_usable(&session, 999));
 }
 #[test]
 fn account_mount_load_learns_mount_spells_before_use_condition_like_cpp() {

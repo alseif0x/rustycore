@@ -83,8 +83,8 @@ fn player_spell_hit_source_authority_gates_update_zone_aura_producers_like_cpp()
         (
             wow_world_spell::represented_spell_area_autocast_source_is_empty_like_cpp(&session),
             session.represented_war_mode_update_zone_aura_source_is_empty_like_cpp(),
-            session.represented_update_area_pvp_rule_aura_source_is_empty_like_cpp(),
-            session.represented_update_zone_script_aura_source_is_hit_inert_like_cpp(),
+            area_pvp_rule_aura_empty(&session),
+            zone_script_aura_inert(&session),
         ),
         (true, true, true, true),
     );

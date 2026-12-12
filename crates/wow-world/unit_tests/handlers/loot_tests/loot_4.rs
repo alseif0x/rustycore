@@ -66,31 +66,35 @@ async fn loot_roll_all_voted_finishes_need_winner_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
     let _start_roll = send_rx.try_recv().unwrap();
     let _remote_loot_list = candidate_rx.try_recv().unwrap();
     let _remote_start_roll = candidate_rx.try_recv().unwrap();
 
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_NEED_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
     let _local_need_roll = send_rx.try_recv().unwrap();
     let _remote_need_roll = candidate_rx.try_recv().unwrap();
 
     session.set_player_guid(Some(candidate_guid));
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_GREED_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
 
     let local_greed_roll = send_rx.try_recv().unwrap();
     let mut local_greed_roll = WorldPacket::from_bytes(&local_greed_roll);
@@ -248,20 +252,22 @@ async fn loot_roll_timer_expiry_finishes_current_winner_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
     let _start_roll = send_rx.try_recv().unwrap();
     let _remote_loot_list = candidate_rx.try_recv().unwrap();
     let _remote_start_roll = candidate_rx.try_recv().unwrap();
 
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_GREED_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
     let _local_greed_roll = send_rx.try_recv().unwrap();
     let _remote_greed_roll = candidate_rx.try_recv().unwrap();
 
@@ -358,13 +364,15 @@ async fn stale_loot_roll_vote_does_not_mutate_replacement_generation_like_cpp() 
     );
     assert_ne!(old_generation, replacement_generation);
 
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_NEED_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         !session
@@ -505,20 +513,22 @@ async fn loot_roll_all_passed_unblocks_without_all_passed_to_valid_voters_like_c
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
     let _start_roll = send_rx.try_recv().unwrap();
     let _remote_loot_list = candidate_rx.try_recv().unwrap();
     let _remote_start_roll = candidate_rx.try_recv().unwrap();
 
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_PASS_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
     let _local_pass_roll = send_rx.try_recv().unwrap();
     let _remote_pass_roll = candidate_rx.try_recv().unwrap();
     let pass_state = session
@@ -532,13 +542,15 @@ async fn loot_roll_all_passed_unblocks_without_all_passed_to_valid_voters_like_c
     );
 
     session.set_player_guid(Some(candidate_guid));
-    session
-        .handle_loot_roll(LootRoll {
+    loot_roll(
+        &mut session,
+        LootRoll {
             loot_obj: loot_object,
             loot_list_id: 0,
             roll_type: ROLL_VOTE_PASS_LIKE_CPP,
-        })
-        .await;
+        },
+    )
+    .await;
 
     let candidate_pass_roll = send_rx.try_recv().unwrap();
     let mut candidate_pass_roll = WorldPacket::from_bytes(&candidate_pass_roll);
@@ -635,7 +647,7 @@ async fn loot_roll_vote_command_updates_owner_session_roll_state_like_cpp() {
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
     let _response = send_rx.try_recv().unwrap();
     let _loot_list = send_rx.try_recv().unwrap();
     let _start_roll = send_rx.try_recv().unwrap();
@@ -802,9 +814,7 @@ async fn loot_roll_remote_session_routes_vote_to_owner_session_like_cpp() {
     .expect("the canonical creature must expose the installed shared loot");
     assert_eq!(installed.loot.loot_guid, loot_object);
 
-    owner_session
-        .handle_loot_unit(loot_unit_packet(owner_guid))
-        .await;
+    loot_unit(&mut owner_session, loot_unit_packet(owner_guid)).await;
     let _response = owner_rx.try_recv().unwrap();
     let _loot_list = owner_rx.try_recv().unwrap();
     let _start_roll = owner_rx.try_recv().unwrap();
@@ -819,13 +829,12 @@ async fn loot_roll_remote_session_routes_vote_to_owner_session_like_cpp() {
             .any(|identity| identity.matches_key_like_cpp(loot_object, 0))
     );
 
-    remote_session
-        .handle_loot_roll(LootRoll {
-            loot_obj: loot_object,
-            loot_list_id: 0,
-            roll_type: ROLL_VOTE_GREED_LIKE_CPP,
-        })
-        .await;
+    let roll = LootRoll {
+        loot_obj: loot_object,
+        loot_list_id: 0,
+        roll_type: ROLL_VOTE_GREED_LIKE_CPP,
+    };
+    loot_roll(&mut remote_session, roll).await;
     owner_session
         .process_represented_session_commands_like_cpp()
         .await;

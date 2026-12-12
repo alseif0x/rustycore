@@ -63,7 +63,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
             ..Default::default()
         })
     );
-    assert!(session.has_represented_self_res_spell_like_cpp(21169));
+    assert!(has_self_res_spell(&session, 21169));
     assert_eq!(
         canonical
             .lock()
@@ -81,7 +81,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert!(session.represented_resurrection_requested_by_like_cpp(resurrecter));
-    assert!(session.has_represented_self_res_spell_like_cpp(21169));
+    assert!(has_self_res_spell(&session, 21169));
     assert_eq!(
         session.area_spirit_healer_guid_like_cpp(),
         Some(healer_guid)
@@ -117,7 +117,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
     assert_eq!(session.player_resurrection_state_snapshot_like_cpp(), None);
     assert!(!session.set_represented_resurrection_request_like_cpp(request));
     session.add_represented_self_res_spell_like_cpp(21169);
-    assert!(!session.has_represented_self_res_spell_like_cpp(21169));
+    assert!(!has_self_res_spell(&session, 21169));
     assert!(!session.set_area_spirit_healer_guid_like_cpp(healer_guid));
     assert_eq!(
         canonical

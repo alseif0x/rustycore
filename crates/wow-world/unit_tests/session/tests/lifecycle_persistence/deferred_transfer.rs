@@ -164,7 +164,8 @@ async fn exercise(
         );
         assert_eq!(corpse_port.saves.lock().unwrap().len(), 1);
     }
-    assert!(session.schedule_represented_resurrection_after_teleport(
+    assert!(schedule_res_after_teleport(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter: guid,
             map_id: 571,
@@ -181,7 +182,7 @@ async fn exercise(
         })
         .unwrap();
     assert!(session.set_pending_teleport_like_cpp(Some((571, position))));
-    assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+    assert!(set_far_teleport_pending(&mut session, true));
     session.set_state(SessionState::Transfer);
     if periodic {
         session.set_player_save_interval_ms_like_cpp(100);

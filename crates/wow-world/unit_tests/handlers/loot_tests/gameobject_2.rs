@@ -694,9 +694,7 @@ async fn loot_item_missing_gameobject_uses_cpp_release() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -768,9 +766,7 @@ async fn loot_item_gameobject_too_far_uses_cpp_release() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

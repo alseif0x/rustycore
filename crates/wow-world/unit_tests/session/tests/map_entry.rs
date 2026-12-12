@@ -27,11 +27,7 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
             }
             let mut transfer = Box::pin(async {
                 if delayed {
-                    assert!(
-                        session
-                            .process_represented_delayed_teleport_after_update()
-                            .await
-                    );
+                    assert!(process_delayed_teleport(&mut session).await);
                 } else {
                     session.teleport_to(1, destination).await;
                 }
@@ -220,7 +216,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     let handle = session.core.player_handle_like_cpp.unwrap();
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
-    assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+    assert!(set_far_teleport_pending(&mut session, true));
     session.core.state = SessionState::Transfer;
     wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
     assert_eq!(
@@ -270,7 +266,7 @@ async fn recovery_missing_or_invalid_homebind_terminates_without_replacing_sourc
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
         assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
-        assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+        assert!(set_far_teleport_pending(&mut session, true));
         if invalid {
             assert!(wow_world_spell::set_represented_homebind_like_cpp(
                 &mut session,
@@ -352,16 +348,10 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
             state.near_destination = Some((0, Position::default()));
         }));
         let destination = Position::new(10.0, 20.0, 30.0, 0.5);
-        session
-            .teleport_to_with_options(0, destination, TELE_TO_SEAMLESS_LIKE_CPP)
-            .await;
+        teleport_with_options(&mut session, 0, destination, TELE_TO_SEAMLESS_LIKE_CPP).await;
         if delayed {
             assert!(output.is_empty());
-            assert!(
-                session
-                    .process_represented_delayed_teleport_after_update()
-                    .await
-            );
+            assert!(process_delayed_teleport(&mut session).await);
         }
         assert_eq!(
             drain_server_opcodes(&output),

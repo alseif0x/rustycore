@@ -664,4 +664,325 @@ pub(crate) mod session_helpers {
     ) -> bool {
         wow_world_spell::insert_player_visible_aura_like_cpp(session, aura)
     }
+
+    pub(crate) fn set_far_teleport_pending(
+        session: &mut crate::session::WorldSession,
+        pending: bool,
+    ) -> bool {
+        crate::session::hub_mut(session).set_represented_far_teleport_pending_like_cpp(pending)
+    }
+
+    pub(crate) async fn teleport_with_options(
+        session: &mut crate::session::WorldSession,
+        new_map: u32,
+        new_pos: wow_core::Position,
+        options: wow_world_core::session::movement_protocol::TeleportToOptionsLikeCpp,
+    ) {
+        wow_world_entities::teleport_to_with_options(session, new_map, new_pos, options).await
+    }
+
+    pub(crate) async fn teleport_with_options_and_res(
+        session: &mut crate::session::WorldSession,
+        new_map: u32,
+        new_pos: wow_core::Position,
+        options: wow_world_core::session::movement_protocol::TeleportToOptionsLikeCpp,
+    ) {
+        let generators = session.id_generators_for_test_like_cpp();
+        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        wow_world_entities::teleport_to_with_options_and_resurrection(
+            session,
+            new_map,
+            new_pos,
+            options,
+            wow_world_entities::ResurrectionOperationCatalogs {
+                item_guid_generator: generators.item.as_ref(),
+                creature_spawns: &creature_spawns,
+                graveyards: None,
+            },
+        )
+        .await;
+    }
+
+    pub(crate) async fn process_delayed_teleport(
+        session: &mut crate::session::WorldSession,
+    ) -> bool {
+        let generators = session.id_generators_for_test_like_cpp();
+        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        wow_world_entities::process_represented_delayed_teleport_after_update_like_cpp(
+            session,
+            wow_world_entities::ResurrectionOperationCatalogs {
+                item_guid_generator: generators.item.as_ref(),
+                creature_spawns: &creature_spawns,
+                graveyards: None,
+            },
+        )
+        .await
+    }
+
+    pub(crate) fn schedule_res_after_teleport(
+        session: &mut crate::session::WorldSession,
+        request: wow_entities::PlayerResurrectionRequestLikeCpp,
+    ) -> bool {
+        wow_world_entities::schedule_represented_resurrection_after_teleport(session, request)
+    }
+
+    pub(crate) fn delayed_res_after_teleport(
+        session: &crate::session::WorldSession,
+    ) -> Option<wow_entities::PlayerResurrectionContinuation> {
+        session
+            .player_resurrection_state_snapshot_like_cpp()
+            .and_then(|state| state.delayed_after_teleport)
+    }
+
+    pub(crate) fn teleport_ack_events(
+        session: &crate::session::WorldSession,
+    ) -> &[crate::session::MoveTeleportAckEventLikeCpp] {
+        &session.fixtures.teleport.move_teleport_ack_events_like_cpp
+    }
+
+    pub(crate) fn zone_script_aura_inert(session: &crate::session::WorldSession) -> bool {
+        wow_world_spell::represented_update_zone_script_aura_source_is_hit_inert_like_cpp(session)
+    }
+
+    pub(crate) fn area_pvp_rule_aura_empty(session: &crate::session::WorldSession) -> bool {
+        wow_world_spell::represented_update_area_pvp_rule_aura_source_is_empty_like_cpp(session)
+    }
+
+    pub(crate) fn login_passive_spell_gate(
+        session: &crate::session::WorldSession,
+        spell_id: i32,
+    ) -> bool {
+        wow_world_spell::represented_login_passive_spell_cast_gate_like_cpp(session, spell_id)
+    }
+
+    pub(crate) fn target_spell_hit_inert(
+        session: &crate::session::WorldSession,
+        spell_id: u32,
+        difficulty_id: u8,
+    ) -> bool {
+        wow_world_spell::player_target_spell_is_hit_inert_like_cpp(session, spell_id, difficulty_id)
+    }
+
+    pub(crate) fn has_self_res_spell(
+        session: &crate::session::WorldSession,
+        spell_id: i32,
+    ) -> bool {
+        wow_world_spell::has_represented_self_res_spell_like_cpp(session, spell_id)
+    }
+
+    pub(crate) fn player_spell_rows(
+        session: &crate::session::WorldSession,
+    ) -> Vec<wow_world_spell::RepresentedPlayerSpellLikeCpp> {
+        let Some(runtime) = wow_world_spell::player_spell_runtime_snapshot_like_cpp(session) else {
+            return Vec::new();
+        };
+        let mut rows = runtime
+            .known_spells
+            .iter()
+            .copied()
+            .map(|spell_id| wow_world_spell::RepresentedPlayerSpellLikeCpp {
+                spell_id,
+                active: true,
+                disabled: false,
+                dependent: runtime.dependent_known_spells.contains(&spell_id),
+                favorite: runtime.favorite_known_spells.contains(&spell_id),
+                state: wow_world_spell::RepresentedPlayerSpellStateLikeCpp::Unchanged,
+            })
+            .collect::<Vec<_>>();
+        rows.extend(
+            runtime
+                .removed_known_spells
+                .iter()
+                .copied()
+                .map(|spell_id| wow_world_spell::RepresentedPlayerSpellLikeCpp {
+                    spell_id,
+                    active: false,
+                    disabled: false,
+                    dependent: false,
+                    favorite: false,
+                    state: wow_world_spell::RepresentedPlayerSpellStateLikeCpp::Removed,
+                }),
+        );
+        rows.sort_by_key(|spell| spell.spell_id);
+        rows
+    }
+
+    pub(crate) fn mount_source_spell_usable(
+        session: &crate::session::WorldSession,
+        spell_id: u32,
+    ) -> bool {
+        let Some(mount) = session
+            .catalogs
+            .mount_store
+            .as_ref()
+            .and_then(|store| store.get_by_source_spell_id_like_cpp(spell_id))
+        else {
+            return false;
+        };
+        session.represented_meets_player_condition_id_like_cpp(mount.player_condition_id)
+    }
+
+    pub(crate) async fn set_loot_spec(
+        session: &mut crate::session::WorldSession,
+        packet: wow_packet::packets::loot::SetLootSpecialization,
+    ) {
+        let (loot, hub) = crate::session::split_loot_mut(session);
+        wow_world_loot_ops::LootHandlerCxLikeCpp::new(hub, loot)
+            .handle_set_loot_specialization(packet)
+            .await;
+    }
+
+    pub(crate) async fn loot_release(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let entry = crate::session::registry::registered_handler_entries_like_cpp()
+            .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootRelease)
+            .expect("registered loot release handler");
+        let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+        (entry.handler)(session, &catalogs, pkt).await;
+    }
+
+    pub(crate) async fn loot_unit(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+        catalogs.item_valuation =
+            std::sync::Arc::new(session.item_valuation_catalogs_for_test_like_cpp());
+        let entry = crate::session::registry::registered_handler_entries_like_cpp()
+            .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootUnit)
+            .expect("registered loot unit handler");
+        (entry.handler)(session, &catalogs, pkt).await;
+    }
+
+    pub(crate) async fn loot_item(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        let entry = crate::session::registry::registered_handler_entries_like_cpp()
+            .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootItem)
+            .expect("registered loot item handler");
+        (entry.handler)(session, &catalogs, pkt).await;
+    }
+
+    pub(crate) async fn loot_roll(
+        session: &mut crate::session::WorldSession,
+        roll: wow_packet::packets::loot::LootRoll,
+    ) {
+        let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        catalogs.item_valuation =
+            std::sync::Arc::new(session.item_valuation_catalogs_for_test_like_cpp());
+        let mut pkt = wow_packet::WorldPacket::new_empty();
+        pkt.write_packed_guid(&roll.loot_obj);
+        pkt.write_uint8(roll.loot_list_id);
+        pkt.write_uint8(roll.roll_type);
+        pkt.reset_read();
+        let entry = crate::session::registry::registered_handler_entries_like_cpp()
+            .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootRoll)
+            .expect("registered loot roll handler");
+        (entry.handler)(session, &catalogs, pkt).await;
+    }
+
+    pub(crate) async fn master_loot_item(
+        session: &mut crate::session::WorldSession,
+        master_loot_item: wow_packet::packets::loot::MasterLootItem,
+    ) {
+        let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        let mut pkt = wow_packet::WorldPacket::new_empty();
+        pkt.write_uint32(master_loot_item.loot.len() as u32);
+        pkt.write_packed_guid(&master_loot_item.target);
+        for req in &master_loot_item.loot {
+            pkt.write_packed_guid(&req.object);
+            pkt.write_uint8(req.loot_list_id);
+        }
+        pkt.reset_read();
+        let entry = crate::session::registry::registered_handler_entries_like_cpp()
+            .find(|entry| entry.opcode == wow_constants::ClientOpcodes::MasterLootItem)
+            .expect("registered master loot item handler");
+        (entry.handler)(session, &catalogs, pkt).await;
+    }
+
+    pub(crate) fn nearby_entry_dest(
+        session: &crate::session::WorldSession,
+        effect: &wow_data::SpellEffectInfo,
+        caster_position: &wow_core::Position,
+        range: f32,
+        implicit_conditions: Option<&[wow_data::Condition]>,
+    ) -> Option<wow_core::Position> {
+        wow_world_spell::represented_nearby_entry_destination_like_cpp(
+            session,
+            effect,
+            caster_position,
+            range,
+            implicit_conditions,
+        )
+    }
+
+    pub(crate) fn apply_initial_loaded_item_mods(
+        session: &mut crate::session::WorldSession,
+        loaded_equipped_item_guids: &[wow_core::ObjectGuid],
+    ) -> wow_world_inventory::InitialLoadedItemModsOutcomeLikeCpp {
+        wow_world_application::apply_initial_loaded_item_mods_like_cpp(
+            session,
+            loaded_equipped_item_guids,
+        )
+    }
+
+    pub(crate) fn apply_loaded_equipped_enchants(
+        session: &mut crate::session::WorldSession,
+        item_guid: wow_core::ObjectGuid,
+    ) -> wow_world_inventory::LoadedEquippedItemEnchantmentsOutcomeLikeCpp {
+        wow_world_application::apply_loaded_equipped_item_enchantments_like_cpp(session, item_guid)
+    }
+
+    pub(crate) fn apply_item_bonus_action(
+        session: &mut crate::session::WorldSession,
+        action: wow_entities::ApplyEnchantmentEffectAction,
+    ) -> bool {
+        wow_world_application::apply_represented_item_bonus_action_state_like_cpp(session, action)
+    }
+
+    pub(crate) fn apply_aura_mask_no_update(
+        session: &mut crate::session::WorldSession,
+        spell_id: i32,
+        caster_guid: wow_core::ObjectGuid,
+        duration_ms: u32,
+        aura_flags: u32,
+        effect_mask: u32,
+    ) -> Result<(), &'static str> {
+        session
+            .player_aura_application_cx_like_cpp()
+            .apply_aura_with_effect_mask_provenance_and_update_like_cpp(
+                spell_id,
+                caster_guid,
+                duration_ms,
+                aura_flags,
+                effect_mask,
+                wow_entities::AuraCastProvenanceLikeCpp::default(),
+                false,
+            )
+    }
+
+    pub(crate) fn enchant_random_suffix_ref(
+        session: &crate::session::WorldSession,
+        random_properties_id: i32,
+    ) -> Option<wow_entities::ApplyEnchantmentRandomSuffixRef> {
+        session
+            .catalogs
+            .apply_enchantment_random_suffix_ref(random_properties_id)
+    }
+
+    pub(crate) fn enchant_effect_refs(
+        session: &crate::session::WorldSession,
+        enchantment_id: u32,
+    ) -> Option<[wow_entities::ApplyEnchantmentEffectRef; 3]> {
+        session
+            .catalogs
+            .apply_enchantment_effect_refs(enchantment_id)
+    }
 }

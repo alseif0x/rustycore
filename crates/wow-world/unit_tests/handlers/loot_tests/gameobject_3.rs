@@ -118,9 +118,7 @@ async fn loot_item_fishing_hole_skips_gameobject_distance_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -192,9 +190,7 @@ async fn loot_item_owned_gameobject_skips_distance_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -268,9 +264,7 @@ async fn loot_item_owned_gameobject_skips_distance_from_canonical_created_by_lik
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -337,9 +331,7 @@ async fn loot_release_keeps_unlooted_gameobject_loot_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -402,9 +394,7 @@ async fn loot_release_gameobject_too_far_keeps_state_and_loot_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -463,9 +453,7 @@ async fn loot_release_owned_gameobject_skips_distance_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -519,9 +507,7 @@ async fn loot_release_fully_looted_gameobject_just_deactivates_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -585,9 +571,7 @@ async fn gameobject_owned_loot_release_partial_chest_uses_canonical_is_fully_loo
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let canonical = canonical_gameobject_snapshot(&session, loot_guid).unwrap();
@@ -684,9 +668,7 @@ async fn loot_release_partial_chest_syncs_state_to_same_map_viewers_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let release_bytes = send_rx.try_recv().unwrap();
     let mut release = WorldPacket::from_bytes(&release_bytes);
@@ -755,9 +737,7 @@ async fn gameobject_owned_loot_release_fully_consumed_chest_uses_canonical_is_fu
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let canonical = canonical_gameobject_snapshot(&session, loot_guid).unwrap();
@@ -863,9 +843,7 @@ async fn gameobject_owned_loot_release_personal_chest_syncs_current_player_and_d
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let canonical = canonical_gameobject_snapshot(&session, loot_guid).unwrap();

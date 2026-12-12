@@ -173,7 +173,7 @@ fn spell_item_enchantment_helpers_use_cpp_store_fields() {
     assert_eq!(template.required_skill_value, 80);
 
     assert_eq!(
-        session.apply_enchantment_effect_refs(900).unwrap(),
+        enchant_effect_refs(&session, 900).unwrap(),
         [
             ApplyEnchantmentEffectRef::known(ItemEnchantmentType::Resistance, 10, 7),
             ApplyEnchantmentEffectRef::known(ItemEnchantmentType::Stat, (-2i16) as u32, 8),
@@ -282,7 +282,7 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 907, 0, 0);
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(matches!(
         outcome.effect_actions.first().map(|action| action.action),

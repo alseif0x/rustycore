@@ -165,9 +165,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
             .is_some()
     );
 
-    session
-        .teleport_to_with_options(0, destination, TELE_TO_SEAMLESS_LIKE_CPP)
-        .await;
+    teleport_with_options(&mut session, 0, destination, TELE_TO_SEAMLESS_LIKE_CPP).await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(
@@ -240,9 +238,7 @@ async fn teleport_to_invalid_seamless_falls_back_to_normal_transfer_like_cpp() {
         0,
     ));
 
-    session
-        .teleport_to_with_options(0, destination, TELE_TO_SEAMLESS_LIKE_CPP)
-        .await;
+    teleport_with_options(&mut session, 0, destination, TELE_TO_SEAMLESS_LIKE_CPP).await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(

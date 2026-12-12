@@ -344,7 +344,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
     let save_port = install_applied_save(&mut session);
     let old_destination = session.player_position_like_cpp().unwrap();
     assert!(session.set_pending_teleport_like_cpp(Some((571, old_destination))));
-    assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+    assert!(set_far_teleport_pending(&mut session, true));
 
     session
         .handle_spirit_healer_activate(healer_packet(healer))

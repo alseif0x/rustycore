@@ -116,7 +116,7 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
 
     assert!(session.player_is_alive_like_cpp());
     assert_eq!(session.player_health_like_cpp(), 35);
-    assert!(!session.has_represented_self_res_spell_like_cpp(spell_id));
+    assert!(!has_self_res_spell(&session, spell_id));
     assert!(!send_rx.is_empty());
 }
 #[tokio::test]

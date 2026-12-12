@@ -451,7 +451,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert_eq!(outcome.plans.len(), 2);
     assert!(outcome.plans.iter().any(|plan| matches!(
@@ -672,7 +672,7 @@ fn loaded_broken_equipped_item_skips_enchantment_replay_like_cpp() {
     assert!(item.is_broken());
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(outcome.plans.is_empty());
     assert!(outcome.duration_updates.is_empty());
@@ -703,7 +703,7 @@ fn loaded_top_level_bag_skips_enchantment_replay_like_cpp_item_is_equipped() {
     assert!(!item.is_equipped());
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(outcome.plans.is_empty());
     assert!(outcome.duration_updates.is_empty());
@@ -745,7 +745,7 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(outcome.plans.is_empty());
     assert!(outcome.duration_updates.is_empty());
@@ -805,7 +805,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 906, 0, 0);
     session.insert_inventory_item_object(item.clone());
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(matches!(
         outcome.plans.first().map(|plan| plan.result),
@@ -852,7 +852,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
     );
 
     session.insert_inventory_item_object(item);
-    let relogin = session.apply_initial_loaded_item_mods_like_cpp(&[item_guid]);
+    let relogin = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     assert!(relogin.enchantments.send_stat_update);
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().health_base,

@@ -214,7 +214,7 @@ async fn self_res_missing_spell_info_keeps_self_res_spell_like_cpp() {
     session.handle_self_res(int32_spell_packet(spell_id)).await;
 
     assert!(!session.player_is_alive_like_cpp());
-    assert!(session.has_represented_self_res_spell_like_cpp(spell_id));
+    assert!(has_self_res_spell(&session, spell_id));
     assert!(send_rx.is_empty());
 }
 #[tokio::test]

@@ -105,7 +105,8 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
             ..Default::default()
         })
     );
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 17 }
     ));
     assert!(
@@ -140,7 +141,8 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 29 }
     ));
     assert!(
@@ -172,7 +174,8 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
             .player_item_modifier_runtime_snapshot_like_cpp()
             .is_none()
     );
-    assert!(!session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(!apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 99 }
     ));
     assert!(
@@ -888,13 +891,12 @@ fn apply_enchantment_random_suffix_ref_uses_cpp_abs_lookup() {
         },
     ])));
 
-    let suffix = session
-        .apply_enchantment_random_suffix_ref(-77)
+    let suffix = enchant_random_suffix_ref(&session, -77)
         .expect("random suffix should resolve by abs(RandomPropertiesID)");
 
     assert_eq!(suffix.id, 77);
     assert_eq!(suffix.enchantments, [901, 900, 902, 0, 0]);
     assert_eq!(suffix.allocation_pct, [1_000, 2_000, 3_000, 0, 0]);
-    assert!(session.apply_enchantment_random_suffix_ref(0).is_none());
-    assert!(session.apply_enchantment_random_suffix_ref(-78).is_none());
+    assert!(enchant_random_suffix_ref(&session, 0).is_none());
+    assert!(enchant_random_suffix_ref(&session, -78).is_none());
 }
