@@ -378,10 +378,12 @@ async fn object_update_failed_removes_seen_object_like_cpp() {
     let object_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 7, 9);
     host.core.client_visible_guids_like_cpp.insert(object_guid);
 
-    host.support_cx()
+    let needs_logout = host
+        .support_cx()
         .handle_object_update_failed(object_update_recovery_packet(object_guid))
         .await;
 
+    assert!(!needs_logout);
     assert!(
         !host
             .core
@@ -393,19 +395,69 @@ async fn object_update_failed_removes_seen_object_like_cpp() {
 }
 
 #[tokio::test]
-async fn object_update_failed_for_player_marks_logout_like_cpp() {
-    let (mut host, send_rx) = LifecycleTestHost::new();
+async fn object_update_failed_for_player_requests_logout_player_like_cpp() {
+    struct RecordingSupportHost {
+        inner: LifecycleTestHost,
+        self_logout_calls: usize,
+    }
+
+    impl crate::SupportHandlerHostLikeCpp<()> for RecordingSupportHost {
+        fn support_handler_cx_like_cpp<'a>(
+            &'a mut self,
+            _catalogs: &'a (),
+        ) -> crate::SupportHandlerCxLikeCpp<'a> {
+            self.inner.support_cx()
+        }
+
+        fn logout_player_after_object_update_failed_like_cpp<'a>(
+            &'a mut self,
+            _catalogs: &'a (),
+        ) -> wow_handler::HandlerFuture<'a, ()> {
+            self.self_logout_calls += 1;
+            Box::pin(async {})
+        }
+    }
+
+    let (mut inner, send_rx) = LifecycleTestHost::new();
     let player_guid = ObjectGuid::create_player(1, 9001);
-    host.set_player_guid(Some(player_guid));
-    host.core.client_visible_guids_like_cpp.insert(player_guid);
+    let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 7, 10);
+    inner.set_player_guid(Some(player_guid));
+    inner.core.client_visible_guids_like_cpp.insert(player_guid);
+    inner
+        .core
+        .client_visible_guids_like_cpp
+        .insert(creature_guid);
 
-    host.support_cx()
-        .handle_object_update_failed(object_update_recovery_packet(player_guid))
-        .await;
+    let mut builder = wow_handler::RegistryBuilder::<RecordingSupportHost, ()>::new();
+    crate::register_support_handlers_like_cpp(&mut builder).expect("support handlers register");
+    let registry = builder.build();
+    let entry = registry
+        .get(wow_constants::ClientOpcodes::ObjectUpdateFailed)
+        .expect("ObjectUpdateFailed registered");
 
-    assert!(host.lifecycle.player_logout_like_cpp());
+    let mut host = RecordingSupportHost {
+        inner,
+        self_logout_calls: 0,
+    };
+
+    // Negative control: creature GUID erases seen GUID and does not invoke LogoutPlayer(true).
+    (entry.handler)(&mut host, &(), object_update_recovery_packet(creature_guid)).await;
+    assert_eq!(host.self_logout_calls, 0);
     assert!(
-        host.core
+        !host
+            .inner
+            .core
+            .client_visible_guids_like_cpp
+            .contains(&creature_guid)
+    );
+
+    // Positive: self player GUID invokes LogoutPlayer(true) without leaving player_logout orphaned.
+    (entry.handler)(&mut host, &(), object_update_recovery_packet(player_guid)).await;
+    assert_eq!(host.self_logout_calls, 1);
+    assert!(!host.inner.lifecycle.player_logout_like_cpp());
+    assert!(
+        host.inner
+            .core
             .client_visible_guids_like_cpp
             .contains(&player_guid)
     );

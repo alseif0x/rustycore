@@ -342,3 +342,68 @@ async fn production_disconnect_resets_player_logout_for_next_login() {
         "C++ LogoutPlayer clears m_playerLogout after every disconnect, allowing the next login to emit MoveTeleport"
     );
 }
+
+#[tokio::test]
+async fn production_object_update_failed_for_self_completes_logout_player_like_cpp() {
+    let (mut session, port, _output, receiver) = hydrate(true, true, true).await;
+    let guid = session.player_guid().expect("hydrated player guid");
+    session.set_state(SessionState::LoggedIn);
+    let probe = Arc::new(SaveProbe {
+        requests: Mutex::new(vec![]),
+        released: AtomicBool::new(true),
+        outcome: PersistenceOutcomeLikeCpp::Applied { rows: 1 },
+    });
+    *port.save_probe.lock().unwrap() = Some(probe.clone());
+
+    let catalogs = wow_world::session::SessionHandlerCatalogsLikeCpp::default();
+    let entry = wow_world::session::registry::registered_handler_entries_like_cpp()
+        .find(|e| e.opcode == wow_constants::ClientOpcodes::ObjectUpdateFailed)
+        .expect("ObjectUpdateFailed registered");
+    let mut pkt = wow_packet::WorldPacket::new_empty();
+    pkt.write_packed_guid(&guid);
+
+    (entry.handler)(
+        &mut session,
+        &catalogs,
+        wow_packet::WorldPacket::from_bytes(pkt.data()),
+    )
+    .await;
+
+    let report = session
+        .finalization_report_like_cpp()
+        .expect("self ObjectUpdateFailed must complete LogoutPlayer(true)");
+    assert_eq!(report.mode, wow_world::FinalizationMode::CharacterSelection);
+    assert_eq!(
+        report.disposition,
+        wow_world::FinalizationDisposition::Complete
+    );
+    assert_eq!(probe.requests.lock().unwrap().len(), 1);
+    assert_eq!(session.player_guid(), None);
+    assert!(
+        port.manager
+            .lock()
+            .unwrap()
+            .find_map(0, 0)
+            .unwrap()
+            .map()
+            .get_typed_player(guid)
+            .is_none(),
+        "LogoutPlayer(true) must remove the player from the canonical map"
+    );
+    assert!(
+        !wow_world_entities::PlayerTeleportHostLikeCpp::player_logout_like_cpp(&session),
+        "LogoutPlayer(true) clears m_playerLogout upon completion"
+    );
+    let opcodes: Vec<u16> = receiver
+        .try_iter()
+        .filter_map(|bytes| (bytes.len() >= 2).then(|| u16::from_le_bytes([bytes[0], bytes[1]])))
+        .collect();
+    assert!(
+        opcodes.contains(&(wow_constants::ServerOpcodes::LogoutComplete as u16)),
+        "expected SMSG_LOGOUT_COMPLETE, got {opcodes:#x?}"
+    );
+    assert!(
+        !opcodes.contains(&(wow_constants::ServerOpcodes::LogoutResponse as u16)),
+        "ObjectUpdateFailed calls LogoutPlayer(true) directly without SMSG_LOGOUT_RESPONSE"
+    );
+}

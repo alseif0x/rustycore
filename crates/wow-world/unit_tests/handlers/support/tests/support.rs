@@ -171,3 +171,76 @@ fn object_update_recovery_handler_metadata_matches_cpp() {
     assert_eq!(rescued.processing, PacketProcessing::Inplace);
     assert_eq!(rescued.handler_name, "handle_object_update_rescued");
 }
+
+#[tokio::test]
+async fn object_update_failed_for_self_runs_logout_player_finalization_like_cpp() {
+    let (mut session, send_rx) = make_session();
+    let player_guid = wow_core::ObjectGuid::create_player(1, 9001);
+    let creature_guid = wow_core::ObjectGuid::create_world_object(
+        wow_core::guid::HighGuid::Creature,
+        0,
+        1,
+        571,
+        0,
+        7,
+        11,
+    );
+    session.set_state(crate::session::SessionState::LoggedIn);
+    session.set_player_guid(Some(player_guid));
+    session
+        .core
+        .client_visible_guids_like_cpp
+        .insert(creature_guid);
+    let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
+
+    let encode_failed = |guid: wow_core::ObjectGuid| {
+        let mut pkt = WorldPacket::new_empty();
+        pkt.write_uint16(ClientOpcodes::ObjectUpdateFailed as u16);
+        pkt.write_packed_guid(&guid);
+        WorldPacket::from_bytes(pkt.data())
+    };
+
+    // Negative control: non-self object removes seen GUID without triggering LogoutPlayer(true).
+    session
+        .dispatch_packet(&catalogs, encode_failed(creature_guid))
+        .await;
+    assert!(
+        !session
+            .core
+            .client_visible_guids_like_cpp
+            .contains(&creature_guid)
+    );
+    assert_eq!(session.state(), crate::session::SessionState::LoggedIn);
+    assert!(session.finalization_report_like_cpp().is_none());
+    assert!(send_rx.try_recv().is_err());
+
+    // Positive: self player GUID triggers LogoutPlayer(true) (CharacterSelection finalization)
+    // directly without SMSG_LOGOUT_RESPONSE; without persistence ports the finalization fails
+    // closed (RetainAndEscalate) rather than stranding player_logout_like_cpp = true.
+    session
+        .dispatch_packet(&catalogs, encode_failed(player_guid))
+        .await;
+    let report = session
+        .finalization_report_like_cpp()
+        .expect("self ObjectUpdateFailed must run LogoutPlayer(true) finalization");
+    assert_eq!(report.mode, crate::FinalizationMode::CharacterSelection);
+    assert_eq!(
+        report.disposition,
+        crate::FinalizationDisposition::RetainAndEscalate
+    );
+    assert_eq!(
+        report.outcome(crate::FinalizationStep::LoginAccountOffline),
+        crate::FinalizationOutcome::NotAttempted
+    );
+
+    let mut opcodes = Vec::new();
+    while let Ok(raw) = send_rx.try_recv() {
+        if raw.len() >= 2 {
+            opcodes.push(u16::from_le_bytes([raw[0], raw[1]]));
+        }
+    }
+    assert!(
+        !opcodes.contains(&(wow_constants::ServerOpcodes::LogoutResponse as u16)),
+        "ObjectUpdateFailed must call LogoutPlayer(true) directly without SMSG_LOGOUT_RESPONSE"
+    );
+}

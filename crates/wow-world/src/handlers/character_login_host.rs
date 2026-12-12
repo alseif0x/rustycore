@@ -459,3 +459,22 @@ impl wow_world_character::CharacterLoginHostLikeCpp for WorldSession {
         )
     }
 }
+
+/// C++ `MiscHandler.cpp:1088-1091`: `LogoutPlayer(true)` when
+/// `CMSG_OBJECT_UPDATE_FAILED` reports the active player's own GUID.
+pub(crate) async fn logout_player_after_object_update_failed_like_cpp(
+    session: &mut WorldSession,
+    catalogs: &crate::session::SessionHandlerCatalogsLikeCpp,
+) {
+    let _ = wow_world_application::finalize_session_with_resurrection_catalogs(
+        session,
+        FinalizationMode::CharacterSelection,
+        catalogs.id_generators.item.as_ref(),
+        wow_world_entities::ResurrectionOperationCatalogs {
+            item_guid_generator: catalogs.id_generators.item.as_ref(),
+            creature_spawns: catalogs.creature_spawns.as_ref(),
+            graveyards: Some(catalogs.graveyards.as_ref()),
+        },
+    )
+    .await;
+}

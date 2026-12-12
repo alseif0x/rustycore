@@ -14,7 +14,7 @@
 //! `SupportHandler.cpp`). The family owns the packet bodies and the support policy it reads;
 //! the World session only builds the borrowed context from its disjoint owners (#1263 F5).
 
-use tracing::warn;
+use tracing::{error, warn};
 use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
 use wow_handler::{
@@ -240,7 +240,12 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
         }
     }
 
-    pub async fn handle_object_update_failed(&mut self, mut pkt: WorldPacket) {
+    /// C++ `WorldSession::HandleObjectUpdateFailedOpcode` (`MiscHandler.cpp:1083-1096`).
+    ///
+    /// Returns `true` when the failed object is the active player's own GUID so the
+    /// host immediately executes `LogoutPlayer(true)` (`FinalizationMode::CharacterSelection`);
+    /// otherwise erases the object from `client_visible_guids_like_cpp` and returns `false`.
+    pub async fn handle_object_update_failed(&mut self, mut pkt: WorldPacket) -> bool {
         let packet = match ObjectUpdateFailed::read(&mut pkt) {
             Ok(packet) => packet,
             Err(error) => {
@@ -248,13 +253,17 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
                     account = self.account_id_like_cpp(),
                     "ObjectUpdateFailed parse failed: {error}"
                 );
-                return;
+                return false;
             }
         };
 
         if self.player_guid_like_cpp() == Some(packet.object_guid) {
-            self.lifecycle.set_player_logout_like_cpp(true);
-            return;
+            error!(
+                account = self.account_id_like_cpp(),
+                object_guid = %packet.object_guid,
+                "Object update failed for active player; executing LogoutPlayer(true)"
+            );
+            return true;
         }
 
         self.hub
@@ -262,6 +271,7 @@ impl<'a> SupportHandlerCxLikeCpp<'a> {
             .core
             .client_visible_guids_like_cpp
             .remove(&packet.object_guid);
+        false
     }
 
     pub async fn handle_object_update_rescued(&mut self, mut pkt: WorldPacket) {
@@ -290,6 +300,13 @@ pub trait SupportHandlerHostLikeCpp<C> {
         &'a mut self,
         catalogs: &'a C,
     ) -> SupportHandlerCxLikeCpp<'a>;
+
+    /// C++ `MiscHandler.cpp:1088-1091`: `LogoutPlayer(true)` when
+    /// `CMSG_OBJECT_UPDATE_FAILED` reports the active player's own GUID.
+    fn logout_player_after_object_update_failed_like_cpp<'a>(
+        &'a mut self,
+        catalogs: &'a C,
+    ) -> HandlerFuture<'a, ()>;
 }
 
 fn handle_gm_ticket_get_case_status_thunk<'a, S, C>(
@@ -455,10 +472,15 @@ where
     C: Sync,
 {
     Box::pin(async move {
-        session
+        if session
             .support_handler_cx_like_cpp(catalogs)
             .handle_object_update_failed(pkt)
-            .await;
+            .await
+        {
+            session
+                .logout_player_after_object_update_failed_like_cpp(catalogs)
+                .await;
+        }
     })
 }
 

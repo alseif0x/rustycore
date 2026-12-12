@@ -24,8 +24,8 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 
 ## Verified open discrepancies
 
-- **Failed `CMSG_OBJECT_UPDATE_FAILED` self-logout & remaining Sentinel Hill spawn coordinates (residual from closed `#1342`).**
-  In C++ `MiscHandler.cpp:1083–1095`, a self-GUID `CMSG_OBJECT_UPDATE_FAILED` calls `LogoutPlayer(true)`; Rust `crates/wow-world-lifecycle/src/support.rs` only sets `player_logout = true` without running logout finalization. Separately, TDB `343.24081` still has unresolved Wrath coordinates for Sentinel Hill Riverpaw Bandit `275256` and Stormwind rabbit `9006772` ([1342-real-client-2026-11-24.md](../architecture/captures/1342-real-client-2026-11-24.md)).
+- **Remaining Sentinel Hill / Stormwind spawn coordinates (residual from closed `#1342`).**
+  TDB `343.24081` still has unresolved Wrath coordinates for Sentinel Hill Riverpaw Bandit `275256` and Stormwind rabbit `9006772` ([1342-real-client-2026-11-24.md](../architecture/captures/1342-real-client-2026-11-24.md)). *(Fixed: self-GUID `CMSG_OBJECT_UPDATE_FAILED` in `crates/wow-world-lifecycle/src/support.rs` now invokes `LogoutPlayer(true)` via `finalize_session_with_resurrection_catalogs(CharacterSelection)` matching C++ `MiscHandler.cpp:1083-1095`.)*
 
 - **Shared `SPELL_AURA_DUMMY` constant mismatch (`#32`/`#49`).**
   `crates/wow-data/src/spell/aura_types.rs` defines `SPELL_AURA_DUMMY = 0`, whereas C++ `SpellAuraDefines.h:95–99` defines `SPELL_AURA_NONE = 0` and `SPELL_AURA_DUMMY = 4`. Reconciling production consumers belongs to `#32`.
