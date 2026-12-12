@@ -12,12 +12,6 @@ pub(crate) use wow_world_core::session::RepresentedWargameInviteAcceptanceLikeCp
 
 #[cfg(test)]
 pub(crate) use wow_world_social::RepresentedSilencePartyTalkerLikeCpp;
-#[cfg(test)]
-pub(crate) use wow_world_social::{
-    RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp,
-    RepresentedCalendarRemoveEventLikeCpp, RepresentedDeclinePetitionLikeCpp,
-    RepresentedQueryPetitionLikeCpp, RepresentedSignPetitionLikeCpp,
-};
 
 #[cfg(test)]
 #[path = "../../unit_tests/session/social_requests/f3_shims.rs"]

@@ -26,12 +26,10 @@ pub(crate) mod loot_test_reexports {
         INVENTORY_SLOT_ITEM_START,
     };
     pub(crate) use wow_loot::{
-        CreatureLoot, LOOT_METHOD_ROUND_ROBIN_LIKE_CPP, LootClaimLease, LootEntry,
-        OwnedLootAuthority, ROLL_VOTE_GREED_LIKE_CPP, ROLL_VOTE_NEED_LIKE_CPP,
-        ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP, ROLL_VOTE_PASS_LIKE_CPP,
-        creature_loot_is_allowed_to_player_like_cpp, loot_is_looted_like_cpp,
-        mark_loot_allowed_for_player_like_cpp, mark_loot_item_looted_for_player_like_cpp,
-        prepare_represented_shared_loot_generation_like_cpp,
+        CreatureLoot, LootClaimLease, LootEntry, OwnedLootAuthority, ROLL_VOTE_GREED_LIKE_CPP,
+        ROLL_VOTE_NEED_LIKE_CPP, ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP,
+        ROLL_VOTE_PASS_LIKE_CPP, loot_is_looted_like_cpp,
+        mark_loot_item_looted_for_player_like_cpp,
         rebuild_represented_personal_loot_counts_like_cpp,
         rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp,
     };
@@ -47,15 +45,13 @@ pub(crate) mod loot_test_reexports {
     pub(crate) use wow_world_lifecycle::loot_template_rules::ItemTemplateAddonLootMetadataLikeCpp;
     pub(crate) use wow_world_loot::storage_plans::LootItemClaimCommitContextLikeCpp;
     pub(crate) use wow_world_loot::{
-        LOOT_SLOT_TYPE_ALLOW_LOOT_LIKE_CPP, LOOT_SLOT_TYPE_ROLL_ONGOING_LIKE_CPP,
-        LootStoreRandomProperties, loot_item_context, loot_type_for_client_like_cpp,
-        represented_loot_response_items_like_cpp, start_loot_roll_packet_like_cpp,
+        LootStoreRandomProperties, loot_type_for_client_like_cpp,
+        represented_loot_response_items_like_cpp,
     };
     pub(crate) use wow_world_loot_ops::{
         LOOT_MODE_DEFAULT_LIKE_CPP, LOOT_MODE_JUNK_FISH_LIKE_CPP, LootClaimPersistenceWorkerError,
         RepresentedGameObjectLootInstallObservationLikeCpp,
         generated_creature_loot_item_to_entry_like_cpp,
-        generated_shared_gameobject_loot_item_to_entry_like_cpp,
         record_represented_gameobject_chest_release_metadata_like_cpp,
         represented_gameobject_loot_install_observation_like_cpp,
         represented_loot_object_guid_like_cpp, spawn_loot_claim_persistence_worker_like_cpp,

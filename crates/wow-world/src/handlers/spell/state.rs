@@ -8,5 +8,4 @@
 
 #![cfg(test)]
 
-pub(super) use wow_world_lifecycle::LootTemplateRow;
 pub(super) use wow_world_lifecycle::loot_template_rules::*;

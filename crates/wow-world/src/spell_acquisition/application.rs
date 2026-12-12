@@ -22,24 +22,16 @@ mod tests;
 
 // Test-only re-exports: the application fixtures exercise the full seam.
 #[cfg(test)]
-pub(crate) use wow_world_spell::PreparedPlayerSpellAcquisitionLikeCpp;
-#[cfg(test)]
 pub(crate) use wow_world_spell::{
-    PlayerSpellAcquisitionPersistenceOutcomeLikeCpp, PlayerSpellAcquisitionPrepareErrorLikeCpp,
     PlayerSpellAcquisitionPublicationFaultPointLikeCpp,
-    PreparedPlayerSpellAcquisitionActionsLikeCpp, PreparedPlayerSpellAcquisitionOutcomeLikeCpp,
+    PreparedPlayerSpellAcquisitionOutcomeLikeCpp,
     apply_prepared_player_spell_acquisition_actions_like_cpp,
     apply_prepared_player_spell_acquisition_before_save_like_cpp,
     apply_prepared_player_spell_acquisition_like_cpp,
     apply_prepared_player_spell_acquisition_with_before_actions_like_cpp,
     apply_prepared_player_spell_acquisition_with_fault_like_cpp,
-    install_prepared_player_spell_acquisition_actions_runtime_like_cpp,
-    install_prepared_player_spell_acquisition_runtime_like_cpp,
-    persist_player_spell_acquisition_through_port_like_cpp,
     player_spell_acquisition_persistence_request_like_cpp,
     prepare_player_spell_acquisition_like_cpp,
-    validate_prepared_player_spell_acquisition_actions_runtime_like_cpp,
-    validate_prepared_player_spell_acquisition_runtime_like_cpp,
 };
 pub(crate) use wow_world_spell::{
     PlayerSpellAcquisitionRuntimeApplyErrorLikeCpp, PlayerSpellAcquisitionRuntimeLikeCpp,

@@ -2,7 +2,7 @@
 //!
 //! Separated from the talent.rs root under #662.
 
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use super::*;

@@ -3,8 +3,6 @@
 //! Split out of character_tests.rs under #628; assertions and
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
-use super::*;
-
 #[test]
 fn continue_login_no_longer_names_location_or_guild_statements() {
     let handler = concat!(

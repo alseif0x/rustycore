@@ -5,8 +5,6 @@
 
 use super::*;
 
-use wow_world_entities::represented_gameobject_icon_allows_interaction_like_cpp;
-
 fn game_obj_use_test_session_like_cpp(
     template: Option<wow_data::GameObjectQueryTemplateLikeCpp>,
 ) -> (crate::session::WorldSession, ObjectGuid, ObjectGuid) {

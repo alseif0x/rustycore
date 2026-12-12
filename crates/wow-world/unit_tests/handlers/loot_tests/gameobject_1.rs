@@ -4,7 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use wow_loot::{LOOT_METHOD_GROUP_LIKE_CPP, LOOT_METHOD_MASTER_LIKE_CPP};
 
 #[test]
 fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {

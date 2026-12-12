@@ -14,6 +14,7 @@ mod driver;
 mod dungeon_finding_handler_contexts;
 mod lifecycle;
 pub use lifecycle::PlayerSaveOutcomeLikeCpp;
+mod account_data_handler_contexts;
 mod arena_team_handler_contexts;
 mod battlenet_handler_contexts;
 mod calendar_handler_contexts;
@@ -24,24 +25,23 @@ mod collections_handler_contexts;
 mod combat;
 mod combat_handler_contexts;
 mod data_service_handler_contexts;
+mod effect_learning;
 mod gameobject_handler_contexts;
 mod group_application_handler_contexts;
 mod group_handler_contexts;
 mod guild_handler_contexts;
-mod player_handler_contexts;
-mod spell_handler_contexts;
-mod trade_handler_contexts;
-mod travel_handler_contexts;
-mod vehicle_handler_contexts;
-mod account_data_handler_contexts;
-mod effect_learning;
 mod instance_handler_contexts;
 mod instances;
 mod inventory_handler_contexts;
+mod player_handler_contexts;
 mod reputation_handler_contexts;
 mod social_contacts_handler_contexts;
 mod social_handler_contexts;
+mod spell_handler_contexts;
 mod support_handler_contexts;
+mod trade_handler_contexts;
+mod travel_handler_contexts;
+mod vehicle_handler_contexts;
 // #1263 F6-8D3a-1: the aggro commit of the admitted canonical executor;
 // world-server calls the same body.
 pub use wow_world_creature::{
@@ -55,12 +55,13 @@ pub use wow_world_creature::{
     AdmittedCreatureCombatPhaseInputsLikeCpp, AdmittedCreatureCombatPhasesOutcomeLikeCpp,
     AdmittedCreatureExecutionLikeCpp, AdmittedCreatureExecutionMapLikeCpp,
     AdmittedCreatureExecutionObjectLikeCpp, CommittedMapCreatureMelee,
-    CreatureExecutionAdmissionLikeCpp, CreatureExecutionLeaseLikeCpp, CreatureTextCatalogsLikeCpp,
-    CreatureExecutionOwnerLikeCpp, CreatureExecutionTransitionLikeCpp, deliver_admitted_creature_lifecycle_talks_like_cpp,
+    CreatureExecutionAdmissionLikeCpp, CreatureExecutionLeaseLikeCpp,
+    CreatureExecutionOwnerLikeCpp, CreatureExecutionTransitionLikeCpp, CreatureTextCatalogsLikeCpp,
     IsolatedCreatureExecutionOutcomeLikeCpp, MapPlayerCombatCall, NativePlayerDeathFailure,
     PendingMapPlayerDeath, SharedCreatureExecutionLeaseLikeCpp,
     capture_admitted_creature_execution_like_cpp,
     capture_admitted_creature_execution_on_manager_like_cpp,
+    deliver_admitted_creature_lifecycle_talks_like_cpp,
     run_admitted_creature_combat_phases_isolated_like_cpp,
     run_admitted_creature_combat_phases_on_locked_manager_like_cpp,
     run_admitted_creature_combat_phases_with_native_death,
@@ -74,7 +75,10 @@ use wow_world_creature::{
 };
 mod canonical_access;
 mod catalogs;
-pub use catalogs::{install_cinematic_sequences_store, install_condition_presence_catalog, install_serverside_spell_catalog, install_taxi_network_catalog};
+pub use catalogs::{
+    install_cinematic_sequences_store, install_condition_presence_catalog,
+    install_serverside_spell_catalog, install_taxi_network_catalog,
+};
 mod chat;
 mod collections;
 mod lifecycle_ops;
@@ -116,8 +120,7 @@ pub(crate) use auction_contracts::{
 mod battle_pet_adapter;
 #[cfg(test)]
 pub(crate) use battle_pet_adapter::{
-    RepresentedBattlePetCageOutcomeLikeCpp,
-    next_represented_battle_pet_guid_like_cpp,
+    RepresentedBattlePetCageOutcomeLikeCpp, next_represented_battle_pet_guid_like_cpp,
 };
 pub(crate) use wow_world_core::session::battle_pet_adapter::RepresentedBattlePetDataLikeCpp;
 #[cfg(test)]
@@ -130,8 +133,8 @@ pub(crate) use wow_world_inventory::{
 mod battleground_adapter;
 #[cfg(test)]
 pub(crate) use battleground_adapter::{
-    RepresentedBattlegroundQueueTypeIdLikeCpp,
-    RepresentedBattlemasterHelloLikeCpp, RepresentedBattlemasterJoinSkirmishLikeCpp,
+    RepresentedBattlegroundQueueTypeIdLikeCpp, RepresentedBattlemasterHelloLikeCpp,
+    RepresentedBattlemasterJoinSkirmishLikeCpp,
 };
 mod catalog_capabilities;
 pub use catalog_capabilities::AreaTriggerCatalogsLikeCpp;
@@ -155,16 +158,16 @@ pub(crate) use character_customization::{
 mod cinematic_adapter;
 mod collection_adapter;
 #[cfg(test)]
+pub(crate) use collection_adapter::RepresentedTransmogCriteriaEvent;
+#[cfg(test)]
 pub(crate) use collection_adapter::{
     AccountHeirloomSaveRowLikeCpp, AccountItemAppearanceSavePlanLikeCpp,
     AccountMountSaveRowLikeCpp, AccountToySaveRowLikeCpp, AccountTransmogIllusionSavePlanLikeCpp,
     DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP,
 };
-#[cfg(test)]
-pub(crate) use collection_adapter::RepresentedTransmogCriteriaEvent;
 mod connection_identity;
-pub use connection_identity::SessionState;
 pub(crate) use connection_identity::GLOBAL_CACHE_MASK_LIKE_CPP;
+pub use connection_identity::SessionState;
 mod construction;
 mod creature_aggro_contracts;
 pub use creature_aggro_contracts::CreatureAggroCandidateLikeCpp;
@@ -216,8 +219,7 @@ mod guild_inventory_contracts;
 pub(crate) use guild_inventory_contracts::RepresentedBankItemMoveLikeCpp;
 #[cfg(test)]
 pub(crate) use guild_inventory_contracts::{
-    RepresentedGuildRepairBankStateLikeCpp,
-    RepresentedGuildRepairBankWithdrawLikeCpp,
+    RepresentedGuildRepairBankStateLikeCpp, RepresentedGuildRepairBankWithdrawLikeCpp,
 };
 mod instance_bind_contracts;
 pub(crate) use instance_bind_contracts::RepresentedHomebindLikeCpp;
@@ -295,10 +297,10 @@ mod player_registry_binding;
 mod player_spell_records;
 pub(crate) use player_spell_records::RepresentedPlayerSkillStateLikeCpp;
 #[cfg(test)]
-use wow_world_spell::canonical_player_spell_runtime_like_cpp;
-#[cfg(test)]
 pub(crate) use wow_world_spell::RepresentedPlayerSpellRuntimeLikeCpp;
 pub(crate) use wow_world_spell::RepresentedPlayerSpellStateLikeCpp;
+#[cfg(test)]
+use wow_world_spell::canonical_player_spell_runtime_like_cpp;
 mod progression_adapters;
 mod quest_dialog;
 pub(crate) use quest_dialog::RepresentedAdventureMapStartQuestLikeCpp;
@@ -325,9 +327,7 @@ mod runtime_policy_access;
 mod social_requests;
 #[cfg(test)]
 pub(crate) use social_requests::{
-    RepresentedDeclinePetitionLikeCpp, RepresentedQueryPetitionLikeCpp,
-    RepresentedSignPetitionLikeCpp, RepresentedSilencePartyTalkerLikeCpp,
-    RepresentedWargameInviteAcceptanceLikeCpp,
+    RepresentedSilencePartyTalkerLikeCpp, RepresentedWargameInviteAcceptanceLikeCpp,
 };
 mod spell_click_values;
 pub(crate) use spell_click_values::RepresentedCanSeeSpellClickOutcomeLikeCpp;
@@ -404,11 +404,6 @@ use crate::session_policy::{
     LootDropRatesLikeCpp, PacketSpoofConfigLikeCpp, PlayerRegenerationRatesLikeCpp,
     ReputationRatesLikeCpp,
 };
-#[cfg(test)]
-use {
-    crate::runtime_plan::RuntimeEvent, creature_aggro_contracts::CreatureAiCanAttackDecisionLikeCpp,
-    std::sync::Mutex, wow_ai::CreatureAiKindLikeCpp,
-};
 use wow_constants::item::EnchantmentSlot;
 #[cfg(test)]
 use wow_constants::unit::UnitPvpFlags;
@@ -416,7 +411,8 @@ use wow_constants::unit::{UnitFlags, WeaponAttackType};
 #[cfg(test)]
 use wow_constants::{
     BuyResult, ItemEnchantmentType, ItemFlags3, ItemModifier, ItemQuality, ItemSubClassArmor,
-    ItemSubClassWeapon, SellResult, TypeId, UnitState, creature::CreatureTypeFlags,
+    ItemSubClassWeapon, SellResult, TypeId, UnitState,
+    creature::CreatureTypeFlags,
     item::{ItemBonusType, ItemFieldFlags2},
     movement::MovementFlag,
     shared::DifficultyFlags,
@@ -435,30 +431,29 @@ use wow_data::{
     DifficultyStore, DisableMgrLikeCpp, DungeonEncounterStore, DurabilityCostsStore,
     DurabilityQualityStore, EmotesStore, EmotesTextStore, FishingBaseSkillStoreLikeCpp,
     GameObjectDisplayInfoStore, GameObjectTemplateLifecycleStoreLikeCpp, GemPropertiesStore,
-    GraveyardStore, HeirloomStore, HotfixBlobCache, ItemAppearanceStore,
-    ItemBonusDb2Store, ItemChildEquipmentStore, ItemEffectStore, ItemExtendedCostStore,
+    GraveyardStore, HeirloomStore, HotfixBlobCache, ItemAppearanceStore, ItemBonusDb2Store,
+    ItemChildEquipmentStore, ItemEffectStore, ItemExtendedCostStore,
     ItemLimitCategoryConditionStore, ItemLimitCategoryStore, ItemModifiedAppearanceStore,
     ItemRandomEnchantmentTemplateStore, ItemRandomPropertiesStore, ItemRandomSuffixStore,
     ItemSearchNameStore, ItemSetSpellStore, ItemSetStore, ItemSpecOverrideStore, ItemStatsStore,
     ItemStore, LfgDungeonStoreLikeCpp, LfgDungeonsStore, LockStore, MapDifficultyStore,
     MapDifficultyXConditionStore, MapStore, MountCapabilityStore, MountDefinitionStoreLikeCpp,
     MountStore, MountTypeXCapabilityStore, MountXDisplayStore, MovieStore,
-    NpcSpellClickStoreLikeCpp, PhaseGroupStore, PhaseStore,
-    PlayerConditionStore, PlayerStatsStore, PvpItemStore,
-    RandPropPointsStore, RegenGameTablesLikeCpp, ScriptIdLikeCpp, ScriptNameInternerLikeCpp,
-    ShieldBlockRegularGameTableLikeCpp, SkillLineStore, SkillStore, SkillTiersStoreLikeCpp,
-    SpellAcquisitionCatalogLikeCpp, SpellAreaStoreLikeCpp, SpellAuraOptionsStore,
-    SpellAuraRestrictionsStore, SpellCategoryStore, SpellChainStoreLikeCpp,
+    NpcSpellClickStoreLikeCpp, PhaseGroupStore, PhaseStore, PlayerConditionStore, PlayerStatsStore,
+    PvpItemStore, RandPropPointsStore, RegenGameTablesLikeCpp, ScriptIdLikeCpp,
+    ScriptNameInternerLikeCpp, ShieldBlockRegularGameTableLikeCpp, SkillLineStore, SkillStore,
+    SkillTiersStoreLikeCpp, SpellAcquisitionCatalogLikeCpp, SpellAreaStoreLikeCpp,
+    SpellAuraOptionsStore, SpellAuraRestrictionsStore, SpellCategoryStore, SpellChainStoreLikeCpp,
     SpellCustomAttributeStoreLikeCpp, SpellDurationStore, SpellEquippedItemsStore,
     SpellGroupStackRuleStoreLikeCpp, SpellGroupStoreLikeCpp, SpellItemEnchantmentConditionStore,
     SpellItemEnchantmentStore, SpellLearnSkillStoreLikeCpp, SpellLearnSpellStoreLikeCpp,
     SpellLevelsStore, SpellLinkedStoreLikeCpp, SpellMiscStore, SpellPetAuraStoreLikeCpp,
     SpellProcStoreLikeCpp, SpellRadiusStore, SpellRangeStore, SpellRequiredStoreLikeCpp,
     SpellShapeshiftFormStore, SpellStore, SpellTargetPositionStoreLikeCpp,
-    SpellTargetRestrictionsStore, SpellThreatStoreLikeCpp, TactKeyStore,
-    TalentStore, TavernAreaTriggerStoreLikeCpp, ToyStore, TrainerStoreLikeCpp,
-    TransmogSetItemStore, TrinityStringStoreLikeCpp, VehicleAccessoryStoreLikeCpp,
-    VehicleSeatStore, VehicleStore, WorldSafeLocStore, is_player_meeting_condition_like_cpp,
+    SpellTargetRestrictionsStore, SpellThreatStoreLikeCpp, TactKeyStore, TalentStore,
+    TavernAreaTriggerStoreLikeCpp, ToyStore, TrainerStoreLikeCpp, TransmogSetItemStore,
+    TrinityStringStoreLikeCpp, VehicleAccessoryStoreLikeCpp, VehicleSeatStore, VehicleStore,
+    WorldSafeLocStore, is_player_meeting_condition_like_cpp,
     progression_rewards::{
         ContentTuningStore, CurvePointStore, CurveStore, FactionStore, FactionTemplateStore,
         FriendshipRepReactionStore, NumTalentsAtLevelStore, ParagonReputationStore,
@@ -486,14 +481,6 @@ use wow_data::{
     SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
     spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
-use wow_entities::{
-    ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,
-    PlayerQuestGameplayState,
-};
-#[cfg(test)]
-use wow_entities::{
-    PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp, PlayerTeleportStateLikeCpp,
-};
 #[cfg(test)]
 use wow_entities::{
     AccessorObjectKind, ActiveState, ApplyEnchantmentEffectAction, ApplyEnchantmentEffectRef,
@@ -506,6 +493,20 @@ use wow_entities::{
     PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery, SendNewItemDisplayText,
     SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle, VisibleItemValues,
     explored_zones_db_string_from_blocks_like_cpp,
+};
+use wow_entities::{
+    ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,
+    PlayerQuestGameplayState,
+};
+#[cfg(test)]
+use wow_entities::{
+    PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp, PlayerTeleportStateLikeCpp,
+};
+#[cfg(test)]
+use {
+    crate::runtime_plan::RuntimeEvent,
+    creature_aggro_contracts::CreatureAiCanAttackDecisionLikeCpp, std::sync::Mutex,
+    wow_ai::CreatureAiKindLikeCpp,
 };
 // Test-only: the session admission fixtures compare against the player slot end.
 #[cfg(test)]
@@ -535,17 +536,17 @@ use wow_packet::packets::item::{InventoryChangeFailure, ItemEnchantTimeUpdate, I
 use wow_packet::packets::misc::{
     AccountHeirloom, AccountToy, BuyFailed, SellResponse, TRADE_SLOT_COUNT_LIKE_CPP,
 };
-use wow_social::group::{GroupRegistry, PendingInvites};
 #[cfg(test)]
 use wow_social::group::{GroupInstanceResetMethodLikeCpp, GroupInstanceResetResultLikeCpp};
+use wow_social::group::{GroupRegistry, PendingInvites};
 
 #[cfg(test)]
 pub(crate) use wow_constants::rest::{
     REST_STATE_NORMAL_LIKE_CPP, REST_STATE_RAF_LINKED_LIKE_CPP, REST_STATE_RESTED_LIKE_CPP,
 };
-pub(crate) use wow_world_core::session::PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::PLAYER_FLAGS_IN_PVP_LIKE_CPP;
+pub(crate) use wow_world_core::session::PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::{
     AFLAG_NOCASTER_LIKE_CPP, AFLAG_SCALABLE_LIKE_CPP, BATTLE_PET_FLAG_FANFARE_NEEDED_LIKE_CPP,

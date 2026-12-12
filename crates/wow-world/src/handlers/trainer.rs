@@ -35,17 +35,9 @@ use wow_packet::packets::spell::PlaySpellVisualKit;
 #[cfg(test)]
 use crate::session::WorldSession;
 #[cfg(test)]
-use wow_world_application::{
-    TrainerBattlePetProofLikeCpp, TrainerListOfferResultLikeCpp, TrainerOfferDecisionLikeCpp,
-    TrainerOfferInputLikeCpp, TrainerOfferPreflightLikeCpp, TrainerUnavailableReasonLikeCpp,
-    finish_trainer_offer_after_projection_like_cpp, prepare_trainer_offer_like_cpp,
-    resolve_creature_trainer_like_cpp, trainer_list_required_npc_flags_like_cpp,
-    trainer_price_like_cpp,
-};
+use wow_world_application::TrainerOfferDecisionLikeCpp;
 #[cfg(test)]
 use wow_world_player_conditions::TrainerAdmissionProofLikeCpp;
-#[cfg(test)]
-use wow_world_player_conditions::trainer_condition_admission_proof_like_cpp;
 
 // ── Handler registrations ─────────────────────────────────────────────────────
 

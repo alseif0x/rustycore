@@ -6,13 +6,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::finalization::{FinalizationMode, FinalizationOutcome, FinalizationStep};
+use crate::finalization::FinalizationOutcome;
 use crate::handlers::quest::PlayerQuestStatus;
 use crate::session::{InventoryItem, WorldSession};
 use wow_constants::{BuyResult, EnchantmentSlot, InventoryResult};
 use wow_core::{ObjectGuid, Position};
 use wow_entities::SwapItemPreflightPlan;
-use wow_packet::WorldPacket;
 use wow_packet::packets::item::{
     AutoEquipItem, AutoEquipItemSlot, AutoStoreBagItem, SwapInvItem, SwapItem,
 };
@@ -33,31 +32,11 @@ pub(crate) fn skill_non_durable_tombstones(session: &WorldSession) -> BTreeSet<u
     state.player_skill_non_durable_tombstones_like_cpp(hub)
 }
 
-pub(crate) async fn exec_finalization_step(
-    session: &mut WorldSession,
-    step: FinalizationStep,
-    mode: FinalizationMode,
-    item_guid_generator: &wow_core::ObjectGuidGenerator,
-) -> FinalizationOutcome {
-    wow_world_application::execute_finalization_step(session, step, mode, item_guid_generator).await
-}
-
 pub(crate) async fn process_periodic_save(session: &mut WorldSession) {
     let generators = session.id_generators_for_test_like_cpp();
     wow_world_application::process_pending_periodic_player_save_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
-    )
-    .await
-}
-
-pub(crate) async fn process_periodic_save_with_gen(
-    session: &mut WorldSession,
-    item_guid_generator: &wow_core::ObjectGuidGenerator,
-) {
-    wow_world_application::process_pending_periodic_player_save_with_generator_like_cpp(
-        session,
-        item_guid_generator,
     )
     .await
 }
@@ -71,21 +50,6 @@ pub(crate) async fn commit_talent_reset_at(
         session,
         now_secs,
         no_reset_talent_cost,
-    )
-    .await
-}
-
-pub(crate) async fn confirm_respec_wipe_with_gen(
-    session: &mut WorldSession,
-    item_guid_generator: &wow_core::ObjectGuidGenerator,
-    no_reset_talent_cost: bool,
-    packet: WorldPacket,
-) {
-    wow_world_application::handle_confirm_respec_wipe_with_generator_like_cpp(
-        session,
-        item_guid_generator,
-        no_reset_talent_cost,
-        packet,
     )
     .await
 }

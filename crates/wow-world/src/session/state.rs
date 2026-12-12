@@ -6,13 +6,7 @@
 
 use std::sync::Arc;
 
-#[cfg(test)]
-use super::AtomicUsize;
-#[cfg(test)]
-use super::BTreeMap;
 use super::HashMap;
-#[cfg(test)]
-use super::RepresentedAreaZoneCriteriaLikeCpp;
 
 pub(crate) use wow_world_spell::SessionSpellState;
 

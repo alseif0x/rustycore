@@ -18,36 +18,20 @@
 //! Every handler body now lives in `wow-world-social`; this module is mounted
 //! only for the test build and keeps the scenario entry points.
 
-use tracing::debug;
-
 use crate::session::mailbox::{SendAddonIfRegisteredLikeCppCommand, SessionCommand};
-use wow_chat::hyperlinks::check_all_links_shape_like_cpp;
-use wow_chat::validation::validate_message_like_cpp;
 use wow_constants::UnitState;
 use wow_core::ObjectGuid;
-use wow_core::guid::HighGuid;
 
-use wow_packet::packets::chat::{
-    CTextEmote, ChatAddonMessage, ChatAddonMessageTargeted, ChatAddonMessageWhisper, ChatMessage,
-    ChatMessageAfk, ChatMessageChannel, ChatMessageDnd, ChatMessageEmote, ChatMessageWhisper,
-    ChatMsg, ChatPkt, ChatPlayerNotfound, ChatRegisterAddonPrefixes, ChatReportFiltered,
-    ChatReportIgnored, EmoteClient, EmoteMessage, PrintNotification, STextEmote, UpdateAadcStatus,
-    UpdateAadcStatusResponse,
-};
-use wow_packet::{ClientPacket, ServerPacket};
-use wow_social::group::GroupInfo;
+use wow_packet::ServerPacket;
+use wow_packet::packets::chat::{ChatMsg, ChatPkt};
 
-use crate::session::{
-    ChatFloodThrottleIndexLikeCpp, ChatPolicyCatalogsLikeCpp, PlayerAwayModeLikeCpp, WorldSession,
-    player_team_for_race_cpp,
-};
+use crate::session::{ChatPolicyCatalogsLikeCpp, WorldSession};
 
 /// Chat constants and emote ids consumed by the chat scenario module; the
 /// text-emote body moved to `wow_world_social::text_emote` (#1363 slice 4a).
 pub(crate) use wow_world_social::{
     ANIM_MOUNT_SPECIAL_LIKE_CPP, EMOTE_STATE_DANCE_LIKE_CPP, EMOTE_STATE_SIT_LIKE_CPP,
-    GM_SILENCE_AURA_LIKE_CPP, LANG_ADDON_LIKE_CPP, LANG_ADDON_LOGGED_LIKE_CPP,
-    LANG_UNIVERSAL_LIKE_CPP, secs_to_full_time_string_like_cpp,
+    LANG_ADDON_LIKE_CPP,
 };
 
 mod ops_2;

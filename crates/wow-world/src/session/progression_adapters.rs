@@ -7,7 +7,7 @@
 //! (#1363 slice 7c).
 
 #[cfg(test)]
-use super::{WorldSession, catalogs};
+use super::WorldSession;
 #[cfg(test)]
 use wow_constants::quest::QUEST_OBJECTIVE_PLAYERKILLS_LIKE_CPP;
 

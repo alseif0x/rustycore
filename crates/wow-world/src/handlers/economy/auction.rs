@@ -10,10 +10,9 @@
 
 #[cfg(test)]
 mod session_shims {
-    use wow_packet::WorldPacket;
+
     use wow_packet::packets::misc::{
-        AuctionListItems, AuctionPlaceBid, AuctionRemoveItem, AuctionReplicateItems,
-        AuctionSellItem,
+        AuctionPlaceBid, AuctionRemoveItem, AuctionReplicateItems, AuctionSellItem,
     };
 
     use crate::session::WorldSession;
@@ -55,10 +54,7 @@ mod session_shims {
                 .await;
         }
 
-        pub(crate) async fn handle_auctionable_token_sell(
-            &mut self,
-            pkt: wow_packet::WorldPacket,
-        ) {
+        pub(crate) async fn handle_auctionable_token_sell(&mut self, pkt: wow_packet::WorldPacket) {
             self.build_auction_handler_cx_like_cpp()
                 .handle_auctionable_token_sell(pkt)
                 .await;
@@ -73,10 +69,7 @@ mod session_shims {
                 .await;
         }
 
-        pub(crate) async fn handle_commerce_token_get_log(
-            &mut self,
-            pkt: wow_packet::WorldPacket,
-        ) {
+        pub(crate) async fn handle_commerce_token_get_log(&mut self, pkt: wow_packet::WorldPacket) {
             self.build_auction_handler_cx_like_cpp()
                 .handle_commerce_token_get_log(pkt)
                 .await;

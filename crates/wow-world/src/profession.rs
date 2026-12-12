@@ -14,9 +14,7 @@ pub(crate) use wow_world_spell::{
 };
 #[cfg(test)]
 pub(crate) use wow_world_spell::{
-    NO_PRIMARY_PROFESSION_EQUIPMENT_SLOT_LIKE_CPP, PlannedPrimaryProfessionLikeCpp,
-    PrimaryProfessionCapacityAnalysisLikeCpp, PrimaryProfessionEquipmentSlotLikeCpp,
-    PrimaryProfessionSlotNormalizationLikeCpp, PrimaryProfessionSlotNormalizationReasonLikeCpp,
+    PlannedPrimaryProfessionLikeCpp, PrimaryProfessionEquipmentSlotLikeCpp,
 };
 
 impl WorldSession {

@@ -3,20 +3,6 @@
 
 //! Private player capability handlers extracted from the legacy misc owner.
 
-use tracing::{debug, warn};
-use wow_constants::{ClientOpcodes, UnitStandStateType};
-use wow_handler::{PacketProcessing, SessionStatus};
-
-use crate::session::registry::PacketHandlerEntry;
-use wow_packet::ClientPacket;
-use wow_packet::packets::character::SetTitle;
-use wow_packet::packets::item::{GetItemPurchaseData, SetItemPurchaseData};
-use wow_packet::packets::misc::{FarSight, StandStateChange};
-use wow_packet::packets::spell::SetActionButton;
-
-use super::item_purchase_contents_from_extended_cost;
-use crate::entity_update_bridge::player_values_update_to_update_object;
-
 #[cfg(test)]
 mod test_shims;
 
