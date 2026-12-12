@@ -448,12 +448,6 @@
       "reason": "Static-data rows still reuse mutable entity-domain types."
     },
     {
-      "from": "wow-data",
-      "to": "wow-movement",
-      "tracking_issue": 584,
-      "reason": "Static-data loaders still reuse movement runtime types."
-    },
-    {
       "from": "wow-instances",
       "to": "wow-data",
       "tracking_issue": 584,

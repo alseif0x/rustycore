@@ -7,10 +7,25 @@
 
 use std::collections::HashMap;
 
-use wow_movement::{JumpChargeParams, JumpChargeSpec};
-
 pub const SPEED_CHARGE_LIKE_CPP: f32 = 42.0;
 pub const MOVEMENT_GRAVITY_LIKE_CPP: f32 = 19.291_105_270_385_74_f32;
+
+/// Immutable static-data speed/time specification for one `jump_charge_params` row.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum JumpChargeSpecLikeCpp {
+    Speed(f32),
+    MoveTimeSeconds(f32),
+}
+
+/// Immutable static-data record loaded by C++ `ObjectMgr::LoadJumpChargeParams`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JumpChargeParamsEntryLikeCpp {
+    pub spec: JumpChargeSpecLikeCpp,
+    pub jump_gravity: f32,
+    pub spell_visual_id: Option<u32>,
+    pub progress_curve_id: Option<u32>,
+    pub parabolic_curve_id: Option<u32>,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct JumpChargeParamsRowLikeCpp {
@@ -37,7 +52,7 @@ pub struct JumpChargeParamsLoadReportLikeCpp {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct JumpChargeParamsStoreLikeCpp {
-    params_by_id: HashMap<i32, JumpChargeParams>,
+    params_by_id: HashMap<i32, JumpChargeParamsEntryLikeCpp>,
 }
 
 pub struct JumpChargeParamsLoadOutcomeLikeCpp {
@@ -72,11 +87,11 @@ impl JumpChargeParamsStoreLikeCpp {
             }
 
             let spec = if row.treat_speed_as_move_time_seconds {
-                JumpChargeSpec::MoveTimeSeconds(value)
+                JumpChargeSpecLikeCpp::MoveTimeSeconds(value)
             } else {
-                JumpChargeSpec::Speed(value)
+                JumpChargeSpecLikeCpp::Speed(value)
             };
-            let mut params = JumpChargeParams {
+            let mut params = JumpChargeParamsEntryLikeCpp {
                 spec,
                 jump_gravity,
                 spell_visual_id: None,
@@ -135,7 +150,10 @@ impl JumpChargeParamsStoreLikeCpp {
         }
     }
 
-    pub fn get_jump_charge_params_like_cpp(&self, id: i32) -> Option<&JumpChargeParams> {
+    pub fn get_jump_charge_params_like_cpp(
+        &self,
+        id: i32,
+    ) -> Option<&JumpChargeParamsEntryLikeCpp> {
         self.params_by_id.get(&id)
     }
 
@@ -187,7 +205,7 @@ mod tests {
         assert_eq!(outcome.report.rows_seen, 1);
         assert_eq!(outcome.report.loaded_params, 1);
         let loaded = outcome.store.get_jump_charge_params_like_cpp(7).unwrap();
-        assert_eq!(loaded.spec, JumpChargeSpec::MoveTimeSeconds(30.0));
+        assert_eq!(loaded.spec, JumpChargeSpecLikeCpp::MoveTimeSeconds(30.0));
         assert_close(loaded.jump_gravity, 10.0);
         assert_eq!(loaded.spell_visual_id, Some(10));
         assert_eq!(loaded.progress_curve_id, Some(20));
@@ -204,7 +222,10 @@ mod tests {
             JumpChargeParamsStoreLikeCpp::from_rows_like_cpp([invalid], |_| true, |_| true);
 
         let loaded = outcome.store.get_jump_charge_params_like_cpp(8).unwrap();
-        assert_eq!(loaded.spec, JumpChargeSpec::Speed(SPEED_CHARGE_LIKE_CPP));
+        assert_eq!(
+            loaded.spec,
+            JumpChargeSpecLikeCpp::Speed(SPEED_CHARGE_LIKE_CPP)
+        );
         assert_close(loaded.jump_gravity, MOVEMENT_GRAVITY_LIKE_CPP);
         assert_eq!(outcome.report.corrected_invalid_speeds, [(8, 0.0)]);
         assert_eq!(outcome.report.corrected_invalid_jump_gravities, [(8, -1.0)]);
@@ -250,7 +271,7 @@ mod tests {
                 .get_jump_charge_params_like_cpp(10)
                 .unwrap()
                 .spec,
-            JumpChargeSpec::Speed(2.0)
+            JumpChargeSpecLikeCpp::Speed(2.0)
         );
     }
 }

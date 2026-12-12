@@ -44,7 +44,6 @@ pub mod maps_world;
 pub mod misc_generated;
 pub mod mount;
 pub mod phase;
-pub mod taxi_network;
 pub mod phasing;
 pub mod player;
 pub mod poi;
@@ -66,6 +65,7 @@ pub mod spell_click;
 pub mod spell_db2;
 mod spell_info_keys;
 pub mod spell_item_enchantment;
+pub mod taxi_network;
 pub mod terrain_swap;
 pub mod trainer;
 pub mod trait_tree;
@@ -80,15 +80,6 @@ pub mod xp;
 pub use access_requirement::{
     AccessRequirementLikeCpp, AccessRequirementLoadOutcomeLikeCpp,
     AccessRequirementLoadReportLikeCpp, AccessRequirementRowLikeCpp, AccessRequirementStoreLikeCpp,
-};
-pub use creature_text::{
-    CreatureTextEntryLikeCpp, CreatureTextRangeLikeCpp, CreatureTextStoreLikeCpp,
-    DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP, DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP,
-    DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP, SMART_ACTION_TALK_LIKE_CPP, SMART_EVENT_AGGRO_LIKE_CPP,
-    SMART_EVENT_DEATH_LIKE_CPP, SMART_EVENT_EVADE_LIKE_CPP, SMART_EVENT_JUST_CREATED_LIKE_CPP,
-    SMART_EVENT_JUST_SUMMONED_LIKE_CPP, SMART_EVENT_RESPAWN_LIKE_CPP,
-    SMART_SCRIPT_TYPE_CREATURE_LIKE_CPP, SmartTalkBindingLikeCpp, SmartTalkCatalogLikeCpp,
-    SmartTalkTriggerKindLikeCpp, SoundKitPlayTypeLikeCpp,
 };
 pub use area::{
     AREA_FLAG_ALLIANCE_RESTING_LIKE_CPP, AREA_FLAG_ALLOW_HEARTH_AND_RESURRECT_FROM_AREA_LIKE_CPP,
@@ -158,6 +149,15 @@ pub use creature::{
 };
 pub use creature::{
     CreatureModelInfoLikeCpp, CreatureModelInfoRowLikeCpp, CreatureModelInfoStoreLikeCpp,
+};
+pub use creature_text::{
+    CreatureTextEntryLikeCpp, CreatureTextRangeLikeCpp, CreatureTextStoreLikeCpp,
+    DEFAULT_LISTEN_RANGE_SAY_LIKE_CPP, DEFAULT_LISTEN_RANGE_TEXTEMOTE_LIKE_CPP,
+    DEFAULT_LISTEN_RANGE_YELL_LIKE_CPP, SMART_ACTION_TALK_LIKE_CPP, SMART_EVENT_AGGRO_LIKE_CPP,
+    SMART_EVENT_DEATH_LIKE_CPP, SMART_EVENT_EVADE_LIKE_CPP, SMART_EVENT_JUST_CREATED_LIKE_CPP,
+    SMART_EVENT_JUST_SUMMONED_LIKE_CPP, SMART_EVENT_RESPAWN_LIKE_CPP,
+    SMART_SCRIPT_TYPE_CREATURE_LIKE_CPP, SmartTalkBindingLikeCpp, SmartTalkCatalogLikeCpp,
+    SmartTalkTriggerKindLikeCpp, SoundKitPlayTypeLikeCpp,
 };
 pub use currency::{CurrencyTypesEntry, CurrencyTypesStore};
 pub use db2_hotfix::Db2HotfixRemovalStoreLikeCpp;
@@ -277,9 +277,9 @@ pub use item::{
 pub use item::{ItemRandomSuffixEntry, ItemRandomSuffixStore};
 pub use item::{ItemRecord, ItemStore};
 pub use jump_charge::{
-    JumpChargeParamsLoadOutcomeLikeCpp, JumpChargeParamsLoadReportLikeCpp,
-    JumpChargeParamsRowLikeCpp, JumpChargeParamsStoreLikeCpp, MOVEMENT_GRAVITY_LIKE_CPP,
-    SPEED_CHARGE_LIKE_CPP,
+    JumpChargeParamsEntryLikeCpp, JumpChargeParamsLoadOutcomeLikeCpp,
+    JumpChargeParamsLoadReportLikeCpp, JumpChargeParamsRowLikeCpp, JumpChargeParamsStoreLikeCpp,
+    JumpChargeSpecLikeCpp, MOVEMENT_GRAVITY_LIKE_CPP, SPEED_CHARGE_LIKE_CPP,
 };
 pub use lfg::{
     LFG_FLAG_SEASONAL_LIKE_CPP, LFG_TYPE_DUNGEON_LIKE_CPP, LFG_TYPE_HEROIC_LIKE_CPP,
@@ -306,11 +306,6 @@ pub use maps_world::{
     UiMapAssignmentStore, UiMapEntry, UiMapLinkEntry, UiMapLinkStore, UiMapStore,
     WmoAreaTableEntry, WmoAreaTableStore, WorldEffectEntry, WorldEffectStore, WorldMapOverlayEntry,
     WorldMapOverlayStore,
-};
-pub use taxi_network::{
-    TAXI_NODE_FLAG_IGNORE_FOR_FIND_NEAREST, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
-    TAXI_NODE_FLAG_SHOW_ON_HORDE_MAP, TAXI_NODE_FLAG_USE_PLAYER_FAVORITE_MOUNT,
-    TAXI_PATH_NODE_FLAG_STOP, TAXI_PATH_NODE_FLAG_TELEPORT, TaxiNetworkCatalogLikeCpp,
 };
 pub use misc_generated::{
     AdventureJournalEntry, AdventureJournalStore, AdventureMapPoiEntry, AdventureMapPoiStore,
@@ -566,6 +561,11 @@ pub use spell_item_enchantment::{
     SpellEnchantProcEntryLikeCpp, SpellEnchantProcLoadErrorLikeCpp,
     SpellEnchantProcLoadOutcomeLikeCpp, SpellEnchantProcRowLikeCpp, SpellEnchantProcStoreLikeCpp,
     SpellItemEnchantmentEntry, SpellItemEnchantmentStore,
+};
+pub use taxi_network::{
+    TAXI_NODE_FLAG_IGNORE_FOR_FIND_NEAREST, TAXI_NODE_FLAG_SHOW_ON_ALLIANCE_MAP,
+    TAXI_NODE_FLAG_SHOW_ON_HORDE_MAP, TAXI_NODE_FLAG_USE_PLAYER_FAVORITE_MOUNT,
+    TAXI_PATH_NODE_FLAG_STOP, TAXI_PATH_NODE_FLAG_TELEPORT, TaxiNetworkCatalogLikeCpp,
 };
 pub use terrain_swap::{TerrainSwapInfo, TerrainSwapStore};
 pub use trainer::{

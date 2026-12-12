@@ -18,4 +18,3 @@ wow-persistence = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true }
-wow-movement = { workspace = true }
