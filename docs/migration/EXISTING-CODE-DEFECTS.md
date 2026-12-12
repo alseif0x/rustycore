@@ -44,8 +44,8 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - ~~**`SMSG_HOTFIX_CONNECT` routed over primary socket instead of Realm (`#12`).**~~
   Fixed: `crates/wow-world-lifecycle/src/data_service_handlers.rs` routes `SMSG_HOTFIX_CONNECT` via `send_packet_realm(&response)` matching C++ `Opcodes.cpp:1566`.
 
-- **Save projection clamps Detached health to `max_health` (`#584`).**
-  `player_save_header_like_cpp` (`crates/wow-world-core/src/session/player_save_owner.rs:581–633`) now reads canonical `Player` level/map/position and writes `unit.data().health` directly while `Active` (matching C++ `Player.cpp:19422, 19557`), but still clamps `health` to `max_health` when `PlayerResidenceLikeCpp::Detached`.
+- ~~**Save projection clamps Detached health to `max_health` (`#584`).**~~
+  Fixed: `player_save_header_like_cpp` (`crates/wow-world-core/src/session/player_save_owner.rs`) now writes `unit.data().health` directly regardless of `Active` or `Detached` map residence, matching C++ `Player::SaveToDB` (`Player.cpp:19422, 19557`).
 
 - **Progression arithmetic/catalog discrepancies (`#48`/L18):**
   - **Rest consumption:** Rust uses `i64` truncation toward zero vs C++ `AddPct(uint32&, float)` (`RestMgr.cpp:125–138`, `Util.h:71–87`).
