@@ -764,16 +764,13 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         .expect("canonical handle");
 
     assert!(session.set_player_trainer_interaction_like_cpp(source_guid, 77));
-    assert!(session.replace_player_gossip_options_like_cpp(vec![option.clone()]));
+    assert!(replace_gossip_options(&mut session, vec![option.clone()]));
     assert_eq!(
         session.player_interaction_source_guid_like_cpp(),
         Some(source_guid)
     );
     assert!(session.player_trainer_interaction_matches_like_cpp(source_guid, 77));
-    assert_eq!(
-        session.player_gossip_option_like_cpp(7),
-        Some(option.clone())
-    );
+    assert_eq!(gossip_option(&session, 7), Some(option.clone()));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -783,7 +780,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.player_gossip_option_like_cpp(7), Some(option));
+    assert_eq!(gossip_option(&session, 7), Some(option));
 
     let replacement_source = test_creature_guid(575);
     let mut replacement = Box::new(Player::new(Some(2), false));
@@ -804,9 +801,9 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         session.resolved_player_interaction_trainer_id_like_cpp(),
         None
     );
-    assert_eq!(session.player_gossip_option_like_cpp(7), None);
+    assert_eq!(gossip_option(&session, 7), None);
     assert!(!session.set_player_interaction_source_like_cpp(source_guid));
-    assert!(!session.replace_player_gossip_options_like_cpp(Vec::new()));
+    assert!(!replace_gossip_options(&mut session, Vec::new()));
     assert_eq!(
         canonical
             .lock()

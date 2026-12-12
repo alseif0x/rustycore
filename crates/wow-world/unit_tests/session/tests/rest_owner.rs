@@ -386,7 +386,7 @@ fn rest_queries_preserve_loaded_flags_and_initialized_masks_on_active_and_detach
                         })
                         .unwrap();
                     let resting = if initialized { mask != 0 } else { loaded };
-                    assert_eq!(session.resolved_visible_resting_like_cpp(), Some(resting));
+                    assert_eq!(visible_resting(&session), Some(resting));
                     assert_eq!(
                         session.resolved_player_flags_for_rest_state_save_like_cpp(),
                         Some(
@@ -438,7 +438,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
         .progression
         .rest_mgr_test_fixture_like_cpp
         .represented_rest_flag_mask_like_cpp = REST_FLAG_IN_CITY_LIKE_CPP;
-    assert_eq!(session.resolved_visible_resting_like_cpp(), None);
+    assert_eq!(visible_resting(&session), None);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 99.0);
     assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
     assert_eq!(
@@ -455,7 +455,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
         session.mutate_player_rest_state_like_cpp(|_| panic!("missing owner")),
         None::<()>
     );
-    assert_eq!(session.resolved_visible_resting_like_cpp(), None);
+    assert_eq!(visible_resting(&session), None);
     assert_eq!(
         session.resolved_player_flags_for_rest_state_save_like_cpp(),
         None

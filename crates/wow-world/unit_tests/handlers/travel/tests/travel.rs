@@ -499,7 +499,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
         true
     ));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 10);
-    assert!(session.update_zone_represented_like_cpp(20, 20));
+    assert!(update_zone(&mut session, 20, 20));
     assert!(
         session.represented_is_resting_like_cpp(),
         "pre-teleport city rest flag should be active before moving to wilderness"
@@ -556,7 +556,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     };
     let mut send_rx = Some(send_rx);
     for disconnected in [false, true] {
-        assert!(session.update_zone_represented_without_rest_update_packet_like_cpp(20, 20));
+        assert!(update_zone_no_rest_pkt(&mut session, 20, 20));
         assert!(session.represented_is_resting_like_cpp());
         if disconnected {
             drop(send_rx.take());

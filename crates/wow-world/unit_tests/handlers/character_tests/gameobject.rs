@@ -34,15 +34,10 @@ async fn gossip_select_accepts_represented_goober_menu_and_removes_feign_like_cp
             },
         );
     session.set_player_interaction_source_like_cpp(goober);
-    assert!(session.replace_player_gossip_options_like_cpp(vec![
-        crate::session::GossipOptionInfo {
-            gossip_option_id: 71,
-            menu_id: GOSSIP_ID,
-            order_index: 0,
-            option_npc: 0,
-            action_menu_id: 0,
-        },
-    ]));
+    assert!(replace_gossip_options(
+        &mut session,
+        vec![gossip_opt(71, GOSSIP_ID, 0, 0, 0)],
+    ));
 
     session
         .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
@@ -160,15 +155,10 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
                 },
             );
         session.set_player_interaction_source_like_cpp(gameobject);
-        assert!(session.replace_player_gossip_options_like_cpp(vec![
-            crate::session::GossipOptionInfo {
-                gossip_option_id: 81,
-                menu_id: GOSSIP_ID,
-                order_index: 0,
-                option_npc: 0,
-                action_menu_id: 0,
-            },
-        ]));
+        assert!(replace_gossip_options(
+            &mut session,
+            vec![gossip_opt(81, GOSSIP_ID, 0, 0, 0)],
+        ));
         if in_taxi {
             session.set_taxi_flight_state_like_cpp(
                 RepresentedTaxiFlightNodeLikeCpp {
@@ -248,22 +238,13 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
             },
         );
     session.set_player_interaction_source_like_cpp(goober);
-    assert!(session.replace_player_gossip_options_like_cpp(vec![
-        crate::session::GossipOptionInfo {
-            gossip_option_id: 91,
-            menu_id: GOSSIP_ID,
-            order_index: 0,
-            option_npc: 6, // Banker is invalid for every C++ GameObject menu.
-            action_menu_id: 0,
-        },
-        crate::session::GossipOptionInfo {
-            gossip_option_id: 92,
-            menu_id: GOSSIP_ID,
-            order_index: 1,
-            option_npc: 10, // Auctioneer is also invalid for every C++ GameObject menu.
-            action_menu_id: 0,
-        },
-    ]));
+    assert!(replace_gossip_options(
+        &mut session,
+        vec![
+            gossip_opt(91, GOSSIP_ID, 0, 6, 0), // Banker is invalid for every C++ GameObject menu.
+            gossip_opt(92, GOSSIP_ID, 1, 10, 0), // Auctioneer is also invalid for every C++ GameObject menu.
+        ],
+    ));
 
     session
         .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {

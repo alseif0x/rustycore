@@ -182,24 +182,10 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/social_quest_test_shims.rs",
-      "observed_lines": 76,
-      "ceiling_lines": 76,
-      "split": "cfg(test) method-syntax entry points for the social, gossip and session-visibility bodies moved in #1363 slices 12b5-12b6 to wow-world-instances, wow-world-social, wow-world-character, wow-world-quest and wow-world-entities: one-call forwards the scenarios call, and the field-split forwards (owned group membership, duel arbiter) whose production callers now name the split. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slices 12b5-12b6: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 88 -> 76 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/spell_state_session_test_shims.rs",
       "observed_lines": 88,
       "ceiling_lines": 88,
       "split": "cfg(test) method-syntax entry points for the spell-state bodies moved in #1363 slice 12b3 to wow-world-spell: one-call forwards the scenarios call, and the spell-row and mount-source reads, which have no production caller. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b3: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 103 -> 88 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/instance_session_test_shims.rs",
-      "observed_lines": 72,
-      "ceiling_lines": 72,
-      "split": "cfg(test) world-state and instance-admission entry points (#1363 slice 11b): one-call method forwards to the bodies moved to wow-world-instances (instance_session: the explored-zones snapshot, the area and zone updates, the tavern resting flag, the create-map side effects, player context, active instance lock and instance owner) that the scenarios and F3 shims call, so no call site changes; and the two split wrappers of session/instances/instance.rs that only the scenarios still call (resolved_player_recent_instance_id_like_cpp, set_represented_player_recent_instance_like_cpp), moved verbatim. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 11b: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 107 -> 72 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {
@@ -228,13 +214,6 @@
       "observed_lines": 241,
       "ceiling_lines": 241,
       "split": "cfg(test) quest packet-handler entry points (#1363 slice 6c): the former handlers/quest/handlers/test_shims.rs moved verbatim; the six #[cfg(test)] wrappers that were nested in production impls of handlers/quest/handlers.rs and handlers/quest/handlers/{queries,acceptance,reward_flow}.rs (handle_adventure_map_start_quest, handle_quest_giver_status_query, handle_quest_giver_accept_quest, handle_quest_confirm_accept, handle_quest_giver_request_reward, handle_quest_giver_choose_reward), moved verbatim except that their one call names the moved wow-world-quest free function; the two pending-sharing readers of session/quest/state.rs whose only production caller moved; one-call method forwards for the moved functions the scenarios call; and the quest_handler_test_reexports module of the moved constants, packet readers and the names only the quest scenarios still read. Mounted from handlers/mod.rs outside the session and quest hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to either hotspot's test ceiling. 2026-10-15 #1363 slice 6c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 264 -> 246 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/quest_item_test_shims.rs",
-      "observed_lines": 85,
-      "ceiling_lines": 85,
-      "split": "cfg(test) quest item-objective entry points (#1363 slice 6b): the four #[cfg(test)] wrappers that were nested in production impls of handlers/quest/objectives.rs (apply_quest_source_item_added_non_bound_objective_progress_like_cpp, apply_quest_item_added_objective_progress_like_cpp, apply_quest_source_item_bound_objective_progress_for_object_like_cpp) and handlers/quest/state.rs (complete_represented_quest_after_add_if_ready_like_cpp), moved verbatim except that their one call names the moved wow-world-quest free function; and the can_take_quest and apply_quest_item_removed_like_cpp one-call forwards the scenarios call. Mounted from handlers/mod.rs outside the session and quest hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to either hotspot's test ceiling. 2026-10-15 #1363 slice 6b: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 92 -> 85 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {

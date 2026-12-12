@@ -154,7 +154,7 @@ async fn duel_response_accepts_challenged_duel_and_sends_countdown_like_cpp() {
     source_session.set_player_guid(Some(source_guid));
     source_session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
     source_session.set_canonical_map_manager(Arc::clone(&canonical));
-    source_session.set_represented_duel_arbiter_guid_like_cpp(Some(arbiter_guid));
+    set_duel_arbiter(&mut source_session, Some(arbiter_guid));
     partner_session.set_player_guid(Some(partner_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
@@ -249,7 +249,7 @@ async fn duel_response_wrong_arbiter_is_noop_like_cpp() {
     session.set_player_guid(Some(source_guid));
     session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(canonical);
-    session.set_represented_duel_arbiter_guid_like_cpp(Some(arbiter_guid));
+    set_duel_arbiter(&mut session, Some(arbiter_guid));
 
     session
         .handle_duel_response(duel_response_packet(wrong_arbiter, true, false))

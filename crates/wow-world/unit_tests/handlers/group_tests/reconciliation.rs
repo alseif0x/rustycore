@@ -136,7 +136,7 @@ fn group_reconciliation_fixture_like_cpp(
         "target session must own its canonical Player"
     );
     assert!(
-        target_session.set_owned_player_group_like_cpp(Some((group_guid, 0))),
+        set_owned_group(&mut target_session, Some((group_guid, 0))),
         "target must start inside the group like C++ `Player::SetGroup`"
     );
     assert_eq!(

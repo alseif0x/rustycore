@@ -9,6 +9,7 @@
 //! would keep granting rights while the notification is still in flight.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_owned_group;
 
 use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -213,7 +214,7 @@ fn reader_session_like_cpp() -> (
     );
     session.set_state(SessionState::LoggedIn);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     (session, group_registry, group_guid, owner, mate)
 }
@@ -305,7 +306,7 @@ fn login_group_session_like_cpp() -> (
     );
     session.set_state(SessionState::Authed);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     session.set_chr_races_store(Arc::new(ChrRacesStore::from_entries([
         human_race_entry_like_cpp(1, 11),
@@ -490,7 +491,7 @@ fn login_group_publishes_exact_party_roster_to_current_and_online_members_like_c
 fn login_group_publication_requires_canonical_player_membership_like_cpp() {
     let (mut session, group_guid, _remote, _remote_command_rx, realm_rx) =
         login_group_session_like_cpp();
-    assert!(session.set_owned_player_group_like_cpp(None));
+    assert!(set_owned_group(&mut session, None));
 
     // The stale registry still contains the GUID, but Player::GetGroup is
     // empty, so the native initial SendUpdateToPlayer path is not entered.
@@ -508,7 +509,7 @@ fn login_group_publication_requires_canonical_player_membership_like_cpp() {
 
     // A Player snapshot that still points at the group is also insufficient
     // after the group authority has detached it.
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     let registry = session.core.directory.group_registry.as_ref().unwrap();
     registry
         .remove_member_like_cpp(

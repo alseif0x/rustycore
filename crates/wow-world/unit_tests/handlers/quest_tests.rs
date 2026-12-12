@@ -10,6 +10,7 @@
 #![cfg(test)]
 
 use super::*;
+use crate::handlers::test_support::session_helpers::*;
 use crate::player::quest_persistence_test_fixture::{
     PlayerQuestLoadStageFixtureLikeCpp, PlayerQuestPersistencePortFixtureLikeCpp,
 };

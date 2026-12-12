@@ -137,12 +137,12 @@ fn player_spell_hit_source_authority_requires_login_skill_guild_and_quest_source
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
-    session.set_represented_guild_id_like_cpp(7);
+    set_guild_id(&mut session, 7);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "C++ Guild::SendLoginInfo can learn guild perk spells"
     );
-    session.set_represented_guild_id_like_cpp(0);
+    set_guild_id(&mut session, 0);
 
     session.set_player_skill_records_like_cpp(HashMap::new());
     assert!(

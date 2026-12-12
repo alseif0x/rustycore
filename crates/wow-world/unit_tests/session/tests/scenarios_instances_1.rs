@@ -41,9 +41,9 @@ fn represented_player_recent_instance_defaults_to_zero_like_cpp() {
 fn represented_player_recent_instance_tracks_id_by_map_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    session.set_represented_player_recent_instance_like_cpp(631, 9001);
-    session.set_represented_player_recent_instance_like_cpp(533, 7001);
-    session.set_represented_player_recent_instance_like_cpp(631, 9002);
+    set_recent_instance(&mut session, 631, 9001);
+    set_recent_instance(&mut session, 533, 7001);
+    set_recent_instance(&mut session, 631, 9002);
 
     assert_eq!(
         session.represented_player_recent_instance_id_like_cpp(631),
@@ -80,11 +80,8 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_represented_player_recent_instance_like_cpp(631, 9_001));
-    assert_eq!(
-        session.resolved_player_recent_instance_id_like_cpp(631),
-        Some(9_001)
-    );
+    assert!(set_recent_instance(&mut session, 631, 9_001));
+    assert_eq!(recent_instance_id(&session, 631), Some(9_001));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -93,10 +90,7 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.resolved_player_recent_instance_id_like_cpp(631),
-        Some(9_001)
-    );
+    assert_eq!(recent_instance_id(&session, 631), Some(9_001));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -114,11 +108,8 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(
-        session.resolved_player_recent_instance_id_like_cpp(631),
-        None
-    );
-    assert!(!session.set_represented_player_recent_instance_like_cpp(631, 0));
+    assert_eq!(recent_instance_id(&session, 631), None);
+    assert!(!set_recent_instance(&mut session, 631, 0));
     assert!(!session.forget_represented_player_recent_instance_like_cpp(631));
     assert_eq!(
         canonical
@@ -142,10 +133,9 @@ fn create_map_player_context_uses_solo_recent_instance_like_cpp() {
     session
         .instances
         .set_fixture_dungeon_difficulty_for_test_like_cpp(2);
-    session.set_represented_player_recent_instance_like_cpp(631, 9001);
+    set_recent_instance(&mut session, 631, 9001);
 
-    let context = session
-        .create_map_player_context_like_cpp(631, map_entry, player_guid)
+    let context = create_map_player_cx(&session, 631, map_entry, player_guid)
         .expect("test Player difficulty owner resolves");
 
     assert_eq!(context.guid_counter, player_guid.counter() as u64);
@@ -174,8 +164,7 @@ fn create_map_player_context_uses_group_recent_instance_like_cpp() {
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    let context = session
-        .create_map_player_context_like_cpp(631, map_entry, member)
+    let context = create_map_player_cx(&session, 631, map_entry, member)
         .expect("test Player difficulty owner resolves");
     let group = context.group.unwrap();
 
@@ -207,8 +196,7 @@ fn create_map_player_context_uses_legacy_raid_difficulty_like_cpp() {
         DifficultyFlags::CAN_SELECT | DifficultyFlags::DEFAULT | DifficultyFlags::LEGACY,
     );
 
-    let context = session
-        .create_map_player_context_like_cpp(249, map_entry, player_guid)
+    let context = create_map_player_cx(&session, 249, map_entry, player_guid)
         .expect("test Player difficulty owner resolves");
 
     assert_eq!(context.player_difficulty_id, 4);
@@ -452,7 +440,7 @@ fn create_map_side_effects_set_player_recent_instance_like_cpp() {
         }],
     };
 
-    let summary = session.apply_create_map_side_effects_like_cpp(631, &decision);
+    let summary = apply_create_map_effects(&mut session, 631, &decision);
 
     assert_eq!(
         summary,
@@ -492,7 +480,7 @@ fn create_map_side_effects_set_group_recent_instance_like_cpp() {
         }],
     };
 
-    let summary = session.apply_create_map_side_effects_like_cpp(631, &decision);
+    let summary = apply_create_map_effects(&mut session, 631, &decision);
     let group = group_registry.get(&group_guid).unwrap();
 
     assert_eq!(
@@ -530,7 +518,7 @@ fn create_map_side_effects_create_instance_lock_for_new_instance_like_cpp() {
         ],
     };
 
-    let summary = session.apply_create_map_side_effects_like_cpp(631, &decision);
+    let summary = apply_create_map_effects(&mut session, 631, &decision);
     let context =
         wow_world_instances::create_map_active_instance_lock_context_like_cpp(&session, 631, 3)
             .unwrap();
@@ -589,7 +577,7 @@ fn create_map_side_effects_set_instance_lock_instance_id_like_cpp() {
         }],
     };
 
-    let summary = session.apply_create_map_side_effects_like_cpp(631, &decision);
+    let summary = apply_create_map_effects(&mut session, 631, &decision);
     let context =
         wow_world_instances::create_map_active_instance_lock_context_like_cpp(&session, 631, 3)
             .unwrap();
@@ -621,7 +609,7 @@ fn create_map_side_effects_report_pending_unwired_effects_like_cpp() {
         ],
     };
 
-    let summary = session.apply_create_map_side_effects_like_cpp(631, &decision);
+    let summary = apply_create_map_effects(&mut session, 631, &decision);
 
     assert_eq!(
         summary,
@@ -638,7 +626,7 @@ fn create_map_side_effects_report_pending_unwired_effects_like_cpp() {
 fn represented_player_reset_success_forgets_recent_instance_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    session.set_represented_player_recent_instance_like_cpp(631, 9001);
+    set_recent_instance(&mut session, 631, 9001);
 
     assert!(
         session.apply_represented_player_instance_reset_result_like_cpp(
@@ -656,7 +644,7 @@ fn represented_player_reset_success_forgets_recent_instance_like_cpp() {
 fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    session.set_represented_player_recent_instance_like_cpp(631, 9001);
+    set_recent_instance(&mut session, 631, 9001);
     assert!(
         !session.apply_represented_player_instance_reset_result_like_cpp(
             631,
@@ -685,7 +673,7 @@ fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp
 fn represented_player_reset_cannot_reset_keeps_recent_instance_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    session.set_represented_player_recent_instance_like_cpp(631, 9001);
+    set_recent_instance(&mut session, 631, 9001);
 
     assert!(
         !session.apply_represented_player_instance_reset_result_like_cpp(

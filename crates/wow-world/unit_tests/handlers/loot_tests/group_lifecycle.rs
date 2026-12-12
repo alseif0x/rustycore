@@ -12,7 +12,7 @@ use wow_social::group::{GroupInfo, GroupRegistry, PendingInvites};
 use super::{
     broadcast_info, install_cached_test_creature_loot_authority_like_cpp, loot_unit_packet,
     make_session_with_send_capacity, register_test_creature_like_cpp,
-    represented_loot_object_guid_like_cpp, test_creature, test_creature_guid,
+    represented_loot_object_guid_like_cpp, set_owned_group, test_creature, test_creature_guid,
 };
 use crate::session::WorldSession;
 
@@ -29,7 +29,7 @@ pub(super) fn install_master_loot_group(
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(session, Some((group_guid, 0))));
     assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
 }
 
@@ -45,7 +45,7 @@ pub(super) fn install_group_loot_group(
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(session, Some((group_guid, 0))));
     assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
 }
 

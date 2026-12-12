@@ -68,7 +68,7 @@ impl WorldSession {
             player_flags: self.resolved_player_flags_for_rest_state_save_like_cpp()?,
             rest_bonus: crate::session::hub_ref(self).resolved_xp_rest_bonus_like_cpp()?,
             logout_time: now_unix_secs.max(0) as u64,
-            is_logout_resting: self.resolved_visible_resting_like_cpp()?,
+            is_logout_resting: wow_world_entities::resolved_visible_resting_like_cpp(self)?,
             health: snapshot.health,
             powers,
             talent_reset_cost: self.represented_talent_reset_cost_like_cpp()?,

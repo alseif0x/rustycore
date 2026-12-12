@@ -365,10 +365,7 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
 
     let active_phase = PhaseShift::from_phases([10]);
     assert!(session.set_represented_player_phase_shift_like_cpp(active_phase.clone()));
-    assert_eq!(
-        session.represented_player_phase_shift_like_cpp(),
-        Some(active_phase.clone())
-    );
+    assert_eq!(player_phase_shift(&session), Some(active_phase.clone()));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -377,10 +374,7 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.represented_player_phase_shift_like_cpp(),
-        Some(active_phase)
-    );
+    assert_eq!(player_phase_shift(&session), Some(active_phase));
 
     let replacement_phase = PhaseShift::from_phases([20]);
     let mut replacement = Box::new(Player::new(Some(2), false));
@@ -396,7 +390,7 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.represented_player_phase_shift_like_cpp(), None);
+    assert_eq!(player_phase_shift(&session), None);
     assert!(!session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([30])));
     assert_eq!(
         canonical
@@ -640,7 +634,8 @@ fn visible_other_players_skips_out_of_visibility_range_like_cpp() {
         far_tx,
     );
 
-    let visible = session.visible_other_players_from_registry_like_cpp(
+    let visible = visible_other_players(
+        &session,
         571,
         &Position::ZERO,
         wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
@@ -864,13 +859,13 @@ fn visible_other_players_rejects_registry_only_target_like_cpp() {
     registry.register_or_replace(target_guid, target_info, Default::default());
 
     assert!(
-        session
-            .visible_other_players_from_registry_like_cpp(
-                571,
-                &Position::ZERO,
-                wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
-            )
-            .is_empty(),
+        visible_other_players(
+            &session,
+            571,
+            &Position::ZERO,
+            wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
+        )
+        .is_empty(),
         "C++ VisibleNotifier cannot visit a registry-only player"
     );
 }
@@ -916,13 +911,13 @@ fn visible_other_players_applies_canonical_phase_gate_like_cpp() {
     );
 
     assert!(
-        session
-            .visible_other_players_from_registry_like_cpp(
-                571,
-                &Position::ZERO,
-                wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
-            )
-            .is_empty(),
+        visible_other_players(
+            &session,
+            571,
+            &Position::ZERO,
+            wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
+        )
+        .is_empty(),
         "C++ VisibleNotifier excludes players outside the viewer's phase"
     );
 }

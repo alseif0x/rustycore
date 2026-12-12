@@ -38,7 +38,7 @@ impl crate::session::WorldSession {
 impl WorldSession {
     pub(crate) fn represented_explored_zones_db_string_like_cpp(&self) -> Option<String> {
         Some(explored_zones_db_string_from_blocks_like_cpp(
-            &self.player_explored_zones_snapshot_like_cpp()?,
+            &wow_world_instances::player_explored_zones_snapshot_like_cpp(self)?,
         ))
     }
     /// Represented C++ `Player::UpdateArea` criteria branch.
