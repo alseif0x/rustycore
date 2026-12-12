@@ -146,7 +146,7 @@ async fn exercise(
             base_mana: 1000,
         },
     )])));
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(complete_trait_load(&mut session, [], true));
     let corpse_port = with_corpse.then(|| Arc::new(RecordingCorpsePortForWorldport::default()));
     if let Some(corpse_port) = &corpse_port {
         session.set_chr_races_store(Arc::new(

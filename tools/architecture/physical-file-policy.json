@@ -175,13 +175,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/login_load_test_shims.rs",
-      "observed_lines": 46,
-      "ceiling_lines": 46,
-      "split": "cfg(test) method-syntax entry points for the represented login-load bodies moved in #1363 slice 12b4 to wow-world-character and the login spell reset moved to wow-world-application: one-call forwards the scenarios call, and the vault clear, which has no production caller left. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b4: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 58 -> 46 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/session_leftovers_test_shims.rs",
       "observed_lines": 128,
       "ceiling_lines": 128,
@@ -214,13 +207,6 @@
       "observed_lines": 88,
       "ceiling_lines": 88,
       "split": "cfg(test) method-syntax entry points for the spell-state bodies moved in #1363 slice 12b3 to wow-world-spell: one-call forwards the scenarios call, and the spell-row and mount-source reads, which have no production caller. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b3: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 103 -> 88 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/collections_session_test_shims.rs",
-      "observed_lines": 60,
-      "ceiling_lines": 60,
-      "split": "cfg(test) method-syntax entry points for the toy bodies moved to wow-world-inventory and wow-world-spell (toy_session, #1363 slice 4d): the CMSG_USE_TOY test entry point (verbatim except that it calls the moved body as a free function), a one-call forward to CMSG_ADD_TOY, and the send_equip_error, add_account_toy_like_cpp and set_active_spell_cast_like_cpp session wrappers moved verbatim after their last production caller (a moved toy body) went, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 4d: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 64 -> 60 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {

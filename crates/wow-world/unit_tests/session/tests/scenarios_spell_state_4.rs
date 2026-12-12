@@ -567,7 +567,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 applied_at: Instant::now(),
             },
         );
-        session.set_active_spell_cast_like_cpp(Some(SpellCastState {
+        let cast = SpellCastState {
             spell_id: generic_spell_id,
             target_guid: player_guid,
             target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -579,7 +579,8 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 script_visual_id: 0,
             },
             metadata: SpellCastMetadata::default(),
-        }));
+        };
+        set_active_cast(&mut session, Some(cast));
 
         let outcome = session.apply_represented_live_intent_like_cpp(
             RepresentedLiveIntentLikeCpp::StandStateChanged(RepresentedStandStateChangedLikeCpp {
@@ -695,7 +696,7 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
                 player.clear_data_changes();
             })
             .unwrap();
-        session.set_active_spell_cast_like_cpp(Some(SpellCastState {
+        let cast = SpellCastState {
             spell_id: 72_002,
             target_guid: player_guid,
             target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -707,7 +708,8 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
                 script_visual_id: 0,
             },
             metadata: SpellCastMetadata::default(),
-        }));
+        };
+        set_active_cast(&mut session, Some(cast));
 
         let outcome = session.apply_represented_live_intent_like_cpp(
             RepresentedLiveIntentLikeCpp::StandStateChanged(RepresentedStandStateChangedLikeCpp {

@@ -104,7 +104,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             })
             .expect("canonical Player owns the selected initial aura");
     }
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    crate::handlers::test_support::assert_empty_trait_load(&mut session);
     let canonical = session.core.canonical_map_manager.as_ref().unwrap().clone();
     let port = CollectionLoadPortLikeCpp::for_initial_world_states([]);
     let observed = Arc::new(std::sync::atomic::AtomicBool::new(false));

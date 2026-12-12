@@ -250,7 +250,7 @@ fn load_represented_group_by_db_store_id_sets_group_and_difficulties_like_cpp() 
     session.set_player_guid(Some(leader));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    assert!(session.load_represented_group_by_db_store_id_like_cpp(80_928));
+    assert!(load_group_by_db_id(&mut session, 80_928));
 
     assert_eq!(
         session.social.group_guid_for_test_like_cpp(),
@@ -270,7 +270,7 @@ fn load_represented_group_by_db_store_id_clears_missing_group_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    assert!(!session.load_represented_group_by_db_store_id_like_cpp(80_929));
+    assert!(!load_group_by_db_id(&mut session, 80_929));
     assert_eq!(session.social.group_guid_for_test_like_cpp(), None);
     assert_eq!(session.represented_subgroup_like_cpp(), None);
 }

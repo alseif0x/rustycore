@@ -691,8 +691,9 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
     ));
     session.mark_represented_equipment_sets_loaded_like_cpp();
-    session.clear_represented_void_storage_like_cpp();
-    assert!(session.load_represented_void_storage_row_like_cpp(
+    clear_void_storage(&mut session);
+    assert!(load_void_row(
+        &mut session,
         3,
         RepresentedVoidStorageItemLikeCpp {
             item_id: 900,
@@ -854,7 +855,7 @@ fn send_equip_error_preserves_cpp_item_level_and_limit_fields() {
         .with_level(42)
         .to_bytes();
 
-    session.send_equip_error(
+    session.core.send_equip_error(
         InventoryResult::CantEquipLevelI,
         Some(item1),
         Some(item2),
@@ -867,7 +868,7 @@ fn send_equip_error_preserves_cpp_item_level_and_limit_fields() {
         InventoryChangeFailure::error(InventoryResult::ItemMaxLimitCategoryEquippedExceededIs)
             .with_limit_category(777)
             .to_bytes();
-    session.send_equip_error(
+    session.core.send_equip_error(
         InventoryResult::ItemMaxLimitCategoryEquippedExceededIs,
         None,
         None,

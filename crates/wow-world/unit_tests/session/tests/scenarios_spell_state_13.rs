@@ -349,7 +349,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
     ));
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.set_active_spell_cast_like_cpp(Some(wow_entities::SpellCastState {
+    let cast = wow_entities::SpellCastState {
         spell_id: i32::try_from(current_cast_spell).expect("fixed fixture spell ID fits i32"),
         target_guid: player_guid,
         target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -358,7 +358,8 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         cast_time_ms: 10_000,
         spell_visual: wow_entities::SpellCastVisualLikeCpp::default(),
         metadata: wow_entities::SpellCastMetadata::default(),
-    }));
+    };
+    set_active_cast(&mut session, Some(cast));
     session.mutate_canonical_player_like_cpp(|player| {
         player
             .unit_mut()

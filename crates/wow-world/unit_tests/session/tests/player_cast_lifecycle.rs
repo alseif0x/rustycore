@@ -239,7 +239,10 @@ fn reentry_changes_residence_revision_and_denies_prepared_cast_like_cpp() {
         .player_active_residence_revision_like_cpp(handle)
         .unwrap()
         .1;
-    assert!(session.set_active_spell_cast_like_cpp(Some(prepared_cast(guid, first_revision))));
+    assert!(set_active_cast(
+        &mut session,
+        Some(prepared_cast(guid, first_revision))
+    ));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     {
@@ -293,16 +296,19 @@ fn canonical_admission_replaces_pending_without_allocating_a_server_cast_id_like
         vec![ServerOpcodes::CastFailed]
     );
 
-    assert!(session.set_active_spell_cast_like_cpp(Some(SpellCastState {
-        spell_id: TEST_SPELL_ID,
-        target_guid: guid,
-        target_data: Default::default(),
-        cast_id: ObjectGuid::new(6, 3),
-        cast_start_time: std::time::Instant::now(),
-        cast_time_ms: 30_000,
-        spell_visual: Default::default(),
-        metadata: Default::default(),
-    })));
+    assert!(set_active_cast(
+        &mut session,
+        Some(SpellCastState {
+            spell_id: TEST_SPELL_ID,
+            target_guid: guid,
+            target_data: Default::default(),
+            cast_id: ObjectGuid::new(6, 3),
+            cast_start_time: std::time::Instant::now(),
+            cast_time_ms: 30_000,
+            spell_visual: Default::default(),
+            metadata: Default::default(),
+        })
+    ));
     assert!(!crate::player_cast::request(&mut session, request(guid, 4)));
     assert_eq!(
         session.pending_spell_cast_snapshot_like_cpp(),
@@ -522,7 +528,7 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
     });
     cast.metadata.client_started_global_cooldown = true;
     let gcd_started = cast.cast_start_time;
-    assert!(session.set_active_spell_cast_like_cpp(Some(cast)));
+    assert!(set_active_cast(&mut session, Some(cast)));
     session.mutate_cast_execution_like_cpp(|state| state.last_cast_time = Some(gcd_started));
     session.tick_active_spell_cast().await;
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
@@ -562,7 +568,7 @@ fn prepared_cancel_orders_interruption_before_result_and_clears_gcd_like_cpp() {
     cast.cast_time_ms = 1_500;
     cast.metadata.client_started_global_cooldown = true;
     let gcd_started = cast.cast_start_time;
-    assert!(session.set_active_spell_cast_like_cpp(Some(cast)));
+    assert!(set_active_cast(&mut session, Some(cast)));
     session.mutate_cast_execution_like_cpp(|state| state.last_cast_time = Some(gcd_started));
     session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
@@ -597,7 +603,7 @@ fn server_normal_item_cast_cancel_uses_the_player_cast_interruption_route() {
     cast.metadata.client_cast_id = None;
     cast.metadata.from_client = false;
     cast.metadata.server_normal_cast_like_cpp = true;
-    assert!(session.set_active_spell_cast_like_cpp(Some(cast)));
+    assert!(set_active_cast(&mut session, Some(cast)));
 
     session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
 
@@ -955,7 +961,7 @@ fn reentry_denies_a_residence_stamped_server_triggered_cast_like_cpp() {
     cast.metadata.client_cast_id = None;
     cast.metadata.from_client = false;
     cast.metadata.prepared_residence_revision = Some(0);
-    assert!(session.set_active_spell_cast_like_cpp(Some(cast)));
+    assert!(set_active_cast(&mut session, Some(cast)));
 
     assert!(
         wow_world_spell::take_ready_player_cast_like_cpp(&mut session).is_none(),

@@ -821,23 +821,7 @@ fn test_quest_template(id: u32) -> QuestTemplate {
 }
 
 fn install_active_spell_cast(session: &mut WorldSession, player_guid: ObjectGuid) {
-    session.set_active_spell_cast_like_cpp(Some(SpellCastState {
-        spell_id: 133,
-        target_guid: player_guid,
-        target_data: wow_entities::SpellCastTargetsLikeCpp {
-            flags: 0x2,
-            unit: player_guid,
-            ..Default::default()
-        },
-        cast_id: ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 7),
-        cast_start_time: std::time::Instant::now(),
-        cast_time_ms: 30_000,
-        spell_visual: wow_entities::SpellCastVisualLikeCpp {
-            spell_visual_id: 1,
-            script_visual_id: 0,
-        },
-        metadata: crate::session::SpellCastMetadata::default(),
-    }));
+    crate::handlers::test_support::install_loot_active_cast(session, player_guid);
 }
 
 fn install_visible_aura_with_interrupt_flags(
