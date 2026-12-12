@@ -9,7 +9,7 @@ pub(crate) use wow_world_inventory::{
     AccountItemAppearanceSavePlanLikeCpp, AccountTransmogIllusionSavePlanLikeCpp,
     DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_inventory::RepresentedTransmogCriteriaEvent;
 #[cfg(test)]
 pub(crate) use wow_world_lifecycle::{

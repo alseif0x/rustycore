@@ -4,5 +4,5 @@
 //! Inventory request contracts: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_interaction::VendorBuyItemTestOverrideLikeCpp;

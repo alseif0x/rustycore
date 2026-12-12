@@ -160,7 +160,7 @@ pub(crate) use collection_adapter::{
     AccountMountSaveRowLikeCpp, AccountToySaveRowLikeCpp, AccountTransmogIllusionSavePlanLikeCpp,
     DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use collection_adapter::RepresentedTransmogCriteriaEvent;
 mod connection_identity;
 pub use connection_identity::SessionState;
@@ -222,7 +222,7 @@ pub(crate) use guild_inventory_contracts::{
 mod instance_bind_contracts;
 pub(crate) use instance_bind_contracts::RepresentedHomebindLikeCpp;
 mod inventory_request_contracts;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use inventory_request_contracts::VendorBuyItemTestOverrideLikeCpp;
 mod item_modifiers;
 #[cfg(test)]
@@ -236,7 +236,7 @@ pub(crate) use loot_delivery_contracts::DurableItemLootCompletionLikeCpp;
 pub(crate) use loot_delivery_contracts::DurableItemLootPersistenceGuardLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyDeliveryAddressLikeCpp;
 pub(crate) use loot_delivery_contracts::LootMoneyViewerFanoutLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_loot::RepresentedLootRollCriteriaEvent;
 mod map_admission;
 pub use map_admission::{MMapRuntimeConfigLikeCpp, WaypointPathResolverLikeCpp};
@@ -296,29 +296,29 @@ mod player_spell_records;
 pub(crate) use player_spell_records::RepresentedPlayerSkillStateLikeCpp;
 #[cfg(test)]
 use wow_world_spell::canonical_player_spell_runtime_like_cpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_spell::RepresentedPlayerSpellRuntimeLikeCpp;
 pub(crate) use wow_world_spell::RepresentedPlayerSpellStateLikeCpp;
 mod progression_adapters;
 mod quest_dialog;
 pub(crate) use quest_dialog::RepresentedAdventureMapStartQuestLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::RepresentedQuestRewardMailLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::RepresentedQuestRewardReputationLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::RepresentedQuestRewardSpellCastLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::RepresentedQuestRewardSpellKindLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::RepresentedQuestRewardTalentPointsLikeCpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use quest_dialog::{
     RepresentedForceDeselectLikeCpp, RepresentedQuestRewardTitleLikeCpp,
 };
 mod quest_interaction;
 mod raid_profile_values;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use raid_profile_values::player_cuf_profile_from_packet_like_cpp;
 mod rest_progression;
 mod runtime_policy_access;
@@ -410,7 +410,7 @@ use {
     std::sync::Mutex, wow_ai::CreatureAiKindLikeCpp,
 };
 use wow_constants::item::EnchantmentSlot;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use wow_constants::unit::UnitPvpFlags;
 use wow_constants::unit::{UnitFlags, WeaponAttackType};
 #[cfg(test)]
@@ -490,7 +490,7 @@ use wow_entities::{
     ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,
     PlayerQuestGameplayState,
 };
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use wow_entities::{
     PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp, PlayerTeleportStateLikeCpp,
 };
@@ -544,7 +544,7 @@ pub(crate) use wow_constants::rest::{
     REST_STATE_NORMAL_LIKE_CPP, REST_STATE_RAF_LINKED_LIKE_CPP, REST_STATE_RESTED_LIKE_CPP,
 };
 pub(crate) use wow_world_core::session::PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_core::session::PLAYER_FLAGS_IN_PVP_LIKE_CPP;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::{

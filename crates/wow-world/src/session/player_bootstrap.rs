@@ -6,7 +6,7 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use super::{
     PLAYER_FLAGS_IN_PVP_LIKE_CPP, PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp,
     PlayerTeleportStateLikeCpp, RepresentedPlayerSpellRuntimeLikeCpp, UnitPvpFlags,
