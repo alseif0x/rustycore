@@ -338,7 +338,7 @@ async fn gameobject_query_uses_typed_catalog_and_preserves_packet_projection_lik
         [(42, 43, 0), (42, 44, 1)],
     );
 
-    session
+    query_cx(&mut session)
         .handle_query_game_object(QueryGameObject {
             game_object_id: 42,
             guid,
@@ -378,7 +378,7 @@ async fn gameobject_query_missing_or_failed_catalog_preserves_guid_and_disallows
             install_world_query_catalogs_like_cpp(&mut session, [], [], [], []);
         }
 
-        session
+        query_cx(&mut session)
             .handle_query_game_object(QueryGameObject {
                 game_object_id: 43,
                 guid,

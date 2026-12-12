@@ -47,8 +47,6 @@ mod aura_test_shims;
 #[cfg(test)]
 mod battle_pet_test_shims;
 #[cfg(test)]
-mod character_query_test_shims;
-#[cfg(test)]
 mod continue_login_test_shims;
 #[cfg(test)]
 mod instance_session_test_shims;
@@ -108,8 +106,6 @@ mod test_shims;
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod trainer_talent_test_shims;
-#[cfg(test)]
 mod vendor_test_shims;
 #[cfg(test)]
 mod visibility_test_shims;
@@ -119,5 +115,3 @@ mod void_storage_test_shims;
 mod world_entities_registry_test_shims;
 #[cfg(test)]
 mod world_entities_test_shims;
-#[cfg(test)]
-mod worldport_test_shims;

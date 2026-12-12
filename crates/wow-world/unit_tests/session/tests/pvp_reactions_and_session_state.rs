@@ -814,19 +814,19 @@ fn realm_query_response_uses_realm_list_names_like_cpp() {
         ),
     ]);
 
-    let local = session.realm_query_response_like_cpp(0x0506_0009);
+    let local = wow_world_character::realm_query_response_like_cpp(&session.core, 0x0506_0009);
     assert_eq!(local.lookup_state, 0);
     assert_eq!(local.realm_name_actual, "Ice Crown");
     assert_eq!(local.realm_name_normalized, "IceCrown");
     assert!(local.is_local);
 
-    let remote = session.realm_query_response_like_cpp(0x0708_000A);
+    let remote = wow_world_character::realm_query_response_like_cpp(&session.core, 0x0708_000A);
     assert_eq!(remote.lookup_state, 0);
     assert_eq!(remote.realm_name_actual, "Remote Realm");
     assert_eq!(remote.realm_name_normalized, "RemoteRealm");
     assert!(!remote.is_local);
 
-    let missing = session.realm_query_response_like_cpp(0x0909_000B);
+    let missing = wow_world_character::realm_query_response_like_cpp(&session.core, 0x0909_000B);
     assert_eq!(missing.lookup_state, 1);
     assert!(missing.realm_name_actual.is_empty());
     assert!(missing.realm_name_normalized.is_empty());

@@ -184,14 +184,10 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         if closure == OutputClosure::RetainedBeforeZone {
             assert!(session.set_represented_far_teleport_pending_like_cpp(false));
             assert!(session.set_pending_teleport_like_cpp(None));
-            assert!(session.begin_worldport_post_add_like_cpp(571, position));
-            assert!(!session.begin_worldport_post_add_like_cpp(571, position));
+            assert!(begin_worldport_post_add(&mut session, 571, position));
+            assert!(!begin_worldport_post_add(&mut session, 571, position));
             session.set_player_position_like_cpp(Position::new(4.0, 5.0, 6.0, 0.0));
-            assert!(
-                !session
-                    .finish_worldport_native_before_disconnect_like_cpp()
-                    .await
-            );
+            assert!(!finish_worldport_before_disconnect(&mut session).await);
             assert!(!session.represented_using_pvp_item_levels_like_cpp());
             assert!(
                 session
@@ -280,11 +276,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         );
         let pet_resummons = session.temporary_pet_resummon_requests_like_cpp();
         assert_eq!(pet_resummons, 1);
-        assert!(
-            session
-                .finish_worldport_native_before_disconnect_like_cpp()
-                .await
-        );
+        assert!(finish_worldport_before_disconnect(&mut session).await);
         assert_eq!(
             session.temporary_pet_resummon_requests_like_cpp(),
             pet_resummons

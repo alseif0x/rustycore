@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use super::*;
+use crate::handlers::test_support::session_helpers::trainer_buy_spell;
 use crate::session::{
     AuraApplication, RepresentedAuraEffectLikeCpp, RepresentedPlayerSpellLikeCpp,
     RepresentedPlayerSpellStateLikeCpp, SessionPlayerController, SessionState,

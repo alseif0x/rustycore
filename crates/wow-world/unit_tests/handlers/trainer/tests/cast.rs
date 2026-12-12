@@ -26,14 +26,15 @@ async fn active_difficulty_channeled_wrapper_fails_closed_before_charge() {
         ),
     ));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -123,14 +124,15 @@ async fn trainer_wrapper_consumes_active_difficulty_effect_rows_like_cpp() {
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -206,14 +208,15 @@ async fn active_difficulty_pet_aura_hook_fails_closed_before_charge() {
         .session
         .set_spell_pet_aura_store(Arc::new(pet_auras.store));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -239,14 +242,15 @@ async fn active_difficulty_pet_aura_hook_fails_closed_before_charge() {
     );
     assert_eq!(report.loaded_count, 1);
     fixture.session.set_disable_mgr(Arc::new(disable_mgr));
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -277,14 +281,15 @@ async fn player_disable_stops_cast_effects_after_charge_and_visuals_like_cpp() {
     assert_eq!(report.loaded_count, 1);
     fixture.session.set_disable_mgr(Arc::new(disable_mgr));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -395,14 +400,15 @@ async fn active_difficulty_aura_restriction_fails_after_charge_like_cpp() {
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -428,14 +434,15 @@ async fn incompatible_wrapper_self_target_fails_after_charge_like_cpp() {
             )]),
         ));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -485,14 +492,15 @@ async fn definite_target_failure_precedes_unsupported_pet_aura_hook_like_cpp() {
             )]),
         ));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -509,14 +517,15 @@ async fn incomplete_persisted_aura_authority_stops_before_charge_like_cpp() {
     let mut fixture = trainer_wrapper_fixture();
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut fixture.session, false);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -546,14 +555,15 @@ async fn creature_disable_does_not_block_the_player_cast_like_cpp() {
     assert_eq!(report.loaded_count, 1);
     fixture.session.set_disable_mgr(Arc::new(disable_mgr));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -585,14 +595,15 @@ async fn map_scoped_player_disable_only_blocks_matching_trainer_map_like_cpp() {
         assert_eq!(report.loaded_count, 1);
         fixture.session.set_disable_mgr(Arc::new(disable_mgr));
 
-        fixture
-            .session
-            .handle_trainer_buy_spell(trainer_buy_packet(
+        trainer_buy_spell(
+            &mut fixture.session,
+            trainer_buy_packet(
                 fixture.trainer,
                 DEFAULT_TRAINER_ID as i32,
                 WRAPPER_TRAINER_SPELL,
-            ))
-            .await;
+            ),
+        )
+        .await;
 
         assert_eq!(fixture.session.player_gold_like_cpp(), 75);
         assert_eq!(
@@ -677,14 +688,15 @@ async fn trainer_player_cast_applies_caster_owned_skill_like_cpp() {
             },
         ])));
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     let skill = &fixture.session.player_skill_records_like_cpp()[&164];

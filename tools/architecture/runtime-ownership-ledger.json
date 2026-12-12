@@ -776,8 +776,8 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 14841,
-          "test_lines": 169944,
-          "total_lines": 184785,
+          "test_lines": 169923,
+          "total_lines": 184764,
           "owner": "wow-world WorldSession/application monolith.",
           "latest_growth_review": "2026-12-10 #1441 T4 (reorganize scenarios_misc_1..12): replaced all 18 scenarios_misc_* files (204 tests, 10,837 lines) with responsibility-named modules/trees all <=1,000 lines (-1 cohesion review 122->121; -14 test / -14 total lines in session/mod.rs). Previous review: 2026-12-10 #1441 T2b (#1612).",
           "open_retirement_issues": [
@@ -800,8 +800,8 @@
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
           "production_lines": 1695,
-          "test_lines": 17612,
-          "total_lines": 19307,
+          "test_lines": 17606,
+          "total_lines": 19301,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [

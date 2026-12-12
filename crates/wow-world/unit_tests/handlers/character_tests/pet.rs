@@ -10,7 +10,7 @@ async fn query_pet_name_missing_unit_sends_cpp_deny_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let guid = ObjectGuid::create_world_object(HighGuid::Pet, 0, 1, 571, 0, 11, 901);
 
-    session
+    query_cx(&mut session)
         .handle_query_pet_name(QueryPetName { unit_guid: guid })
         .await;
 
@@ -63,7 +63,7 @@ async fn query_pet_name_uses_canonical_owned_pet_name_like_cpp() {
         .unwrap();
     attach_map_manager(&mut session, manager);
 
-    session
+    query_cx(&mut session)
         .handle_query_pet_name(QueryPetName {
             unit_guid: pet_guid,
         })

@@ -13,14 +13,15 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
         .session
         .set_loot_money_persistence_test_result_like_cpp(false);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -40,14 +41,15 @@ async fn missing_character_database_never_charges_grants_or_publishes() {
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
     fixture.session.set_player_gold_like_cpp(100);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -67,14 +69,15 @@ async fn insufficient_money_uses_prepared_effective_price_without_mutation() {
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
     fixture.session.set_player_gold_like_cpp(19);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 19);
     assert_eq!(
@@ -190,14 +193,15 @@ async fn valid_trainer_mismatch_removes_feign_before_silent_reject_like_cpp() {
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.other_trainer,
             DEFAULT_TRAINER_ID as i32,
             KNOWN_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(
         fixture.send_rx.try_recv().is_ok(),
@@ -228,10 +232,7 @@ async fn malformed_trainer_buy_preserves_feign_and_binding_without_publication()
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(WorldPacket::new_empty())
-        .await;
+    trainer_buy_spell(&mut fixture.session, WorldPacket::new_empty()).await;
 
     assert!(canonical_player_has_died_state(&mut fixture.session));
     assert!(
@@ -259,14 +260,11 @@ async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure(
     fixture.session.set_player_gold_like_cpp(100);
     seed_feign_death(&mut fixture.session, 6);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32,
-            i32::MAX,
-        ))
-        .await;
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(fixture.trainer, DEFAULT_TRAINER_ID as i32, i32::MAX),
+    )
+    .await;
 
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),
@@ -315,14 +313,15 @@ async fn invalid_trainer_does_not_remove_feign_or_binding_like_cpp() {
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.vendor,
             DEFAULT_TRAINER_ID as i32,
             KNOWN_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(fixture.send_rx.try_recv().is_err());
     assert!(

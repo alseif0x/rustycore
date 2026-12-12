@@ -9,6 +9,8 @@
 
 #![cfg(test)]
 
+use crate::handlers::test_support::session_helpers::*;
+
 #[path = "character_tests/fixtures_1.rs"]
 mod fixtures_1;
 #[path = "character_tests/fixtures_2.rs"]
