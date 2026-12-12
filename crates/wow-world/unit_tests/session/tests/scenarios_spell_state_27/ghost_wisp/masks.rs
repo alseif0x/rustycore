@@ -462,7 +462,7 @@ async fn selected_loader_normalizes_raw_mask_and_recaptures_the_normalized_key()
 
 #[tokio::test]
 async fn known_zero_and_unknown_only_masks_consume_cast_ids_then_skip() {
-    let mut expected = fixture();
+    let expected = fixture();
     let expected_ids = (0..3)
         .map(|_| {
             wow_world_spell::next_represented_spell_cast_guid_like_cpp(&expected.session, GHOST)

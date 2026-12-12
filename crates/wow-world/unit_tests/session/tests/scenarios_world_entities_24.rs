@@ -7,7 +7,7 @@ use super::*;
 
 #[test]
 fn creature_spell_runtime_hooks_block_all_three_ai_cast_paths_like_cpp() {
-    let (aggro_manager, aggro_canonical, aggro_config, _) =
+    let (_aggro_manager, aggro_canonical, aggro_config, _) =
         creature_spell_bound_hook_tick_fixture_like_cpp("CombatAI", true, 70_203, 91_320, 91_321);
     let aggro =
         run_canonical_creature_spell_phase_for_test_like_cpp(&aggro_canonical, &aggro_config);
@@ -43,7 +43,7 @@ fn creature_spell_runtime_hooks_block_all_three_ai_cast_paths_like_cpp() {
         "CombatAI re-schedules after a failed DoCast attempt in C++"
     );
 
-    let (turret_manager, turret_canonical, turret_config, _) =
+    let (_turret_manager, turret_canonical, turret_config, _) =
         creature_spell_bound_hook_tick_fixture_like_cpp("TurretAI", false, 70_205, 91_324, 91_325);
     let turret =
         run_canonical_creature_spell_phase_for_test_like_cpp(&turret_canonical, &turret_config);
@@ -54,7 +54,7 @@ fn creature_spell_runtime_hooks_block_all_three_ai_cast_paths_like_cpp() {
 #[test]
 fn creature_spell_runtime_blocks_required_area_and_aura_restrictions_like_cpp() {
     let area_spell_id = 70_207_u32;
-    let (area_manager, area_canonical, mut area_config, _) =
+    let (_area_manager, area_canonical, mut area_config, _) =
         creature_spell_bound_hook_tick_fixture_like_cpp(
             "CombatAI",
             true,
@@ -83,7 +83,7 @@ fn creature_spell_runtime_blocks_required_area_and_aura_restrictions_like_cpp() 
     assert!(area.plan.events.is_empty());
 
     let aura_spell_id = 70_208_u32;
-    let (aura_manager, aura_canonical, mut aura_config, _) =
+    let (_aura_manager, aura_canonical, mut aura_config, _) =
         creature_spell_bound_hook_tick_fixture_like_cpp(
             "TurretAI",
             false,
@@ -116,7 +116,7 @@ fn creature_spell_runtime_blocks_required_area_and_aura_restrictions_like_cpp() 
 }
 #[test]
 fn creature_spell_disable_row_blocks_runtime_plan_like_cpp() {
-    let (manager, canonical, mut config, _) =
+    let (_manager, canonical, mut config, _) =
         creature_spell_bound_hook_tick_fixture_like_cpp("CombatAI", true, 70_206, 91_326, 91_327);
     config.spell_script_exact_spell_ids_like_cpp = Some(Arc::new(BTreeSet::new()));
     let (disable_mgr, report) = wow_data::DisableMgrLikeCpp::from_rows_like_cpp(

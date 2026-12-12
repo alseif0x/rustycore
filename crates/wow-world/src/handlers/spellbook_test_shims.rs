@@ -52,7 +52,7 @@ impl WorldSession {
         self.core
             .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
         wow_world_spell::invalidate_represented_player_spell_rows_like_cpp(self);
-        let known_spells = spells.clone();
+        let _known_spells = spells.clone();
         let _ = self.mutate_player_spell_runtime_like_cpp(|runtime| {
             runtime.replace_known_spells_and_prune_derived_like_cpp(spells);
         });

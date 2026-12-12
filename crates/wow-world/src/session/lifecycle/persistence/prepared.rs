@@ -58,7 +58,7 @@ impl WorldSession {
             .as_deref();
         let currency_types_store = self.catalogs.currency_types_store.as_deref();
         let quest_store = self.catalogs.quests.store.as_deref();
-        let mut owner = self.core.player_save_operation_access_like_cpp(
+        let owner = self.core.player_save_operation_access_like_cpp(
             talent_store,
             spell_store,
             chr_races_store,

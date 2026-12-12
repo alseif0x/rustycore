@@ -18,7 +18,7 @@ fn corpse_login_session(
     ObjectGuid,
     flume::Receiver<Vec<u8>>,
 ) {
-    let (mut session, send_rx) = make_session();
+    let (session, send_rx) = make_session();
     build_corpse_login_session(session, send_rx, current_map, maps, dead)
 }
 

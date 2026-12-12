@@ -7,7 +7,7 @@ use super::*;
 
 #[test]
 fn dismount_without_pet_still_clears_temporary_react_like_cpp() {
-    let (mut session, _, mut send_rx) = make_session();
+    let (mut session, _, send_rx) = make_session();
     let state = wow_entities::PlayerPetLifecycleStateLikeCpp {
         temporary_unsummoned_pet_number: 42,
         old_pet_spell: 1234,

@@ -67,7 +67,7 @@ impl WorldSession {
 
     /// Delegates to the moved owner body with this session as its host; the
     /// shell-only capabilities it needs stay on the host implementation.
-    pub(crate) async fn handle_quest_giver_complete_quest(&mut self, mut pkt: WorldPacket) {
+    pub(crate) async fn handle_quest_giver_complete_quest(&mut self, pkt: WorldPacket) {
         wow_world_quest::handle_quest_giver_complete_quest_like_cpp(self, pkt).await;
     }
 

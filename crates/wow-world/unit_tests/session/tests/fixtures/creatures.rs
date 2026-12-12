@@ -188,7 +188,7 @@ pub(in crate::session::tests) fn shape_canonical_test_incarnation_like_cpp(
 /// asserts an exact damage term.
 pub(in crate::session::tests) fn disable_represented_melee_attack_table_for_test_like_cpp(
     session: &mut WorldSession,
-    creature_guid: ObjectGuid,
+    _creature_guid: ObjectGuid,
 ) {
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         let mut stats = *player.effective_combat_stats_like_cpp();

@@ -131,7 +131,7 @@ fn player_recovery_admission_rejects_idle_map_and_missing_player_binding() {
 
 #[test]
 fn player_recovery_admission_rejects_a_replaced_registry_registration() {
-    let (mut session, _) = logged_in_session();
+    let (session, _) = logged_in_session();
     let map_tick_epoch = start_map_tick(&session);
     let admission = recovery_admission(&session, map_tick_epoch);
     let registry = std::sync::Arc::clone(session.core.player_registry.as_ref().unwrap());

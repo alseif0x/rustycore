@@ -173,7 +173,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
             .data()
             .health
     };
-    let swing = |manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
+    let swing = |_manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
         session
             .mutate_world_creature(creature_guid, |creature| {
                 creature.ai_ownership_mut().last_swing_ms = 0;
