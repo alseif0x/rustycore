@@ -10,8 +10,9 @@
 
 use wow_constants::ItemContext;
 use wow_core::ObjectGuid;
+use wow_loot::LootEntry;
 use wow_packet::packets::item::ItemInstance;
-use wow_packet::packets::loot::{LootEntry, LootItemData, StartLootRoll};
+use wow_packet::packets::loot::{LootItemData, StartLootRoll};
 use wow_world_core::session::directory::PlayerRegistry;
 
 use crate::contracts::LOOT_SLOT_TYPE_ROLL_ONGOING_LIKE_CPP;

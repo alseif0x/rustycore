@@ -4,10 +4,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 use wow_core::{ObjectGuid, Position};
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_RESPONSE_DEFAULT_FAILURE_REASON_LIKE_CPP,
-    LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP, LOOT_TYPE_CORPSE_LIKE_CPP, LootEntry, LootEntryFlags,
-    LootResponse,
+    LOOT_RESPONSE_DEFAULT_FAILURE_REASON_LIKE_CPP, LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP,
+    LOOT_TYPE_CORPSE_LIKE_CPP, LootResponse,
 };
 
 use super::{

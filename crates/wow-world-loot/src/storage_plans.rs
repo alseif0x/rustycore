@@ -9,7 +9,7 @@
 
 use crate::LootStoreRandomProperties;
 use wow_core::ObjectGuid;
-use wow_packet::packets::loot::LootEntry;
+use wow_loot::LootEntry;
 
 #[derive(Debug, Clone)]
 pub struct PlannedLootNewStack {

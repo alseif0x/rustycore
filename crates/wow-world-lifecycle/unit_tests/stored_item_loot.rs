@@ -1,6 +1,6 @@
 use wow_constants::BagFamilyMask;
 use wow_core::ObjectGuid;
-use wow_packet::packets::loot::{LootEntry, LootEntryFlags};
+use wow_loot::{LootEntry, LootEntryFlags};
 
 use super::{
     stored_item_row_can_load_like_cpp_representable, stored_loot_item_should_persist_like_cpp,

@@ -1,13 +1,14 @@
 use super::LootState;
 use wow_core::ObjectGuid;
 use wow_entities::INVENTORY_SLOT_BAG_0;
+use wow_loot::LootEntry;
 use wow_loot::{OwnedLootAuthority, OwnedLootScope, OwnedLootSnapshot};
 use wow_packet::ServerPacket;
 use wow_packet::packets::item::{
     ItemInstance, ItemModList, ItemPushResult, ItemPushResultDisplayType,
 };
 use wow_packet::packets::loot::{
-    LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP, LootEntry, LootRemoved, LootResponse,
+    LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP, LootRemoved, LootResponse,
 };
 use wow_world_core::session::{HubMut, HubRef};
 

@@ -7,7 +7,6 @@
 
 use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::ObjectGuid;
-pub use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags, NotNormalLootItem};
 
 use crate::packets::item::ItemInstance;
 use crate::world_packet::{PacketError, WorldPacket};

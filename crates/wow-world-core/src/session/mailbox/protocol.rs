@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Instant;
 
 use wow_core::ObjectGuid;
+use wow_loot::LootEntry;
 use wow_loot::{LootClaimLease, OwnedLootAuthority};
 use wow_map::{CreateMapInstanceLockContext, MapKey, PlayerHandle};
-use wow_packet::packets::loot::LootEntry;
 use wow_packet::packets::party::PartyUpdate;
 pub use wow_social::group::GroupDifficultyKindLikeCpp;
 

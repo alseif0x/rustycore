@@ -8,13 +8,14 @@ use crate::{
     RepresentedStoreLootItemCriteriaEvent, loot_roll_broadcast_item_like_cpp,
 };
 use wow_core::ObjectGuid;
+use wow_loot::LootEntry;
 use wow_loot::{
     ROLL_VOTE_DISENCHANT_LIKE_CPP, ROLL_VOTE_GREED_LIKE_CPP, ROLL_VOTE_NEED_LIKE_CPP,
     ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP, ROLL_VOTE_PASS_LIKE_CPP,
     RepresentedLootRollVote,
 };
 use wow_packet::ServerPacket;
-use wow_packet::packets::loot::{LootEntry, LootRollBroadcast};
+use wow_packet::packets::loot::LootRollBroadcast;
 use wow_world_core::session::HubRef;
 
 impl LootState {

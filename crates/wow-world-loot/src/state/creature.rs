@@ -3,8 +3,8 @@ use crate::RepresentedCreatureLootStateLikeCpp;
 use std::collections::HashMap;
 use wow_core::ObjectGuid;
 use wow_entities::AccessorObjectKind;
+use wow_loot::CreatureLoot;
 use wow_loot::OwnedLootAuthority;
-use wow_packet::packets::loot::CreatureLoot;
 use wow_world_core::session::{HubMut, HubRef};
 
 impl LootState {

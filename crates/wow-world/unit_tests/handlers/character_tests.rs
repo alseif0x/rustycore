@@ -60,9 +60,8 @@ use wow_data::{
     PlayerLevelStats, PlayerStatsStore, SpellMiscEntry, SpellMiscStore,
 };
 use wow_entities::{CHILD_EQUIPMENT_SLOT_START, EQUIPMENT_SLOT_MAINHAND};
-use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_TYPE_CORPSE_LIKE_CPP, LootEntry, LootEntryFlags,
-};
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
+use wow_packet::packets::loot::LOOT_TYPE_CORPSE_LIKE_CPP;
 use wow_packet::packets::quest::quest_giver_status;
 use wow_packet::{ServerPacket, WorldPacket};
 use wow_persistence::{

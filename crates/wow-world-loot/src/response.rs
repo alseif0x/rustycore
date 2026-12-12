@@ -8,16 +8,16 @@
 //! `handlers/loot` module).
 
 use wow_core::ObjectGuid;
+use wow_loot::CreatureLoot;
 use wow_loot::{
     loot_item_is_looted_for_player_like_cpp, loot_item_ui_type_for_player_like_cpp,
     loot_player_has_unlooted_ffa_item_like_cpp,
 };
 use wow_packet::packets::item::ItemInstance;
 use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_FISHING_JUNK_LIKE_CPP,
-    LOOT_TYPE_FISHING_LIKE_CPP, LOOT_TYPE_FISHINGHOLE_LIKE_CPP, LOOT_TYPE_INSIGNIA_LIKE_CPP,
-    LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP,
-    LootItemData,
+    LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_FISHING_JUNK_LIKE_CPP, LOOT_TYPE_FISHING_LIKE_CPP,
+    LOOT_TYPE_FISHINGHOLE_LIKE_CPP, LOOT_TYPE_INSIGNIA_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP,
+    LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP, LootItemData,
 };
 
 pub fn loot_type_for_client_like_cpp(loot_type: u8) -> u8 {

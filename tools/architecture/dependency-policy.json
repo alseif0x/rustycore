@@ -461,12 +461,6 @@
     },
     {
       "from": "wow-packet",
-      "to": "wow-loot",
-      "tracking_issue": 584,
-      "reason": "Wire packet models still reuse loot-domain values."
-    },
-    {
-      "from": "wow-packet",
       "to": "wow-movement",
       "tracking_issue": 584,
       "reason": "Wire packet models still reuse movement-domain values."
