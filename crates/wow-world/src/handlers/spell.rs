@@ -19,24 +19,12 @@
 //! the same `WorldSession` operations and catalog destructuring the legacy
 //! closures used.
 
-#[cfg(test)]
-use wow_packet::ClientPacket;
-#[cfg(test)]
-use wow_packet::packets::spell::CancelModSpeedNoControlAuras;
-
-#[cfg(test)]
-use crate::session::WorldSession;
-
 mod state;
 #[cfg(test)]
 mod test_shims;
 #[cfg(test)]
 #[allow(unused_imports)]
 pub use state::*;
-
-#[cfg(test)]
-#[path = "../../unit_tests/handlers/spell/ops_2/test_only.rs"]
-mod test_only;
 
 // ── Handler implementations ───────────────────────────────────────
 

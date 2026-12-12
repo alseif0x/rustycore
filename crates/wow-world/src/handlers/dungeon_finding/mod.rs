@@ -14,20 +14,5 @@ use wow_world_social::{
 
 mod test_shims;
 
-impl crate::session::WorldSession {
-    pub(crate) async fn handle_df_get_system_info(&mut self, pkt: wow_packet::WorldPacket) {
-        let store = self
-            .lfg_dungeon_store_like_cpp()
-            .cloned()
-            .unwrap_or_default();
-        wow_world_social::handle_df_get_system_info_with_catalog_like_cpp(
-            self,
-            store.as_ref(),
-            pkt,
-        )
-        .await;
-    }
-}
-
 #[path = "../../../unit_tests/handlers/dungeon_finding/tests/mod.rs"]
 mod tests;

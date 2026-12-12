@@ -234,9 +234,7 @@ async fn client_port_graveyard_dead_ghost_repops_like_cpp() {
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, true);
 
-    let handled = session
-        .try_handle_client_port_graveyard_like_cpp(port_graveyard_packet())
-        .await;
+    let handled = try_port_graveyard(&mut session, port_graveyard_packet()).await;
 
     assert!(handled);
     assert!(!player_is_alive(&session));
@@ -265,11 +263,7 @@ async fn client_port_graveyard_alive_or_not_ghost_returns_like_cpp() {
     );
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, true);
-    assert!(
-        session
-            .try_handle_client_port_graveyard_like_cpp(port_graveyard_packet())
-            .await
-    );
+    assert!(try_port_graveyard(&mut session, port_graveyard_packet()).await);
     assert_eq!(
         session.fixtures.combat.represented_repop_at_graveyard_count,
         0
@@ -278,11 +272,7 @@ async fn client_port_graveyard_alive_or_not_ghost_returns_like_cpp() {
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, false);
-    assert!(
-        session
-            .try_handle_client_port_graveyard_like_cpp(port_graveyard_packet())
-            .await
-    );
+    assert!(try_port_graveyard(&mut session, port_graveyard_packet()).await);
     assert_eq!(
         session.fixtures.combat.represented_repop_at_graveyard_count,
         0
@@ -292,11 +282,7 @@ async fn client_port_graveyard_alive_or_not_ghost_returns_like_cpp() {
     let mut non_empty = WorldPacket::new_empty();
     non_empty.write_uint8(1);
     non_empty.reset_read();
-    assert!(
-        !session
-            .try_handle_client_port_graveyard_like_cpp(non_empty)
-            .await
-    );
+    assert!(!try_port_graveyard(&mut session, non_empty).await);
 }
 
 #[tokio::test]

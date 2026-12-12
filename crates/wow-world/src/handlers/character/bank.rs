@@ -16,7 +16,3 @@ impl WorldSession {
         state.send_show_bank_like_cpp(hub, banker_guid)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/character/bank/test_only.rs"]
-mod test_only;

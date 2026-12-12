@@ -26,9 +26,6 @@ mod items;
 mod login_transport_support;
 mod query;
 mod stats;
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/character/stats_queries/test_only.rs"]
-mod stats_queries;
 mod stats_update;
 mod vendor;
 mod visibility;
@@ -104,8 +101,8 @@ use wow_entities::GAMEOBJECT_TYPE_GOOBER;
 use {
     wow_constants::character::RESPONSE_SUCCESS_LIKE_CPP,
     wow_core::{Position, guid::HighGuid},
-    wow_packet::packets::update::*,
     wow_packet::packets::character::*,
+    wow_packet::packets::update::*,
     wow_world_character::GOSSIP_OPTION_NPC_TRAINER_LIKE_CPP,
     wow_world_character::character_login_support::*,
     wow_world_core::corpse_load::MapCorpseLoadOutcomeLikeCpp,
@@ -181,8 +178,7 @@ use wow_entities::{INVENTORY_SLOT_BAG_0, NULL_BAG, NULL_SLOT, SwapItemPreflightR
 use wow_packet::packets::item::*;
 #[cfg(test)]
 use wow_world_inventory::{
-    DestroyQuestItemLikeCpp, InventoryEquipChildPlanLikeCpp,
-    autostore_bank_target_like_cpp,
+    DestroyQuestItemLikeCpp, InventoryEquipChildPlanLikeCpp, autostore_bank_target_like_cpp,
 };
 
 #[cfg(test)]

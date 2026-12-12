@@ -5,10 +5,3 @@
 
 //! Loot permission and master-loot authority: the bodies moved to
 //! `wow_world_loot_ops` (#1363 slice 5a); the unit-test entry points stay.
-
-#[cfg(test)]
-use super::*;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/loot/authority/test_only.rs"]
-mod test_only;

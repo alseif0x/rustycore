@@ -289,9 +289,7 @@ async fn attack_stop_preserves_creature_combat_state_like_cpp() {
     register_test_creature(&mut session, manager.clone(), guid, 40);
     mut_creature(&mut session, guid, |creature| creature.enter_combat(player)).unwrap();
 
-    session
-        .handle_attack_stop(WorldPacket::from_bytes(&[]))
-        .await;
+    attack_stop(&mut session, WorldPacket::from_bytes(&[])).await;
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();

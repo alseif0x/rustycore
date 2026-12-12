@@ -5,20 +5,7 @@
 
 //! Handlers for Group/Party opcodes: PartyInvite, PartyInviteResponse, LeaveGroup.
 
-#[cfg(test)]
-use tracing::warn;
-
-#[cfg(test)]
-use wow_packet::ClientPacket;
-#[cfg(test)]
-use wow_packet::packets::party::ClearRaidMarker;
-#[cfg(test)]
-use wow_social::group::GroupPersistenceIntentLikeCpp;
-
 mod ops_1;
-#[cfg(test)]
-#[path = "../../unit_tests/handlers/group/ops_2/test_only.rs"]
-mod ops_2;
 mod state;
 #[cfg(test)]
 mod test_shims;

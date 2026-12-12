@@ -15,6 +15,3 @@
 //! `wow_world_entities::player_attack` under #1363 slice 4a.
 
 // ── Handler implementations ───────────────────────────────────────
-
-#[cfg(test)]
-mod test_shims;

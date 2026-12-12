@@ -153,7 +153,7 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
         chest_restock_time_secs: 7,
         ..Default::default()
     };
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(owner_guid, source);
+    record_go_chest_release_meta(&mut session, owner_guid, source);
     assert!(reconcile_loot_cache(&mut session, owner_guid, player_guid));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
@@ -264,7 +264,8 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         owner_guid,
         GameObjectLootSource {
             personal_loot_id: 55,
@@ -689,7 +690,8 @@ async fn loot_release_personal_chest_records_per_player_despawn_like_cpp() {
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
-        session.record_represented_gameobject_chest_release_metadata_like_cpp(
+        record_go_chest_release_meta(
+            &mut session,
             guid,
             GameObjectLootSource {
                 personal_loot_id: 7_001,
@@ -780,7 +782,8 @@ async fn loot_release_personal_chest_without_have_at_client_sends_no_out_of_rang
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         chest_guid,
         GameObjectLootSource {
             personal_loot_id: 7_001,
@@ -845,7 +848,8 @@ async fn loot_release_shared_chest_restock_starts_like_cpp() {
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
-        session.record_represented_gameobject_chest_release_metadata_like_cpp(
+        record_go_chest_release_meta(
+            &mut session,
             guid,
             GameObjectLootSource {
                 loot_id: 7_001,

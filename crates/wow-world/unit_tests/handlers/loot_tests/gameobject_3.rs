@@ -544,7 +544,8 @@ async fn gameobject_owned_loot_release_partial_chest_uses_canonical_is_fully_loo
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         loot_guid,
         GameObjectLootSource {
             chest_consumable: false,
@@ -626,7 +627,8 @@ async fn loot_release_partial_chest_syncs_state_to_same_map_viewers_like_cpp() {
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         loot_guid,
         GameObjectLootSource {
             loot_id: 7_001,
@@ -710,7 +712,8 @@ async fn gameobject_owned_loot_release_fully_consumed_chest_uses_canonical_is_fu
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         loot_guid,
         GameObjectLootSource {
             chest_consumable: false,
@@ -771,7 +774,8 @@ fn gameobject_loot_release_without_canonical_manager_keeps_represented_restock_f
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         loot_guid,
         GameObjectLootSource {
             chest_consumable: false,
@@ -780,7 +784,7 @@ fn gameobject_loot_release_without_canonical_manager_keeps_represented_restock_f
         },
     );
 
-    session.apply_represented_gameobject_loot_release_like_cpp(loot_guid, player_guid, true, true);
+    apply_go_loot_release(&mut session, loot_guid, player_guid, true, true);
 
     let state = session
         .world_entities
@@ -808,7 +812,8 @@ async fn gameobject_owned_loot_release_personal_chest_syncs_current_player_and_d
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         loot_guid,
         GameObjectLootSource {
             personal_loot_id: 55,

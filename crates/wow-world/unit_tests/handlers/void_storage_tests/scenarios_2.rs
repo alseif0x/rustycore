@@ -6,7 +6,8 @@ use super::*;
 use crate::handlers::test_support::session_helpers::get_inv_item_by_guid;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::{
-    get_inv_item_by_pos, insert_inv_item, insert_inv_item_obj, set_player_gold,
+    get_inv_item_by_pos, insert_inv_item, insert_inv_item_obj, retire_destroyed_item_loot,
+    set_player_gold,
 };
 
 #[tokio::test]
@@ -695,7 +696,7 @@ fn committed_void_deposit_retires_only_its_destroyed_item_loot_like_cpp() {
         session.loot.add_active_loot_view_owner_like_cpp(item_guid);
     }
 
-    session.retire_committed_destroyed_item_loot_like_cpp(destroyed_item, player_guid);
+    retire_destroyed_item_loot(&mut session, destroyed_item, player_guid);
 
     assert!(
         !session

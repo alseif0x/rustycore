@@ -18,7 +18,3 @@ impl WorldSession {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/quest/state/test_only.rs"]
-mod test_only;

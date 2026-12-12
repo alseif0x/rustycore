@@ -68,7 +68,8 @@ fn quest_status_projection_persists_only_nonzero_storage_objectives_like_cpp() {
             },
         );
 
-    let projected = session.represented_quest_status_persistence_like_cpp(
+    let projected = quest_status_persistence(
+        &session,
         session
             .quest_state
             .fixture_player_quest_status_like_cpp(quest_id)

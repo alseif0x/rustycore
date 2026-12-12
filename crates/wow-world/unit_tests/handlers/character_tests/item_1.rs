@@ -46,8 +46,9 @@ async fn save_equipment_set_new_equipment_normalizes_and_sends_id_like_cpp() {
     pieces[0] = item_guid;
     let appearances = [77; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
 
-    session
-        .handle_save_equipment_set(save_equipment_set_packet(
+    save_equipment_set(
+        &mut session,
+        save_equipment_set_packet(
             0,
             0,
             7,
@@ -58,8 +59,9 @@ async fn save_equipment_set_new_equipment_normalizes_and_sends_id_like_cpp() {
             Some(2),
             "Tank",
             "INV_Helmet_01",
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     let (generated_guid, set_type, set_id) = read_equipment_set_id(send_rx.try_recv().unwrap());
     assert_eq!((generated_guid, set_type, set_id), (1, 0, 7));
@@ -100,8 +102,9 @@ async fn save_equipment_set_requires_process_wide_guid_allocator() {
     );
     let ignore_mask = (1_u32 << wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP) - 1;
 
-    session
-        .handle_save_equipment_set(save_equipment_set_packet(
+    save_equipment_set(
+        &mut session,
+        save_equipment_set_packet(
             0,
             0,
             7,
@@ -112,8 +115,9 @@ async fn save_equipment_set_requires_process_wide_guid_allocator() {
             None,
             "No allocator",
             "INV_Misc_QuestionMark",
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(session.represented_equipment_set_like_cpp(1).is_none());
@@ -128,30 +132,36 @@ async fn concurrent_sessions_share_equipment_and_transmog_set_guid_namespace_lik
     let ignore_mask = (1_u32 << wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP) - 1;
 
     tokio::join!(
-        equipment_session.handle_save_equipment_set(save_equipment_set_packet(
-            0,
-            0,
-            7,
-            ignore_mask,
-            [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
-            [0; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
-            [0, 0],
-            None,
-            "Equipment",
-            "INV_Sword_01",
-        )),
-        transmog_session.handle_save_equipment_set(save_equipment_set_packet(
-            1,
-            0,
-            8,
-            ignore_mask,
-            [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
-            [0; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
-            [0, 0],
-            None,
-            "Transmog",
-            "INV_Chest_Cloth_01",
-        )),
+        save_equipment_set(
+            &mut equipment_session,
+            save_equipment_set_packet(
+                0,
+                0,
+                7,
+                ignore_mask,
+                [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
+                [0; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
+                [0, 0],
+                None,
+                "Equipment",
+                "INV_Sword_01",
+            )
+        ),
+        save_equipment_set(
+            &mut transmog_session,
+            save_equipment_set_packet(
+                1,
+                0,
+                8,
+                ignore_mask,
+                [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
+                [0; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
+                [0, 0],
+                None,
+                "Transmog",
+                "INV_Chest_Cloth_01",
+            )
+        ),
     );
 
     let equipment = read_equipment_set_id(equipment_rx.try_recv().unwrap());
@@ -176,8 +186,9 @@ async fn save_equipment_set_existing_marks_changed_without_id_packet_like_cpp() 
     );
     let ignore_mask = (1_u32 << wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP) - 1;
 
-    session
-        .handle_save_equipment_set(save_equipment_set_packet(
+    save_equipment_set(
+        &mut session,
+        save_equipment_set_packet(
             0,
             100,
             7,
@@ -188,8 +199,9 @@ async fn save_equipment_set_existing_marks_changed_without_id_packet_like_cpp() 
             None,
             "Dps",
             "INV_Sword_01",
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     let saved = session.represented_equipment_set_like_cpp(100).unwrap();
@@ -205,8 +217,9 @@ async fn save_equipment_set_negative_type_follows_cpp_non_equipment_branch() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let ignore_mask = (1_u32 << wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP) - 1;
 
-    session
-        .handle_save_equipment_set(save_equipment_set_packet(
+    save_equipment_set(
+        &mut session,
+        save_equipment_set_packet(
             -1,
             0,
             7,
@@ -217,8 +230,9 @@ async fn save_equipment_set_negative_type_follows_cpp_non_equipment_branch() {
             None,
             "Odd",
             "INV_Odd",
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     let (generated_guid, set_type, set_id) = read_equipment_set_id(send_rx.try_recv().unwrap());
     assert_eq!((generated_guid, set_type, set_id), (1, -1, 7));
@@ -247,8 +261,9 @@ async fn save_equipment_set_rejects_equipment_guid_mismatch_like_cpp() {
     let mut pieces = [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
     pieces[0] = ObjectGuid::create_item(1, 99);
 
-    session
-        .handle_save_equipment_set(save_equipment_set_packet(
+    save_equipment_set(
+        &mut session,
+        save_equipment_set_packet(
             0,
             0,
             7,
@@ -259,8 +274,9 @@ async fn save_equipment_set_rejects_equipment_guid_mismatch_like_cpp() {
             None,
             "Bad",
             "INV_Bad",
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(session.represented_equipment_set_like_cpp(1).is_none());

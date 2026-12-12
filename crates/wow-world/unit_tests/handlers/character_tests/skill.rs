@@ -35,10 +35,10 @@ fn level_up_deltas_use_cpp_class_race_stats_and_base_mp() {
     ])));
 
     assert_eq!(
-        session.level_up_stat_deltas_like_cpp(2),
+        level_up_stat_deltas(&mut session, 2),
         Some((15, [2, 0, 3, 4, 5]))
     );
-    assert_eq!(session.level_up_stat_deltas_like_cpp(3), None);
+    assert_eq!(level_up_stat_deltas(&mut session, 3), None);
 }
 #[test]
 fn level_up_stat_update_refills_health_and_mana_like_cpp() {

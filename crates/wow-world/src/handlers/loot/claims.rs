@@ -9,7 +9,3 @@
 use super::*;
 
 mod release;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/loot/claims/f3_shims.rs"]
-mod f3_shims;

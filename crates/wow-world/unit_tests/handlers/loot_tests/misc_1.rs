@@ -81,7 +81,8 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
     let commit_gate = Arc::new(tokio::sync::Notify::new());
     second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
 
-    let mut request = Box::pin(first.request_represented_remote_master_loot_give_like_cpp(
+    let mut request = Box::pin(req_remote_master_loot_give(
+        &first,
         second_guid,
         owner,
         represented_loot_object_guid_like_cpp(owner),

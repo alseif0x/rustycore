@@ -3,6 +3,7 @@
 //! live in `wow-world-social/unit_tests/chat_tests/`.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::text_emote;
 
 #[tokio::test]
 async fn send_text_emote_uses_cpp_configured_text_emote_range_like_cpp() {
@@ -44,7 +45,7 @@ async fn send_text_emote_uses_cpp_configured_text_emote_range_like_cpp() {
         [emotes_text_entry(66, EMOTE_STATE_SIT_LIKE_CPP as u16)],
     );
 
-    session.handle_text_emote(text_emote_packet(66, 7)).await;
+    text_emote(&mut session, text_emote_packet(66, 7)).await;
 
     let nearby_text_command = expect_send_if_visible_command(&nearby_command_rx);
     assert_eq!(
@@ -117,9 +118,7 @@ async fn send_text_emote_filters_visible_map_instance_like_cpp() {
         [emotes_text_entry(66, EMOTE_STATE_SIT_LIKE_CPP as u16)],
     );
 
-    session
-        .handle_text_emote(text_emote_packet_with_target(target, 66, 7))
-        .await;
+    text_emote(&mut session, text_emote_packet_with_target(target, 66, 7)).await;
 
     assert_eq!(
         text_emote_fields_with_target(&sender_rx.try_recv().expect("sender text emote")),
@@ -152,7 +151,7 @@ async fn send_text_emote_requires_cpp_emotes_text_entry_like_cpp() {
     );
     set_emotes_text_entries(&mut session, Vec::<wow_data::EmotesTextEntry>::new());
 
-    session.handle_text_emote(text_emote_packet(66, 7)).await;
+    text_emote(&mut session, text_emote_packet(66, 7)).await;
 
     assert!(sender_rx.try_recv().is_err());
     assert!(nearby_rx.try_recv().is_err());
@@ -195,9 +194,11 @@ async fn send_text_emote_translates_emotes_text_and_uses_cpp_order_and_ranges_li
     );
     set_emotes_text_entries(&mut session, [emotes_text_entry(66, 3)]);
 
-    session
-        .handle_text_emote(text_emote_packet_with_visuals(66, 7, &[101, 202], 9))
-        .await;
+    text_emote(
+        &mut session,
+        text_emote_packet_with_visuals(66, 7, &[101, 202], 9),
+    )
+    .await;
 
     assert_eq!(
         emote_message_fields(&sender_rx.try_recv().expect("sender anim emote")),
@@ -238,9 +239,11 @@ async fn send_text_emote_keeps_spell_visual_kits_only_for_cpp_mount_special_like
         [emotes_entry(555, ANIM_MOUNT_SPECIAL_LIKE_CPP)],
     );
 
-    session
-        .handle_text_emote(text_emote_packet_with_visuals(77, 8, &[11, 22], 4))
-        .await;
+    text_emote(
+        &mut session,
+        text_emote_packet_with_visuals(77, 8, &[11, 22], 4),
+    )
+    .await;
 
     assert_eq!(
         emote_message_fields(&sender_rx.try_recv().expect("sender anim emote")),
@@ -262,7 +265,7 @@ async fn send_text_emote_fake_death_skips_animation_but_keeps_text_like_cpp() {
     session.set_canonical_map_manager(canonical);
     set_emotes_text_entries(&mut session, [emotes_text_entry(66, 3)]);
 
-    session.handle_text_emote(text_emote_packet(66, 7)).await;
+    text_emote(&mut session, text_emote_packet(66, 7)).await;
 
     assert_eq!(
         text_emote_fields(&sender_rx.try_recv().expect("sender text emote")),
@@ -288,7 +291,7 @@ async fn send_text_emote_dance_publishes_emote_state_update_like_cpp() {
         [emotes_text_entry(34, EMOTE_STATE_DANCE_LIKE_CPP as u16)],
     );
 
-    session.handle_text_emote(text_emote_packet(34, -1)).await;
+    text_emote(&mut session, text_emote_packet(34, -1)).await;
 
     let mut sender_update =
         wow_packet::WorldPacket::from_bytes(&sender_rx.try_recv().expect("sender update"));

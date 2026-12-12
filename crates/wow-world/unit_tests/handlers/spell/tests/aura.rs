@@ -183,11 +183,11 @@ async fn cancel_mod_speed_no_control_removes_matching_mover_aura_like_cpp() {
     }));
 
     assert!(
-        session
-            .try_handle_cancel_mod_speed_no_control_auras_like_cpp(
-                cancel_mod_speed_no_control_packet(player_guid),
-            )
-            .await
+        try_cancel_speed_no_control_auras(
+            &mut session,
+            cancel_mod_speed_no_control_packet(player_guid),
+        )
+        .await
     );
 
     assert!(!session.fixtures.auras.visible_auras.values().any(|aura| {
@@ -207,11 +207,11 @@ async fn cancel_mod_speed_no_control_no_aura_cancel_preserves_aura_like_cpp() {
     let _ = drain_server_opcodes(&send_rx);
 
     assert!(
-        session
-            .try_handle_cancel_mod_speed_no_control_auras_like_cpp(
-                cancel_mod_speed_no_control_packet(player_guid),
-            )
-            .await
+        try_cancel_speed_no_control_auras(
+            &mut session,
+            cancel_mod_speed_no_control_packet(player_guid),
+        )
+        .await
     );
 
     assert!(session.fixtures.auras.visible_auras.values().any(|aura| {

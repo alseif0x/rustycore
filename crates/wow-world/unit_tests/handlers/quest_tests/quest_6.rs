@@ -741,7 +741,7 @@ async fn quest_log_remove_short_packet_does_not_remove_like_cpp() {
             .quest_state
             .fixture_contains_player_quest_status_like_cpp(5911)
     );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(0), Some(5911));
+    assert_eq!(quest_slot_quest_id(&session, 0), Some(5911));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -757,7 +757,7 @@ async fn quest_log_remove_slot_outside_max_does_not_remove_like_cpp() {
             .quest_state
             .fixture_contains_player_quest_status_like_cpp(5912)
     );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(0), Some(5912));
+    assert_eq!(quest_slot_quest_id(&session, 0), Some(5912));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -781,8 +781,8 @@ async fn quest_log_remove_valid_slot_removes_only_that_slot_like_cpp() {
             .quest_state
             .fixture_contains_player_quest_status_like_cpp(17)
     );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(7), None);
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(3), Some(17));
+    assert_eq!(quest_slot_quest_id(&session, 7), None);
+    assert_eq!(quest_slot_quest_id(&session, 3), Some(17));
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
     let update = send_rx
         .try_recv()
@@ -812,8 +812,8 @@ async fn quest_log_remove_empty_valid_slot_does_not_remove_other_quest_like_cpp(
             .quest_state
             .fixture_contains_player_quest_status_like_cpp(5914)
     );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(4), Some(5914));
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(3), None);
+    assert_eq!(quest_slot_quest_id(&session, 4), Some(5914));
+    assert_eq!(quest_slot_quest_id(&session, 3), None);
     assert!(send_rx.try_recv().is_err());
 }
 /// Source: Player.cpp `SetQuestSlot` (15963-16001) owns each row's QuestID;
@@ -838,7 +838,7 @@ async fn quest_log_remove_uses_native_quest_id_despite_conflicting_status_slot_l
         );
     })
     .expect("canonical quest status owner");
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(2), Some(5915));
+    assert_eq!(quest_slot_quest_id(&session, 2), Some(5915));
 
     run_remove_quest_slot(&mut session, 2).await;
 
@@ -854,7 +854,7 @@ async fn quest_log_remove_uses_native_quest_id_despite_conflicting_status_slot_l
             .fixture_contains_player_quest_status_like_cpp(5916),
         "a conflicting status.Slot does not make the native row ambiguous"
     );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(2), None);
+    assert_eq!(quest_slot_quest_id(&session, 2), None);
     assert_eq!(first_free_quest_slot(&session), Some(0));
     assert!(
         send_rx.try_recv().is_err(),
