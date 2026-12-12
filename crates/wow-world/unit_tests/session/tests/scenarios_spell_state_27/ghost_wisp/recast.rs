@@ -265,9 +265,7 @@ async fn ghost_recasts_refresh_the_loaded_self_application_in_place() {
     })
     .collect::<Vec<_>>();
     assert_eq!(
-        fixture
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut fixture.session, aura_rows, effect_rows, 0),
         2
     );
     outgoing(&fixture);

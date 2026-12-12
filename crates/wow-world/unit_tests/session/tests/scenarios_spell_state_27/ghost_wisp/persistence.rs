@@ -180,9 +180,7 @@ async fn ghost_wisp_persistence_captures_casts_and_roundtrips_loaded_metadata() 
     set_aura_authority(&mut restored, true);
     let (aura_rows, effect_rows) = loader_rows(&persisted);
     assert_eq!(
-        restored
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut restored.session, aura_rows, effect_rows, 0),
         2
     );
     assert_eq!(
@@ -552,9 +550,7 @@ async fn ghost_wisp_persistence_saves_finite_item_key_but_source_loader_skips_it
     set_aura_authority(&mut restored, true);
     let (aura_rows, effect_rows) = loader_rows(&captured);
     assert_eq!(
-        restored
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut restored.session, aura_rows, effect_rows, 0),
         0
     );
     assert_eq!(
@@ -635,9 +631,7 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
     // the runtime source that survives source-compatible same-spell replacement.
     aura_rows.sort_by_key(|row| row.caster_guid == foreign_caster);
     assert_eq!(
-        resurrected
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut resurrected.session, aura_rows, effect_rows, 0),
         3
     );
     assert!(
@@ -710,9 +704,7 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
     let (aura_rows, effect_rows) = loader_rows(&after_resurrection);
     assert!(aura_rows.is_empty() && effect_rows.is_empty());
     assert_eq!(
-        logged_in
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut logged_in.session, aura_rows, effect_rows, 0),
         0
     );
     assert!(

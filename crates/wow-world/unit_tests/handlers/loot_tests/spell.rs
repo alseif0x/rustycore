@@ -146,27 +146,26 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
         (777, 3, SPELL_AURA_INTERRUPT_FLAG_LOOTING_LIKE_CPP),
         (778, 4, 0),
     ] {
-        assert!(
-            session.insert_player_visible_aura_like_cpp(AuraApplication {
-                spell_id,
-                difficulty_id: 0,
-                caster_guid: player_guid,
-                slot,
-                duration_total: 30_000,
-                duration_remaining: 30_000,
-                stack_count: 1,
-                aura_flags: 0x0000_0001,
-                effect_mask: 0x0000_0001,
-                aura_interrupt_flags: interrupt_flags,
-                aura_interrupt_flags2: 0,
-                represented_effect: None,
-                represented_amount: 0,
-                represented_effect_amounts: Vec::new(),
-                represented_misc_value: None,
-                represented_multiplier: 1.0,
-                applied_at: std::time::Instant::now(),
-            })
-        );
+        let aura = AuraApplication {
+            spell_id,
+            difficulty_id: 0,
+            caster_guid: player_guid,
+            slot,
+            duration_total: 30_000,
+            duration_remaining: 30_000,
+            stack_count: 1,
+            aura_flags: 0x0000_0001,
+            effect_mask: 0x0000_0001,
+            aura_interrupt_flags: interrupt_flags,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: 0,
+            represented_effect_amounts: Vec::new(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: std::time::Instant::now(),
+        };
+        assert!(insert_visible_aura(&mut session, aura));
     }
     install_valid_loot_target(&mut session, loot_guid, player_guid);
     assert!(

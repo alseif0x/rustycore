@@ -858,7 +858,7 @@ fn character_talent_load_filters_invalid_rows_like_cpp() {
     assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 102, 0, 0));
     assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 103, 0, 0));
 
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
     assert_eq!(
         packet.groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {

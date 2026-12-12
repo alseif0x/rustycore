@@ -67,10 +67,7 @@ fn selected_load_inherits_saved_zero_difficulty_and_publishes_priority_relation_
     );
     let (aura, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], saved, 0), 1);
     let loaded = loaded_sickness(&session);
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].2.spell_visual_id, FALLBACK_VISUAL_ID as i32);
@@ -91,18 +88,12 @@ fn selected_load_missing_visual_store_preserves_old_aura_and_marks_authority_inc
     let (mut session, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [old], saved, 0), 1);
     let old = loaded_sickness(&session).remove(0);
     session.set_creature_aggro_config_like_cpp(Default::default());
     let (candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [candidate], saved, 0), 0);
     let current = loaded_sickness(&session).remove(0);
     assert_eq!(current.0.slot, old.0.slot);
     assert_eq!(current.2.cast_id, old.2.cast_id);
@@ -115,10 +106,7 @@ fn selected_load_override_potential_holds_before_conflict_removal() {
     let (mut session, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [old], saved, 0), 1);
     let old = loaded_sickness(&session).remove(0);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(SICKNESS_SPELL_ID, sickness_catalog_info());
@@ -151,10 +139,7 @@ fn selected_load_override_potential_holds_before_conflict_removal() {
     session.set_spell_store(Arc::new(spell_store));
     let (candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [candidate], saved, 0), 0);
     let current = loaded_sickness(&session).remove(0);
     assert_eq!(current.0.slot, old.0.slot);
     assert_eq!(current.2.cast_id, old.2.cast_id);

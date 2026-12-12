@@ -265,7 +265,7 @@ async fn unlock_submits_one_semantic_write_before_runtime_publication_like_cpp()
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
-    session.handle_void_storage_unlock(packet).await;
+    void_storage_unlock(&mut session, packet).await;
 
     assert!(session.void_storage_is_unlocked_like_cpp());
     assert_eq!(port.unlocks.lock().unwrap().len(), 1);
@@ -631,7 +631,7 @@ fn mixed_transfer_publishes_deposit_destroy_before_withdrawal_create_like_cpp() 
     withdrawn_item.set_item_flag(ItemFieldFlags::NEW_ITEM);
     session.insert_inventory_item_object(withdrawn_item.clone());
     let mut post_store_item = withdrawn_item.clone();
-    WorldSession::clear_item_publication_changes_like_cpp(&mut post_store_item);
+    wow_world_application::clear_item_publication_changes_like_cpp(&mut post_store_item);
 
     let create_dynamic_flags = ItemFieldFlags::NEW_ITEM.bits();
     let expected_destroy = UpdateObject::destroy_objects(vec![deposited_guid], 571).to_bytes();
@@ -652,13 +652,15 @@ fn mixed_transfer_publishes_deposit_destroy_before_withdrawal_create_like_cpp() 
             (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
             vec![deposited_guid],
         )],
-        vec![WorldSession::new_void_withdrawal_item_publication_like_cpp(
-            &withdrawn_item,
-            &post_store_item,
-            create_dynamic_flags,
-            0,
-            571,
-        )],
+        vec![
+            wow_world_application::new_void_withdrawal_item_publication_like_cpp(
+                &withdrawn_item,
+                &post_store_item,
+                create_dynamic_flags,
+                0,
+                571,
+            ),
+        ],
     );
 
     let packets = send_rx.try_iter().collect::<Vec<_>>();
@@ -691,12 +693,12 @@ fn planned_stack_merge_publishes_store_then_post_store_values_like_cpp() {
     let create_dynamic_flags = ItemFieldFlags::NEW_ITEM.bits();
 
     let mut first_post_store_item = create_item.clone();
-    WorldSession::clear_item_publication_changes_like_cpp(&mut first_post_store_item);
+    wow_world_application::clear_item_publication_changes_like_cpp(&mut first_post_store_item);
     first_post_store_item.set_creator(ObjectGuid::create_player(1, 7));
     first_post_store_item.set_binding(true);
 
     let mut merged_post_store_item = first_post_store_item.clone();
-    WorldSession::clear_item_publication_changes_like_cpp(&mut merged_post_store_item);
+    wow_world_application::clear_item_publication_changes_like_cpp(&mut merged_post_store_item);
     merged_post_store_item.set_creator(ObjectGuid::create_player(1, 8));
 
     let expected_create = UpdateObject::create_stored_items(
@@ -718,15 +720,17 @@ fn planned_stack_merge_publishes_store_then_post_store_values_like_cpp() {
         .expect("planned-stack post-store VALUES update")
         .to_bytes();
 
-    let mut publications = vec![WorldSession::new_void_withdrawal_item_publication_like_cpp(
-        &create_item,
-        &first_post_store_item,
-        create_dynamic_flags,
-        0,
-        571,
-    )];
+    let mut publications = vec![
+        wow_world_application::new_void_withdrawal_item_publication_like_cpp(
+            &create_item,
+            &first_post_store_item,
+            create_dynamic_flags,
+            0,
+            571,
+        ),
+    ];
     publications.extend(
-        WorldSession::merged_void_withdrawal_item_publications_like_cpp(
+        wow_world_application::merged_void_withdrawal_item_publications_like_cpp(
             item_guid,
             2,
             None,
@@ -880,7 +884,7 @@ fn withdrawal_restores_and_persists_effective_random_property_enchantments_like_
 
     let mut runtime_item = wow_entities::Item::default();
     runtime_item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 999, 60_000, 2);
-    WorldSession::apply_effective_void_storage_random_properties_like_cpp(
+    wow_world_application::apply_effective_void_storage_random_properties_like_cpp(
         &mut runtime_item,
         &suffix,
     );
@@ -933,15 +937,15 @@ fn empty_inventory_positions_use_active_backpack_slot_count_like_cpp() {
 #[test]
 fn swap_destination_slot_truncates_to_uint8_before_range_check_like_cpp() {
     assert_eq!(
-        WorldSession::void_storage_swap_destination_slot_like_cpp(256),
+        wow_world_application::void_storage_swap_destination_slot_like_cpp(256),
         0
     );
     assert_eq!(
-        WorldSession::void_storage_swap_destination_slot_like_cpp(415),
+        wow_world_application::void_storage_swap_destination_slot_like_cpp(415),
         159
     );
     assert_eq!(
-        WorldSession::void_storage_swap_destination_slot_like_cpp(416),
+        wow_world_application::void_storage_swap_destination_slot_like_cpp(416),
         160,
         "truncation occurs before the handler's 160-slot range check"
     );

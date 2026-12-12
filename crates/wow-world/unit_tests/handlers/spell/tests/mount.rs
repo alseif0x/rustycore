@@ -20,9 +20,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_for_test_like_cpp(12_345, caster_guid, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(session.player_mounted_like_cpp());
     assert!(
         session
@@ -63,9 +61,7 @@ async fn cancel_aura_no_aura_cancel_spell_preserves_represented_mount_like_cpp()
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_for_test_like_cpp(12_345, caster_guid, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -106,9 +102,7 @@ async fn cancel_aura_preserves_represented_mount_from_other_caster_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_for_test_like_cpp(12_345, caster_guid, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -146,9 +140,7 @@ async fn cancel_aura_empty_caster_matches_represented_mount_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_for_test_like_cpp(12_345, caster_guid, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -186,9 +178,7 @@ async fn cancel_mount_aura_no_aura_cancel_spell_preserves_mount_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_for_test_like_cpp(12_345, caster_guid, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -414,12 +404,10 @@ async fn cast_mount_spell_in_disallowed_shapeshift_form_sends_mount_result_like_
             preset_spell_id: [0; wow_data::MAX_SHAPESHIFT_SPELLS],
         }]),
     ));
-    assert!(
-        session.insert_player_visible_aura_like_cpp(active_shapeshift_aura_for_test(
-            shapeshift_spell_id,
-            player_guid
-        ),)
-    );
+    assert!(insert_visible_aura(
+        &mut session,
+        active_shapeshift_aura_for_test(shapeshift_spell_id, player_guid),
+    ));
 
     session
         .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
@@ -465,12 +453,10 @@ async fn cast_mount_spell_in_stance_shapeshift_form_is_allowed_like_cpp() {
             preset_spell_id: [0; wow_data::MAX_SHAPESHIFT_SPELLS],
         }]),
     ));
-    assert!(
-        session.insert_player_visible_aura_like_cpp(active_shapeshift_aura_for_test(
-            shapeshift_spell_id,
-            player_guid
-        ),)
-    );
+    assert!(insert_visible_aura(
+        &mut session,
+        active_shapeshift_aura_for_test(shapeshift_spell_id, player_guid),
+    ));
 
     session
         .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
@@ -527,12 +513,10 @@ async fn cast_mount_spell_with_mountable_transform_spell_is_allowed_like_cpp() {
         true,
     ));
     set_transformed_display_mount_check_stores_for_test(&mut session, transformed_display_id, 0, 0);
-    assert!(
-        session.insert_player_visible_aura_like_cpp(active_shapeshift_aura_for_test(
-            transform_spell_id,
-            player_guid
-        ),)
-    );
+    assert!(insert_visible_aura(
+        &mut session,
+        active_shapeshift_aura_for_test(transform_spell_id, player_guid),
+    ));
 
     session
         .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))

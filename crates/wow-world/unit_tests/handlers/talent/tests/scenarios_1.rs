@@ -22,24 +22,13 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
     let reset_update = send_rx
         .try_recv()
         .expect("C++ sends SendTalentsInfoData after successful ResetTalents");
-    assert_eq!(
-        reset_update,
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .to_bytes()
-    );
+    assert_eq!(reset_update, update_talent_data_pkt(&session).to_bytes());
     assert!(send_rx.try_recv().is_err());
     assert_eq!(session.player_gold_like_cpp(), 10_000);
+    assert_eq!(talent_reset_cost(&session), Some(10_000));
+    assert_ne!(talent_reset_time(&session), Some(0));
     assert_eq!(
-        session.represented_talent_reset_cost_like_cpp(),
-        Some(10_000)
-    );
-    assert_ne!(
-        session.represented_talent_reset_time_secs_like_cpp(),
-        Some(0)
-    );
-    assert_eq!(
-        session.represented_talent_respec_criteria_events_like_cpp(),
+        talent_respec_events(&session),
         &[
             RepresentedTalentRespecCriteriaEventLikeCpp::MoneySpentOnRespecs { amount: 10_000 },
             RepresentedTalentRespecCriteriaEventLikeCpp::TotalRespecs { quantity: 1 },
@@ -47,7 +36,7 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
         "C++ Player::ResetTalents updates money-spent and total-respec criteria after ModifyMoney"
     );
     assert_eq!(
-        session.represented_talent_reset_script_hooks_like_cpp(),
+        talent_reset_hooks(&session),
         &[RepresentedTalentResetScriptHookLikeCpp { no_cost: false }],
         "C++ Player::ResetTalents starts with sScriptMgr->OnPlayerTalentsReset(this, noCost)"
     );
@@ -84,7 +73,7 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
     session.mark_represented_talents_loaded_like_cpp();
     session.set_player_gold_like_cpp(0);
-    session.set_represented_talent_reset_state_like_cpp(500_000, 123);
+    set_talent_reset_state(&mut session, 500_000, 123);
 
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     let entry = crate::session::registry::get_handler(ClientOpcodes::ConfirmRespecWipe).unwrap();
@@ -105,12 +94,7 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
     let reset_update = send_rx
         .try_recv()
         .expect("C++ ResetTalents skips money checks when CONFIG_NO_RESET_TALENT_COST is true");
-    assert_eq!(
-        reset_update,
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .to_bytes()
-    );
+    assert_eq!(reset_update, update_talent_data_pkt(&session).to_bytes());
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
         session.player_gold_like_cpp(),
@@ -118,17 +102,17 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
         "C++ no-cost reset does not modify player money"
     );
     assert_eq!(
-        session.represented_talent_reset_cost_like_cpp(),
+        talent_reset_cost(&session),
         Some(0),
         "C++ SetTalentResetCost receives the zero cost when NoResetTalentsCost bypasses the money gate"
     );
     assert_ne!(
-        session.represented_talent_reset_time_secs_like_cpp(),
+        talent_reset_time(&session),
         Some(123),
         "C++ still updates TalentResetTime inside the final !noCost block"
     );
     assert_eq!(
-        session.represented_talent_respec_criteria_events_like_cpp(),
+        talent_respec_events(&session),
         &[
             RepresentedTalentRespecCriteriaEventLikeCpp::MoneySpentOnRespecs { amount: 0 },
             RepresentedTalentRespecCriteriaEventLikeCpp::TotalRespecs { quantity: 1 },
@@ -154,10 +138,9 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
     assert!(
-        drain_sent_packets(&send_rx).iter().any(|packet| *packet
-            == session
-                .represented_update_talent_data_packet_like_cpp()
-                .to_bytes()),
+        drain_sent_packets(&send_rx)
+            .iter()
+            .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ sends SendTalentsInfoData after LearnTalent"
     );
     assert!(session.known_spells_like_cpp().contains(&50_101));
@@ -173,10 +156,9 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
 
     let packets = drain_sent_packets(&send_rx);
     assert!(
-        packets.iter().any(|packet| *packet
-            == session
-                .represented_update_talent_data_packet_like_cpp()
-                .to_bytes()),
+        packets
+            .iter()
+            .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ resends SendTalentsInfoData after ResetTalents(true)"
     );
     let expected_notification = PrintNotification {
@@ -192,7 +174,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         "C++ SendNotification(LANG_RESET_TALENTS) should be emitted once"
     );
     assert_eq!(
-        session.represented_talent_reset_script_hooks_like_cpp(),
+        talent_reset_hooks(&session),
         &[RepresentedTalentResetScriptHookLikeCpp { no_cost: true }]
     );
     assert_eq!(
@@ -213,15 +195,10 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         9_999,
         "C++ ResetTalents(true) skips ModifyMoney and criteria/accounting"
     );
-    assert_eq!(session.represented_talent_reset_cost_like_cpp(), Some(0));
-    assert_eq!(
-        session.represented_talent_reset_time_secs_like_cpp(),
-        Some(0)
-    );
+    assert_eq!(talent_reset_cost(&session), Some(0));
+    assert_eq!(talent_reset_time(&session), Some(0));
     assert!(
-        session
-            .represented_talent_respec_criteria_events_like_cpp()
-            .is_empty(),
+        talent_respec_events(&session).is_empty(),
         "C++ skips criteria updates when noCost=true"
     );
     assert!(
@@ -419,7 +396,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
     let mut unrelated = test_visible_aura_like_cpp(3, other_spell_id);
     unrelated.caster_guid = player_guid;
     for aura in [source_self, source_other, unrelated] {
-        assert!(session.insert_player_visible_aura_like_cpp(aura));
+        assert!(insert_visible_aura(&mut session, aura));
     }
     assert_eq!(
         session
@@ -489,13 +466,8 @@ async fn learn_talent_updates_represented_active_group_and_sends_talents_like_cp
     let sent = send_rx
         .try_recv()
         .expect("C++ sends SendTalentsInfoData after successful LearnTalent");
-    assert_eq!(
-        sent,
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .to_bytes()
-    );
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    assert_eq!(sent, update_talent_data_pkt(&session).to_bytes());
+    let packet = update_talent_data_pkt(&session);
     assert_eq!(
         packet.groups[1].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
@@ -521,9 +493,7 @@ async fn registered_learn_talent_borrows_the_supplied_process_catalog() {
     (entry.handler)(&mut session, &catalogs, learn_talent_packet(101, 0)).await;
     assert!(send_rx.is_empty(), "missing tab must not publish success");
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
@@ -535,9 +505,7 @@ async fn registered_learn_talent_borrows_the_supplied_process_catalog() {
     (entry.handler)(&mut session, &catalogs, learn_talent_packet(101, 0)).await;
     assert_eq!(
         send_rx.try_recv().unwrap(),
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .to_bytes()
+        update_talent_data_pkt(&session).to_bytes()
     );
     assert_eq!(
         Arc::strong_count(&tabs),
@@ -568,7 +536,7 @@ async fn learn_talents_delegates_each_id_as_rank_zero_like_cpp() {
     assert!(!second.is_empty());
     assert!(send_rx.try_recv().is_err());
 
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
     assert_eq!(
         packet.groups[0].talents,
         vec![
@@ -597,18 +565,11 @@ async fn learn_talent_rejects_zero_character_points_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
-    assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .unspent_talent_points,
-        0
-    );
+    assert_eq!(update_talent_data_pkt(&session).unspent_talent_points, 0);
 }
 
 #[tokio::test]
@@ -621,9 +582,7 @@ async fn learn_talent_rejects_unloaded_snapshot_without_sending_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
@@ -641,9 +600,7 @@ async fn learn_talent_rejects_missing_talent_tab_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
@@ -661,9 +618,7 @@ async fn learn_talent_rejects_wrong_class_talent_tab_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
@@ -680,9 +635,7 @@ async fn learn_talent_rejects_rank_outside_cpp_max_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );
@@ -700,10 +653,7 @@ async fn learn_talent_rejects_known_or_higher_rank_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents,
+        update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
             talent_id: 101,
             rank: 1,
@@ -734,16 +684,12 @@ async fn learn_talent_enforces_prereq_rank_like_cpp() {
         .try_recv()
         .expect("C++ accepts dependent talent once prereq rank is known");
     assert!(!sent.is_empty());
-    assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents
-            .contains(&wow_packet::packets::misc::TalentInfoLikeCpp {
-                talent_id: 202,
-                rank: 0,
-            })
-    );
+    assert!(update_talent_data_pkt(&session).groups[0].talents.contains(
+        &wow_packet::packets::misc::TalentInfoLikeCpp {
+            talent_id: 202,
+            rank: 0,
+        }
+    ));
 }
 
 #[tokio::test]
@@ -768,16 +714,12 @@ async fn learn_talent_enforces_tier_spent_points_like_cpp() {
         .try_recv()
         .expect("C++ accepts tier-one talent after five points in the tree");
     assert!(!sent.is_empty());
-    assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents
-            .contains(&wow_packet::packets::misc::TalentInfoLikeCpp {
-                talent_id: 202,
-                rank: 0,
-            })
-    );
+    assert!(update_talent_data_pkt(&session).groups[0].talents.contains(
+        &wow_packet::packets::misc::TalentInfoLikeCpp {
+            talent_id: 202,
+            rank: 0,
+        }
+    ));
 }
 
 #[tokio::test]
@@ -798,9 +740,7 @@ async fn learn_talent_rejects_invalid_learn_spell_trigger_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty(),
         "C++ SpellMgr::IsSpellValid rejects SPELL_EFFECT_LEARN_SPELL when TriggerSpell is missing"
@@ -913,7 +853,7 @@ async fn learn_talent_removes_change_talent_interrupt_auras_like_cpp() {
         visible_aura(1, SPELL_AURA_INTERRUPT_FLAG2_CHANGE_TALENT_LIKE_CPP),
         visible_aura(2, 0),
     ] {
-        assert!(session.insert_player_visible_aura_like_cpp(aura));
+        assert!(insert_visible_aura(&mut session, aura));
     }
     let auras_before = session
         .resolved_player_visible_auras_like_cpp()

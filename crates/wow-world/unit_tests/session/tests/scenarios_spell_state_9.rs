@@ -24,9 +24,7 @@ fn cancel_mount_aura_removes_represented_mounted_aura_like_cpp() {
     spell_store.insert(100, mount_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert!(session.fixtures.vehicles.player_mounted_like_cpp);
     assert!(

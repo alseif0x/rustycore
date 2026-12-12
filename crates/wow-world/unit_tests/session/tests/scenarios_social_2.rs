@@ -448,7 +448,7 @@ fn update_talent_data_uses_bonus_talent_group_count_like_cpp() {
     crate::session::hub_mut(&mut session).set_represented_bonus_talent_groups_like_cpp(1);
     assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(321), 1, 2, 321));
 
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
 
     assert_eq!(packet.active_group, 1);
     assert_eq!(packet.groups.len(), 2);

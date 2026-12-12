@@ -71,8 +71,10 @@ impl WorldSession {
             is_logout_resting: wow_world_entities::resolved_visible_resting_like_cpp(self)?,
             health: snapshot.health,
             powers,
-            talent_reset_cost: self.represented_talent_reset_cost_like_cpp()?,
-            talent_reset_time: self.represented_talent_reset_time_secs_like_cpp()?,
+            talent_reset_cost: crate::session::hub_ref(self)
+                .represented_talent_reset_cost_like_cpp()?,
+            talent_reset_time: crate::session::hub_ref(self)
+                .represented_talent_reset_time_secs_like_cpp()?,
             explored_zones: self.represented_explored_zones_db_string_like_cpp()?,
             dungeon_difficulty,
             raid_difficulty,
@@ -170,7 +172,8 @@ impl WorldSession {
             None
         };
 
-        let talent_runtime = self.player_talent_runtime_snapshot_like_cpp();
+        let talent_runtime =
+            crate::session::hub_ref(self).player_talent_runtime_snapshot_like_cpp();
         let glyphs = if talent_runtime
             .as_ref()
             .is_some_and(|runtime| runtime.glyphs_loaded_like_cpp())
@@ -215,7 +218,7 @@ impl WorldSession {
                 .enumerate()
             {
                 for (talent_id, rank) in talents {
-                    if self
+                    if crate::session::hub_ref(self)
                         .represented_talent_info_like_cpp(*talent_id, *rank)
                         .is_some()
                     {

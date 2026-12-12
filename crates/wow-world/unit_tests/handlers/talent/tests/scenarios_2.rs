@@ -44,10 +44,9 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
     assert!(
-        drain_sent_packets(&send_rx).iter().any(|packet| *packet
-            == session
-                .represented_update_talent_data_packet_like_cpp()
-                .to_bytes()),
+        drain_sent_packets(&send_rx)
+            .iter()
+            .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ sends SendTalentsInfoData after LearnTalent"
     );
     assert!(session.known_spells_like_cpp().contains(&50_101));
@@ -65,10 +64,9 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
         .await;
 
     assert!(
-        drain_sent_packets(&send_rx).iter().any(|packet| *packet
-            == session
-                .represented_update_talent_data_packet_like_cpp()
-                .to_bytes()),
+        drain_sent_packets(&send_rx)
+            .iter()
+            .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ sends SendTalentsInfoData after successful ResetTalents"
     );
     assert_eq!(
@@ -86,7 +84,7 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
         wow_world_spell::represented_override_spells_like_cpp(&session).is_empty(),
         "C++ RemoveTalent calls RemoveOverrideSpell for OverridesSpellID"
     );
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
     assert!(
         packet.groups[0].talents.is_empty(),
         "C++ ResetTalents removes talents from the active group"
@@ -234,13 +232,10 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
     );
     assert!(send_rx.try_recv().is_err());
     assert_eq!(session.player_gold_like_cpp(), 9_999);
-    assert_eq!(session.represented_talent_reset_cost_like_cpp(), Some(0));
+    assert_eq!(talent_reset_cost(&session), Some(0));
+    assert_eq!(talent_reset_time(&session), Some(0));
     assert_eq!(
-        session.represented_talent_reset_time_secs_like_cpp(),
-        Some(0)
-    );
-    assert_eq!(
-        session.represented_talent_reset_script_hooks_like_cpp(),
+        talent_reset_hooks(&session),
         &[RepresentedTalentResetScriptHookLikeCpp { no_cost: false }],
         "C++ calls OnPlayerTalentsReset before the money gate"
     );
@@ -259,9 +254,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ RemoveAtLoginFlag(AT_LOGIN_RESET_TALENTS, true) executes CHAR_UPD_REM_AT_LOGIN_FLAG before ResetTalents can fail"
     );
     assert!(
-        session
-            .represented_talent_respec_criteria_events_like_cpp()
-            .is_empty(),
+        talent_respec_events(&session).is_empty(),
         "C++ returns before criteria updates when the money gate fails"
     );
     assert!(
@@ -337,17 +330,11 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         "a definite SQL rollback must not publish talent, spell, money, or visual packets"
     );
     assert_eq!(session.player_gold_like_cpp(), 20_000);
-    assert_eq!(session.represented_talent_reset_cost_like_cpp(), Some(0));
-    assert_eq!(
-        session.represented_talent_reset_time_secs_like_cpp(),
-        Some(0)
-    );
+    assert_eq!(talent_reset_cost(&session), Some(0));
+    assert_eq!(talent_reset_time(&session), Some(0));
     assert!(session.known_spells_like_cpp().contains(&50_101));
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents,
+        update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
             talent_id: 101,
             rank: 0,
@@ -358,11 +345,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         session.represented_pet_stable_current_index_like_cpp(),
         Some(0)
     );
-    assert!(
-        session
-            .represented_talent_respec_criteria_events_like_cpp()
-            .is_empty()
-    );
+    assert!(talent_respec_events(&session).is_empty());
     assert!(
         session
             .represented_confirm_respec_wipe_requests_like_cpp()
@@ -375,7 +358,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
     );
 
     assert_eq!(
-        session.represented_talent_reset_script_hooks_like_cpp(),
+        talent_reset_hooks(&session),
         &[RepresentedTalentResetScriptHookLikeCpp { no_cost: false }],
         "C++ fires the script hook before the reset's money/transaction gate"
     );
@@ -461,7 +444,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
     let mut feign_death = visible_aura(feign_slot, 0);
     feign_death.spell_id = 5384;
     feign_death.represented_effect = Some(RepresentedAuraEffectLikeCpp::FeignDeath);
-    assert!(session.insert_player_visible_aura_like_cpp(feign_death));
+    assert!(insert_visible_aura(&mut session, feign_death));
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -522,47 +505,26 @@ fn represented_next_reset_talents_cost_matches_cpp_branches() {
     let month = 30 * 24 * 60 * 60;
     let now = 10 * month;
 
-    session.set_represented_talent_reset_state_like_cpp(0, now);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(10_000)
-    );
+    set_talent_reset_state(&mut session, 0, now);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(10_000));
 
-    session.set_represented_talent_reset_state_like_cpp(10_000, now);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(50_000)
-    );
+    set_talent_reset_state(&mut session, 10_000, now);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(50_000));
 
-    session.set_represented_talent_reset_state_like_cpp(50_000, now);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(100_000)
-    );
+    set_talent_reset_state(&mut session, 50_000, now);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(100_000));
 
-    session.set_represented_talent_reset_state_like_cpp(100_000, now);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(150_000)
-    );
+    set_talent_reset_state(&mut session, 100_000, now);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(150_000));
 
-    session.set_represented_talent_reset_state_like_cpp(500_000, now);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(500_000)
-    );
+    set_talent_reset_state(&mut session, 500_000, now);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(500_000));
 
-    session.set_represented_talent_reset_state_like_cpp(500_000, now - month);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(450_000)
-    );
+    set_talent_reset_state(&mut session, 500_000, now - month);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(450_000));
 
-    session.set_represented_talent_reset_state_like_cpp(100_000, 0);
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(now),
-        Some(100_000)
-    );
+    set_talent_reset_state(&mut session, 100_000, 0);
+    assert_eq!(next_reset_talents_cost(&session, now), Some(100_000));
 }
 
 #[tokio::test]
@@ -681,10 +643,7 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
         "upgrading rank 0 -> 2 requires 2 points and must be rejected when only 1 point remains"
     );
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents,
+        update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
             talent_id: 101,
             rank: 0,
@@ -697,10 +656,7 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
         .await;
     assert!(!send_rx.try_recv().expect("rank 2 sends").is_empty());
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents,
+        update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
             talent_id: 101,
             rank: 2,
@@ -738,10 +694,7 @@ async fn learn_talent_fresh_multi_rank_enforces_rank_plus_one_points_like_cpp() 
         .await;
     assert!(!send_rx.try_recv().expect("fresh rank 2 sends").is_empty());
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents,
+        update_talent_data_pkt(&session).groups[0].talents,
         vec![wow_packet::packets::misc::TalentInfoLikeCpp {
             talent_id: 101,
             rank: 2,
@@ -760,9 +713,7 @@ async fn learn_talent_rejects_zero_spell_rank_slot_like_cpp() {
         .await;
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
+        update_talent_data_pkt(&session).groups[0]
             .talents
             .is_empty()
     );

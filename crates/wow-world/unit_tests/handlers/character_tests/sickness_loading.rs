@@ -364,10 +364,7 @@ fn selected_sickness_recalculates_from_saved_base_and_publishes_full_aura() {
     row.stack_count = 1;
     row.remain_charges = 0;
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 30),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 30), 1);
     assert!(send_rx.try_recv().is_err(), "loading an aura stays silent");
 
     let (application, metadata, provenance) = crate::session::hub_ref(&session)
@@ -540,10 +537,7 @@ fn selected_initial_zero_duration_omits_the_duration_pair() {
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     install_sickness_visual(&mut session);
     let (row, effects) = sickness_rows(player_guid, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 30),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 30), 1);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -579,10 +573,7 @@ fn selected_initial_missing_cast_level_fails_without_a_partial_full_frame() {
     let (mut session, player_guid, send_rx) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (row, effects) = sickness_rows(player_guid, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 30),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 30), 1);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -626,10 +617,7 @@ fn selected_initial_unknown_race_row_fails_without_a_full_frame() {
     let (mut session, player_guid, send_rx) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (row, effects) = sickness_rows(player_guid, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 30),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 30), 1);
     session.set_chr_races_store(Arc::new(ChrRacesStore::from_entries([])));
 
     let (state, hub) = crate::session::split_spell_state_ref(&session);
@@ -645,10 +633,7 @@ fn selected_initial_lost_canonical_owner_fails_when_a_real_handle_remains() {
     let (mut session, player_guid, send_rx) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (row, effects) = sickness_rows(player_guid, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 30),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 30), 1);
     let handle = session
         .core
         .player_handle_like_cpp
@@ -898,7 +883,8 @@ fn aura_restore_matches_raw_caster_and_item_keys_and_scopes_recalculation() {
     };
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut session,
             [raw_empty_caster_row, selected_scope_row],
             [
                 effect(ObjectGuid::EMPTY, item_guid, 17, -76),
@@ -959,10 +945,7 @@ fn aura_restore_matches_raw_caster_and_item_keys_and_scopes_recalculation() {
 fn offline_expiration_is_a_complete_empty_restore() {
     let (mut session, player_guid, _) = canonical_aura_session([sickness_catalog_info()], 15_007);
     let (row, effects) = sickness_rows(player_guid, 10_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 11),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 11), 0);
 
     let no_runtime_sickness = crate::session::hub_ref(&session)
         .core
@@ -996,10 +979,7 @@ fn missing_difficulty_catalog_keeps_sickness_persistence_incomplete() {
     let (mut row, effects) = sickness_rows(player_guid, 90_000);
     row.difficulty = 1;
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([row], effects, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [row], effects, 0), 0);
     let (state, hub) = crate::session::split_spell_state_ref(&session);
     assert_eq!(
         state.resolved_player_aura_authority_complete_like_cpp(hub),

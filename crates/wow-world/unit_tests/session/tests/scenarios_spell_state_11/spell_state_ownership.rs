@@ -300,8 +300,9 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         .expect("canonical handle");
 
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
-    assert!(
-        session.insert_player_visible_aura_like_cpp(AuraApplication {
+    assert!(insert_visible_aura(
+        &mut session,
+        AuraApplication {
             spell_id: 43_621,
             difficulty_id: 0,
             caster_guid: player_guid,
@@ -319,8 +320,8 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
             represented_misc_value: None,
             represented_multiplier: 1.0,
             applied_at: Instant::now(),
-        })
-    );
+        }
+    ));
     assert!(
         session
             .mutate_player_aura_subsystem_like_cpp(|auras| {

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use super::*;
-use crate::handlers::test_support::session_helpers::trainer_buy_spell;
+use crate::handlers::test_support::session_helpers::{insert_visible_aura, trainer_buy_spell};
 use crate::session::{
     AuraApplication, RepresentedAuraEffectLikeCpp, RepresentedPlayerSpellLikeCpp,
     RepresentedPlayerSpellStateLikeCpp, SessionPlayerController, SessionState,
@@ -525,8 +525,9 @@ fn seed_feign_death(session: &mut WorldSession, slot: u8) {
             player.unit_mut().add_unit_state(UnitState::DIED.bits());
         })
         .expect("canonical player");
-    assert!(
-        session.insert_player_visible_aura_like_cpp(AuraApplication {
+    assert!(insert_visible_aura(
+        session,
+        AuraApplication {
             spell_id: 5384,
             difficulty_id: 0,
             caster_guid: player_guid,
@@ -544,15 +545,16 @@ fn seed_feign_death(session: &mut WorldSession, slot: u8) {
             represented_misc_value: None,
             represented_multiplier: 1.0,
             applied_at: Instant::now(),
-        })
-    );
+        }
+    ));
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(session, true));
 }
 
 fn seed_unclassified_active_aura(session: &mut WorldSession, slot: u8) {
     let player_guid = session.player_guid().expect("active player");
-    assert!(
-        session.insert_player_visible_aura_like_cpp(AuraApplication {
+    assert!(insert_visible_aura(
+        session,
+        AuraApplication {
             spell_id: 999,
             difficulty_id: 0,
             caster_guid: player_guid,
@@ -570,8 +572,8 @@ fn seed_unclassified_active_aura(session: &mut WorldSession, slot: u8) {
             represented_misc_value: None,
             represented_multiplier: 1.0,
             applied_at: Instant::now(),
-        })
-    );
+        }
+    ));
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(session, true));
 }
 

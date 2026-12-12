@@ -101,8 +101,9 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
         ),
         (represented_kept_slot, 62_819, 0),
     ] {
-        assert!(
-            session.insert_player_visible_aura_like_cpp(AuraApplication {
+        assert!(insert_visible_aura(
+            &mut session,
+            AuraApplication {
                 spell_id,
                 difficulty_id: 0,
                 caster_guid: player_guid,
@@ -120,8 +121,8 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
                 represented_misc_value: None,
                 represented_multiplier: 1.0,
                 applied_at: Instant::now(),
-            })
-        );
+            }
+        ));
     }
     session.mutate_canonical_player_like_cpp(|player| {
         let auras = &mut player.unit_mut().subsystems_mut().auras;

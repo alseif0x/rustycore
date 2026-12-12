@@ -51,9 +51,7 @@ fn load(
     aura_rows: impl IntoIterator<Item = wow_world_spell::CharacterAuraRowLikeCpp>,
     effect_rows: impl IntoIterator<Item = wow_world_spell::CharacterAuraEffectRowLikeCpp>,
 ) -> usize {
-    fixture
-        .session
-        .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0)
+    load_char_auras(&mut fixture.session, aura_rows, effect_rows, 0)
 }
 
 fn set_authority(fixture: &mut GhostFixture, complete: bool) {

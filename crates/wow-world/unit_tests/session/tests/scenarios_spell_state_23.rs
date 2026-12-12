@@ -343,7 +343,8 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
     session.set_spell_store(Arc::new(spell_store));
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut session,
             [CharacterAuraRowLikeCpp {
                 caster_guid: player_guid,
                 item_guid: ObjectGuid::EMPTY,

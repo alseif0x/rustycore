@@ -255,7 +255,8 @@ fn login_combat_snapshot_clamps_saved_health_after_persisted_stat_auras_like_cpp
     )));
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut session,
             [crate::session::CharacterAuraRowLikeCpp {
                 caster_guid: player_guid,
                 item_guid: ObjectGuid::EMPTY,

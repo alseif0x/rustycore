@@ -24,7 +24,7 @@ fn update_talent_data_includes_loaded_talents_and_glyphs_like_cpp() {
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 202, 1, 1));
     assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(456), 1, 3, 456));
 
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
 
     assert_eq!(packet.active_group, 1);
     assert_eq!(packet.groups.len(), 2);
@@ -99,11 +99,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
 
     assert_eq!(session.player_gold_like_cpp(), 0);
     assert_eq!(
-        session
-            .represented_update_talent_data_packet_like_cpp()
-            .groups[0]
-            .talents
-            .len(),
+        update_talent_data_pkt(&session).groups[0].talents.len(),
         1,
         "building the transaction plan is pure and does not publish the reset"
     );
@@ -114,10 +110,8 @@ fn talent_reset_persistence_plan_carries_capped_fee_and_empty_retained_set() {
     session.mark_represented_talents_loaded_like_cpp();
     let month = 30 * 24 * 60 * 60;
     let now = 10 * month;
-    session.set_represented_talent_reset_state_like_cpp(500_000, now);
-    let cost = session
-        .represented_next_reset_talents_cost_like_cpp(now)
-        .expect("fixture specialization owner");
+    set_talent_reset_state(&mut session, 500_000, now);
+    let cost = next_reset_talents_cost(&session, now).expect("fixture specialization owner");
     assert_eq!(cost, 500_000);
 
     let (_, request) = session
@@ -150,7 +144,7 @@ fn character_glyph_load_filters_invalid_rows_like_cpp() {
     assert!(!session.load_represented_glyph_row_like_cpp(&glyph_properties, 0, 1, 999));
     session.mark_represented_glyphs_loaded_like_cpp();
 
-    let packet = session.represented_update_talent_data_packet_like_cpp();
+    let packet = update_talent_data_pkt(&session);
     assert_eq!(packet.groups[0].glyph_ids[0], 123);
     assert_eq!(packet.groups[0].glyph_ids[1], 0);
 }
@@ -365,7 +359,8 @@ fn loaded_total_stat_percentage_uses_persisted_effect_amount_like_cpp() {
     ));
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut session,
             [CharacterAuraRowLikeCpp {
                 caster_guid: player_guid,
                 item_guid: ObjectGuid::EMPTY,
@@ -465,7 +460,8 @@ fn loaded_player_aura_recreates_cast_and_unconditional_visual_provenance_like_cp
     });
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut session,
             [CharacterAuraRowLikeCpp {
                 caster_guid: player_guid,
                 item_guid: ObjectGuid::EMPTY,
