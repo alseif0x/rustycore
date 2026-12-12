@@ -240,6 +240,24 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
             Some(port) => port,
             None => return,
         };
+
+        // C++ mutates currency plus extended-cost turn-ins in one
+        // serialized Player turn. Rust crosses SQL here, so retain the
+        // same cancellation/unknown-COMMIT quarantine used by purchases
+        // that also change money. Equal money sentinels deliberately make
+        // an ambiguous result indeterminate: the money row cannot prove
+        // whether these currency/item statements committed.
+        let Some(money_persistence) = host
+            .begin_exclusive_player_money_persistence_like_cpp()
+            .await
+        else {
+            return;
+        };
+        let Some(money_marker) = host.resolved_player_money_like_cpp() else {
+            return;
+        };
+        // Plan turn-in item removals and currency mutations after acquiring the
+        // exclusive persistence guard so no `.await` splits planning from commit.
         let mut item_turnin_changes = Vec::new();
         for &(item_id, amount) in &extended_cost_item_costs {
             let Some(mut changes) = ({
@@ -303,22 +321,6 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
             player_guid.counter() as u64,
             &mut planned_currencies,
         );
-
-        // C++ mutates currency plus extended-cost turn-ins in one
-        // serialized Player turn. Rust crosses SQL here, so retain the
-        // same cancellation/unknown-COMMIT quarantine used by purchases
-        // that also change money. Equal money sentinels deliberately make
-        // an ambiguous result indeterminate: the money row cannot prove
-        // whether these currency/item statements committed.
-        let Some(money_persistence) = host
-            .begin_exclusive_player_money_persistence_like_cpp()
-            .await
-        else {
-            return;
-        };
-        let Some(money_marker) = host.resolved_player_money_like_cpp() else {
-            return;
-        };
         let persistence_request =
             wow_persistence::VendorTradePersistenceRequestLikeCpp::CurrencyPurchase(
                 wow_persistence::VendorCurrencyPurchasePersistenceLikeCpp {
@@ -598,7 +600,7 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         return;
     }
 
-    let (store_result, store_dest, _) = match host.plan_store_new_direct_inventory_item_at(
+    let (store_result, _, _) = match host.plan_store_new_direct_inventory_item_at(
         buy.item_id as u32,
         quantity,
         store_bag,
@@ -622,6 +624,63 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         .quest_source_item_quest_log_item_id_like_cpp(buy.item_id as u32)
         .await;
 
+    let Some(money_persistence) = host
+        .begin_exclusive_player_money_persistence_like_cpp()
+        .await
+    else {
+        return;
+    };
+    // Re-validate vendor stock, player money, and destination inventory plan
+    // after acquiring the exclusive persistence guard to prevent TOCTOU races
+    // across `.await` (D-H11).
+    if vendor_item.max_count != 0 {
+        let vendor_current_count = host.interaction_mut().vendor_item_current_count(
+            buy.vendor_guid,
+            vendor_item.item_id,
+            vendor_item.max_count,
+            vendor_item.incr_time,
+            vendor_item.buy_count,
+        );
+        if vendor_current_count < quantity {
+            host.core().send_buy_error(
+                BuyResult::ItemAlreadySold,
+                Some(buy.vendor_guid),
+                buy.muid as u32,
+            );
+            return;
+        }
+    }
+    let Some(old_gold) = host.resolved_player_money_like_cpp() else {
+        return;
+    };
+    let Some(new_gold) = old_gold.checked_sub(buy_price) else {
+        host.core().send_buy_error(
+            BuyResult::NotEnoughtMoney,
+            Some(buy.vendor_guid),
+            buy.muid as u32,
+        );
+        return;
+    };
+    let (store_result, store_dest, _) = match host.plan_store_new_direct_inventory_item_at(
+        buy.item_id as u32,
+        quantity,
+        store_bag,
+        store_slot,
+    ) {
+        Some(plan) => plan,
+        None => {
+            host.core().send_buy_error(
+                BuyResult::CantFindItem,
+                Some(buy.vendor_guid),
+                buy.muid as u32,
+            );
+            return;
+        }
+    };
+    if store_result != InventoryResult::Ok {
+        host.core().send_equip_error(store_result, None, None, 0, 0);
+        return;
+    }
     let Some(inventory_items) = ({
         let (state, hub) = host.split_inventory_ref();
         state.resolved_inventory_items_like_cpp(hub)
@@ -651,17 +710,6 @@ pub async fn handle_buy_item_with_generator_like_cpp<H: VendorSessionHostLikeCpp
         return;
     };
     let mut allocated_new_item_guids = allocated_new_item_guids.into_iter();
-
-    let Some(money_persistence) = host
-        .begin_exclusive_player_money_persistence_like_cpp()
-        .await
-    else {
-        return;
-    };
-    let Some(old_gold) = host.resolved_player_money_like_cpp() else {
-        return;
-    };
-    let new_gold = old_gold.saturating_sub(buy_price);
 
     let mut existing_updates = Vec::new();
     let mut new_stacks = Vec::new();
