@@ -29,7 +29,7 @@ fn selected_update_slots(packets: &[Vec<u8>]) -> Vec<(u8, i32)> {
 
 #[tokio::test]
 async fn automatic_release_keeps_ghost_and_wisp_pending_until_the_next_recovery() {
-    let (mut session, send_rx, realm_rx, player_guid, _port) =
+    let (mut session, send_rx, realm_rx, _player_guid, _port) =
         dead_player_session_with_graveyard_like_cpp(9_208);
     let _input_peer = keep_driver_input_open(&mut session);
     session.core.state = crate::session::SessionState::LoggedIn;

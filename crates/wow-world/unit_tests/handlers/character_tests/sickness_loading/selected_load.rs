@@ -699,7 +699,7 @@ fn install_mixed_sickness_metadata(session: &mut WorldSession) {
         effect.effect_base_points = points;
         effect.polarity_metadata = Some(wow_data::SpellEffectPolarityMetadata::default());
     }
-    let mut attributes = [0; 15];
+    let attributes = [0; 15];
     let keys = session
         .catalogs
         .spell_store()

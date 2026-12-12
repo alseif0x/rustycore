@@ -6195,7 +6195,7 @@
           "kind": "method",
           "name": "handle_auctionable_token_sell",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_auctionable_token_sell (& mut self , mut pkt : wow_packet :: WorldPacket ,)",
+          "signature": "async fn handle_auctionable_token_sell (& mut self , pkt : wow_packet :: WorldPacket ,)",
           "cfg": [
             "cfg (test)"
           ],
@@ -6211,7 +6211,7 @@
           "kind": "method",
           "name": "handle_auctionable_token_sell_at_market_price",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_auctionable_token_sell_at_market_price (& mut self , mut pkt : wow_packet :: WorldPacket ,)",
+          "signature": "async fn handle_auctionable_token_sell_at_market_price (& mut self , pkt : wow_packet :: WorldPacket ,)",
           "cfg": [
             "cfg (test)"
           ],
@@ -6227,7 +6227,7 @@
           "kind": "method",
           "name": "handle_commerce_token_get_log",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_commerce_token_get_log (& mut self , mut pkt : wow_packet :: WorldPacket ,)",
+          "signature": "async fn handle_commerce_token_get_log (& mut self , pkt : wow_packet :: WorldPacket ,)",
           "cfg": [
             "cfg (test)"
           ],
@@ -13718,7 +13718,7 @@
           "kind": "method",
           "name": "handle_quest_giver_complete_quest",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_quest_giver_complete_quest (& mut self , mut pkt : WorldPacket)",
+          "signature": "async fn handle_quest_giver_complete_quest (& mut self , pkt : WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],

@@ -537,7 +537,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
             })
             .unwrap();
     };
-    let swing = |manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
+    let swing = |_manager: &SharedCanonicalMapManager, session: &mut WorldSession| {
         reset_swing(session);
         let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
         outcome.commands.last().expect("one swing command").clone()

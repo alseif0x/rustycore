@@ -640,7 +640,7 @@ fn full_save_receipt_intersects_committed_groups_before_acknowledging_rows_and_t
         .spell_catalogs
         .spell_store()
         .map(AsRef::as_ref);
-    let mut owner = session.core.player_save_operation_access_like_cpp(
+    let owner = session.core.player_save_operation_access_like_cpp(
         talent_store,
         spell_store,
         None,

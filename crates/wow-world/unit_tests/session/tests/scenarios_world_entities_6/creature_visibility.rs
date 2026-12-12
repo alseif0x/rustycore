@@ -389,7 +389,7 @@ fn corpse_visibility_uses_body_distance_while_normal_range_uses_farsight() {
 
 #[test]
 fn absent_or_remote_instance_corpse_keeps_normal_distance_admission() {
-    let mut no_corpse = fixture(95_041, Position::new(0.0, 0.0, 0.0, 0.0));
+    let no_corpse = fixture(95_041, Position::new(0.0, 0.0, 0.0, 0.0));
     let (search_radius, sight) = search_radius_and_sight(&no_corpse);
     let near = add_creature(&no_corpse, 95_042, Position::new(20.0, 0.0, 0.0, 0.0), 0x1);
     let far = add_creature(
@@ -432,7 +432,7 @@ fn absent_or_remote_instance_corpse_keeps_normal_distance_admission() {
 
 #[test]
 fn farsight_uses_only_a_live_canonical_viewpoint_and_falls_back_to_body() {
-    let mut fixture = fixture(95_061, Position::new(0.0, 0.0, 0.0, 0.0));
+    let fixture = fixture(95_061, Position::new(0.0, 0.0, 0.0, 0.0));
     let viewpoint_guid = test_dynamic_object_guid(95_062, 95_062);
     let viewpoint_position = Position::new(400.0, 0.0, 0.0, 0.0);
     add_canonical_test_dynamic_object_on_map(
@@ -491,7 +491,7 @@ fn farsight_uses_only_a_live_canonical_viewpoint_and_falls_back_to_body() {
 
 #[test]
 fn phase_distance_and_vehicle_admission_precede_gm_visibility() {
-    let mut fixture = fixture(95_071, Position::new(0.0, 0.0, 0.0, 0.0));
+    let fixture = fixture(95_071, Position::new(0.0, 0.0, 0.0, 0.0));
     let handle = fixture.session.core.player_handle_like_cpp.unwrap();
     fixture
         .manager

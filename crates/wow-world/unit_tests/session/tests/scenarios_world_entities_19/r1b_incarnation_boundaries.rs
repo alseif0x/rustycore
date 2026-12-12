@@ -27,7 +27,7 @@ fn admission_candidate_like_cpp(guid: ObjectGuid) -> wow_entities::Creature {
     creature
 }
 
-fn candidate_loot_like_cpp(guid: ObjectGuid, coins: u32, player: ObjectGuid) -> CreatureLoot {
+fn candidate_loot_like_cpp(_guid: ObjectGuid, coins: u32, player: ObjectGuid) -> CreatureLoot {
     CreatureLoot {
         loot_guid: ObjectGuid::create_world_object(
             HighGuid::LootObject,

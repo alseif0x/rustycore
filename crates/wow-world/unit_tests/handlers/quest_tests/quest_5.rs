@@ -421,7 +421,7 @@ async fn push_quest_to_party_reputation_precedes_previous_prerequisite_like_cpp(
     session.set_quest_store(Arc::new(quest_store));
     session.set_quest_pool_store(Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
-    let (player_registry, receiver_session, receiver_rx) =
+    let (_player_registry, receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
     receiver_session.sync_player_registry_state_like_cpp();
     set_canonical_party_reputation_like_cpp(
@@ -472,7 +472,7 @@ async fn push_quest_to_party_class_precedes_reputation_like_cpp() {
     session.set_quest_store(Arc::new(quest_store));
     session.set_quest_pool_store(Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
-    let (player_registry, mut receiver_session, receiver_rx) =
+    let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
     receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
     receiver_session.sync_player_registry_state_like_cpp();

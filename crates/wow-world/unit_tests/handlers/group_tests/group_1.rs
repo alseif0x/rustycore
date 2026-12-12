@@ -621,7 +621,7 @@ async fn party_invite_rejects_gm_target_like_cpp_default_config() {
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let (target_tx, target_rx) = bounded(8);
-    let mut target_info = broadcast_info(target, target_tx);
+    let target_info = broadcast_info(target, target_tx);
     player_registry.register_or_replace(target, target_info, Default::default());
     let canonical = bind_canonical_party_players_like_cpp(&player_registry, [target]);
     crate::canonical_player_access::with_canonical_player_at_mut_like_cpp(
@@ -695,7 +695,7 @@ async fn party_invite_allows_gm_target_when_cpp_config_enabled() {
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let (target_tx, target_rx) = bounded(8);
-    let mut target_info = broadcast_info(target, target_tx);
+    let target_info = broadcast_info(target, target_tx);
     player_registry.register_or_replace(target, target_info, Default::default());
     let canonical = bind_canonical_party_players_like_cpp(&player_registry, [target]);
     crate::canonical_player_access::with_canonical_player_at_mut_like_cpp(

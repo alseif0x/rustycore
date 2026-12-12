@@ -170,7 +170,7 @@ fn legacy_creature_melee_tick_once_preserves_unkillable_creature_like_cpp() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let zero_damage =
+    let _zero_damage =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
     {
         let canonical = canonical.lock().unwrap();
@@ -239,7 +239,7 @@ fn legacy_creature_melee_tick_once_preserves_unkillable_creature_like_cpp() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let lethal =
+    let _lethal =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
     {
         let canonical = canonical.lock().unwrap();

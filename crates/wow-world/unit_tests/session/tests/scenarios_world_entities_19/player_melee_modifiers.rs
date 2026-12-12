@@ -145,7 +145,7 @@ async fn map_owned_player_melee_applies_victim_aurastate_and_mechanic_bonus_like
         ..Default::default()
     };
     let mut phase_state = crate::session::PlayerMeleePhaseStateLikeCpp::default();
-    let tick = |manager: &SharedCanonicalMapManager,
+    let tick = |_manager: &SharedCanonicalMapManager,
                 phase_state: &mut crate::session::PlayerMeleePhaseStateLikeCpp| {
         run_canonical_player_melee_phase_for_test_like_cpp(
             &canonical,
@@ -317,7 +317,7 @@ async fn map_owned_player_melee_applies_victim_armor_mitigation_like_cpp() {
         ..Default::default()
     };
     let mut phase_state = crate::session::PlayerMeleePhaseStateLikeCpp::default();
-    let tick = |manager: &SharedCanonicalMapManager,
+    let tick = |_manager: &SharedCanonicalMapManager,
                 phase_state: &mut crate::session::PlayerMeleePhaseStateLikeCpp| {
         run_canonical_player_melee_phase_for_test_like_cpp(
             &canonical,

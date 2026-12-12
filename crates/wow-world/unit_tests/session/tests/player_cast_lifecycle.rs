@@ -1001,7 +1001,7 @@ fn player_power_update_fans_out_to_visible_observers_like_cpp() {
     observer_info.placement.map_id = 571;
     observer_info.placement.instance_id = 0;
     observer_info.placement.position = source_position;
-    let mut observer_visibility = SharedClientVisibleGuidsLikeCpp::default();
+    let observer_visibility = SharedClientVisibleGuidsLikeCpp::default();
     observer_visibility.insert(source_guid);
     observer_info.client_visible_guids_like_cpp = observer_visibility;
     registry.register_or_replace(observer_guid, observer_info, Default::default());

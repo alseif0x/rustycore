@@ -26,7 +26,7 @@ fn test_position_like_cpp() -> Position {
     Position::new(10.0, 10.0, 0.0, 0.0)
 }
 
-fn corpse_loot_like_cpp(guid: ObjectGuid, coins: u32, player: ObjectGuid) -> CreatureLoot {
+fn corpse_loot_like_cpp(_guid: ObjectGuid, coins: u32, player: ObjectGuid) -> CreatureLoot {
     CreatureLoot {
         loot_guid: ObjectGuid::create_world_object(
             HighGuid::LootObject,

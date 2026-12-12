@@ -57,7 +57,7 @@ mod session_shims {
 
         pub(crate) async fn handle_auctionable_token_sell(
             &mut self,
-            mut pkt: wow_packet::WorldPacket,
+            pkt: wow_packet::WorldPacket,
         ) {
             self.build_auction_handler_cx_like_cpp()
                 .handle_auctionable_token_sell(pkt)
@@ -66,7 +66,7 @@ mod session_shims {
 
         pub(crate) async fn handle_auctionable_token_sell_at_market_price(
             &mut self,
-            mut pkt: wow_packet::WorldPacket,
+            pkt: wow_packet::WorldPacket,
         ) {
             self.build_auction_handler_cx_like_cpp()
                 .handle_auctionable_token_sell_at_market_price(pkt)
@@ -75,7 +75,7 @@ mod session_shims {
 
         pub(crate) async fn handle_commerce_token_get_log(
             &mut self,
-            mut pkt: wow_packet::WorldPacket,
+            pkt: wow_packet::WorldPacket,
         ) {
             self.build_auction_handler_cx_like_cpp()
                 .handle_commerce_token_get_log(pkt)

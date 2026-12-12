@@ -529,7 +529,7 @@ fn legacy_creature_melee_tick_once_shares_creature_damage_in_cpp_order() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let evading = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
+    let _evading = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let canonical = canonical.lock().unwrap();
         let map = canonical.find_map(0, 0).unwrap().map();
@@ -571,7 +571,7 @@ fn legacy_creature_melee_tick_once_shares_creature_damage_in_cpp_order() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let sparring = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
+    let _sparring = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let canonical = canonical.lock().unwrap();
         let map = canonical.find_map(0, 0).unwrap().map();
@@ -616,7 +616,7 @@ fn legacy_creature_melee_tick_once_shares_creature_damage_in_cpp_order() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let unkillable = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
+    let _unkillable = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let canonical = canonical.lock().unwrap();
         let map = canonical.find_map(0, 0).unwrap().map();
@@ -732,7 +732,7 @@ fn legacy_creature_melee_share_honors_no_initial_threat_like_cpp() {
         ..Default::default()
     };
 
-    let first = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
+    let _first = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let canonical = canonical.lock().unwrap();
         let map = canonical.find_map(0, 0).unwrap().map();
@@ -782,7 +782,7 @@ fn legacy_creature_melee_share_honors_no_initial_threat_like_cpp() {
             creature.ai_ownership_mut().swing_timer_ms = 0;
         })
         .unwrap();
-    let second = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
+    let _second = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let threat = canonical
         .lock()
         .unwrap()
