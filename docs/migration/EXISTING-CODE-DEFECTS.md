@@ -68,7 +68,7 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - [x] **D-H9 Trainer req-skill-rank and prerequisite-spell checks.** Fixed: `crates/wow-world-application/src/trainer_purchase/controller.rs` evaluates `trainer_spell.req_skill_line`, `req_skill_rank`, `req_ability`, and `req_level` through `prepare_trainer_offer_like_cpp`.
 - [ ] **D-H10 Movement trusts client position.** Only NaN/map-bounds checks; no speed/teleport anticheat validation (`#63`/`#48` L21).
 - [ ] **D-H11 Vendor stock-limit TOCTOU.** Verify current vendor stock decrement for oversell races (`#584`/`#48` L12).
-- [ ] **D-H12 Buyback slot TOCTOU / overwrite without cleanup.** Verify current buyback storage path (`#584`/`#48` L12).
+- [x] **D-H12 Buyback slot TOCTOU / overwrite without cleanup.** Fixed: `sell.rs` deletes overwritten buyback rows atomically inside the vendor-sale DB transaction and cleans up memory post-commit (`crates/wow-world-inventory/src/vendor_session/sell.rs`), and `buyback.rs` now re-validates the buyback slot identity, item object, price, `checked_sub` money balance, and destination inventory plan after acquiring `begin_exclusive_player_money_persistence_like_cpp().await` (`crates/wow-world-inventory/src/vendor_session/buyback.rs`).
 - [ ] **D-H13 Group created without leader on partial failure.** Verify runtime/DB consistency on group-creation failure (`#51`).
 - [ ] **D-H14 Duplicate-CREATE async race window.** Verify `client_visible_guids` update ordering under current visibility path (`#63`/`#12`).
 - [ ] **D-H15 Creature `DESTROY_OBJECT` deferred to player movement.** Verify after `#1354` creature move-list relocation fix whether any non-relocation path still defers despawn visibility.

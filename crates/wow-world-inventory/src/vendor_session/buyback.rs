@@ -129,10 +129,69 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
     else {
         return;
     };
+    // Re-validate buyback slot, runtime item, price, money, and destination plan
+    // after acquiring the exclusive persistence guard to prevent TOCTOU races
+    // across `.await` (D-H12).
+    let Some(buyback_items) = ({
+        let (state, hub) = host.split_inventory_ref();
+        state.resolved_buyback_items_like_cpp(hub)
+    }) else {
+        return;
+    };
+    let buyback_item = match buyback_items.get(&buyback_slot).cloned() {
+        Some(item) if item.guid == buyback_item.guid && item.db_guid == buyback_item.db_guid => {
+            item
+        }
+        _ => {
+            host.core()
+                .send_buy_error(BuyResult::CantFindItem, Some(buyback.vendor_guid), 0);
+            return;
+        }
+    };
+    let Some(runtime_item) = ({
+        let (state, hub) = host.split_inventory_ref();
+        state.resolved_inventory_item_object_like_cpp(hub, buyback_item.guid)
+    }) else {
+        host.core()
+            .send_buy_error(BuyResult::CantFindItem, Some(buyback.vendor_guid), 0);
+        return;
+    };
+    let Some(buyback_price) = ({
+        let (state, hub) = host.split_inventory_ref();
+        state.resolved_buyback_price_like_cpp(hub)
+    }) else {
+        return;
+    };
+    let price = u64::from(buyback_price[buyback_index]);
     let Some(old_gold) = host.resolved_player_money_like_cpp() else {
         return;
     };
-    let new_gold = old_gold.saturating_sub(price);
+    let Some(new_gold) = old_gold.checked_sub(price) else {
+        host.core().send_buy_error(
+            BuyResult::NotEnoughtMoney,
+            Some(buyback.vendor_guid),
+            buyback_item.entry_id,
+        );
+        return;
+    };
+    let (store_result, store_dest, _) = match host.plan_store_new_direct_inventory_item_at(
+        buyback_item.entry_id,
+        runtime_item.count(),
+        NULL_BAG,
+        NULL_SLOT,
+    ) {
+        Some(plan) => plan,
+        None => {
+            host.core()
+                .send_buy_error(BuyResult::CantFindItem, Some(buyback.vendor_guid), 0);
+            return;
+        }
+    };
+    if store_result != InventoryResult::Ok {
+        host.core()
+            .send_equip_error(store_result, Some(buyback_item.guid), None, 0, 0);
+        return;
+    }
 
     let mut existing_updates = Vec::new();
     let mut persistence_destinations = Vec::new();
