@@ -129,12 +129,10 @@ async fn borrowed_hotfix_catalog_dispatch_preserves_locale_unknown_push_and_curr
             });
             response.content.push(payload);
         }
-        // Preserve the pre-existing routing defect, not a C++ parity claim:
-        // generic send_packet uses the primary (instance after ConnectTo).
-        // C++ HotfixConnect is Realm-only; repair needs a separate wire slice.
-        assert_eq!(instance_rx.try_recv().unwrap(), response.to_bytes());
-        assert!(realm_rx.try_recv().is_err());
+        // C++ `Opcodes.cpp:1566`: `SMSG_HOTFIX_CONNECT` is routed on `CONNECTION_TYPE_REALM`.
+        assert_eq!(realm_rx.try_recv().unwrap(), response.to_bytes());
         assert!(instance_rx.try_recv().is_err());
+        assert!(realm_rx.try_recv().is_err());
         assert_eq!(Arc::strong_count(&catalogs.hotfixes), 1);
     }
     assert_eq!(Arc::strong_count(&catalogs.hotfixes), 1);

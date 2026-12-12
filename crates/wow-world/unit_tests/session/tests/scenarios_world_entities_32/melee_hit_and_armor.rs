@@ -473,54 +473,42 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         })
         .unwrap();
 
-    let mut spell_store =
-        crate::selected_spell_fixtures::canonical_spell_store([(91_170, 0), (91_171, 0)]);
-    spell_store.insert(
-        91_170,
-        wow_data::SpellInfo {
-            spell_id: 91_170,
-            cast_time_ms: 0,
-            cooldown_ms: 0,
-            recovery_time_ms: 0,
-            effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-            effect_base_points: 5,
-            effect_bonus_coefficient: 0.0,
-            aura_type: Some(wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE),
-            display_flags: 0,
-            requires_spell_focus: 0,
-            power_costs: Vec::new(),
-            effects: vec![wow_data::SpellEffectInfo {
-                effect_index: 0,
-                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                effect_aura: wow_data::spell::aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE,
-                effect_base_points: 5,
-                ..Default::default()
-            }],
-        },
-    );
-    spell_store.insert(
-        91_171,
-        wow_data::SpellInfo {
-            spell_id: 91_171,
-            cast_time_ms: 0,
-            cooldown_ms: 0,
-            recovery_time_ms: 0,
-            effect_type: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-            effect_base_points: 50,
-            effect_bonus_coefficient: 0.0,
-            aura_type: Some(wow_data::spell::aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER),
-            display_flags: 0,
-            requires_spell_focus: 0,
-            power_costs: Vec::new(),
-            effects: vec![wow_data::SpellEffectInfo {
-                effect_index: 0,
-                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                effect_aura: wow_data::spell::aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER,
-                effect_base_points: 50,
-                ..Default::default()
-            }],
-        },
-    );
+    let keys = [(91_170, 0), (91_171, 0), (91_172, 0)];
+    let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store(keys);
+    use wow_data::spell::{aura_types, spell_effect_types};
+    for (spell_id, effect_base_points, aura_type) in [
+        (
+            91_170,
+            5,
+            aura_types::SPELL_AURA_MOD_ATTACKER_MELEE_HIT_CHANCE,
+        ),
+        (91_171, 50, aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER),
+        (91_172, 50, aura_types::SPELL_AURA_BYPASS_ARMOR_FOR_CASTER),
+    ] {
+        spell_store.insert(
+            spell_id,
+            wow_data::SpellInfo {
+                spell_id,
+                cast_time_ms: 0,
+                cooldown_ms: 0,
+                recovery_time_ms: 0,
+                effect_type: spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                effect_base_points,
+                effect_bonus_coefficient: 0.0,
+                aura_type: Some(aura_type),
+                display_flags: 0,
+                requires_spell_focus: 0,
+                power_costs: Vec::new(),
+                effects: vec![wow_data::SpellEffectInfo {
+                    effect_index: 0,
+                    effect: spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+                    effect_aura: aura_type,
+                    effect_base_points,
+                    ..Default::default()
+                }],
+            },
+        );
+    }
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
     let config = crate::session::CreatureAggroConfigLikeCpp {
@@ -602,7 +590,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         .remove_aura(second_bypass)
         .expect("remove foreign bypass aura");
     session
-        .apply_aura(91_171, creature_guid, 30_000, 1)
+        .apply_aura(91_172, creature_guid, 30_000, 1)
         .expect("apply second attacker bypass aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 10);
