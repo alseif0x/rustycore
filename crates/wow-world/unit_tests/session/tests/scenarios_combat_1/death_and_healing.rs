@@ -40,8 +40,7 @@ async fn heal_max_health_zero_damage_missing_target_is_noop_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_player_health_like_cpp(65, 100);
 
-    session
-        .apply_heal_max_health_like_cpp(0, 0, player_guid, missing_creature_guid)
+    apply_heal_max_hp(&mut session, 0, 0, player_guid, missing_creature_guid)
         .await
         .expect("C++ !unitTarget guard makes heal-max-health a no-op");
 

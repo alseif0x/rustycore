@@ -855,7 +855,7 @@ fn visible_creatures_select_canonical_state_first_and_keep_phase_and_range_filte
         false,
     );
 
-    let visible = session.visible_world_creatures_from_map_like_cpp(571, &player_position);
+    let visible = visible_world_creatures(&session, 571, &player_position);
 
     assert_eq!(
         visible

@@ -340,7 +340,7 @@ async fn spell_self_heal_syncs_player_health_like_cpp() {
     session.set_player_health_like_cpp(50, 100);
     let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
 
-    session.apply_heal(None, guid, 20).await.unwrap();
+    apply_healing(&mut session, None, guid, 20).await.unwrap();
 
     assert_eq!(session.player_health_like_cpp(), 70);
     let canonical_health = session
@@ -358,7 +358,7 @@ async fn spell_self_heal_skips_dead_player_like_cpp() {
     session.set_player_guid(Some(guid));
     session.set_player_health_like_cpp(0, 100);
 
-    session.apply_heal(None, guid, 20).await.unwrap();
+    apply_healing(&mut session, None, guid, 20).await.unwrap();
 
     assert_eq!(session.player_health_like_cpp(), 0);
     assert!(!session.player_is_alive_like_cpp());

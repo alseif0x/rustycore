@@ -74,9 +74,7 @@ async fn nearby_creature_create_like_cpp(live_flag: Option<UnitFlags>) -> (Vec<u
         .expect("the canonical creature is mutated in place");
     let _ = drain_server_packet_bytes(&send_rx);
 
-    session
-        .send_nearby_creatures(571, &player_position, 0)
-        .await;
+    send_nearby_creatures(&mut session, 571, &player_position, 0).await;
 
     assert!(
         session

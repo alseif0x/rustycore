@@ -917,33 +917,33 @@ fn represented_non_mounted_flight_speed_sums_cpp_flight_modifiers_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_024,
-            caster,
-            &flight,
-            RepresentedAuraEffectLikeCpp::FlightSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_025,
-            caster,
-            &vehicle_flight,
-            RepresentedAuraEffectLikeCpp::VehicleFlightSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_026,
-            caster,
-            &not_stack,
-            RepresentedAuraEffectLikeCpp::FlightSpeedNotStack,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_024,
+        caster,
+        &flight,
+        RepresentedAuraEffectLikeCpp::FlightSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_025,
+        caster,
+        &vehicle_flight,
+        RepresentedAuraEffectLikeCpp::VehicleFlightSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_026,
+        caster,
+        &not_stack,
+        RepresentedAuraEffectLikeCpp::FlightSpeedNotStack,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_flight_speed_rate_like_cpp();
 
     assert!(
@@ -984,24 +984,24 @@ fn represented_non_mounted_flight_speed_removal_recomputes_like_cpp() {
     spell_store.insert(20_028, vehicle_flight_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_027,
-            caster,
-            &flight,
-            RepresentedAuraEffectLikeCpp::FlightSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_028,
-            caster,
-            &vehicle_flight,
-            RepresentedAuraEffectLikeCpp::VehicleFlightSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_027,
+        caster,
+        &flight,
+        RepresentedAuraEffectLikeCpp::FlightSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_028,
+        caster,
+        &vehicle_flight,
+        RepresentedAuraEffectLikeCpp::VehicleFlightSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_flight_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 10.5).abs() < 0.0001

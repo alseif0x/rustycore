@@ -77,8 +77,7 @@ fn represented_handle_spellclick_with_vehicle_seat_records_cpp_spellmod_values()
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
     );
 
-    let plan =
-        session.represented_handle_spell_click_plan_with_seat_like_cpp(vehicle_guid, Some(3));
+    let plan = spell_click_plan_seat(&session, vehicle_guid, Some(3));
 
     assert_eq!(plan.casts.len(), 1);
     assert_eq!(plan.casts[0].spell_id, u32::try_from(spell_id).unwrap());
@@ -158,8 +157,7 @@ fn represented_handle_spellclick_with_vehicle_seat_skips_non_vehicle_aura_like_c
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
     );
 
-    let plan =
-        session.represented_handle_spell_click_plan_with_seat_like_cpp(vehicle_guid, Some(2));
+    let plan = spell_click_plan_seat(&session, vehicle_guid, Some(2));
 
     assert!(plan.casts.is_empty());
     assert!(
@@ -212,7 +210,7 @@ fn represented_handle_spellclick_continues_after_unrepresented_row_like_cpp() {
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
     );
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
+    let plan = spell_click_plan(&session, creature_guid);
     assert!(plan.exact_context_unrepresented);
     assert_eq!(plan.casts.len(), 1);
     assert_eq!(plan.casts[0].spell_id, 906);
@@ -335,10 +333,8 @@ async fn represented_spellclick_executes_clicker_cast_to_clickee_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let plan = spell_click_plan(&session, creature_guid);
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
 
     assert_eq!(
         outcome,
@@ -529,10 +525,8 @@ async fn represented_spellclick_executes_clickee_caster_self_damage_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let plan = spell_click_plan(&session, creature_guid);
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
 
     assert_eq!(
         outcome,
@@ -679,10 +673,8 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         .hydrate_effective_core_db2_like_cpp(effective);
     session.set_spell_store(Arc::new(spell_store));
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let plan = spell_click_plan(&session, creature_guid);
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
 
     assert_eq!(
         outcome,
@@ -730,9 +722,7 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
     // Source Unit::Kill must not skip the Player update's KillPlayer phase.
     crate::native_death_test_fixtures::prepare(&mut session);
     session.mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(5));
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
     assert_eq!(outcome.executed_casts, 1);
     assert_eq!(
         session.mutate_canonical_player_like_cpp(|player| (
@@ -864,14 +854,12 @@ async fn represented_spellclick_executes_owner_original_caster_when_owner_is_cli
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
+    let plan = spell_click_plan(&session, creature_guid);
     assert_eq!(
         plan.casts[0].original_caster,
         RepresentedSpellClickUnitRefLikeCpp::Owner
     );
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
 
     assert_eq!(
         outcome,
@@ -949,10 +937,8 @@ async fn represented_spellclick_skips_owner_original_caster_for_other_owner_like
         |spell| spell == 911,
     )));
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let plan = spell_click_plan(&session, creature_guid);
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
 
     assert_eq!(
         outcome,

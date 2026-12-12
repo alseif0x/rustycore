@@ -233,9 +233,7 @@ async fn cast_known_account_mount_spell_applies_mounted_aura_like_cpp() {
         },
     ])));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(session.player_mounted_like_cpp());
     let opcodes = drain_server_opcodes(&send_rx);
@@ -275,9 +273,7 @@ async fn cast_mount_spell_fails_not_here_without_mount_capability_like_cpp() {
         },
     ])));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(!session.player_mounted_like_cpp());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -315,9 +311,7 @@ async fn cast_flying_mount_spell_fails_only_abovewater_in_water_like_cpp() {
         },
     ])));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(!session.player_mounted_like_cpp());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -358,9 +352,7 @@ async fn cast_shapeshift_mount_form_fails_not_here_without_capability_like_cpp()
         }]),
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
@@ -409,9 +401,7 @@ async fn cast_mount_spell_in_disallowed_shapeshift_form_sends_mount_result_like_
         active_shapeshift_aura_for_test(shapeshift_spell_id, player_guid),
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
     assert!(!session.player_mounted_like_cpp());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -458,9 +448,7 @@ async fn cast_mount_spell_in_stance_shapeshift_form_is_allowed_like_cpp() {
         active_shapeshift_aura_for_test(shapeshift_spell_id, player_guid),
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
     assert!(session.player_mounted_like_cpp());
     let opcodes = drain_server_opcodes(&send_rx);
@@ -482,9 +470,7 @@ async fn cast_mount_spell_in_disallowed_transformed_display_sends_mount_result_l
     session.set_spell_store(mounted_spell_store(mount_spell_id, 0));
     set_transformed_display_mount_check_stores_for_test(&mut session, transformed_display_id, 0, 0);
 
-    session
-        .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
     assert!(!session.player_mounted_like_cpp());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -518,9 +504,7 @@ async fn cast_mount_spell_with_mountable_transform_spell_is_allowed_like_cpp() {
         active_shapeshift_aura_for_test(transform_spell_id, player_guid),
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
     assert!(session.player_mounted_like_cpp());
     let opcodes = drain_server_opcodes(&send_rx);
@@ -547,9 +531,7 @@ async fn cast_mount_spell_in_mountable_transformed_model_is_allowed_like_cpp() {
         0,
     );
 
-    session
-        .handle_cast_spell(cast_spell_packet(mount_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
     assert!(session.player_mounted_like_cpp());
     let opcodes = drain_server_opcodes(&send_rx);

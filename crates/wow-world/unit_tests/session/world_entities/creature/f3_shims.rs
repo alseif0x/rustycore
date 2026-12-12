@@ -72,7 +72,8 @@ impl WorldSession {
         effect_mask: u32,
         duration_ms: u32,
     ) -> Result<(), &'static str> {
-        self.apply_creature_aura_with_provenance_like_cpp(
+        wow_world_entities::apply_creature_aura_with_provenance_like_cpp(
+            self,
             spell_id,
             caster_guid,
             target_guid,

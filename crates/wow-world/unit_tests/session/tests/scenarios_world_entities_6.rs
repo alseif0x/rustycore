@@ -129,10 +129,7 @@ async fn gameobject_visual_despawn_shared_vision_phase_range_and_have_at_client_
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -210,10 +207,7 @@ async fn gameobject_visual_despawn_direct_blocked_until_shared_vision_qualifies_
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(dynamic_seer_guid));
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
         session
@@ -231,10 +225,7 @@ async fn gameobject_visual_despawn_direct_blocked_until_shared_vision_qualifies_
     session
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -559,7 +550,7 @@ fn visible_world_creatures_use_map_grid_and_phase_like_cpp() {
         );
     }
 
-    let visible = session.visible_world_creatures_from_map_like_cpp(571, &player_position);
+    let visible = visible_world_creatures(&session, 571, &player_position);
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid(), visible_guid);
@@ -663,7 +654,7 @@ fn visible_world_creatures_prefer_canonical_runtime_duplicate_with_active_spline
         .unwrap()
         .add_creature(571, 0, legacy_creature);
 
-    let visible = session.visible_world_creatures_from_map_like_cpp(571, &player_position);
+    let visible = visible_world_creatures(&session, 571, &player_position);
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid(), creature_guid);
@@ -714,35 +705,27 @@ fn creature_message_to_set_gate_requires_have_at_client_phase_map_and_range_like
     *creature.unit_mut().world_mut().phase_shift_mut() = PhaseShift::from_phases([10]);
 
     assert!(
-        !session.represented_can_receive_creature_message_to_set_like_cpp(guid, &creature, false),
+        !can_recv_creature_msg(&session, guid, &creature, false),
         "C++ MessageDistDeliverer::SendPacket requires HaveAtClient"
     );
 
     session.core.client_visible_guids_like_cpp.insert(guid);
     assert!(
-        session.represented_can_receive_creature_message_to_set_like_cpp(guid, &creature, false),
+        can_recv_creature_msg(&session, guid, &creature, false),
         "same phase + in range + HaveAtClient must receive"
     );
 
     let mut wrong_phase = creature.clone();
     *wrong_phase.unit_mut().world_mut().phase_shift_mut() = PhaseShift::from_phases([20]);
     assert!(
-        !session.represented_can_receive_creature_message_to_set_like_cpp(
-            guid,
-            &wrong_phase,
-            false
-        ),
+        !can_recv_creature_msg(&session, guid, &wrong_phase, false),
         "MessageDistDeliverer rejects players outside source phase"
     );
 
     let mut far_creature = creature.clone();
     far_creature.set_ai_position(far_position);
     assert!(
-        !session.represented_can_receive_creature_message_to_set_like_cpp(
-            guid,
-            &far_creature,
-            false
-        ),
+        !can_recv_creature_msg(&session, guid, &far_creature, false),
         "MessageDistDeliverer applies source GetVisibilityRange distance"
     );
 
@@ -768,11 +751,7 @@ fn creature_message_to_set_gate_requires_have_at_client_phase_map_and_range_like
         .client_visible_guids_like_cpp
         .insert(wrong_map.guid());
     assert!(
-        !session.represented_can_receive_creature_message_to_set_like_cpp(
-            wrong_map.guid(),
-            &wrong_map,
-            false
-        ),
+        !can_recv_creature_msg(&session, wrong_map.guid(), &wrong_map, false),
         "Cell::VisitWorldObjects cannot deliver across maps"
     );
 }
@@ -859,9 +838,8 @@ fn visible_creatures_skip_not_in_world_canonical_objects_like_cpp() {
             .phase_shift_mut() = PhaseShift::from_phases([10]);
     }
 
-    let visible = session
-        .visible_creatures_from_canonical_map_like_cpp(571, &player_position)
-        .expect("canonical map");
+    let visible =
+        visible_creatures_canonical(&session, 571, &player_position).expect("canonical map");
 
     assert_eq!(visible.len(), 2);
     assert!(visible.iter().any(|creature| creature.guid() == pet_guid));
@@ -877,7 +855,8 @@ fn visible_gameobjects_use_canonical_map_cells_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     canonical.lock().unwrap().create_world_map(571, 0);
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         visible_guid,
         910,
@@ -890,7 +869,8 @@ fn visible_gameobjects_use_canonical_map_cells_like_cpp() {
         1.5,
         [0.0, 0.0, 0.0, 1.0],
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         far_guid,
         911,
@@ -904,9 +884,8 @@ fn visible_gameobjects_use_canonical_map_cells_like_cpp() {
         [0.0, 0.0, 0.0, 1.0],
     );
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
-        .expect("canonical map");
+    let visible =
+        visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, visible_guid);

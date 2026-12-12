@@ -46,12 +46,12 @@ async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
     }
     attach_map_manager(&mut session, manager);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_questgiver(
+        &mut session,
         571,
         source_guid,
         gameobject_entry,
         Position::new(10.0, 0.0, 0.0, 0.0),
-        wow_entities::GAMEOBJECT_TYPE_QUESTGIVER as u8,
     );
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
@@ -929,12 +929,12 @@ fn quest_giver_session(
     }
     attach_map_manager(&mut session, manager);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_questgiver(
+        &mut session,
         571,
         source_guid,
         entry,
         Position::new(10.0, 0.0, 0.0, 0.0),
-        wow_entities::GAMEOBJECT_TYPE_QUESTGIVER as u8,
     );
     (session, send_rx, source_guid)
 }

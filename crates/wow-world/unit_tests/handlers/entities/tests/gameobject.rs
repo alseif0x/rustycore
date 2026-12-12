@@ -43,7 +43,8 @@ fn game_obj_use_test_session_like_cpp(
         HighGuid::Item,
         1,
     )));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -158,7 +159,8 @@ async fn game_obj_use_missing_catalog_capability_is_noop_before_template_read_li
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 9);
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -194,7 +196,8 @@ async fn game_obj_report_use_records_use_criteria_from_canonical_go_like_cpp() {
     session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -251,7 +254,8 @@ async fn game_obj_report_use_ignores_remote_control_like_cpp() {
     session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -301,7 +305,8 @@ async fn game_obj_report_use_ai_can_consume_criteria_like_cpp() {
     session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,

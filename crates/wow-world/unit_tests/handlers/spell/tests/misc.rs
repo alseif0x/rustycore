@@ -197,7 +197,7 @@ async fn self_res_unlisted_spell_stays_silent_like_cpp() {
     session.set_spell_store(self_res_spell_store(spell_id));
     session.set_player_health_like_cpp(0, 100);
 
-    session.handle_self_res(int32_spell_packet(spell_id)).await;
+    self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
     assert!(!session.player_is_alive_like_cpp());
     assert!(send_rx.is_empty());
@@ -211,7 +211,7 @@ async fn self_res_missing_spell_info_keeps_self_res_spell_like_cpp() {
     session.set_player_health_like_cpp(0, 100);
     session.add_represented_self_res_spell_like_cpp(spell_id);
 
-    session.handle_self_res(int32_spell_packet(spell_id)).await;
+    self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
     assert!(!session.player_is_alive_like_cpp());
     assert!(has_self_res_spell(&session, spell_id));
@@ -234,9 +234,7 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_200))
     });
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(
         session
@@ -278,9 +276,7 @@ async fn mana_cost_spell_on_non_mana_class_does_not_spend_primary_power_like_cpp
     session.set_known_spells_like_cpp(vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(spell_id, 50, 0.0));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert_eq!(
         canonical_player_power_like_cpp(&mut session, PowerType::Rage),

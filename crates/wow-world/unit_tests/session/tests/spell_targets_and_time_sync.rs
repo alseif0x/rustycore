@@ -347,8 +347,7 @@ async fn or_db_missing_row_filters_represented_nearby_entry_conditions_like_cpp(
         80,
     );
 
-    let implicit_conditions = session
-        .implicit_target_conditions_like_cpp(spell_id, summon_effect.effect_index)
+    let implicit_conditions = implicit_target_conds(&session, spell_id, summon_effect.effect_index)
         .expect("implicit target conditions should be attached");
     assert_eq!(implicit_conditions.len(), 2);
     assert_eq!(
@@ -674,7 +673,7 @@ async fn bind_without_destination_uses_player_world_location_and_area_like_cpp()
         .expect("destination-less bind should execute");
 
     assert_eq!(
-        session.represented_homebind_like_cpp(),
+        player_homebind(&session),
         Some(RepresentedHomebindLikeCpp {
             map_id: 571,
             area_id: 34,
@@ -742,7 +741,7 @@ async fn primary_bind_without_destination_uses_player_location_like_cpp() {
         .expect("represented primary bind should execute");
 
     assert_eq!(
-        session.represented_homebind_like_cpp(),
+        player_homebind(&session),
         Some(RepresentedHomebindLikeCpp {
             map_id: 571,
             area_id: 34,

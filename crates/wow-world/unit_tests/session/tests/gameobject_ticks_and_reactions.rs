@@ -183,7 +183,8 @@ async fn process_pending_ticks_expired_door_or_button_like_cpp_update() {
     let trap_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 778, 74);
 
     session.set_state(SessionState::LoggedIn);
-    assert!(session.use_represented_gameobject_door_or_button_like_cpp(
+    assert!(use_go_door_or_button(
+        &mut session,
         door_guid,
         player_guid,
         3000,

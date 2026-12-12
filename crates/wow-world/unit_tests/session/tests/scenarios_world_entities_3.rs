@@ -251,14 +251,12 @@ fn search_spell_focus_requires_type_spawned_and_radius_like_cpp() {
         0,
     );
 
-    let focus = session
-        .search_spell_focus_like_cpp(181)
-        .expect("matching spell focus should be found");
+    let focus = search_spell_focus(&session, 181).expect("matching spell focus should be found");
     assert_eq!(focus.guid, matching_focus);
     assert_eq!(focus.source.focus_type, 181);
     assert_eq!(focus.source.radius, 10);
     assert_eq!(focus.position.orientation, 1.25);
-    assert!(session.search_spell_focus_like_cpp(999).is_none());
+    assert!(search_spell_focus(&session, 999).is_none());
 }
 #[tokio::test]
 async fn creature_cast_target_dest_home_keeps_creature_destination_like_cpp() {

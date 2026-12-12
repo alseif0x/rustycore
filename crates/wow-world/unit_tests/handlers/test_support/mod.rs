@@ -12,6 +12,7 @@
 
 pub(crate) mod entries;
 pub(crate) mod packets;
+mod session_helpers_2;
 pub(crate) mod world;
 
 pub(crate) use crate::session::directory::{
@@ -65,6 +66,8 @@ pub(crate) use world::*;
 pub(crate) use session_helpers::*;
 
 pub(crate) mod session_helpers {
+    pub(crate) use super::session_helpers_2::*;
+
     pub(crate) async fn handle_area_trigger_for_test(
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,

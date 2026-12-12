@@ -102,11 +102,7 @@ fn creature_realm_fanout_uses_validated_position_without_canonical_mirror() {
     source.set_player_guid(Some(source_player));
     source.set_player_map_position_like_cpp(571, Position::ZERO);
     source.set_player_registry(registry);
-    source.broadcast_creature_packet_from_position_to_visible_set_realm_like_cpp(
-        creature,
-        source_position,
-        packet_bytes.clone(),
-    );
+    broadcast_creature_pkt_vis(&source, creature, source_position, packet_bytes.clone());
 
     let command = observer_command_rx.try_recv().expect("observer fanout");
     let SessionCommand::SendRealmIfVisibleLikeCpp(command) = command else {

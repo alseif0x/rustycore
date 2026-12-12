@@ -660,7 +660,8 @@ fn represented_gameobject_owner_syncs_to_canonical_created_by_like_cpp() {
         gameobject_guid,
         owner_guid,
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -688,7 +689,8 @@ fn represented_gameobject_owner_update_mutates_existing_canonical_created_by_lik
     canonical.lock().unwrap().create_world_map(571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,

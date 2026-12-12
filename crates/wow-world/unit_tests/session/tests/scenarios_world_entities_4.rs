@@ -281,10 +281,7 @@ async fn gameobject_visual_despawn_summary_visible_sends_despawn_once_like_cpp()
 
     session.process_pending().await;
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
 }
 #[tokio::test]
@@ -402,10 +399,7 @@ async fn gameobject_visual_despawn_not_in_world_player_no_send_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
         session
@@ -432,10 +426,7 @@ async fn gameobject_visual_despawn_not_in_world_player_no_send_like_cpp() {
             .object_mut()
             .add_to_world();
     }
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -585,10 +576,7 @@ async fn gameobject_visual_despawn_incompatible_phase_keeps_client_visible_guid_
             gameobject_guid,
             PhaseShift::from_phases([10]),
         );
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -663,10 +651,7 @@ async fn gameobject_visual_despawn_mismatched_seer_without_vehicle_preserves_del
     session
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(player_guid));
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -725,10 +710,7 @@ async fn gameobject_visual_despawn_shared_vision_viewer_receives_once_like_cpp()
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -741,10 +723,7 @@ async fn gameobject_visual_despawn_shared_vision_viewer_receives_once_like_cpp()
             .contains(&gameobject_guid)
     );
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
 }
 #[tokio::test]
@@ -807,10 +786,7 @@ async fn gameobject_visual_despawn_player_shared_vision_out_of_world_target_no_s
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
         session
@@ -837,10 +813,7 @@ async fn gameobject_visual_despawn_player_shared_vision_out_of_world_target_no_s
             .object_mut()
             .add_to_world();
     }
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -901,10 +874,7 @@ async fn gameobject_visual_despawn_creature_shared_vision_viewer_receives_once_l
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        1
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 1);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::GameObjectDespawn]
@@ -916,9 +886,6 @@ async fn gameobject_visual_despawn_creature_shared_vision_viewer_receives_once_l
             .contains(&gameobject_guid)
     );
 
-    assert_eq!(
-        session.send_represented_gameobject_visual_despawn_from_last_update_like_cpp(),
-        0
-    );
+    assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
 }

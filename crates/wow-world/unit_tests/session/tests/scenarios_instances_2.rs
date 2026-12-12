@@ -104,8 +104,7 @@ fn canonical_visibility_uses_player_instance() {
             },
         );
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &position, 100.0)
+    let visible = visible_gos_canonical(&session, 571, &position, 100.0)
         .expect("typed canonical player should select the player's map instance");
 
     assert_eq!(visible.len(), 1);
@@ -428,7 +427,8 @@ async fn update_visibility_uses_map_sources_without_world_db_like_cpp() {
     );
 
     canonical.lock().unwrap().create_world_map(571, 0);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         912,
@@ -521,7 +521,7 @@ async fn update_visibility_uses_map_sources_without_world_db_like_cpp() {
     );
     registry.register_or_replace(other_player_guid, other_info, Default::default());
 
-    session.update_visibility().await;
+    update_vis(&mut session).await;
 
     for guid in [
         creature_guid,

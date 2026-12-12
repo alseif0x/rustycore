@@ -779,15 +779,15 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
     spell_store.insert(20_034, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_034,
-            caster,
-            &fly,
-            RepresentedAuraEffectLikeCpp::Fly,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_034,
+        caster,
+        &fly,
+        RepresentedAuraEffectLikeCpp::Fly,
+        30_000,
+    )
+    .unwrap();
     wow_world_spell::update_represented_flight_flags_for_flight_aura_like_cpp(&mut session, true);
     let slot = session
         .fixtures
@@ -846,15 +846,15 @@ fn represented_fly_aura_removal_skips_move_fall_when_gravity_disabled_like_cpp()
     spell_store.insert(20_037, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_037,
-            caster,
-            &fly,
-            RepresentedAuraEffectLikeCpp::Fly,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_037,
+        caster,
+        &fly,
+        RepresentedAuraEffectLikeCpp::Fly,
+        30_000,
+    )
+    .unwrap();
     wow_world_spell::update_represented_flight_flags_for_flight_aura_like_cpp(&mut session, true);
     let slot = session
         .fixtures
@@ -915,24 +915,24 @@ fn represented_fly_aura_removal_preserves_flags_when_mounted_flight_remains_like
     spell_store.insert(20_036, mounted_flight_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_035,
-            caster,
-            &fly,
-            RepresentedAuraEffectLikeCpp::Fly,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_036,
-            caster,
-            &mounted_flight,
-            RepresentedAuraEffectLikeCpp::MountedFlightSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_035,
+        caster,
+        &fly,
+        RepresentedAuraEffectLikeCpp::Fly,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_036,
+        caster,
+        &mounted_flight,
+        RepresentedAuraEffectLikeCpp::MountedFlightSpeed,
+        30_000,
+    )
+    .unwrap();
     wow_world_spell::update_represented_flight_flags_for_flight_aura_like_cpp(&mut session, true);
     let fly_slot = session
         .fixtures

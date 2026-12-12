@@ -78,7 +78,7 @@ async fn ready_canonical_cast_is_taken_once_before_execution_and_failure_publica
     ready.cast_time_ms = 0;
     assert!(set_active_cast(&mut session, Some(ready)));
     assert_eq!(session.last_spell_cast_time_like_cpp(), Some(None));
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert!(session.last_spell_cast_time_like_cpp().flatten().is_some());
     // Missing SpellStore gives the existing deferred-execution failure response.
@@ -87,7 +87,7 @@ async fn ready_canonical_cast_is_taken_once_before_execution_and_failure_publica
         vec![ServerOpcodes::CastFailed]
     );
     let stamp = session.last_spell_cast_time_like_cpp();
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     assert!(send_rx.is_empty());
     assert_eq!(session.last_spell_cast_time_like_cpp(), stamp);
 }
@@ -121,7 +121,7 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
     assert_eq!(session.remaining_active_spell_cast_ms_like_cpp(), None);
     assert_eq!(session.last_spell_cast_time_like_cpp(), None);
     assert_eq!(session.spell_last_cast_time_like_cpp(133), None);
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     assert!(send_rx.is_empty());
     assert_eq!(
         manager

@@ -139,7 +139,8 @@ async fn far_sight_update_visibility_uses_represented_seer_position_like_cpp() {
             0,
         ),
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         visible_go_guid,
         4922,
@@ -164,7 +165,7 @@ async fn far_sight_update_visibility_uses_represented_seer_position_like_cpp() {
         Some(seer_position)
     );
 
-    tokio::time::timeout(Duration::from_secs(1), session.update_visibility())
+    tokio::time::timeout(Duration::from_secs(1), update_vis(&mut session))
         .await
         .expect("visibility must not re-enter the canonical map mutex");
 
@@ -216,7 +217,7 @@ async fn far_sight_update_visibility_canonical_clear_resets_session_seer_like_cp
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.update_visibility().await;
+    update_vis(&mut session).await;
 
     assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
     assert_eq!(
@@ -271,7 +272,7 @@ async fn far_sight_update_visibility_non_empty_canonical_keeps_session_seer_like
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.update_visibility().await;
+    update_vis(&mut session).await;
 
     assert_eq!(
         session.represented_seer_guid_like_cpp(),
@@ -317,7 +318,7 @@ async fn far_sight_update_visibility_missing_canonical_player_keeps_session_seer
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.update_visibility().await;
+    update_vis(&mut session).await;
 
     assert_eq!(
         session.represented_seer_guid_like_cpp(),

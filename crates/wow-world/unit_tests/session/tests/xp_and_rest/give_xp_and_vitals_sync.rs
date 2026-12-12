@@ -596,15 +596,15 @@ fn give_xp_runtime_applies_rested_xp_consumption_modifier_like_cpp() {
         effect_base_points: 50,
         ..Default::default()
     };
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            12_345,
-            ObjectGuid::EMPTY,
-            &effect,
-            RepresentedAuraEffectLikeCpp::ModRestedXpConsumption,
-            30_000,
-        )
-        .expect("rested consumption aura should apply");
+    apply_aura_mod(
+        &mut session,
+        12_345,
+        ObjectGuid::EMPTY,
+        &effect,
+        RepresentedAuraEffectLikeCpp::ModRestedXpConsumption,
+        30_000,
+    )
+    .expect("rested consumption aura should apply");
 
     assert!(session.give_xp_runtime_like_cpp(40, victim, 1.0));
 

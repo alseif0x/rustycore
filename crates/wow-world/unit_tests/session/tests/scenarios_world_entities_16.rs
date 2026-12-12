@@ -242,7 +242,8 @@ fn quest_giver_accept_gameobject_starter_relation_allows_source_like_cpp() {
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 784, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         784,
@@ -301,7 +302,8 @@ fn quest_giver_accept_gameobject_ender_only_or_unrelated_rejects_like_cpp() {
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 785, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         785,
@@ -411,7 +413,8 @@ fn quest_giver_reward_gameobject_ender_relation_allows_source_like_cpp() {
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 788, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         788,
@@ -442,7 +445,8 @@ fn quest_giver_reward_gameobject_ender_relation_out_of_range_rejects_like_cpp() 
     session.set_player_map_position_like_cpp(571, player_position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 790, go_position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         790,
@@ -477,7 +481,8 @@ fn quest_giver_reward_gameobject_ender_relation_wrong_type_rejects_like_cpp() {
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 791, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         791,
@@ -599,7 +604,8 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
     session.set_player_gold_like_cpp(5);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 794, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         794,
@@ -759,7 +765,8 @@ fn quest_giver_query_gameobject_starter_relation_allows_matching_details_like_cp
     session.set_player_level_like_cpp(1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 779, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         779,
@@ -815,7 +822,8 @@ fn quest_giver_query_gameobject_ender_relation_allows_request_items_like_cpp() {
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 780, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         780,

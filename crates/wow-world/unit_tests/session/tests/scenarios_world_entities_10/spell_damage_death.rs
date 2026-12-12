@@ -23,7 +23,7 @@ async fn spell_damage_skips_dead_creature_like_cpp() {
         })
         .unwrap();
 
-    session.apply_damage(None, guid, 7).await.unwrap();
+    apply_dmg(&mut session, None, guid, 7).await.unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();

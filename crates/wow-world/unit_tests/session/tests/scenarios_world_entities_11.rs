@@ -126,7 +126,7 @@ async fn killing_moving_creature_sends_cpp_like_monster_move_stop() {
         })
         .unwrap();
 
-    session.apply_damage(None, guid, 40).await.unwrap();
+    apply_dmg(&mut session, None, guid, 40).await.unwrap();
 
     let sent = send_rx.try_recv().unwrap();
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);

@@ -25,7 +25,8 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     canonical.lock().unwrap().create_world_map(571, 0);
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         914,
@@ -49,12 +50,7 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
         state.per_player_go_state_until = Some(Instant::now() + Duration::from_secs(30));
     }
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(
-            571,
-            &Position::new(10.0, 10.0, 0.0, 0.0),
-            800.0,
-        )
+    let visible = visible_gos_canonical(&session, 571, &Position::new(10.0, 10.0, 0.0, 0.0), 800.0)
         .expect("canonical map");
 
     assert_eq!(visible.len(), 1);
@@ -72,13 +68,9 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
         .expect("represented state")
         .per_player_go_state_until = Some(Instant::now() - Duration::from_secs(1));
 
-    let visible_after_expiry = session
-        .visible_gameobjects_from_canonical_map_like_cpp(
-            571,
-            &Position::new(10.0, 10.0, 0.0, 0.0),
-            800.0,
-        )
-        .expect("canonical map");
+    let visible_after_expiry =
+        visible_gos_canonical(&session, 571, &Position::new(10.0, 10.0, 0.0, 0.0), 800.0)
+            .expect("canonical map");
 
     assert_eq!(visible_after_expiry.len(), 1);
     assert_eq!(
@@ -107,9 +99,8 @@ fn visible_gameobjects_falls_back_to_typed_canonical_data_like_cpp() {
         0,
     );
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
-        .expect("canonical map");
+    let visible =
+        visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, gameobject_guid);
@@ -166,15 +157,13 @@ fn visible_gameobjects_checks_typed_phase_without_session_projection_like_cpp() 
         .phase_shift_mut() = PhaseShift::from_phases([70]);
 
     assert!(
-        session
-            .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
+        visible_gos_canonical(&session, 571, &player_position, 800.0)
             .expect("canonical map")
             .is_empty()
     );
     session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([70]));
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
-        .expect("canonical map");
+    let visible =
+        visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, gameobject_guid);
 }
@@ -228,9 +217,8 @@ fn visible_gameobjects_skip_not_in_world_canonical_objects_like_cpp() {
         .object_mut()
         .remove_from_world();
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
-        .expect("canonical map");
+    let visible =
+        visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, in_world_guid);
@@ -254,9 +242,8 @@ fn visible_gameobjects_canonical_create_uses_viewer_dynamic_flags_like_cpp() {
         0,
     );
 
-    let visible = session
-        .visible_gameobjects_from_canonical_map_like_cpp(571, &player_position, 800.0)
-        .expect("canonical map");
+    let visible =
+        visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, gameobject_guid);
@@ -279,9 +266,7 @@ async fn send_nearby_creatures_empty_map_source_without_world_db_clears_stale_li
         .client_visible_guids_like_cpp
         .insert(stale_creature);
 
-    session
-        .send_nearby_creatures(571, &player_position, 0)
-        .await;
+    send_nearby_creatures(&mut session, 571, &player_position, 0).await;
 
     assert!(
         !session
@@ -312,9 +297,7 @@ async fn send_nearby_gameobjects_empty_canonical_source_is_authoritative_like_cp
         .client_visible_guids_like_cpp
         .insert(stale_gameobject);
 
-    session
-        .send_nearby_gameobjects(571, &player_position, 0)
-        .await;
+    send_nearby_gos(&mut session, 571, &player_position, 0).await;
 
     assert!(
         !session
@@ -342,7 +325,8 @@ async fn send_nearby_gameobjects_does_not_recreate_known_gameobjects_like_cpp() 
 
     session.set_canonical_map_manager(Arc::clone(&canonical));
     canonical.lock().unwrap().create_world_map(571, 0);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         910,
@@ -357,9 +341,7 @@ async fn send_nearby_gameobjects_does_not_recreate_known_gameobjects_like_cpp() 
     );
 
     // First call: gameobject unknown to the client -> exactly one CREATE is sent.
-    session
-        .send_nearby_gameobjects(571, &player_position, 0)
-        .await;
+    send_nearby_gos(&mut session, 571, &player_position, 0).await;
     assert!(
         send_rx.try_recv().is_ok(),
         "first call should send a CREATE for the new gameobject"
@@ -377,9 +359,7 @@ async fn send_nearby_gameobjects_does_not_recreate_known_gameobjects_like_cpp() 
     );
 
     // Second call: gameobject already known -> NO duplicate CREATE (the bug).
-    session
-        .send_nearby_gameobjects(571, &player_position, 0)
-        .await;
+    send_nearby_gos(&mut session, 571, &player_position, 0).await;
     assert!(
         send_rx.try_recv().is_err(),
         "second call must not re-create an already-known gameobject (duplicate CREATE crashes the client)"
@@ -470,7 +450,7 @@ fn represented_spellclick_accepts_vehicle_guid_as_creature_or_vehicle_like_cpp()
         RepresentedCanSeeSpellClickOutcomeLikeCpp::Visible,
         "C++ ObjectAccessor::GetCreatureOrPetOrVehicle accepts guid.IsCreatureOrVehicle()"
     );
-    let plan = session.represented_handle_spell_click_plan_like_cpp(vehicle_guid);
+    let plan = spell_click_plan(&session, vehicle_guid);
     assert_eq!(plan.casts.len(), 1);
     assert_eq!(plan.casts[0].spell_id, 912);
     assert_eq!(
@@ -527,11 +507,9 @@ async fn represented_spellclick_ignores_not_in_world_creature_like_cpp() {
         RepresentedCanSeeSpellClickOutcomeLikeCpp::Hidden,
         "C++ HandleSpellClick returns silently when ObjectAccessor finds a unit that is not in world"
     );
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
+    let plan = spell_click_plan(&session, creature_guid);
     assert_eq!(plan, RepresentedSpellClickPlanLikeCpp::default());
-    let outcome = session
-        .execute_represented_spell_click_plan_like_cpp(creature_guid, &plan)
-        .await;
+    let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
     assert_eq!(
         outcome,
         RepresentedSpellClickExecutionOutcomeLikeCpp::default()
@@ -641,7 +619,8 @@ fn creature_create_stats_uses_spawn_curmana_when_health_regen_disabled_like_cpp(
         ..Default::default()
     };
 
-    let full = session.creature_create_stats_with_catalogs_like_cpp(
+    let full = creature_create_stats(
+        &session,
         &creature_spawn_catalogs,
         90_021,
         5,
@@ -656,7 +635,8 @@ fn creature_create_stats_uses_spawn_curmana_when_health_regen_disabled_like_cpp(
         "C++ SetFullPower(POWER_MANA) uses max/base mana when _regenerateHealth is true"
     );
 
-    let from_spawn = session.creature_create_stats_with_catalogs_like_cpp(
+    let from_spawn = creature_create_stats(
+        &session,
         &creature_spawn_catalogs,
         90_021,
         5,
@@ -672,7 +652,8 @@ fn creature_create_stats_uses_spawn_curmana_when_health_regen_disabled_like_cpp(
     );
     assert_eq!(from_spawn.base_mana, 600);
 
-    let focus = session.creature_create_stats_with_catalogs_like_cpp(
+    let focus = creature_create_stats(
+        &session,
         &creature_spawn_catalogs,
         90_021,
         5,
@@ -781,8 +762,7 @@ async fn creature_kill_reputation_applies_group_rate_outside_dungeon_like_cpp() 
     configure_single_creature_kill_reputation_for_test(&mut session);
     register_test_creature(&mut session, manager, creature_guid, 50);
 
-    session
-        .apply_damage(None, creature_guid, 100)
+    apply_dmg(&mut session, None, creature_guid, 100)
         .await
         .unwrap();
 
@@ -836,8 +816,7 @@ async fn creature_kill_reputation_forces_full_rate_in_dungeon_like_cpp() {
     configure_single_creature_kill_reputation_for_test(&mut session);
     register_test_creature(&mut session, manager, creature_guid, 50);
 
-    session
-        .apply_damage(None, creature_guid, 100)
+    apply_dmg(&mut session, None, creature_guid, 100)
         .await
         .unwrap();
 

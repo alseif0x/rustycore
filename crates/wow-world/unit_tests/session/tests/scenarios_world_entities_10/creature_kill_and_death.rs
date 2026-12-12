@@ -48,7 +48,7 @@ async fn creature_kill_target_dies_proc_filters_group_reward_distance_like_cpp()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     let target_dies_tappers: Vec<_> = session
         .represented_creature_kill_events_like_cpp()
@@ -101,7 +101,7 @@ async fn creature_kill_notifies_current_tapper_pet_after_death_state_like_cpp() 
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     assert_eq!(
         session.represented_creature_kill_events_like_cpp(),
@@ -202,7 +202,7 @@ async fn creature_kill_sets_skinning_flags_when_skin_loot_template_exists_like_c
         -1,
     );
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     let manager = session
         .core

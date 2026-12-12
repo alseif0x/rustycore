@@ -62,10 +62,10 @@ async fn chest_open_publishes_recovered_money_and_allows_the_interrupted_release
             assert!(receipt.settle(wow_loot::MoneyReceiptDecision::Committed));
         }
         attach_canonical_gameobject(&mut session, chest);
-        session.record_represented_gameobject_runtime_state_like_cpp(
+        record_go(
+            &mut session,
             0,
             guid,
-            guid.entry(),
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
@@ -140,10 +140,10 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
     attach_canonical_gameobject(&mut session, gameobject);
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::ZERO);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         owner_guid,
-        owner_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -257,10 +257,10 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
     let authority = gameobject.loot_authority_like_cpp().clone();
     attach_canonical_gameobject(&mut session, gameobject);
     session.set_player_position_like_cpp(Position::ZERO);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         owner_guid,
-        owner_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -531,13 +531,7 @@ async fn loot_release_fishing_gameobjects_follow_cpp_state_branches() {
             LOOT_TYPE_FISHINGHOLE_LIKE_CPP,
         ),
     ] {
-        session.record_represented_gameobject_runtime_state_like_cpp(
-            0,
-            guid,
-            guid.entry(),
-            Position::ZERO,
-            go_type,
-        );
+        record_go(&mut session, 0, guid, Position::ZERO, go_type);
         session.loot.insert_cached_loot_for_owner_like_cpp(
             guid,
             CreatureLoot {
@@ -608,10 +602,10 @@ async fn gameobject_loot_release_fishing_hole_uses_canonical_use_count_when_repr
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::ZERO);
     session.loot.set_active_loot_guid(fishing_hole);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         fishing_hole,
-        fishing_hole.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_FISHING_HOLE as u8,
     );
@@ -684,10 +678,10 @@ async fn loot_release_personal_chest_records_per_player_despawn_like_cpp() {
         .insert(fallback_chest);
 
     for (guid, restock_time) in [(restocked_chest, 45), (fallback_chest, 0)] {
-        session.record_represented_gameobject_runtime_state_like_cpp(
+        record_go(
+            &mut session,
             0,
             guid,
-            guid.entry(),
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
@@ -775,10 +769,10 @@ async fn loot_release_personal_chest_without_have_at_client_sends_no_out_of_rang
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::ZERO);
     session.loot.set_active_loot_guid(chest_guid);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         chest_guid,
-        chest_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -840,10 +834,10 @@ async fn loot_release_shared_chest_restock_starts_like_cpp() {
     session.loot.add_active_loot_view_owner_like_cpp(full_chest);
 
     for guid in [partial_chest, full_chest] {
-        session.record_represented_gameobject_runtime_state_like_cpp(
+        record_go(
+            &mut session,
             0,
             guid,
-            guid.entry(),
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
@@ -936,10 +930,10 @@ async fn process_pending_shared_chest_restock_clears_loot_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(4);
     let chest_guid = test_gameobject_guid(19_043);
     session.set_state(SessionState::LoggedIn);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         chest_guid,
-        chest_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );

@@ -213,28 +213,37 @@ fn verify_player_spell_publication_with_logging(
     let receiver_visibility = SharedClientVisibleGuidsLikeCpp::default();
     receiver_visibility.insert(source_guid);
     receiver.core.client_visible_guids_like_cpp = receiver_visibility.clone();
-    receiver.handle_player_cast_publication_like_cpp(SendPlayerSpellIfVisibleLikeCppCommand {
-        map_id: 571,
-        instance_id: 0,
-        packet_bytes: observer_packet.clone(),
-        committed_visibility_like_cpp: receiver_visibility.clone(),
-    });
+    publish_player_cast(
+        &mut receiver,
+        SendPlayerSpellIfVisibleLikeCppCommand {
+            map_id: 571,
+            instance_id: 0,
+            packet_bytes: observer_packet.clone(),
+            committed_visibility_like_cpp: receiver_visibility.clone(),
+        },
+    );
     assert_eq!(receiver_rx.try_recv().unwrap(), observer_packet);
 
-    receiver.handle_player_cast_publication_like_cpp(SendPlayerSpellIfVisibleLikeCppCommand {
-        map_id: 571,
-        instance_id: 1,
-        packet_bytes: spell_start_bytes(source_guid),
-        committed_visibility_like_cpp: receiver_visibility.clone(),
-    });
+    publish_player_cast(
+        &mut receiver,
+        SendPlayerSpellIfVisibleLikeCppCommand {
+            map_id: 571,
+            instance_id: 1,
+            packet_bytes: spell_start_bytes(source_guid),
+            committed_visibility_like_cpp: receiver_visibility.clone(),
+        },
+    );
     let unrelated_visibility = SharedClientVisibleGuidsLikeCpp::default();
     unrelated_visibility.insert(source_guid);
-    receiver.handle_player_cast_publication_like_cpp(SendPlayerSpellIfVisibleLikeCppCommand {
-        map_id: 571,
-        instance_id: 0,
-        packet_bytes: spell_start_bytes(source_guid),
-        committed_visibility_like_cpp: unrelated_visibility,
-    });
+    publish_player_cast(
+        &mut receiver,
+        SendPlayerSpellIfVisibleLikeCppCommand {
+            map_id: 571,
+            instance_id: 0,
+            packet_bytes: spell_start_bytes(source_guid),
+            committed_visibility_like_cpp: unrelated_visibility,
+        },
+    );
     assert!(receiver_rx.try_recv().is_err());
 }
 
