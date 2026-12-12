@@ -15,7 +15,7 @@ async fn removing_one_of_two_form_applications_retains_form_until_last_removal()
         .apply_aura(spell_id, player_guid, 30_000, 1)
         .expect("first form application");
     session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+        .apply_aura(spell_id, ObjectGuid::create_player(1, 183), 30_000, 1)
         .expect("second form application");
     session
         .remove_aura(0)

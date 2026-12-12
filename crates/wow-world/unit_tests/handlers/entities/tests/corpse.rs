@@ -643,7 +643,7 @@ pub(super) fn dead_player_session_on_map_like_cpp(
     Arc<RecordingCorpsePortLikeCpp>,
 ) {
     let (session, send_rx, realm_rx, player_guid, port) =
-        dead_player_session_on_map_with_optional_port(guid_counter, maps, true, 16);
+        dead_player_session_on_map_with_optional_port(guid_counter, maps, true, 64);
     (
         session,
         send_rx,

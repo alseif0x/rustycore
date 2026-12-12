@@ -1169,6 +1169,13 @@
   "handler": "handle_emote"
  },
  {
+  "opcode": "EnableTaxiNode",
+  "value": 13481,
+  "status": "LoggedIn",
+  "processing": "ThreadSafe",
+  "handler": "handle_enable_taxi_node"
+ },
+ {
   "opcode": "EngineSurvey",
   "value": 14059,
   "status": "LoggedIn",
@@ -3213,6 +3220,20 @@
   "handler": "handle_taxi_node_status_query"
  },
  {
+  "opcode": "TaxiQueryAvailableNodes",
+  "value": 13482,
+  "status": "LoggedIn",
+  "processing": "ThreadSafe",
+  "handler": "handle_taxi_query_available_nodes"
+ },
+ {
+  "opcode": "TaxiRequestEarlyLanding",
+  "value": 13484,
+  "status": "LoggedIn",
+  "processing": "ThreadSafe",
+  "handler": "handle_taxi_request_early_landing"
+ },
+ {
   "opcode": "TimeAdjustmentResponse",
   "value": 14912,
   "status": "Authed",
@@ -3358,6 +3379,13 @@
   "status": "LoggedIn",
   "processing": "Inplace",
   "handler": "handle_use_equipment_set"
+ },
+ {
+  "opcode": "UseItem",
+  "value": 12952,
+  "status": "LoggedIn",
+  "processing": "Inplace",
+  "handler": "handle_use_item"
  },
  {
   "opcode": "UseToy",
