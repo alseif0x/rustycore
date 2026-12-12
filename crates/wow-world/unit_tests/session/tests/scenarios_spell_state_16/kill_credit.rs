@@ -70,8 +70,7 @@ async fn spell_kill_credit_effect_row_rewards_player_monster_objective_like_cpp(
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented kill-credit spell row should execute");
 
@@ -168,8 +167,7 @@ async fn spell_kill_credit2_effect_row_rewards_current_session_like_cpp_without_
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented kill-credit2 spell row should execute");
 

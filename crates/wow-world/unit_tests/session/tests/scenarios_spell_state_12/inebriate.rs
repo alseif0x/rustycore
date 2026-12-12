@@ -146,8 +146,7 @@ async fn spell_inebriate_effect_increases_current_player_drunk_value_like_cpp() 
     session.set_spell_store(Arc::new(spell_store));
     mark_player_aura_authority_complete(&mut session);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectInebriate should execute");
 
@@ -274,8 +273,7 @@ async fn spell_inebriate_effect_clamps_to_hundred_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     mark_player_aura_authority_complete(&mut session);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented primary EffectInebriate should execute");
 
@@ -320,8 +318,7 @@ async fn spell_inebriate_effect_negative_amount_sobers_and_clamps_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     mark_player_aura_authority_complete(&mut session);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("negative represented EffectInebriate should execute");
 
@@ -376,8 +373,7 @@ async fn spell_inebriate_effect_ignores_non_player_target_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     mark_player_aura_authority_complete(&mut session);
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("non-player target represented EffectInebriate should execute as C++ no-op");
 

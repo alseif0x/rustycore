@@ -13,11 +13,13 @@
 pub(crate) mod battle_pet_helpers;
 pub(crate) mod entries;
 pub(crate) mod packets;
+pub(crate) mod progression_helpers;
 pub(crate) mod quest_handler_helpers;
 mod session_helpers_2;
 mod session_helpers_3;
 mod session_helpers_4;
 mod session_helpers_5;
+pub(crate) mod spell_exec_helpers;
 pub(crate) mod world;
 
 pub(crate) use crate::session::directory::{
@@ -72,6 +74,7 @@ pub(crate) use session_helpers::*;
 
 pub(crate) mod session_helpers {
     pub(crate) use super::battle_pet_helpers::*;
+    pub(crate) use super::progression_helpers::*;
     pub(crate) use super::quest_handler_helpers::{
         adv_map_start_quest, clear_pending_quest_share, pending_quest_share, push_quest_to_party,
         qg_accept_quest, qg_choose_reward, qg_close_quest, qg_complete_quest, qg_request_reward,
@@ -82,6 +85,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_helpers_3::*;
     pub(crate) use super::session_helpers_4::*;
     pub(crate) use super::session_helpers_5::*;
+    pub(crate) use super::spell_exec_helpers::*;
 
     pub(crate) async fn handle_area_trigger_for_test(
         session: &mut crate::session::WorldSession,

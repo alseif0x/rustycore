@@ -120,7 +120,7 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
 
     first.set_loot_money_persistence_test_result_like_cpp(false);
     first.handle_loot_money(loot_money_packet()).await;
-    assert_eq!(first.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&first), 0);
     assert!(
         probe.seen.lock().unwrap().is_empty(),
         "a failed payment raises nothing"
@@ -129,7 +129,7 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
     first.set_loot_money_persistence_test_result_like_cpp(true);
     first.handle_loot_money(loot_money_packet()).await;
     first.handle_loot_money(loot_money_packet()).await;
-    assert_eq!(first.player_gold_like_cpp(), 7);
+    assert_eq!(player_gold(&first), 7);
     // AzerothCore handles a repeated request on the emptied loot too
     // (`if (loot)`, then `OnLootMoney(player, loot->gold)` with 0,
     // `LootHandler.cpp:273`): one dispatch per handled request.

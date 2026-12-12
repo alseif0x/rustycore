@@ -73,7 +73,7 @@ async fn exclusive_money_mutation_reaches_the_sqlx_free_lifecycle_port_before_pu
             .await,
         Some((100, 125))
     );
-    assert_eq!(session.player_gold_like_cpp(), 125);
+    assert_eq!(player_gold(&session), 125);
     assert_eq!(
         port.money_transactions(),
         vec![PlayerMoneyTransactionRequestLikeCpp {
@@ -98,7 +98,7 @@ async fn rolled_back_money_mutation_does_not_publish_runtime_state() {
             .await,
         None
     );
-    assert_eq!(session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&session), 100);
     assert_eq!(port.money_transactions().len(), 1);
 }
 
@@ -308,7 +308,7 @@ async fn talent_reset_reaches_the_sqlx_free_port_before_runtime_publication_like
             retained_talents: Vec::new(),
         }]
     );
-    assert_eq!(session.player_gold_like_cpp(), 100_000);
+    assert_eq!(player_gold(&session), 100_000);
     drop(committed);
 }
 
@@ -327,7 +327,7 @@ async fn definite_talent_reset_rollback_does_not_publish_runtime_state_like_cpp(
             .is_none()
     );
     assert_eq!(port.talent_resets().len(), 1);
-    assert_eq!(session.player_gold_like_cpp(), 100_000);
+    assert_eq!(player_gold(&session), 100_000);
     assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
@@ -345,11 +345,7 @@ async fn talent_reset_uses_each_supplied_cost_policy_without_caching_it() {
         assert_eq!(request.money_after, expected_money);
         assert_eq!(request.reset_cost, expected_cost);
         assert_eq!(request.reset_time_secs, 123);
-        assert_eq!(
-            session.player_gold_like_cpp(),
-            100_000,
-            "publication stays separate"
-        );
+        assert_eq!(player_gold(&session), 100_000, "publication stays separate");
         drop(committed);
     }
     assert_eq!(port.talent_resets().len(), 2);
@@ -370,7 +366,7 @@ async fn unknown_talent_reset_commit_quarantines_without_publication_like_cpp() 
             .is_none()
     );
     assert_eq!(port.talent_resets().len(), 1);
-    assert_eq!(session.player_gold_like_cpp(), 100_000);
+    assert_eq!(player_gold(&session), 100_000);
     assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 

@@ -209,10 +209,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         .with_owned_player_mut_like_cpp(|p| p.set_player_aura_authority_complete_like_cpp(false))
         .unwrap();
     first.handle_loot_money(loot_money_packet()).await;
-    assert_eq!(
-        (first.player_gold_like_cpp(), second.player_gold_like_cpp()),
-        (0, 0)
-    );
+    assert_eq!((player_gold(&first), player_gold(&second)), (0, 0));
     for rx in [&first_rx, &second_rx] {
         let opcodes = drain_server_opcodes_like_cpp(rx);
         assert!(!opcodes.contains(&(wow_constants::ServerOpcodes::CoinRemoved as u16)));
@@ -232,10 +229,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         })
         .unwrap();
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(
-        (first.player_gold_like_cpp(), second.player_gold_like_cpp()),
-        (13, 16)
-    );
+    assert_eq!((player_gold(&first), player_gold(&second)), (13, 16));
     for (rx, expected_bonus) in [(&first_rx, 2), (&second_rx, 5)] {
         recv_packet_with_opcode(rx, wow_constants::ServerOpcodes::CoinRemoved);
         let mut packet = recv_packet_with_opcode(rx, wow_constants::ServerOpcodes::LootMoneyNotify);
@@ -245,8 +239,5 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
     }
     first.handle_loot_money(loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(
-        (first.player_gold_like_cpp(), second.player_gold_like_cpp()),
-        (13, 16)
-    );
+    assert_eq!((player_gold(&first), player_gold(&second)), (13, 16));
 }

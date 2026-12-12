@@ -60,19 +60,19 @@ async fn db_implicit_destination_or_db_invalid_row_zero_radius_keeps_caster_like
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 715,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("OR_DB invalid DB row with zero radius should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 715,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("OR_DB invalid DB row with zero radius should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -174,19 +174,19 @@ async fn or_db_invalid_row_positive_radius_offsets_from_caster_like_cpp() {
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 718,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("OR_DB invalid DB row with positive radius should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 718,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("OR_DB invalid DB row with positive radius should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -288,19 +288,19 @@ async fn db_implicit_destination_or_db_missing_row_zero_radius_keeps_caster_like
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 716,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("OR_DB missing DB row with zero radius should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 716,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("OR_DB missing DB row with zero radius should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -385,19 +385,19 @@ async fn db_implicit_caster_destination_uses_spell_target_position_same_map_like
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 712,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("TARGET_DEST_DB implicit caster destination should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 712,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("TARGET_DEST_DB implicit caster destination should execute");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -477,19 +477,19 @@ async fn db_implicit_caster_destination_ignores_other_map_for_non_teleport_bind_
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 713,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("other-map TARGET_DEST_DB non-teleport summon should execute via fallback");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 713,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("other-map TARGET_DEST_DB non-teleport summon should execute via fallback");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -599,16 +599,16 @@ async fn implicit_destination_selection_uses_cpp_effect_order_before_spell_go() 
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("ordered HOME then DB teleport should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("ordered HOME then DB teleport should execute");
 
     let bytes = send_rx.try_recv().expect("ordered destination SpellGo");
     let packet_target = decode_spell_go_target_data_like_cpp(&bytes, spell_id);
@@ -666,23 +666,23 @@ async fn environmental_damage_spell_damages_player_and_logs_fire_like_cpp() {
     spell_store.insert(spell_id, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 721,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented environmental damage spell should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 721,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented environmental damage spell should execute");
 
     assert_eq!(session.player_health_like_cpp(), 927);
     let packets = drain_server_packet_bytes(&send_rx);
@@ -756,23 +756,23 @@ async fn primary_environmental_damage_spell_damages_player_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 729,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-        )
-        .await
-        .expect("represented primary environmental damage spell should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 729,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+    )
+    .await
+    .expect("represented primary environmental damage spell should execute");
 
     assert_eq!(session.player_health_like_cpp(), 919);
     let packets = drain_server_packet_bytes(&send_rx);
@@ -840,22 +840,22 @@ async fn db_implicit_caster_destination_missing_row_uses_object_target_like_cpp(
         ),
     ));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            target_guid,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 714,
-                script_visual_id: 0,
-            },
-            SpellTargetData {
-                unit: target_guid,
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("missing-row TARGET_DEST_DB should use explicit object target fallback");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        target_guid,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 714,
+            script_visual_id: 0,
+        },
+        SpellTargetData {
+            unit: target_guid,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("missing-row TARGET_DEST_DB should use explicit object target fallback");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");

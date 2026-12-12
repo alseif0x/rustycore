@@ -49,7 +49,7 @@ async fn app_owner_drain_applies_reputation_then_currency_in_recorded_order_like
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session.reputation_changed_like_cpp(7, 30).await;
+    reputation_changed(&mut session, 7, 30).await;
     session.currency_changed_like_cpp(395, 40).await;
 
     let state = session.player_quest_gameplay_snapshot_like_cpp().unwrap();
@@ -910,9 +910,7 @@ async fn threshold_negative_outcome_like_cpp(
                 .await
         }
         QUEST_OBJECTIVE_MIN_REPUTATION_LIKE_CPP => {
-            session
-                .reputation_changed_like_cpp(7, new_quantity - initial_quantity)
-                .await
+            reputation_changed(&mut session, 7, new_quantity - initial_quantity).await
         }
         _ => unreachable!("threshold regression objective type"),
     }

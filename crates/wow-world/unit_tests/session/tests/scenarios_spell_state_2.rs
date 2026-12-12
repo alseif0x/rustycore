@@ -664,7 +664,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "C++ RemoveItem removes item-set bonuses before _ApplyItemMods for equipped top-level slots"
     );
     assert_eq!(
-        session.represented_combat_stat_recalculations_like_cpp(),
+        combat_stat_recalcs(&session),
         &[
             RepresentedCombatStatRecalculationLikeCpp::Expertise {
                 attack: WeaponAttackType::OffAttack,

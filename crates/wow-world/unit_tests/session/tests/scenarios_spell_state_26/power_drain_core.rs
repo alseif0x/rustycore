@@ -73,8 +73,7 @@ async fn spell_power_drain_on_an_empty_creature_pool_logs_zero_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("an empty represented creature pool is still a valid drain target");
 
@@ -214,8 +213,7 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 

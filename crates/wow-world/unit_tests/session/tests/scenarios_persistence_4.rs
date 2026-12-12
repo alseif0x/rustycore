@@ -96,7 +96,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
         "the inactive talent group is reinserted after the delete-all"
     );
 
-    assert_eq!(session.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&session), 0);
     assert_eq!(
         update_talent_data_pkt(&session).groups[0].talents.len(),
         1,

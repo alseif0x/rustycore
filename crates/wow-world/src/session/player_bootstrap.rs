@@ -6,15 +6,15 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
+use super::{
+    INVENTORY_DEFAULT_SIZE, PhaseShift, Player, Position, UnitFlags,
+    WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType, WorldSession,
+};
 #[cfg(test)]
 use super::{
     PLAYER_FLAGS_IN_PVP_LIKE_CPP, PlayerPetLifecycleStateLikeCpp, PlayerResurrectionStateLikeCpp,
     PlayerTeleportStateLikeCpp, RepresentedPlayerSpellRuntimeLikeCpp, UnitPvpFlags,
     player_cuf_profile_from_packet_like_cpp,
-};
-use super::{
-    INVENTORY_DEFAULT_SIZE, PhaseShift, Player, Position, UnitFlags,
-    WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType, WorldSession,
 };
 use wow_world_application::{ContinueLoginHostLikeCpp, gender_from_u8};
 
@@ -132,7 +132,7 @@ impl WorldSession {
         #[cfg(not(test))]
         player.set_money(0);
         #[cfg(test)]
-        player.set_money(self.player_gold_like_cpp());
+        player.set_money(crate::handlers::test_support::progression_helpers::player_gold(self));
         #[cfg(not(test))]
         {
             // Pre-character-row bootstrap only. Login hydrates both values

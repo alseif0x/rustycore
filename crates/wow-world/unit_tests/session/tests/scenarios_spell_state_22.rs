@@ -37,19 +37,19 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    session
-        .apply_represented_battle_pet_xp_pct_aura_like_cpp(
-            99_991,
-            player_guid,
-            &wow_data::SpellEffectInfo {
-                effect_index: 0,
-                effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
-                effect_aura: wow_data::spell::aura_types::SPELL_AURA_MOD_BATTLE_PET_XP_PCT,
-                effect_base_points: 50,
-                ..Default::default()
-            },
-        )
-        .expect("represented pet-battle XP aura");
+    apply_bp_xp_pct_aura(
+        &mut session,
+        99_991,
+        player_guid,
+        &wow_data::SpellEffectInfo {
+            effect_index: 0,
+            effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            effect_aura: wow_data::spell::aura_types::SPELL_AURA_MOD_BATTLE_PET_XP_PCT,
+            effect_base_points: 50,
+            ..Default::default()
+        },
+    )
+    .expect("represented pet-battle XP aura");
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
@@ -386,8 +386,7 @@ async fn spell_learn_transmog_set_adds_valid_appearances_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented learn transmog set should execute");
 
@@ -448,8 +447,7 @@ async fn spell_learn_transmog_set_skips_missing_set_or_non_player_target_like_cp
     session.set_spell_store(Arc::new(spell_store));
 
     for target_guid in [player_guid, other_player_guid] {
-        session
-            .execute_spell(spell_id, target_guid)
+        exec_spell(&mut session, spell_id, target_guid)
             .await
             .expect("represented learn transmog set guard should no-op");
         assert!(!session.represented_has_item_appearance_like_cpp(65));

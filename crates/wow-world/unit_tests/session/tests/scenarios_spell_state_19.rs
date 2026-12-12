@@ -75,12 +75,10 @@ async fn spell_parry_and_block_primary_fields_set_caster_flags_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(parry_spell_id, target_guid)
+    exec_spell(&mut session, parry_spell_id, target_guid)
         .await
         .expect("represented primary parry spell should set caster flag");
-    session
-        .execute_spell(block_spell_id, target_guid)
+    exec_spell(&mut session, block_spell_id, target_guid)
         .await
         .expect("represented primary block spell should set caster flag");
 
@@ -153,8 +151,7 @@ async fn spell_proficiency_effect_sends_accumulated_masks_like_cpp() {
     )));
 
     for (spell_id, _, _) in spells {
-        session
-            .execute_spell(spell_id, player_guid)
+        exec_spell(&mut session, spell_id, player_guid)
             .await
             .expect("represented C++ EffectProficiency should execute");
     }

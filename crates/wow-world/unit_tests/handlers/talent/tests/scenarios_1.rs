@@ -3,6 +3,7 @@
 //! Moved out of the talent.rs root under #662; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
@@ -24,7 +25,7 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
         .expect("C++ sends SendTalentsInfoData after successful ResetTalents");
     assert_eq!(reset_update, update_talent_data_pkt(&session).to_bytes());
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.player_gold_like_cpp(), 10_000);
+    assert_eq!(player_gold(&session), 10_000);
     assert_eq!(talent_reset_cost(&session), Some(10_000));
     assert_ne!(talent_reset_time(&session), Some(0));
     assert_eq!(
@@ -97,7 +98,7 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
     assert_eq!(reset_update, update_talent_data_pkt(&session).to_bytes());
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.player_gold_like_cpp(),
+        player_gold(&session),
         0,
         "C++ no-cost reset does not modify player money"
     );
@@ -191,7 +192,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         }]
     );
     assert_eq!(
-        session.player_gold_like_cpp(),
+        player_gold(&session),
         9_999,
         "C++ ResetTalents(true) skips ModifyMoney and criteria/accounting"
     );

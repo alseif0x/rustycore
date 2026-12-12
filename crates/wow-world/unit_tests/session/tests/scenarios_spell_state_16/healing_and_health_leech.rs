@@ -51,8 +51,7 @@ async fn spell_heal_max_health_zero_damage_uses_caster_max_health_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented heal-max-health row should execute");
 
@@ -126,8 +125,7 @@ async fn spell_heal_pct_effect_row_heals_percent_of_target_max_health_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented heal-pct row should execute");
 
@@ -178,8 +176,7 @@ async fn spell_heal_pct_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("negative represented heal-pct should execute as C++ no-op effect");
 
@@ -239,8 +236,7 @@ async fn spell_health_leech_effect_row_damages_target_and_heals_caster_like_cpp(
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented health-leech row should execute");
 
@@ -312,8 +308,7 @@ async fn spell_health_leech_lethal_damage_heals_only_effective_damage_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented primary health-leech should execute");
 
@@ -391,8 +386,7 @@ async fn spell_health_leech_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("negative represented health-leech should execute as C++ no-op effect");
 

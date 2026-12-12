@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order() {
@@ -56,7 +57,7 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 80);
+    assert_eq!(player_gold(&fixture.session), 80);
     assert!(
         fixture
             .session
@@ -123,7 +124,7 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
         ),
     )
     .await;
-    assert_eq!(fixture.session.player_gold_like_cpp(), 80);
+    assert_eq!(player_gold(&fixture.session), 80);
     assert_eq!(
         observed_rx.recv_async().await.unwrap(),
         (
@@ -170,7 +171,7 @@ async fn stalled_instance_writer_commits_but_never_publishes_realm_visuals_like_
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 80);
+    assert_eq!(player_gold(&fixture.session), 80);
     assert!(
         fixture
             .session
@@ -242,7 +243,7 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -285,7 +286,7 @@ async fn audited_castable_wrapper_commits_its_projected_target_once() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -346,7 +347,7 @@ async fn audited_castable_wrapper_commits_its_projected_target_once() {
         ),
     )
     .await;
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),
         TrainerBuyFailed {

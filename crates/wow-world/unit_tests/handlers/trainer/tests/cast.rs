@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn active_difficulty_channeled_wrapper_fails_closed_before_charge() {
@@ -36,7 +37,7 @@ async fn active_difficulty_channeled_wrapper_fails_closed_before_charge() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -134,7 +135,7 @@ async fn trainer_wrapper_consumes_active_difficulty_effect_rows_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -218,7 +219,7 @@ async fn active_difficulty_pet_aura_hook_fails_closed_before_charge() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -252,7 +253,7 @@ async fn active_difficulty_pet_aura_hook_fails_closed_before_charge() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -291,7 +292,7 @@ async fn player_disable_stops_cast_effects_after_charge_and_visuals_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -410,7 +411,7 @@ async fn active_difficulty_aura_restriction_fails_after_charge_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -444,7 +445,7 @@ async fn incompatible_wrapper_self_target_fails_after_charge_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -502,7 +503,7 @@ async fn definite_target_failure_precedes_unsupported_pet_aura_hook_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -527,7 +528,7 @@ async fn incomplete_persisted_aura_authority_stops_before_charge_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -565,7 +566,7 @@ async fn creature_disable_does_not_block_the_player_cast_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -605,7 +606,7 @@ async fn map_scoped_player_disable_only_blocks_matching_trainer_map_like_cpp() {
         )
         .await;
 
-        assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+        assert_eq!(player_gold(&fixture.session), 75);
         assert_eq!(
             fixture
                 .session
@@ -698,7 +699,7 @@ async fn trainer_player_cast_applies_caster_owned_skill_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     let skill = &fixture.session.player_skill_records_like_cpp()[&164];
     assert_eq!((skill.step, skill.value, skill.max), (1, 1, 75));
     assert!(

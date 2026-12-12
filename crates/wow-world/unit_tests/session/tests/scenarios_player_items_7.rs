@@ -102,7 +102,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     session.insert_inventory_item_object(item);
 
     assert!(repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 700);
+    assert_eq!(player_gold(&session), 700);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
             .data()
@@ -130,7 +130,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
         .unwrap();
     item.set_durability(40);
     assert!(!repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 10);
+    assert_eq!(player_gold(&session), 10);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
             .data()

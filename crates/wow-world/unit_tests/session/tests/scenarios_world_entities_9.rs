@@ -566,7 +566,7 @@ async fn spell_damage_effects_add_pct_threat_and_one_cast_bonus_like_cpp() {
         })
         .expect("canonical Player fixture");
 
-    session.execute_spell(spell_id, guid).await.unwrap();
+    exec_spell(&mut session, spell_id, guid).await.unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();
@@ -793,8 +793,7 @@ async fn spell_damage_without_threat_row_adds_spell_level_threat_like_cpp() {
         },
     ])));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .unwrap();
 
@@ -863,8 +862,7 @@ async fn spell_damage_adds_threat_without_overwriting_current_victim_like_cpp() 
         })
         .unwrap();
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .unwrap();
 

@@ -29,19 +29,19 @@ async fn summon_object_live_spell_requires_focus_waits_for_search_spell_focus_li
         ),
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 704,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented CheckCast should send CastFailed without failing the transport path");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 704,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented CheckCast should send CastFailed without failing the transport path");
 
     assert!(
         session
@@ -137,19 +137,19 @@ async fn summon_object_live_spell_requires_focus_allows_matching_focus_aura_like
     spell_store.insert(spell_id, summon_spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            focus_aura_spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 707,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented provide-spell-focus aura should apply");
+    exec_spell_vt(
+        &mut session,
+        focus_aura_spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 707,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented provide-spell-focus aura should apply");
     assert!(
         session.has_represented_aura_effect_with_misc_value_like_cpp(
             RepresentedAuraEffectLikeCpp::ProvideSpellFocus,
@@ -157,19 +157,19 @@ async fn summon_object_live_spell_requires_focus_allows_matching_focus_aura_like
         )
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 706,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("focus aura should satisfy represented CheckCast focus gate");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 706,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("focus aura should satisfy represented CheckCast focus gate");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");
@@ -243,19 +243,19 @@ async fn represented_provide_spell_focus_aura_uses_spell_effect_row_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 725,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented apply-aura effect row should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 725,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented apply-aura effect row should execute");
 
     assert!(
         session.has_represented_aura_effect_with_misc_value_like_cpp(
@@ -303,19 +303,19 @@ async fn generic_apply_aura_single_effect_row_applies_like_cpp() {
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, [0; 15]);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 726,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("single represented generic apply-aura effect row should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 726,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("single represented generic apply-aura effect row should execute");
 
     let aura = session
         .fixtures
@@ -369,19 +369,19 @@ async fn generic_apply_aura_retains_cast_provenance_on_the_canonical_unit_like_c
     session.set_spell_store(Arc::new(spell_store));
     let cast_id = ObjectGuid::new(6, 70_327);
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            cast_id,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 7_270,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented apply-aura cast");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        cast_id,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 7_270,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented apply-aura cast");
 
     let provenance = session
         .canonical_player_snapshot_like_cpp(|player| {
@@ -453,18 +453,18 @@ async fn creature_apply_aura_retains_cast_provenance_on_the_canonical_unit_like_
     session.set_spell_store(Arc::new(spell_store));
     let cast_id = ObjectGuid::new(6, 70_329);
 
-    session
-        .execute_spell_with_visual(
-            spell_id,
-            creature_guid,
-            cast_id,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 7_290,
-                script_visual_id: 0,
-            },
-        )
-        .await
-        .expect("represented creature apply-aura cast");
+    exec_spell_visual(
+        &mut session,
+        spell_id,
+        creature_guid,
+        cast_id,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 7_290,
+            script_visual_id: 0,
+        },
+    )
+    .await
+    .expect("represented creature apply-aura cast");
 
     let provenance = session
         .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
@@ -519,19 +519,19 @@ async fn generic_owned_aura_cancel_removes_single_effect_row_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: spell_id as u32,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("single represented generic apply-aura effect row should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: spell_id as u32,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("single represented generic apply-aura effect row should execute");
     let _ = drain_server_opcodes(&send_rx);
 
     let removed = session.remove_represented_cancelable_owned_aura_like_cpp(spell_id, player_guid);
@@ -585,19 +585,19 @@ async fn generic_owned_aura_cancel_preserves_passive_spell_like_cpp() {
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: spell_id as u32,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("single represented generic apply-aura effect row should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: spell_id as u32,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("single represented generic apply-aura effect row should execute");
     let _ = drain_server_opcodes(&send_rx);
 
     let removed = session.remove_represented_cancelable_owned_aura_like_cpp(spell_id, player_guid);
@@ -653,19 +653,19 @@ async fn generic_apply_aura_multi_row_waits_for_effect_mask_grouping_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let error = session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 727,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect_err("unsupported mixed apply-aura rows fail as one cast");
+    let error = exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 727,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect_err("unsupported mixed apply-aura rows fail as one cast");
     assert_eq!(error, "normal cast contains an unimplemented spell effect");
     assert!(send_rx.is_empty(), "a rejected cast emits no packets");
     assert!(
@@ -717,19 +717,19 @@ async fn battle_pet_xp_pct_aura_registers_cpp_multiplier_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 728,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented battle-pet XP aura should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 728,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented battle-pet XP aura should execute");
 
     let aura = session
         .fixtures
@@ -787,19 +787,19 @@ async fn detected_range_aura_registers_cpp_modifier_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 729,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("represented detected-range aura should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 729,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("represented detected-range aura should execute");
 
     assert_eq!(
         session.total_represented_aura_modifier_like_cpp(

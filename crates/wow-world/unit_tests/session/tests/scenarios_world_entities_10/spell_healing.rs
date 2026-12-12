@@ -111,11 +111,7 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
             combat.add_threat(player_guid, 10.0);
         })
         .unwrap();
-    session.sync_represented_creature_threat_to_canonical_like_cpp(
-        creature_guid,
-        player_guid,
-        10.0,
-    );
+    sync_creature_threat(&mut session, creature_guid, player_guid, 10.0);
     session.set_spell_threat_store(Arc::new(wow_data::SpellThreatStoreLikeCpp {
         entries_by_spell_id: HashMap::from([(
             heal_spell_id as u32,
@@ -137,8 +133,7 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
     );
     session.set_spell_store(Arc::new(heal_spell_store));
 
-    session
-        .execute_spell(heal_spell_id, player_guid)
+    exec_spell(&mut session, heal_spell_id, player_guid)
         .await
         .unwrap();
 

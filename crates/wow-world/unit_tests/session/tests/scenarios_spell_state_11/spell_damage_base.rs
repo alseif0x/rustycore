@@ -36,8 +36,7 @@ async fn spell_effect_school_damage_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("negative represented damage should execute as C++ no-op effect");
 
@@ -96,8 +95,7 @@ async fn spell_direct_heal_and_damage_use_spell_effect_rows_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented direct effects should execute per SpellEffectInfo row");
 
@@ -184,8 +182,7 @@ async fn spell_school_damage_applies_spell_power_coefficient_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented school damage should scale with spell power");
 
@@ -264,8 +261,7 @@ async fn spell_school_damage_uses_max_damage_done_percent_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented school damage should use the school percentage");
 

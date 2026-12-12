@@ -197,7 +197,7 @@ async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_
             .await,
         None
     );
-    assert_eq!(session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&session), 100);
     assert!(
         tracker.begin_like_cpp().is_ok(),
         "a definite persistence failure must drop the save fence and reopen payout admission"
@@ -600,7 +600,7 @@ fn load_rest_bonus_preserves_db_resting_flag_until_zone_rebuild_like_cpp() {
         "C++ RestMgr::LoadRestBonus updates RestInfo but does not clear loaded PlayerFlags"
     );
     assert_eq!(
-        session.represented_player_flags_for_create_like_cpp().0,
+        player_flags_for_create(&session).0,
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP
     );
 }
@@ -616,7 +616,7 @@ fn player_create_flags_use_loaded_and_canonical_bits_like_cpp() {
     session.set_loaded_player_flags_ex_like_cpp(0x04);
 
     assert_eq!(
-        session.represented_player_flags_for_create_like_cpp(),
+        player_flags_for_create(&session),
         (
             PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP,
             0x04
@@ -643,7 +643,7 @@ fn player_create_flags_use_loaded_and_canonical_bits_like_cpp() {
     session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0);
 
     assert_eq!(
-        session.represented_player_flags_for_create_like_cpp(),
+        player_flags_for_create(&session),
         (
             PLAYER_FLAGS_GHOST_LIKE_CPP
                 | PLAYER_FLAGS_AFK_LIKE_CPP

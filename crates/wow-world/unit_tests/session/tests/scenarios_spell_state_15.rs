@@ -297,8 +297,7 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
         "seed native raw-spell cooldown membership"
     );
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented stuck spell cooldown branch should execute");
 
@@ -397,8 +396,7 @@ async fn spell_stuck_kills_from_category_only_cooldown_at_native_u64_health_like
         "the fixture has only the native category membership, with health above u32"
     );
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("category-only Hearthstone cooldown should run C++ KillSelf");
 
@@ -466,8 +464,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
     set_stuck_spell_store_like_cpp(&mut session, spell_id, true, 0);
     mark_spell_cooldowns_loaded(&mut session);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented stuck spell dead branch should execute");
 
@@ -537,8 +534,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         })
         .expect("canonical Player history");
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented stuck spell in-flight branch should execute as no-op");
 
@@ -586,8 +582,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         })
         .expect("canonical Player history");
 
-    disabled_session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut disabled_session, spell_id, player_guid)
         .await
         .expect("disabled CastUnstuck should execute as C++ no-op");
 
@@ -649,7 +644,7 @@ async fn spell_taunt_effect_current_victim_is_ineffective_like_cpp() {
             combat.current_victim_guid = Some(player_guid);
         })
         .unwrap();
-    session.sync_represented_creature_threat_to_canonical_like_cpp(creature_guid, player_guid, 5.0);
+    sync_creature_threat(&mut session, creature_guid, player_guid, 5.0);
     let mut spell_store = wow_data::SpellStore::new();
     let mut taunt_spell = threat_spell_info_like_cpp(
         spell_id,
@@ -681,8 +676,7 @@ async fn spell_taunt_effect_current_victim_is_ineffective_like_cpp() {
         },
     ])));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented EffectTaunt current-victim gate should execute as no-op");
 
@@ -764,8 +758,7 @@ async fn spell_distract_effect_launches_facing_spline_like_cpp() {
         ..SpellTargetData::default()
     };
 
-    session
-        .execute_spell_with_target_data(spell_id, creature_guid, target_data)
+    exec_spell_target(&mut session, spell_id, creature_guid, target_data)
         .await
         .expect("represented EffectDistract should execute");
 
@@ -849,8 +842,7 @@ async fn spell_distract_effect_skips_engaged_target_like_cpp() {
         ..SpellTargetData::default()
     };
 
-    session
-        .execute_spell_with_target_data(spell_id, creature_guid, target_data)
+    exec_spell_target(&mut session, spell_id, creature_guid, target_data)
         .await
         .expect("represented EffectDistract engaged target gate should execute as no-op");
 
@@ -944,8 +936,7 @@ async fn spell_sanctuary_outside_dungeon_stops_player_pve_combat_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectSanctuary should execute");
 
@@ -1005,8 +996,7 @@ async fn spell_effect_heal_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("negative represented heal should execute as C++ no-op effect");
 
@@ -1046,8 +1036,7 @@ async fn spell_heal_mechanical_effect_row_heals_player_like_cpp_without_type_gat
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented mechanical heal effect row should execute");
 
@@ -1123,8 +1112,7 @@ async fn spell_heal_mechanical_negative_amount_is_noop_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("negative represented mechanical heal should execute as C++ no-op effect");
 

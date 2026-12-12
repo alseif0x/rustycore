@@ -3,6 +3,7 @@
 //! Moved out of the talent.rs root under #662; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn learn_talent_adds_override_spell_pair_like_cpp() {
@@ -231,7 +232,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         .to_bytes()
     );
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.player_gold_like_cpp(), 9_999);
+    assert_eq!(player_gold(&session), 9_999);
     assert_eq!(talent_reset_cost(&session), Some(0));
     assert_eq!(talent_reset_time(&session), Some(0));
     assert_eq!(
@@ -329,7 +330,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         send_rx.try_recv().is_err(),
         "a definite SQL rollback must not publish talent, spell, money, or visual packets"
     );
-    assert_eq!(session.player_gold_like_cpp(), 20_000);
+    assert_eq!(player_gold(&session), 20_000);
     assert_eq!(talent_reset_cost(&session), Some(0));
     assert_eq!(talent_reset_time(&session), Some(0));
     assert!(session.known_spells_like_cpp().contains(&50_101));
@@ -490,7 +491,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
         false,
         "C++ RemoveAurasByType(SPELL_AURA_FEIGN_DEATH) clears UNIT_STATE_DIED before ResetTalents"
     );
-    assert_eq!(session.player_gold_like_cpp(), 9_999);
+    assert_eq!(player_gold(&session), 9_999);
     assert!(
         session
             .represented_confirm_respec_wipe_requests_like_cpp()

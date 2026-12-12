@@ -37,7 +37,7 @@ async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_deriva
         .expect("barrier must resume after the payout resolves")
         .expect("known payout outcome keeps the session writable");
 
-    assert_eq!(session.player_gold_like_cpp(), 107);
+    assert_eq!(player_gold(&session), 107);
     assert!(applied.load(AtomicOrdering::Acquire));
     assert!(tracker.begin_like_cpp().is_err());
     drop(guard);
@@ -166,7 +166,7 @@ async fn apply_player_money_change_sets_gold_and_drains_objective_queue_like_cpp
     let _ = drain_server_opcodes(&send_rx);
     session.apply_player_money_change_like_cpp(90, 100).await;
 
-    assert_eq!(session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&session), 100);
     assert_canonical_quest_status_like_cpp(&session, quest_id, None, true);
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| {
@@ -312,7 +312,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
         1
     );
 
-    assert_eq!(session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&session), 100);
     assert_canonical_quest_status_like_cpp(&session, reward_quest_id, None, true);
     assert_canonical_quest_status_like_cpp(&session, money_objective_quest_id, None, true);
     assert_eq!(

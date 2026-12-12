@@ -40,8 +40,7 @@ async fn spell_reputation_effect_modifies_current_player_reputation_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectReputation should execute");
 
@@ -134,8 +133,7 @@ async fn spell_reputation_effect_uses_spell_reward_rate_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented EffectReputation should execute");
 
@@ -180,8 +178,7 @@ async fn spell_reputation_effect_ignores_missing_faction_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("missing faction represented EffectReputation should execute as C++ no-op");
 
@@ -231,8 +228,7 @@ async fn spell_reputation_effect_ignores_non_player_target_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("non-player target represented EffectReputation should execute as C++ no-op");
 

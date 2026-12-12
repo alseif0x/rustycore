@@ -145,8 +145,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
     }
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented direct heal should scale");
 
@@ -159,8 +158,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
     session
         .apply_aura(90_950, guid, 30_000, 1)
         .expect("apply victim healing aura");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("second represented direct heal should include the victim aura");
 
@@ -174,8 +172,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
             .apply_aura(aura_spell_id, guid, 30_000, 1)
             .expect("apply healing taken aura");
     }
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("third represented direct heal should apply the taken modifiers");
 
@@ -195,8 +192,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         .apply_aura(90_953, guid, 30_000, 1)
         .expect("apply missing-health healing aura");
     session.set_player_health_like_cpp(500, 1_000);
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("fourth represented direct heal should scale by missing health");
 
@@ -291,8 +287,7 @@ async fn spell_direct_heal_scales_by_creature_missing_health_like_cpp() {
         .apply_aura(aura_spell_id, player_guid, 30_000, 1)
         .expect("apply missing-health aura");
 
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("represented creature heal should scale by missing health");
 

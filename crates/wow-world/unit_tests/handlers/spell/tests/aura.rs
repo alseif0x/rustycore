@@ -125,8 +125,7 @@ async fn cancel_growth_aura_removes_represented_mod_scale_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(mod_scale_spell_store(12_345, false));
 
-    session
-        .execute_spell(12_345, player_guid)
+    exec_spell(&mut session, 12_345, player_guid)
         .await
         .expect("represented mod-scale aura should apply");
     let _ = drain_server_opcodes(&send_rx);
@@ -153,8 +152,7 @@ async fn cancel_growth_aura_no_aura_cancel_preserves_mod_scale_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(mod_scale_spell_store(12_345, true));
 
-    session
-        .execute_spell(12_345, player_guid)
+    exec_spell(&mut session, 12_345, player_guid)
         .await
         .expect("represented no-aura-cancel mod-scale aura should apply");
     let _ = drain_server_opcodes(&send_rx);
@@ -176,8 +174,7 @@ async fn cancel_mod_speed_no_control_removes_matching_mover_aura_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(mod_speed_no_control_spell_store(12_345, false));
 
-    session
-        .execute_spell(12_345, player_guid)
+    exec_spell(&mut session, 12_345, player_guid)
         .await
         .expect("represented mod-speed-no-control aura should apply");
     let _ = drain_server_opcodes(&send_rx);
@@ -204,8 +201,7 @@ async fn cancel_mod_speed_no_control_no_aura_cancel_preserves_aura_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(mod_speed_no_control_spell_store(12_345, true));
 
-    session
-        .execute_spell(12_345, player_guid)
+    exec_spell(&mut session, 12_345, player_guid)
         .await
         .expect("represented no-aura-cancel mod-speed-no-control aura should apply");
     let _ = drain_server_opcodes(&send_rx);

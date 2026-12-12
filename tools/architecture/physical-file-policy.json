@@ -14,24 +14,10 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/progression_test_shims.rs",
-      "observed_lines": 268,
-      "ceiling_lines": 268,
-      "split": "cfg(test) method entry points for the #1363 slice 7c progression families: the one-call entry point of the battle-pet XP-percent aura moved to wow-world-spell (SessionSpellState), and the #[cfg(test)] methods that were nested in the production impls of session/rest_progression.rs (rest state, XP rest bonus, tavern revalidation, create flags), session/progression_adapters.rs (kill credit, XP table, money), session/progression/{skills,reputation}.rs, session/pets/pet.rs (petition reads, tapper-pet kill hook) and session/combat/state.rs, moved verbatim. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)] so the classifier counts it as test code and the session hotspot's test lines do not grow. 2026-10-13 #1363 slice 7c: ratcheted at the live value from creation. Retire entries as the scenarios move to the owning crates or call the moved bodies directly; no growth is permitted from here. 2026-10-15 #1363 slice 10b: tightened 315 -> 284: the test-only tapper-pet KilledUnit hook record moved to wow-world-entities (creature_kill_session.rs, cfg(any(test, feature = \"test-fixtures\"))) with the death-state completion, its only caller, and its RepresentedCreatureKillEventLikeCpp import left.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/spellbook_test_shims.rs",
       "observed_lines": 337,
       "ceiling_lines": 337,
       "split": "cfg(test) method-syntax entry points for the spellbook bodies moved to wow-world-spell (spellbook_session, #1363 slice 9a): the #[cfg(test)] methods that were nested in the production impls of session/spell_state/{spellbook,spell,effects,acquisition}.rs (the fixture known-spell writes, the trait-definition and override fixtures, the loaded-row and acquisition-runtime replacement fixtures, the start-all-spells test entry and the spell-runtime test dispatch), the spellbook's #1241 F3 test entry points that were unit_tests/session/spell_state/spellbook/f3_shims.rs, and one-call forwards to the moved free functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 433 -> 337 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/spell_execution_test_shims.rs",
-      "observed_lines": 191,
-      "ceiling_lines": 191,
-      "split": "cfg(test) method-syntax entry points for the spell execution moved to wow-world-spell (execution_session and effect_session, #1363 slice 9d): the five #[cfg(test)] overloads that were nested in the production impl of session/spell_effects/execution_overloads.rs (verbatim except that their calls to the moved execution entry points are free calls), the mount of that file's unit_tests execution_overloads test fixture, and one-call forwards to the moved free functions the scenarios and that fixture call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 231 -> 191 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {

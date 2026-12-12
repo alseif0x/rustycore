@@ -416,7 +416,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         },
     )
     .await;
-    assert_eq!(session.player_gold_like_cpp(), 500);
+    assert_eq!(player_gold(&session), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
             .data()
@@ -433,7 +433,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         },
     )
     .await;
-    assert_eq!(session.player_gold_like_cpp(), 207);
+    assert_eq!(player_gold(&session), 207);
     assert!(
         !session
             .resolved_player_visible_auras_like_cpp()
@@ -668,7 +668,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     session.insert_inventory_item_object(armor);
 
     assert!(repair_all_player_money(&mut session, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 670);
+    assert_eq!(player_gold(&session), 670);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&weapon_guid]
             .data()
@@ -791,7 +791,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         .unwrap()
         .set_durability(10);
     assert!(!repair_all_player_money(&mut session, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 10);
+    assert_eq!(player_gold(&session), 10);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&weapon_guid]
             .data()

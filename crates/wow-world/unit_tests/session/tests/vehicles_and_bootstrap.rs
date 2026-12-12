@@ -129,7 +129,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         crate::session::hub_ref(&session).player_gender_like_cpp(),
         0
     );
-    assert_eq!(session.player_gold_like_cpp(), 1234);
+    assert_eq!(player_gold(&session), 1234);
     assert_eq!(session.player_xp_like_cpp(), 55);
     assert_eq!(session.player_next_level_xp_like_cpp(), 4000);
     assert_eq!(
@@ -165,7 +165,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         crate::session::hub_ref(&session).player_level_like_cpp(),
         71
     );
-    assert_eq!(session.player_gold_like_cpp(), 2000);
+    assert_eq!(player_gold(&session), 2000);
     assert_eq!(session.player_xp_like_cpp(), 66);
     assert!(session.known_spells_like_cpp().contains(&116));
     assert!(!session.inventory_items_like_cpp().contains_key(&23));
@@ -619,8 +619,7 @@ async fn primary_heal_mechanical_heals_player_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented primary mechanical heal should execute");
 
@@ -662,8 +661,7 @@ async fn primary_heal_pct_heals_percent_of_player_max_health_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented primary heal-pct should execute");
 

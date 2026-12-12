@@ -47,7 +47,7 @@ async fn player_kill_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.killed_player_credit_like_cpp(victim_guid).await;
+    killed_player_credit(&mut session, victim_guid).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -131,7 +131,7 @@ async fn player_kill_same_faction_objective_skips_opposite_team_victim_like_cpp(
         );
 
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
-    session.killed_player_credit_like_cpp(victim_guid).await;
+    killed_player_credit(&mut session, victim_guid).await;
 
     let state = session
         .player_quest_gameplay_snapshot_like_cpp()
@@ -245,7 +245,7 @@ async fn mercenary_same_faction_outcome_like_cpp(
             "actor mercenary flag must use the canonical Player"
         );
     }
-    session.killed_player_credit_like_cpp(victim_guid).await;
+    killed_player_credit(&mut session, victim_guid).await;
 
     let status = session
         .player_quest_gameplay_snapshot_like_cpp()

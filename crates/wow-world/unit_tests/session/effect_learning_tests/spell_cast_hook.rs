@@ -6,6 +6,7 @@
 //! Raised once per player cast, after `SMSG_SPELL_GO`, before the effects.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::exec_spell;
 
 #[derive(Default)]
 struct CastProbe {
@@ -76,8 +77,7 @@ async fn a_player_cast_raises_spell_cast_once_after_spell_go() {
     session.set_spell_store(Arc::new(spell_store));
     let probe = install_cast_probe(&mut session);
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("the spell executes");
 
@@ -102,8 +102,7 @@ async fn zero_modules_leave_the_cast_packets_unchanged() {
     spell_store.insert(spell_id, plain_spell(spell_id));
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("the spell executes");
 

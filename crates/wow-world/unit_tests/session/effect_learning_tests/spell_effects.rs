@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::exec_spell;
 
 #[tokio::test]
 async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_authority_like_cpp() {
@@ -81,8 +82,7 @@ async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_author
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented learn-spell row should execute");
 
@@ -245,8 +245,7 @@ async fn spell_learn_spell_effect_row_rejects_missing_base_spell_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("the parent spell still executes when its broken learn effect no-ops");
 
@@ -468,8 +467,7 @@ async fn spell_learn_spell_effect_row_does_not_duplicate_known_spell_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("duplicate represented learn-spell row should execute as no-op");
 
@@ -514,8 +512,7 @@ async fn spell_learn_spell_effect_row_requires_current_player_target_like_cpp() 
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, other_player_guid)
+    exec_spell(&mut session, spell_id, other_player_guid)
         .await
         .expect("represented learn-spell non-current player target should no-op");
 

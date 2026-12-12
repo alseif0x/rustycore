@@ -730,19 +730,19 @@ async fn represented_fly_aura_sets_can_fly_flags_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 725,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("fly apply-aura row should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 725,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("fly apply-aura row should execute");
 
     assert!(
         session

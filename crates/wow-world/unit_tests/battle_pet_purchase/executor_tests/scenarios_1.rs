@@ -3,6 +3,7 @@
 //! Moved out of the battle_pet_purchase.rs root under #656; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn purchase_success_charges_once_creates_one_pet_completes_and_publishes_once_like_cpp() {
@@ -46,7 +47,7 @@ async fn purchase_success_charges_once_creates_one_pet_completes_and_publishes_o
     );
 
     // Runtime money mirrors the durable charge.
-    assert_eq!(fixture.session.player_gold_like_cpp(), 750);
+    assert_eq!(player_gold(&fixture.session), 750);
 
     // Capture fixture (success): money update, then the petAdded journal
     // update, then the dependent learned spell; no trainer visual kits.
@@ -123,7 +124,7 @@ async fn insufficient_money_sends_teach_failure_without_charge_command_or_pet_li
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(100));
     assert!(fixture.store.commands_snapshot().is_empty());
     assert_eq!(fixture.persistence.pet_count(), 0);
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     // Capture fixture (insufficient money): exactly
     // SMSG_TRAINER_BUY_FAILED with C++ FailReason::NotEnoughMoney.
     assert_eq!(
@@ -152,7 +153,7 @@ async fn charge_failure_before_character_commit_leaves_no_charge_and_no_command_
     assert_eq!(fixture.store.money_mutations(), 0);
     assert!(fixture.store.commands_snapshot().is_empty());
     assert_eq!(fixture.persistence.pet_count(), 0);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     assert_no_packets(&fixture);
 }
 
@@ -455,7 +456,7 @@ async fn capacity_reached_between_list_and_apply_compensates_exactly_once_like_c
     // Charged once, refunded once, no pet, no receipt.
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(SAGA_MONEY));
     assert_eq!(fixture.store.money_mutations(), 2);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     let commands = fixture.store.commands_snapshot();
     assert_eq!(commands.len(), 1);
     assert_eq!(
@@ -602,7 +603,7 @@ async fn lost_compensation_reply_refunds_once_and_stays_silent_after_reload_like
     assert_eq!(outcome, BattlePetPurchaseExecutionLikeCpp::Compensated);
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(SAGA_MONEY));
     assert_eq!(fixture.store.money_mutations(), 2);
-    assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
+    assert_eq!(player_gold(&fixture.session), SAGA_MONEY);
     while fixture.send_rx.try_recv().is_ok() {}
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);

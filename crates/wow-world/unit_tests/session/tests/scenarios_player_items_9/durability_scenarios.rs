@@ -308,7 +308,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         },
     ));
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 500);
+    assert_eq!(player_gold(&session), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&armor_guid]
             .data()
@@ -347,7 +347,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         },
     ));
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
-    assert_eq!(session.player_gold_like_cpp(), 500);
+    assert_eq!(player_gold(&session), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&armor_guid]
             .data()
@@ -574,8 +574,7 @@ async fn durability_damage_spell_effect_reduces_equipped_items_like_cpp() {
         -1,
     )));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented durability-damage spell should execute");
 
@@ -611,8 +610,7 @@ async fn durability_damage_spell_effect_logs_the_item_entry_and_slot_like_cpp() 
         slot,
     )));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented durability-damage spell should execute");
 
@@ -692,8 +690,7 @@ async fn durability_damage_pct_spell_effect_reduces_the_targeted_slot_like_cpp()
         i32::from(EQUIPMENT_SLOT_MAINHAND),
     )));
 
-    session
-        .execute_spell(spell_id, player_guid)
+    exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("represented durability-damage-pct spell should execute");
 

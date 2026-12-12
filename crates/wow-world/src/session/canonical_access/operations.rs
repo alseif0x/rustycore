@@ -87,9 +87,8 @@ impl WorldSession {
         if self.core.player_handle_like_cpp.is_none() {
             let mut state = crate::session::hub_ref(self).player_rest_state_snapshot_like_cpp()?;
             let result = f(&mut state);
-            return self
-                .replace_player_rest_state_like_cpp(state)
-                .then_some(result);
+            use crate::handlers::test_support::progression_helpers as ph;
+            return ph::replace_rest_state(self, state).then_some(result);
         }
         self.core
             .with_owned_player_mut_like_cpp(|player| player.mutate_rest_state_like_cpp(f))

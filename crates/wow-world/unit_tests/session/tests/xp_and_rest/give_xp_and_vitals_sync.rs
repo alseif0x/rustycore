@@ -98,7 +98,7 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
     );
 
     session.set_player_map_position_like_cpp(1, Position::new(100.0, 20.0, 30.0, 0.0));
-    session.revalidate_represented_tavern_resting_like_cpp();
+    revalidate_tavern_resting(&mut session);
 
     assert!(!session.represented_is_resting_like_cpp());
     assert_eq!(
@@ -461,7 +461,7 @@ fn give_xp_runtime_updates_canonical_progression_and_client_fields_like_cpp() {
     let mut player_xp_table = vec![0; 82];
     player_xp_table[10] = 50;
     player_xp_table[11] = 75;
-    session.set_player_xp_table(Arc::new(player_xp_table));
+    set_xp_table(&mut session, Arc::new(player_xp_table));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     assert!(ensure_player_owner_for_map(
         &mut session,

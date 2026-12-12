@@ -75,8 +75,7 @@ async fn spell_power_drain_on_a_creature_requires_the_matching_power_type_like_c
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("a mismatched represented creature EffectPowerDrain is a C++ no-op");
 
@@ -175,8 +174,7 @@ async fn spell_power_drain_on_a_creature_restores_the_caster_share_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
@@ -314,8 +312,7 @@ async fn spell_power_burn_on_a_creature_with_zero_amplitude_deals_no_damage_like
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerBurn should execute");
 
@@ -444,8 +441,7 @@ async fn spell_power_burn_on_a_creature_applies_the_scaled_damage_like_cpp() {
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell(spell_id, creature_guid)
+    exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerBurn should execute");
 

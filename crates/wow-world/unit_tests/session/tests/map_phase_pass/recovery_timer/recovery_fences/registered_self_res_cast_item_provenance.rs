@@ -234,20 +234,20 @@ async fn execute_inebriate_cast(
     metadata.prepared_residence_revision = Some(
         residence_revision.expect("canonical Player cast identity retains its residence stamp"),
     );
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            INEBRIATE_TEST_SPELL,
-            player_guid,
-            cast_id,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            wow_packet::packets::spell::SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..Default::default()
-            },
-            metadata,
-        )
-        .await
+    exec_spell_vtm(
+        session,
+        INEBRIATE_TEST_SPELL,
+        player_guid,
+        cast_id,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        wow_packet::packets::spell::SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..Default::default()
+        },
+        metadata,
+    )
+    .await
 }
 
 fn cast_item_count(session: &WorldSession, guid: ObjectGuid) -> u32 {

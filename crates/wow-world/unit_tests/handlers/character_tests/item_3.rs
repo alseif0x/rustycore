@@ -183,7 +183,7 @@ async fn buy_bank_slot_buys_next_slot_and_spends_money_like_cpp() {
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 1);
-    assert_eq!(session.player_gold_like_cpp(), 50);
+    assert_eq!(player_gold(&session), 50);
     assert!(
         send_rx.try_recv().is_ok(),
         "bank slot update should be sent"
@@ -214,7 +214,7 @@ async fn buy_bank_slot_definite_rollback_keeps_runtime_and_packets_unchanged_lik
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
-    assert_eq!(session.player_gold_like_cpp(), 150);
+    assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
     assert!(
         loot_money_tracker(&session).begin_like_cpp().is_ok(),
@@ -238,7 +238,7 @@ async fn buy_bank_slot_rejects_non_banker_like_cpp() {
     buy_bank_slot(&mut session, BuyBankSlot { guid: creature }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
-    assert_eq!(session.player_gold_like_cpp(), 150);
+    assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -251,7 +251,7 @@ async fn buy_bank_slot_rejects_missing_price_like_cpp() {
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 2);
-    assert_eq!(session.player_gold_like_cpp(), 150);
+    assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -552,7 +552,7 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
         0
     );
     assert_eq!(
-        session.represented_combat_stat_recalculations_like_cpp(),
+        combat_stat_recalcs(&session),
         &[
             crate::session::RepresentedCombatStatRecalculationLikeCpp::Expertise {
                 attack: wow_constants::WeaponAttackType::BaseAttack,

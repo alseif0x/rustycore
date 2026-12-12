@@ -152,19 +152,19 @@ async fn summon_object_wild_live_spell_without_focus_creates_visible_gameobject_
         ),
     );
 
-    session
-        .execute_spell_with_visual_and_target_data(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual {
-                spell_visual_id: 702,
-                script_visual_id: 0,
-            },
-            SpellTargetData::default(),
-        )
-        .await
-        .expect("live non-focus wild GameObject summon should execute");
+    exec_spell_vt(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual {
+            spell_visual_id: 702,
+            script_visual_id: 0,
+        },
+        SpellTargetData::default(),
+    )
+    .await
+    .expect("live non-focus wild GameObject summon should execute");
 
     let summoned_guid = session
         .core
@@ -354,10 +354,7 @@ async fn creature_cast_target_dest_home_keeps_creature_destination_like_cpp() {
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     let explicit_transport_offset = Position::new(5.0, -3.0, 2.0, 0.25);
     assert_eq!(
-        session.represented_transport_destination_world_position_like_cpp(
-            transport_guid,
-            explicit_transport_offset,
-        ),
+        transport_dest_world_pos(&session, transport_guid, explicit_transport_offset,),
         Some(wow_entities::calculate_passenger_position(
             explicit_transport_offset,
             transport_position,
@@ -371,20 +368,20 @@ async fn creature_cast_target_dest_home_keeps_creature_destination_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-            SpellCastMetadata {
-                caster_guid_override: Some(creature_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("creature TARGET_DEST_HOME cast should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+        SpellCastMetadata {
+            caster_guid_override: Some(creature_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("creature TARGET_DEST_HOME cast should execute");
 
     let bytes = send_rx.try_recv().expect("creature-cast SpellGo");
     let packet_target = decode_spell_go_target_data_like_cpp(&bytes, spell_id);
@@ -445,20 +442,20 @@ async fn creature_cast_db_destination_without_row_keeps_effective_caster_like_cp
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData::default(),
-            SpellCastMetadata {
-                caster_guid_override: Some(creature_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("creature TARGET_DEST_DB cast should execute without a DB row");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData::default(),
+        SpellCastMetadata {
+            caster_guid_override: Some(creature_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("creature TARGET_DEST_DB cast should execute without a DB row");
 
     let manager = canonical.lock().unwrap();
     let managed = manager.find_map(571, 0).expect("canonical map");

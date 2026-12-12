@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
 async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publication() {
@@ -15,7 +16,7 @@ async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publicat
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&fixture.session), 100);
     assert!(
         !fixture
             .session
@@ -50,7 +51,7 @@ async fn wrapper_ignores_covered_non_immunity_aura_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -82,7 +83,7 @@ async fn wrapper_ignores_effect_immunity_for_an_unrelated_effect_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -135,7 +136,7 @@ async fn wrapper_effect_immunity_removes_only_its_matching_effect_like_cpp() {
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -167,7 +168,7 @@ async fn wrapper_matches_negative_aura_link_to_the_cast_spell_like_cpp() {
         ),
     )
     .await;
-    assert_eq!(unrelated.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&unrelated.session), 75);
 
     let mut matching = trainer_wrapper_fixture();
     install_wrapper_and_aura_catalog(&mut matching.session, 999, 79, 0, 0, 0);
@@ -182,7 +183,7 @@ async fn wrapper_matches_negative_aura_link_to_the_cast_spell_like_cpp() {
         ),
     )
     .await;
-    assert_eq!(matching.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&matching.session), 75);
     assert!(
         !matching
             .session
@@ -214,7 +215,7 @@ async fn wrapper_with_full_immunity_still_charges_and_publishes_visuals_like_cpp
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         !fixture
             .session
@@ -336,7 +337,7 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
     .await;
 
     assert_eq!(fixture.session.core.current_map_difficulty_id_like_cpp(), 2);
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -369,7 +370,7 @@ async fn wrapper_effect_no_immunity_attribute_bypasses_effect_immunity_like_cpp(
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -401,7 +402,7 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
     )
     .await;
 
-    assert_eq!(fixture.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&fixture.session), 75);
     assert!(
         fixture
             .session
@@ -422,7 +423,7 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
         ),
     )
     .await;
-    assert_eq!(linked_id_immunity.session.player_gold_like_cpp(), 75);
+    assert_eq!(player_gold(&linked_id_immunity.session), 75);
     assert!(
         !linked_id_immunity
             .session

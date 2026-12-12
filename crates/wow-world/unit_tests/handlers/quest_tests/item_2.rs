@@ -73,7 +73,7 @@ async fn quest_giver_choose_reward_package_primary_inventory_failure_sends_equip
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert_eq!(
         send_rx.try_recv().unwrap(),
         InventoryChangeFailure::error(InventoryResult::ItemMaxLimitCategoryCountExceededIs)
@@ -150,7 +150,7 @@ async fn quest_giver_choose_reward_package_fallback_inventory_failure_sends_equi
             .quest_state
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
-    assert_eq!(session.player_gold_like_cpp(), 5);
+    assert_eq!(player_gold(&session), 5);
     assert_eq!(
         send_rx.try_recv().unwrap(),
         InventoryChangeFailure::error(InventoryResult::ItemMaxLimitCategoryCountExceededIs)

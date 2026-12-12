@@ -47,11 +47,7 @@ mod continue_login_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
-mod progression_test_shims;
-#[cfg(test)]
 mod retired_forward_test_shims;
-#[cfg(test)]
-mod spell_execution_test_shims;
 #[cfg(test)]
 mod spellbook_test_shims;
 #[cfg(test)]

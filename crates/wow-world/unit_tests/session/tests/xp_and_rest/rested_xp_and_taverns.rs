@@ -209,8 +209,8 @@ fn offline_rested_xp_tavern_accrues_more_than_wilderness_like_cpp() {
     tavern.set_player_next_level_xp_like_cpp(72_000);
     tavern.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    let wilderness_extra = wilderness.apply_offline_xp_rest_bonus_like_cpp(1_000, 4_600, false);
-    let tavern_extra = tavern.apply_offline_xp_rest_bonus_like_cpp(1_000, 4_600, true);
+    let wilderness_extra = apply_offline_rest_bonus(&mut wilderness, 1_000, 4_600, false);
+    let tavern_extra = apply_offline_rest_bonus(&mut tavern, 1_000, 4_600, true);
 
     assert!((wilderness_extra - 111.6).abs() < 0.01);
     assert!((tavern_extra - 450.0).abs() < 0.01);
@@ -276,7 +276,7 @@ fn negative_rest_rate_is_preserved_and_clamped_by_rest_bonus_like_cpp() {
     session.set_rested_xp_config_like_cpp(80, -1.0, 1.0, 1.0);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
 
-    let extra = session.apply_offline_xp_rest_bonus_like_cpp(1_000, 4_600, false);
+    let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, false);
 
     assert!(extra < 0.0);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
@@ -292,7 +292,7 @@ fn offline_rested_xp_caps_at_cpp_next_level_threshold_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 700.0);
 
-    let extra = session.apply_offline_xp_rest_bonus_like_cpp(1, 1_000_000, true);
+    let extra = apply_offline_rest_bonus(&mut session, 1, 1_000_000, true);
 
     assert!(extra > 0.0);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 750.0);
@@ -381,7 +381,7 @@ fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
     no_next_level_xp.set_player_next_level_xp_like_cpp(0);
     no_next_level_xp.load_represented_xp_rest_bonus_like_cpp(99, f32::NAN);
 
-    let no_next_extra = no_next_level_xp.apply_offline_xp_rest_bonus_like_cpp(10, 3_610, true);
+    let no_next_extra = apply_offline_rest_bonus(&mut no_next_level_xp, 10, 3_610, true);
 
     assert_eq!(no_next_extra, 0.0);
     assert_eq!(no_next_level_xp.represented_xp_rest_bonus_like_cpp(), 0.0);
@@ -395,7 +395,7 @@ fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
     max_level.set_player_next_level_xp_like_cpp(72_000);
     max_level.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 100.0);
 
-    let max_level_extra = max_level.apply_offline_xp_rest_bonus_like_cpp(10, 3_610, true);
+    let max_level_extra = apply_offline_rest_bonus(&mut max_level, 10, 3_610, true);
 
     assert_eq!(max_level_extra, 0.0);
     assert_eq!(max_level.represented_xp_rest_bonus_like_cpp(), 0.0);
@@ -654,13 +654,10 @@ fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
         .rest_mgr_test_fixture_like_cpp
         .represented_rest_time_secs_like_cpp = 1_000;
 
-    assert_eq!(
-        session.update_represented_online_xp_rest_bonus_like_cpp(1_009),
-        (0.0, 0)
-    );
+    assert_eq!(update_online_rest_bonus(&mut session, 1_009), (0.0, 0));
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
 
-    let (extra, nested_mask) = session.update_represented_online_xp_rest_bonus_like_cpp(1_010);
+    let (extra, nested_mask) = update_online_rest_bonus(&mut session, 1_010);
 
     assert!(extra > 0.0);
     assert_eq!(nested_mask, 0x07);
@@ -691,7 +688,7 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
         .rest_mgr_test_fixture_like_cpp
         .represented_rest_time_secs_like_cpp = 1_000;
 
-    session.tick_represented_online_xp_rest_bonus_with_roll_like_cpp(1_010, false);
+    tick_online_rest_bonus_roll(&mut session, 1_010, false);
     assert_eq!(
         session
             .fixtures
@@ -702,7 +699,7 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
     );
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
 
-    session.tick_represented_online_xp_rest_bonus_with_roll_like_cpp(1_010, true);
+    tick_online_rest_bonus_roll(&mut session, 1_010, true);
     assert_eq!(
         session
             .fixtures

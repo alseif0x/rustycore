@@ -112,8 +112,8 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
 
     first.handle_loot_money(loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(first.player_gold_like_cpp(), 0);
-    assert_eq!(second.player_gold_like_cpp(), 0);
+    assert_eq!(player_gold(&first), 0);
+    assert_eq!(player_gold(&second), 0);
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -126,8 +126,8 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
     first.set_loot_money_persistence_test_result_like_cpp(true);
     first.handle_loot_money(loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(first.player_gold_like_cpp(), 4);
-    assert_eq!(second.player_gold_like_cpp(), 4);
+    assert_eq!(player_gold(&first), 4);
+    assert_eq!(player_gold(&second), 4);
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -162,10 +162,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
 
     first.handle_loot_money(loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(
-        (first.player_gold_like_cpp(), second.player_gold_like_cpp()),
-        (0, 0)
-    );
+    assert_eq!((player_gold(&first), player_gold(&second)), (0, 0));
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -185,10 +182,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
     ));
     first.handle_loot_money(loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
-    assert_eq!(
-        (first.player_gold_like_cpp(), second.player_gold_like_cpp()),
-        (4, 4)
-    );
+    assert_eq!((player_gold(&first), player_gold(&second)), (4, 4));
     assert_eq!(calls.load(Ordering::Acquire), 1);
     assert_eq!(
         authority
@@ -283,7 +277,7 @@ async fn cancelled_money_waiter_cannot_reopen_a_durable_claim_like_cpp() {
     assert_eq!(zero.payload_like_cpp(), &LootClaimPayload::Money(0));
     assert!(zero.commit_like_cpp().unwrap());
     assert!(authority_committed.load(Ordering::Acquire));
-    assert_eq!(second.player_gold_like_cpp(), 9);
+    assert_eq!(player_gold(&second), 9);
     let opcodes = drain_server_opcodes_like_cpp(&second_rx);
     let coin = opcodes
         .iter()

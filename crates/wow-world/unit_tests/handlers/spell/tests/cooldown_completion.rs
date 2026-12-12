@@ -63,22 +63,22 @@ async fn execute_client_completion(
     actual_spell_difficulty_id: Option<u8>,
 ) {
     let cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 8_690);
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            cast_id,
-            SpellCastVisual::default(),
-            SpellTargetData::default(),
-            SpellCastMetadata {
-                from_client: true,
-                client_cast_id: Some(cast_id),
-                actual_spell_difficulty_id_like_cpp: actual_spell_difficulty_id,
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("client cast completion executes");
+    exec_spell_vtm(
+        session,
+        spell_id,
+        player_guid,
+        cast_id,
+        SpellCastVisual::default(),
+        SpellTargetData::default(),
+        SpellCastMetadata {
+            from_client: true,
+            client_cast_id: Some(cast_id),
+            actual_spell_difficulty_id_like_cpp: actual_spell_difficulty_id,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("client cast completion executes");
 }
 
 fn completion_history(session: &crate::session::WorldSession) -> wow_entities::SpellHistory {

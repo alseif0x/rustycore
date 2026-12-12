@@ -103,7 +103,7 @@ async fn cancelled_stored_item_money_before_commit_retries_without_local_consump
 
     session.wait_for_active_loot_persistence_like_cpp().await;
     assert!(durable_source_row.load(Ordering::Acquire));
-    assert_eq!(session.player_gold_like_cpp(), 100);
+    assert_eq!(player_gold(&session), 100);
     assert_eq!(
         session
             .loot
@@ -152,7 +152,7 @@ async fn cancelled_stored_item_money_before_commit_retries_without_local_consump
 
     session.wait_for_active_loot_persistence_like_cpp().await;
     assert!(!durable_source_row.load(Ordering::Acquire));
-    assert_eq!(session.player_gold_like_cpp(), 107);
+    assert_eq!(player_gold(&session), 107);
     assert_eq!(
         session
             .loot
@@ -219,7 +219,7 @@ async fn cancelled_stored_item_money_after_commit_is_replayed_before_disconnect_
     commit_tx.send(()).unwrap();
     save.await;
 
-    assert_eq!(session.player_gold_like_cpp(), 107);
+    assert_eq!(player_gold(&session), 107);
     assert!(runtime_money_applied.load(Ordering::Acquire));
 }
 #[tokio::test]
@@ -253,7 +253,7 @@ async fn stored_item_money_save_reconciled_balance_still_publishes_source_once_l
         .apply_pending_durable_item_loot_completions_like_cpp()
         .await;
 
-    assert_eq!(session.player_gold_like_cpp(), 113);
+    assert_eq!(player_gold(&session), 113);
     assert_eq!(
         session
             .loot
@@ -352,7 +352,7 @@ async fn stored_item_money_delete_cas_allows_exactly_one_durable_grant_like_cpp(
 
     assert_eq!(successes, 1);
     assert_eq!(durable_grants.load(Ordering::SeqCst), 1);
-    assert_eq!(session.player_gold_like_cpp(), 107);
+    assert_eq!(player_gold(&session), 107);
     assert_eq!(
         session
             .loot

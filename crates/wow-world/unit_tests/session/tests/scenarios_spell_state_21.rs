@@ -51,30 +51,30 @@ async fn spell_effect_uncage_battle_pet_rejects_too_high_level_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
-                    source_item_guid: ObjectGuid::create_item(1, 901),
-                    species_id: 11,
-                    breed_data: 7 | (3 << 24),
-                    level: 11,
-                    display_id: 33,
-                }),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented uncage failure should send packets");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
+                source_item_guid: ObjectGuid::create_item(1, 901),
+                species_id: 11,
+                breed_data: 7 | (3 << 24),
+                level: 11,
+                display_id: 33,
+            }),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented uncage failure should send packets");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 3);
@@ -158,30 +158,30 @@ async fn spell_effect_uncage_battle_pet_rejects_max_species_count_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
-                    source_item_guid: ObjectGuid::create_item(1, 902),
-                    species_id: 11,
-                    breed_data: 7 | (3 << 24),
-                    level: 1,
-                    display_id: 33,
-                }),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented uncage max-count failure should send packets");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
+                source_item_guid: ObjectGuid::create_item(1, 902),
+                species_id: 11,
+                breed_data: 7 | (3 << 24),
+                level: 1,
+                display_id: 33,
+            }),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented uncage max-count failure should send packets");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 3);
@@ -257,30 +257,30 @@ async fn spell_effect_uncage_battle_pet_adds_pet_and_updates_criteria_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
-                    source_item_guid: ObjectGuid::create_item(1, 903),
-                    species_id: 11,
-                    breed_data: 7 | (3 << 24),
-                    level: 3,
-                    display_id: 33,
-                }),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented uncage success should add a battle pet");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            cast_item_battle_pet_modifiers: Some(SpellCastBattlePetItemModifiersLikeCpp {
+                source_item_guid: ObjectGuid::create_item(1, 903),
+                species_id: 11,
+                breed_data: 7 | (3 << 24),
+                level: 3,
+                display_id: 33,
+            }),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented uncage success should add a battle pet");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(
@@ -419,24 +419,24 @@ async fn battle_pet_spell_check_cast_uses_cpp_error_order_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(other_pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented checkcast failure should be sent");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(other_pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented checkcast failure should be sent");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -455,24 +455,24 @@ async fn battle_pet_spell_check_cast_uses_cpp_error_order_like_cpp() {
 
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(other_pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented checkcast failure should be sent");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(other_pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented checkcast failure should be sent");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -555,24 +555,24 @@ async fn battle_pet_spell_check_cast_species_type_and_level_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented checkcast failure should be sent");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented checkcast failure should be sent");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -616,24 +616,24 @@ async fn battle_pet_spell_check_cast_species_type_and_level_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented checkcast failure should be sent");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented checkcast failure should be sent");
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -692,26 +692,26 @@ async fn resurrection_original_caster_attribution_keeps_spell_go_self_identity()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..Default::default()
-            },
-            SpellCastMetadata {
-                cast_flags: 0x0000_0001,
-                trigger_cast_flags_like_cpp: wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP,
-                original_caster_guid: Some(resurrecter),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("the request aura's self cast should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..Default::default()
+        },
+        SpellCastMetadata {
+            cast_flags: 0x0000_0001,
+            trigger_cast_flags_like_cpp: wow_entities::TRIGGERED_FULL_MASK_LIKE_CPP,
+            original_caster_guid: Some(resurrecter),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("the request aura's self cast should execute");
 
     let packets = drain_server_packet_bytes(&send_rx);
     let mut spell_go = wow_packet::WorldPacket::from_bytes(&packets[0]);
@@ -796,24 +796,24 @@ async fn resurrection_original_caster_missing_from_map_falls_back_to_self() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            player_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: player_guid,
-                ..Default::default()
-            },
-            SpellCastMetadata {
-                original_caster_guid: Some(missing_original_caster),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("self cast falls back when its original caster is not in the caster map");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        player_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: player_guid,
+            ..Default::default()
+        },
+        SpellCastMetadata {
+            original_caster_guid: Some(missing_original_caster),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("self cast falls back when its original caster is not in the caster map");
 
     let aura_caster = session
         .with_owned_player_like_cpp(|player| {
@@ -891,24 +891,24 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented battle-pet level spell effect should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented battle-pet level spell effect should execute");
 
     let pet = session
         .represented_battle_pet_like_cpp(pet_guid)
@@ -991,24 +991,24 @@ async fn spell_effect_change_battle_pet_quality_is_empty_handler_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .execute_spell_with_visual_and_target_data_with_metadata(
-            spell_id,
-            creature_guid,
-            ObjectGuid::EMPTY,
-            wow_packet::packets::spell::SpellCastVisual::default(),
-            SpellTargetData {
-                flags: 0x2,
-                unit: creature_guid,
-                ..SpellTargetData::default()
-            },
-            SpellCastMetadata {
-                unit_target_battle_pet_companion_guid: Some(pet_guid),
-                ..SpellCastMetadata::default()
-            },
-        )
-        .await
-        .expect("represented empty battle-pet quality spell handler should execute");
+    exec_spell_vtm(
+        &mut session,
+        spell_id,
+        creature_guid,
+        ObjectGuid::EMPTY,
+        wow_packet::packets::spell::SpellCastVisual::default(),
+        SpellTargetData {
+            flags: 0x2,
+            unit: creature_guid,
+            ..SpellTargetData::default()
+        },
+        SpellCastMetadata {
+            unit_target_battle_pet_companion_guid: Some(pet_guid),
+            ..SpellCastMetadata::default()
+        },
+    )
+    .await
+    .expect("represented empty battle-pet quality spell handler should execute");
 
     let pet = session
         .represented_battle_pet_like_cpp(pet_guid)

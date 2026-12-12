@@ -28,7 +28,7 @@ async fn save_first_durable_money_completion_preserves_and_drains_money_event() 
         .expect("known payout remains writable");
     drop(guard);
 
-    assert_eq!(session.player_gold_like_cpp(), 107);
+    assert_eq!(player_gold(&session), 107);
     assert!(applied.load(Ordering::Acquire));
     assert_eq!(
         session

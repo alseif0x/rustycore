@@ -82,8 +82,7 @@ async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cp
         .expect("apply wounded-aurastate damage aura");
 
     // At full health `Unit::Update` keeps no wounded bit, so the aura misses.
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against a healthy target");
     assert_eq!(
@@ -103,8 +102,7 @@ async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cp
             creature.unit_mut().set_health(300);
         })
         .expect("wounded creature");
-    session
-        .execute_spell(spell_id, guid)
+    exec_spell(&mut session, spell_id, guid)
         .await
         .expect("school damage against a wounded target");
     // `100 * (1 + 100/100)`.
