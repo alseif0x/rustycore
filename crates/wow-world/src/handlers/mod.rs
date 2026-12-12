@@ -47,8 +47,6 @@ mod aura_test_shims;
 #[cfg(test)]
 mod battle_pet_test_shims;
 #[cfg(test)]
-mod canonical_objects_test_shims;
-#[cfg(test)]
 mod character_query_test_shims;
 #[cfg(test)]
 mod collections_session_test_shims;
@@ -72,8 +70,6 @@ mod login_test_shims;
 mod loot_handler_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
-#[cfg(test)]
-mod open_item_test_shims;
 #[cfg(test)]
 mod player_cast_test_shims;
 #[cfg(test)]

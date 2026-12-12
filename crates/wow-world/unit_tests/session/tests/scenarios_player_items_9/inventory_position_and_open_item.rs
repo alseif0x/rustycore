@@ -166,9 +166,8 @@ async fn open_item_wrapped_without_has_loot_does_not_generate_loot_like_cpp() {
         .unwrap()
         .set_item_flag(ItemFieldFlags::WRAPPED);
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    let pkt = WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]);
+    wow_world_loot_ops::handle_open_item(&mut session, pkt).await;
 
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(item_guid));
     assert!(send_rx.try_recv().is_err());

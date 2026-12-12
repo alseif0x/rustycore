@@ -152,9 +152,10 @@ fn dynamic_object_visibility_uses_player_instance() {
         7,
     );
 
-    let visible = session
-        .visible_dynamic_objects_from_canonical_map_like_cpp(571, &position, 100.0)
-        .expect("typed canonical player should select the player's map instance");
+    let visible = wow_world_entities::visible_dynamic_objects_from_canonical_map_like_cpp(
+        &session, 571, &position, 100.0,
+    )
+    .expect("typed canonical player should select the player's map instance");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, instance_guid);

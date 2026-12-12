@@ -333,6 +333,6 @@ fn item_template_lock_id_uses_item_sparse_lock_id_like_cpp() {
         },
     )])));
 
-    assert_eq!(session.item_template_lock_id(700), Some(99));
-    assert_eq!(session.item_template_lock_id(701), None);
+    assert_eq!(session.catalogs.item_template_lock_id(700), Some(99));
+    assert_eq!(session.catalogs.item_template_lock_id(701), None);
 }

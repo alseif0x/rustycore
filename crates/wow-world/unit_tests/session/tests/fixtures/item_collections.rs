@@ -425,8 +425,7 @@ pub(in crate::session::tests) async fn assert_open_item_nested_has_loot_opens_wi
     install_open_item_has_loot_template(&mut session, 700);
     let (_, child_guid) = insert_open_item_bag_with_child(&mut session, player_guid, bag_slot, 5);
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[bag_slot, 5]))
+    wow_world_loot_ops::handle_open_item(&mut session, WorldPacket::from_bytes(&[bag_slot, 5]))
         .await;
 
     let sent = send_rx.try_recv().unwrap();
