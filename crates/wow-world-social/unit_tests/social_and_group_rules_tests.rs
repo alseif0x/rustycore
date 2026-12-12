@@ -8,8 +8,8 @@ use crate::chat_handlers::{
     secs_to_full_time_string_like_cpp,
 };
 use crate::group_fanout::{
-    current_group_guid_like_cpp, sender_can_start_ready_check_like_cpp,
-    target_social_ignores_inviter_like_cpp,
+    current_group_guid_like_cpp, party_player_info_like_cpp, send_party_update,
+    sender_can_start_ready_check_like_cpp, target_social_ignores_inviter_like_cpp,
 };
 use crate::social_contacts_handlers::normalize_player_name_like_cpp;
 use wow_core::ObjectGuid;
@@ -327,4 +327,183 @@ fn ready_check_start_gate_allows_leader_or_assistant_only_like_cpp() {
     assert!(sender_can_start_ready_check_like_cpp(&group, leader));
     assert!(sender_can_start_ready_check_like_cpp(&group, assistant));
     assert!(!sender_can_start_ready_check_like_cpp(&group, member));
+}
+
+#[test]
+fn party_player_info_serializes_offline_member_slot_and_cpp_faction_groups() {
+    use wow_social::group::GroupMemberCharacterLikeCpp;
+    use wow_world_core::player_directory::PlayerRegistry;
+
+    let leader = ObjectGuid::create_player(1, 100);
+    let mut group = GroupInfo::loaded_from_db_like_cpp(
+        10,
+        1,
+        leader,
+        0,
+        leader,
+        2,
+        0,
+        1,
+        14,
+        3,
+        ObjectGuid::EMPTY,
+    );
+    let cases = [
+        (100_u64, "OfflineOrc", 2_u8, 1_u8, 5_u8),
+        (101_u64, "OfflineUndead", 5_u8, 8_u8, 5_u8),
+        (102_u64, "OfflineGnome", 7_u8, 8_u8, 3_u8),
+        (103_u64, "OfflineDraenei", 11_u8, 2_u8, 3_u8),
+        (104_u64, "OfflineUnknown", 99_u8, 1_u8, 1_u8),
+    ];
+    for &(low, name, race, class, _) in &cases {
+        assert!(group.load_member_from_db_like_cpp(
+            low,
+            0x02,
+            1,
+            4,
+            Some(GroupMemberCharacterLikeCpp {
+                name: name.to_string(),
+                race,
+                class,
+            }),
+        ));
+    }
+
+    let registry = PlayerRegistry::with_canonical_player_fixtures_like_cpp();
+    for (low, name, _, class, expected_faction_group) in cases {
+        let guid = ObjectGuid::create_player(1, low as i64);
+        let info = party_player_info_like_cpp(&group, &registry, guid)
+            .expect("offline member slot must serialize into PartyPlayerInfo");
+        assert_eq!(info.guid, guid);
+        assert_eq!(info.name, name);
+        assert_eq!(info.class, class);
+        assert_eq!(info.subgroup, 1);
+        assert_eq!(info.flags, 0x02);
+        assert_eq!(info.roles_assigned, 4);
+        assert_eq!(info.faction_group, expected_faction_group);
+        assert!(!info.connected);
+    }
+}
+
+#[test]
+fn send_party_update_includes_offline_members_and_preserves_my_index_and_leader_faction_group() {
+    use wow_social::group::GroupMemberCharacterLikeCpp;
+    use wow_world_core::player_directory::{
+        PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
+        PlayerSessionRegistrationLikeCpp, detached_session_phase_rail_like_cpp,
+    };
+    use wow_world_core::session::mailbox::SessionCommand;
+
+    let leader = ObjectGuid::create_player(1, 200);
+    let online_member = ObjectGuid::create_player(1, 201);
+    let offline_member = ObjectGuid::create_player(1, 202);
+    let mut group = GroupInfo::loaded_from_db_like_cpp(
+        20,
+        2,
+        leader,
+        0,
+        leader,
+        2,
+        0,
+        1,
+        14,
+        3,
+        ObjectGuid::EMPTY,
+    );
+    assert!(group.load_member_from_db_like_cpp(
+        200,
+        0,
+        0,
+        2,
+        Some(GroupMemberCharacterLikeCpp {
+            name: "GnomeLeader".to_string(),
+            race: 7,
+            class: 8,
+        }),
+    ));
+    assert!(group.load_member_from_db_like_cpp(
+        201,
+        0x01,
+        0,
+        4,
+        Some(GroupMemberCharacterLikeCpp {
+            name: "DraeneiOnline".to_string(),
+            race: 11,
+            class: 2,
+        }),
+    ));
+    assert!(group.load_member_from_db_like_cpp(
+        202,
+        0,
+        1,
+        8,
+        Some(GroupMemberCharacterLikeCpp {
+            name: "OrcOffline".to_string(),
+            race: 2,
+            class: 1,
+        }),
+    ));
+
+    let registry = PlayerRegistry::with_canonical_player_fixtures_like_cpp();
+    let (send_tx, _send_rx) = flume::unbounded();
+    let (command_tx, command_rx) = flume::bounded(4);
+    let registration = PlayerSessionRegistrationLikeCpp {
+        identity: PlayerDirectoryIdentityLikeCpp::new_with_bnet(
+            "DraeneiOnline".to_string(),
+            201,
+            0,
+            0,
+            11,
+            2,
+            0,
+            2,
+            "enUS",
+            None,
+        ),
+        placement: PlayerDirectoryPlacementLikeCpp {
+            map_id: 0,
+            instance_id: 0,
+            position: wow_core::Position::ZERO,
+            is_in_world: true,
+            level: 80,
+            is_alive: true,
+        },
+        active_loot_rolls: Vec::new(),
+        realm_send_tx: send_tx.clone(),
+        send_tx,
+        command_tx,
+        session_phase_tx: detached_session_phase_rail_like_cpp(),
+        durable_creature_runtime_commands_like_cpp: Default::default(),
+        client_visible_guids_like_cpp: Default::default(),
+        client_visible_transports_like_cpp: Default::default(),
+        advanced_combat_logging_enabled_like_cpp: Default::default(),
+        visibility_refresh_pending_like_cpp: Default::default(),
+    };
+    registry.register_or_replace(online_member, registration, Default::default());
+
+    send_party_update(&group, &registry, 0);
+
+    let command = command_rx
+        .try_recv()
+        .expect("online member must receive SendPartyUpdateLikeCpp command");
+    let SessionCommand::SendPartyUpdateLikeCpp(payload) = command else {
+        panic!("expected SendPartyUpdateLikeCpp command");
+    };
+    assert_eq!(payload.recipient, online_member);
+    assert_eq!(payload.party_update.my_index, 1);
+    assert_eq!(payload.party_update.leader_faction_group, 3);
+    assert!(
+        payload.member_full_state_packets.is_empty(),
+        "offline members must not emit PartyMemberFullState packets"
+    );
+    assert_eq!(payload.party_update.player_list.len(), 3);
+    assert_eq!(payload.party_update.player_list[0].guid, leader);
+    assert!(!payload.party_update.player_list[0].connected);
+    assert_eq!(payload.party_update.player_list[0].faction_group, 3);
+    assert_eq!(payload.party_update.player_list[1].guid, online_member);
+    assert!(payload.party_update.player_list[1].connected);
+    assert_eq!(payload.party_update.player_list[1].faction_group, 3);
+    assert_eq!(payload.party_update.player_list[2].guid, offline_member);
+    assert!(!payload.party_update.player_list[2].connected);
+    assert_eq!(payload.party_update.player_list[2].faction_group, 5);
 }

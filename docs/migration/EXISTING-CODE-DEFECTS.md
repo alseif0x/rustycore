@@ -72,7 +72,7 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - [ ] **D-H13 Group created without leader on partial failure.** Verify runtime/DB consistency on group-creation failure (`#51`).
 - [ ] **D-H14 Duplicate-CREATE async race window.** Verify `client_visible_guids` update ordering under current visibility path (`#63`/`#12`).
 - [ ] **D-H15 Creature `DESTROY_OBJECT` deferred to player movement.** Verify after `#1354` creature move-list relocation fix whether any non-relocation path still defers despawn visibility.
-- [ ] **D-H16 `PartyUpdate` offline member serialization.** Re-verify against current `#45` party recovery path (`Group.cpp:820–873`, `#51`).
+- [x] **D-H16 `PartyUpdate` offline member serialization.** Fixed: `party_player_info_like_cpp` and `send_party_update` (`crates/wow-world-social/src/group_fanout.rs`) now serialize offline members from `group.member_slots` with `connected: false`, compute `my_index` from `player_list`, populate `leader_faction_group`, and map Alliance/Horde races to C++ `FactionTemplate.FactionGroup` masks (`3`/`5`/`1`, `Group.cpp:850–874`, `Player.cpp:6297–6304`).
 
 ### MED — wrong values / loose checks / minor loss
 

@@ -157,19 +157,34 @@ pub fn party_member_full_state_like_cpp(
     }
 }
 
+/// C++ `Player::GetFactionGroupForRace` (`Player.cpp:6297-6304`) fallback when
+/// `ChrRacesStore`/`FactionTemplateStore` are not passed directly:
+/// `FACTION_MASK_PLAYER | FACTION_MASK_ALLIANCE` (`3`) for Alliance races,
+/// `FACTION_MASK_PLAYER | FACTION_MASK_HORDE` (`5`) for Horde races, and `1`
+/// (`FACTION_MASK_PLAYER`) for unknown races (`DBCEnums.h:908-912`).
+const fn faction_group_for_race_fallback_like_cpp(race: u8) -> u8 {
+    match race {
+        // Human, Dwarf, Night Elf, Gnome, Draenei, Worgen, Pandaren (Alliance)
+        1 | 3 | 4 | 7 | 11 | 22 | 25 => 3,
+        // Orc, Undead, Tauren, Troll, Goblin, Blood Elf, Pandaren (Horde)
+        2 | 5 | 6 | 8 | 9 | 10 | 26 => 5,
+        _ => 1,
+    }
+}
+
 pub fn party_player_info_like_cpp(
     group: &GroupInfo,
     registry: &PlayerRegistry,
     guid: ObjectGuid,
 ) -> Option<PartyPlayerInfo> {
     let slot = group.member_slot_like_cpp(guid);
-    registry.social_recipient(guid).map(|entry| {
+    if let Some(entry) = registry.social_recipient(guid) {
         let race = if entry.race == 0 {
             slot.map(|slot| slot.race).unwrap_or_default()
         } else {
             entry.race
         };
-        PartyPlayerInfo {
+        return Some(PartyPlayerInfo {
             guid,
             name: if entry.player_name.is_empty() {
                 slot.map(|slot| slot.name.clone()).unwrap_or_default()
@@ -184,9 +199,23 @@ pub fn party_player_info_like_cpp(
             subgroup: slot.map(|slot| slot.subgroup).unwrap_or_default(),
             flags: slot.map(|slot| slot.flags).unwrap_or_default(),
             roles_assigned: slot.map(|slot| slot.roles).unwrap_or_default(),
-            faction_group: if race <= 5 { 1 } else { 2 },
+            faction_group: faction_group_for_race_fallback_like_cpp(race),
             connected: true,
-        }
+        });
+    }
+
+    // C++ `Group::SendUpdateToPlayer` (`Group.cpp:852-874`): serialize offline
+    // members from `m_memberSlots` with `Connected = false`.
+    let slot = slot?;
+    Some(PartyPlayerInfo {
+        guid,
+        name: slot.name.clone(),
+        class: slot.class,
+        subgroup: slot.subgroup,
+        flags: slot.flags,
+        roles_assigned: slot.roles,
+        faction_group: faction_group_for_race_fallback_like_cpp(slot.race),
+        connected: false,
     })
 }
 
@@ -369,20 +398,43 @@ pub fn send_initial_group_update_after_login_like_cpp(
 /// position in the member list.  A `PartyMemberFullState` is then sent for
 /// every *other* member.
 pub fn send_party_update(group: &GroupInfo, registry: &PlayerRegistry, _vra: u32) {
-    // Pre-build the full PlayerList (ALL members including each receiver)
+    // Pre-build the full PlayerList (ALL members including offline slots,
+    // matching C++ `Group::SendUpdateToPlayer`, `Group.cpp:850-874`).
     let all_players: Vec<PartyPlayerInfo> = group
         .members
         .iter()
         .filter_map(|&guid| party_player_info_like_cpp(group, registry, guid))
         .collect();
+    let leader_faction_group = all_players
+        .iter()
+        .find(|info| info.guid == group.leader_guid)
+        .map(|info| info.faction_group)
+        .unwrap_or_else(|| {
+            group
+                .member_slot_like_cpp(group.leader_guid)
+                .map(|slot| faction_group_for_race_fallback_like_cpp(slot.race))
+                .unwrap_or(1)
+        });
 
-    for (my_idx, &member_guid) in group.members.iter().enumerate() {
+    for &member_guid in &group.members {
         let member_entry = match registry.control_address(member_guid) {
             Some(e) => e,
             None => continue,
         };
+        let my_idx = all_players
+            .iter()
+            .position(|info| info.guid == member_guid)
+            .and_then(|idx| i32::try_from(idx).ok())
+            .unwrap_or(-1);
 
-        let update = party_update_like_cpp(group, all_players.clone(), my_idx as i32, 0, 0, true);
+        let update = party_update_like_cpp(
+            group,
+            all_players.clone(),
+            my_idx,
+            0,
+            leader_faction_group,
+            true,
+        );
 
         let mut member_full_state_packets = Vec::new();
         for &other_guid in &group.members {
