@@ -83,7 +83,7 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - [ ] **D-M8 Group member DB insert failure logged-only** while runtime keeps member (`#51`).
 - [ ] **D-M9 Phase not re-checked on movement** (verify remaining movement cases after `#1342` quest/aura phase recalculation).
 - [ ] **D-M10 Position save binds `instance_id`** vs C++ 7-field `SavePosition` (verify SQL parameter alignment).
-- [ ] **D-M11 Loaded-grid GameObject/AreaTrigger GUID helpers hardcode realm `0`.** `create_gameobject_like_cpp` / `create_area_trigger_like_cpp` in `wow-core/src/guid.rs` skip active `realm.Id.Realm` substitution (C++ `ObjectGuid.cpp:590–631`).
+- [x] **D-M11 Loaded-grid GameObject/AreaTrigger GUID helpers hardcode realm `0`.** Fixed: `create_gameobject_like_cpp` and `create_area_trigger_like_cpp` in `wow-core/src/guid.rs` now accept `realm_id: u16` (matching `create_creature_like_cpp`/`create_vehicle_like_cpp` and C++ `ObjectGuid.cpp:590–632`), wired to `caches.realm_id` in `world-server/src/runtime/map.rs` and `wow-world-spawn/src/trigger_loaded_grid.rs`.
 - [ ] **D-M12 `SMSG_LOGOUT_COMPLETE` routing on immediate/timed logout.** Verify all logout paths route `0x2684` on `CONNECTION_TYPE_REALM` (`Opcodes.cpp:1665`) after `#54` (`#1485`).
 - [ ] **D-M13 Base `AreaTable.db2` loader field offset shift.** Check whether `ContinentID`, `ParentAreaID`, `AreaBit`, and `ExplorationLevel` in `wow-data/src/area.rs` still read indices `3/4/5/12` instead of `2/3/4/11` (external `IndexField = -1`).
 

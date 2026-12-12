@@ -259,6 +259,7 @@ pub fn resolve_area_trigger_loaded_grid_inputs_from_spawn_data_like_cpp(
 
 pub fn build_loaded_grid_area_trigger_record_from_spawn_data_like_cpp(
     map: &mut Map,
+    realm_id: u16,
     spawn: &SpawnData,
     runtime_row: &AreaTriggerSpawnRuntimeRowLikeCpp,
     create_properties: &AreaTriggerCreatePropertiesLikeCpp,
@@ -275,11 +276,12 @@ pub fn build_loaded_grid_area_trigger_record_from_spawn_data_like_cpp(
             true,
             spell_visual_id,
         )?;
-    build_loaded_grid_area_trigger_record_like_cpp(map, &create_properties, &spawn)
+    build_loaded_grid_area_trigger_record_like_cpp(map, realm_id, &create_properties, &spawn)
 }
 
 pub fn build_loaded_grid_area_trigger_record_like_cpp(
     map: &mut Map,
+    realm_id: u16,
     create_properties: &ResolvedAreaTriggerCreatePropertiesLikeCpp,
     spawn: &ResolvedAreaTriggerSpawnLikeCpp,
 ) -> Result<LoadedGridRespawnRecordsLikeCpp, AreaTriggerLoadedGridResolveErrorLikeCpp> {
@@ -307,6 +309,7 @@ pub fn build_loaded_grid_area_trigger_record_like_cpp(
             },
         )?;
     let map_object_guid = ObjectGuid::create_area_trigger_like_cpp(
+        realm_id,
         map_id,
         create_properties.guid_entry_like_cpp(),
         low,
@@ -650,7 +653,7 @@ mod tests {
     }
 
     fn area_trigger_guid(entry: u32) -> ObjectGuid {
-        ObjectGuid::create_area_trigger_like_cpp(571, entry, 99)
+        ObjectGuid::create_area_trigger_like_cpp(1, 571, entry, 99)
     }
 
     fn data_area_trigger_id(id: u32) -> AreaTriggerIdLikeCpp {
@@ -954,6 +957,7 @@ mod tests {
         );
         let records = build_loaded_grid_area_trigger_record_from_spawn_data_like_cpp(
             &mut map,
+            7,
             &spawn_data(SpawnObjectType::AreaTrigger),
             &runtime_row(),
             &data_create_properties(Some(data_area_trigger_id(9001))),
@@ -964,6 +968,7 @@ mod tests {
 
         assert!(records.pre_add_records.is_empty());
         let area_trigger = records.primary_record.area_trigger().unwrap();
+        assert_eq!(area_trigger.world().guid().realm_id(), 7);
         assert_eq!(area_trigger.world().guid().counter(), 2);
         assert_eq!(area_trigger.world().guid().entry(), 9001);
         assert_eq!(
@@ -981,6 +986,7 @@ mod tests {
         let mut map = Map::new(1, 7, 0, 60_000);
         let err = build_loaded_grid_area_trigger_record_from_spawn_data_like_cpp(
             &mut map,
+            7,
             &spawn_data(SpawnObjectType::AreaTrigger),
             &runtime_row(),
             &data_create_properties(Some(data_area_trigger_id(9001))),

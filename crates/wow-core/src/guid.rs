@@ -461,14 +461,31 @@ impl ObjectGuid {
         Self::create_world_object(HighGuid::Vehicle, 0, realm_id, map_id, 0, entry, counter)
     }
 
-    /// Matches TrinityCore `ObjectGuid::Create<HighGuid::GameObject>(mapId, entry, counter)`.
-    pub fn create_gameobject_like_cpp(map_id: u16, entry: u32, counter: i64) -> Self {
-        Self::create_world_object(HighGuid::GameObject, 0, 0, map_id, 0, entry, counter)
+    /// Matches TrinityCore `ObjectGuid::Create<HighGuid::GameObject>` after its
+    /// zero realm argument is normalized through the active `realm.Id.Realm`
+    /// (`ObjectGuid.cpp:590-632`).
+    pub fn create_gameobject_like_cpp(realm_id: u16, map_id: u16, entry: u32, counter: i64) -> Self {
+        Self::create_world_object(HighGuid::GameObject, 0, realm_id, map_id, 0, entry, counter)
     }
 
-    /// Matches TrinityCore `ObjectGuid::Create<HighGuid::AreaTrigger>(mapId, entry, counter)`.
-    pub fn create_area_trigger_like_cpp(map_id: u16, entry: u32, counter: i64) -> Self {
-        Self::create_world_object(HighGuid::AreaTrigger, 0, 0, map_id, 0, entry, counter)
+    /// Matches TrinityCore `ObjectGuid::Create<HighGuid::AreaTrigger>` after its
+    /// zero realm argument is normalized through the active `realm.Id.Realm`
+    /// (`ObjectGuid.cpp:590-632`).
+    pub fn create_area_trigger_like_cpp(
+        realm_id: u16,
+        map_id: u16,
+        entry: u32,
+        counter: i64,
+    ) -> Self {
+        Self::create_world_object(
+            HighGuid::AreaTrigger,
+            0,
+            realm_id,
+            map_id,
+            0,
+            entry,
+            counter,
+        )
     }
 
     pub fn create_transport(guid_type: HighGuid, counter: i64) -> Self {
