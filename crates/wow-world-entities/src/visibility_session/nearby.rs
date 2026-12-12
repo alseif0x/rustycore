@@ -53,7 +53,7 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
         super::queries::visible_unit_candidates_from_canonical_map_like_cpp(host, map_id, position)
             .unwrap_or_default();
     if host.core().has_world_map_manager_like_cpp() {
-        let mut blocks = Vec::with_capacity(map_creatures.len());
+        let mut candidate_blocks = Vec::with_capacity(map_creatures.len());
         let mut visible_guids = Vec::with_capacity(map_creatures.len());
         for candidate in &map_creatures {
             let creature = &candidate.creature;
@@ -77,21 +77,31 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
                 create_data.npc_flags,
             );
             create_data.current_area_id = 0;
-            blocks.push(UpdateObject::create_creature_block_with_extras_like_cpp(
-                create_data,
-                &creature.position(),
-                creature.active_move_spline_like_cpp().cloned(),
-                candidate.extras.clone(),
+            candidate_blocks.push((
+                guid,
+                UpdateObject::create_creature_block_with_extras_like_cpp(
+                    create_data,
+                    &creature.position(),
+                    creature.active_move_spline_like_cpp().cloned(),
+                    candidate.extras.clone(),
+                ),
             ));
         }
 
-        // Publish the creature membership and its create blocks as one step;
-        // see `publish_transition_like_cpp`.
+        // Publish the creature membership and its create blocks as one atomic
+        // step, re-checking `known_before` under the write lock so concurrent
+        // birth publishers cannot cause a duplicate CREATE (D-H14).
         let visibility_like_cpp = host.core().client_visible_guids_like_cpp.clone();
-        visibility_like_cpp.publish_transition_like_cpp(
+        visibility_like_cpp.publish_transition_with_known_like_cpp(
             |guid| !guid.is_any_type_creature(),
             visible_guids.iter().copied(),
-            || {
+            |known_before| {
+                let mut emitted = HashSet::new();
+                let blocks: Vec<_> = candidate_blocks
+                    .into_iter()
+                    .filter(|(guid, _)| !known_before.contains(guid) && emitted.insert(*guid))
+                    .map(|(_, block)| block)
+                    .collect();
                 if blocks.is_empty() {
                     return;
                 }
@@ -170,7 +180,7 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
         return;
     }
 
-    let mut blocks = Vec::new();
+    let mut candidate_blocks = Vec::new();
     let mut visible_guids = Vec::new();
     for row in &rows {
         let Some(spawn) = materialize_creature_spawn_row_with_catalogs_like_cpp(
@@ -188,30 +198,43 @@ pub async fn send_nearby_creatures_with_catalogs_like_cpp<H: VisibilitySessionHo
             let (s, mut h) = host.split_world_entities_mut();
             s.register_materialized_creature_spawn_like_cpp(&mut h, map_id, &spawn)
         };
-        blocks.push(viewer_creature_create_block_like_cpp(host, &spawn));
+        candidate_blocks.push((
+            spawn.guid,
+            viewer_creature_create_block_like_cpp(host, &spawn),
+        ));
         visible_guids.push(spawn.guid);
     }
 
-    if blocks.is_empty() {
+    if visible_guids.is_empty() {
         return;
     }
 
-    let count = blocks.len();
-    let update = UpdateObject::create_creatures(blocks, map_id);
-    if std::env::var_os("RUSTYCORE_UPDATEOBJECT_TRACE").is_some() {
-        for line in update.debug_create_summary_like_cpp() {
-            info!("RUST_UPDATEOBJECT nearby_creatures {line}");
-        }
-    }
     // Mirror C++ Player::m_clientGUIDs semantics: this is the exact set
     // of creatures sent to this client, not every creature loaded on map.
-    // The membership and its packet are published as one step; see
-    // `publish_transition_like_cpp`.
+    // Publish membership and unseen CREATE blocks atomically under the write lock.
     let visibility_like_cpp = host.core().client_visible_guids_like_cpp.clone();
-    visibility_like_cpp.publish_transition_like_cpp(
+    let count = visibility_like_cpp.publish_transition_with_known_like_cpp(
         |guid| !guid.is_any_type_creature(),
         visible_guids.iter().copied(),
-        || host.send_packet(&update),
+        |known_before| {
+            let mut emitted = HashSet::new();
+            let blocks: Vec<_> = candidate_blocks
+                .into_iter()
+                .filter(|(guid, _)| !known_before.contains(guid) && emitted.insert(*guid))
+                .map(|(_, block)| block)
+                .collect();
+            let count = blocks.len();
+            if count > 0 {
+                let update = UpdateObject::create_creatures(blocks, map_id);
+                if std::env::var_os("RUSTYCORE_UPDATEOBJECT_TRACE").is_some() {
+                    for line in update.debug_create_summary_like_cpp() {
+                        info!("RUST_UPDATEOBJECT nearby_creatures {line}");
+                    }
+                }
+                host.send_packet(&update);
+            }
+            count
+        },
     );
     host.visibility_mut()
         .set_last_visibility_pos_like_cpp(*position);
@@ -258,23 +281,26 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
         // C++ `Player::UpdateVisibilityOf` (Player.cpp) only CREATES gameobjects NOT
         // already in `m_clientGUIDs` (`!HaveAtClient`). Re-creating a known gameobject
         // sends a duplicate CREATE, which the Wrath client rejects by resetting the
-        // connection. This function runs on world-port/spawn and must skip known GOs.
-        let known_guids = &host.core().client_visible_guids_like_cpp;
-        let blocks = gameobjects
-            .into_iter()
-            .filter(|go| !known_guids.contains(&go.guid))
-            .map(UpdateObject::create_gameobject_block)
-            .collect::<Vec<_>>();
-        let count = blocks.len();
-        host.core()
-            .client_visible_guids_like_cpp
-            .retain(|guid| !guid.is_game_object());
-        host.core()
-            .client_visible_guids_like_cpp
-            .extend(go_guids.iter().copied());
-        if !blocks.is_empty() {
-            host.send_packet(&UpdateObject::create_world_objects(blocks, map_id));
-        }
+        // connection. Filter against `known_before` and send atomically under the
+        // visibility write lock (D-H14).
+        let visibility_like_cpp = host.core().client_visible_guids_like_cpp.clone();
+        let count = visibility_like_cpp.publish_transition_with_known_like_cpp(
+            |guid| !guid.is_game_object(),
+            go_guids.iter().copied(),
+            |known_before| {
+                let mut emitted = HashSet::new();
+                let blocks = gameobjects
+                    .into_iter()
+                    .filter(|go| !known_before.contains(&go.guid) && emitted.insert(go.guid))
+                    .map(UpdateObject::create_gameobject_block)
+                    .collect::<Vec<_>>();
+                let count = blocks.len();
+                if count > 0 {
+                    host.send_packet(&UpdateObject::create_world_objects(blocks, map_id));
+                }
+                count
+            },
+        );
         debug!(
             "Sent {} new canonical gameobjects to account {} on map {}",
             count,
@@ -327,7 +353,7 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
     }
 
     let realm_id = host.core().realm_id();
-    let mut blocks = Vec::new();
+    let mut candidate_blocks = Vec::new();
     let mut go_guids: Vec<wow_core::ObjectGuid> = Vec::new();
     for row in &gameobjects {
         let spawn_guid = row.spawn_guid;
@@ -420,7 +446,7 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
             parent_rotation: [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
         };
 
-        blocks.push(UpdateObject::create_gameobject_block(create_data));
+        candidate_blocks.push((guid, UpdateObject::create_gameobject_block(create_data)));
         go_guids.push(guid);
         {
             let (state, mut hub) = host.split_world_entities_mut();
@@ -476,19 +502,29 @@ pub async fn send_nearby_gameobjects<H: VisibilitySessionHostLikeCpp>(
             .record_represented_gameobject_anim_progress_like_cpp(guid, anim_progress);
     }
 
-    if blocks.is_empty() {
+    if go_guids.is_empty() {
         return;
     }
 
-    host.core()
-        .client_visible_guids_like_cpp
-        .retain(|guid| !guid.is_game_object());
-    host.core()
-        .client_visible_guids_like_cpp
-        .extend(go_guids.iter().copied());
-    let count = blocks.len();
-    let update = UpdateObject::create_world_objects(blocks, map_id);
-    host.send_packet(&update);
+    let visibility_like_cpp = host.core().client_visible_guids_like_cpp.clone();
+    let count = visibility_like_cpp.publish_transition_with_known_like_cpp(
+        |guid| !guid.is_game_object(),
+        go_guids.iter().copied(),
+        |known_before| {
+            let mut emitted = HashSet::new();
+            let blocks: Vec<_> = candidate_blocks
+                .into_iter()
+                .filter(|(guid, _)| !known_before.contains(guid) && emitted.insert(*guid))
+                .map(|(_, block)| block)
+                .collect();
+            let count = blocks.len();
+            if count > 0 {
+                let update = UpdateObject::create_world_objects(blocks, map_id);
+                host.send_packet(&update);
+            }
+            count
+        },
+    );
     debug!(
         "Sent {} gameobjects to account {} on map {}",
         count,

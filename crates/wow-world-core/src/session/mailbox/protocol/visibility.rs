@@ -58,6 +58,26 @@ impl SharedClientVisibleGuidsLikeCpp {
         current.extend(added);
         Some(publish())
     }
+
+    /// Publish a visibility transition while inspecting the exact membership
+    /// held immediately before the transition under the same write lock.
+    ///
+    /// Callers filter candidate CREATE blocks (and any out-of-range diffs)
+    /// against `known_before` inside `publish`, preventing duplicate CREATE
+    /// packets even when concurrent birth or destroy publishers race across
+    /// an async query boundary.
+    pub fn publish_transition_with_known_like_cpp<R>(
+        &self,
+        mut keep: impl FnMut(&ObjectGuid) -> bool,
+        added: impl IntoIterator<Item = ObjectGuid>,
+        publish: impl FnOnce(&HashSet<ObjectGuid>) -> R,
+    ) -> R {
+        let mut current = self.write_like_cpp();
+        let result = publish(&current);
+        current.retain(|guid| keep(guid));
+        current.extend(added);
+        result
+    }
 }
 
 #[cfg(test)]

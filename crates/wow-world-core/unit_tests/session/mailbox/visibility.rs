@@ -103,3 +103,34 @@ fn simultaneous_birth_publishers_enqueue_only_one_create() {
     }
     assert_eq!(rx.try_iter().collect::<Vec<_>>(), vec![vec![1]]);
 }
+
+#[test]
+fn transition_with_known_skips_concurrently_created_guid_atomically() {
+    let visible = SharedClientVisibleGuidsLikeCpp::default();
+    let already_known = ObjectGuid::create_gameobject_like_cpp(1, 0, 100, 1);
+    let unseen = ObjectGuid::create_gameobject_like_cpp(1, 0, 101, 2);
+    let unrelated = ObjectGuid::create_player(1, 9);
+    visible.insert(unrelated);
+
+    // Concurrent publisher discovers `already_known` before the transition runs.
+    assert!(visible.publish_unseen_create_like_cpp(already_known, || true));
+
+    let candidates = vec![already_known, unseen];
+    let emitted = visible.publish_transition_with_known_like_cpp(
+        |guid| !guid.is_game_object(),
+        candidates.iter().copied(),
+        |known_before| {
+            candidates
+                .iter()
+                .copied()
+                .filter(|guid| !known_before.contains(guid))
+                .collect::<Vec<_>>()
+        },
+    );
+
+    assert_eq!(emitted, vec![unseen]);
+    assert_eq!(
+        visible.snapshot_like_cpp(),
+        HashSet::from([unrelated, already_known, unseen])
+    );
+}

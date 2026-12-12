@@ -532,10 +532,7 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
     };
 
     let mut new_visible_creatures: HashSet<ObjectGuid> = HashSet::new();
-    let mut update_blocks: Vec<UpdateBlock> = Vec::new();
-    let mut out_of_range_guids: Vec<ObjectGuid> = Vec::new();
-    let mut created_creatures = 0usize;
-    let mut created_gameobjects = 0usize;
+    let mut candidate_blocks: Vec<(ObjectGuid, UpdateBlock)> = Vec::new();
 
     if !creatures.is_empty() {
         for row in &creatures {
@@ -561,27 +558,12 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                     let (s, mut h) = host.split_world_entities_mut();
                     s.register_materialized_creature_spawn_like_cpp(&mut h, map_id, &spawn)
                 };
-                update_blocks.push(viewer_creature_create_block_like_cpp(host, &spawn));
-                created_creatures += 1;
+                candidate_blocks.push((
+                    spawn.guid,
+                    viewer_creature_create_block_like_cpp(host, &spawn),
+                ));
             }
         }
-    }
-
-    // Creatures that left range → out-of-range
-    let removed_creatures: Vec<ObjectGuid> = host
-        .core()
-        .client_visible_guids_like_cpp
-        .snapshot_like_cpp()
-        .into_iter()
-        .filter(|g| g.is_any_type_creature() && !new_visible_creatures.contains(g))
-        .collect();
-
-    if !removed_creatures.is_empty() {
-        debug!(
-            "Visibility update: {} creatures out of range",
-            removed_creatures.len()
-        );
-        out_of_range_guids.extend(removed_creatures);
     }
 
     // ── GAME OBJECTS ────────────────────────────────────────────────
@@ -711,8 +693,7 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
                     level: 0, // non-transport GameObject: Level unused (period via AnimationData)
                     parent_rotation: [parent_rot0, parent_rot1, parent_rot2, parent_rot3],
                 };
-                update_blocks.push(UpdateObject::create_gameobject_block(create_data));
-                created_gameobjects += 1;
+                candidate_blocks.push((guid, UpdateObject::create_gameobject_block(create_data)));
                 {
                     let (state, mut hub) = host.split_world_entities_mut();
                     state.record_represented_gameobject_runtime_state_like_cpp(
@@ -772,57 +753,84 @@ pub async fn update_visibility_with_catalogs_like_cpp<H: VisibilitySessionHostLi
         }
     }
 
-    let removed_gos: Vec<ObjectGuid> = host
-        .core()
-        .client_visible_guids_like_cpp
-        .snapshot_like_cpp()
-        .into_iter()
-        .filter(|g| g.is_game_object() && !new_visible_gos.contains(g))
-        .collect();
-    for guid in &removed_gos {
-        host.world_entities_mut()
-            .remove_represented_gameobject_phase_shift_like_cpp(*guid);
-    }
-
-    if !removed_gos.is_empty() {
-        debug!(
-            "Visibility update: {} game objects out of range",
-            removed_gos.len()
-        );
-        out_of_range_guids.extend(removed_gos);
-    }
-
-    if !update_blocks.is_empty() || !out_of_range_guids.is_empty() {
-        let update = UpdateObject {
-            map_id,
-            num_updates: update_blocks.len() as u32,
-            destroy_guids: Vec::new(),
-            out_of_range_guids,
-            blocks: update_blocks,
-        };
-        if std::env::var_os("RUSTYCORE_UPDATEOBJECT_TRACE").is_some() {
-            info!(
-                map_id,
-                created_creatures,
-                created_gameobjects,
-                "RUST_UPDATEOBJECT visibility_update_db plan"
-            );
-            for line in update.debug_create_summary_like_cpp() {
-                info!("RUST_UPDATEOBJECT visibility_update_db {line}");
+    // Compute exact CREATE and out-of-range deltas against `known_before` and
+    // publish the packet + membership update atomically under the write lock (D-H14).
+    let visibility_like_cpp = host.core().client_visible_guids_like_cpp.clone();
+    let removed_gos = visibility_like_cpp.publish_transition_with_known_like_cpp(
+        |guid| !guid.is_any_type_creature() && !guid.is_game_object(),
+        new_visible_creatures
+            .iter()
+            .chain(new_visible_gos.iter())
+            .copied(),
+        |known_before| {
+            let mut emitted = HashSet::new();
+            let mut update_blocks = Vec::new();
+            let mut created_creatures = 0usize;
+            let mut created_gameobjects = 0usize;
+            for (guid, block) in candidate_blocks {
+                if !known_before.contains(&guid) && emitted.insert(guid) {
+                    if guid.is_any_type_creature() {
+                        created_creatures += 1;
+                    } else if guid.is_game_object() {
+                        created_gameobjects += 1;
+                    }
+                    update_blocks.push(block);
+                }
             }
-        }
-        host.send_packet(&update);
+            let removed_creatures: Vec<ObjectGuid> = known_before
+                .iter()
+                .copied()
+                .filter(|g| g.is_any_type_creature() && !new_visible_creatures.contains(g))
+                .collect();
+            let removed_gos: Vec<ObjectGuid> = known_before
+                .iter()
+                .copied()
+                .filter(|g| g.is_game_object() && !new_visible_gos.contains(g))
+                .collect();
+            let mut out_of_range_guids =
+                Vec::with_capacity(removed_creatures.len() + removed_gos.len());
+            if !removed_creatures.is_empty() {
+                debug!(
+                    "Visibility update: {} creatures out of range",
+                    removed_creatures.len()
+                );
+                out_of_range_guids.extend(removed_creatures);
+            }
+            if !removed_gos.is_empty() {
+                debug!(
+                    "Visibility update: {} game objects out of range",
+                    removed_gos.len()
+                );
+                out_of_range_guids.extend(removed_gos.iter().copied());
+            }
+            if !update_blocks.is_empty() || !out_of_range_guids.is_empty() {
+                let update = UpdateObject {
+                    map_id,
+                    num_updates: update_blocks.len() as u32,
+                    destroy_guids: Vec::new(),
+                    out_of_range_guids,
+                    blocks: update_blocks,
+                };
+                if std::env::var_os("RUSTYCORE_UPDATEOBJECT_TRACE").is_some() {
+                    info!(
+                        map_id,
+                        created_creatures,
+                        created_gameobjects,
+                        "RUST_UPDATEOBJECT visibility_update_db plan"
+                    );
+                    for line in update.debug_create_summary_like_cpp() {
+                        info!("RUST_UPDATEOBJECT visibility_update_db {line}");
+                    }
+                }
+                host.send_packet(&update);
+            }
+            removed_gos
+        },
+    );
+    for guid in removed_gos {
+        host.world_entities_mut()
+            .remove_represented_gameobject_phase_shift_like_cpp(guid);
     }
-
-    host.core()
-        .client_visible_guids_like_cpp
-        .retain(|guid| !guid.is_any_type_creature() && !guid.is_game_object());
-    host.core()
-        .client_visible_guids_like_cpp
-        .extend(new_visible_creatures.iter().copied());
-    host.core()
-        .client_visible_guids_like_cpp
-        .extend(new_visible_gos.iter().copied());
 
     // ── Update position marker ──────────────────────────────────────
     host.visibility_mut().set_last_visibility_pos_like_cpp(pos);
