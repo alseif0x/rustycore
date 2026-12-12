@@ -124,3 +124,41 @@ fn ordinary_full_save_capture_without_native_death_operation_is_unchanged() {
     let (core, _, _) = fixture();
     assert!(capture(&core).is_some());
 }
+
+#[test]
+fn detached_save_projection_writes_canonical_health_directly_like_cpp() {
+    let (core, manager, handle) = fixture();
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |player| {
+            player.unit_mut().set_max_health(200);
+            player.unit_mut().set_health(75);
+        })
+        .expect("detached player handle should resolve");
+
+    let captured = capture(&core).expect("detached full save should capture");
+    assert_eq!(captured.header.health, 75);
+    assert_eq!(captured.header.max_health, 200);
+    assert_eq!(captured.request.character.health, 75);
+
+    let header = PlayerSaveOwnerAccessLikeCpp::header_like_cpp(&core)
+        .expect("detached header projection should resolve");
+    assert_eq!(header.health, 75);
+    assert_eq!(header.max_health, 200);
+
+    // Ghost (Dead) detached player writes health 1 directly without liveness clamping.
+    manager
+        .lock()
+        .unwrap()
+        .with_player_mut_like_cpp(handle, |player| {
+            player
+                .unit_mut()
+                .set_death_state(wow_constants::DeathState::Dead);
+            player.unit_mut().set_health(0);
+        })
+        .expect("detached player handle should resolve");
+    let ghost_captured = capture(&core).expect("detached ghost save should capture");
+    assert_eq!(ghost_captured.header.health, 1);
+    assert_eq!(ghost_captured.request.character.health, 1);
+}

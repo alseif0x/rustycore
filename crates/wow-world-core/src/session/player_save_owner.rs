@@ -16,7 +16,7 @@ use wow_entities::{
     PlayerEquipmentSetUpdateStateLikeCpp, PlayerSpellLoadState, PlayerTraitConfigSaveState,
     PlayerTraitConfigState,
 };
-use wow_map::{PlayerHandle, PlayerResidenceLikeCpp};
+use wow_map::PlayerHandle;
 use wow_persistence::{
     PlayerActionButtonSaveLikeCpp, PlayerActionButtonsSaveLikeCpp,
     PlayerCharacterCommittedGroupsLikeCpp, PlayerCharacterSaveRequestLikeCpp,
@@ -168,7 +168,7 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
             return None;
         }
         let manager = self.core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let residence = manager.player_residence_like_cpp(handle)?;
+        manager.player_residence_like_cpp(handle)?;
         manager.with_player_like_cpp(handle, |player| {
             if player.has_unresolved_native_death_operation() {
                 return None;
@@ -189,7 +189,7 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
             {
                 return None;
             }
-            let header = player_save_header_like_cpp(player, residence);
+            let header = player_save_header_like_cpp(player);
             if teleport.recovery == wow_entities::PlayerTransferRecovery::Terminal {
                 let world = player.unit().world();
                 if !world.position().is_valid_map_coord_like_cpp()
@@ -311,10 +311,8 @@ impl<'a> PlayerSaveOwnerAccessLikeCpp<'a> {
             return None;
         }
         let manager = core.canonical_map_manager.as_ref()?.lock().ok()?;
-        let residence = manager.player_residence_like_cpp(handle)?;
-        manager.with_player_like_cpp(handle, |player| {
-            player_save_header_like_cpp(player, residence)
-        })
+        manager.player_residence_like_cpp(handle)?;
+        manager.with_player_like_cpp(handle, player_save_header_like_cpp)
     }
 
     /// Resolve the legacy ownerless test fixture's canonical map projection without
@@ -579,10 +577,7 @@ impl PlayerSaveOperationAccessLikeCpp<'_> {
     }
 }
 
-fn player_save_header_like_cpp(
-    player: &Player,
-    residence: PlayerResidenceLikeCpp,
-) -> PlayerSaveToDbSnapshotLikeCpp {
+fn player_save_header_like_cpp(player: &Player) -> PlayerSaveToDbSnapshotLikeCpp {
     let teleport = &player.gameplay_state().teleport;
     let destination = (teleport.recovery != wow_entities::PlayerTransferRecovery::Terminal)
         .then(|| {
@@ -610,15 +605,10 @@ fn player_save_header_like_cpp(
     };
     let unit = player.unit();
     let max_health = unit.data().max_health.clamp(1, u64::from(u32::MAX)) as u32;
-    let health = match residence {
-        PlayerResidenceLikeCpp::Active(_) => {
-            // C++ Player::SaveToDB writes GetHealth() directly
-            // (Player.cpp:19422, 19557); BuildPlayerRepop leaves a ghost at
-            // health 1, so liveness is not a valid save-time filter.
-            unit.data().health.min(u64::from(u32::MAX)) as u32
-        }
-        PlayerResidenceLikeCpp::Detached => unit.data().health.min(u64::from(max_health)) as u32,
-    };
+    // C++ Player::SaveToDB writes GetHealth() directly regardless of map
+    // residence (Player.cpp:19422, 19557); BuildPlayerRepop leaves a ghost at
+    // health 1, so neither liveness nor Detached residence clamps save health.
+    let health = unit.data().health.min(u64::from(u32::MAX)) as u32;
     PlayerSaveToDbSnapshotLikeCpp {
         guid: player.guid(),
         map_id,
