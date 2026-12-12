@@ -232,7 +232,8 @@ fn gameobject_use_spellcaster_party_only_accepts_canonical_created_by_like_cpp()
     canonical.lock().unwrap().create_world_map(571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -304,7 +305,8 @@ fn gameobject_use_spell_focus_triggers_linked_trap_like_cpp() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 8);
 
-    assert!(session.use_represented_gameobject_spell_focus_like_cpp(
+    assert!(use_go_spell_focus(
+        &mut session,
         gameobject_guid,
         player_guid,
         555,
@@ -323,7 +325,8 @@ fn gameobject_use_spell_focus_triggers_linked_trap_like_cpp() {
     session
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
-    assert!(session.use_represented_gameobject_spell_focus_like_cpp(
+    assert!(use_go_spell_focus(
+        &mut session,
         gameobject_guid,
         player_guid,
         0,
@@ -436,21 +439,21 @@ async fn gameobject_use_goober_records_player_preamble_hooks_like_cpp() {
     session.set_player_position_like_cpp(position);
 
     assert!(
-        session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                777,
-                position,
-                player_guid,
-                wow_entities::GooberUseSource {
-                    page_id: 123,
-                    gossip_id: 456,
-                    event_id: 55,
-                    linked_trap_entry: 999,
-                    ..Default::default()
-                },
-            )
-            .await
+        use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            777,
+            position,
+            player_guid,
+            wow_entities::GooberUseSource {
+                page_id: 123,
+                gossip_id: 456,
+                event_id: 55,
+                linked_trap_entry: 999,
+                ..Default::default()
+            },
+        )
+        .await
     );
 
     let mut expected = (ServerOpcodes::PageText as u16).to_le_bytes().to_vec();
@@ -488,18 +491,18 @@ async fn gameobject_use_goober_records_player_preamble_hooks_like_cpp() {
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
     assert!(
-        session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                777,
-                position,
-                player_guid,
-                wow_entities::GooberUseSource {
-                    gossip_id: 456,
-                    ..Default::default()
-                },
-            )
-            .await
+        use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            777,
+            position,
+            player_guid,
+            wow_entities::GooberUseSource {
+                gossip_id: 456,
+                ..Default::default()
+            },
+        )
+        .await
     );
     assert_eq!(
         session
@@ -561,15 +564,15 @@ async fn gameobject_use_goober_tracking_event_objective_auto_rewards_like_cpp() 
     let _ = drain_server_opcodes(&send_rx);
 
     assert!(
-        session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                gameobject_entry,
-                Position::ZERO,
-                player_guid,
-                wow_entities::GooberUseSource::default(),
-            )
-            .await
+        use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            gameobject_entry,
+            Position::ZERO,
+            player_guid,
+            wow_entities::GooberUseSource::default(),
+        )
+        .await
     );
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
@@ -626,20 +629,20 @@ async fn gameobject_use_goober_quest_gate_matches_cpp_incomplete_requirement() {
     session.set_player_guid(Some(player_guid));
 
     assert!(
-        !session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                777,
-                Position::ZERO,
-                player_guid,
-                wow_entities::GooberUseSource {
-                    quest_id: 200,
-                    event_id: 55,
-                    linked_trap_entry: 999,
-                    ..Default::default()
-                },
-            )
-            .await
+        !use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            777,
+            Position::ZERO,
+            player_guid,
+            wow_entities::GooberUseSource {
+                quest_id: 200,
+                event_id: 55,
+                linked_trap_entry: 999,
+                ..Default::default()
+            },
+        )
+        .await
     );
     assert_eq!(
         session
@@ -677,19 +680,19 @@ async fn gameobject_use_goober_quest_gate_matches_cpp_incomplete_requirement() {
             },
         );
     assert!(
-        session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                777,
-                Position::ZERO,
-                player_guid,
-                wow_entities::GooberUseSource {
-                    quest_id: 200,
-                    linked_trap_entry: 999,
-                    ..Default::default()
-                },
-            )
-            .await
+        use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            777,
+            Position::ZERO,
+            player_guid,
+            wow_entities::GooberUseSource {
+                quest_id: 200,
+                linked_trap_entry: 999,
+                ..Default::default()
+            },
+        )
+        .await
     );
     assert_eq!(
         session
@@ -744,15 +747,15 @@ async fn gameobject_use_goober_kill_credit_filters_group_reward_distance_like_cp
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
     assert!(
-        session
-            .use_represented_gameobject_goober_preamble_like_cpp(
-                gameobject_guid,
-                777,
-                gameobject_position,
-                player_guid,
-                wow_entities::GooberUseSource::default(),
-            )
-            .await
+        use_go_goober_preamble(
+            &mut session,
+            gameobject_guid,
+            777,
+            gameobject_position,
+            player_guid,
+            wow_entities::GooberUseSource::default(),
+        )
+        .await
     );
 
     assert_eq!(

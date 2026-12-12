@@ -586,7 +586,7 @@ fn represented_spellclick_accepts_pet_guid_through_get_pet_like_cpp() {
         RepresentedCanSeeSpellClickOutcomeLikeCpp::Visible,
         "C++ ObjectAccessor::GetCreatureOrPetOrVehicle resolves pet GUIDs through GetPet"
     );
-    let plan = session.represented_handle_spell_click_plan_like_cpp(pet_guid);
+    let plan = spell_click_plan(&session, pet_guid);
     assert_eq!(plan.casts.len(), 1);
     assert_eq!(plan.casts[0].spell_id, 913);
     assert_eq!(
@@ -810,7 +810,7 @@ fn represented_handle_spellclick_plans_cast_flags_like_cpp() {
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
     );
 
-    let plan = session.represented_handle_spell_click_plan_like_cpp(creature_guid);
+    let plan = spell_click_plan(&session, creature_guid);
     assert_eq!(plan.casts.len(), 1);
     assert_eq!(plan.casts[0].spell_id, 904);
     assert_eq!(

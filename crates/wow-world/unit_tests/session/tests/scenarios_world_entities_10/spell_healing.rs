@@ -20,7 +20,7 @@ async fn spell_heal_syncs_canonical_creature_health_like_cpp() {
         })
         .unwrap();
 
-    session.apply_heal(None, guid, 7).await.unwrap();
+    apply_healing(&mut session, None, guid, 7).await.unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();
@@ -53,7 +53,7 @@ async fn spell_heal_skips_dead_creature_like_cpp() {
         })
         .unwrap();
 
-    session.apply_heal(None, guid, 7).await.unwrap();
+    apply_healing(&mut session, None, guid, 7).await.unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();
@@ -177,10 +177,14 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
     no_helpful_threat_store
         .insert_spell_misc_attributes_like_cpp(no_helpful_threat_spell_id, attributes);
     session.set_spell_store(Arc::new(no_helpful_threat_store));
-    session
-        .apply_heal(Some(no_helpful_threat_spell_id), player_guid, 10)
-        .await
-        .unwrap();
+    apply_healing(
+        &mut session,
+        Some(no_helpful_threat_spell_id),
+        player_guid,
+        10,
+    )
+    .await
+    .unwrap();
     assert_eq!(session.player_health_like_cpp(), 80);
     assert_eq!(
         manager

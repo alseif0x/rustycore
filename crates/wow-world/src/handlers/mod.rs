@@ -55,8 +55,6 @@ mod login_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
-mod player_cast_test_shims;
-#[cfg(test)]
 mod player_item_builders_test_shims;
 #[cfg(test)]
 mod player_items_test_shims;
@@ -75,8 +73,6 @@ mod session_leftovers_test_shims;
 #[cfg(test)]
 mod session_lifecycle_test_shims;
 #[cfg(test)]
-mod spell_effect_test_shims;
-#[cfg(test)]
 mod spell_execution_test_shims;
 #[cfg(test)]
 mod spellbook_test_shims;
@@ -90,8 +86,4 @@ pub(crate) mod test_support;
 #[cfg(test)]
 mod vendor_test_shims;
 #[cfg(test)]
-mod visibility_test_shims;
-#[cfg(test)]
 mod world_entities_registry_test_shims;
-#[cfg(test)]
-mod world_entities_test_shims;

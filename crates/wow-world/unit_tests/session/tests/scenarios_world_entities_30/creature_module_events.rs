@@ -45,7 +45,7 @@ async fn a_kill_reports_creature_died_once_on_the_next_lifecycle_phase() {
     );
     session.core.player_guid = Some(ObjectGuid::create_player(1, 9101));
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
     let first = run_canonical_creature_lifecycle_phase_recording_module_events_for_test_like_cpp(
         &canonical,
         &map_store,
@@ -77,7 +77,7 @@ async fn without_a_creature_module_nothing_is_copied() {
     let (mut session, canonical, guid) = creature_session(91_102, 40);
     let map_store = canonical_player_transfer_test_map_store_like_cpp();
     session.core.player_guid = Some(ObjectGuid::create_player(1, 9102));
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     let silent = run_canonical_creature_lifecycle_phase_for_test_like_cpp(
         &canonical,

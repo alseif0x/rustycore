@@ -648,7 +648,7 @@ async fn native_self_resurrect_obtain_failure_kicks_and_retains_before_bones_or_
         })
     ));
 
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
 
     assert_eq!(session.core.state, SessionState::Disconnecting);
     let native_player_state = session

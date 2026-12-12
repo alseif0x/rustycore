@@ -33,7 +33,8 @@ fn represented_gameobject_runtime_state_upserts_into_player_instance_like_cpp() 
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 7);
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         9_301,
@@ -68,7 +69,8 @@ fn represented_gameobject_runtime_state_uses_typed_canonical_map_object_like_cpp
 
     canonical.lock().unwrap().create_world_map(571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         guid,
         9001,
@@ -110,7 +112,8 @@ fn represented_gameobject_runtime_state_captures_canonical_linked_trap_guid_like
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         guid,
         9002,
@@ -335,7 +338,8 @@ fn represented_gameobject_phase_shift_applies_db_phase_and_visible_map_like_cpp(
     session.set_phase_group_store(phase_group_store);
     session.set_map_store(map_store);
     session.set_terrain_swap_store(terrain_swap_store);
-    session.record_represented_gameobject_db_phase_shift_like_cpp(
+    record_go_db_phase(
+        &mut session,
         guid,
         571,
         wow_world_core::phasing::PHASE_USE_FLAGS_INVERSE,
@@ -492,7 +496,7 @@ async fn spell_damage_syncs_canonical_creature_health() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
 
-    session.apply_damage(None, guid, 7).await.unwrap();
+    apply_dmg(&mut session, None, guid, 7).await.unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();
@@ -678,7 +682,9 @@ async fn spell_damage_no_threat_attributes_skip_engage_and_threat_like_cpp() {
         spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
         session.set_spell_store(Arc::new(spell_store));
 
-        session.apply_damage(Some(spell_id), guid, 7).await.unwrap();
+        apply_dmg(&mut session, Some(spell_id), guid, 7)
+            .await
+            .unwrap();
 
         let manager = manager.lock().unwrap();
         let creature = manager.find_creature(0, 0, guid).unwrap();
@@ -732,7 +738,9 @@ async fn spell_damage_no_threat_attributes_skip_engage_and_threat_like_cpp() {
         },
     ])));
 
-    session.apply_damage(Some(spell_id), guid, 7).await.unwrap();
+    apply_dmg(&mut session, Some(spell_id), guid, 7)
+        .await
+        .unwrap();
 
     let manager = manager.lock().unwrap();
     let creature = manager.find_creature(0, 0, guid).unwrap();
@@ -892,7 +900,7 @@ async fn spell_damage_kill_keeps_empty_creature_loot_non_lootable_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     let loot = session
         .loot

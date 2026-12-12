@@ -35,13 +35,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/visibility_test_shims.rs",
-      "observed_lines": 122,
-      "ceiling_lines": 122,
-      "split": "cfg(test) method-syntax entry points for the visibility bodies moved to wow-world-entities (visibility_session, #1363 slice 8a): send_nearby_creatures and update_visibility (moved verbatim from the cfg(test) impl of handlers/character/visibility/creatures.rs) and send_nearby_gameobjects, plus the four split_world_entities_* wrappers (creature aggro radius, creature create stats, gameobject DB phase shift and runtime state records) moved verbatim from session/world_entities/{aggro,creature_query,gameobject_overrides,gameobject_state}.rs because only the scenarios call them once the moved bodies make the split through the host. Mounted from handlers/mod.rs outside the character hotspot tree and marked #![cfg(test)] so the classifier counts it as test code. 2026-10-13 #1363 slice 8a: ratcheted at the live value from creation; each method is a one-call forward to the moved free function. Retire it by converting the scenario call sites to free-function calls; no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/vendor_test_shims.rs",
       "observed_lines": 137,
       "ceiling_lines": 137,
@@ -77,31 +70,10 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/spell_effect_test_shims.rs",
-      "observed_lines": 108,
-      "ceiling_lines": 108,
-      "split": "cfg(test) method-syntax entry points for the spell-effect bodies moved to wow-world-spell (effect_session, #1363 slice 9c): the #[cfg(test)] apply_damage entry that was nested in the production impl of session/spell_effects/effect_combat/damage_and_combat_application.rs (verbatim except that its call to the moved damage entry is a free call) and one-call forwards to the moved free functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 125 -> 108 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/spell_execution_test_shims.rs",
       "observed_lines": 191,
       "ceiling_lines": 191,
       "split": "cfg(test) method-syntax entry points for the spell execution moved to wow-world-spell (execution_session and effect_session, #1363 slice 9d): the five #[cfg(test)] overloads that were nested in the production impl of session/spell_effects/execution_overloads.rs (verbatim except that their calls to the moved execution entry points are free calls), the mount of that file's unit_tests execution_overloads test fixture, and one-call forwards to the moved free functions the scenarios and that fixture call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 231 -> 191 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/player_cast_test_shims.rs",
-      "observed_lines": 125,
-      "ceiling_lines": 125,
-      "split": "cfg(test) method-syntax entry points for the player cast, the spell handlers, the spell-click plan and the aura modifier moved to wow-world-spell (#1363 slice 9e): the four #[cfg(test)] overloads that were nested in the production impls of session/player_cast/state.rs, handlers/spell/ops_{1,2}.rs and session/spell_state/spell_click.rs (verbatim except that their calls to the moved entry points are free calls), one-call forwards to the moved functions the scenarios call (the aura modifier forward names the AuraHostLikeCpp provided method, which WorldSession does not override), the search_spell_focus_like_cpp split wrapper the scenarios still call (verbatim; its production caller moved and inlined it), and the session_test_reexports module of names only the session scenarios read. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-14 #1363 slice 9e: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-14 #1363 slice 10a: tightened 150 -> 128: the session_test_reexports module moved to the #![cfg(test)] session/test_reexports.rs (#1395 follow-up 1). 2026-10-17 #1363 final cleanup: tightened 128 -> 125 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/world_entities_test_shims.rs",
-      "observed_lines": 125,
-      "ceiling_lines": 125,
-      "split": "cfg(test) method-syntax entry points for the world-entity bodies moved to wow-world-entities (#1363 slice 10a): one-call forwards to the moved creature message-to-set gate, creature aura application, visible gameobject/creature queries and last-update visual despawn the scenarios and the creature F3 shim call, so no scenario call site changes; the scripted goober-preamble test entry moved verbatim from the cfg(test)-mounted session/world_entities/gameobject_use_scripted.rs (deleted); and the #[path] mounts of the per-type gameobject-use and creature-publication F3 shims (unit_tests/session/world_entities/{gameobject_use_types,creature_publication}/f3_shims.rs), which left the emptied gameobject_use_types.rs (deleted) and creature_publication.rs. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-14 #1363 slice 10a: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly.",
       "review_checkpoint": "1441:T4"
     },
     {

@@ -115,8 +115,7 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
 
     // The 30-point shield absorbs the whole 20-point heal, publishes the absorb
     // log and keeps 10 points.
-    session
-        .apply_heal(Some(91_620), player, 20)
+    apply_healing(&mut session, Some(91_620), player, 20)
         .await
         .expect("heal executes");
     assert_eq!(session.player_health_like_cpp(), 40);
@@ -162,8 +161,7 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
     // The remaining 10 points absorb half of the next heal and the spent shield
     // is removed.
     let _ = drain_server_packet_bytes(&send_rx);
-    session
-        .apply_heal(Some(91_620), player, 20)
+    apply_healing(&mut session, Some(91_620), player, 20)
         .await
         .expect("heal executes");
     assert_eq!(session.player_health_like_cpp(), 50);

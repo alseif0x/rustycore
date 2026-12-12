@@ -623,8 +623,7 @@ async fn implicit_destination_selection_uses_cpp_effect_order_before_spell_go() 
     );
     assert_eq!(packet_target.map_id, None);
     assert_eq!(
-        session
-            .represented_homebind_like_cpp()
+        player_homebind(&session)
             .expect("bind effect home snapshot")
             .position,
         home_position,

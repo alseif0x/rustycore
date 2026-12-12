@@ -32,33 +32,33 @@ fn represented_run_speed_minimum_speed_floor_applies_after_slow_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_010,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_011,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_012,
-            caster,
-            &minimum,
-            RepresentedAuraEffectLikeCpp::MinimumSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_010,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_011,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_012,
+        caster,
+        &minimum,
+        RepresentedAuraEffectLikeCpp::MinimumSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
@@ -112,33 +112,33 @@ fn represented_run_speed_minimum_speed_removal_recomputes_like_cpp() {
     spell_store.insert(20_015, minimum_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_013,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_014,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_015,
-            caster,
-            &minimum,
-            RepresentedAuraEffectLikeCpp::MinimumSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_013,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_014,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_015,
+        caster,
+        &minimum,
+        RepresentedAuraEffectLikeCpp::MinimumSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.25).abs() < 0.0001
@@ -181,24 +181,24 @@ fn represented_run_speed_minimum_speed_rate_floor_applies_before_slow_like_cpp()
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_016,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_017,
-            caster,
-            &minimum_rate,
-            RepresentedAuraEffectLikeCpp::MinimumSpeedRate,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_016,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_017,
+        caster,
+        &minimum_rate,
+        RepresentedAuraEffectLikeCpp::MinimumSpeedRate,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
@@ -239,24 +239,24 @@ fn represented_run_speed_minimum_speed_rate_removal_recomputes_like_cpp() {
     spell_store.insert(20_019, minimum_rate_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_018,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_019,
-            caster,
-            &minimum_rate,
-            RepresentedAuraEffectLikeCpp::MinimumSpeedRate,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_018,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_019,
+        caster,
+        &minimum_rate,
+        RepresentedAuraEffectLikeCpp::MinimumSpeedRate,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.0).abs() < 0.0001
@@ -393,8 +393,7 @@ fn canonical_visibility_uses_player_instance_cross_map_blocks_instance_zero_fall
             },
         );
 
-    let visible =
-        session.visible_gameobjects_from_canonical_map_like_cpp(571, &session_position, 100.0);
+    let visible = visible_gos_canonical(&session, 571, &session_position, 100.0);
 
     assert!(
         visible.is_none(),
@@ -439,7 +438,8 @@ async fn far_sight_update_visibility_falls_back_for_unsupported_seer_like_cpp() 
     session
         .ensure_canonical_world_map_for_current_player_like_cpp()
         .expect("canonical player map");
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_seer_guid,
         4930,
@@ -476,7 +476,7 @@ async fn far_sight_update_visibility_falls_back_for_unsupported_seer_like_cpp() 
         Some(player_position)
     );
 
-    session.update_visibility().await;
+    update_vis(&mut session).await;
 
     assert!(
         !session

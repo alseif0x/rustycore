@@ -530,7 +530,7 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
     let gcd_started = cast.cast_start_time;
     assert!(set_active_cast(&mut session, Some(cast)));
     session.mutate_cast_execution_like_cpp(|state| state.last_cast_time = Some(gcd_started));
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(
         session.last_spell_cast_time_like_cpp().flatten(),
@@ -544,7 +544,7 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
             ServerOpcodes::SpellFailedOther,
         ]
     );
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "failed cast is consumed exactly once"

@@ -89,7 +89,7 @@ async fn binder_activate_rejects_instanceable_map_like_cpp() {
         .handle_binder_activate(Hello { unit: innkeeper })
         .await;
 
-    assert!(session.represented_homebind_like_cpp().is_none());
+    assert!(player_homebind(&session).is_none());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::AuraUpdate],

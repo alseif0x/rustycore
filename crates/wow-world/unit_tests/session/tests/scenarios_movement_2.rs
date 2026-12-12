@@ -87,15 +87,15 @@ fn represented_mounted_flight_speed_removal_unsets_can_fly_when_last_source_like
     spell_store.insert(20_032, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_032,
-            caster,
-            &mounted_flight,
-            RepresentedAuraEffectLikeCpp::MountedFlightSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_032,
+        caster,
+        &mounted_flight,
+        RepresentedAuraEffectLikeCpp::MountedFlightSpeed,
+        30_000,
+    )
+    .unwrap();
     wow_world_spell::update_represented_flight_flags_for_flight_aura_like_cpp(&mut session, true);
     let slot = session
         .fixtures
@@ -140,15 +140,15 @@ fn represented_swim_speed_increase_updates_move_swim_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_029,
-            caster,
-            &swim,
-            RepresentedAuraEffectLikeCpp::SwimSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_029,
+        caster,
+        &swim,
+        RepresentedAuraEffectLikeCpp::SwimSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_swim_speed_rate_like_cpp();
 
     assert!(
@@ -179,15 +179,15 @@ fn represented_swim_speed_removal_recomputes_like_cpp() {
     spell_store.insert(20_030, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_030,
-            caster,
-            &swim,
-            RepresentedAuraEffectLikeCpp::SwimSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_030,
+        caster,
+        &swim,
+        RepresentedAuraEffectLikeCpp::SwimSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_swim_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 7.083333).abs()
@@ -239,33 +239,33 @@ fn represented_forward_speed_slow_applies_to_swim_and_flight_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_031,
-            caster,
-            &swim,
-            RepresentedAuraEffectLikeCpp::SwimSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_032,
-            caster,
-            &flight,
-            RepresentedAuraEffectLikeCpp::FlightSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_033,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_031,
+        caster,
+        &swim,
+        RepresentedAuraEffectLikeCpp::SwimSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_032,
+        caster,
+        &flight,
+        RepresentedAuraEffectLikeCpp::FlightSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_033,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_forward_speed_rates_like_cpp();
 
     assert!(
@@ -315,42 +315,42 @@ fn represented_forward_speed_cap_and_minimum_floor_apply_to_swim_and_flight_like
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_034,
-            caster,
-            &swim,
-            RepresentedAuraEffectLikeCpp::SwimSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_035,
-            caster,
-            &flight,
-            RepresentedAuraEffectLikeCpp::FlightSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_036,
-            caster,
-            &normal_cap,
-            RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_037,
-            caster,
-            &minimum,
-            RepresentedAuraEffectLikeCpp::MinimumSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_034,
+        caster,
+        &swim,
+        RepresentedAuraEffectLikeCpp::SwimSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_035,
+        caster,
+        &flight,
+        RepresentedAuraEffectLikeCpp::FlightSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_036,
+        caster,
+        &normal_cap,
+        RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_037,
+        caster,
+        &minimum,
+        RepresentedAuraEffectLikeCpp::MinimumSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_forward_speed_rates_like_cpp();
 
     assert!(
@@ -376,15 +376,15 @@ fn represented_backward_speed_slow_updates_all_backward_move_types_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_038,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_038,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_backward_speed_rates_like_cpp();
 
     assert!(
@@ -425,15 +425,15 @@ fn represented_backward_speed_slow_removal_restores_base_speeds_like_cpp() {
     spell_store.insert(20_039, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_039,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_039,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_backward_speed_rates_like_cpp();
     let _ = drain_server_opcodes(&send_rx);
     let slow_slot = session
@@ -493,33 +493,33 @@ fn represented_normal_run_speed_uses_cpp_stack_and_not_stack_order_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_001,
-            caster,
-            &main,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_002,
-            caster,
-            &stack,
-            RepresentedAuraEffectLikeCpp::SpeedAlways,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_003,
-            caster,
-            &not_stack,
-            RepresentedAuraEffectLikeCpp::SpeedNotStack,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_001,
+        caster,
+        &main,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_002,
+        caster,
+        &stack,
+        RepresentedAuraEffectLikeCpp::SpeedAlways,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_003,
+        caster,
+        &not_stack,
+        RepresentedAuraEffectLikeCpp::SpeedNotStack,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
@@ -547,15 +547,15 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
         effect_index: 0,
         ..Default::default()
     };
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_004,
-            caster,
-            &normal,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_004,
+        caster,
+        &normal,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001
@@ -657,33 +657,33 @@ fn represented_run_speed_applies_cpp_strongest_slow_after_positive_bonus_like_cp
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_005,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_006,
-            caster,
-            &weak_slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_007,
-            caster,
-            &strong_slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_005,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_006,
+        caster,
+        &weak_slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_007,
+        caster,
+        &strong_slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
@@ -723,24 +723,24 @@ fn represented_run_speed_slow_removal_recomputes_like_cpp() {
     slow_info.effects = vec![slow.clone()];
     spell_store.insert(20_009, slow_info);
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_008,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_009,
-            caster,
-            &slow,
-            RepresentedAuraEffectLikeCpp::DecreaseSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_008,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_009,
+        caster,
+        &slow,
+        RepresentedAuraEffectLikeCpp::DecreaseSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 7.0).abs() < 0.0001
@@ -783,24 +783,24 @@ fn represented_run_speed_use_normal_movement_speed_caps_before_slow_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_020,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_021,
-            caster,
-            &normal_cap,
-            RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_020,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_021,
+        caster,
+        &normal_cap,
+        RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
@@ -841,24 +841,24 @@ fn represented_run_speed_use_normal_movement_speed_removal_recomputes_like_cpp()
     spell_store.insert(20_023, normal_cap_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_022,
-            caster,
-            &speed,
-            RepresentedAuraEffectLikeCpp::Speed,
-            30_000,
-        )
-        .unwrap();
-    session
-        .apply_represented_aura_modifier_like_cpp(
-            20_023,
-            caster,
-            &normal_cap,
-            RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
-            30_000,
-        )
-        .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_022,
+        caster,
+        &speed,
+        RepresentedAuraEffectLikeCpp::Speed,
+        30_000,
+    )
+    .unwrap();
+    apply_aura_mod(
+        &mut session,
+        20_023,
+        caster,
+        &normal_cap,
+        RepresentedAuraEffectLikeCpp::UseNormalMovementSpeed,
+        30_000,
+    )
+    .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.0).abs() < 0.0001

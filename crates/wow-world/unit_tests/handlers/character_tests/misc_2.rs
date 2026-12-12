@@ -178,7 +178,7 @@ async fn binder_activate_sets_current_homebind_and_sends_bind_packets_like_cpp()
     let cast_time_upper_bound = crate::session::game_time_ms_like_cpp();
 
     assert_eq!(
-        session.represented_homebind_like_cpp(),
+        player_homebind(&session),
         Some(RepresentedHomebindLikeCpp {
             map_id: 571,
             area_id: 34,
@@ -269,7 +269,7 @@ async fn binder_activate_rejects_non_innkeeper_like_cpp() {
         .handle_binder_activate(Hello { unit: creature })
         .await;
 
-    assert!(session.represented_homebind_like_cpp().is_none());
+    assert!(player_homebind(&session).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -298,7 +298,7 @@ async fn binder_activate_rejects_player_outside_world_like_cpp() {
         .handle_binder_activate(Hello { unit: innkeeper })
         .await;
 
-    assert!(session.represented_homebind_like_cpp().is_none());
+    assert!(player_homebind(&session).is_none());
     assert!(
         send_rx.try_recv().is_err(),
         "C++ returns before interaction, bind mutation, and packets when Player::IsInWorld is false"
@@ -330,7 +330,7 @@ async fn binder_activate_rejects_player_missing_from_canonical_world_like_cpp() 
         .handle_binder_activate(Hello { unit: innkeeper })
         .await;
 
-    assert!(session.represented_homebind_like_cpp().is_none());
+    assert!(player_homebind(&session).is_none());
     assert!(
         send_rx.try_recv().is_err(),
         "C++ Player::IsInWorld is false after removal even while the session still has an alive player controller"

@@ -422,8 +422,7 @@ fn add_farsight_session_caller_preserves_destination_radius_duration_like_cpp() 
         ..Default::default()
     };
 
-    let outcome = session
-        .apply_effect_add_farsight_like_cpp(spell_id, &effect, &target_data, 678, 1500)
+    let outcome = add_farsight(&mut session, spell_id, &effect, &target_data, 678, 1500)
         .expect("canonical map/player/destination should create farsight object");
 
     assert_eq!(
@@ -458,15 +457,15 @@ fn add_farsight_session_caller_requires_destination_like_cpp() {
     };
 
     assert!(
-        session
-            .apply_effect_add_farsight_like_cpp(
-                12_345,
-                &effect,
-                &SpellTargetData::default(),
-                678,
-                1500,
-            )
-            .is_none()
+        add_farsight(
+            &mut session,
+            12_345,
+            &effect,
+            &SpellTargetData::default(),
+            678,
+            1500,
+        )
+        .is_none()
     );
 }
 #[tokio::test]

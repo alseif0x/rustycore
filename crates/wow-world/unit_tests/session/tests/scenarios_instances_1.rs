@@ -854,7 +854,7 @@ async fn bind_uses_cross_map_db_destination_and_misc_area_like_cpp() {
         .expect("TARGET_DEST_DB bind should execute");
 
     assert_eq!(
-        session.represented_homebind_like_cpp(),
+        player_homebind(&session),
         Some(RepresentedHomebindLikeCpp {
             map_id: 1,
             area_id: 777,

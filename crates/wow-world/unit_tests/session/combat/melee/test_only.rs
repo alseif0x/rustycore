@@ -370,9 +370,8 @@ impl WorldSession {
         let Some(target_guid) = target_guid else {
             return [RepresentedMeleeDamageBonusLikeCpp::NONE; 2];
         };
-        let creature_type_mask = self.represented_target_creature_type_mask_like_cpp(target_guid);
-        let victim_aura_state_mask = self.represented_target_aura_state_mask_like_cpp(target_guid);
-        let victim_mechanic_mask = self.represented_target_mechanic_mask_like_cpp(target_guid);
+        let (creature_type_mask, victim_aura_state_mask, victim_mechanic_mask) =
+            crate::handlers::test_support::session_helpers::target_masks(self, target_guid);
         let base_attack_speed = self
             .core
             .canonical_player_snapshot_like_cpp(|player| player.unit().base_attack_speed())

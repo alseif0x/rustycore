@@ -112,7 +112,7 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
         })
         .expect("owned Player with an admitted self-res spell");
 
-    session.handle_self_res(int32_spell_packet(spell_id)).await;
+    self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
     assert!(session.player_is_alive_like_cpp());
     assert_eq!(session.player_health_like_cpp(), 35);
@@ -137,13 +137,11 @@ async fn cast_spell_applies_embedded_move_update_like_cpp() {
     session.set_known_spells_like_cpp(vec![spell_id]);
     session.set_spell_store(basic_spell_store([spell_id]));
 
-    session
-        .handle_cast_spell(cast_spell_packet_with_move_update(
-            spell_id,
-            player_guid,
-            Some(move_update),
-        ))
-        .await;
+    cast_spell_pkt(
+        &mut session,
+        cast_spell_packet_with_move_update(spell_id, player_guid, Some(move_update)),
+    )
+    .await;
 
     assert_eq!(session.player_position_like_cpp(), Some(moved_position));
 }
@@ -163,9 +161,11 @@ async fn cast_spell_uses_represented_override_spell_info_like_cpp() {
         override_spell_id,
     );
 
-    session
-        .handle_cast_spell(cast_spell_packet(original_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(
+        &mut session,
+        cast_spell_packet(original_spell_id, player_guid),
+    )
+    .await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 3);
@@ -199,9 +199,11 @@ async fn cast_spell_falls_back_when_represented_override_missing_like_cpp() {
         missing_override_spell_id,
     );
 
-    session
-        .handle_cast_spell(cast_spell_packet(original_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(
+        &mut session,
+        cast_spell_packet(original_spell_id, player_guid),
+    )
+    .await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 3);
@@ -232,9 +234,7 @@ async fn cast_spell_with_mana_cost_deducts_power_like_cpp() {
         spell_id, 50, 10.0,
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
@@ -286,9 +286,7 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
         spell_id, 50, 10.0,
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert_eq!(canonical_player_mana_like_cpp(&mut session), 350);
     assert_eq!(
@@ -334,9 +332,7 @@ async fn cast_spell_with_insufficient_mana_fails_no_power_like_cpp() {
         spell_id, 50, 10.0,
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
@@ -367,9 +363,7 @@ async fn cast_spell_late_check_failure_does_not_deduct_power_like_cpp() {
         spell_id, 150,
     ));
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
@@ -418,7 +412,7 @@ async fn retained_direct_cast_late_power_failure_restores_legacy_timestamp() {
         }
     });
 
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
 
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(canonical_player_mana_like_cpp(&mut session), 149);
@@ -446,9 +440,7 @@ async fn cast_spell_rejects_gcd_outside_spell_queue_window_like_cpp() {
         state.last_cast_time = Some(std::time::Instant::now())
     });
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -472,9 +464,7 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_200))
     });
 
-    session
-        .handle_cast_spell(cast_spell_packet(spell_id, player_guid))
-        .await;
+    cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(
         session
@@ -509,9 +499,11 @@ async fn cast_spell_rejects_active_cast_outside_spell_queue_window_like_cpp() {
     session.set_spell_store(basic_spell_store([12_345, queued_spell_id]));
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
 
-    session
-        .handle_cast_spell(cast_spell_packet(queued_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(
+        &mut session,
+        cast_spell_packet(queued_spell_id, player_guid),
+    )
+    .await;
 
     assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
     let packets = drain_server_packet_bytes(&send_rx);
@@ -538,9 +530,11 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
         }
     });
 
-    session
-        .handle_cast_spell(cast_spell_packet(queued_spell_id, player_guid))
-        .await;
+    cast_spell_pkt(
+        &mut session,
+        cast_spell_packet(queued_spell_id, player_guid),
+    )
+    .await;
 
     assert!(
         session
@@ -556,7 +550,7 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
                 std::time::Instant::now() - std::time::Duration::from_millis(30_000);
         }
     });
-    session.tick_active_spell_cast().await;
+    tick_active_cast(&mut session).await;
     session.tick_pending_spell_cast_request_like_cpp().await;
 
     assert!(session.pending_spell_cast_for_test_like_cpp().is_none());

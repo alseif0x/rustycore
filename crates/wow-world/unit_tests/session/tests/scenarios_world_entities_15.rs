@@ -346,7 +346,8 @@ fn gameobject_use_fishing_node_success_clears_canonical_spell_id_like_cpp() {
     canonical.lock().unwrap().create_world_map(571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -392,7 +393,8 @@ fn gameobject_use_fishing_node_junk_keeps_canonical_spell_id_like_cpp() {
     canonical.lock().unwrap().create_world_map(571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.core.current_map_id = 571;
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -444,7 +446,8 @@ fn gameobject_use_fishing_node_wrong_owner_keeps_canonical_spell_id_like_cpp() {
         gameobject_guid,
         owner_guid,
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         777,
@@ -526,14 +529,16 @@ fn gameobject_use_fishing_node_finds_nearest_represented_fishing_hole_like_cpp()
     let nearest_hole_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 779, 60);
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         gameobject_guid.entry(),
         Position::ZERO,
         wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as u8,
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         farther_hole_guid,
         farther_hole_guid.entry(),
@@ -543,7 +548,8 @@ fn gameobject_use_fishing_node_finds_nearest_represented_fishing_hole_like_cpp()
     session
         .world_entities
         .record_represented_fishing_hole_radius_like_cpp(farther_hole_guid, 20);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         nearest_hole_guid,
         nearest_hole_guid.entry(),
@@ -600,14 +606,16 @@ fn gameobject_use_fishing_node_requires_fishing_hole_radius_like_cpp() {
     let fishing_hole_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 778, 62);
 
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         gameobject_guid,
         gameobject_guid.entry(),
         Position::ZERO,
         wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as u8,
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         fishing_hole_guid,
         fishing_hole_guid.entry(),
@@ -845,7 +853,8 @@ fn quest_giver_query_gameobject_inactive_ender_falls_through_to_same_starter_lik
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 778, position);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go_runtime(
+        &mut session,
         571,
         source_guid,
         778,

@@ -373,7 +373,7 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
         &mut session,
         original
     ));
-    assert_eq!(session.represented_homebind_like_cpp(), Some(original));
+    assert_eq!(player_homebind(&session), Some(original));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -383,7 +383,7 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.represented_homebind_like_cpp(), Some(original));
+    assert_eq!(player_homebind(&session), Some(original));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -398,7 +398,7 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.represented_homebind_like_cpp(), None);
+    assert_eq!(player_homebind(&session), None);
     assert!(!wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
         original

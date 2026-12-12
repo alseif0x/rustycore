@@ -78,9 +78,9 @@ async fn a_player_kill_raises_creature_kill_once_with_no_map_lock() {
         })
         .expect("live creature");
 
-    session.apply_damage(None, guid, 100).await.unwrap();
+    apply_dmg(&mut session, None, guid, 100).await.unwrap();
     // A second blow on the corpse is no second `JUST_DIED`.
-    let _ = session.apply_damage(None, guid, 100).await;
+    let _ = apply_dmg(&mut session, None, guid, 100).await;
 
     assert_eq!(
         *probe.seen.lock().unwrap(),
@@ -103,7 +103,7 @@ async fn damage_that_does_not_kill_raises_no_creature_kill() {
     register_test_creature(&mut session, manager.clone(), guid, 400);
     let probe = install_kill_probe(&mut session, manager);
 
-    session.apply_damage(None, guid, 10).await.unwrap();
+    apply_dmg(&mut session, None, guid, 10).await.unwrap();
 
     assert!(probe.seen.lock().unwrap().is_empty());
 }

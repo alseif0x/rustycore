@@ -23,10 +23,10 @@ async fn process_pending_shared_chest_restock_syncs_state_to_same_map_viewers_li
     session.set_player_guid(Some(player_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
     session.set_player_registry(player_registry);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         chest_guid,
-        chest_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );

@@ -437,10 +437,10 @@ fn gameobject_loot_distance_uses_display_box_when_db2_exists_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let gameobject_guid = test_gameobject_guid(19_041);
     session.set_player_guid(Some(player_guid));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         gameobject_guid,
-        gameobject_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -492,10 +492,10 @@ fn gameobject_loot_distance_uses_spell_lock_range_like_cpp() {
     let gameobject_guid = test_gameobject_guid(19_042);
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::xyz(11.0, 0.0, 0.0));
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         gameobject_guid,
-        gameobject_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -575,10 +575,10 @@ fn gameobject_loot_distance_uses_known_open_lock_skill_spell_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::xyz(8.0, 0.0, 0.0));
     session.set_known_spells_like_cpp(vec![8001]);
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         gameobject_guid,
-        gameobject_guid.entry(),
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
@@ -728,10 +728,10 @@ async fn loot_item_gameobject_too_far_uses_cpp_release() {
         AccessorObjectKind::GameObject,
         canonical_world_object(loot_guid, 0, go_position),
     );
-    session.record_represented_gameobject_runtime_state_like_cpp(
+    record_go(
+        &mut session,
         0,
         loot_guid,
-        loot_guid.entry(),
         go_position,
         GAMEOBJECT_TYPE_CHEST as u8,
     );

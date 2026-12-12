@@ -607,17 +607,17 @@ fn creature_aggro_radius_uses_faction_template_neutral_to_all_like_cpp() {
     ));
 
     assert_eq!(
-        session.creature_aggro_radius_for_faction_template_like_cpp(10, 15.0),
+        creature_aggro_radius(&session, 10, 15.0),
         0.0,
         "C++ WorldObject::IsNeutralToAll returns true when FactionTemplate::Faction is 0"
     );
     assert_eq!(
-        session.creature_aggro_radius_for_faction_template_like_cpp(11, 15.0),
+        creature_aggro_radius(&session, 11, 15.0),
         0.0,
         "C++ falls through to FactionTemplate::IsNeutralToAll when raw Faction has no reputation row"
     );
     assert_eq!(
-        session.creature_aggro_radius_for_faction_template_like_cpp(12, 15.0),
+        creature_aggro_radius(&session, 12, 15.0),
         15.0,
         "enemy relations are not neutral-to-all and must keep normal aggro"
     );
@@ -626,7 +626,7 @@ fn creature_aggro_radius_uses_faction_template_neutral_to_all_like_cpp() {
         FactionEntry::for_test_like_cpp(72, 1),
     ])));
     assert_eq!(
-        session.creature_aggro_radius_for_faction_template_like_cpp(11, 15.0),
+        creature_aggro_radius(&session, 11, 15.0),
         15.0,
         "C++ treats faction rows with a reputation index as non-neutral"
     );
@@ -786,7 +786,8 @@ fn gameobject_use_door_or_button_matches_cpp_ready_gate_and_state_switch() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 7);
 
-    assert!(session.use_represented_gameobject_door_or_button_like_cpp(
+    assert!(use_go_door_or_button(
+        &mut session,
         gameobject_guid,
         player_guid,
         3000,
@@ -816,7 +817,8 @@ fn gameobject_use_door_or_button_matches_cpp_ready_gate_and_state_switch() {
         }]
     );
 
-    assert!(!session.use_represented_gameobject_door_or_button_like_cpp(
+    assert!(!use_go_door_or_button(
+        &mut session,
         gameobject_guid,
         player_guid,
         3000,
@@ -836,19 +838,20 @@ fn gameobject_door_or_button_tick_resets_after_cooldown_like_cpp() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 72);
 
-    assert!(session.use_represented_gameobject_door_or_button_like_cpp(
+    assert!(use_go_door_or_button(
+        &mut session,
         gameobject_guid,
         player_guid,
         3000,
     ));
-    assert!(!session.tick_represented_gameobject_door_or_button_like_cpp(gameobject_guid));
+    assert!(!tick_go_door_or_button(&mut session, gameobject_guid));
     session
         .world_entities
         .represented_gameobject_use_state_mut_like_cpp(gameobject_guid)
         .unwrap()
         .cooldown_until = Some(Instant::now() - Duration::from_millis(1));
 
-    assert!(session.tick_represented_gameobject_door_or_button_like_cpp(gameobject_guid));
+    assert!(tick_go_door_or_button(&mut session, gameobject_guid));
     let state = session
         .world_entities
         .represented_gameobject_use_state_like_cpp(gameobject_guid)
@@ -878,7 +881,8 @@ fn gameobject_use_trap_matches_cpp_spell_cooldown_and_charges() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 8);
 
-    assert!(session.use_represented_gameobject_trap_like_cpp(
+    assert!(use_go_trap(
+        &mut session,
         gameobject_guid,
         player_guid,
         wow_entities::TrapUseSource {
@@ -914,7 +918,8 @@ fn gameobject_use_trap_matches_cpp_spell_cooldown_and_charges() {
         ]
     );
 
-    assert!(!session.use_represented_gameobject_trap_like_cpp(
+    assert!(!use_go_trap(
+        &mut session,
         gameobject_guid,
         player_guid,
         wow_entities::TrapUseSource {
