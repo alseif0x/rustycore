@@ -448,9 +448,7 @@ async fn three_only_catalog_selects_ghost_loaded_effects_and_removal() {
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Run) - base_run * 1.5).abs() < 0.0001);
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Swim) - base_swim * 1.5).abs() < 0.0001);
 
-    fixture
-        .session
-        .remove_aura(ghost.slot)
+    remove_aura(&mut fixture.session, ghost.slot)
         .expect("remove Ghost using its original difficulty");
     assert!(!is_ghost_flag_set(&fixture));
     assert_eq!(ghost_visibility(&fixture), (1, 1));
@@ -498,14 +496,10 @@ async fn ghost_wisp_consumers_ignore_conflicting_zero_metadata_on_the_current_ma
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Run) - base_run * 1.75).abs() < 0.0001);
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Swim) - base_swim * 1.75).abs() < 0.0001);
 
-    fixture
-        .session
-        .remove_aura(wisp.slot)
+    remove_aura(&mut fixture.session, wisp.slot)
         .expect("removal selects Wisp metadata from the stored difficulty");
     assert_eq!(player_display(&fixture), 1_000);
-    fixture
-        .session
-        .remove_aura(ghost.slot)
+    remove_aura(&mut fixture.session, ghost.slot)
         .expect("removal selects Ghost metadata from the stored difficulty");
     assert!(!is_ghost_flag_set(&fixture));
     assert_eq!(ghost_visibility(&fixture), (1, 1));
@@ -745,7 +739,7 @@ async fn ghost_wisp_removal_rejects_a_missing_original_key_before_mutation() {
             .is_err()
     );
     assert_eq!(aura_update_pending(&fixture, aura.slot), before_pending);
-    assert!(fixture.session.remove_aura(aura.slot).is_err());
+    assert!(remove_aura(&mut fixture.session, aura.slot).is_err());
     assert_eq!(application(&fixture, WISP).slot, aura.slot);
     assert_eq!(player_display(&fixture), before_display);
     assert_eq!(player_speed(&fixture, UnitMoveTypeLikeCpp::Run), before_run);
@@ -774,7 +768,7 @@ async fn ghost_wisp_removal_rejects_a_malformed_original_difficulty_graph_before
             .is_err()
     );
     assert_eq!(aura_update_pending(&fixture, aura.slot), before_pending);
-    assert!(fixture.session.remove_aura(aura.slot).is_err());
+    assert!(remove_aura(&mut fixture.session, aura.slot).is_err());
     assert_eq!(application(&fixture, WISP).slot, aura.slot);
     assert_eq!(player_display(&fixture), before_display);
     assert_eq!(player_speed(&fixture, UnitMoveTypeLikeCpp::Run), before_run);
@@ -806,7 +800,7 @@ async fn ghost_wisp_removal_rejects_a_missing_active_effect_before_mutation() {
             .is_err()
     );
     assert_eq!(aura_update_pending(&fixture, aura.slot), before_pending);
-    assert!(fixture.session.remove_aura(aura.slot).is_err());
+    assert!(remove_aura(&mut fixture.session, aura.slot).is_err());
     assert_eq!(application(&fixture, WISP).slot, aura.slot);
     assert_eq!(player_display(&fixture), before_display);
     assert_eq!(player_speed(&fixture, UnitMoveTypeLikeCpp::Run), before_run);

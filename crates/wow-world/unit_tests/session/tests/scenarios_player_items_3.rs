@@ -28,7 +28,7 @@ fn represented_condition_total_avg_item_level_rejects_twohand_candidate_with_off
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
@@ -209,7 +209,7 @@ fn represented_condition_total_avg_item_level_counts_contained_items_for_max_cou
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -376,7 +376,7 @@ fn represented_condition_total_avg_item_level_uses_represented_bag_contents_like
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -497,7 +497,7 @@ fn represented_condition_total_avg_item_level_uses_represented_bank_item_like_cp
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -598,7 +598,7 @@ fn represented_condition_total_avg_item_level_uses_represented_bank_bag_contents
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -721,7 +721,7 @@ fn represented_condition_total_avg_item_level_uses_represented_reagent_bank_cont
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -840,7 +840,7 @@ fn represented_condition_total_avg_item_level_does_not_count_same_ring_twice_lik
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             ring_item_id,

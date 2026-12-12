@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
+    ensure_world_map, set_complete_override_spells, set_complete_spell_rows,
+    set_complete_spell_traits, set_known_spells,
 };
 
 pub(crate) struct SagaFixtureLikeCpp {
@@ -302,13 +303,11 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
             Vec::new(),
         ),
     ));
-    session.set_known_spells_like_cpp(Vec::new());
+    set_known_spells(&mut session, Vec::new());
     assert!(set_complete_spell_rows(&mut session, []));
     assert!(set_complete_spell_traits(&mut session, []));
     assert!(set_complete_override_spells(&mut session, []));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     // Production login hydrates Player::SetFactionForRace before the
     // trainer can be used. This synthetic fixture has no ChrRaces store,
     // so install that canonical interaction prerequisite explicitly.

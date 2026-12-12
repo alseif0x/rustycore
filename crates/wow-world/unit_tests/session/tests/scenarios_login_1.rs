@@ -70,7 +70,7 @@ fn represented_player_condition_context_uses_live_session_state_like_cpp() {
     session.fixtures.identity.player_race = 1;
     session.fixtures.identity.player_class = 2;
     session.fixtures.identity.player_gender = 1;
-    session.set_known_spells_like_cpp(vec![635, -1, 19740]);
+    set_known_spells(&mut session, vec![635, -1, 19740]);
     session
         .set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75), (333, 125)]));
     session.inventory.insert_player_currency_for_test_like_cpp(
@@ -155,7 +155,7 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
     session.core.current_map_id = 1;
     install_canonical_player_owner_for_test(&mut session, 1, 0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 77);
-    session.set_known_spells_like_cpp(vec![456]);
+    set_known_spells(&mut session, vec![456]);
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(123, 0)]);
     let mut spell_info = test_spell_info_like_cpp(123);
     spell_info.effects = vec![wow_data::SpellEffectInfo {
@@ -268,7 +268,7 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
         wow_data::MountCapabilityRejectLikeCpp::RidingSkill
     );
     session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
-    session.set_known_spells_like_cpp(vec![]);
+    set_known_spells(&mut session, vec![]);
     assert_eq!(
         mount_cap_selection_for_type(&session, 7, 75, None, false, false).unwrap_err(),
         wow_data::MountCapabilityRejectLikeCpp::KnownSpell
@@ -301,7 +301,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
 
     session.set_player_gold_like_cpp(1234);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(55);
-    session.set_known_spells_like_cpp(vec![118, 133]);
+    set_known_spells(&mut session, vec![118, 133]);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
 
     let moved = Position::new(5.0, 6.0, 7.0, 8.0);
@@ -440,7 +440,7 @@ fn offline_rested_xp_login_does_not_modify_current_health_or_power_like_cpp() {
     session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.set_player_health_like_cpp(41, 100);
-    session.set_loaded_player_powers_like_cpp([17, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [17, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, true);
@@ -562,7 +562,11 @@ fn ffa_realm_login_sets_ffa_only_for_non_resting_non_gm_player_like_cpp() {
         session.set_ffa_pvp_realm_like_cpp(true);
         session.set_player_game_master_like_cpp(game_master);
         if resting {
-            assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42,));
+            assert!(set_rest_flag(
+                &mut session,
+                REST_FLAG_IN_TAVERN_LIKE_CPP,
+                42,
+            ));
         }
         let _ = drain_server_packet_bytes(&send_rx);
 
@@ -801,8 +805,7 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
         .unwrap();
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    let update = session
-        .upgrade_account_heirloom_like_cpp(44_000, 90_002)
+    let update = upgrade_account_heirloom(&mut session, 44_000, 90_002)
         .expect("known owned heirloom should upgrade");
 
     assert_eq!(
@@ -834,11 +837,7 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
     );
 
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
-    assert!(
-        session
-            .upgrade_account_heirloom_like_cpp(44_000, 123_456)
-            .is_some()
-    );
+    assert!(upgrade_account_heirloom(&mut session, 44_000, 123_456).is_some());
     assert_eq!(
         session.account_heirloom_rows_like_cpp(),
         vec![(44_000, 0x03)]

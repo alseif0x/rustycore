@@ -131,10 +131,7 @@ async fn loaded_ghost_speed_subset_obeys_spell_debuff_and_does_not_set_ghost_fla
         "effect 0 / aura 95 was inactive"
     );
 
-    fixture
-        .session
-        .remove_aura(ghost.slot)
-        .expect("remove speed subset");
+    remove_aura(&mut fixture.session, ghost.slot).expect("remove speed subset");
     assert!(!is_ghost_flag_set(&fixture));
     assert!(aura_authority(&fixture));
 }
@@ -179,15 +176,12 @@ async fn active_ghost_flag_clears_only_after_the_last_ghost_effect_application()
         })
         .expect("canonical Player");
 
-    fixture
-        .session
-        .remove_aura(primary.slot)
-        .expect("remove first source");
+    remove_aura(&mut fixture.session, primary.slot).expect("remove first source");
     assert!(
         is_ghost_flag_set(&fixture),
         "another active aura 95 remains"
     );
-    fixture.session.remove_aura(7).expect("remove final source");
+    remove_aura(&mut fixture.session, 7).expect("remove final source");
     assert!(!is_ghost_flag_set(&fixture));
 
     let mut foreign = super::fixture();
@@ -202,10 +196,7 @@ async fn active_ghost_flag_clears_only_after_the_last_ghost_effect_application()
         "foreign source has no NOCASTER flag"
     );
     assert!(is_ghost_flag_set(&foreign));
-    foreign
-        .session
-        .remove_aura(application.slot)
-        .expect("remove foreign source");
+    remove_aura(&mut foreign.session, application.slot).expect("remove foreign source");
     assert!(!is_ghost_flag_set(&foreign));
 }
 
@@ -270,10 +261,7 @@ async fn loaded_wisp_speed_subset_preserves_another_transform() {
             .is_some_and(|effects| effects.iter().any(|effect| effect.slot == wisp.slot))
     );
 
-    fixture
-        .session
-        .remove_aura(wisp.slot)
-        .expect("remove Wisp speed subset");
+    remove_aura(&mut fixture.session, wisp.slot).expect("remove Wisp speed subset");
     assert_eq!(player_display(&fixture), 1_826);
     assert!(
         applications(&fixture)
@@ -322,10 +310,7 @@ async fn loaded_wisp_transform_without_recalculation_uses_stored_amount() {
     assert_eq!(saved_wisp.auras[0].recalculate_mask, 0);
     assert_eq!(saved_wisp.auras[0].effects[0].amount, 17);
 
-    fixture
-        .session
-        .remove_aura(wisp.slot)
-        .expect("remove Wisp transform");
+    remove_aura(&mut fixture.session, wisp.slot).expect("remove Wisp transform");
     assert_eq!(player_display(&fixture), 1_000);
 }
 
@@ -769,7 +754,7 @@ async fn direct_removal_rejects_unknown_bits_without_partial_effects() {
         })
         .expect("canonical Player");
 
-    assert!(fixture.session.remove_aura(application.slot).is_err());
+    assert!(remove_aura(&mut fixture.session, application.slot).is_err());
     assert!(is_ghost_flag_set(&fixture));
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Run) - run_speed).abs() < 0.0001);
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Swim) - swim_speed).abs() < 0.0001);

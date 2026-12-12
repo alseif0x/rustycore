@@ -181,7 +181,7 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(
         !session
             .resolved_player_visible_auras_like_cpp()
@@ -252,10 +252,7 @@ async fn teleport_to_allows_death_knight_after_escape_spell_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((571, destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((571, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -538,7 +535,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         .await
         .expect("represented stuck spell in-flight branch should execute as no-op");
 
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| {
             player.unit().subsystems().spells.history.cooldown(8690)
@@ -586,7 +583,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         .await
         .expect("disabled CastUnstuck should execute as C++ no-op");
 
-    assert_eq!(disabled_session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&disabled_session), None);
     assert_eq!(
         disabled_session.with_owned_player_like_cpp(|player| {
             player.unit().subsystems().spells.history.cooldown(8690)

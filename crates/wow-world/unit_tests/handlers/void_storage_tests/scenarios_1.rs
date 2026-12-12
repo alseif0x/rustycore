@@ -3,6 +3,9 @@
 //! Moved out of the void_storage_tests.rs root under #683; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    empty_inv_positions, item_storage_tmpl, set_inventory_slot_count, set_loaded_player_flags,
+};
 
 #[test]
 fn void_item_packet_uses_cpp_void_instance_fields_only() {
@@ -226,7 +229,7 @@ fn locked_login_discards_residual_void_rows_and_initializes_empty_storage_like_c
         Some(0)
     );
 
-    session.set_loaded_player_flags_like_cpp(0);
+    set_loaded_player_flags(&mut session, 0);
     assert!(
         !wow_world_character::prepare_represented_void_storage_login_load_like_cpp(&mut session)
     );
@@ -254,7 +257,7 @@ fn locked_login_discards_residual_void_rows_and_initializes_empty_storage_like_c
 #[tokio::test]
 async fn unlock_submits_one_semantic_write_before_runtime_publication_like_cpp() {
     let (mut session, _, canonical) = make_void_storage_session();
-    session.set_loaded_player_flags_like_cpp(0);
+    set_loaded_player_flags(&mut session, 0);
     session.set_player_gold_like_cpp(2_000_000);
     let vault_keeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1918, 43);
     insert_vault_keeper(&canonical, vault_keeper, 1918);
@@ -511,8 +514,7 @@ fn withdrawn_bag_create_preserves_template_container_slots_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    let container_slots = session
-        .item_storage_template(bag_entry)
+    let container_slots = item_storage_tmpl(&session, bag_entry)
         .map_or(0, |template| u32::from(template.container_slots));
 
     let create = void_withdrawal_item_create_data_like_cpp(
@@ -913,20 +915,16 @@ fn withdrawal_restores_and_persists_effective_random_property_enchantments_like_
 fn empty_inventory_positions_use_active_backpack_slot_count_like_cpp() {
     let (mut session, _, _) = make_void_storage_session();
 
-    session.set_player_inventory_slot_count_like_cpp(INVENTORY_DEFAULT_SIZE);
-    let default_positions = session
-        .represented_empty_inventory_positions_like_cpp()
-        .expect("test inventory owner resolves");
+    set_inventory_slot_count(&mut session, INVENTORY_DEFAULT_SIZE);
+    let default_positions = empty_inv_positions(&session).expect("test inventory owner resolves");
     assert_eq!(default_positions.len(), usize::from(INVENTORY_DEFAULT_SIZE));
     assert_eq!(
         default_positions.last(),
         Some(&(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 15))
     );
 
-    session.set_player_inventory_slot_count_like_cpp(24);
-    let expanded_positions = session
-        .represented_empty_inventory_positions_like_cpp()
-        .expect("test inventory owner resolves");
+    set_inventory_slot_count(&mut session, 24);
+    let expanded_positions = empty_inv_positions(&session).expect("test inventory owner resolves");
     assert_eq!(expanded_positions.len(), 24);
     assert_eq!(
         expanded_positions.last(),

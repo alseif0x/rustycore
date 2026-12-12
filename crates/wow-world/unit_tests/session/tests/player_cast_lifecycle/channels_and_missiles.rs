@@ -213,7 +213,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
             max_duration: 1_000,
         },
     ])));
-    session.set_known_spells_like_cpp(vec![CHANNEL_SPELL_ID, FOLLOWUP_SPELL_ID]);
+    set_known_spells(&mut session, vec![CHANNEL_SPELL_ID, FOLLOWUP_SPELL_ID]);
 
     // 1. Cast channeled spell: emits SMSG_SPELL_GO + SMSG_SPELL_CHANNEL_START(1000ms)
     let mut req = request(player_guid, 1);
@@ -465,7 +465,10 @@ async fn damage_pushback_and_interruption_on_casts_and_channels() {
             radius_max: 8.0,
         },
     ])));
-    session.set_known_spells_like_cpp(vec![MISSILE_SPELL_ID, FOLLOWUP_SPELL_ID, CHANNEL_SPELL_ID]);
+    set_known_spells(
+        &mut session,
+        vec![MISSILE_SPELL_ID, FOLLOWUP_SPELL_ID, CHANNEL_SPELL_ID],
+    );
 
     // 1. Start 2000ms cast, backdate 1200ms elapsed so two full 500ms delays fit cleanly.
     let mut cast_req = request(player_guid, 10);
@@ -707,7 +710,7 @@ async fn missile_travel_time_defers_impact_and_publishes_nonzero_trajectory_time
     store.insert(MISSILE_SPELL_ID, missile_spell);
     store.insert_spell_speed_and_launch_delay_like_cpp(MISSILE_SPELL_ID, 0, 20.0, 0.0);
     session.set_spell_store(Arc::new(store));
-    session.set_known_spells_like_cpp(vec![MISSILE_SPELL_ID]);
+    set_known_spells(&mut session, vec![MISSILE_SPELL_ID]);
 
     // 1. Cast missile spell with trajectory metadata -> SMSG_SPELL_GO carries non-zero TravelTime,
     //    and creature takes ZERO damage immediately at launch!
@@ -901,7 +904,7 @@ async fn persistent_area_aura_dynamic_object_tracks_entry_exit_and_tears_down() 
             radius_max: 8.0,
         },
     ])));
-    session.set_known_spells_like_cpp(vec![AREA_SPELL_ID]);
+    set_known_spells(&mut session, vec![AREA_SPELL_ID]);
 
     // 1. Cast ground-AOE at (10, 0, 0) -> spawns DynamicObjectType::AreaSpell on Map.
     let mut req = request(player_guid, 30);

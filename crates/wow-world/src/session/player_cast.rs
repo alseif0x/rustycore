@@ -65,7 +65,7 @@ impl Runtime for WorldSession {
         #[cfg(test)]
         if self.test_fixtures_ref_like_cpp().is_some() && self.core.player_handle_like_cpp.is_none()
         {
-            return self.mutate_cast_execution_like_cpp(|state| {
+            return crate::handlers::test_support::sf::mutate_cast_exec(self, |state| {
                 state
                     .active
                     .as_ref()
@@ -466,19 +466,18 @@ impl Runtime for WorldSession {
     fn install_server_normal(&mut self, cast: SpellCastState) -> bool {
         #[cfg(test)]
         if self.core.player_handle_like_cpp.is_none() {
-            return self
-                .mutate_cast_execution_like_cpp(|state| {
-                    if state
-                        .active
-                        .as_ref()
-                        .is_some_and(|active| active.cast_time_ms != 0)
-                    {
-                        return false;
-                    }
-                    state.active = Some(cast);
-                    true
-                })
-                .unwrap_or(false);
+            return crate::handlers::test_support::sf::mutate_cast_exec(self, |state| {
+                if state
+                    .active
+                    .as_ref()
+                    .is_some_and(|active| active.cast_time_ms != 0)
+                {
+                    return false;
+                }
+                state.active = Some(cast);
+                true
+            })
+            .unwrap_or(false);
         }
         let (Some(handle), Some(manager)) = (
             self.core.player_handle_like_cpp,
@@ -578,7 +577,7 @@ impl Runtime for WorldSession {
             };
             #[cfg(test)]
             if self.core.player_handle_like_cpp.is_none() {
-                let _ = self.mutate_cast_execution_like_cpp(|state| {
+                let _ = crate::handlers::test_support::sf::mutate_cast_exec(self, |state| {
                     state.last_cast_time = Some(cast.cast_start_time);
                 });
                 return;

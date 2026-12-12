@@ -274,7 +274,7 @@ fn skill_replacement_matches_previous_route_with_malformed_keys_and_tombstones()
                     let expected = session.with_owned_player_like_cpp(projection);
                     session.with_owned_player_mut_like_cpp(prepare).unwrap();
                     assert_eq!(
-                        session.replace_player_skill_records_like_cpp(records, loaded, complete),
+                        replace_skill_records(&mut session, records, loaded, complete),
                         expected_return
                     );
                     assert_eq!(session.with_owned_player_like_cpp(projection), expected);
@@ -308,7 +308,12 @@ fn skill_replacement_rejects_stale_and_missing_owner_without_replacing_tombstone
         if missing {
             session.core.canonical_map_manager = None;
         }
-        assert!(!session.replace_player_skill_records_like_cpp(HashMap::new(), true, true));
+        assert!(!replace_skill_records(
+            &mut session,
+            HashMap::new(),
+            true,
+            true
+        ));
         assert_eq!(
             manager
                 .lock()

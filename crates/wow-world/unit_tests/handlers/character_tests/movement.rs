@@ -35,7 +35,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     let slot = session
         .visible_aura_slot_for_spell_like_cpp(spell_id)
         .expect("stamina ability aura slot");
-    session.remove_aura(slot).expect("remove stamina ability");
+    remove_aura(&mut session, slot).expect("remove stamina ability");
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),
         Some((5, 10)),

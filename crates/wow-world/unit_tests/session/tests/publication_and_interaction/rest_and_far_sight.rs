@@ -36,7 +36,11 @@ async fn post_add_flushes_deferred_rest_flag_update_after_world_states_like_cpp(
             flags: 0,
         },
     ])));
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_FACTION_AREA_LIKE_CPP, 0));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_FACTION_AREA_LIKE_CPP,
+        0
+    ));
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(

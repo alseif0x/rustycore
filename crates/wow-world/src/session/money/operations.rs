@@ -12,7 +12,7 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(crate) async fn money_changed_like_cpp(&mut self, new_money: u64) {
-        let Some(old_money) = self.resolved_player_money_like_cpp() else {
+        let Some(old_money) = crate::handlers::test_support::sf::resolved_money(self) else {
             return;
         };
         self.quest_state

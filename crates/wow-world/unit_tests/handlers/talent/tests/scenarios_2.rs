@@ -3,6 +3,7 @@
 //! Moved out of the talent.rs root under #662; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 
@@ -125,9 +126,7 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     session.set_player_faction_template_like_cpp(35);
     add_canonical_test_trainer_like_cpp(
         &canonical,
@@ -400,9 +399,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     session.set_player_faction_template_like_cpp(35);
     session.set_player_gold_like_cpp(9_999);
     session.mark_represented_talents_loaded_like_cpp();

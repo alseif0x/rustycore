@@ -749,22 +749,21 @@ fn banked_quest_item_recomputes_objective_and_reopens_quest_like_cpp() {
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(
+    mutate_quest_gameplay(&mut session, |quests| {
+        quests.insert_status_like_cpp(
+            quest_id,
+            crate::handlers::quest::PlayerQuestStatus {
                 quest_id,
-                crate::handlers::quest::PlayerQuestStatus {
-                    quest_id,
-                    status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: vec![3],
-                    slot: 0,
-                },
-            );
-        })
-        .expect("canonical Player quest status");
+                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: vec![3],
+                slot: 0,
+            },
+        );
+    })
+    .expect("canonical Player quest status");
     {
         let owner = session.core.quest_objective_access_like_cpp();
         assert_eq!(owner.set_quest_slot_like_cpp(0, quest_id), Some(true));
@@ -793,8 +792,7 @@ fn banked_quest_item_recomputes_objective_and_reopens_quest_like_cpp() {
         wow_world_quest::apply_quest_item_removed_like_cpp(&mut session, item_id),
         Some(vec![quest_id])
     );
-    let status = session
-        .player_quest_gameplay_snapshot_like_cpp()
+    let status = quest_gameplay_snap(&session)
         .and_then(|quests| quests.status_like_cpp(quest_id).cloned())
         .expect("canonical active quest");
     assert_eq!(

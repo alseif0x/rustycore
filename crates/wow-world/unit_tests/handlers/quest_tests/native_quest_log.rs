@@ -92,12 +92,11 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
     assert!(canonical_player_quest_status_like_cpp(&session, missing_id).is_none());
 
     // C++ FindQuestSlot and first-free use live QuestID values, not status.Slot.
-    session
-        .mutate_player_quest_gameplay_like_cpp(|state| {
-            state.status_mut_like_cpp(timed_id).unwrap().slot = 10;
-            state.status_mut_like_cpp(second_id).unwrap().slot = 11;
-        })
-        .expect("canonical quest status owner");
+    mutate_quest_gameplay(&mut session, |state| {
+        state.status_mut_like_cpp(timed_id).unwrap().slot = 10;
+        state.status_mut_like_cpp(second_id).unwrap().slot = 11;
+    })
+    .expect("canonical quest status owner");
     assert_eq!(first_free_quest_slot(&session), Some(2));
     let owner = session.core.quest_objective_access_like_cpp();
     assert_eq!(
@@ -182,23 +181,22 @@ async fn native_quest_log_missing_catalog_preserves_existing_owner_state_like_cp
     let (mut session, _send_rx) = make_session();
     install_native_quest_log_player_like_cpp(&mut session);
     let quest_id = 59_408;
-    session
-        .mutate_player_quest_gameplay_like_cpp(|state| {
-            state.insert_status_like_cpp(
+    mutate_quest_gameplay(&mut session, |state| {
+        state.insert_status_like_cpp(
+            quest_id,
+            PlayerQuestStatus {
                 quest_id,
-                PlayerQuestStatus {
-                    quest_id,
-                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                    explored: true,
-                    accept_time_secs: 10,
-                    end_time_secs: 0,
-                    objective_counts: vec![2],
-                    slot: 0,
-                },
-            );
-            state.set_status_authority_complete_like_cpp(true);
-        })
-        .expect("canonical quest status owner");
+                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                explored: true,
+                accept_time_secs: 10,
+                end_time_secs: 0,
+                objective_counts: vec![2],
+                slot: 0,
+            },
+        );
+        state.set_status_authority_complete_like_cpp(true);
+    })
+    .expect("canonical quest status owner");
     {
         let owner = session.core.quest_objective_access_like_cpp();
         assert_eq!(owner.set_quest_slot_like_cpp(0, quest_id), Some(true));
@@ -242,22 +240,21 @@ fn native_quest_log_completion_sets_complete_on_status_slot_like_cpp() {
     let (mut session, _send_rx) = make_session();
     install_native_quest_log_player_like_cpp(&mut session);
     let quest_id = 59_406;
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(
+    mutate_quest_gameplay(&mut session, |quests| {
+        quests.insert_status_like_cpp(
+            quest_id,
+            PlayerQuestStatus {
                 quest_id,
-                PlayerQuestStatus {
-                    quest_id,
-                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: Vec::new(),
-                    slot: 4,
-                },
-            );
-        })
-        .expect("canonical quest status owner");
+                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: Vec::new(),
+                slot: 4,
+            },
+        );
+    })
+    .expect("canonical quest status owner");
     let owner = session.core.quest_objective_access_like_cpp();
     assert_eq!(owner.set_quest_slot_like_cpp(4, quest_id), Some(true));
     assert_eq!(
@@ -299,22 +296,21 @@ async fn native_quest_log_objective_delta_uses_status_slot_while_lookup_uses_que
         description: String::new(),
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
-    session
-        .mutate_player_quest_gameplay_like_cpp(|state| {
-            state.insert_status_like_cpp(
+    mutate_quest_gameplay(&mut session, |state| {
+        state.insert_status_like_cpp(
+            quest_id,
+            PlayerQuestStatus {
                 quest_id,
-                PlayerQuestStatus {
-                    quest_id,
-                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: vec![0],
-                    slot: 0,
-                },
-            );
-        })
-        .expect("canonical quest status owner");
+                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: vec![0],
+                slot: 0,
+            },
+        );
+    })
+    .expect("canonical quest status owner");
 
     {
         let owner = session.core.quest_objective_access_like_cpp();

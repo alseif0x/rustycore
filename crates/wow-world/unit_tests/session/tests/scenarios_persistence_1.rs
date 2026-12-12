@@ -657,13 +657,16 @@ fn account_mount_load_adds_faction_counterpart_like_cpp() {
         wow_data::MountDefinitionStoreLikeCpp::from_entries([(100, 101)]),
     ));
 
-    session.set_account_mounts_like_cpp(vec![wow_packet::packets::misc::AccountMount {
-        spell_id: 100,
-        flags: 2,
-    }]);
+    set_account_mounts(
+        &mut session,
+        vec![wow_packet::packets::misc::AccountMount {
+            spell_id: 100,
+            flags: 2,
+        }],
+    );
 
     assert_eq!(
-        session.account_mount_rows_like_cpp(),
+        account_mount_rows(&session),
         vec![
             wow_packet::packets::misc::AccountMount {
                 spell_id: 100,
@@ -713,9 +716,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp

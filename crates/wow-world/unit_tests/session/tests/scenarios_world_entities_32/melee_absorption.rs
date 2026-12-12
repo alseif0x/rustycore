@@ -61,7 +61,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -456,7 +456,7 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -707,7 +707,7 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);

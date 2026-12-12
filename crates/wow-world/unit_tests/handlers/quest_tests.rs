@@ -372,9 +372,7 @@ fn add_active_quest(session: &mut WorldSession, quest_id: u32) {
     // Allocate slots for the unowned setup fixture only; production occupancy
     // reads the canonical Player QuestID fields through first_free below.
     let slot = if owner_handle_absent {
-        let statuses = session
-            .player_quest_gameplay_snapshot_like_cpp()
-            .expect("handle-less quest setup state");
+        let statuses = quest_gameplay_snap(&session).expect("handle-less quest setup state");
         (0..MAX_QUEST_LOG_SIZE_LIKE_CPP as u8).find(|slot| {
             !statuses.statuses_like_cpp().values().any(|status| {
                 status.status != wow_conditions::QUEST_STATUS_NONE_LIKE_CPP && status.slot == *slot
@@ -411,22 +409,20 @@ fn add_active_quest_in_slot_with_status(
         .quest_objective_access_like_cpp()
         .owner_handle_absent_like_cpp()
     {
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.insert_status_like_cpp(quest_id, status);
-            })
-            .expect("handle-less quest status fixture");
+        mutate_quest_gameplay(session, |quests| {
+            quests.insert_status_like_cpp(quest_id, status);
+        })
+        .expect("handle-less quest status fixture");
     } else {
         insert_player_quest_status_fixture_like_cpp(session, quest_id, status);
     }
 }
 
 fn add_rewarded_quest(session: &mut WorldSession, quest_id: u32) {
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.set_rewarded_like_cpp(quest_id, true);
-        })
-        .expect("test Player quest owner");
+    mutate_quest_gameplay(session, |quests| {
+        quests.set_rewarded_like_cpp(quest_id, true);
+    })
+    .expect("test Player quest owner");
 }
 
 async fn run_close_quest(session: &mut WorldSession, quest_id: u32) {

@@ -35,7 +35,7 @@ fn player_attack_accepts_typed_player_victim_with_pvp_flag_snapshot_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -158,7 +158,7 @@ fn player_attack_can_always_see_unit_being_moved_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 0);
     reg_creature(
         &mut session,
@@ -257,7 +257,7 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
     online.set_player_next_level_xp_like_cpp(72_000);
     online.set_max_player_level_config_like_cpp(80);
     online.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
-    assert!(online.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(set_rest_flag(&mut online, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     online
         .fixtures
         .progression
@@ -503,7 +503,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
     session.set_tavern_area_trigger_store(Arc::new(outcome.store));
     session.set_state(SessionState::LoggedIn);
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
@@ -593,7 +593,11 @@ fn zero_integer_rest_award_normalizes_raf_state_without_touching_rest_flags_like
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_TAVERN_LIKE_CPP,
+        42
+    ));
     let rest_time = session
         .fixtures
         .progression
@@ -648,7 +652,7 @@ fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
     session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     session
         .fixtures
         .progression
@@ -682,7 +686,7 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
     session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     session
         .fixtures
         .progression

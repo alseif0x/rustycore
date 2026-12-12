@@ -72,7 +72,7 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
     assert!((slowed[1] - 1.0).abs() < 1e-6, "{slowed:?}");
     assert!((slowed[2] - 1.3).abs() < 1e-6, "{slowed:?}");
 
-    session.remove_aura(0).expect("remove melee haste aura");
+    remove_aura(&mut session, 0).expect("remove melee haste aura");
     let restored = session
         .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
         .expect("canonical player");
@@ -80,7 +80,7 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
     assert!((restored[1] - 1.3).abs() < 1e-6, "{restored:?}");
     assert!((restored[2] - 1.3).abs() < 1e-6, "{restored:?}");
 
-    session.remove_aura(1).expect("remove combat slow aura");
+    remove_aura(&mut session, 1).expect("remove combat slow aura");
     assert_eq!(
         session
             .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
@@ -146,7 +146,7 @@ async fn represented_shapeshift_combat_round_time_sets_form_attack_time_like_cpp
     assert_eq!(formed[1], 1_000);
     assert_eq!(formed[2], 2_000);
 
-    session.remove_aura(0).expect("remove shapeshift aura");
+    remove_aura(&mut session, 0).expect("remove shapeshift aura");
     assert_eq!(
         crate::session::hub_ref(&session).represented_shapeshift_combat_round_time_like_cpp(),
         None

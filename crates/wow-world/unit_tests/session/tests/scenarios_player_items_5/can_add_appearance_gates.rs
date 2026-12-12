@@ -205,7 +205,7 @@ fn can_add_item_appearance_applies_can_use_item_template_gates_like_cpp() {
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),
     );
-    session.set_known_spells_like_cpp(vec![12_345]);
+    set_known_spells(&mut session, vec![12_345]);
 
     assert!(
         wow_world_inventory::can_add_item_appearance_represented_like_cpp(&session, 65),
@@ -405,7 +405,7 @@ fn can_add_item_appearance_applies_can_use_item_learning_effect_gate_like_cpp() 
         &mut session,
         1 << (ItemSubClassWeapon::Sword as u32),
     );
-    session.set_known_spells_like_cpp(vec![12_345]);
+    set_known_spells(&mut session, vec![12_345]);
 
     assert!(wow_world_inventory::can_add_item_appearance_represented_like_cpp(&session, 65));
     assert!(

@@ -36,7 +36,7 @@ async fn spell_parry_and_block_primary_fields_set_caster_flags_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -257,7 +257,7 @@ fn combat_tick_base_attack_casts_current_melee_spell_instead_of_damage_like_cpp(
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let melee_spell = wow_entities::CurrentSpellRef::new(12_345, Some(player), None);
     session
         .mutate_canonical_player_like_cpp(|player| {
@@ -345,7 +345,7 @@ fn combat_tick_removes_attacking_interrupt_auras_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let aura = wow_entities::AppliedAuraRef::new(405, player, 0, 0x1);
     session
         .mutate_canonical_player_like_cpp(|player| {
@@ -418,7 +418,7 @@ fn combat_tick_casting_player_skips_melee_update_without_reset_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let generic_cast =
         wow_entities::CurrentSpellRef::new(12_346, Some(player), None).with_cast_time_ms(1_500);
     session
@@ -503,7 +503,7 @@ fn combat_tick_spell_delay_combat_timer_pauses_attack_timer_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let generic_cast = wow_entities::CurrentSpellRef::new(12_347, Some(player), None)
         .with_cast_time_ms(1_500)
         .with_delay_combat_timer_during_cast(true);
@@ -573,7 +573,7 @@ fn player_attack_uses_stalked_aura_as_always_detectable_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -697,7 +697,7 @@ async fn check_area_explore_removes_indoor_outdoor_auras_like_cpp() {
 #[test]
 fn exact_player_spell_rows_preserve_flags_and_active_only_updates_fail_closed() {
     let (mut session, _, _) = make_session();
-    session.set_known_spells_like_cpp(vec![100]);
+    set_known_spells(&mut session, vec![100]);
     assert!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session).is_none(),
         "known_spells has no inactive, disabled, favorite or persistence-state authority"
@@ -787,7 +787,7 @@ fn exact_player_spell_rows_preserve_flags_and_active_only_updates_fail_closed() 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 400);
     assert!(wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session).is_none());
 
-    session.set_known_spells_like_cpp(vec![100, 400]);
+    set_known_spells(&mut session, vec![100, 400]);
     assert!(
         wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session).is_none(),
         "a bulk active-only replacement must invalidate rather than fabricate exact row flags"

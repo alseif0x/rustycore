@@ -31,7 +31,7 @@ fn white_swing_damage_rolls_the_published_range_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -138,7 +138,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

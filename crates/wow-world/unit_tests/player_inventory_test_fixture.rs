@@ -1,5 +1,6 @@
 //! Canonical inventory authority fixtures for World recovery tests.
 
+use crate::handlers::test_support::session_helpers::set_inventory_slot_count;
 use crate::session::WorldSession;
 use wow_entities::{
     INVENTORY_DEFAULT_SIZE, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START,
@@ -8,7 +9,7 @@ use wow_entities::{
 
 /// Complete a newly installed Player whose persisted carried inventory is known empty.
 pub(crate) fn complete_known_empty_player_inventory_like_cpp(session: &mut WorldSession) {
-    session.set_player_inventory_slot_count_like_cpp(INVENTORY_DEFAULT_SIZE);
+    set_inventory_slot_count(session, INVENTORY_DEFAULT_SIZE);
     crate::handlers::test_support::session_helpers::complete_equip_inv_load(session);
 
     session

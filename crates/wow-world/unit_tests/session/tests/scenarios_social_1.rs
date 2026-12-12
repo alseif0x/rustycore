@@ -396,9 +396,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -469,9 +467,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -565,9 +561,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -655,7 +649,7 @@ fn canonical_access_requirement_min_level_rejects_before_raid_group_like_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -738,7 +732,7 @@ fn canonical_access_requirement_connected_group_leader_achievement_matches_cpp()
     install_access_requirement_store_like_cpp(&mut member_session, requirement);
 
     assert_eq!(
-        member_session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut member_session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -769,7 +763,7 @@ fn canonical_access_requirement_connected_group_leader_achievement_matches_cpp()
         })
         .expect("canonical group leader");
     assert!(matches!(
-        member_session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut member_session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(member_send_rx.try_recv().is_err());
@@ -805,7 +799,7 @@ fn canonical_current_expansion_raid_requires_raid_group_like_cpp() {
     );
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })

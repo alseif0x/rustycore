@@ -33,9 +33,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -162,9 +160,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -262,16 +258,14 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
 
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     let active = session
         .player_rest_state_snapshot_like_cpp()
         .expect("active rest owner");
@@ -288,8 +282,12 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(session.remove_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP));
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 77));
+    assert!(remove_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_TAVERN_LIKE_CPP,
+        77
+    ));
     let detached = session
         .player_rest_state_snapshot_like_cpp()
         .expect("detached rest owner");
@@ -322,7 +320,7 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
 
     assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
     assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(25.0), 0);
-    assert!(!session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(!set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 1.0);
     assert_eq!(
         canonical
@@ -362,9 +360,7 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -431,9 +427,7 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -509,9 +503,7 @@ fn canonical_player_trait_config_authority_follows_detached_and_stale_ownership_
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -589,9 +581,7 @@ fn canonical_player_collection_authority_follows_detached_and_stale_ownership_li
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -721,7 +711,7 @@ fn canonical_access_requirement_min_level_sends_notification_like_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -772,7 +762,7 @@ fn canonical_access_requirement_ignore_level_config_bypasses_level_like_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -803,7 +793,7 @@ fn canonical_access_requirement_current_player_achievement_matches_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -821,7 +811,7 @@ fn canonical_access_requirement_current_player_achievement_matches_cpp() {
 
     session.load_completed_achievement_rows_like_cpp([9001, 9001, 0]);
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -858,9 +848,7 @@ fn initial_canonical_player_sets_display_mount_collision_shape_like_cpp() {
     wow_world_spell::update_player_collision_height_like_cpp(&mut session);
     session.fixtures.vehicles.player_mount_display_id_like_cpp = 4321;
     wow_world_spell::update_player_collision_height_like_cpp(&mut session);
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical map");
+    ensure_world_map(&mut session).expect("canonical map");
 
     let native_display_id = crate::handlers::character::default_display_id(
         crate::session::hub_ref(&session).player_race_like_cpp(),

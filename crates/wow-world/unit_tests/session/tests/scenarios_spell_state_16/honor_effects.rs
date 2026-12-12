@@ -89,7 +89,7 @@ async fn spell_give_honor_effect_row_adds_honor_xp_like_cpp() {
         10,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(

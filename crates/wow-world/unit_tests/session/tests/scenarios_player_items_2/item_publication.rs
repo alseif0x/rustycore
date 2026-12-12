@@ -192,9 +192,7 @@ fn inventory_item_and_container_publication_reject_stale_owner_without_fixture_p
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    ensure_world_map(&mut session).unwrap();
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
         &[(30_203, InventoryType::Bag, 0, ItemClass::Container, 0)],

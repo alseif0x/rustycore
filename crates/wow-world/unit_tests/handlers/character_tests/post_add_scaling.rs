@@ -206,7 +206,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             );
             assert!(observed.load(std::sync::atomic::Ordering::SeqCst));
             assert!(!crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
-            assert!(session.pending_teleport_like_cpp().is_none());
+            assert!(pending_teleport(&session).is_none());
             drop(send_rx.take());
             session.kick("controlled worldport cancellation before disconnect save");
             session.save_disconnect_player_to_db_like_cpp().await;

@@ -352,7 +352,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
             .is_empty()
     );
 
-    session.set_known_spells_like_cpp(vec![100]);
+    set_known_spells(&mut session, vec![100]);
     assert_eq!(
         session.spell_acquisition_snapshot_like_cpp(
             PlayerAcquisitionLifecycleLikeCpp::InWorld,
@@ -370,8 +370,8 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
 #[test]
 fn represented_favorite_known_spells_are_retained_only_for_known_spells_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_known_spells_like_cpp(vec![100, 200]);
-    session.set_represented_favorite_known_spells_like_cpp(HashSet::from([100, 300]));
+    set_known_spells(&mut session, vec![100, 200]);
+    set_favorite_known_spells(&mut session, HashSet::from([100, 300]));
 
     assert_eq!(favorite_known_spells(&session), HashSet::from([100]));
 
@@ -588,9 +588,7 @@ async fn battle_pet_grant_experience_spell_effect_levels_without_active_criteria
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("experienced pet");
+    let pet = battle_pet(&session, pet_guid).expect("experienced pet");
     assert_eq!(pet.level, 24);
     assert_eq!(pet.exp, 70);
     assert_eq!(pet.health, 1180);
@@ -716,9 +714,7 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
     .await
     .expect("represented battle-pet XP spell effect should execute");
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("experienced pet");
+    let pet = battle_pet(&session, pet_guid).expect("experienced pet");
     assert_eq!(pet.level, 24);
     assert_eq!(pet.exp, 70);
     assert_eq!(pet.health, 1180);

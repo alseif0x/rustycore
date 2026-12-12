@@ -73,7 +73,7 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
                 drop(transfer);
             }
             assert_eq!(session.core.player_handle_like_cpp, Some(handle));
-            assert_eq!(session.pending_teleport_like_cpp(), Some((1, destination)));
+            assert_eq!(pending_teleport(&session), Some((1, destination)));
             assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
             if outcome != "written" && outcome != "cancelled" {
                 assert_eq!(session.state(), SessionState::Disconnecting);
@@ -226,7 +226,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
             .recovery,
         PlayerTransferRecovery::Homebind
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, home)));
+    assert_eq!(pending_teleport(&session), Some((0, home)));
     drain_server_opcodes(&output);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([]));
     assert!(!try_attach_worldport(&mut session, 0, home));
@@ -279,10 +279,7 @@ async fn recovery_missing_or_invalid_homebind_terminates_without_replacing_sourc
         }
         wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
         assert_eq!(session.core.state, SessionState::Disconnecting);
-        assert_eq!(
-            session.pending_teleport_like_cpp(),
-            Some((1, Position::default()))
-        );
+        assert_eq!(pending_teleport(&session), Some((1, Position::default())));
         assert!(output.is_empty());
     }
 }
@@ -368,7 +365,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
                 .unwrap()
                 .near_pending
         );
-        assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+        assert_eq!(pending_teleport(&session), Some((0, destination)));
         assert_eq!(session.current_canonical_player_map_key_like_cpp(), None);
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         // Exercise attachment separately from packet publication. This is not

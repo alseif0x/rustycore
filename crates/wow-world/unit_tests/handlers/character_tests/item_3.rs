@@ -246,7 +246,7 @@ async fn buy_bank_slot_rejects_missing_price_like_cpp() {
     let (mut session, send_rx, canonical) = make_bank_slot_session(1);
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 3);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
-    session.set_player_bank_bag_slot_count_like_cpp(2);
+    set_bank_bag_slots(&mut session, 2);
 
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
@@ -342,7 +342,7 @@ fn bank_merge_refreshes_destination_enchant_timer_without_item_duration_like_cpp
         })
         .expect("canonical player");
 
-    session.refresh_inventory_item_enchantment_duration_refs_like_cpp(destination_guid);
+    refresh_inv_enchant_duration_refs(&mut session, destination_guid);
 
     let mut packet = WorldPacket::from_bytes(
         &send_rx
@@ -509,8 +509,7 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
         })
         .expect("canonical player");
 
-    let (persisted, cleared) = session
-        .inventory_remove_enchantment_persistence_like_cpp(item_guid, true)
+    let (persisted, cleared) = inv_remove_enchant_persistence(&session, item_guid, true)
         .expect("main-hand-only enchantment");
     assert_eq!(cleared, vec![EnchantmentSlot::EnhancementPermanent]);
     let fields: Vec<_> = persisted.split_whitespace().collect();

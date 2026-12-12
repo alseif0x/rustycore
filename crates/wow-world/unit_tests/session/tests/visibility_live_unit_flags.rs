@@ -39,9 +39,7 @@ async fn nearby_creature_create_like_cpp(live_flag: Option<UnitFlags>) -> (Vec<u
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
     canonical.lock().unwrap().add_creature(
         571,
         0,

@@ -14,7 +14,7 @@ async fn battle_pet_request_journal_lock_sends_acquired_then_journal_like_cpp() 
         .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
         .await;
 
-    assert!(session.has_represented_battle_pet_journal_lock_like_cpp());
+    assert!(has_bp_journal_lock(&session));
     let bytes = send_rx
         .try_recv()
         .expect("battle pet journal lock acquired packet");
@@ -184,7 +184,7 @@ async fn battle_pet_clear_fanfare_clears_known_pet_silently_like_cpp() {
         .await;
 
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(
             crate::session::RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
                 0x20,
@@ -204,7 +204,7 @@ async fn battle_pet_clear_fanfare_ignores_unknown_pet_like_cpp() {
         .handle_battle_pet_clear_fanfare(battle_pet_clear_fanfare_packet(pet_guid))
         .await;
 
-    assert!(session.represented_battle_pet_like_cpp(pet_guid).is_none());
+    assert!(battle_pet(&session, pet_guid).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -222,7 +222,7 @@ async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
         .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
         .await;
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(
             crate::session::RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
                 0x01,
@@ -242,8 +242,7 @@ async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
         .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
         .await;
     assert_eq!(
-        session
-            .represented_battle_pet_like_cpp(pet_guid)
+        battle_pet(&session, pet_guid)
             .expect("represented pet row remains until DB save")
             .save_info,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Removed
@@ -266,7 +265,7 @@ async fn battle_pet_delete_pet_ignores_unknown_pet_like_cpp() {
         .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
         .await;
 
-    assert!(session.represented_battle_pet_like_cpp(pet_guid).is_none());
+    assert!(battle_pet(&session, pet_guid).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -300,8 +299,7 @@ async fn cage_battle_pet_requires_lock_like_cpp() {
     bp_handle_cage_represented(&mut session, cage_battle_pet_packet(pet_guid)).await;
 
     assert_eq!(
-        session
-            .represented_battle_pet_like_cpp(pet_guid)
+        battle_pet(&session, pet_guid)
             .expect("pet remains")
             .save_info,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged
@@ -363,8 +361,7 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
         &[expected_item]
     );
     assert_eq!(
-        session
-            .represented_battle_pet_like_cpp(pet_guid)
+        battle_pet(&session, pet_guid)
             .expect("removed pet row remains represented")
             .save_info,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Removed
@@ -401,9 +398,7 @@ async fn battle_pet_modify_name_requires_lock_like_cpp() {
         ))
         .await;
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("pet remains");
+    let pet = battle_pet(&session, pet_guid).expect("pet remains");
     assert_eq!(pet.name, "");
     assert_eq!(pet.name_timestamp, 0);
     assert_eq!(pet.declined_names, None);
@@ -441,9 +436,7 @@ async fn battle_pet_modify_name_handler_delegates_to_manager_like_cpp() {
         .await;
 
     let after = i64::try_from(GameTime::now().as_secs()).unwrap_or(i64::MAX);
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("pet renamed");
+    let pet = battle_pet(&session, pet_guid).expect("pet renamed");
     assert_eq!(pet.name, "Misha");
     assert!((before..=after).contains(&pet.name_timestamp));
     assert_eq!(
@@ -475,7 +468,7 @@ async fn battle_pet_set_flags_applies_known_pet_silently_like_cpp() {
         ))
         .await;
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(
             crate::session::RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
                 0x01,
@@ -500,7 +493,7 @@ async fn battle_pet_set_flags_applies_known_pet_silently_like_cpp() {
         .await;
 
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(
             crate::session::RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
                 0x05,

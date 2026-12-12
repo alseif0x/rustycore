@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_quest_gameplay;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -61,7 +62,7 @@ impl crate::session::WorldSession {
 impl WorldSession {
     /// Ensure one seasonal event exists, without changing its quests.
     pub(crate) fn ensure_represented_seasonal_event_like_cpp(&mut self, event_id: u16) -> bool {
-        self.mutate_player_quest_gameplay_like_cpp(|state| {
+        mutate_quest_gameplay(self, |state| {
             state.ensure_seasonal_event_like_cpp(event_id);
         })
         .is_some()
@@ -121,7 +122,7 @@ impl WorldSession {
         quest_id: u32,
         present: bool,
     ) {
-        let _ = self.mutate_player_quest_gameplay_like_cpp(|state| {
+        let _ = mutate_quest_gameplay(self, |state| {
             if present {
                 state.set_df_quest_like_cpp(quest_id, true);
             } else {

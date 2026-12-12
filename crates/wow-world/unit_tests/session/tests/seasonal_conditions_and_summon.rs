@@ -504,16 +504,16 @@ fn represented_mount_x_display_usable_matches_cpp_condition_filter() {
         },
     ])));
 
-    assert!(session.represented_mount_x_display_usable_like_cpp(0));
-    assert!(session.represented_mount_x_display_usable_like_cpp(42));
-    assert!(!session.represented_mount_x_display_usable_like_cpp(43));
-    assert!(session.represented_mount_x_display_usable_like_cpp(999));
+    assert!(mount_x_display_usable(&session, 0));
+    assert!(mount_x_display_usable(&session, 42));
+    assert!(!mount_x_display_usable(&session, 43));
+    assert!(mount_x_display_usable(&session, 999));
 }
 #[test]
 fn represented_taxi_usable_mount_displays_match_cpp_filter() {
     let (mut session, _, _) = make_session();
     session.fixtures.identity.player_class = 1;
-    session.set_known_spells_like_cpp(vec![100]);
+    set_known_spells(&mut session, vec![100]);
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
         wow_data::MountEntry {
             id: 7,

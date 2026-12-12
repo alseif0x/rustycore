@@ -53,9 +53,7 @@ async fn native_quest_log_reward_reaches_the_database_once_with_its_status_row_l
 
     choose_reward_like_cpp(&mut session, quest_id).await;
 
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state");
+    let quests = quest_gameplay_snap(&session).expect("canonical Player quest state");
     assert!(
         !quests.statuses_like_cpp().contains_key(&quest_id),
         "the operation must have run to completion before it commits"

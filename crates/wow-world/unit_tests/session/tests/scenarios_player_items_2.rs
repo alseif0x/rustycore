@@ -270,9 +270,7 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("world map");
+    ensure_world_map(&mut session).expect("world map");
     equip_represented_test_item_like_cpp(
         &mut session,
         EQUIPMENT_SLOT_MAINHAND,
@@ -415,9 +413,7 @@ fn represented_item_level_area_scaling_rejects_stale_owner_without_mutation_or_p
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("world map");
+    ensure_world_map(&mut session).expect("world map");
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
@@ -842,7 +838,7 @@ fn represented_condition_total_avg_item_level_skips_can_use_rejected_candidates_
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -976,7 +972,7 @@ fn represented_condition_total_avg_item_level_skips_unique_limit_candidates_like
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -1119,7 +1115,7 @@ fn represented_condition_total_avg_item_level_skips_socketed_gem_limit_candidate
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,

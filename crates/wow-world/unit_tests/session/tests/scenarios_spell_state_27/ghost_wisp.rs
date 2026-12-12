@@ -381,11 +381,11 @@ async fn server_ghost_and_wisp_casts_apply_full_permanent_auras_and_publish_in_s
     );
     drop(manager);
 
-    fixture.session.remove_aura(0).expect("remove Wisp");
+    remove_aura(&mut fixture.session, 0).expect("remove Wisp");
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Run) - base_run * 1.5).abs() < 0.0001);
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Swim) - base_swim * 1.5).abs() < 0.0001);
     assert_eq!(player_display(&fixture), 1_000);
-    fixture.session.remove_aura(1).expect("remove Ghost");
+    remove_aura(&mut fixture.session, 1).expect("remove Ghost");
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Run) - base_run).abs() < 0.0001);
     assert!((player_speed(&fixture, UnitMoveTypeLikeCpp::Swim) - base_swim).abs() < 0.0001);
     assert!(!is_ghost_flag_set(&fixture));
@@ -476,10 +476,7 @@ async fn ghost_load_replaces_the_prior_caster_application_for_the_same_spell() {
         );
     }
 
-    fixture
-        .session
-        .remove_aura(0)
-        .expect("remove selected Ghost source");
+    remove_aura(&mut fixture.session, 0).expect("remove selected Ghost source");
     assert!(!is_ghost_flag_set(&fixture));
     assert!(can_observer_see_player(&fixture));
 }
@@ -574,10 +571,7 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
         .session
         .apply_aura(NEGATIVE_TRANSFORM, negative_fixture.player, 0, 0x0010)
         .expect("apply a negative transform application");
-    negative_fixture
-        .session
-        .remove_aura(0)
-        .expect("remove Wisp");
+    remove_aura(&mut negative_fixture.session, 0).expect("remove Wisp");
     assert_eq!(
         player_display(&negative_fixture),
         1_826,
@@ -615,18 +609,15 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
         .apply_aura(FORM_SPELL, form_fixture.player, 0, 0x0100)
         .expect("apply shapeshift form");
     cast_selected(&mut form_fixture, WISP, None).await;
-    form_fixture.session.remove_aura(1).expect("remove Wisp");
+    remove_aura(&mut form_fixture.session, 1).expect("remove Wisp");
     assert_eq!(
         player_display(&form_fixture),
         1_827,
         "form model follows transform removal"
     );
-    form_fixture.session.remove_aura(0).expect("remove form");
+    remove_aura(&mut form_fixture.session, 0).expect("remove form");
     cast_selected(&mut form_fixture, WISP, None).await;
-    form_fixture
-        .session
-        .remove_aura(0)
-        .expect("remove final Wisp");
+    remove_aura(&mut form_fixture.session, 0).expect("remove final Wisp");
     assert_eq!(
         player_display(&form_fixture),
         1_000,
@@ -672,7 +663,7 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
         .apply_aura(114_301, glyph_fixture.player, 0, 0x0100)
         .expect("apply Glyph of Stars");
     cast_selected(&mut glyph_fixture, WISP, None).await;
-    glyph_fixture.session.remove_aura(2).expect("remove Wisp");
+    remove_aura(&mut glyph_fixture.session, 2).expect("remove Wisp");
     assert_eq!(
         player_display(&glyph_fixture),
         1_000,
@@ -722,10 +713,7 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
         unit_flags.insert(wow_constants::UnitFlags::MOUNT);
         player.unit_mut().set_unit_flags_like_cpp(unit_flags);
     }
-    mounted_fixture
-        .session
-        .remove_aura(1)
-        .expect("remove mounted Wisp");
+    remove_aura(&mut mounted_fixture.session, 1).expect("remove mounted Wisp");
     assert_eq!(
         player_display(&mounted_fixture),
         1_000,

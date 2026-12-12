@@ -354,13 +354,13 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
         })
         .unwrap();
 
-    let plan = session
-        .apply_current_player_item_enchantment_plan_like_cpp(
-            item_guid,
-            EnchantmentSlot::EnhancementTemporary,
-            ApplyEnchantmentArgs::remove(),
-        )
-        .expect("canonical player should receive enchantment remove plan");
+    let plan = apply_enchant_plan(
+        &mut session,
+        item_guid,
+        EnchantmentSlot::EnhancementTemporary,
+        ApplyEnchantmentArgs::remove(),
+    )
+    .expect("canonical player should receive enchantment remove plan");
 
     assert!(
         matches!(
@@ -506,7 +506,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
         send_rx.try_recv().is_err(),
         "loaded enchant replay queues packets until after login CREATE"
     );
-    session.send_loaded_equipped_item_enchantment_updates_like_cpp(&outcome);
+    send_loaded_enchant_updates(&session, &outcome);
     assert_eq!(
         send_rx.try_recv().unwrap(),
         ItemEnchantTimeUpdate {
@@ -613,39 +613,39 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
     session.insert_inventory_item_object(item);
 
     session.set_player_skill_values_like_cpp(HashMap::from([(755, 349), (202, 299)]));
-    let prismatic_blocked = session
-        .apply_current_player_item_enchantment_plan_like_cpp(
-            item_guid,
-            EnchantmentSlot::EnhancementSocket,
-            ApplyEnchantmentArgs::apply(),
-        )
-        .unwrap();
+    let prismatic_blocked = apply_enchant_plan(
+        &mut session,
+        item_guid,
+        EnchantmentSlot::EnhancementSocket,
+        ApplyEnchantmentArgs::apply(),
+    )
+    .unwrap();
     assert!(matches!(
         prismatic_blocked.result,
         ApplyEnchantmentResult::Skipped(ApplyEnchantmentSkipReason::PrismaticRequiredSkillTooLow)
     ));
 
     session.set_player_skill_values_like_cpp(HashMap::from([(755, 350), (202, 299)]));
-    let gem_blocked = session
-        .apply_current_player_item_enchantment_plan_like_cpp(
-            item_guid,
-            EnchantmentSlot::EnhancementSocket,
-            ApplyEnchantmentArgs::apply(),
-        )
-        .unwrap();
+    let gem_blocked = apply_enchant_plan(
+        &mut session,
+        item_guid,
+        EnchantmentSlot::EnhancementSocket,
+        ApplyEnchantmentArgs::apply(),
+    )
+    .unwrap();
     assert!(matches!(
         gem_blocked.result,
         ApplyEnchantmentResult::Skipped(ApplyEnchantmentSkipReason::GemRequiredSkillTooLow)
     ));
 
     session.set_player_skill_values_like_cpp(HashMap::from([(755, 350), (202, 300)]));
-    let allowed = session
-        .apply_current_player_item_enchantment_plan_like_cpp(
-            item_guid,
-            EnchantmentSlot::EnhancementSocket,
-            ApplyEnchantmentArgs::apply(),
-        )
-        .unwrap();
+    let allowed = apply_enchant_plan(
+        &mut session,
+        item_guid,
+        EnchantmentSlot::EnhancementSocket,
+        ApplyEnchantmentArgs::apply(),
+    )
+    .unwrap();
     assert!(matches!(
         allowed.result,
         ApplyEnchantmentResult::Applied { .. }
@@ -680,7 +680,7 @@ fn loaded_broken_equipped_item_skips_enchantment_replay_like_cpp() {
     assert!(outcome.visible_item_changes.is_empty());
     assert!(outcome.effect_actions.is_empty());
     assert!(outcome.unrepresented_effect_actions.is_empty());
-    session.send_loaded_equipped_item_enchantment_updates_like_cpp(&outcome);
+    send_loaded_enchant_updates(&session, &outcome);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -711,7 +711,7 @@ fn loaded_top_level_bag_skips_enchantment_replay_like_cpp_item_is_equipped() {
     assert!(outcome.visible_item_changes.is_empty());
     assert!(outcome.effect_actions.is_empty());
     assert!(outcome.unrepresented_effect_actions.is_empty());
-    session.send_loaded_equipped_item_enchantment_updates_like_cpp(&outcome);
+    send_loaded_enchant_updates(&session, &outcome);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -749,7 +749,7 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
 
     assert!(outcome.plans.is_empty());
     assert!(outcome.duration_updates.is_empty());
-    session.send_loaded_equipped_item_enchantment_updates_like_cpp(&outcome);
+    send_loaded_enchant_updates(&session, &outcome);
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player.enchant_durations().len()),
@@ -831,7 +831,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
         send_rx.try_recv().is_err(),
         "loaded enchant stat update is queued until after login CREATE"
     );
-    session.send_loaded_equipped_item_enchantment_updates_like_cpp(&outcome);
+    send_loaded_enchant_updates(&session, &outcome);
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(
         packets.len(),

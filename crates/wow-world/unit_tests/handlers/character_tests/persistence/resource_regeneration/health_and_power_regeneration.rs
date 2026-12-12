@@ -252,7 +252,7 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
     let slot = session
         .visible_aura_slot_for_spell_like_cpp(118)
         .expect("polymorph aura slot");
-    session.remove_aura(slot).expect("remove polymorph aura");
+    remove_aura(&mut session, slot).expect("remove polymorph aura");
     assert_eq!(
         wow_world_spell::represented_player_is_polymorphed_like_cpp(&session),
         Some(false)

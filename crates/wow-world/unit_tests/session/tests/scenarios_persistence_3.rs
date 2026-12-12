@@ -35,7 +35,7 @@ fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_player_health_like_cpp(100, 100);
     session
         .mutate_canonical_player_like_cpp(|player| {
@@ -82,7 +82,7 @@ fn logout_save_snapshot_ignores_stale_test_fixture_death_and_reads_canonical_pla
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_player_health_like_cpp(100, 100);
     session
         .mutate_canonical_player_like_cpp(|player| {
@@ -125,7 +125,7 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
     session.set_player_level_like_cpp(70);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(12_345);
     session.set_player_gold_like_cpp(67_890);
-    session.set_loaded_player_powers_like_cpp([321, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [321, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert!(session.set_complete_player_skill_records_like_cpp(
         HashMap::from([(
             762,
@@ -422,12 +422,12 @@ fn loaded_xp_is_clamped_below_next_level_threshold_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1_000);
 
-    session.clamp_loaded_player_xp_to_next_level_like_cpp();
+    clamp_loaded_xp(&mut session);
 
     assert_eq!(session.player_xp_like_cpp(), 999);
 
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(998);
-    session.clamp_loaded_player_xp_to_next_level_like_cpp();
+    clamp_loaded_xp(&mut session);
     assert_eq!(session.player_xp_like_cpp(), 998);
 }
 #[test]
@@ -504,13 +504,13 @@ fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP
     );
 
-    session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0);
+    set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
     assert_eq!(
         session.represented_player_flags_for_rest_state_save_like_cpp(),
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP
     );
 
-    session.remove_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP);
+    remove_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP);
     assert_eq!(
         session.represented_player_flags_for_rest_state_save_like_cpp(),
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP
@@ -519,15 +519,17 @@ fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
 #[test]
 fn rest_state_save_player_flags_preserves_loaded_db_bits_without_canonical_like_cpp() {
     let (mut session, _, _) = make_session();
-    session
-        .set_loaded_player_flags_like_cpp(PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP);
+    set_loaded_player_flags(
+        &mut session,
+        PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP,
+    );
 
     assert_eq!(
         session.represented_player_flags_for_rest_state_save_like_cpp(),
         PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP
     );
 
-    session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0);
+    set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
     assert_eq!(
         session.represented_player_flags_for_rest_state_save_like_cpp(),
         PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP
@@ -540,8 +542,10 @@ fn loaded_player_flags_rehydrate_canonical_player_like_cpp() {
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session
-        .set_loaded_player_flags_like_cpp(PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP);
+    set_loaded_player_flags(
+        &mut session,
+        PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP,
+    );
     session.ensure_login_player_controller_like_cpp(
         guid,
         "LoadedFlags".to_string(),
@@ -574,7 +578,8 @@ fn load_rest_bonus_preserves_db_resting_flag_until_zone_rebuild_like_cpp() {
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_flags_like_cpp(
+    set_loaded_player_flags(
+        &mut session,
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP,
     );
     session.ensure_login_player_controller_like_cpp(
@@ -610,9 +615,11 @@ fn player_create_flags_use_loaded_and_canonical_bits_like_cpp() {
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session
-        .set_loaded_player_flags_like_cpp(PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP);
-    session.set_loaded_player_flags_ex_like_cpp(0x04);
+    set_loaded_player_flags(
+        &mut session,
+        PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP,
+    );
+    set_loaded_player_flags_ex(&mut session, 0x04);
 
     assert_eq!(
         player_flags_for_create(&session),
@@ -639,7 +646,7 @@ fn player_create_flags_use_loaded_and_canonical_bits_like_cpp() {
             player.set_player_flag(PLAYER_FLAGS_DND_LIKE_CPP);
         })
         .expect("canonical player exists");
-    session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0);
+    set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
 
     assert_eq!(
         player_flags_for_create(&session),
@@ -690,7 +697,11 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
 
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_TAVERN_LIKE_CPP,
+        42
+    ));
     assert!(session.represented_is_resting_like_cpp());
     assert_eq!(
         session
@@ -712,7 +723,7 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
     // C++ applies the new character row's PlayerFlags to the new Player before
     // RestMgr::LoadRestBonus. Keep that provenance explicit: the runtime rest
     // mask is still stale here, while the persisted flag for the new row is not.
-    session.set_loaded_player_flags_like_cpp(0);
+    set_loaded_player_flags(&mut session, 0);
     assert!(session.represented_is_resting_like_cpp());
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
@@ -767,10 +778,7 @@ fn represented_explored_zones_load_preserves_canonical_snapshot_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 0xE101);
 
-    assert_eq!(
-        session.load_represented_explored_zones_like_cpp("1 2 5 6"),
-        2
-    );
+    assert_eq!(load_explored_zones(&mut session, "1 2 5 6"), 2);
     session.ensure_login_player_controller_like_cpp(
         player_guid,
         "Explorer".to_string(),

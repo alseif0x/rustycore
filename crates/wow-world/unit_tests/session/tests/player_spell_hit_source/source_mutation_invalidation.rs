@@ -73,7 +73,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         "known-spell mutation must revoke the canonical proof immediately"
     );
 
-    session.set_known_spells_like_cpp(Vec::new());
+    set_known_spells(&mut session, Vec::new());
     assert!(set_complete_spell_rows(
         &mut session,
         std::iter::empty::<RepresentedPlayerSpellLikeCpp>(),
@@ -83,7 +83,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         session.sync_player_spell_hit_aura_authority_to_canonical_like_cpp(),
         Some(true)
     );
-    session.begin_player_equipment_inventory_authority_load_like_cpp();
+    begin_equip_inv_auth_load(&mut session);
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player
             .unit()

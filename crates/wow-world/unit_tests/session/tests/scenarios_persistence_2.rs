@@ -32,9 +32,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -54,11 +52,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         vehicle_id: Some(99),
     };
 
-    session.set_loaded_player_flags_like_cpp(0x10);
-    session.set_loaded_player_flags_ex_like_cpp(0x20);
+    set_loaded_player_flags(&mut session, 0x10);
+    set_loaded_player_flags_ex(&mut session, 0x20);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(42);
     assert!(set_loaded_quest_bit(&mut session, 42));
-    assert_eq!(session.load_represented_explored_zones_like_cpp("1 0"), 1);
+    assert_eq!(load_explored_zones(&mut session, "1 0"), 1);
     set_pending_quest_share(&mut session, share_sender, 400);
     session.set_player_transport_info_like_cpp(Some(transport_info.clone()));
     assert!(session.set_player_currencies_like_cpp(HashMap::from([(
@@ -109,17 +107,16 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
             .is_some()
     );
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.set_daily_like_cpp(100, true);
-                state.set_last_daily_quest_time_secs_like_cpp(10);
-                state.insert_status_like_cpp(
-                    200,
-                    quest_status(200, crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP),
-                );
-                state.set_rewarded_like_cpp(300, true);
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |state| {
+            state.set_daily_like_cpp(100, true);
+            state.set_last_daily_quest_time_secs_like_cpp(10);
+            state.insert_status_like_cpp(
+                200,
+                quest_status(200, crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP),
+            );
+            state.set_rewarded_like_cpp(300, true);
+        })
+        .is_some()
     );
     assert_eq!(
         session.resolved_player_flags_for_create_like_cpp(),
@@ -152,13 +149,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     );
     assert_eq!(session.player_moved_unit_guid_like_cpp(), Some(pet_guid));
     assert_eq!(
-        session
-            .player_quest_gameplay_snapshot_like_cpp()
-            .map(|state| (
-                state.daily_quest_ids_like_cpp().clone(),
-                state.last_daily_quest_time_secs_like_cpp(),
-                state.pending_share_like_cpp(),
-            )),
+        quest_gameplay_snap(&session).map(|state| (
+            state.daily_quest_ids_like_cpp().clone(),
+            state.last_daily_quest_time_secs_like_cpp(),
+            state.pending_share_like_cpp(),
+        )),
         Some((BTreeSet::from([100]), 10, Some((share_sender, 400))))
     );
     assert_eq!(
@@ -184,11 +179,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    session.set_loaded_player_flags_like_cpp(0x30);
-    session.set_loaded_player_flags_ex_like_cpp(0x40);
+    set_loaded_player_flags(&mut session, 0x30);
+    set_loaded_player_flags_ex(&mut session, 0x40);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(43);
     assert!(clear_loaded_quest_bit(&mut session, 42));
-    assert_eq!(session.load_represented_explored_zones_like_cpp("2 0"), 1);
+    assert_eq!(load_explored_zones(&mut session, "2 0"), 1);
     clear_pending_quest_share(&mut session);
     session.set_player_transport_position_like_cpp(Some(Position::new(4.0, 5.0, 6.0, 0.75)));
     assert!(session.set_player_currencies_like_cpp(HashMap::from([(
@@ -228,17 +223,16 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
             .is_some()
     );
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.set_daily_like_cpp(101, true);
-                state.set_last_daily_quest_time_secs_like_cpp(20);
-                state.insert_status_like_cpp(
-                    201,
-                    quest_status(201, crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP),
-                );
-                state.set_rewarded_like_cpp(301, true);
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |state| {
+            state.set_daily_like_cpp(101, true);
+            state.set_last_daily_quest_time_secs_like_cpp(20);
+            state.insert_status_like_cpp(
+                201,
+                quest_status(201, crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP),
+            );
+            state.set_rewarded_like_cpp(301, true);
+        })
+        .is_some()
     );
     assert_eq!(
         session.resolved_player_flags_for_create_like_cpp(),
@@ -375,7 +369,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(session.resolved_player_flags_for_create_like_cpp(), None);
     assert_eq!(explored_zones(&session), None);
     assert_eq!(session.resolved_watched_faction_index_like_cpp(), None);
-    assert_eq!(session.player_quest_gameplay_snapshot_like_cpp(), None);
+    assert_eq!(quest_gameplay_snap(&session), None);
     assert_eq!(session.player_transport_state_like_cpp(), None);
     assert_eq!(session.player_currencies_like_cpp(), None);
     assert_eq!(
@@ -414,11 +408,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         MoveTeleportAckActionLikeCpp::MissingPlayerOwner
     );
     assert!(!crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    session.set_loaded_player_flags_like_cpp(0xdead);
-    session.set_loaded_player_flags_ex_like_cpp(0xbeef);
+    set_loaded_player_flags(&mut session, 0xdead);
+    set_loaded_player_flags_ex(&mut session, 0xbeef);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(5);
     assert!(!set_loaded_quest_bit(&mut session, 42));
-    assert_eq!(session.load_represented_explored_zones_like_cpp("4 0"), 0);
+    assert_eq!(load_explored_zones(&mut session, "4 0"), 0);
     set_pending_quest_share(&mut session, share_sender, 0xdead);
     session.set_player_transport_info_like_cpp(None);
     assert!(!session.set_player_currencies_like_cpp(HashMap::new()));
@@ -452,13 +446,12 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
             .is_none()
     );
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.set_daily_like_cpp(0xdead, true);
-                state.remove_status_like_cpp(9_999);
-                state.set_rewarded_like_cpp(0xbeef, true);
-            })
-            .is_none()
+        mutate_quest_gameplay(&mut session, |state| {
+            state.set_daily_like_cpp(0xdead, true);
+            state.remove_status_like_cpp(9_999);
+            state.set_rewarded_like_cpp(0xbeef, true);
+        })
+        .is_none()
     );
     assert_eq!(
         canonical
@@ -693,7 +686,7 @@ fn canonical_loading_player_bypasses_existing_raid_in_progress_gate_like_cpp() {
     }
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Existing {
             key: wow_map::MapKey::new(631, 9001),
             difficulty_id: 3,
@@ -800,8 +793,8 @@ fn player_attack_rejects_player_loading_visibility_like_cpp() {
         80,
         0,
     ));
-    let _ = attacker_session.ensure_canonical_world_map_for_current_player_like_cpp();
-    let _ = victim_session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut attacker_session);
+    let _ = ensure_world_map(&mut victim_session);
     victim_session
         .mutate_canonical_player_by_guid_like_cpp(victim, |player| {
             player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
@@ -867,10 +860,10 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
         10,
         0,
     ));
-    session.set_loaded_player_powers_like_cpp([111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1);
     session.set_player_gold_like_cpp(2);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player

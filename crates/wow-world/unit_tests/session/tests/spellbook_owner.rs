@@ -60,7 +60,7 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                         })
                         .unwrap();
                     match operation {
-                        0 => session.set_known_spells_like_cpp(spells.clone()),
+                        0 => set_known_spells(&mut session, spells.clone()),
                         1 => {
                             for &id in &spells {
                                 wow_world_spell::learn_known_spell_like_cpp(&mut session, id);
@@ -103,7 +103,7 @@ fn known_spell_commands_leave_replacement_untouched_for_stale_and_missing_owner(
         if missing {
             session.core.canonical_map_manager = None;
         }
-        session.set_known_spells_like_cpp(vec![]);
+        set_known_spells(&mut session, vec![]);
         wow_world_spell::learn_known_spell_like_cpp(&mut session, 20);
         learn_dep_spell(&mut session, 30);
         assert_eq!(
@@ -791,7 +791,7 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
         assert_eq!(calls.get(), 1);
         assert!(manager.try_lock().is_ok());
         // A normal adapter write preserves unrelated native fields and vector order.
-        session.set_represented_favorite_known_spells_like_cpp(HashSet::from([9]));
+        set_favorite_known_spells(&mut session, HashSet::from([9]));
         let state = wow_world_spell::player_spell_runtime_snapshot_like_cpp(&session).unwrap();
         assert_eq!(state.known_spells, vec![9, 3]);
         assert_eq!(state.trait_definition_ids.get(&9), Some(&17));

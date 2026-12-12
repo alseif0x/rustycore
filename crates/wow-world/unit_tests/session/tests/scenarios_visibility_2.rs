@@ -27,9 +27,7 @@ async fn force_update_visibility_repopulates_client_guids_after_login_clear_like
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 0);
     let _ = drain_server_packet_bytes(&send_rx);
 
@@ -116,9 +114,7 @@ async fn far_sight_update_visibility_uses_represented_seer_position_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     add_canonical_test_creature(&canonical, seer_guid, 4920, seer_position, 0);
 
     manager.lock().unwrap().add_creature(
@@ -356,9 +352,7 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp

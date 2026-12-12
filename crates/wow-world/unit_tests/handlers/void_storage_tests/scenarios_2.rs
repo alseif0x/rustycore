@@ -3,6 +3,7 @@
 //! Moved out of the void_storage_tests.rs root under #683; every test is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::get_inv_item_by_guid;
 use crate::handlers::test_support::session_helpers::player_gold;
 
 #[tokio::test]
@@ -468,8 +469,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
     void_storage_transfer(&mut session, packet).await;
 
     assert_eq!(player_gold(&session), 500_000);
-    let (bag, slot, inventory_item) = session
-        .get_inventory_item_by_guid_like_cpp(item_guid)
+    let (bag, slot, inventory_item) = get_inv_item_by_guid(&session, item_guid)
         .expect("rolled-back deposit must remain in inventory");
     assert_eq!((bag, slot), (INVENTORY_SLOT_BAG_0, 35));
     assert_eq!(inventory_item.guid, item_guid);
@@ -506,11 +506,7 @@ async fn deposit_commits_typed_plan_before_runtime_publication_like_cpp() {
     .await;
 
     assert_eq!(player_gold(&session), 400_000);
-    assert!(
-        session
-            .get_inventory_item_by_guid_like_cpp(item_guid)
-            .is_none()
-    );
+    assert!(get_inv_item_by_guid(&session, item_guid).is_none());
     assert_eq!(
         wow_world_application::represented_void_storage_item_at_like_cpp(&session, 0)
             .map(|item| item.item_entry),
@@ -546,11 +542,7 @@ async fn deposit_unknown_commit_reconciles_from_durable_money_like_cpp() {
     .await;
 
     assert_eq!(player_gold(&session), 400_000);
-    assert!(
-        session
-            .get_inventory_item_by_guid_like_cpp(item_guid)
-            .is_none()
-    );
+    assert!(get_inv_item_by_guid(&session, item_guid).is_none());
     assert_ne!(session.state(), SessionState::Disconnecting);
 }
 
@@ -565,11 +557,7 @@ async fn deposit_indeterminate_commit_quarantines_without_runtime_publication_li
     .await;
 
     assert_eq!(player_gold(&session), 500_000);
-    assert!(
-        session
-            .get_inventory_item_by_guid_like_cpp(item_guid)
-            .is_some()
-    );
+    assert!(get_inv_item_by_guid(&session, item_guid).is_some());
     assert_eq!(
         wow_world_application::represented_void_storage_free_slots_like_cpp(&session),
         Some(160)
@@ -660,9 +648,7 @@ async fn deposit_definite_rollback_retains_active_item_loot_view_atomically() {
     assert!(session.loot.has_active_loot_views_like_cpp());
     assert!(session.loot.cached_loot_contains_owner_like_cpp(item_guid));
     assert!(
-        session
-            .get_inventory_item_by_guid_like_cpp(item_guid)
-            .is_some(),
+        get_inv_item_by_guid(&session, item_guid).is_some(),
         "the release runs before planning, while definite DB rollback still preserves inventory"
     );
     assert_eq!(
@@ -789,9 +775,7 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
 
     assert_eq!(player_gold(&session), 500_000);
     assert!(
-        session
-            .get_inventory_item_by_guid_like_cpp(deposit_guid)
-            .is_some(),
+        get_inv_item_by_guid(&session, deposit_guid).is_some(),
         "the deposit remains visible when a later withdrawal cannot be planned"
     );
     assert_eq!(

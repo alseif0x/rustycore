@@ -45,9 +45,7 @@ async fn refresh_visible_world_creatures_command_forces_creature_visibility_like
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
     // Prove the command bypasses the 50-yard visibility throttle.
     session
         .visibility

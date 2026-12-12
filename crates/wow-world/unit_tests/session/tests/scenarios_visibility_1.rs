@@ -370,7 +370,7 @@ fn add_farsight_session_caller_preserves_destination_radius_duration_like_cpp() 
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {
             id: 1,

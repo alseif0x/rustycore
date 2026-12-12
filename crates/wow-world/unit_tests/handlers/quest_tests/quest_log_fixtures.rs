@@ -6,17 +6,14 @@ pub(super) fn canonical_player_quest_status_like_cpp(
     session: &WorldSession,
     quest_id: u32,
 ) -> Option<PlayerQuestStatus> {
-    session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .and_then(|quests| quests.status_like_cpp(quest_id).cloned())
+    quest_gameplay_snap(&session).and_then(|quests| quests.status_like_cpp(quest_id).cloned())
 }
 
 pub(super) fn canonical_player_has_rewarded_quest_like_cpp(
     session: &WorldSession,
     quest_id: u32,
 ) -> bool {
-    session
-        .player_quest_gameplay_snapshot_like_cpp()
+    quest_gameplay_snap(&session)
         .is_some_and(|quests| quests.rewarded_quest_ids_like_cpp().contains(&quest_id))
 }
 
@@ -68,9 +65,7 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
         .quest_objective_access_like_cpp()
         .owner_handle_absent_like_cpp()
     {
-        let existing = session
-            .player_quest_gameplay_snapshot_like_cpp()
-            .expect("unowned quest fixture state");
+        let existing = quest_gameplay_snap(&session).expect("unowned quest fixture state");
         let fixture_pending_share =
             pending_quest_share(&session).map(|pending| (pending.sender_guid, pending.quest_id));
         let fixture_inventory = session
@@ -112,40 +107,35 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
                 .is_some(),
             "native quest fixture Player must retain preconfigured reputation"
         );
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.replace_statuses_like_cpp(
-                    existing.statuses_snapshot_like_cpp(),
-                    existing.status_authority_complete_like_cpp(),
-                );
-                quests.replace_rewarded_quest_ids_like_cpp(
-                    existing.rewarded_quest_ids_like_cpp().clone(),
-                );
-                quests.replace_rewarded_quest_rows_like_cpp(
-                    existing.rewarded_quest_rows_like_cpp().clone(),
-                );
-                quests
-                    .replace_daily_quest_ids_like_cpp(existing.daily_quest_ids_like_cpp().clone());
-                quests.replace_weekly_quest_ids_like_cpp(
-                    existing.weekly_quest_ids_like_cpp().clone(),
-                );
-                quests.replace_monthly_quest_ids_like_cpp(
-                    existing.monthly_quest_ids_like_cpp().clone(),
-                );
-                quests.replace_seasonal_quests_like_cpp(
-                    existing.seasonal_quests_like_cpp().clone(),
-                    existing.seasonal_quest_changed_like_cpp(),
-                );
-                quests.replace_df_quest_ids_like_cpp(existing.df_quest_ids_like_cpp().clone());
-                quests.set_last_daily_quest_time_secs_like_cpp(
-                    existing.last_daily_quest_time_secs_like_cpp(),
-                );
-                quests.set_pending_share_like_cpp(fixture_pending_share);
-                quests.replace_objective_counts_by_quest_like_cpp(
-                    existing.objective_counts_by_quest_like_cpp().to_vec(),
-                );
-            })
-            .expect("installed test Player quest owner");
+        mutate_quest_gameplay(session, |quests| {
+            quests.replace_statuses_like_cpp(
+                existing.statuses_snapshot_like_cpp(),
+                existing.status_authority_complete_like_cpp(),
+            );
+            quests.replace_rewarded_quest_ids_like_cpp(
+                existing.rewarded_quest_ids_like_cpp().clone(),
+            );
+            quests.replace_rewarded_quest_rows_like_cpp(
+                existing.rewarded_quest_rows_like_cpp().clone(),
+            );
+            quests.replace_daily_quest_ids_like_cpp(existing.daily_quest_ids_like_cpp().clone());
+            quests.replace_weekly_quest_ids_like_cpp(existing.weekly_quest_ids_like_cpp().clone());
+            quests
+                .replace_monthly_quest_ids_like_cpp(existing.monthly_quest_ids_like_cpp().clone());
+            quests.replace_seasonal_quests_like_cpp(
+                existing.seasonal_quests_like_cpp().clone(),
+                existing.seasonal_quest_changed_like_cpp(),
+            );
+            quests.replace_df_quest_ids_like_cpp(existing.df_quest_ids_like_cpp().clone());
+            quests.set_last_daily_quest_time_secs_like_cpp(
+                existing.last_daily_quest_time_secs_like_cpp(),
+            );
+            quests.set_pending_share_like_cpp(fixture_pending_share);
+            quests.replace_objective_counts_by_quest_like_cpp(
+                existing.objective_counts_by_quest_like_cpp().to_vec(),
+            );
+        })
+        .expect("installed test Player quest owner");
 
         for status in existing.statuses_like_cpp().values() {
             if status.status != wow_conditions::QUEST_STATUS_NONE_LIKE_CPP
@@ -244,11 +234,10 @@ pub(super) fn insert_player_quest_status_fixture_like_cpp(
     session
         .quest_state
         .fixture_insert_player_quest_status_like_cpp(quest_id, status.clone());
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(quest_id, status.clone());
-        })
-        .expect("test Player quest owner");
+    mutate_quest_gameplay(session, |quests| {
+        quests.insert_status_like_cpp(quest_id, status.clone());
+    })
+    .expect("test Player quest owner");
 
     let owner = session.core.quest_objective_access_like_cpp();
     if owner.owner_handle_absent_like_cpp() {

@@ -44,8 +44,7 @@ async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_co
         Some(wow_map::MapKey::new(631, 9_001)),
         "the earlier login stage already attached this Player to the intended instance"
     );
-    let entries = session
-        .create_map_db2_entries_like_cpp(631, 4)
+    let entries = create_map_db2_entries(&session, 631, 4)
         .expect("the fixture exposes ICC's saved lock entry");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -734,8 +733,8 @@ async fn account_collection_empty_and_adapter_failure_clear_represented_rows_lik
     session.load_represented_account_heirlooms_like_cpp([(43, 2)]);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    session.load_account_toys_like_cpp().await;
-    session.load_account_heirlooms_like_cpp().await;
+    load_account_toys(&mut session).await;
+    load_account_heirlooms(&mut session).await;
 
     assert!(session.account_toy_rows_like_cpp().is_empty());
     assert!(session.account_heirloom_rows_like_cpp().is_empty());
@@ -840,7 +839,7 @@ async fn handle_player_login_prelude_resends_account_state_and_orders_packets_li
         assert_eq!(body.remaining(), 0);
     }
 
-    assert!(session.has_represented_battle_pet_journal_lock_like_cpp());
+    assert!(has_bp_journal_lock(&session));
 }
 #[test]
 fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {
@@ -883,7 +882,7 @@ fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {
             0,
         ));
         assert!(matches!(
-            session.ensure_canonical_world_map_for_current_player_like_cpp(),
+            ensure_world_map(&mut session),
             Some(wow_map::CreateMapDecision::Reject { .. })
         ));
         assert!(
@@ -951,7 +950,7 @@ fn garrison_login_uses_create_map_world_branch_like_cpp() {
         ));
 
         assert!(matches!(
-            session.ensure_canonical_world_map_for_current_player_like_cpp(),
+            ensure_world_map(&mut session),
             Some(wow_map::CreateMapDecision::Create {
                 key,
                 kind: wow_map::ManagedMapKind::World,
@@ -1004,7 +1003,7 @@ fn garrison_login_rejects_unsupported_expansion_and_retries_homebind_like_cpp() 
         ));
 
         assert!(matches!(
-            session.ensure_canonical_world_map_for_current_player_like_cpp(),
+            ensure_world_map(&mut session),
             Some(wow_map::CreateMapDecision::Reject { .. })
         ));
         assert!(
@@ -1073,7 +1072,7 @@ fn unavailable_login_grid_cleans_partial_player_and_kicks_without_failure_packet
             10,
             0,
         ));
-        let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+        let _ = ensure_world_map(&mut session);
         session.register_in_player_registry();
         assert!(
             session
@@ -1148,7 +1147,7 @@ fn login_identity_hydrates_race_faction_into_registry_and_canonical_player_like_
         10,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.register_in_player_registry();
 
     assert_eq!(registry.aggro_candidates()[0].faction_template_id, 1);

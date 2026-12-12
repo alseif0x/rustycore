@@ -337,7 +337,7 @@ pub(in crate::session::tests) fn configure_add_farsight_live_session_like_cpp(
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(session);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,

@@ -203,7 +203,7 @@ async fn occupied_expiry_orders_flags_and_current_lock_mask_for_each_occupant_li
     let second_guid = ObjectGuid::create_player(1, 77);
     let (mut second, second_realm_rx) =
         add_second_expiry_occupant_like_cpp(&canonical, &locks, second_guid, 9001);
-    let entries = first.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&first, 631, 4).unwrap();
     let key = wow_map::MapKey::new(631, 9001);
     attach_expiry_context_like_cpp(&canonical, key, entries, 1);
 
@@ -272,7 +272,7 @@ async fn expired_map_entry_waits_for_live_login_registration_before_consuming_ev
     let _locks =
         install_pending_bind_instance_context_like_cpp(&mut session, player_guid, 631, 9001, 4, 10);
     let canonical = session.core.canonical_map_manager.as_ref().unwrap().clone();
-    let entries = session.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 4).unwrap();
     let key = wow_map::MapKey::new(631, 9001);
     attach_expiry_context_like_cpp(&canonical, key, entries, 1);
     canonical
@@ -395,7 +395,7 @@ async fn flex_raid_expiry_prompt_is_warning_only_and_does_not_bind_like_cpp() {
         flags2: 0,
     }])));
     let canonical = session.core.canonical_map_manager.as_ref().unwrap().clone();
-    let entries = session.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 4).unwrap();
     let key = wow_map::MapKey::new(631, 9001);
     attach_expiry_context_like_cpp(&canonical, key, entries, 1);
     let update = {
@@ -533,7 +533,7 @@ async fn instance_lock_response_accept_confirms_and_clears_pending_bind_like_cpp
         0
     );
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 4).unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -617,7 +617,7 @@ async fn pending_bind_commit_failure_leaves_member_unbound_and_publishes_nothing
     assert!(send_rx.try_recv().is_err());
     assert_eq!(port.plans.lock().unwrap().len(), 1);
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 4).unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -660,7 +660,7 @@ async fn instance_lock_response_accept_mismatched_instance_only_clears_pending_b
     );
     assert!(send_rx.try_recv().is_err());
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 4).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 4).unwrap();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

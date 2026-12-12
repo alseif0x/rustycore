@@ -506,15 +506,12 @@ fn login_passive_known_spell_auras_apply_like_cpp_addspell() {
         },
     ])));
 
-    assert_eq!(
-        session.apply_loaded_known_spell_dependencies_like_cpp(&mut known_spells),
-        0
-    );
+    assert_eq!(apply_loaded_spell_deps(&mut session, &mut known_spells), 0);
     assert!(
         !known_spells.contains(&14_908),
         "C++ keeps the previous rank inactive when a higher known rank supersedes it"
     );
-    session.set_known_spells_like_cpp(known_spells.clone());
+    set_known_spells(&mut session, known_spells.clone());
     assert_eq!(session.apply_login_passive_known_spell_auras_like_cpp(), 2);
     assert_eq!(
         session.apply_loaded_known_spell_previous_rank_passive_auras_like_cpp(&known_spells),
@@ -560,7 +557,7 @@ fn login_total_stat_percentage_aura_records_cpp_multiplier_and_misc_b_mask() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 15);
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![20_598]);
+    set_known_spells(&mut session, vec![20_598]);
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(20_598, 0)]);
     spell_store.insert(
@@ -617,7 +614,8 @@ fn login_total_stat_percentage_aura_records_cpp_multiplier_and_misc_b_mask() {
     assert_eq!(aura.represented_amount, 3);
     assert_eq!(aura.represented_misc_value, Some(0));
 
-    session.remove_aura(aura.slot).expect("remove Human Spirit");
+    let slot = aura.slot;
+    remove_aura(&mut session, slot).expect("remove Human Spirit");
     assert_eq!(
         session.represented_total_stat_multipliers_like_cpp(),
         [1.0; 5]

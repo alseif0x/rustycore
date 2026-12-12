@@ -176,9 +176,7 @@ fn canonical_player_logout_retires_detached_handle_like_cpp() {
             80,
             0,
         ));
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .expect("initial world map");
+        ensure_world_map(&mut session).expect("initial world map");
         let handle = session
             .core
             .player_handle_like_cpp

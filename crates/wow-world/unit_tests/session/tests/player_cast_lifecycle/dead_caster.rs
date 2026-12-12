@@ -116,7 +116,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         );
         configure_dead_player(&mut session, death_state);
         configure_cast_visuals(&mut session);
-        session.set_known_spells_like_cpp(vec![DEAD_CAST_ID]);
+        set_known_spells(&mut session, vec![DEAD_CAST_ID]);
         let mut spell = spell_for_dead_gate(0);
         spell.power_costs = vec![wow_data::SpellPowerCostInfoLikeCpp {
             order_index: 0,
@@ -237,7 +237,7 @@ async fn world_dead_caster_allow_dead_self_res_uses_actual_map_spellinfo_key() {
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     configure_dead_player(&mut session, wow_constants::DeathState::Dead);
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![DEAD_CAST_ID]);
+    set_known_spells(&mut session, vec![DEAD_CAST_ID]);
     let mut spell = spell_for_dead_gate(1_500);
     spell.effects = vec![wow_data::SpellEffectInfo {
         effect_index: 0,

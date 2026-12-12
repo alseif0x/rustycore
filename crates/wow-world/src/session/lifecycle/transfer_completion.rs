@@ -53,7 +53,7 @@ mod tests {
                 crate::session::hub_mut(&mut session)
                     .update_player_teleport_state_like_cpp(|state| state.far_pending = true)
             );
-            assert_eq!(session.pending_teleport_like_cpp(), Some((1, expected)));
+            assert_eq!(pending_teleport(&session), Some((1, expected)));
             assert!(finish_worldport_before_disconnect(&mut session).await);
             assert_eq!(
                 crate::session::hub_ref(&session).player_position_like_cpp(),

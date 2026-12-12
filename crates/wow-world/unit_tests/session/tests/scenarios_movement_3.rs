@@ -154,7 +154,7 @@ fn represented_run_speed_minimum_speed_removal_recomputes_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(minimum_slot).unwrap();
+    remove_aura(&mut session, minimum_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 2.8).abs() < 0.0001,
@@ -272,7 +272,7 @@ fn represented_run_speed_minimum_speed_rate_removal_recomputes_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(minimum_rate_slot).unwrap();
+    remove_aura(&mut session, minimum_rate_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 3.5).abs() < 0.0001,
@@ -431,9 +431,7 @@ async fn far_sight_update_visibility_falls_back_for_unsupported_seer_like_cpp() 
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     record_go_runtime(
         &mut session,
         571,
@@ -669,9 +667,7 @@ fn canonical_player_map_transfer_sync_removes_stale_old_map_like_cpp() {
     );
 
     session.set_player_map_position_like_cpp(0, target_position);
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("target world map decision");
+    ensure_world_map(&mut session).expect("target world map decision");
 
     let manager = canonical.lock().unwrap();
     let old_map = manager.find_map(571, 0).unwrap().map();
@@ -712,9 +708,7 @@ fn canonical_player_far_teleport_keeps_one_detached_identity_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let handle = session
         .core
         .player_handle_like_cpp
@@ -740,9 +734,7 @@ fn canonical_player_far_teleport_keeps_one_detached_identity_like_cpp() {
     );
 
     session.set_player_map_position_like_cpp(0, target_position);
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("target world map");
+    ensure_world_map(&mut session).expect("target world map");
 
     assert_eq!(session.core.player_handle_like_cpp, Some(handle));
     let manager = canonical.lock().unwrap();

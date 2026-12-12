@@ -238,7 +238,7 @@ pub(in crate::session::tests) fn configure_self_resurrect_canonical_player_like_
         0,
     ));
     session.set_player_health_like_cpp(health, max_health);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_power_index(PowerType::Mana, Some(0));

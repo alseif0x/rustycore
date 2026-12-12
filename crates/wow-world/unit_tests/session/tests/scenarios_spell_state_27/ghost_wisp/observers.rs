@@ -119,10 +119,7 @@ async fn release_ghost_and_wisp_delta_and_removal_reach_the_committed_observer()
         assert_eq!(observer_delta, source_delta);
         delivered.extend(observer_delta);
 
-        fixture
-            .session
-            .remove_aura(0)
-            .expect("remove selected Aura");
+        remove_aura(&mut fixture.session, 0).expect("remove selected Aura");
         let source_remove = aura_packets(outgoing(&fixture));
         assert_eq!(source_remove.len(), 1, "removal sends one self AuraUpdate");
         flush_observer(&mut observer).await;

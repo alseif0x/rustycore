@@ -55,7 +55,7 @@ async fn auxiliary_login_reads_preserve_cpp_row_and_publication_rules() {
 
     let customizations =
         wow_world_character::load_player_customizations_like_cpp(&session, guid).await;
-    session.load_completed_achievements_like_cpp().await;
+    load_completed_achievements(&mut session).await;
     session.load_instance_time_restrictions_like_cpp().await;
 
     assert_eq!(
@@ -131,7 +131,7 @@ async fn empty_auxiliary_login_rows_clear_stale_represented_state() {
             .await
             .is_empty()
     );
-    session.load_completed_achievements_like_cpp().await;
+    load_completed_achievements(&mut session).await;
     session.load_instance_time_restrictions_like_cpp().await;
 
     assert!(
@@ -173,7 +173,7 @@ async fn failed_auxiliary_login_reads_do_not_publish_or_preserve_stale_values() 
             .await
             .is_empty()
     );
-    session.load_completed_achievements_like_cpp().await;
+    load_completed_achievements(&mut session).await;
     session.load_instance_time_restrictions_like_cpp().await;
 
     assert!(
@@ -210,7 +210,7 @@ async fn missing_auxiliary_login_port_means_unknown_and_clears_session_caches() 
             .await
             .is_empty()
     );
-    session.load_completed_achievements_like_cpp().await;
+    load_completed_achievements(&mut session).await;
     session.load_instance_time_restrictions_like_cpp().await;
 
     assert!(

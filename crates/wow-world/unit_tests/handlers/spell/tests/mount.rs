@@ -210,7 +210,7 @@ async fn cast_known_account_mount_spell_applies_mounted_aura_like_cpp() {
     let spell_id = 12345;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(mounted_spell_store(spell_id, 0));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
         wow_data::MountEntry {
@@ -258,7 +258,7 @@ async fn cast_mount_spell_fails_not_here_without_mount_capability_like_cpp() {
     let spell_id = 12_346;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(mounted_spell_store(spell_id, 1234));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
         wow_data::MountEntry {
@@ -295,7 +295,7 @@ async fn cast_flying_mount_spell_fails_only_abovewater_in_water_like_cpp() {
     let spell_id = 12_347;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_player_liquid_status_like_cpp(crate::session::LIQUID_MAP_IN_WATER_LIKE_CPP);
     session.set_spell_store(mounted_flying_spell_store(spell_id, 1234));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
@@ -334,7 +334,7 @@ async fn cast_shapeshift_mount_form_fails_not_here_without_capability_like_cpp()
     let form_id = 55;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(shapeshift_spell_store(spell_id, form_id));
     session.set_spell_shapeshift_form_store(Arc::new(
         wow_data::SpellShapeshiftFormStore::from_entries([wow_data::SpellShapeshiftFormEntry {
@@ -375,7 +375,7 @@ async fn cast_mount_spell_in_disallowed_shapeshift_form_sends_mount_result_like_
     let form_id = 56;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![mount_spell_id]);
+    set_known_spells(&mut session, vec![mount_spell_id]);
     session.set_spell_store(mounted_spell_store_with_active_shapeshift_aura(
         mount_spell_id,
         shapeshift_spell_id,
@@ -422,7 +422,7 @@ async fn cast_mount_spell_in_stance_shapeshift_form_is_allowed_like_cpp() {
     let form_id = 57;
 
     install_canonical_player(&mut session, &canonical, player_guid);
-    session.set_known_spells_like_cpp(vec![mount_spell_id]);
+    set_known_spells(&mut session, vec![mount_spell_id]);
     session.set_spell_store(mounted_spell_store_with_active_shapeshift_aura(
         mount_spell_id,
         shapeshift_spell_id,
@@ -466,7 +466,7 @@ async fn cast_mount_spell_in_disallowed_transformed_display_sends_mount_result_l
 
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_display_for_test(&canonical, player_guid, transformed_display_id, false);
-    session.set_known_spells_like_cpp(vec![mount_spell_id]);
+    set_known_spells(&mut session, vec![mount_spell_id]);
     session.set_spell_store(mounted_spell_store(mount_spell_id, 0));
     set_transformed_display_mount_check_stores_for_test(&mut session, transformed_display_id, 0, 0);
 
@@ -492,7 +492,7 @@ async fn cast_mount_spell_with_mountable_transform_spell_is_allowed_like_cpp() {
 
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_display_for_test(&canonical, player_guid, transformed_display_id, false);
-    session.set_known_spells_like_cpp(vec![mount_spell_id]);
+    set_known_spells(&mut session, vec![mount_spell_id]);
     session.set_spell_store(mounted_spell_store_with_transform_spell(
         mount_spell_id,
         transform_spell_id,
@@ -522,7 +522,7 @@ async fn cast_mount_spell_in_mountable_transformed_model_is_allowed_like_cpp() {
 
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_display_for_test(&canonical, player_guid, transformed_display_id, false);
-    session.set_known_spells_like_cpp(vec![mount_spell_id]);
+    set_known_spells(&mut session, vec![mount_spell_id]);
     session.set_spell_store(mounted_spell_store(mount_spell_id, 0));
     set_transformed_display_mount_check_stores_for_test(
         &mut session,

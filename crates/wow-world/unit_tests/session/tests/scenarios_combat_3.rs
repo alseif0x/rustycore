@@ -35,7 +35,7 @@ fn combat_tick_keeps_and_damages_canonical_player_victim_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(10), false);
     victim_player
@@ -126,7 +126,7 @@ fn combat_tick_offhand_only_does_not_clear_base_swing_error_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let offhand_guid = ObjectGuid::create_item(1, 81_032);
     let mut offhand_item = wow_entities::Item::default();
     offhand_item.object_mut().create(offhand_guid);

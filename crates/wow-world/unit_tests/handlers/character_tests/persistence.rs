@@ -103,8 +103,8 @@ async fn account_collection_loads_cross_the_typed_port_in_login_order_like_cpp()
     session.set_battlenet_account_id(77);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    session.load_account_toys_like_cpp().await;
-    session.load_account_heirlooms_like_cpp().await;
+    load_account_toys(&mut session).await;
+    load_account_heirlooms(&mut session).await;
     wow_world_inventory::load_account_item_appearances_like_cpp(&mut session).await;
     wow_world_inventory::load_account_transmog_illusions_like_cpp(&mut session).await;
     assert!(wow_world_spell::load_account_mounts_like_cpp(&mut session).await);
@@ -118,7 +118,7 @@ async fn account_collection_loads_cross_the_typed_port_in_login_order_like_cpp()
     assert!(!session.set_appearance_is_favorite_like_cpp(9, true));
     assert!(session.has_transmog_illusion_like_cpp(66));
     assert_eq!(
-        session.account_mount_rows_like_cpp(),
+        account_mount_rows(&session),
         vec![AccountMount {
             spell_id: 123,
             flags: 2,
@@ -405,7 +405,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     let slot = session
         .visible_aura_slot_for_spell_like_cpp(spell_id)
         .expect("total-stat aura slot");
-    session.remove_aura(slot).expect("remove total-stat aura");
+    remove_aura(&mut session, slot).expect("remove total-stat aura");
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),
         Some((13, 13)),

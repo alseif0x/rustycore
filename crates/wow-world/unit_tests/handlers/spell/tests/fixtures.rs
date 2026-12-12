@@ -291,7 +291,7 @@ pub(super) fn install_active_spell_cast(
     cast_id: ObjectGuid,
 ) {
     let player_guid = ObjectGuid::create_player(1, 42);
-    session.mutate_cast_execution_like_cpp(|s| {
+    mutate_cast_exec(session, |s| {
         s.active = Some(SpellCastState {
             spell_id,
             target_guid: player_guid,

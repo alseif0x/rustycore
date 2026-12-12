@@ -4,7 +4,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_gold;
-use crate::handlers::test_support::session_helpers::{known_spells, learn_dep_spell};
+use crate::handlers::test_support::session_helpers::{
+    known_spells, learn_dep_spell, mutate_quest_gameplay, quest_gameplay_snap, set_known_spells,
+    talents_loaded,
+};
 
 #[tokio::test]
 async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
@@ -212,7 +215,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
 #[tokio::test]
 async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
-    session.set_known_spells_like_cpp(vec![118, 133, 19740]);
+    set_known_spells(&mut session, vec![118, 133, 19740]);
     learn_dep_spell(&mut session, 19740);
     session.set_represented_at_login_flags_like_cpp(
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_SPELLS_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
@@ -287,7 +290,7 @@ async fn login_spell_reset_relearns_quest_rewarded_spells_like_cpp() {
     session
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(quest_id, true);
-    session.set_known_spells_like_cpp(vec![118, learned_spell_id]);
+    set_known_spells(&mut session, vec![118, learned_spell_id]);
     session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
@@ -332,7 +335,7 @@ async fn login_spell_reset_skips_quest_reward_spell_without_rewarded_skill_abili
     session
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(quest_id, true);
-    session.set_known_spells_like_cpp(vec![learned_spell_id]);
+    set_known_spells(&mut session, vec![learned_spell_id]);
     session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
@@ -385,11 +388,10 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
         [quest],
     )));
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.set_rewarded_like_cpp(quest_id, true);
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |quests| {
+            quests.set_rewarded_like_cpp(quest_id, true);
+        })
+        .is_some()
     );
     let mut source_self = test_visible_aura_like_cpp(1, source_spell_id);
     source_self.caster_guid = player_guid;
@@ -407,7 +409,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
             .len(),
         3
     );
-    session.set_known_spells_like_cpp(vec![118]);
+    set_known_spells(&mut session, vec![118]);
     session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
@@ -439,9 +441,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
             .any(|aura| aura.spell_id == other_spell_id),
         "C++ RemoveAurasDueToSpell does not remove unrelated aura spells"
     );
-    let quests_after = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state");
+    let quests_after = quest_gameplay_snap(&session).expect("canonical Player quest state");
     assert!(
         known_spells(&session).is_empty(),
         "RewardSpell=-1 removes source auras and returns without relearning spells"
@@ -588,7 +588,7 @@ async fn learn_talent_rejects_unloaded_snapshot_without_sending_like_cpp() {
             .talents
             .is_empty()
     );
-    assert!(!session.represented_talents_loaded_like_cpp());
+    assert!(!talents_loaded(&session));
 }
 
 #[tokio::test]

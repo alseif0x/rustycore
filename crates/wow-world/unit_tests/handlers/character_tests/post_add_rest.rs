@@ -226,6 +226,6 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
             .unwrap()
             .deferred_flag_update_dirty_like_cpp()
     );
-    assert!(!session.send_represented_resting_player_flag_update_like_cpp());
+    assert!(!send_resting_flag_update(&session));
     std::fs::remove_dir(terrain_dir).unwrap();
 }

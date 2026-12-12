@@ -160,23 +160,22 @@ fn quest_giver_query_rewarded_nonrepeatable_complete_ender_is_not_completable_li
     quest_store.ender_quests.insert(778, vec![9_204]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.insert_status_like_cpp(
-                    9_204,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id: 9_204,
-                        status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: Vec::new(),
-                        slot: 0,
-                    },
-                );
-                quests.set_rewarded_like_cpp(9_204, true);
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |quests| {
+            quests.insert_status_like_cpp(
+                9_204,
+                crate::handlers::quest::PlayerQuestStatus {
+                    quest_id: 9_204,
+                    status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: Vec::new(),
+                    slot: 0,
+                },
+            );
+            quests.set_rewarded_like_cpp(9_204, true);
+        })
+        .is_some()
     );
 
     assert!(send_qg_query_quest(&mut session, source_guid, 9_204));

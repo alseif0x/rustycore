@@ -34,9 +34,7 @@ fn canonical_player_existing_sync_receives_mount_collision_update_like_cpp() {
         0,
     ));
     configure_player_shape_mount_collision_stores_like_cpp(&mut session);
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical map");
+    ensure_world_map(&mut session).expect("canonical map");
 
     let effect = wow_data::SpellEffectInfo {
         effect: wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA,
@@ -72,7 +70,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(55);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(4000);
     crate::session::hub_mut(&mut session).set_selection_guid_like_cpp(Some(test_creature_guid(77)));
-    session.set_known_spells_like_cpp(vec![118, 133]);
+    set_known_spells(&mut session, vec![118, 133]);
     session.inventory.insert_player_currency_for_test_like_cpp(
         395,
         PlayerCurrency {
@@ -157,7 +155,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     session.set_player_gold_like_cpp(2000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(66);
     wow_world_spell::learn_known_spell_like_cpp(&mut session, 116);
-    session.remove_inventory_item_like_cpp(23);
+    remove_inv_item(&mut session, 23);
 
     assert_eq!(session.player_position_like_cpp(), Some(moved));
     assert_eq!(session.core.player_map_id_like_cpp(), 1);
@@ -710,7 +708,7 @@ fn player_attack_rejects_typed_player_victim_without_pvp_snapshot_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player

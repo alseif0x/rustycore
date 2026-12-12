@@ -55,7 +55,7 @@ fn committed_relocation_same_position_and_occupied_destination_preserve_both_ite
             .guid,
         destination
     );
-    let objects = session.resolved_inventory_item_objects_like_cpp().unwrap();
+    let objects = resolved_inv_item_objs(&session).unwrap();
     assert_eq!(objects[&source].slot(), INVENTORY_SLOT_ITEM_START);
     assert_eq!(objects[&source].count(), 1);
     assert_eq!(objects[&destination].slot(), INVENTORY_SLOT_ITEM_START + 1);
@@ -80,9 +80,7 @@ fn committed_relocation_stale_same_guid_owner_rejects_available_fixture_source()
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    ensure_world_map(&mut session).unwrap();
     let source = ObjectGuid::create_item(1, 30_214);
     equip_represented_test_item_like_cpp(
         &mut session,

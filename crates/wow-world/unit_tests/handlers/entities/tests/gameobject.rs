@@ -36,9 +36,7 @@ fn game_obj_use_test_session_like_cpp(
         10,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player and gameobject map");
+    ensure_world_map(&mut session).expect("canonical player and gameobject map");
     session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
         HighGuid::Item,
         1,

@@ -28,7 +28,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         assert_eq!(remaining_cast_ms(&session), Some(0));
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.mutate_cast_execution_like_cpp(|execution| {
+            mutate_cast_exec(&mut session, |execution| {
                 calls.set(calls.get() + 1);
                 assert!(matches!(
                     manager.try_lock(),
@@ -50,10 +50,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
             133
         );
         assert_eq!(session.last_spell_cast_time_like_cpp(), Some(Some(stamp)));
-        assert_eq!(
-            session.spell_last_cast_time_like_cpp(133),
-            Some(Some(stamp))
-        );
+        assert_eq!(spell_last_cast_time(&session, 133), Some(Some(stamp)));
         let (active, last_cast_time, per_spell_cast_times) = session
             .spell_state
             .cast_execution_fixture_for_test_like_cpp();
@@ -63,10 +60,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         assert!(interrupt_cast_for_loot(&mut session));
         assert!(!interrupt_cast_for_loot(&mut session));
         assert_eq!(session.last_spell_cast_time_like_cpp(), Some(Some(stamp)));
-        assert_eq!(
-            session.spell_last_cast_time_like_cpp(133),
-            Some(Some(stamp))
-        );
+        assert_eq!(spell_last_cast_time(&session, 133), Some(Some(stamp)));
     }
 }
 
@@ -113,14 +107,14 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     assert_eq!(
-        session.mutate_cast_execution_like_cpp(|_| panic!("stale owner")),
+        mutate_cast_exec(&mut session, |_| panic!("stale owner")),
         None::<()>
     );
     assert!(!set_active_cast(&mut session, None));
     assert!(!interrupt_cast_for_loot(&mut session));
     assert_eq!(remaining_cast_ms(&session), None);
     assert_eq!(session.last_spell_cast_time_like_cpp(), None);
-    assert_eq!(session.spell_last_cast_time_like_cpp(133), None);
+    assert_eq!(spell_last_cast_time(&session, 133), None);
     tick_active_cast(&mut session).await;
     assert!(send_rx.is_empty());
     assert_eq!(
@@ -134,7 +128,7 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
     );
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.mutate_cast_execution_like_cpp(|_| panic!("missing owner")),
+        mutate_cast_exec(&mut session, |_| panic!("missing owner")),
         None::<()>
     );
 }

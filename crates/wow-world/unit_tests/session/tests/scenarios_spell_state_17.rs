@@ -405,9 +405,8 @@ async fn spell_quest_complete_effect_auto_rewards_active_tracking_event_like_cpp
         1
     );
 
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state after spell reward");
+    let quests =
+        quest_gameplay_snap(&session).expect("canonical Player quest state after spell reward");
     assert!(!quests.statuses_like_cpp().contains_key(&quest_id));
     assert!(quests.rewarded_quest_ids_like_cpp().contains(&quest_id));
     assert_eq!(

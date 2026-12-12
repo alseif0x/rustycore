@@ -23,9 +23,7 @@ fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_owners
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -91,9 +89,7 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -212,16 +208,14 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_player_inventory_slot_count_like_cpp(24));
-    assert!(session.set_player_bank_bag_slot_count_like_cpp(3));
+    assert!(set_inventory_slot_count(&mut session, 24));
+    assert!(set_bank_bag_slots(&mut session, 3));
     assert!(session.set_represented_bank_bag_slot_flag_like_cpp(2, 0x40));
     assert_eq!(
         session.resolved_player_inventory_slot_count_like_cpp(),
@@ -272,8 +266,8 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
     );
     assert_eq!(bank_bag_slot_count(&session), None);
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), None);
-    assert!(!session.set_player_inventory_slot_count_like_cpp(16));
-    assert!(!session.set_player_bank_bag_slot_count_like_cpp(1));
+    assert!(!set_inventory_slot_count(&mut session, 16));
+    assert!(!set_bank_bag_slots(&mut session, 1));
     assert!(!session.set_represented_bank_bag_slot_flag_like_cpp(2, 0));
     assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
     assert_eq!(
@@ -308,9 +302,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -402,7 +394,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         .expect("replacement owner");
 
     assert_eq!(session.resolved_inventory_items_like_cpp(), None);
-    assert_eq!(session.resolved_inventory_item_objects_like_cpp(), None);
+    assert_eq!(resolved_inv_item_objs(&session), None);
     assert_eq!(
         session.mutate_player_inventory_runtime_like_cpp(|inventory| {
             inventory.inventory_items_mut().clear();
@@ -458,7 +450,7 @@ fn canonical_access_requirement_item_or_item2_matches_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -504,7 +496,7 @@ fn canonical_access_requirement_item_or_item2_matches_cpp() {
     session.insert_inventory_item_object(item);
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -537,7 +529,7 @@ fn canonical_access_requirement_missing_item_sends_notification_like_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -667,9 +659,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp

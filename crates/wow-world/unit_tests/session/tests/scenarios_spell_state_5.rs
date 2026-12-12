@@ -240,27 +240,24 @@ async fn complete_quest_triggers_visible_spellclick_refresh_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical spell-click viewer map");
+    ensure_world_map(&mut session).expect("canonical spell-click viewer map");
     session.set_player_gold_like_cpp(90);
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.insert_status_like_cpp(
+        mutate_quest_gameplay(&mut session, |state| {
+            state.insert_status_like_cpp(
+                quest_id,
+                crate::handlers::quest::PlayerQuestStatus {
                     quest_id,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id,
-                        status: crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: vec![],
-                        slot: 0,
-                    },
-                );
-            })
-            .is_some(),
+                    status: crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: vec![],
+                    slot: 0,
+                },
+            );
+        })
+        .is_some(),
         "quest fixture must be loaded into the canonical Player owner"
     );
     session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(

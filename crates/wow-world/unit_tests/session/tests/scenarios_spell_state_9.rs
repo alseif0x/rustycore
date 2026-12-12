@@ -151,16 +151,19 @@ fn account_mount_load_learns_mount_spells_before_use_condition_like_cpp() {
         },
     ])));
 
-    session.set_account_mounts_like_cpp(vec![
-        wow_packet::packets::misc::AccountMount {
-            spell_id: 100,
-            flags: 0,
-        },
-        wow_packet::packets::misc::AccountMount {
-            spell_id: 101,
-            flags: 0,
-        },
-    ]);
+    set_account_mounts(
+        &mut session,
+        vec![
+            wow_packet::packets::misc::AccountMount {
+                spell_id: 100,
+                flags: 0,
+            },
+            wow_packet::packets::misc::AccountMount {
+                spell_id: 101,
+                flags: 0,
+            },
+        ],
+    );
     assert_eq!(
         wow_world_character::account_mount_login_partial_rows_like_cpp(&session),
         vec![wow_packet::packets::misc::AccountMount {
@@ -180,7 +183,7 @@ fn account_mount_load_learns_mount_spells_before_use_condition_like_cpp() {
         "C++ CollectionMgr::AddMount calls Player::LearnSpell(spellId, true), which creates dependent spells skipped by _SaveSpells"
     );
 
-    session.set_known_spells_like_cpp(vec![635]);
+    set_known_spells(&mut session, vec![635]);
     assert!(known_spells(&session).contains(&635));
     assert!(known_spells(&session).contains(&100));
     assert!(known_spells(&session).contains(&101));
@@ -213,19 +216,22 @@ fn loaded_character_mount_spells_promote_to_account_collection_like_cpp() {
             ui_model_scene_id: 0,
         },
     ])));
-    session.set_account_mounts_like_cpp(vec![wow_packet::packets::misc::AccountMount {
-        spell_id: 300,
-        flags: 1,
-    }]);
+    set_account_mounts(
+        &mut session,
+        vec![wow_packet::packets::misc::AccountMount {
+            spell_id: 300,
+            flags: 1,
+        }],
+    );
 
-    let added = session.promote_loaded_character_mount_spells_like_cpp(&[100, 200, 300]);
+    let added = promote_loaded_mount_spells(&mut session, &[100, 200, 300]);
 
     assert_eq!(
         added, 1,
         "C++ Player::_LoadSpells calls AddSpell; AddSpell promotes DB-backed mount spells into CollectionMgr while preserving existing account mount rows"
     );
     assert_eq!(
-        session.account_mount_rows_like_cpp(),
+        account_mount_rows(&session),
         vec![
             wow_packet::packets::misc::AccountMount {
                 spell_id: 100,
@@ -268,11 +274,11 @@ fn loaded_character_mount_spell_promotes_faction_counterpart_like_cpp() {
         wow_data::MountDefinitionStoreLikeCpp::from_entries([(100, 101)]),
     ));
 
-    let added = session.promote_loaded_character_mount_spells_like_cpp(&[100]);
+    let added = promote_loaded_mount_spells(&mut session, &[100]);
 
     assert_eq!(added, 1);
     assert_eq!(
-        session.account_mount_rows_like_cpp(),
+        account_mount_rows(&session),
         vec![
             wow_packet::packets::misc::AccountMount {
                 spell_id: 100,
@@ -301,10 +307,13 @@ fn mount_store_injection_relearns_account_mount_spells_with_controller_like_cpp(
         0,
     ));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([])));
-    session.set_account_mounts_like_cpp(vec![wow_packet::packets::misc::AccountMount {
-        spell_id: 100,
-        flags: 0,
-    }]);
+    set_account_mounts(
+        &mut session,
+        vec![wow_packet::packets::misc::AccountMount {
+            spell_id: 100,
+            flags: 0,
+        }],
+    );
     assert!(
         !known_spells(&session).contains(&100),
         "an unavailable Mount.db2 source spell must not become castable"

@@ -809,7 +809,7 @@ async fn end_to_end_spell_cast_periodic_dot_and_weapon_enchant_procs_like_cpp() 
     assert_eq!(creature_health(&canonical, creature_guid), 5_000 - 50 - 85);
 
     // 2. Periodic DoT tick on player triggers PROC_AURA_PERIODIC_ID (+40 heal).
-    let _ = session.remove_aura(0);
+    let _ = remove_aura(&mut session, 0);
     add_player_aura(&mut session, PROC_AURA_PERIODIC_ID, player_guid, 0, 1);
     add_player_aura(&mut session, PERIODIC_DOT_ID, player_guid, 1, 1);
     let _ = session.core.mutate_canonical_player_like_cpp(|p| {

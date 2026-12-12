@@ -82,9 +82,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -98,7 +96,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
     };
 
-    session.set_known_spells_like_cpp(vec![635]);
+    set_known_spells(&mut session, vec![635]);
     assert!(set_complete_spell_rows(&mut session, [owned_row]));
     assert!(set_complete_spell_traits(&mut session, [(635, 7)]));
     assert!(set_complete_override_spells(&mut session, [(600, 635)]));
@@ -297,9 +295,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -369,7 +365,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
             .flatten(),
         Some(21)
     );
-    session.tombstone_player_spell_hit_aura_authority_like_cpp();
+    tombstone_spell_hit_aura(&mut session);
     let detached = session
         .player_aura_subsystem_snapshot_like_cpp()
         .expect("detached canonical aura owner");

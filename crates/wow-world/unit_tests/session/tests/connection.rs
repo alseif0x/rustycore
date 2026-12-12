@@ -104,7 +104,7 @@ async fn closed_instance_link_clears_pending_connect_to_state_like_cpp() {
 
     assert!(!session.is_awaiting_instance_link());
     assert!(session.connect_to_key().is_none());
-    assert!(session.player_loading().is_none());
+    assert!(player_loading(&session).is_none());
 }
 
 /// An empty link is not a failure: polling again later must still attach.

@@ -35,9 +35,7 @@ fn npc_interaction_uses_combat_reach_like_cpp() {
     manager.lock().unwrap().add_creature(571, 0, creature);
     session.set_canonical_map_manager(Arc::clone(&manager));
     session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical map");
+    ensure_world_map(&mut session).expect("canonical map");
     session.set_player_faction_template_like_cpp(1);
 
     assert_eq!(

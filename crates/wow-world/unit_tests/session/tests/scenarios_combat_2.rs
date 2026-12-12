@@ -36,7 +36,7 @@ fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -119,7 +119,7 @@ fn combat_tick_pacified_player_resets_timer_without_damage_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -200,7 +200,7 @@ fn combat_tick_uses_canonical_player_offhand_timer_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let offhand_guid = ObjectGuid::create_item(1, 68_019);
     let mut offhand_item = wow_entities::Item::default();
     offhand_item.object_mut().create(offhand_guid);
@@ -334,7 +334,7 @@ fn combat_tick_out_of_range_sets_short_retry_timer_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -418,7 +418,7 @@ fn combat_tick_bad_facing_sets_short_retry_timer_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -505,7 +505,7 @@ fn combat_tick_melee_range_uses_combat_reach_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -576,7 +576,7 @@ fn combat_tick_boundary_radius_suppresses_bad_facing_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -647,7 +647,7 @@ fn combat_tick_clears_canonical_player_attack_when_target_dies_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -785,7 +785,7 @@ fn combat_tick_reports_cpp_like_over_damage_on_killing_swing() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

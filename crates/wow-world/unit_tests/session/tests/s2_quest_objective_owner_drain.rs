@@ -52,7 +52,7 @@ async fn app_owner_drain_applies_reputation_then_currency_in_recorded_order_like
     reputation_changed(&mut session, 7, 30).await;
     session.currency_changed_like_cpp(395, 40).await;
 
-    let state = session.player_quest_gameplay_snapshot_like_cpp().unwrap();
+    let state = quest_gameplay_snap(&session).unwrap();
     let progress = |id| {
         state
             .statuses_like_cpp()
@@ -288,9 +288,7 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical objective-transition viewer map");
+    ensure_world_map(&mut session).expect("canonical objective-transition viewer map");
     if completion_update_phase_shift {
         assert!(
             session
@@ -313,26 +311,25 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
         install_raid_membership_like_cpp(&mut session, player_guid);
     }
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.insert_status_like_cpp(
-                    TRANSITION_QUEST_ID,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id: TRANSITION_QUEST_ID,
-                        status: initial_status,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: if let Some((prerequisite_complete, _)) = prerequisite {
-                            vec![i32::from(prerequisite_complete), initial_count]
-                        } else {
-                            vec![initial_count]
-                        },
-                        slot: 0,
+        mutate_quest_gameplay(&mut session, |state| {
+            state.insert_status_like_cpp(
+                TRANSITION_QUEST_ID,
+                crate::handlers::quest::PlayerQuestStatus {
+                    quest_id: TRANSITION_QUEST_ID,
+                    status: initial_status,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: if let Some((prerequisite_complete, _)) = prerequisite {
+                        vec![i32::from(prerequisite_complete), initial_count]
+                    } else {
+                        vec![initial_count]
                     },
-                );
-            })
-            .is_some(),
+                    slot: 0,
+                },
+            );
+        })
+        .is_some(),
         "objective-transition fixture must use the canonical Player owner"
     );
     session.set_condition_store(Arc::new(
@@ -391,8 +388,7 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
     session
         .quest_objective_operation_like_cpp(&generator, operation)
         .await;
-    let status = session
-        .player_quest_gameplay_snapshot_like_cpp()
+    let status = quest_gameplay_snap(&session)
         .and_then(|state| state.status_like_cpp(TRANSITION_QUEST_ID).cloned())
         .expect("objective-transition quest status");
     (
@@ -809,29 +805,26 @@ async fn threshold_negative_outcome_like_cpp(
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical threshold viewer map");
+    ensure_world_map(&mut session).expect("canonical threshold viewer map");
     if in_raid_group {
         install_raid_membership_like_cpp(&mut session, player_guid);
     }
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.insert_status_like_cpp(
-                    THRESHOLD_QUEST_ID,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id: THRESHOLD_QUEST_ID,
-                        status: initial_status,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: vec![],
-                        slot: 0,
-                    },
-                );
-            })
-            .is_some(),
+        mutate_quest_gameplay(&mut session, |state| {
+            state.insert_status_like_cpp(
+                THRESHOLD_QUEST_ID,
+                crate::handlers::quest::PlayerQuestStatus {
+                    quest_id: THRESHOLD_QUEST_ID,
+                    status: initial_status,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: vec![],
+                    slot: 0,
+                },
+            );
+        })
+        .is_some(),
         "threshold fixture must use the canonical Player owner"
     );
     session.set_player_gold_like_cpp(initial_quantity as u64);
@@ -915,8 +908,7 @@ async fn threshold_negative_outcome_like_cpp(
         _ => unreachable!("threshold regression objective type"),
     }
 
-    let status = session
-        .player_quest_gameplay_snapshot_like_cpp()
+    let status = quest_gameplay_snap(&session)
         .and_then(|state| {
             state
                 .status_like_cpp(THRESHOLD_QUEST_ID)
@@ -1132,30 +1124,26 @@ async fn inline_completion_order_outcome_like_cpp(
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical inline-completion map");
+    ensure_world_map(&mut session).expect("canonical inline-completion map");
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                for (quest_id, objective_counts) in
-                    [(FIRST_QUEST, vec![0]), (SECOND_QUEST, vec![0, 0])]
-                {
-                    state.insert_status_like_cpp(
+        mutate_quest_gameplay(&mut session, |state| {
+            for (quest_id, objective_counts) in [(FIRST_QUEST, vec![0]), (SECOND_QUEST, vec![0, 0])]
+            {
+                state.insert_status_like_cpp(
+                    quest_id,
+                    crate::handlers::quest::PlayerQuestStatus {
                         quest_id,
-                        crate::handlers::quest::PlayerQuestStatus {
-                            quest_id,
-                            status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                            explored: false,
-                            accept_time_secs: 0,
-                            end_time_secs: 0,
-                            objective_counts,
-                            slot: 0,
-                        },
-                    );
-                }
-            })
-            .is_some(),
+                        status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                        explored: false,
+                        accept_time_secs: 0,
+                        end_time_secs: 0,
+                        objective_counts,
+                        slot: 0,
+                    },
+                );
+            }
+        })
+        .is_some(),
         "inline-completion fixture must use the canonical Player owner"
     );
     session.set_condition_store(Arc::new(
@@ -1211,9 +1199,7 @@ async fn inline_completion_order_outcome_like_cpp(
         .quest_objective_operation_like_cpp(&generator, operation)
         .await;
 
-    let state = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("inline-completion quest state");
+    let state = quest_gameplay_snap(&session).expect("inline-completion quest state");
     (
         drain_server_opcodes(&send_rx),
         state.status_like_cpp(FIRST_QUEST).unwrap().status,

@@ -400,8 +400,7 @@ async fn update_visibility_uses_map_sources_without_world_db_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
+    ensure_world_map(&mut session)
         .expect("visibility fixture should install its canonical Player owner");
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 0);
     let _ = drain_server_packet_bytes(&send_rx);
@@ -579,9 +578,7 @@ async fn send_initial_packets_after_add_to_map_rebuilds_visibility_after_login_c
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 0);
     let _ = drain_server_packet_bytes(&send_rx);
 
@@ -663,9 +660,7 @@ fn canonical_world_map_login_binding_uses_cpp_split_faction_instance() {
         0,
     ));
 
-    let decision = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("world map decision");
+    let decision = ensure_world_map(&mut session).expect("world map decision");
 
     assert_eq!(
         decision,
@@ -696,9 +691,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -806,7 +799,7 @@ fn canonical_access_requirement_map_difficulty_message_sends_difficulty_abort_li
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -864,7 +857,7 @@ fn canonical_access_requirement_map_difficulty_condition_sends_condition_abort_l
     ])));
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -976,7 +969,7 @@ fn login_map_selection_skips_transfer_raid_group_preflight_like_cpp() {
     );
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })

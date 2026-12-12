@@ -231,9 +231,7 @@ fn canonical_player_talents_and_glyphs_follow_active_detached_and_stale_ownershi
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -319,9 +317,7 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -636,9 +632,7 @@ fn reputation_transition_writes_through_to_the_canonical_player_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical world map");
+    ensure_world_map(&mut session).expect("canonical world map");
 
     let applied = session
         .mutate_reputation_mgr_like_cpp(|manager| {

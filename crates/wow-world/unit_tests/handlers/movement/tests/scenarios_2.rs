@@ -5,6 +5,7 @@
 use super::*;
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::ensure_world_map;
 use wow_world_entities::{
     apply_move_set_vehicle_rec_id_ack_like_cpp, record_validated_movement_ack_like_cpp,
     sanitize_movement_info_flags_represented_like_cpp, sanitize_movement_info_represented_like_cpp,
@@ -548,7 +549,7 @@ async fn handle_movement_syncs_canonical_player_position_for_logout_save_like_cp
         10,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let movement = MovementInfo {
         guid,
@@ -666,7 +667,7 @@ async fn handle_movement_discovers_current_area_like_cpp() {
         0,
     ));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(9_103, 9_103);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -839,7 +840,7 @@ async fn handle_movement_resolves_zone_area_for_cemetery_flow_like_cpp() {
     ));
     session.set_player_moved_unit_guid_like_cpp(guid);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(1, 1);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let movement = MovementInfo {
         guid,
@@ -890,7 +891,7 @@ async fn logout_save_snapshot_uses_canonical_position_not_stale_session_mirror_l
         10,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_player_position_like_cpp(latest_session_position);
     session.mutate_canonical_player_like_cpp(|player| {
         player

@@ -110,9 +110,7 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
     session: &mut WorldSession,
 ) {
     assert!(session.core.player_handle_like_cpp.is_none());
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("handle-less quest fixture");
+    let quests = quest_gameplay_snap(&session).expect("handle-less quest fixture");
     let mut quest_statuses = quests
         .statuses_like_cpp()
         .values()
@@ -137,9 +135,7 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
             .is_some()
     );
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| *state = quests)
-            .is_some(),
+        mutate_quest_gameplay(session, |state| *state = quests).is_some(),
         "quest fixture must move to the canonical Player owner"
     );
 
@@ -152,9 +148,7 @@ pub(in crate::session::tests) fn assert_canonical_quest_status_like_cpp(
     expected_status: Option<u8>,
     expected_rewarded: bool,
 ) {
-    let state = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state");
+    let state = quest_gameplay_snap(&session).expect("canonical Player quest state");
     assert_eq!(
         state
             .statuses_like_cpp()

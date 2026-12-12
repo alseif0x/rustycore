@@ -4,6 +4,7 @@
 //! travel capability handler tests.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::pending_teleport;
 use wow_packet::packets::misc::ERR_TAXITOOFARAWAY_LIKE_CPP;
 use wow_world_core::session::RepresentedActivateTaxiLikeCpp;
 
@@ -18,7 +19,7 @@ async fn world_port_response_ignores_ack_without_far_teleport_semaphore_like_cpp
         .handle_world_port_response(WorldPacket::new_empty())
         .await;
 
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_eq!(session.state(), crate::session::SessionState::Transfer);
     assert!(send_rx.try_recv().is_err());
 }
@@ -45,7 +46,7 @@ async fn suspend_token_response_sends_new_world_for_far_teleport_like_cpp() {
             .collect::<Vec<_>>(),
         vec![ServerOpcodes::NewWorld as u16]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((1, destination)));
+    assert_eq!(pending_teleport(&session), Some((1, destination)));
 }
 
 #[tokio::test]
@@ -330,7 +331,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         .handle_world_port_response(WorldPacket::new_empty())
         .await;
 
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert!(!crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     assert_eq!(session.core.player_map_id_like_cpp(), 0);
     assert_eq!(session.player_position_like_cpp(), Some(destination));

@@ -135,9 +135,7 @@ async fn account_data_load_keeps_scope_and_cpp_mask_validation_in_session() {
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_session_account_state_port_like_cpp(character_port.clone());
-    session
-        .load_player_account_data_like_cpp(character_guid)
-        .await;
+    load_player_account_data(&mut session, character_guid).await;
     assert_eq!(
         session
             .lifecycle

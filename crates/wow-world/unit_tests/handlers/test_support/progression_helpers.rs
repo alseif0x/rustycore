@@ -29,22 +29,21 @@ pub(crate) fn replace_rest_state(
     session: &mut WorldSession,
     state: wow_entities::PlayerRestState,
 ) -> bool {
-    let canonical = session
-        .with_owned_player_mut_for_rest_like_cpp(|player| {
-            player.set_xp_rest_info_like_cpp(
-                state.rest_bonus_like_cpp().clamp(0.0, u32::MAX as f32) as u32,
-                state.rest_state_like_cpp(),
-            );
-            if state.is_location_initialized_like_cpp() {
-                if state.is_resting_by_flag_like_cpp() {
-                    player.set_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
-                } else {
-                    player.remove_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
-                }
+    let canonical = super::sf::with_owned_player_mut_for_rest(session, |player| {
+        player.set_xp_rest_info_like_cpp(
+            state.rest_bonus_like_cpp().clamp(0.0, u32::MAX as f32) as u32,
+            state.rest_state_like_cpp(),
+        );
+        if state.is_location_initialized_like_cpp() {
+            if state.is_resting_by_flag_like_cpp() {
+                player.set_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
+            } else {
+                player.remove_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
             }
-            player.replace_rest_state_like_cpp(state.clone());
-        })
-        .is_some();
+        }
+        player.replace_rest_state_like_cpp(state.clone());
+    })
+    .is_some();
     if session.core.player_handle_like_cpp.is_none() {
         let rest = &mut session.fixtures.progression.rest_mgr_test_fixture_like_cpp;
         rest.represented_rest_bonus_xp_like_cpp = state.rest_bonus_like_cpp();
@@ -163,8 +162,7 @@ pub(crate) fn set_xp_table(session: &mut WorldSession, table: Arc<Vec<u32>>) {
 }
 
 pub(crate) fn player_gold(session: &WorldSession) -> u64 {
-    session
-        .resolved_player_money_like_cpp()
+    super::sf::resolved_money(session)
         .or_else(|| {
             session
                 .core

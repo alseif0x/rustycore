@@ -261,9 +261,7 @@ fn canonical_player_same_target_sync_preserves_mutable_state_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(target_guid));
@@ -313,9 +311,7 @@ fn canonical_player_vitals_follow_active_detached_and_stale_handle_ownership_lik
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -392,14 +388,12 @@ fn canonical_player_powers_follow_active_detached_and_stale_handle_ownership_lik
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    session.set_loaded_player_powers_like_cpp([123, 45, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [123, 45, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert!(session.sync_canonical_player_primary_power_like_cpp(PowerType::Mana, 123, 321, 222,));
 
     assert_eq!(
@@ -470,9 +464,7 @@ fn canonical_player_progression_follows_active_detached_and_stale_handle_ownersh
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -560,9 +552,7 @@ fn canonical_player_specialization_metadata_follows_detached_and_stale_ownership
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -664,9 +654,7 @@ fn canonical_player_battleground_context_follows_detached_and_stale_ownership_li
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -755,9 +743,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -836,9 +822,7 @@ fn canonical_player_outdoors_state_follows_active_detached_and_stale_ownership_l
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
