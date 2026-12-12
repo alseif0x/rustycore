@@ -42,9 +42,7 @@ async fn loot_release_keeps_unlooted_creature_loot_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -123,9 +121,7 @@ async fn creature_owned_loot_release_partial_uses_canonical_is_fully_looted_like
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -203,9 +199,7 @@ async fn creature_owned_loot_release_fully_consumed_uses_canonical_is_fully_loot
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -497,9 +491,7 @@ async fn creature_owned_loot_release_does_not_extend_expired_corpse_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
@@ -558,9 +550,7 @@ async fn creature_owned_loot_release_fully_consumed_removes_lootable_dynflag_lik
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert_eq!(
         drain_server_opcodes_like_cpp(&send_rx),
@@ -669,9 +659,7 @@ async fn creature_skinning_loot_release_despawns_corpse_immediately_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(loot_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let corpse_despawn_at = session

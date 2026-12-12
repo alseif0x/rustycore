@@ -159,8 +159,7 @@ fn remove_known_spell_removes_non_talent_higher_ranks_like_cpp() {
         "C++ Player::RemoveSpell recursively removes known non-talent higher ranks before removing the current spell"
     );
     assert!(
-        session
-            .represented_player_spell_rows_like_cpp()
+        player_spell_rows(&session)
             .into_iter()
             .all(|spell| spell.spell_id == 40
                 || spell.state == RepresentedPlayerSpellStateLikeCpp::Removed)
@@ -280,8 +279,7 @@ fn remove_known_spell_removes_spells_requiring_it_like_cpp() {
         "C++ Player::RemoveSpell removes spells returned by GetSpellsRequiringSpellBounds recursively"
     );
     assert_eq!(
-        session
-            .represented_player_spell_rows_like_cpp()
+        player_spell_rows(&session)
             .into_iter()
             .filter(|spell| spell.state == RepresentedPlayerSpellStateLikeCpp::Removed)
             .map(|spell| spell.spell_id)
@@ -326,8 +324,7 @@ fn remove_known_spell_removes_learned_dependent_spells_and_overrides_like_cpp() 
         "C++ removes OverridesSpell pairs for learned dependent spells"
     );
     assert_eq!(
-        session
-            .represented_player_spell_rows_like_cpp()
+        player_spell_rows(&session)
             .into_iter()
             .filter(|spell| spell.state == RepresentedPlayerSpellStateLikeCpp::Removed)
             .map(|spell| spell.spell_id)
@@ -628,12 +625,9 @@ fn remove_known_spell_marks_previous_rank_dependent_like_cpp() {
         "C++ RemoveSpell copies cur_dependent to the previous rank before AddSpell reactivates it"
     );
     assert!(
-        !session
-            .represented_player_spell_rows_like_cpp()
-            .iter()
-            .any(|spell| {
-                spell.spell_id == 20 && spell.state == RepresentedPlayerSpellStateLikeCpp::Removed
-            }),
+        !player_spell_rows(&session).iter().any(|spell| {
+            spell.spell_id == 20 && spell.state == RepresentedPlayerSpellStateLikeCpp::Removed
+        }),
         "represented dependent spells are still skipped from normal removed-spell save evidence"
     );
 }
@@ -660,12 +654,9 @@ fn remove_known_spell_clears_previous_rank_dependent_when_current_is_independent
         "C++ RemoveSpell updates previous-rank dependent state when it differs from the removed rank"
     );
     assert!(
-        session
-            .represented_player_spell_rows_like_cpp()
-            .iter()
-            .any(|spell| {
-                spell.spell_id == 20 && spell.state == RepresentedPlayerSpellStateLikeCpp::Removed
-            }),
+        player_spell_rows(&session).iter().any(|spell| {
+            spell.spell_id == 20 && spell.state == RepresentedPlayerSpellStateLikeCpp::Removed
+        }),
         "non-dependent removed current rank still carries represented _SaveSpells delete evidence"
     );
 }

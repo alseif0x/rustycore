@@ -364,11 +364,10 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
         ),
         1
     );
-    let outcome = session.apply_initial_loaded_item_mods_like_cpp(&[
-        second_item_guid,
-        broken_item_guid,
-        item_guid,
-    ]);
+    let outcome = apply_initial_loaded_item_mods(
+        &mut session,
+        &[second_item_guid, broken_item_guid, item_guid],
+    );
 
     assert_eq!(outcome.item_set_auras, 0);
     assert_eq!(outcome.item_equip_auras, 2);

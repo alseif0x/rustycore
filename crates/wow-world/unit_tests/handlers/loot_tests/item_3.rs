@@ -197,7 +197,7 @@ async fn loot_unit_group_loot_first_open_starts_roll_for_blocked_item_like_cpp()
     );
 
     install_cached_test_creature_loot_authority_like_cpp(&mut session, owner_guid, player_guid);
-    session.handle_loot_unit(loot_unit_packet(owner_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(owner_guid)).await;
 
     let response = send_rx.try_recv().unwrap();
     let mut response = WorldPacket::from_bytes(&response);
@@ -289,9 +289,7 @@ async fn item_loot_releases_ae_view_and_tracks_multiple_items_like_cpp() {
     let secondary_authority =
         open_test_ae_pair_like_cpp(&mut session, player_guid, primary_guid, secondary_guid).await;
 
-    session
-        .handle_loot_release(loot_release_packet(primary_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(primary_guid)).await;
     assert!(session.loot.active_loot_guid_like_cpp().is_empty());
     assert!(
         session
@@ -378,9 +376,7 @@ async fn loot_item_uses_active_loot_view_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(inactive_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(inactive_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -442,9 +438,7 @@ async fn loot_item_releases_blocked_item_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -504,9 +498,7 @@ async fn loot_item_releases_when_player_is_not_allowed_looter_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -566,9 +558,7 @@ async fn loot_item_releases_when_roll_winner_is_different_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -592,12 +582,14 @@ async fn master_loot_item_without_group_sends_didnt_kill_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: ObjectGuid::create_player(1, 77),
             loot: Vec::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -638,12 +630,14 @@ async fn master_loot_item_uses_group_master_looter_guid_like_cpp() {
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
     session.set_player_guid(Some(leader_guid));
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: master_guid,
             loot: Vec::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -659,12 +653,14 @@ async fn master_loot_item_uses_group_master_looter_guid_like_cpp() {
     );
 
     session.set_player_guid(Some(master_guid));
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: leader_guid,
             loot: Vec::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -685,12 +681,14 @@ async fn master_loot_item_missing_target_sends_player_not_found_like_cpp() {
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
     session.set_player_guid(Some(master_guid));
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: missing_target,
             loot: Vec::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -757,15 +755,17 @@ async fn master_loot_item_non_master_loot_view_returns_silently_like_cpp() {
         },
     );
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: master_guid,
             loot: vec![wow_packet::packets::loot::LootItemRequest {
                 object: loot_object,
                 loot_list_id: 0,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -827,15 +827,17 @@ async fn master_loot_item_ineligible_target_sends_master_other_like_cpp() {
         },
     );
 
-    session
-        .handle_master_loot_item(MasterLootItem {
+    master_loot_item(
+        &mut session,
+        MasterLootItem {
             target: target_guid,
             loot: vec![wow_packet::packets::loot::LootItemRequest {
                 object: loot_object,
                 loot_list_id: 0,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

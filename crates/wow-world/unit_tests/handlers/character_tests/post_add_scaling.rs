@@ -148,7 +148,8 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
     session.set_player_lifecycle_port_like_cpp(port);
     if worldport {
         let mut native_player_state_before_post_add = None;
-        assert!(session.schedule_represented_resurrection_after_teleport(
+        assert!(schedule_res_after_teleport(
+            &mut session,
             wow_entities::PlayerResurrectionRequestLikeCpp {
                 resurrecter: guid,
                 map_id: 571,
@@ -159,7 +160,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             }
         ));
         assert!(session.set_pending_teleport_like_cpp(Some((571, position))));
-        assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+        assert!(set_far_teleport_pending(&mut session, true));
         session.set_state(crate::session::SessionState::Transfer);
         if closure == OutputClosure::SelectedAuraUnavailable {
             assert_eq!(
@@ -182,18 +183,14 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             );
         }
         if closure == OutputClosure::RetainedBeforeZone {
-            assert!(session.set_represented_far_teleport_pending_like_cpp(false));
+            assert!(set_far_teleport_pending(&mut session, false));
             assert!(session.set_pending_teleport_like_cpp(None));
             assert!(begin_worldport_post_add(&mut session, 571, position));
             assert!(!begin_worldport_post_add(&mut session, 571, position));
             session.set_player_position_like_cpp(Position::new(4.0, 5.0, 6.0, 0.0));
             assert!(!finish_worldport_before_disconnect(&mut session).await);
             assert!(!session.represented_using_pvp_item_levels_like_cpp());
-            assert!(
-                session
-                    .represented_delayed_resurrection_after_teleport_like_cpp()
-                    .is_some()
-            );
+            assert!(delayed_res_after_teleport(&session).is_some());
             session.set_player_position_like_cpp(position);
             drop(send_rx.take());
             session.kick("controlled retained post-add before zone");
@@ -221,9 +218,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         if closure == OutputClosure::SelectedAuraUnavailable {
             assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
             assert!(
-                session
-                    .represented_delayed_resurrection_after_teleport_like_cpp()
-                    .is_some(),
+                delayed_res_after_teleport(&session).is_some(),
                 "failed initial aura publication stops before native completion"
             );
             assert_eq!(
@@ -269,11 +264,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
                 crate::session::SessionState::LoggedIn
             }
         );
-        assert!(
-            session
-                .represented_delayed_resurrection_after_teleport_like_cpp()
-                .is_none()
-        );
+        assert!(delayed_res_after_teleport(&session).is_none());
         let pet_resummons = session.temporary_pet_resummon_requests_like_cpp();
         assert_eq!(pet_resummons, 1);
         assert!(finish_worldport_before_disconnect(&mut session).await);

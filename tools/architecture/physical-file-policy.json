@@ -14,13 +14,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/loot_handler_test_shims.rs",
-      "observed_lines": 105,
-      "ceiling_lines": 105,
-      "split": "cfg(test) entry points for the loot handlers moved to wow-world-loot-ops (#1263 F5; #1363 A7) that dispatch through the registered production thunks. Formerly handlers/loot/handlers/test_shims.rs, mounted cfg(test) inside the loot hotspot tree without #![cfg(test)], so the hotspot charged its 104 lines to the loot production row; the #1363 final cleanup marks it #![cfg(test)] and moves it out of that tree (mounted from handlers/mod.rs, the shim convention), so the loot test row does not grow, and deletes the emptied handlers/loot/handlers.rs (its row retires). 2026-10-17: ratcheted at the live value from creation; no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/player_test_shims.rs",
       "observed_lines": 142,
       "ceiling_lines": 142,
@@ -133,13 +126,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/item_mods_session_test_shims.rs",
-      "observed_lines": 106,
-      "ceiling_lines": 106,
-      "split": "cfg(test) method-syntax entry points for the bodies moved in #1363 slice 12b2b (the nearby-entry destination search to wow-world-spell; the loaded item-mod, enchantment and item-set-aura family to wow-world-application): one-call forwards the scenarios call, and the catalog reads, equip-aura and without-update aura wrappers whose last production caller moved. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b2b: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/session_leftovers_test_shims.rs",
       "observed_lines": 128,
       "ceiling_lines": 128,
@@ -161,13 +147,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/spell_state_session_test_shims.rs",
-      "observed_lines": 88,
-      "ceiling_lines": 88,
-      "split": "cfg(test) method-syntax entry points for the spell-state bodies moved in #1363 slice 12b3 to wow-world-spell: one-call forwards the scenarios call, and the spell-row and mount-source reads, which have no production caller. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b3: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 103 -> 88 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/continue_login_test_shims.rs",
       "observed_lines": 231,
       "ceiling_lines": 231,
@@ -179,13 +158,6 @@
       "observed_lines": 205,
       "ceiling_lines": 205,
       "split": "cfg(test) lifecycle orchestration entry points (#1363 slice 13b): one-call method forwards to the bodies moved to wow-world-application (session_lifecycle: the finalization step, the periodic save, the talent-reset commit, the respec wipe, and the LifecycleCx buyback and account collection saves) that the scenarios call, so no call site changes; the six account split wrappers of session/lifecycle/account.rs, unregister_from_player_registry and the two disconnect-cleanup test entries of cleanup.rs, set_player_logout of logout.rs, restore_realm_channels of connection.rs, send_buy_error of publication/operations.rs and the talent-reset plan of persistence/plans.rs that only the scenarios still call, moved verbatim; and the persistence/commit.rs F3 shim mount. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 13b: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/teleport_test_shims.rs",
-      "observed_lines": 80,
-      "ceiling_lines": 80,
-      "split": "cfg(test) teleport entry points (#1363 slice 11a): the two #[cfg(test)] readers that were nested in the production impl of session/movement/transfer.rs (represented_delayed_resurrection_after_teleport_like_cpp, move_teleport_ack_events_like_cpp), moved verbatim; one-call method forwards to the teleport bodies moved to wow-world-entities (teleport_session: pending_teleport_save_destination, teleport_to_with_options, the delayed teleport after the update, the delayed resurrection scheduling and HandleMoveTeleportAck's near state machine) the scenarios call, so no scenario call site changes; and the #[path] mount of the far-transfer F3 shim (unit_tests/session/movement/far_transfer/f3_shims.rs), which left the deleted session/movement/far_transfer.rs. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 11a: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 67 -> 46 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here. 2026-10-28 #43 composition review: 46 -> 80 (+34). The tests now call the actual catalog-bearing teleport and admitted delayed executor, and inspect PlayerResurrectionContinuation rather than an unaccepted request. The two catalog-resolving adapters keep existing World composition fixtures on their canonical operation; they do not implement teleport or hold mutable state. The named exit is converting these callers to explicit catalog/free-function calls at #584 C4. This reviewed interface adaptation grants no further growth.",
       "review_checkpoint": "1441:T4"
     },
     {

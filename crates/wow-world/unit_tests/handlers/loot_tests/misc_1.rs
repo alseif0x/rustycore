@@ -65,7 +65,7 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
 
     // The target already closed its own view. The source will close while
     // the detached target worker owns the claim as `Persisting`.
-    second.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut second, loot_release_packet(owner)).await;
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     let registry = Arc::new(PlayerRegistry::default());
@@ -104,7 +104,7 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
     drop(request);
     assert_eq!(result, MasterLootGiveResult::TargetMismatch);
 
-    first.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut first, loot_release_packet(owner)).await;
     commit_gate.notify_one();
     target.await;
 
@@ -165,7 +165,7 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
 
     // The remote winner closes, while the original looter deliberately
     // keeps the same authoritative Loot window open.
-    second.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut second, loot_release_packet(owner)).await;
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     let player_registry = Arc::new(PlayerRegistry::default());
@@ -216,7 +216,7 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
         vec![first_guid]
     );
 
-    first.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut first, loot_release_packet(owner)).await;
     assert!(
         !first
             .mutate_world_creature(owner, |creature| {
@@ -312,7 +312,7 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
         .unwrap();
     let materials = represented_disenchant_test_outputs_like_cpp(second_guid, 700);
 
-    second.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut second, loot_release_packet(owner)).await;
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     let registry = Arc::new(PlayerRegistry::default());
@@ -354,7 +354,7 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
     drop(request);
     assert_eq!(result, MasterLootGiveResult::TargetMismatch);
 
-    first.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut first, loot_release_packet(owner)).await;
     commit_gate.notify_one();
     target.await;
 

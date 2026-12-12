@@ -542,7 +542,8 @@ async fn spell_damage_effects_add_pct_threat_and_one_cast_bonus_like_cpp() {
             },
         )]),
     }));
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         wow_entities::ApplyEnchantmentEffectAction::UnitModifier {
             unit_mod: wow_entities::ApplyEnchantmentUnitMod::AttackPower,
             modifier: wow_entities::ApplyEnchantmentUnitModifier::TotalValue,

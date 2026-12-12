@@ -26,7 +26,10 @@ impl WorldSession {
         Some(
             equipped
                 .into_iter()
-                .map(|(_slot, item_guid)| self.apply_initial_item_equip_auras_like_cpp(item_guid))
+                .map(|(_slot, item_guid)| {
+                    self.player_aura_application_cx_like_cpp()
+                        .apply_initial_item_equip_auras_like_cpp(item_guid)
+                })
                 .sum(),
         )
     }

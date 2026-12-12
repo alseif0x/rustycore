@@ -529,7 +529,7 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
     // The target no longer has a live loot window. The source closes its
     // window only after the remote request times out with the target's
     // detached persistence worker still owning the claim.
-    second.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut second, loot_release_packet(owner)).await;
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     let registry = Arc::new(PlayerRegistry::default());
@@ -571,7 +571,7 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
     drop(request);
     assert_eq!(result, MasterLootGiveResult::TargetMismatch);
 
-    first.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut first, loot_release_packet(owner)).await;
     commit_gate.notify_one();
     target.await;
 

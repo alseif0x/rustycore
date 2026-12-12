@@ -32,7 +32,7 @@ async fn suspend_token_response_sends_new_world_for_far_teleport_like_cpp() {
     let (mut session, send_rx) = make_session();
     let destination = Position::new(11.0, 22.0, 33.0, 1.5);
     assert!(session.set_pending_teleport_like_cpp(Some((1, destination))));
-    session.set_represented_far_teleport_pending_like_cpp(true);
+    set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
     session
@@ -312,7 +312,8 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         option_id: 0x1234ABCD,
         choice_id: 0x3456CDEF,
     }];
-    assert!(session.schedule_represented_resurrection_after_teleport(
+    assert!(schedule_res_after_teleport(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter: player_guid,
             map_id: 0,
@@ -322,7 +323,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
             aura: 0,
         }
     ));
-    session.set_represented_far_teleport_pending_like_cpp(true);
+    set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
     session
@@ -402,11 +403,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
             .0,
         1_234_567
     );
-    assert!(
-        session
-            .represented_delayed_resurrection_after_teleport_like_cpp()
-            .is_none()
-    );
+    assert!(delayed_res_after_teleport(&session).is_none());
     assert_eq!(
         packets
             .iter()
@@ -507,7 +504,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     while send_rx.try_recv().is_ok() {}
 
     assert!(session.set_pending_teleport_like_cpp(Some((571, destination))));
-    session.set_represented_far_teleport_pending_like_cpp(true);
+    set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
     session
@@ -660,7 +657,7 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
         true
     ));
     assert!(session.set_pending_teleport_like_cpp(Some((30, destination))));
-    session.set_represented_far_teleport_pending_like_cpp(true);
+    set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
     session
@@ -711,7 +708,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
     ));
     let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
     assert!(session.set_pending_teleport_like_cpp(Some((571, destination))));
-    session.set_represented_far_teleport_pending_like_cpp(true);
+    set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
     session

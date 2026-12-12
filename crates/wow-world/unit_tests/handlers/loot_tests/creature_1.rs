@@ -634,7 +634,7 @@ async fn loot_unit_live_creature_returns_silently_like_cpp() {
     session.set_player_guid(Some(player_guid));
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, true));
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -646,7 +646,7 @@ async fn loot_unit_non_creature_guid_returns_silently_like_cpp() {
     let loot_guid = test_gameobject_guid(19_019);
     session.set_player_guid(Some(player_guid));
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -663,7 +663,7 @@ async fn loot_unit_creature_too_far_returns_silently_like_cpp() {
     creature.current_pos = Position::new(31.0, 0.0, 0.0, 0.0);
     register_test_creature_like_cpp(&mut session, creature);
 
-    session.handle_loot_unit(loot_unit_packet(loot_guid)).await;
+    loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
@@ -735,9 +735,7 @@ async fn loot_item_creature_too_far_uses_cpp_error() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -798,9 +796,7 @@ async fn loot_item_creature_distance_can_use_canonical_map_object_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -906,9 +902,7 @@ async fn loot_item_missing_creature_uses_cpp_no_loot_error() {
         },
     );
 
-    session
-        .handle_loot_item(loot_item_packet(loot_guid, 0))
-        .await;
+    loot_item(&mut session, loot_item_packet(loot_guid, 0)).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(

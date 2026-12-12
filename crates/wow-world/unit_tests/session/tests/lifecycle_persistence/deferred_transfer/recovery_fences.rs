@@ -97,7 +97,7 @@ fn recovery_handoff_session() -> (
         })
         .unwrap();
     assert!(session.set_pending_teleport_like_cpp(Some((571, old_position))));
-    assert!(session.set_represented_far_teleport_pending_like_cpp(true));
+    assert!(set_far_teleport_pending(&mut session, true));
     session
         .with_owned_player_mut_like_cpp(|player| {
             assert_eq!(player.defer_save_if_transfer_pending_like_cpp(), Some(true));

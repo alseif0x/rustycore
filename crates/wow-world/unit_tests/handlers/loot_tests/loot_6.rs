@@ -37,9 +37,7 @@ async fn loot_release_accepts_secondary_active_owner_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(secondary_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(secondary_guid)).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -102,9 +100,7 @@ async fn player_corpse_loot_release_removes_corpse_lootable_dynflag_like_cpp() {
         CORPSE_DYNFLAG_LOOTABLE
     );
 
-    session
-        .handle_loot_release(loot_release_packet(corpse_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(corpse_guid)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let corpse = canonical_corpse_snapshot(&session, corpse_guid).unwrap();
@@ -170,9 +166,7 @@ async fn loot_release_fishing_hole_just_deactivates_at_max_opens_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(fishing_hole))
-        .await;
+    loot_release(&mut session, loot_release_packet(fishing_hole)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let hole_state = session
@@ -227,9 +221,7 @@ async fn loot_release_gathering_node_sets_local_active_state_like_cpp() {
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(gathering_node))
-        .await;
+    loot_release(&mut session, loot_release_packet(gathering_node)).await;
 
     let release_bytes = send_rx.try_recv().unwrap();
     let mut release = WorldPacket::from_bytes(&release_bytes);

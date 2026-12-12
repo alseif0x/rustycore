@@ -230,7 +230,8 @@ async fn override_attack_power_by_spell_power_aura_replaces_both_attack_mods_lik
 
     // C++ `Player::ApplySpellPowerBonus` (`StatSystem.cpp:153-168`) feeds the
     // `ModHealingDonePos`/`ModDamageDonePos` fields the override reads.
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SpellPowerBonus {
             amount: 1_000,
             apply: true,
@@ -324,7 +325,8 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
     session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
     // C++ `Player::ApplySpellPowerBonus` (`StatSystem.cpp:153-168`) accumulates
     // the item spell power into `GetBaseSpellPowerBonus()`.
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SpellPowerBonus {
             amount: 100,
             apply: true,
@@ -332,7 +334,8 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
     ));
     // C++ `ApplySpellPenetrationBonus` subtracts the item penetration from
     // `ModTargetResistance`.
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SpellPenetrationBonus {
             amount: 15,
             apply: true,
@@ -521,7 +524,8 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::SpellPowerBonus {
             amount: 100,
             apply: true,

@@ -874,9 +874,7 @@ async fn open_test_ae_pair_like_cpp(
     insert_allowed_coin_loot_like_cpp(session, primary_guid, player_guid, 7);
     insert_allowed_coin_loot_like_cpp(session, secondary_guid, player_guid, 7);
 
-    session
-        .handle_loot_unit(loot_unit_packet(primary_guid))
-        .await;
+    loot_unit(session, loot_unit_packet(primary_guid)).await;
 
     assert!(session.loot.is_active_loot_guid(primary_guid));
     assert!(

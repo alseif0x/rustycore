@@ -316,9 +316,13 @@ async fn teleport_to_same_map_not_leave_combat_preserves_combat_like_cpp() {
     session.fixtures.combat.combat_target = Some(creature_guid);
     session.fixtures.combat.in_combat = true;
 
-    session
-        .teleport_to_with_options(571, destination, TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP)
-        .await;
+    teleport_with_options(
+        &mut session,
+        571,
+        destination,
+        TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP,
+    )
+    .await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -364,9 +368,13 @@ async fn teleport_to_same_map_logout_sets_near_pending_without_packet_like_cpp()
     );
     session.set_player_logout_like_cpp(true);
 
-    session
-        .teleport_to_with_options(571, destination, TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP)
-        .await;
+    teleport_with_options(
+        &mut session,
+        571,
+        destination,
+        TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP,
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -441,13 +449,13 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .teleport_to_with_options_and_resurrection(
-            571,
-            destination,
-            TELE_REVIVE_AT_TELEPORT_LIKE_CPP,
-        )
-        .await;
+    teleport_with_options_and_res(
+        &mut session,
+        571,
+        destination,
+        TELE_REVIVE_AT_TELEPORT_LIKE_CPP,
+    )
+    .await;
 
     assert!(session.player_is_alive_like_cpp());
     assert_eq!(session.player_health_like_cpp(), 200);
@@ -686,9 +694,13 @@ async fn teleport_to_same_map_not_unsummon_pet_option_preserves_pet_like_cpp() {
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
 
-    session
-        .teleport_to_with_options(571, destination, TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP)
-        .await;
+    teleport_with_options(
+        &mut session,
+        571,
+        destination,
+        TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP,
+    )
+    .await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

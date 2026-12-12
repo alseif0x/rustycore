@@ -547,14 +547,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::item_test_shims",
           "trait_path": null,
           "cfg": [
@@ -695,14 +687,6 @@
           "trait_path": null,
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::loot_ops_session_host",
@@ -963,14 +947,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::spellbook_test_shims",
           "trait_path": null,
           "cfg": [
@@ -1010,22 +986,6 @@
         },
         {
           "module": "crate::handlers::talent::state::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims::far_transfer_f3_shims",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -7864,134 +7824,6 @@
           ]
         },
         {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_aura_with_effect_mask_without_update_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_aura_with_effect_mask_without_update_like_cpp (& mut self , spell_id : i32 , caster_guid : ObjectGuid , duration_ms : u32 , aura_flags : u32 , effect_mask : u32 ,) -> Result < () , & 'static str >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_enchantment_effect_refs",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_enchantment_effect_refs (& self , enchantment_id : u32 ,) -> Option < [ApplyEnchantmentEffectRef ; 3] >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_enchantment_random_suffix_ref",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_enchantment_random_suffix_ref (& self , random_properties_id : i32 ,) -> Option < ApplyEnchantmentRandomSuffixRef >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_initial_item_equip_auras_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_initial_item_equip_auras_like_cpp (& mut self , item_guid : ObjectGuid ,) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_initial_loaded_item_mods_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_initial_loaded_item_mods_like_cpp (& mut self , loaded_equipped_item_guids : & [ObjectGuid] ,) -> InitialLoadedItemModsOutcomeLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_loaded_equipped_item_enchantments_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_loaded_equipped_item_enchantments_like_cpp (& mut self , item_guid : ObjectGuid ,) -> LoadedEquippedItemEnchantmentsOutcomeLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_represented_item_bonus_action_state_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_represented_item_bonus_action_state_like_cpp (& mut self , action : ApplyEnchantmentEffectAction ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::item_mods_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_nearby_entry_destination_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_nearby_entry_destination_like_cpp (& self , effect : & wow_data :: SpellEffectInfo , caster_position : & Position , range : f32 , implicit_conditions : Option < & [wow_data :: Condition] > ,) -> Option < Position >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::item_test_shims",
           "trait_path": null,
           "kind": "method",
@@ -9679,117 +9511,6 @@
           "guards": [
             "external_impl",
             "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_loot_item",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_loot_item (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_loot_release",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_loot_release (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_loot_roll",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_loot_roll (& mut self , roll : LootRoll)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_loot_unit",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_loot_unit (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_master_loot_item",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_master_loot_item (& mut self , master_loot_item : MasterLootItem)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_set_loot_specialization",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_set_loot_specialization (& mut self , packet : SetLootSpecialization)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot_handler_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "loot_test_cx_like_cpp",
-          "visibility": "private",
-          "signature": "fn loot_test_cx_like_cpp (& mut self) -> LootHandlerCxLikeCpp < '_ >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl"
           ]
         },
         {
@@ -15849,118 +15570,6 @@
           ]
         },
         {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "has_represented_self_res_spell_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn has_represented_self_res_spell_like_cpp (& self , spell_id : i32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "player_target_spell_is_hit_inert_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn player_target_spell_is_hit_inert_like_cpp (& self , spell_id : u32 , difficulty_id : u8 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_login_passive_spell_cast_gate_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_login_passive_spell_cast_gate_like_cpp (& self , spell_id : i32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_mount_source_spell_usable_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_mount_source_spell_usable_like_cpp (& self , spell_id : u32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_player_spell_rows_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_player_spell_rows_like_cpp (& self ,) -> Vec < RepresentedPlayerSpellLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_update_area_pvp_rule_aura_source_is_empty_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_update_area_pvp_rule_aura_source_is_empty_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_state_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_update_zone_script_aura_source_is_hit_inert_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_update_zone_script_aura_source_is_hit_inert_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::spellbook_test_shims",
           "trait_path": null,
           "kind": "method",
@@ -16934,119 +16543,6 @@
           "source_class": "test_fixture",
           "guards": [
             "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "move_teleport_ack_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn move_teleport_ack_events_like_cpp (& self) -> & [MoveTeleportAckEventLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "process_represented_delayed_teleport_after_update",
-          "visibility": "pub (crate)",
-          "signature": "async fn process_represented_delayed_teleport_after_update (& mut self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_delayed_resurrection_after_teleport_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_delayed_resurrection_after_teleport_like_cpp (& self ,) -> Option < PlayerResurrectionContinuation >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "schedule_represented_resurrection_after_teleport",
-          "visibility": "pub (crate)",
-          "signature": "fn schedule_represented_resurrection_after_teleport (& mut self , request : PlayerResurrectionRequestLikeCpp ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "teleport_to_with_options",
-          "visibility": "pub (crate)",
-          "signature": "async fn teleport_to_with_options (& mut self , new_map : u32 , new_pos : wow_core :: Position , options : wow_world_core :: session :: movement_protocol :: TeleportToOptionsLikeCpp ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "teleport_to_with_options_and_resurrection",
-          "visibility": "pub (crate)",
-          "signature": "async fn teleport_to_with_options_and_resurrection (& mut self , new_map : u32 , new_pos : wow_core :: Position , options : wow_world_core :: session :: movement_protocol :: TeleportToOptionsLikeCpp ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::teleport_test_shims::far_transfer_f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_represented_far_teleport_pending_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_far_teleport_pending_like_cpp (& mut self , pending : bool) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "setter",
             "visible"
           ]
         },

@@ -357,15 +357,15 @@ fn total_stat_percentage_uses_each_active_effect_amount_and_selector_like_cpp() 
         wow_data::character_progression::ChrRacesStore::from_entries([]),
     ));
 
-    session
-        .apply_aura_with_effect_mask_without_update_like_cpp(
-            20_599,
-            player_guid,
-            30_000,
-            AFLAG_NOCASTER_LIKE_CPP,
-            0b11,
-        )
-        .expect("apply multi-effect total-stat aura");
+    apply_aura_mask_no_update(
+        &mut session,
+        20_599,
+        player_guid,
+        30_000,
+        AFLAG_NOCASTER_LIKE_CPP,
+        0b11,
+    )
+    .expect("apply multi-effect total-stat aura");
 
     assert_eq!(
         session.represented_total_stat_multipliers_like_cpp(),

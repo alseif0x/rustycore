@@ -47,15 +47,11 @@ mod battle_pet_test_shims;
 #[cfg(test)]
 mod continue_login_test_shims;
 #[cfg(test)]
-mod item_mods_session_test_shims;
-#[cfg(test)]
 mod item_test_shims;
 #[cfg(test)]
 mod login_data_gossip_test_shims;
 #[cfg(test)]
 mod login_test_shims;
-#[cfg(test)]
-mod loot_handler_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
@@ -83,13 +79,9 @@ mod spell_effect_test_shims;
 #[cfg(test)]
 mod spell_execution_test_shims;
 #[cfg(test)]
-mod spell_state_session_test_shims;
-#[cfg(test)]
 mod spellbook_test_shims;
 #[cfg(test)]
 mod split_forward_test_shims;
-#[cfg(test)]
-mod teleport_test_shims;
 #[cfg(test)]
 mod test_shims;
 #[cfg(test)]

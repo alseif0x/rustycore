@@ -103,7 +103,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     // written by C++ and keep their zero create value. The values must be
     // published on the same Player snapshot as the rest of the equipment
     // projection.
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::RatingModifier {
             rating: wow_entities::ApplyEnchantmentCombatRating::Expertise,
             amount: 46,
@@ -133,7 +134,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         unequipped.stats[wow_constants::Stats::Strength as usize],
         10
     );
-    assert!(session.apply_represented_item_bonus_action_state_like_cpp(
+    assert!(apply_item_bonus_action(
+        &mut session,
         ApplyEnchantmentEffectAction::RatingModifier {
             rating: wow_entities::ApplyEnchantmentCombatRating::Expertise,
             amount: 46,
@@ -149,7 +151,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
             item.set_durability(0);
         })
     );
-    let _ = session.apply_initial_loaded_item_mods_like_cpp(&[item_guid]);
+    let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
     let broken = session
         .canonical_player_effective_combat_stats_like_cpp()
@@ -167,7 +169,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
             item.set_durability(10);
         })
     );
-    let _ = session.apply_initial_loaded_item_mods_like_cpp(&[item_guid]);
+    let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
     let loaded = session
         .canonical_player_effective_combat_stats_like_cpp()

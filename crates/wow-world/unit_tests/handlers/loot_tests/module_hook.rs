@@ -72,18 +72,16 @@ async fn a_stored_direct_loot_item_raises_loot_item_once() {
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
     let probe = install_loot_probe(&mut first);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(grants.load(Ordering::SeqCst), 1);
     assert_eq!(
@@ -103,12 +101,11 @@ async fn an_item_that_could_not_be_stored_raises_no_loot_item() {
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
     let probe = install_loot_probe(&mut first);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert!(probe.seen.lock().unwrap().is_empty());
 }

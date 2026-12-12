@@ -216,7 +216,7 @@ fn login_passive_cast_gate_uses_health_derived_caster_aura_state_like_cpp() {
             player.unit_mut().update_health_aura_states_like_cpp();
         })
         .expect("native Unit phase");
-    assert!(!session.represented_login_passive_spell_cast_gate_like_cpp(spell_id));
+    assert!(!login_passive_spell_gate(&session, spell_id));
     session.set_player_health_like_cpp(10, 100);
     session
         .core
@@ -224,5 +224,5 @@ fn login_passive_cast_gate_uses_health_derived_caster_aura_state_like_cpp() {
             player.unit_mut().update_health_aura_states_like_cpp();
         })
         .expect("native Unit phase");
-    assert!(session.represented_login_passive_spell_cast_gate_like_cpp(spell_id));
+    assert!(login_passive_spell_gate(&session, spell_id));
 }

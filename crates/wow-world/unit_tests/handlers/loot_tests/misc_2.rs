@@ -14,9 +14,7 @@ async fn disconnect_after_primary_ae_release_closes_secondary_view_like_cpp() {
     let secondary_authority =
         open_test_ae_pair_like_cpp(&mut session, player_guid, primary_guid, secondary_guid).await;
 
-    session
-        .handle_loot_release(loot_release_packet(primary_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(primary_guid)).await;
     assert!(session.loot.active_loot_guid_like_cpp().is_empty());
     assert!(
         session

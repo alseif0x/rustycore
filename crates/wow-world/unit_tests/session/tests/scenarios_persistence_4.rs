@@ -577,7 +577,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 912, 6_000, 0);
     session.insert_inventory_item_object(item);
 
-    let blocked = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let blocked = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(matches!(
         blocked.plans.as_slice(),
         [ApplyEnchantmentPlan {
@@ -604,7 +604,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
             bonus_list_ids: Vec::new(),
         }]);
     });
-    let allowed = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let allowed = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(matches!(
         allowed.plans.as_slice(),
         [ApplyEnchantmentPlan {
@@ -668,7 +668,7 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
     session.insert_inventory_item_object(item);
 
-    let outcome = session.apply_loaded_equipped_item_enchantments_like_cpp(item_guid);
+    let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 
     assert!(matches!(
         outcome.plans.as_slice(),

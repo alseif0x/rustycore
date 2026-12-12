@@ -241,13 +241,13 @@ async fn two_sessions_claim_one_authoritative_item_exactly_once_like_cpp() {
     let first_barrier = Arc::clone(&barrier);
     let first_task = tokio::spawn(async move {
         first_barrier.wait().await;
-        first.handle_loot_item(loot_item_packet(loot_obj, 0)).await;
+        loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
         first
     });
     let second_barrier = Arc::clone(&barrier);
     let second_task = tokio::spawn(async move {
         second_barrier.wait().await;
-        second.handle_loot_item(loot_item_packet(loot_obj, 0)).await;
+        loot_item(&mut second, loot_item_packet(loot_obj, 0)).await;
         second
     });
     barrier.wait().await;
@@ -276,12 +276,11 @@ async fn durable_direct_item_claim_notifies_removed_before_item_push_like_cpp() 
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(grants.load(Ordering::SeqCst), 1);
     assert_eq!(
@@ -306,12 +305,11 @@ async fn quest_bound_loot_credits_objective_without_physical_item_like_cpp() {
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(
         grants.load(Ordering::SeqCst),
@@ -384,12 +382,11 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(grants.load(Ordering::SeqCst), 0);
     let status = first
@@ -473,7 +470,7 @@ async fn failed_authoritative_item_store_rolls_back_for_retry_like_cpp() {
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
 
-    first.handle_loot_item(loot_item_packet(loot_obj, 0)).await;
+    loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
     assert!(
@@ -486,7 +483,7 @@ async fn failed_authoritative_item_store_rolls_back_for_retry_like_cpp() {
     );
 
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
-    first.handle_loot_item(loot_item_packet(loot_obj, 0)).await;
+    loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
     assert_eq!(grants.load(Ordering::SeqCst), 1);
     assert!(
         authority
@@ -513,12 +510,11 @@ async fn stale_active_item_view_cannot_claim_replacement_generation_like_cpp() {
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
-    first
-        .handle_loot_item(loot_item_packet(
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-        ))
-        .await;
+    loot_item(
+        &mut first,
+        loot_item_packet(represented_loot_object_guid_like_cpp(owner), 0),
+    )
+    .await;
 
     assert_eq!(grants.load(Ordering::SeqCst), 0);
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
@@ -541,7 +537,7 @@ async fn item_waiter_waking_on_replacement_rolls_back_new_generation_claim_like_
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
     let waiter = tokio::spawn(async move {
-        first.handle_loot_item(loot_item_packet(loot_obj, 0)).await;
+        loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
         first
     });
     for _ in 0..4 {

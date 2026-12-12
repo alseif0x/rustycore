@@ -352,7 +352,8 @@ async fn or_db_missing_row_filters_represented_nearby_entry_conditions_like_cpp(
         .expect("implicit target conditions should be attached");
     assert_eq!(implicit_conditions.len(), 2);
     assert_eq!(
-        session.represented_nearby_entry_destination_like_cpp(
+        nearby_entry_dest(
+            &session,
             &summon_effect,
             &player_position,
             50.0,

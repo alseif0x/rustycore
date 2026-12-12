@@ -86,8 +86,8 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
     waiter.abort();
     let _ = waiter.await;
 
-    first.handle_loot_release(loot_release_packet(owner)).await;
-    second.handle_loot_release(loot_release_packet(owner)).await;
+    loot_release(&mut first, loot_release_packet(owner)).await;
+    loot_release(&mut second, loot_release_packet(owner)).await;
     commit_tx.send(()).unwrap();
     first.wait_for_active_loot_persistence_like_cpp().await;
 

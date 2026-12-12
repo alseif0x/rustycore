@@ -572,12 +572,8 @@ async fn loot_release_fishing_gameobjects_follow_cpp_state_branches() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(fishing_node))
-        .await;
-    session
-        .handle_loot_release(loot_release_packet(fishing_hole))
-        .await;
+    loot_release(&mut session, loot_release_packet(fishing_node)).await;
+    loot_release(&mut session, loot_release_packet(fishing_hole)).await;
 
     assert!(send_rx.try_recv().is_ok());
     assert!(send_rx.try_recv().is_ok());
@@ -653,9 +649,7 @@ async fn gameobject_loot_release_fishing_hole_uses_canonical_use_count_when_repr
         },
     );
 
-    session
-        .handle_loot_release(loot_release_packet(fishing_hole))
-        .await;
+    loot_release(&mut session, loot_release_packet(fishing_hole)).await;
 
     assert!(send_rx.try_recv().is_ok());
     let canonical = canonical_gameobject_snapshot(&session, fishing_hole).unwrap();
@@ -728,12 +722,8 @@ async fn loot_release_personal_chest_records_per_player_despawn_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(restocked_chest))
-        .await;
-    session
-        .handle_loot_release(loot_release_packet(fallback_chest))
-        .await;
+    loot_release(&mut session, loot_release_packet(restocked_chest)).await;
+    loot_release(&mut session, loot_release_packet(fallback_chest)).await;
 
     assert!(send_rx.try_recv().is_ok());
     assert!(send_rx.try_recv().is_ok());
@@ -822,9 +812,7 @@ async fn loot_release_personal_chest_without_have_at_client_sends_no_out_of_rang
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(chest_guid))
-        .await;
+    loot_release(&mut session, loot_release_packet(chest_guid)).await;
 
     let release_bytes = send_rx.try_recv().unwrap();
     let mut release = WorldPacket::from_bytes(&release_bytes);
@@ -920,12 +908,8 @@ async fn loot_release_shared_chest_restock_starts_like_cpp() {
 
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_canonical_loot_store_like_cpp(&mut session);
-    session
-        .handle_loot_release(loot_release_packet(partial_chest))
-        .await;
-    session
-        .handle_loot_release(loot_release_packet(full_chest))
-        .await;
+    loot_release(&mut session, loot_release_packet(partial_chest)).await;
+    loot_release(&mut session, loot_release_packet(full_chest)).await;
 
     let partial_state = session
         .world_entities
