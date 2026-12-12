@@ -24,10 +24,6 @@ pub use pending_raid_lock::{
     apply_instance_map_expiry_to_occupant_like_cpp,
     complete_instance_map_player_entry_if_registered_like_cpp, start_raid_lock_on_map_entry,
 };
-mod state;
-#[cfg(test)]
-#[path = "../unit_tests/support.rs"]
-mod test_host_support;
 #[cfg(test)]
 #[path = "../unit_tests/battleground_tests.rs"]
 mod battleground_tests;
@@ -37,6 +33,10 @@ mod dungeon_finding_tests;
 #[cfg(test)]
 #[path = "../unit_tests/instance_lock_and_difficulty_tests.rs"]
 mod instance_lock_and_difficulty_tests;
+mod state;
+#[cfg(test)]
+#[path = "../unit_tests/support.rs"]
+mod test_host_support;
 
 pub use battleground_handlers::{
     BattlegroundHandlerCxLikeCpp, BattlegroundHandlerHostLikeCpp,
@@ -121,4 +121,5 @@ pub use instance_session::{
     update_zone_represented_without_rest_update_packet_like_cpp,
     with_owned_player_mut_for_rest_like_cpp,
 };
+pub use map_key::map_db2_entries_from_stores_like_cpp;
 pub use state::InstanceState;

@@ -21,31 +21,10 @@ fn map_db2_entries_key_and_binding_match_cpp() {
 }
 
 #[test]
-fn map_db2_entries_from_stores_match_cpp_fields() {
-    let maps = wow_data::MapStore::from_entries([wow_data::MapEntry {
-        id: 631,
-        instance_type: wow_data::map::MAP_RAID,
-        expansion_id: 0,
-        parent_map_id: -1,
-        cosmetic_parent_map_id: -1,
-        flags1: wow_data::map::MAP_FLAG_FLEXIBLE_RAID_LOCKING,
-        flags2: 0,
-    }]);
-    let difficulties = wow_data::MapDifficultyStore::from_entries([wow_data::MapDifficultyEntry {
-        id: 900,
-        message: String::new(),
-        map_id: 631,
-        difficulty_id: 15,
-        lock_id: 7,
-        reset_interval: 2,
-        max_players: 25,
-        flags: wow_data::map::MAP_DIFFICULTY_FLAG_USE_LOOT_BASED_LOCK,
-    }]);
-
-    let entries = MapDb2Entries::from_stores_like_cpp(&maps, &difficulties, 631, 15).unwrap();
-
+fn map_db2_entries_from_raw_fields_match_cpp_reset_intervals() {
+    let weekly = MapDb2Entries::from_raw_fields_like_cpp(631, 15, 7, 2, 25, true, true);
     assert_eq!(
-        entries,
+        weekly,
         MapDb2Entries {
             map_id: 631,
             difficulty_id: 15,
@@ -56,59 +35,10 @@ fn map_db2_entries_from_stores_match_cpp_fields() {
             is_using_encounter_locks: true,
         }
     );
-    assert!(MapDb2Entries::from_stores_like_cpp(&maps, &difficulties, 631, 3).is_none());
-}
 
-#[test]
-fn map_db2_entries_from_downscaled_stores_match_cpp_fields() {
-    let maps = wow_data::MapStore::from_entries([wow_data::MapEntry {
-        id: 33,
-        instance_type: wow_data::map::MAP_INSTANCE,
-        expansion_id: 0,
-        parent_map_id: -1,
-        cosmetic_parent_map_id: -1,
-        flags1: 0,
-        flags2: 0,
-    }]);
-    let difficulties = wow_data::DifficultyStore::from_entries([
-        wow_data::DifficultyEntry {
-            id: 5,
-            instance_type: 1,
-            flags: 0,
-            fallback_difficulty_id: 2,
-            toggle_difficulty_id: 0,
-        },
-        wow_data::DifficultyEntry {
-            id: 2,
-            instance_type: 1,
-            flags: 0,
-            fallback_difficulty_id: 1,
-            toggle_difficulty_id: 0,
-        },
-    ]);
-    let map_difficulties =
-        wow_data::MapDifficultyStore::from_entries([wow_data::MapDifficultyEntry {
-            id: 900,
-            message: String::new(),
-            map_id: 33,
-            difficulty_id: 2,
-            lock_id: 9,
-            reset_interval: 1,
-            max_players: 5,
-            flags: wow_data::map::MAP_DIFFICULTY_FLAG_USE_LOOT_BASED_LOCK,
-        }]);
-
-    let entries = MapDb2Entries::from_downscaled_stores_like_cpp(
-        &maps,
-        &map_difficulties,
-        &difficulties,
-        33,
-        5,
-    )
-    .unwrap();
-
+    let daily = MapDb2Entries::from_raw_fields_like_cpp(33, 2, 9, 1, 5, false, true);
     assert_eq!(
-        entries,
+        daily,
         MapDb2Entries {
             map_id: 33,
             difficulty_id: 2,
@@ -119,6 +49,9 @@ fn map_db2_entries_from_downscaled_stores_match_cpp_fields() {
             is_using_encounter_locks: true,
         }
     );
+
+    let anytime = MapDb2Entries::from_raw_fields_like_cpp(33, 1, 0, 0, 5, false, false);
+    assert_eq!(anytime.reset_interval, MapDifficultyResetInterval::Anytime);
 }
 
 #[test]

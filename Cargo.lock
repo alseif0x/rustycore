@@ -4210,7 +4210,6 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "wow-core",
- "wow-data",
  "wow-persistence",
 ]
 

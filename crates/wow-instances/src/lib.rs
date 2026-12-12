@@ -11,7 +11,6 @@ use std::{
 };
 
 use wow_core::ObjectGuid;
-use wow_data::{DungeonEncounterEntry, DungeonEncounterStore};
 use wow_persistence::{InstanceLockPersistenceMutationLikeCpp, InstanceLockPersistencePlanLikeCpp};
 
 pub use wow_persistence::{
