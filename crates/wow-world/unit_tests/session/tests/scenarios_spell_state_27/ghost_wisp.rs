@@ -451,9 +451,7 @@ async fn ghost_load_replaces_the_prior_caster_application_for_the_same_spell() {
         })
         .collect::<Vec<_>>();
     assert_eq!(
-        fixture
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut fixture.session, aura_rows, effect_rows, 0),
         2
     );
     assert!(is_ghost_flag_set(&fixture));
@@ -791,9 +789,7 @@ fn login_aura_loader_applies_ghost_effects_from_supplied_rows() {
     });
 
     assert_eq!(
-        fixture
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut fixture.session, aura_rows, effect_rows, 0),
         2
     );
     assert!(is_ghost_flag_set(&fixture));

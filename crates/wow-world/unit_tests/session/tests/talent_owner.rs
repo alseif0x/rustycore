@@ -12,38 +12,22 @@ fn talent_reset_price_reads_active_and_detached_owner_without_mutation() {
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        session
-            .mutate_player_talent_runtime_for_test_like_cpp(|runtime| {
-                runtime.set_reset_talents_state_like_cpp(500_000, month);
-                runtime.add_talent_like_cpp(0, 42, 2);
-            })
-            .unwrap();
-        let before = session.player_talent_runtime_snapshot_like_cpp().unwrap();
-        assert_eq!(
-            session.represented_next_reset_talents_cost_like_cpp(2 * month),
-            Some(450_000)
-        );
-        assert_eq!(
-            session.represented_talent_reset_cost_like_cpp(),
-            Some(500_000)
-        );
-        assert_eq!(
-            session.represented_talent_reset_time_secs_like_cpp(),
-            Some(month)
-        );
-        assert_eq!(
-            session.player_talent_runtime_snapshot_like_cpp().unwrap(),
-            before
-        );
+        mutate_talent_runtime(&mut session, |runtime| {
+            runtime.set_reset_talents_state_like_cpp(500_000, month);
+            runtime.add_talent_like_cpp(0, 42, 2);
+        })
+        .unwrap();
+        let before = talent_runtime_snapshot(&session).unwrap();
+        assert_eq!(next_reset_talents_cost(&session, 2 * month), Some(450_000));
+        assert_eq!(talent_reset_cost(&session), Some(500_000));
+        assert_eq!(talent_reset_time(&session), Some(month));
+        assert_eq!(talent_runtime_snapshot(&session).unwrap(), before);
         assert!(manager.try_lock().is_ok());
     }
     session.core.canonical_map_manager = None;
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(month),
-        None
-    );
-    assert_eq!(session.represented_talent_reset_cost_like_cpp(), None);
-    assert_eq!(session.represented_talent_reset_time_secs_like_cpp(), None);
+    assert_eq!(next_reset_talents_cost(&session, month), None);
+    assert_eq!(talent_reset_cost(&session), None);
+    assert_eq!(talent_reset_time(&session), None);
 }
 
 #[test]
@@ -63,12 +47,9 @@ fn talent_reset_price_rejects_stale_generation_instead_of_pricing_replacement() 
         .unwrap()
         .install_detached_player_like_cpp(replacement)
         .unwrap();
-    assert_eq!(
-        session.represented_next_reset_talents_cost_like_cpp(0),
-        None
-    );
-    assert_eq!(session.represented_talent_reset_cost_like_cpp(), None);
-    assert_eq!(session.represented_talent_reset_time_secs_like_cpp(), None);
+    assert_eq!(next_reset_talents_cost(&session, 0), None);
+    assert_eq!(talent_reset_cost(&session), None);
+    assert_eq!(talent_reset_time(&session), None);
     assert_eq!(
         manager
             .lock()
@@ -110,15 +91,14 @@ fn talent_points_refresh_reads_active_group_and_rewards_from_active_and_detached
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        session
-            .mutate_player_talent_runtime_for_test_like_cpp(|runtime| {
-                runtime.set_active_group_like_cpp(1);
-                runtime.add_talent_like_cpp(0, 101, 2);
-                runtime.add_talent_like_cpp(1, 101, 2);
-                runtime.add_talent_like_cpp(1, 102, 1); // Missing SpellInfo: not counted.
-                runtime.add_talent_like_cpp(1, 999, 8); // Missing talent: not counted.
-            })
-            .unwrap();
+        mutate_talent_runtime(&mut session, |runtime| {
+            runtime.set_active_group_like_cpp(1);
+            runtime.add_talent_like_cpp(0, 101, 2);
+            runtime.add_talent_like_cpp(1, 101, 2);
+            runtime.add_talent_like_cpp(1, 102, 1); // Missing SpellInfo: not counted.
+            runtime.add_talent_like_cpp(1, 999, 8); // Missing talent: not counted.
+        })
+        .unwrap();
         session
             .with_owned_player_mut_like_cpp(|player| {
                 player.gameplay_state_mut().quest_rewarded_talent_points = 5;
@@ -144,11 +124,10 @@ fn talent_points_refresh_without_level_catalog_saturates_and_clamps_canonical_re
     session.set_talent_store(Arc::new(wow_data::TalentStore::from_entries([
         test_talent_entry_like_cpp(101, 2, 50_101),
     ])));
-    session
-        .mutate_player_talent_runtime_for_test_like_cpp(|runtime| {
-            runtime.add_talent_like_cpp(0, 101, 2);
-        })
-        .unwrap();
+    mutate_talent_runtime(&mut session, |runtime| {
+        runtime.add_talent_like_cpp(0, 101, 2);
+    })
+    .unwrap();
     for (rewarded, expected) in [(2, 0), (5, 2), (u32::MAX, i32::MAX)] {
         session
             .with_owned_player_mut_like_cpp(|player| {
@@ -215,7 +194,7 @@ fn talent_mutation_runs_on_active_and_detached_player_without_writeback() {
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.mutate_player_talent_runtime_for_test_like_cpp(|runtime| {
+            mutate_talent_runtime(&mut session, |runtime| {
                 calls.set(calls.get() + 1);
                 assert!(matches!(
                     manager.try_lock(),
@@ -236,7 +215,7 @@ fn talent_mutation_runs_on_active_and_detached_player_without_writeback() {
         );
         // The normal loaded-state setter must preserve every unrelated value.
         session.mark_represented_glyphs_loaded_like_cpp();
-        let state = session.player_talent_runtime_snapshot_like_cpp().unwrap();
+        let state = talent_runtime_snapshot(&session).unwrap();
         assert_eq!(state.talent_group_like_cpp(0).unwrap().get(&42), Some(&1));
         assert_eq!(state.glyph_like_cpp(0, 2).unwrap(), 700);
         assert_eq!(state.reset_talents_cost_like_cpp(), 100_000);
@@ -244,7 +223,7 @@ fn talent_mutation_runs_on_active_and_detached_player_without_writeback() {
     }
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.mutate_player_talent_runtime_for_test_like_cpp(|_| panic!("missing owner")),
+        mutate_talent_runtime(&mut session, |_| panic!("missing owner")),
         None::<()>
     );
 }

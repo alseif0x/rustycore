@@ -43,8 +43,6 @@ pub mod vehicle;
 pub mod void_storage;
 
 #[cfg(test)]
-mod aura_test_shims;
-#[cfg(test)]
 mod battle_pet_test_shims;
 #[cfg(test)]
 mod continue_login_test_shims;
@@ -91,8 +89,6 @@ mod spellbook_test_shims;
 #[cfg(test)]
 mod split_forward_test_shims;
 #[cfg(test)]
-mod talent_test_shims;
-#[cfg(test)]
 mod teleport_test_shims;
 #[cfg(test)]
 mod test_shims;
@@ -103,8 +99,6 @@ pub(crate) mod test_support;
 mod vendor_test_shims;
 #[cfg(test)]
 mod visibility_test_shims;
-#[cfg(test)]
-mod void_storage_test_shims;
 #[cfg(test)]
 mod world_entities_registry_test_shims;
 #[cfg(test)]

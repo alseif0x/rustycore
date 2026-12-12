@@ -45,9 +45,7 @@ fn canonical_player_existing_sync_receives_mount_collision_update_like_cpp() {
         effect_misc_value_1: 1234,
         ..Default::default()
     };
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert_eq!(
         session.fixtures.vehicles.player_mount_display_id_like_cpp,

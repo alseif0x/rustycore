@@ -291,10 +291,7 @@ fn selected_load_resolves_indexed_effects_through_difficulty_chains() {
     aura.difficulty = 4;
     aura.recalculate_mask = 0;
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], saved, 0), 1);
     let loaded = loaded_spell(&session, SICKNESS_SPELL_ID).expect("loaded sickness");
     assert_eq!(
         loaded.0.difficulty_id, 4,
@@ -331,10 +328,7 @@ fn selected_load_resolves_indexed_effects_through_difficulty_chains() {
     );
     let (mut aura, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
     aura.recalculate_mask = 0;
-    assert_eq!(
-        zero_session.load_represented_character_auras_like_cpp([aura], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut zero_session, [aura], saved, 0), 1);
     assert_eq!(
         selected_snapshot_effects(&zero_session, SICKNESS_SPELL_ID)
             .iter()
@@ -350,10 +344,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
     let (mut missing_row, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        missing_row.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut missing_row, [old], saved, 0), 1);
     let old = loaded_spell(&missing_row, SICKNESS_SPELL_ID).expect("existing sickness");
     missing_row.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_ids([0])));
     assert!(
@@ -372,10 +363,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
     );
     let (mut candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
     candidate.difficulty = 4;
-    assert_eq!(
-        missing_row.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut missing_row, [candidate], saved, 0), 0);
     let current =
         loaded_spell(&missing_row, SICKNESS_SPELL_ID).expect("existing aura is preserved");
     assert_eq!(current.0.slot, old.0.slot);
@@ -385,10 +373,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
     let (mut cyclic, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        cyclic.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut cyclic, [old], saved, 0), 1);
     let old = loaded_spell(&cyclic, SICKNESS_SPELL_ID).expect("existing sickness");
     cyclic.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_entries([
         difficulty(4, 3),
@@ -397,10 +382,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
     ])));
     let (mut candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
     candidate.difficulty = 4;
-    assert_eq!(
-        cyclic.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut cyclic, [candidate], saved, 0), 0);
     let current = loaded_spell(&cyclic, SICKNESS_SPELL_ID).expect("existing aura is preserved");
     assert_eq!(current.0.slot, old.0.slot);
     assert_eq!(current.2.cast_id, old.2.cast_id);
@@ -409,10 +391,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
     let (mut malformed, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        malformed.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut malformed, [old], saved, 0), 1);
     let old = loaded_spell(&malformed, SICKNESS_SPELL_ID).expect("existing sickness");
     let mut attributes = [0; 15];
     attributes[0] = SPELL_ATTR0_AURA_IS_DEBUFF;
@@ -434,10 +413,7 @@ fn selected_load_rejects_missing_difficulty_cycle_and_malformed_metadata_before_
         vec![difficulty(0, 0)],
     );
     let (candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
-    assert_eq!(
-        malformed.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut malformed, [candidate], saved, 0), 0);
     let current = loaded_spell(&malformed, SICKNESS_SPELL_ID)
         .expect("malformed metadata preserves the existing aura");
     assert_eq!(current.0.slot, old.0.slot);
@@ -488,10 +464,7 @@ fn selected_load_expiry_uses_whole_debuff_polarity_without_caster_resolution() {
     }
     session.set_creature_aggro_config_like_cpp(Default::default());
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], saved, 60),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], saved, 60), 0);
     assert!(loaded_sickness(&session).is_empty());
     assert_eq!(authority(&session), Some(true));
 }
@@ -519,10 +492,7 @@ fn selected_load_normalizes_full_proc_charges_with_source_truncation() {
         let (mut aura, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
         aura.recalculate_mask = 0;
         aura.remain_charges = saved_charges;
-        assert_eq!(
-            session.load_represented_character_auras_like_cpp([aura], saved, 0),
-            1
-        );
+        assert_eq!(load_char_auras(&mut session, [aura], saved, 0), 1);
         assert_eq!(
             loaded_sickness(&session)[0].1.charges,
             expected,
@@ -536,15 +506,12 @@ fn selected_load_preflights_metadata_and_caster_before_conflict_removal() {
     let (mut missing_metadata, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        missing_metadata.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut missing_metadata, [old], saved, 0), 1);
     let old = loaded_spell(&missing_metadata, SICKNESS_SPELL_ID).expect("existing sickness");
     missing_metadata.catalogs.spell_catalogs.spell_misc_store = None;
     let (candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
     assert_eq!(
-        missing_metadata.load_represented_character_auras_like_cpp([candidate], saved, 0),
+        load_char_auras(&mut missing_metadata, [candidate], saved, 0),
         0
     );
     let current = loaded_spell(&missing_metadata, SICKNESS_SPELL_ID)
@@ -556,15 +523,12 @@ fn selected_load_preflights_metadata_and_caster_before_conflict_removal() {
     let (mut missing_caster, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        missing_caster.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut missing_caster, [old], saved, 0), 1);
     let old = loaded_spell(&missing_caster, SICKNESS_SPELL_ID).expect("existing sickness");
     let foreign = ObjectGuid::create_player(1, 99_992);
     let (candidate, saved) = keyed_rows(player, foreign, ObjectGuid::EMPTY, 0b111, 80_000);
     assert_eq!(
-        missing_caster.load_represented_character_auras_like_cpp([candidate], saved, 0),
+        load_char_auras(&mut missing_caster, [candidate], saved, 0),
         0
     );
     let current = loaded_spell(&missing_caster, SICKNESS_SPELL_ID)
@@ -579,20 +543,14 @@ fn selected_load_removes_conflicts_before_known_save_exclusions() {
     let (mut session, player, _) =
         canonical_aura_session([sickness_catalog_info()], SICKNESS_SPELL_ID);
     let (old, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([old], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [old], saved, 0), 1);
     let mut attributes = [0; 15];
     attributes[0] = SPELL_ATTR0_AURA_IS_DEBUFF;
     attributes[1] = wow_data::spell::attributes::SPELL_ATTR1_IS_CHANNELLED;
     replace_spell_attributes(&mut session, SICKNESS_SPELL_ID, attributes);
     let (candidate, saved) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 80_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([candidate], saved, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [candidate], saved, 0), 0);
     assert!(loaded_sickness(&session).is_empty());
     assert_eq!(authority(&session), Some(true));
 }
@@ -669,10 +627,7 @@ fn wisp_load_uses_selected_negative_flags_and_self_provenance() {
         .filter(|effect| effect.effect_index < 2)
         .collect::<Vec<_>>();
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], saved, 0), 1);
     let loaded = loaded_spell(&session, 20_584).expect("loaded Wisp");
     assert_eq!(loaded.0.aura_flags, 0x0011);
     assert_eq!(loaded.2.caster_level, Some(55));
@@ -802,10 +757,7 @@ fn selected_load_resolves_foreign_mixed_polarity_from_the_map_relation() {
     );
     let (aura, saved) = keyed_rows(player, foreign, ObjectGuid::EMPTY, 0b111, 90_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], saved, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], saved, 0), 1);
     let loaded = loaded_spell(&session, SICKNESS_SPELL_ID).expect("loaded mixed sickness");
     assert_eq!(loaded.0.caster_guid, foreign);
     assert_eq!(loaded.0.aura_flags, 0x0102);

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
 use super::*;
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::{
     RepresentedAtLoginFlagRemovalLikeCpp, RepresentedTalentResetScriptHookLikeCpp,
 };

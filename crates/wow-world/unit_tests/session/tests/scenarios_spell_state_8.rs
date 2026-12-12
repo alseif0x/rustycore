@@ -183,9 +183,7 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
     spell_store.insert(100, spell_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert_eq!(
         session.fixtures.vehicles.player_mount_display_id_like_cpp,
@@ -505,9 +503,7 @@ fn represented_mount_capability_applies_mounted_speed_aura_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert!(session.fixtures.auras.visible_auras.values().any(|aura| {
         aura.spell_id == 12_346
@@ -597,9 +593,7 @@ fn represented_mounted_aura_recalculates_amount_from_mount_capability_like_cpp()
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     let visible_auras = session
         .resolved_player_visible_auras_like_cpp()
@@ -1022,9 +1016,7 @@ fn represented_mount_removal_removes_capability_speed_aura_like_cpp() {
     spell_store.insert(100, mounted_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
     let _ = drain_server_opcodes(&send_rx);
     let mounted_slot = session
         .fixtures

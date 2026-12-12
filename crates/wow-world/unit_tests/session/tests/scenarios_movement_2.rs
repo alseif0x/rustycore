@@ -609,9 +609,7 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
     spell_store.insert(100, mounted_info);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, caster, &mounted)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, caster, &mounted).unwrap();
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001
     );

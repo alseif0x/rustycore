@@ -879,9 +879,7 @@ fn represented_mount_speed_uses_cpp_not_stack_bonus_order_like_cpp() {
         ..Default::default()
     };
 
-    session
-        .apply_represented_mounted_aura_like_cpp(100, ObjectGuid::EMPTY, &effect)
-        .unwrap();
+    apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 28.0).abs() < 0.0001,

@@ -100,7 +100,7 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
         aura(2, 1_002, 0, SPELL_AURA_INTERRUPT_FLAG2_JUMP_LIKE_CPP),
         aura(3, 1_003, 0, 0),
     ] {
-        assert!(session.insert_player_visible_aura_like_cpp(aura));
+        assert!(insert_visible_aura(&mut session, aura));
     }
     let active_auras = session
         .resolved_player_visible_auras_like_cpp()

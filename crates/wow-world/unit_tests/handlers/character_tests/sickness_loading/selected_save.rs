@@ -171,7 +171,7 @@ fn nonzero_only_sickness_save_and_reload_preserves_original_key_and_payload() {
     }
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
+        load_char_auras(&mut session, [aura], effects, 0),
         1,
         "typed aura/effect rows load from the exact nonzero SpellInfo key"
     );
@@ -222,10 +222,7 @@ fn nonzero_only_sickness_save_and_reload_preserves_original_key_and_payload() {
     let (aura_rows, effect_rows) = rows_from_save(&saved);
     let (mut reloaded, _, _) = canonical_aura_session([], SICKNESS_SPELL_ID);
     install_nonzero_only_sickness_data(&mut reloaded);
-    assert_eq!(
-        reloaded.load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut reloaded, aura_rows, effect_rows, 0), 1);
     let reloaded_save = capture_player_save_request(&reloaded)
         .expect("the reloaded Player save request is captured")
         .resurrection_sickness
@@ -252,10 +249,7 @@ fn missing_original_sickness_spell_info_keeps_the_save_group_unavailable() {
     install_nonzero_only_sickness_data(&mut session);
     let (mut aura, effects) = sickness_rows(player_guid, 90_000);
     aura.difficulty = 3;
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], effects, 0), 1);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
 
     assert!(

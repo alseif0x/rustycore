@@ -90,10 +90,7 @@ fn selected_sickness_load_joins_original_mask_and_uses_only_active_effects() {
     effects.push(inactive_effect);
     aura.remain_charges = 3;
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
-        1
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], effects, 0), 1);
     let loaded = loaded_sickness(&session);
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].0.effect_mask, 0b001);
@@ -123,10 +120,7 @@ fn selected_sickness_zero_active_mask_is_known_absence_after_cast_id_allocation(
         wow_world_spell::next_represented_spell_cast_guid_like_cpp(&session, SICKNESS_SPELL_ID)
             .expect("canonical Player cast sequence");
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], effects, 0), 0);
     let after =
         wow_world_spell::next_represented_spell_cast_guid_like_cpp(&session, SICKNESS_SPELL_ID)
             .expect("canonical Player cast sequence remains available");
@@ -160,7 +154,7 @@ fn selected_sickness_foreign_finite_item_replaces_and_saves_full_key() {
     first_effects.extend(second_effects);
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp([first, second], first_effects, 0,),
+        load_char_auras(&mut session, [first, second], first_effects, 0,),
         2,
         "both rows pass TryCreate and install, even though the second replaces the first"
     );
@@ -197,10 +191,7 @@ fn selected_sickness_missing_foreign_level_marks_load_incomplete_and_skips_candi
     let foreign = ObjectGuid::create_player(1, 98_001);
     let (aura, effects) = keyed_rows(player, foreign, ObjectGuid::EMPTY, 0b111, 90_000);
 
-    assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
-        0
-    );
+    assert_eq!(load_char_auras(&mut session, [aura], effects, 0), 0);
     assert!(loaded_sickness(&session).is_empty());
     assert_eq!(authority(&session), Some(false));
 }
@@ -216,7 +207,7 @@ fn selected_sickness_finite_base_loads_stored_permanent_item_then_capture_skips_
     aura.cast_item_level = 50;
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp([aura], effects, 0),
+        load_char_auras(&mut session, [aura], effects, 0),
         1,
         "CanBeSaved uses the finite SpellDuration base before SetLoadedState"
     );
@@ -247,7 +238,7 @@ fn selected_sickness_load_allocates_each_cast_and_last_same_caster_row_wins() {
             .expect("canonical Player cast sequence");
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp([first, second], effects, 0),
+        load_char_auras(&mut session, [first, second], effects, 0),
         2,
         "both TryCreate rows load even though the second removes the first"
     );
@@ -295,7 +286,7 @@ fn selected_sickness_rejected_foreign_candidate_retires_prior_spell_application(
     effects.extend(second_effects);
 
     assert_eq!(
-        session.load_represented_character_auras_like_cpp([first, second], effects, 0),
+        load_char_auras(&mut session, [first, second], effects, 0),
         1
     );
     assert!(loaded_sickness(&session).is_empty());
@@ -318,7 +309,7 @@ fn selected_sickness_unknown_duration_holds_save_and_zero_max_is_captured_exactl
         .set_spell_duration_store(Arc::new(wow_data::SpellDurationStore::from_entries([])));
     let (aura, effects) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
     assert_eq!(
-        missing_duration.load_represented_character_auras_like_cpp([aura], effects, 0),
+        load_char_auras(&mut missing_duration, [aura], effects, 0),
         0
     );
     assert!(loaded_sickness(&missing_duration).is_empty());
@@ -335,7 +326,7 @@ fn selected_sickness_unknown_duration_holds_save_and_zero_max_is_captured_exactl
     let (mut aura, effects) = keyed_rows(player, player, ObjectGuid::EMPTY, 0b111, 90_000);
     aura.max_duration_ms = 0;
     assert_eq!(
-        zero_max.load_represented_character_auras_like_cpp([aura], effects, 0),
+        load_char_auras(&mut zero_max, [aura], effects, 0),
         1,
         "selected load retains source max 0 and positive remaining duration"
     );

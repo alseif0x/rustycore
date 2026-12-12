@@ -20,13 +20,11 @@ fn talent_tab_validation_uses_the_supplied_catalog_for_active_and_detached_playe
         }
         assert!(!session.load_represented_talent_row_like_cpp(&absent, 101, 2, 0));
         assert!(session.load_represented_talent_row_like_cpp(&tabs, 101, 2, 0));
-        let before = session
-            .player_talent_runtime_snapshot_like_cpp()
+        let before = talent_runtime_snapshot(&session)
             .unwrap()
             .talent_groups_snapshot_like_cpp();
         assert!(!session.load_represented_talent_row_like_cpp(&absent, 101, 2, 1));
-        let after = session
-            .player_talent_runtime_snapshot_like_cpp()
+        let after = talent_runtime_snapshot(&session)
             .unwrap()
             .talent_groups_snapshot_like_cpp();
         assert_eq!(after, before);

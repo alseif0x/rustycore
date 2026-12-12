@@ -248,13 +248,10 @@ fn canonical_player_talents_and_glyphs_follow_active_detached_and_stale_ownershi
     owned.set_glyph_like_cpp(1, 2, 700);
 
     assert_eq!(
-        session.mutate_player_talent_runtime_for_test_like_cpp(|runtime| *runtime = owned.clone()),
+        mutate_talent_runtime(&mut session, |runtime| *runtime = owned.clone()),
         Some(())
     );
-    assert_eq!(
-        session.player_talent_runtime_snapshot_like_cpp(),
-        Some(owned.clone())
-    );
+    assert_eq!(talent_runtime_snapshot(&session), Some(owned.clone()));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -263,10 +260,7 @@ fn canonical_player_talents_and_glyphs_follow_active_detached_and_stale_ownershi
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.player_talent_runtime_snapshot_like_cpp(),
-        Some(owned.clone())
-    );
+    assert_eq!(talent_runtime_snapshot(&session), Some(owned.clone()));
 
     let mut replacement_state = wow_entities::PlayerTalentRuntimeState::default();
     replacement_state.mark_talents_loaded_like_cpp();
@@ -287,16 +281,16 @@ fn canonical_player_talents_and_glyphs_follow_active_detached_and_stale_ownershi
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_talent_runtime_snapshot_like_cpp(), None);
+    assert_eq!(talent_runtime_snapshot(&session), None);
     assert_eq!(
-        session.mutate_player_talent_runtime_for_test_like_cpp(|_| panic!(
+        mutate_talent_runtime(&mut session, |_| panic!(
             "stale owner must not run mutation"
         )),
         None::<()>
     );
     assert!(!crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(1));
     assert!(!crate::session::hub_mut(&mut session).set_represented_bonus_talent_groups_like_cpp(1));
-    assert!(!session.set_represented_talent_reset_state_like_cpp(10_000, 1));
+    assert!(!set_talent_reset_state(&mut session, 10_000, 1));
     assert_eq!(
         canonical
             .lock()

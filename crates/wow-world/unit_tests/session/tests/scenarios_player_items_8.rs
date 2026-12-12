@@ -405,7 +405,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     }];
     spell_store.insert(5384, feign_info);
     session.set_spell_store(Arc::new(spell_store));
-    assert!(session.insert_player_visible_aura_like_cpp(feign_death));
+    assert!(insert_visible_aura(&mut session, feign_death));
 
     session
         .handle_repair_item(wow_packet::packets::misc::RepairItem {

@@ -19,19 +19,19 @@ use super::*;
 use std::sync::Mutex;
 use wow_persistence::{
     AccountCollectionLoadOutcomeLikeCpp, AccountCollectionLoadRequestLikeCpp,
-    AccountCollectionSaveLikeCpp, LogicalDatabaseLikeCpp,
-    PersistenceFutureLikeCpp, PersistenceOutcomeLikeCpp, PlayerBuybackClearRequestLikeCpp,
-    PlayerCharacterSaveRequestLikeCpp, PlayerCharacterSaveResultLikeCpp,
-    PlayerCurrencySaveRequestLikeCpp, PlayerDurabilityRepairSaveLikeCpp,
-    PlayerHomebindPersistenceRequestLikeCpp, PlayerLifecyclePortLikeCpp,
-    PlayerLoginAuxiliaryLoadOutcomeLikeCpp, PlayerLoginAuxiliaryLoadRequestLikeCpp,
-    PlayerLoginItemRepairRequestLikeCpp, PlayerLoginPetTalentResetOutcomeLikeCpp,
-    PlayerMoneyTransactionOutcomeLikeCpp, PlayerMoneyTransactionRequestLikeCpp,
-    PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp, PlayerOnlineMarkRequestLikeCpp,
-    PlayerRealmCharacterCountRefreshRequestLikeCpp, PlayerSpellChargeSaveLikeCpp,
-    PlayerSpellCooldownSaveLikeCpp, PlayerTalentResetPersistenceRequestLikeCpp,
-    PlayerUncageItemStateLikeCpp, PlayerUncageItemStateLoadOutcomeLikeCpp,
-    PlayerUncageItemStateRequestLikeCpp, PlayerXpPersistenceRequestLikeCpp,
+    AccountCollectionSaveLikeCpp, LogicalDatabaseLikeCpp, PersistenceFutureLikeCpp,
+    PersistenceOutcomeLikeCpp, PlayerBuybackClearRequestLikeCpp, PlayerCharacterSaveRequestLikeCpp,
+    PlayerCharacterSaveResultLikeCpp, PlayerCurrencySaveRequestLikeCpp,
+    PlayerDurabilityRepairSaveLikeCpp, PlayerHomebindPersistenceRequestLikeCpp,
+    PlayerLifecyclePortLikeCpp, PlayerLoginAuxiliaryLoadOutcomeLikeCpp,
+    PlayerLoginAuxiliaryLoadRequestLikeCpp, PlayerLoginItemRepairRequestLikeCpp,
+    PlayerLoginPetTalentResetOutcomeLikeCpp, PlayerMoneyTransactionOutcomeLikeCpp,
+    PlayerMoneyTransactionRequestLikeCpp, PlayerMoneyWriteRequestLikeCpp, PlayerOfflineMarkLikeCpp,
+    PlayerOnlineMarkRequestLikeCpp, PlayerRealmCharacterCountRefreshRequestLikeCpp,
+    PlayerSpellChargeSaveLikeCpp, PlayerSpellCooldownSaveLikeCpp,
+    PlayerTalentResetPersistenceRequestLikeCpp, PlayerUncageItemStateLikeCpp,
+    PlayerUncageItemStateLoadOutcomeLikeCpp, PlayerUncageItemStateRequestLikeCpp,
+    PlayerXpPersistenceRequestLikeCpp,
 };
 
 pub(crate) struct RecordingPortLikeCpp {
@@ -492,6 +492,6 @@ fn talent_reset_session_with_port(
     session.set_player_guid(Some(ObjectGuid::create_player(1, guid_counter)));
     session.set_player_gold_like_cpp(100_000);
     session.mark_represented_talents_loaded_like_cpp();
-    session.set_represented_talent_reset_state_like_cpp(0, 0);
+    set_talent_reset_state(&mut session, 0, 0);
     (session, port)
 }

@@ -89,7 +89,8 @@ async fn withdrawal_store_plan_merges_before_empty_slots_with_atomic_overlays_li
     merged_item.set_count(20);
     merged_item.set_creator(ObjectGuid::create_player(1, 7));
     merged_item.set_binding(true);
-    let enchantments = WorldSession::void_storage_enchantments_db_string_like_cpp(&[0; 13]);
+    let enchantments =
+        wow_world_application::void_storage_enchantments_db_string_like_cpp(&[0; 13]);
     let write = wow_world_application::void_storage_merged_item_write_like_cpp(
         &session,
         &InventoryItem {
@@ -470,7 +471,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
     packet.write_uint32(1);
     packet.write_uint32(0);
     packet.write_packed_guid(&item_guid);
-    session.handle_void_storage_transfer(packet).await;
+    void_storage_transfer(&mut session, packet).await;
 
     assert_eq!(session.player_gold_like_cpp(), 500_000);
     let (bag, slot, inventory_item) = session
@@ -667,7 +668,7 @@ async fn deposit_definite_rollback_retains_active_item_loot_view_atomically() {
     packet.write_uint32(1);
     packet.write_uint32(0);
     packet.write_packed_guid(&item_guid);
-    session.handle_void_storage_transfer(packet).await;
+    void_storage_transfer(&mut session, packet).await;
 
     assert!(session.loot.has_active_loot_views_like_cpp());
     assert!(session.loot.cached_loot_contains_owner_like_cpp(item_guid));
@@ -797,7 +798,7 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
     packet.write_uint32(1);
     packet.write_packed_guid(&deposit_guid);
     packet.write_packed_guid(&ObjectGuid::create_item(1, 77));
-    session.handle_void_storage_transfer(packet).await;
+    void_storage_transfer(&mut session, packet).await;
 
     assert_eq!(session.player_gold_like_cpp(), 500_000);
     assert!(

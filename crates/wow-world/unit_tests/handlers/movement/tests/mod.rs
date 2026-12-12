@@ -3,6 +3,7 @@
 //! Separated from the movement.rs root under #654.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::{
     AuraApplication, MMapRuntimeConfigLikeCpp, MoveSplineDoneTaxiActionLikeCpp,
     MoveTeleportAckActionLikeCpp, MovementSpeedAckActionLikeCpp, PlayerGridLoadOutcomeLikeCpp,

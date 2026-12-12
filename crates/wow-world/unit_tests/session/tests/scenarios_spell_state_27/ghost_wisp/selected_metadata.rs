@@ -573,9 +573,7 @@ async fn native_aura_loader_restores_ghost_and_wisp_from_original_difficulty() {
         0
     );
     assert_eq!(
-        restored
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0,),
+        load_char_auras(&mut restored.session, aura_rows, effect_rows, 0,),
         2,
         "native persistence loading reaches both selected effect consumers"
     );
@@ -655,7 +653,8 @@ async fn wisp_polarity_uses_its_cast_difficulty_for_current_transform() {
     );
 
     assert_eq!(
-        restored.session.load_represented_character_auras_like_cpp(
+        load_char_auras(
+            &mut restored.session,
             aura_rows.clone(),
             effect_rows.clone(),
             0
@@ -699,9 +698,7 @@ async fn wisp_polarity_uses_its_cast_difficulty_for_current_transform() {
     install_current_polarity_catalog(&mut malformed, CURRENT_POLARITY_TRANSFORM, false);
     super::persistence::set_aura_authority(&mut malformed, true);
     assert_eq!(
-        malformed
-            .session
-            .load_represented_character_auras_like_cpp(aura_rows, effect_rows, 0),
+        load_char_auras(&mut malformed.session, aura_rows, effect_rows, 0),
         1
     );
     set_current_transform(&mut malformed, CURRENT_POLARITY_TRANSFORM);

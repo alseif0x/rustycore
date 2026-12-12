@@ -3,6 +3,7 @@
 //! Separated from the void_storage_tests.rs root under #683.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::*;
 
 use std::sync::{Arc, Mutex};
 
@@ -273,7 +274,7 @@ async fn run_one_void_deposit_with_outcome_like_cpp(
     packet.write_uint32(1);
     packet.write_uint32(0);
     packet.write_packed_guid(&item_guid);
-    session.handle_void_storage_transfer(packet).await;
+    void_storage_transfer(&mut session, packet).await;
     (session, send_rx, port, item_guid)
 }
 

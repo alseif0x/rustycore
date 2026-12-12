@@ -538,4 +538,130 @@ pub(crate) mod session_helpers {
         )
         .await
     }
+
+    pub(crate) fn mutate_talent_runtime<R>(
+        session: &mut crate::session::WorldSession,
+        apply: impl FnOnce(&mut wow_entities::PlayerTalentRuntimeState) -> R,
+    ) -> Option<R> {
+        crate::session::hub_mut(session).mutate_player_talent_runtime_for_test_like_cpp(apply)
+    }
+
+    pub(crate) fn update_talent_data_pkt(
+        session: &crate::session::WorldSession,
+    ) -> wow_packet::packets::misc::UpdateTalentData {
+        crate::session::hub_ref(session).represented_update_talent_data_packet_like_cpp()
+    }
+
+    pub(crate) fn talent_reset_cost(session: &crate::session::WorldSession) -> Option<u32> {
+        crate::session::hub_ref(session).represented_talent_reset_cost_like_cpp()
+    }
+
+    pub(crate) fn talent_reset_time(session: &crate::session::WorldSession) -> Option<u64> {
+        crate::session::hub_ref(session).represented_talent_reset_time_secs_like_cpp()
+    }
+
+    pub(crate) fn talent_reset_hooks(
+        session: &crate::session::WorldSession,
+    ) -> &[crate::session::RepresentedTalentResetScriptHookLikeCpp] {
+        session
+            .fixtures
+            .progression
+            .represented_talent_reset_script_hooks_like_cpp()
+    }
+
+    pub(crate) fn talent_respec_events(
+        session: &crate::session::WorldSession,
+    ) -> &[crate::session::RepresentedTalentRespecCriteriaEventLikeCpp] {
+        session
+            .fixtures
+            .progression
+            .represented_talent_respec_criteria_events_like_cpp()
+    }
+
+    pub(crate) fn reset_glyphs(session: &mut crate::session::WorldSession) {
+        crate::session::hub_mut(session).reset_represented_glyphs_like_cpp()
+    }
+
+    pub(crate) fn next_reset_talents_cost(
+        session: &crate::session::WorldSession,
+        now_secs: u64,
+    ) -> Option<u32> {
+        crate::session::hub_ref(session).represented_next_reset_talents_cost_like_cpp(now_secs)
+    }
+
+    pub(crate) fn talent_runtime_snapshot(
+        session: &crate::session::WorldSession,
+    ) -> Option<wow_entities::PlayerTalentRuntimeState> {
+        crate::session::hub_ref(session).player_talent_runtime_snapshot_like_cpp()
+    }
+
+    pub(crate) fn set_talent_reset_state(
+        session: &mut crate::session::WorldSession,
+        reset_cost: u32,
+        reset_time_secs: u64,
+    ) -> bool {
+        crate::session::hub_mut(session)
+            .set_represented_talent_reset_state_like_cpp(reset_cost, reset_time_secs)
+    }
+
+    pub(crate) async fn void_storage_unlock(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let generators = session.id_generators_for_test_like_cpp();
+        wow_world_application::handle_void_storage_unlock_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            pkt,
+        )
+        .await;
+    }
+
+    pub(crate) async fn void_storage_transfer(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let generators = session.id_generators_for_test_like_cpp();
+        wow_world_application::handle_void_storage_transfer_with_generators_like_cpp(
+            session,
+            &generators,
+            pkt,
+        )
+        .await;
+    }
+
+    pub(crate) fn load_char_auras(
+        session: &mut crate::session::WorldSession,
+        aura_rows: impl IntoIterator<Item = crate::session::CharacterAuraRowLikeCpp>,
+        effect_rows: impl IntoIterator<Item = crate::session::CharacterAuraEffectRowLikeCpp>,
+        timediff_secs: u32,
+    ) -> usize {
+        wow_world_spell::load_represented_character_auras_like_cpp(
+            session,
+            aura_rows,
+            effect_rows,
+            timediff_secs,
+        )
+    }
+
+    pub(crate) fn apply_mounted_aura(
+        session: &mut crate::session::WorldSession,
+        spell_id: i32,
+        caster_guid: wow_core::ObjectGuid,
+        effect: &wow_data::SpellEffectInfo,
+    ) -> Result<(), &'static str> {
+        wow_world_spell::apply_represented_mounted_aura_like_cpp(
+            session,
+            spell_id,
+            caster_guid,
+            effect,
+        )
+    }
+
+    pub(crate) fn insert_visible_aura(
+        session: &mut crate::session::WorldSession,
+        aura: crate::session::AuraApplication,
+    ) -> bool {
+        wow_world_spell::insert_player_visible_aura_like_cpp(session, aura)
+    }
 }

@@ -84,20 +84,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/talent_test_shims.rs",
-      "observed_lines": 83,
-      "ceiling_lines": 83,
-      "split": "cfg(test) method-syntax entry points for the talent bodies moved to wow-world-spell (talent_session, #1363 slice 9b): the talents' #1241 F3 test entry points that were unit_tests/session/progression/talents/f3_shims.rs (verbatim except pub(in crate::session) reads pub(crate)) and one-call forwards to the moved free functions the scenarios and the handlers/talent test_only fixture call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 114 -> 83 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/aura_test_shims.rs",
-      "observed_lines": 60,
-      "ceiling_lines": 60,
-      "split": "cfg(test) method-syntax entry points for the aura bodies moved to wow-world-spell (aura_session, #1363 slice 9b): the #[cfg(test)] mounted-aura test entry that was nested in the production impl of session/spell_state/mount_aura.rs (verbatim; that file is deleted) and one-call forwards to the moved free functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. It retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 75 -> 60 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/spell_effect_test_shims.rs",
       "observed_lines": 108,
       "ceiling_lines": 108,
@@ -130,13 +116,6 @@
       "observed_lines": 364,
       "ceiling_lines": 364,
       "split": "cfg(test) world-entity entry points (#1363 slice 10b): the #[cfg(test)] methods that were nested in the production impls of session/world_entities/{creature_registry,creature,creature_kill,aggro}.rs, moved verbatim (the fixture creature registration chain and removal, the talk-to and kill objective entries without a generator, and the two canonical threat readers, widened from pub(in crate::session) to pub(crate) because the file is outside the session tree), one-call method forwards to the creature kill reputation award and death-state completion moved to wow-world-entities and to the spell initial threat moved to wow-world-spell (so no scenario call site changes), and the #[path] mount of the creature-registry F3 shim (unit_tests/session/world_entities/creature_registry/f3_shims.rs), which left the deleted creature_registry.rs. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 10b: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-28 #43 composition review: 361 -> 364 (+3). The existing creature fixture constructor receives and forwards type_flags; its old convenience entry passes zero. This preserves the actual creature-data participant for native death tests without a second authority. Retire the existing method adapters with their scenario calls at #584 C4; no new entry or further growth allowance.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/void_storage_test_shims.rs",
-      "observed_lines": 97,
-      "ceiling_lines": 97,
-      "split": "cfg(test) method-syntax entry points for the void-storage bodies moved to wow-world-application (void_storage_session, #1363 slice 4c): the CMSG_UNLOCK_VOID_STORAGE and CMSG_VOID_STORAGE_TRANSFER test entry points that were nested in the moved files (verbatim except that they call the moved handlers as free functions), and one-call forwards to the moved functions the void-storage and session scenarios call, so no scenario call site changes except the two loaded-state reads that named the retired LifecycleCxRef. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 4c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 231 -> 97 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {
