@@ -760,8 +760,9 @@ pub fn sanitize_movement_info_represented_like_cpp<H: PlayerMovementHostLikeCpp>
     host: &H,
     movement_info: &mut wow_packet::packets::movement::MovementInfo,
 ) -> wow_anticheat::ValidationResult {
-    wow_anticheat::validate_movement_info(
-        movement_info,
+    wow_anticheat::validate_movement_flags(
+        &mut movement_info.flags,
+        movement_info.step_up_start_elevation,
         &wow_anticheat::PlayerState {
             // Fixed-position is an authorization proof. An unresolved
             // Player must not preserve a client-supplied ROOT flag.
