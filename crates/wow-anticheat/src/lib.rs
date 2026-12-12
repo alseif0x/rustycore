@@ -6,11 +6,10 @@
 //! C++-anchored movement anticheat helpers.
 //!
 //! This crate starts with `Player::ValidateMovementInfo` from the legacy C++
-//! tree. The function mutates the incoming `MovementInfo` in place like C++:
+//! tree. The function mutates the incoming movement flags in place like C++:
 //! it strips impossible flags and never rejects the packet.
 
 use wow_constants::movement::MovementFlag;
-use wow_packet::packets::movement::MovementInfo;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlayerState {
@@ -108,8 +107,9 @@ impl ValidationResult {
     }
 }
 
-pub fn validate_movement_info(
-    movement_info: &mut MovementInfo,
+pub fn validate_movement_flags(
+    flags: &mut MovementFlag,
+    step_up_start_elevation: f32,
     player_state: &PlayerState,
 ) -> ValidationResult {
     let mut result = ValidationResult {
@@ -119,85 +119,73 @@ pub fn validate_movement_info(
     };
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::ROOT)
-            && !player_state.mover_fixed_position_vehicle,
+        flags.contains(MovementFlag::ROOT) && !player_state.mover_fixed_position_vehicle,
         MovementFlag::ROOT,
         MovementSanitizerRule::RootWithoutFixedVehicle,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::ROOT)
-            && movement_info.flags.intersects(MovementFlag::MASK_MOVING),
+        flags.contains(MovementFlag::ROOT) && flags.intersects(MovementFlag::MASK_MOVING),
         MovementFlag::MASK_MOVING,
         MovementSanitizerRule::RootWithMovingFlags,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::HOVER) && !player_state.has_hover_aura,
+        flags.contains(MovementFlag::HOVER) && !player_state.has_hover_aura,
         MovementFlag::HOVER,
         MovementSanitizerRule::HoverWithoutAura,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .contains(MovementFlag::ASCENDING | MovementFlag::DESCENDING),
+        flags.contains(MovementFlag::ASCENDING | MovementFlag::DESCENDING),
         MovementFlag::ASCENDING | MovementFlag::DESCENDING,
         MovementSanitizerRule::AscendingAndDescending,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .contains(MovementFlag::LEFT | MovementFlag::RIGHT),
+        flags.contains(MovementFlag::LEFT | MovementFlag::RIGHT),
         MovementFlag::LEFT | MovementFlag::RIGHT,
         MovementSanitizerRule::LeftAndRight,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .contains(MovementFlag::STRAFE_LEFT | MovementFlag::STRAFE_RIGHT),
+        flags.contains(MovementFlag::STRAFE_LEFT | MovementFlag::STRAFE_RIGHT),
         MovementFlag::STRAFE_LEFT | MovementFlag::STRAFE_RIGHT,
         MovementSanitizerRule::StrafeLeftAndRight,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .contains(MovementFlag::PITCH_UP | MovementFlag::PITCH_DOWN),
+        flags.contains(MovementFlag::PITCH_UP | MovementFlag::PITCH_DOWN),
         MovementFlag::PITCH_UP | MovementFlag::PITCH_DOWN,
         MovementSanitizerRule::PitchUpAndDown,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .contains(MovementFlag::FORWARD | MovementFlag::BACKWARD),
+        flags.contains(MovementFlag::FORWARD | MovementFlag::BACKWARD),
         MovementFlag::FORWARD | MovementFlag::BACKWARD,
         MovementSanitizerRule::ForwardAndBackward,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::WATER_WALK)
+        flags.contains(MovementFlag::WATER_WALK)
             && !player_state.has_water_walk_aura
             && !player_state.has_ghost_aura,
         MovementFlag::WATER_WALK,
@@ -205,20 +193,17 @@ pub fn validate_movement_info(
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::FALLING_SLOW)
-            && !player_state.has_feather_fall_aura,
+        flags.contains(MovementFlag::FALLING_SLOW) && !player_state.has_feather_fall_aura,
         MovementFlag::FALLING_SLOW,
         MovementSanitizerRule::FallingSlowWithoutAura,
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .intersects(MovementFlag::FLYING | MovementFlag::CAN_FLY)
+        flags.intersects(MovementFlag::FLYING | MovementFlag::CAN_FLY)
             && player_state.is_player_security
             && !player_state.has_fly_aura
             && !player_state.has_mounted_flight_speed_aura,
@@ -227,27 +212,25 @@ pub fn validate_movement_info(
     );
 
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info
-            .flags
-            .intersects(MovementFlag::DISABLE_GRAVITY | MovementFlag::CAN_FLY)
-            && movement_info.flags.contains(MovementFlag::FALLING),
+        flags.intersects(MovementFlag::DISABLE_GRAVITY | MovementFlag::CAN_FLY)
+            && flags.contains(MovementFlag::FALLING),
         MovementFlag::FALLING,
         MovementSanitizerRule::FallingWithGravityDisabledOrCanFly,
     );
 
-    let has_step_up_elevation = movement_info.step_up_start_elevation.abs() > f32::EPSILON;
+    let has_step_up_elevation = step_up_start_elevation.abs() > f32::EPSILON;
     remove_if(
-        movement_info,
+        flags,
         &mut result,
-        movement_info.flags.contains(MovementFlag::SPLINE_ELEVATION) && !has_step_up_elevation,
+        flags.contains(MovementFlag::SPLINE_ELEVATION) && !has_step_up_elevation,
         MovementFlag::SPLINE_ELEVATION,
         MovementSanitizerRule::SplineElevationWithZeroStep,
     );
 
-    if has_step_up_elevation && !movement_info.flags.contains(MovementFlag::SPLINE_ELEVATION) {
-        movement_info.flags.insert(MovementFlag::SPLINE_ELEVATION);
+    if has_step_up_elevation && !flags.contains(MovementFlag::SPLINE_ELEVATION) {
+        flags.insert(MovementFlag::SPLINE_ELEVATION);
         result.added_flags |= MovementFlag::SPLINE_ELEVATION;
         result
             .stripped_rules
@@ -258,14 +241,14 @@ pub fn validate_movement_info(
 }
 
 fn remove_if(
-    movement_info: &mut MovementInfo,
+    target_flags: &mut MovementFlag,
     result: &mut ValidationResult,
     condition: bool,
     flags: MovementFlag,
     rule: MovementSanitizerRule,
 ) {
     if condition {
-        movement_info.flags.remove(flags);
+        target_flags.remove(flags);
         result.removed_flags |= flags;
         result.stripped_rules.push(rule);
     }
@@ -275,20 +258,13 @@ fn remove_if(
 mod tests {
     use super::*;
 
-    fn movement(flags: MovementFlag) -> MovementInfo {
-        MovementInfo {
-            flags,
-            ..MovementInfo::default()
-        }
-    }
-
     #[test]
     fn root_order_matches_cpp_for_non_fixed_vehicle() {
-        let mut info = movement(MovementFlag::ROOT | MovementFlag::FORWARD);
+        let mut flags = MovementFlag::ROOT | MovementFlag::FORWARD;
 
-        let result = validate_movement_info(&mut info, &PlayerState::default());
+        let result = validate_movement_flags(&mut flags, 0.0, &PlayerState::default());
 
-        assert_eq!(info.flags, MovementFlag::FORWARD);
+        assert_eq!(flags, MovementFlag::FORWARD);
         assert!(result.removed_flags.contains(MovementFlag::ROOT));
         assert!(!result.removed_flags.contains(MovementFlag::FORWARD));
         assert_eq!(
@@ -299,15 +275,15 @@ mod tests {
 
     #[test]
     fn root_on_fixed_vehicle_strips_moving_flags_like_cpp() {
-        let mut info = movement(MovementFlag::ROOT | MovementFlag::FORWARD);
+        let mut flags = MovementFlag::ROOT | MovementFlag::FORWARD;
         let state = PlayerState {
             mover_fixed_position_vehicle: true,
             ..PlayerState::default()
         };
 
-        let result = validate_movement_info(&mut info, &state);
+        let result = validate_movement_flags(&mut flags, 0.0, &state);
 
-        assert_eq!(info.flags, MovementFlag::ROOT);
+        assert_eq!(flags, MovementFlag::ROOT);
         assert!(result.removed_flags.contains(MovementFlag::FORWARD));
         assert!(!result.removed_flags.contains(MovementFlag::ROOT));
         assert_eq!(
@@ -329,10 +305,10 @@ mod tests {
                 MovementSanitizerRule::FallingSlowWithoutAura,
             ),
         ] {
-            let mut info = movement(flag);
-            let result = validate_movement_info(&mut info, &PlayerState::default());
+            let mut flags = flag;
+            let result = validate_movement_flags(&mut flags, 0.0, &PlayerState::default());
 
-            assert!(info.flags.is_empty(), "{flag:?}");
+            assert!(flags.is_empty(), "{flag:?}");
             assert_eq!(result.stripped_rules, vec![rule], "{flag:?}");
         }
     }
@@ -346,26 +322,21 @@ mod tests {
             has_fly_aura: true,
             ..PlayerState::default()
         };
-        let mut info = movement(
-            MovementFlag::HOVER
-                | MovementFlag::WATER_WALK
-                | MovementFlag::FALLING_SLOW
-                | MovementFlag::FLYING
-                | MovementFlag::CAN_FLY,
-        );
+        let mut flags = MovementFlag::HOVER
+            | MovementFlag::WATER_WALK
+            | MovementFlag::FALLING_SLOW
+            | MovementFlag::FLYING
+            | MovementFlag::CAN_FLY;
 
-        let result = validate_movement_info(&mut info, &state);
+        let result = validate_movement_flags(&mut flags, 0.0, &state);
 
         assert!(result.clean());
         assert!(
-            info.flags.contains(
+            flags.contains(
                 MovementFlag::HOVER | MovementFlag::WATER_WALK | MovementFlag::FALLING_SLOW
             )
         );
-        assert!(
-            info.flags
-                .contains(MovementFlag::FLYING | MovementFlag::CAN_FLY)
-        );
+        assert!(flags.contains(MovementFlag::FLYING | MovementFlag::CAN_FLY));
     }
 
     #[test]
@@ -374,39 +345,33 @@ mod tests {
             has_ghost_aura: true,
             ..PlayerState::default()
         };
-        let mut info = movement(MovementFlag::WATER_WALK);
+        let mut flags = MovementFlag::WATER_WALK;
 
-        let result = validate_movement_info(&mut info, &state);
+        let result = validate_movement_flags(&mut flags, 0.0, &state);
 
         assert!(result.clean());
-        assert_eq!(info.flags, MovementFlag::WATER_WALK);
+        assert_eq!(flags, MovementFlag::WATER_WALK);
     }
 
     #[test]
     fn gm_and_mounted_flight_speed_keep_flying_like_cpp() {
-        let mut gm_info = movement(MovementFlag::FLYING | MovementFlag::CAN_FLY);
+        let mut gm_flags = MovementFlag::FLYING | MovementFlag::CAN_FLY;
         let gm_state = PlayerState {
             is_player_security: false,
             ..PlayerState::default()
         };
-        assert!(validate_movement_info(&mut gm_info, &gm_state).clean());
-        assert!(
-            gm_info
-                .flags
-                .contains(MovementFlag::FLYING | MovementFlag::CAN_FLY)
-        );
+        assert!(validate_movement_flags(&mut gm_flags, 0.0, &gm_state).clean());
+        assert!(gm_flags.contains(MovementFlag::FLYING | MovementFlag::CAN_FLY));
 
-        let mut mounted_flight_info = movement(MovementFlag::FLYING | MovementFlag::CAN_FLY);
+        let mut mounted_flight_flags = MovementFlag::FLYING | MovementFlag::CAN_FLY;
         let mounted_flight_state = PlayerState {
             has_mounted_flight_speed_aura: true,
             ..PlayerState::default()
         };
-        assert!(validate_movement_info(&mut mounted_flight_info, &mounted_flight_state).clean());
         assert!(
-            mounted_flight_info
-                .flags
-                .contains(MovementFlag::FLYING | MovementFlag::CAN_FLY)
+            validate_movement_flags(&mut mounted_flight_flags, 0.0, &mounted_flight_state).clean()
         );
+        assert!(mounted_flight_flags.contains(MovementFlag::FLYING | MovementFlag::CAN_FLY));
     }
 
     #[test]
@@ -438,11 +403,11 @@ mod tests {
                 MovementSanitizerRule::ForwardAndBackward,
             ),
         ] {
-            let mut info = movement(left | right);
+            let mut flags = left | right;
 
-            let result = validate_movement_info(&mut info, &PlayerState::default());
+            let result = validate_movement_flags(&mut flags, 0.0, &PlayerState::default());
 
-            assert!(info.flags.is_empty(), "{left:?} | {right:?}");
+            assert!(flags.is_empty(), "{left:?} | {right:?}");
             assert!(
                 result.removed_flags.contains(left | right),
                 "{left:?} | {right:?}"
@@ -453,17 +418,17 @@ mod tests {
 
     #[test]
     fn flying_and_falling_rules_match_cpp() {
-        let mut flying = movement(MovementFlag::FLYING | MovementFlag::CAN_FLY);
-        let flying_result = validate_movement_info(&mut flying, &PlayerState::default());
-        assert!(flying.flags.is_empty());
+        let mut flying = MovementFlag::FLYING | MovementFlag::CAN_FLY;
+        let flying_result = validate_movement_flags(&mut flying, 0.0, &PlayerState::default());
+        assert!(flying.is_empty());
         assert_eq!(
             flying_result.stripped_rules,
             vec![MovementSanitizerRule::FlyWithoutAuraOrSecurity]
         );
 
-        let mut falling = movement(MovementFlag::DISABLE_GRAVITY | MovementFlag::FALLING);
-        let falling_result = validate_movement_info(&mut falling, &PlayerState::default());
-        assert_eq!(falling.flags, MovementFlag::DISABLE_GRAVITY);
+        let mut falling = MovementFlag::DISABLE_GRAVITY | MovementFlag::FALLING;
+        let falling_result = validate_movement_flags(&mut falling, 0.0, &PlayerState::default());
+        assert_eq!(falling, MovementFlag::DISABLE_GRAVITY);
         assert_eq!(
             falling_result.stripped_rules,
             vec![MovementSanitizerRule::FallingWithGravityDisabledOrCanFly]
@@ -472,18 +437,17 @@ mod tests {
 
     #[test]
     fn spline_elevation_rules_match_cpp() {
-        let mut zero = movement(MovementFlag::SPLINE_ELEVATION);
-        let zero_result = validate_movement_info(&mut zero, &PlayerState::default());
-        assert!(zero.flags.is_empty());
+        let mut zero = MovementFlag::SPLINE_ELEVATION;
+        let zero_result = validate_movement_flags(&mut zero, 0.0, &PlayerState::default());
+        assert!(zero.is_empty());
         assert_eq!(
             zero_result.stripped_rules,
             vec![MovementSanitizerRule::SplineElevationWithZeroStep]
         );
 
-        let mut non_zero = movement(MovementFlag::empty());
-        non_zero.step_up_start_elevation = 1.0;
-        let non_zero_result = validate_movement_info(&mut non_zero, &PlayerState::default());
-        assert!(non_zero.flags.contains(MovementFlag::SPLINE_ELEVATION));
+        let mut non_zero = MovementFlag::empty();
+        let non_zero_result = validate_movement_flags(&mut non_zero, 1.0, &PlayerState::default());
+        assert!(non_zero.contains(MovementFlag::SPLINE_ELEVATION));
         assert_eq!(non_zero_result.added_flags, MovementFlag::SPLINE_ELEVATION);
         assert_eq!(
             non_zero_result.stripped_rules,

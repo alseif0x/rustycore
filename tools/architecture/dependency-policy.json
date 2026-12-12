@@ -442,12 +442,6 @@
   },
   "exceptions": [
     {
-      "from": "wow-anticheat",
-      "to": "wow-packet",
-      "tracking_issue": 584,
-      "reason": "The anticheat domain still consumes transport packet shapes directly."
-    },
-    {
       "from": "wow-data",
       "to": "wow-entities",
       "tracking_issue": 584,
