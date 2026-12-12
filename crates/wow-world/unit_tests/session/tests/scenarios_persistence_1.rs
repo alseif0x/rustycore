@@ -283,7 +283,7 @@ fn reset_group_update_sequence_starts_loaded_group_at_one_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
     let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
@@ -298,7 +298,7 @@ fn represented_group_leader_flag_is_set_for_loaded_leader_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     assert!(wow_world_application::apply_represented_group_leader_flag_like_cpp(&mut session));
 

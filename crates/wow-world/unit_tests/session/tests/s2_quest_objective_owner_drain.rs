@@ -88,7 +88,7 @@ fn install_raid_membership_like_cpp(session: &mut WorldSession, player_guid: Obj
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(session, Some((group_guid, 0))));
 }
 
 async fn storing_objective_transition_outcome_like_cpp(

@@ -877,7 +877,7 @@ fn update_zone_records_area_then_top_level_criteria_like_cpp() {
         },
     ])));
 
-    assert!(session.update_zone_represented_like_cpp(20, 101));
+    assert!(update_zone(&mut session, 20, 101));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((20, 101))

@@ -525,7 +525,7 @@ fn gossip_quest_text_filters_race_class_and_level_like_cpp() {
         .extend([8_325, 9_393, 8_328, 99_001, 99_002]);
     session.set_quest_store(Arc::new(store));
 
-    let quest_text = session.represented_creature_gossip_text_like_cpp(entry);
+    let quest_text = creature_gossip_text(&session, entry);
 
     assert_eq!(
         quest_text
@@ -574,7 +574,7 @@ fn gossip_quest_text_offers_sallina_followup_after_hunter_training_rewarded_like
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(9_393, true);
 
-    let quest_text = session.represented_creature_gossip_text_like_cpp(sallina_entry);
+    let quest_text = creature_gossip_text(&session, sallina_entry);
 
     assert_eq!(
         quest_text

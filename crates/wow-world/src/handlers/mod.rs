@@ -49,8 +49,6 @@ mod battle_pet_test_shims;
 #[cfg(test)]
 mod continue_login_test_shims;
 #[cfg(test)]
-mod instance_session_test_shims;
-#[cfg(test)]
 mod item_mods_session_test_shims;
 #[cfg(test)]
 mod item_test_shims;
@@ -75,8 +73,6 @@ mod progression_test_shims;
 #[cfg(test)]
 mod quest_handler_test_shims;
 #[cfg(test)]
-mod quest_item_test_shims;
-#[cfg(test)]
 mod quest_session_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
@@ -84,8 +80,6 @@ mod retired_forward_test_shims;
 mod session_leftovers_test_shims;
 #[cfg(test)]
 mod session_lifecycle_test_shims;
-#[cfg(test)]
-mod social_quest_test_shims;
 #[cfg(test)]
 mod spell_effect_test_shims;
 #[cfg(test)]

@@ -206,9 +206,7 @@ async fn bank_withdrawal_credits_only_first_matching_bound_item_objective_like_c
     assert_eq!(planned[0].objective_counts, vec![1]);
     let planned_quest_id = planned[0].quest_id;
 
-    let changed = session
-        .apply_quest_item_added_objective_progress_like_cpp(item_id as u32, 0, 1)
-        .await;
+    let changed = quest_item_added(&mut session, item_id as u32, 0, 1).await;
     assert_eq!(changed, vec![planned_quest_id]);
     let rows = session
         .core
@@ -292,13 +290,7 @@ async fn bound_item_durable_plan_and_apply_use_the_same_quest_log_order_like_cpp
     assert_eq!(planned.statuses.len(), 1);
     assert_eq!(planned.statuses[0].quest_id, early_slot_quest_id);
 
-    let applied = session
-        .apply_quest_source_item_bound_objective_progress_for_object_like_cpp(
-            quest_store.as_ref(),
-            item_id,
-            1,
-        )
-        .await;
+    let applied = quest_src_item_bound(&mut session, quest_store.as_ref(), item_id, 1).await;
     assert_eq!(applied, vec![(early_slot_quest_id, 1)]);
     assert_eq!(
         session
@@ -340,9 +332,7 @@ async fn bank_withdrawal_item_objective_never_sends_generic_credit_like_cpp() {
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     add_active_quest(&mut session, quest_id);
 
-    let changed = session
-        .apply_quest_item_added_objective_progress_like_cpp(item_id as u32, 0, 1)
-        .await;
+    let changed = quest_item_added(&mut session, item_id as u32, 0, 1).await;
 
     assert_eq!(changed, vec![quest_id]);
     assert_eq!(

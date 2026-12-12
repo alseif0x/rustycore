@@ -43,7 +43,7 @@ fn update_zone_coalesces_faction_to_city_zero_crossings_into_one_final_update_li
     assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_FACTION_AREA_LIKE_CPP, 0));
     let _ = drain_server_packet_bytes(&send_rx);
 
-    assert!(session.update_zone_represented_like_cpp(20, 102));
+    assert!(update_zone(&mut session, 20, 102));
 
     let update_count = drain_server_packet_bytes(&send_rx)
         .iter()
@@ -109,7 +109,7 @@ fn update_zone_with_overlapping_tavern_flag_does_not_dirty_player_flags_like_cpp
     assert!(!session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42));
     let _ = drain_server_packet_bytes(&send_rx);
 
-    assert!(session.update_zone_represented_like_cpp(20, 102));
+    assert!(update_zone(&mut session, 20, 102));
 
     let update_count = drain_server_packet_bytes(&send_rx)
         .iter()
@@ -145,7 +145,7 @@ fn update_zone_missing_zone_keeps_area_criteria_but_skips_top_level_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 100);
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([])));
 
-    assert!(session.update_zone_represented_like_cpp(20, 101));
+    assert!(update_zone(&mut session, 20, 101));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((20, 101))
@@ -249,7 +249,7 @@ fn update_zone_recovers_disabled_war_mode_only_for_known_zone_like_cpp() {
             })
             .expect("canonical Player fixture");
 
-        assert!(session.update_zone_represented_like_cpp(20, 102));
+        assert!(update_zone(&mut session, 20, 102));
 
         let recover = known_zone && !desired;
         let state = session

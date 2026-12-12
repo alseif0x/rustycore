@@ -231,15 +231,14 @@ fn set_group(
 }
 
 fn visible(fixture: &Fixture) -> bool {
-    fixture
-        .session
-        .visible_other_players_from_registry_like_cpp(
-            MAP_ID as u16,
-            &Position::ZERO,
-            wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
-        )
-        .iter()
-        .any(|(guid, _)| *guid == fixture.target)
+    visible_other_players(
+        &fixture.session,
+        MAP_ID as u16,
+        &Position::ZERO,
+        wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
+    )
+    .iter()
+    .any(|(guid, _)| *guid == fixture.target)
 }
 
 #[test]

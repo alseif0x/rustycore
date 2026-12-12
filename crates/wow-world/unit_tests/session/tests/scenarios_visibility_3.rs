@@ -233,7 +233,7 @@ fn player_attack_uses_owner_group_visibility_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Accepted {
@@ -322,7 +322,7 @@ fn player_attack_uses_private_object_group_visibility_like_cpp() {
 
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Accepted {

@@ -60,25 +60,25 @@ fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
     ])));
 
     crate::session::hub_mut(&mut session).set_player_pvp_hostile_like_cpp(true);
-    assert!(session.update_zone_represented_like_cpp(20, 101));
+    assert!(update_zone(&mut session, 20, 101));
     assert!(session.represented_is_resting_like_cpp());
     assert!(
         !session.fixtures.combat.player_pvp_hostile_like_cpp,
         "C++ Player::UpdateZone recalculates pvpInfo.IsHostile before city rest"
     );
 
-    assert!(session.update_zone_represented_like_cpp(40, 102));
+    assert!(update_zone(&mut session, 40, 102));
     assert!(
         session.represented_is_resting_like_cpp(),
         "C++ leaves an existing city-rest flag untouched in hostile LinkedChat zones"
     );
     assert!(session.fixtures.combat.player_pvp_hostile_like_cpp);
 
-    assert!(session.update_zone_represented_like_cpp(50, 103));
+    assert!(update_zone(&mut session, 50, 103));
     assert!(session.represented_is_resting_like_cpp());
 
     crate::session::hub_mut(&mut session).set_player_pvp_hostile_like_cpp(false);
-    assert!(session.update_zone_represented_like_cpp(30, 104));
+    assert!(update_zone(&mut session, 30, 104));
     assert!(!session.represented_is_resting_like_cpp());
 }
 #[test]

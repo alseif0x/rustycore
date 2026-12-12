@@ -76,7 +76,7 @@ fn reset_group_update_sequence_does_not_reset_same_group_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
     let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
@@ -132,7 +132,7 @@ async fn party_update_command_consumes_receiver_sequence_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     session.set_player_guid(Some(player_guid));
     session.core.state = SessionState::LoggedIn;
 
@@ -404,7 +404,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_represented_guild_id_like_cpp(12));
+    assert!(set_guild_id(&mut session, 12));
     assert!(session.set_represented_guild_id_invited_like_cpp(13));
     assert_eq!(session.resolved_represented_guild_id_like_cpp(), Some(12));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -437,7 +437,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
         .expect("replacement owner");
 
     assert_eq!(session.resolved_represented_guild_id_like_cpp(), None);
-    assert!(!session.set_represented_guild_id_like_cpp(14));
+    assert!(!set_guild_id(&mut session, 14));
     assert!(!session.set_represented_guild_id_invited_like_cpp(15));
     assert_eq!(
         canonical
@@ -573,7 +573,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
     assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
     assert_eq!(next_group_seq_for_test(&mut session, 0), Some(1));
@@ -608,7 +608,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
         .expect("replacement owner");
 
     assert_eq!(session.resolved_group_guid_like_cpp(), None);
-    assert!(!session.set_owned_player_group_like_cpp(None));
+    assert!(!set_owned_group(&mut session, None));
     assert_eq!(next_group_seq_for_test(&mut session, 0), None);
     assert_eq!(
         canonical

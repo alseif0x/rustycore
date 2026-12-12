@@ -627,7 +627,7 @@ fn login_update_zone_rebuilds_city_and_faction_rest_when_ids_are_preseeded_like_
         },
     ])));
 
-    assert!(!session.update_zone_represented_like_cpp(20, 101));
+    assert!(!update_zone(&mut session, 20, 101));
 
     assert!(session.represented_is_resting_like_cpp());
     assert_ne!(

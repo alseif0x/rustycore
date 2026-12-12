@@ -39,6 +39,7 @@ use crate::canonical_creature_fixtures::{self as fixtures, CanonicalCreatureFixt
 use crate::creature_projection::test_support::{
     corpse_despawn_at, corpse_despawn_deadline_ms_like_cpp, set_corpse_despawn_at,
 };
+use crate::handlers::test_support::session_helpers::*;
 use crate::player::inventory_persistence_test_fixture::PlayerInventoryPersistencePortFixtureLikeCpp;
 use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,

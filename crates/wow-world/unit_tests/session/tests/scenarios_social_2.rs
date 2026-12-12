@@ -334,7 +334,7 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
 
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
+    assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert_eq!(
         session.summon_private_object_owner_like_cpp(attacker, ObjectGuid::EMPTY, &properties),
         private_owner
@@ -430,11 +430,11 @@ fn update_zone_enemies_pvp_flagged_uses_faction_group_mask_like_cpp() {
     areas.set_faction_group_mask_like_cpp(70, 2);
     session.set_area_table_store(Arc::new(areas));
 
-    assert!(session.update_zone_represented_like_cpp(60, 60));
+    assert!(update_zone(&mut session, 60, 60));
     assert!(session.represented_is_resting_like_cpp());
     assert!(!session.fixtures.combat.player_pvp_hostile_like_cpp);
 
-    assert!(session.update_zone_represented_like_cpp(70, 70));
+    assert!(update_zone(&mut session, 70, 70));
     assert!(session.fixtures.combat.player_pvp_hostile_like_cpp);
     assert!(
         session.represented_is_resting_like_cpp(),

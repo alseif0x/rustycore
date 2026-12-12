@@ -306,11 +306,7 @@ async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    assert!(
-        session
-            .complete_represented_quest_after_add_if_ready_like_cpp(&reward_quest)
-            .await
-    );
+    assert!(complete_quest_after_add(&mut session, &reward_quest).await);
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1

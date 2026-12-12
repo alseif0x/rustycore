@@ -13,6 +13,7 @@ use super::{
     send_group_new_leader_like_cpp, send_party_update, send_ready_check_events_like_cpp,
     sender_can_start_ready_check_like_cpp,
 };
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
     PlayerSessionRegistrationLikeCpp,

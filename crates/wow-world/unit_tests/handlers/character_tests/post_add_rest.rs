@@ -154,7 +154,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
             flags: wow_data::AREA_FLAG_ALLIANCE_RESTING_LIKE_CPP,
         },
     ])));
-    assert!(session.update_zone_represented_like_cpp(20, 20));
+    assert!(update_zone(&mut session, 20, 20));
     assert!(session.represented_is_resting_like_cpp());
     drain_server_opcodes(&send_rx);
 
@@ -216,9 +216,9 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
     );
 
     // A disconnected sink is not acceptance, including the normal known-zone path.
-    assert!(session.update_zone_represented_without_rest_update_packet_like_cpp(20, 20));
+    assert!(update_zone_no_rest_pkt(&mut session, 20, 20));
     drop(send_rx);
-    assert!(!session.update_zone_represented_like_cpp(20, 20));
+    assert!(!update_zone(&mut session, 20, 20));
     assert!(
         session
             .player_rest_state_snapshot_like_cpp()

@@ -711,9 +711,7 @@ async fn loot_item_added_progresses_incomplete_quest_item_objective_like_cpp() {
         ItemTemplateAddonLootMetadataLikeCpp::default(),
     ));
 
-    let changed_quest_ids = session
-        .apply_quest_source_item_added_non_bound_objective_progress_like_cpp(item_id, 0, 3)
-        .await;
+    let changed_quest_ids = quest_src_item_non_bound(&mut session, item_id, 0, 3).await;
 
     assert_eq!(changed_quest_ids, vec![quest_id]);
     assert_eq!(
@@ -864,9 +862,7 @@ async fn withdrawn_banked_item_restores_bound_objective_like_cpp() {
         planned[0].status,
         crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP
     );
-    let changed_quest_ids = session
-        .apply_quest_item_added_objective_progress_like_cpp(item_id, 0, 1)
-        .await;
+    let changed_quest_ids = quest_item_added(&mut session, item_id, 0, 1).await;
 
     assert_eq!(changed_quest_ids, vec![quest_id]);
     let status = session
@@ -922,9 +918,7 @@ async fn loot_item_eligibility_does_not_treat_complete_quest_as_incomplete_like_
         ItemTemplateAddonLootMetadataLikeCpp::default(),
     ));
 
-    let changed_quest_ids = session
-        .apply_quest_source_item_added_non_bound_objective_progress_like_cpp(item_id, 0, 1)
-        .await;
+    let changed_quest_ids = quest_src_item_non_bound(&mut session, item_id, 0, 1).await;
 
     assert!(changed_quest_ids.is_empty());
     assert_eq!(

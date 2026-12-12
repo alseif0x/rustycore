@@ -318,4 +318,224 @@ pub(crate) mod session_helpers {
         let (state, hub) = crate::session::split_lifecycle_ref(session);
         state.account_toy_active_player_rows_like_cpp(hub)
     }
+
+    pub(crate) fn set_owned_group(
+        session: &mut crate::session::WorldSession,
+        membership: Option<(u64, u8)>,
+    ) -> bool {
+        let (state, mut hub) = crate::session::split_social_mut(session);
+        state.set_owned_player_group_like_cpp(&mut hub, membership)
+    }
+
+    pub(crate) fn set_duel_arbiter(
+        session: &mut crate::session::WorldSession,
+        guid: Option<wow_core::ObjectGuid>,
+    ) {
+        let (state, mut hub) = crate::session::split_social_mut(session);
+        wow_world_social::set_represented_duel_arbiter_guid_like_cpp(&mut hub, state, guid);
+    }
+
+    pub(crate) fn set_guild_id(session: &mut crate::session::WorldSession, guild_id: u64) -> bool {
+        wow_world_social::set_represented_guild_id_like_cpp(session, guild_id)
+    }
+
+    pub(crate) fn gossip_opt(
+        gossip_option_id: i32,
+        menu_id: u32,
+        order_index: u32,
+        option_npc: u8,
+        action_menu_id: u32,
+    ) -> crate::session::GossipOptionInfo {
+        crate::session::GossipOptionInfo {
+            gossip_option_id,
+            menu_id,
+            order_index,
+            option_npc,
+            action_menu_id,
+        }
+    }
+
+    pub(crate) fn replace_gossip_options(
+        session: &mut crate::session::WorldSession,
+        options: Vec<crate::session::GossipOptionInfo>,
+    ) -> bool {
+        wow_world_character::replace_player_gossip_options_like_cpp(session, options)
+    }
+
+    pub(crate) fn gossip_option(
+        session: &crate::session::WorldSession,
+        gossip_option_id: i32,
+    ) -> Option<crate::session::GossipOptionInfo> {
+        wow_world_character::player_gossip_option_like_cpp(session, gossip_option_id)
+    }
+
+    pub(crate) fn creature_gossip_text(
+        session: &crate::session::WorldSession,
+        creature_entry: u32,
+    ) -> Vec<wow_packet::packets::gossip::ClientGossipText> {
+        wow_world_quest::represented_creature_gossip_text_like_cpp(session, creature_entry)
+    }
+
+    pub(crate) fn visible_other_players(
+        session: &crate::session::WorldSession,
+        map_id: u16,
+        position: &wow_core::Position,
+        visibility_radius: f32,
+    ) -> Vec<(
+        wow_core::ObjectGuid,
+        wow_world_core::session::directory::PlayerVisibilityCreateSnapshot,
+    )> {
+        wow_world_entities::visible_other_players_from_registry_like_cpp(
+            session,
+            map_id,
+            position,
+            visibility_radius,
+        )
+    }
+
+    pub(crate) fn player_phase_shift(
+        session: &crate::session::WorldSession,
+    ) -> Option<wow_entities::PhaseShift> {
+        wow_world_entities::represented_player_phase_shift_like_cpp(session)
+    }
+
+    pub(crate) fn can_see_phase_shift(
+        session: &crate::session::WorldSession,
+        other: &wow_entities::PhaseShift,
+    ) -> bool {
+        wow_world_entities::can_see_phase_shift_like_cpp(session, other)
+    }
+
+    pub(crate) fn visible_resting(session: &crate::session::WorldSession) -> Option<bool> {
+        wow_world_entities::resolved_visible_resting_like_cpp(session)
+    }
+
+    pub(crate) fn explored_zones(
+        session: &crate::session::WorldSession,
+    ) -> Option<[u64; wow_entities::PLAYER_EXPLORED_ZONES_SIZE_LIKE_CPP]> {
+        wow_world_instances::player_explored_zones_snapshot_like_cpp(session)
+    }
+
+    pub(crate) fn update_zone(
+        session: &mut crate::session::WorldSession,
+        new_zone: u32,
+        new_area: u32,
+    ) -> bool {
+        wow_world_instances::update_zone_represented_like_cpp(session, new_zone, new_area)
+    }
+
+    pub(crate) fn update_zone_no_rest_pkt(
+        session: &mut crate::session::WorldSession,
+        new_zone: u32,
+        new_area: u32,
+    ) -> bool {
+        wow_world_instances::update_zone_represented_without_rest_update_packet_like_cpp(
+            session, new_zone, new_area,
+        )
+    }
+
+    pub(crate) fn apply_create_map_effects(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+        decision: &wow_map::CreateMapDecision,
+    ) -> crate::session::CreateMapSideEffectApplySummaryLikeCpp {
+        wow_world_instances::apply_create_map_side_effects_like_cpp(session, map_id, decision)
+    }
+
+    pub(crate) fn create_map_player_cx(
+        session: &crate::session::WorldSession,
+        map_id: u32,
+        map_entry: wow_data::map::MapEntry,
+        player_guid: wow_core::ObjectGuid,
+    ) -> Option<wow_map::CreateMapPlayerContext> {
+        wow_world_instances::create_map_player_context_like_cpp(
+            session,
+            map_id,
+            map_entry,
+            player_guid,
+        )
+    }
+
+    pub(crate) fn recent_instance_id(
+        session: &crate::session::WorldSession,
+        map_id: u32,
+    ) -> Option<u32> {
+        let (state, hub) = crate::session::split_instances_ref(session);
+        state.resolved_player_recent_instance_id_like_cpp(hub, map_id)
+    }
+
+    pub(crate) fn set_recent_instance(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+        instance_id: u32,
+    ) -> bool {
+        let (state, mut hub) = crate::session::split_instances_mut(session);
+        state.set_represented_player_recent_instance_like_cpp(&mut hub, map_id, instance_id)
+    }
+
+    pub(crate) async fn quest_src_item_non_bound(
+        session: &mut crate::session::WorldSession,
+        entry_id: u32,
+        quest_log_item_id: u32,
+        count: u32,
+    ) -> Vec<u32> {
+        let generators = session.id_generators_for_test_like_cpp();
+        wow_world_quest::apply_quest_source_item_added_non_bound_objective_progress_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            entry_id,
+            quest_log_item_id,
+            count,
+        )
+        .await
+    }
+
+    pub(crate) async fn quest_item_added(
+        session: &mut crate::session::WorldSession,
+        entry_id: u32,
+        quest_log_item_id: u32,
+        count: u32,
+    ) -> Vec<u32> {
+        let generators = session.id_generators_for_test_like_cpp();
+        wow_world_quest::apply_quest_item_added_objective_progress_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            entry_id,
+            quest_log_item_id,
+            count,
+        )
+        .await
+    }
+
+    pub(crate) async fn quest_src_item_bound(
+        session: &mut crate::session::WorldSession,
+        quest_store: &wow_data::quest::QuestStore,
+        object_id: i32,
+        count_i32: i32,
+    ) -> Vec<(u32, i32)> {
+        let generators = session.id_generators_for_test_like_cpp();
+        wow_world_quest::apply_quest_source_item_bound_objective_progress_for_object_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            quest_store,
+            object_id,
+            count_i32,
+        )
+        .await
+    }
+
+    pub(crate) async fn complete_quest_after_add(
+        session: &mut crate::session::WorldSession,
+        quest: &wow_data::quest::QuestTemplate,
+    ) -> bool {
+        let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+            return false;
+        };
+        wow_world_quest::complete_represented_quest_after_add_with_generator_like_cpp(
+            session,
+            generator.as_ref(),
+            quest,
+        )
+        .await
+    }
 }

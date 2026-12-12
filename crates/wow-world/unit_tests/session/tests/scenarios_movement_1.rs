@@ -56,8 +56,7 @@ fn create_map_player_context_group_owner_falls_back_to_leader_like_cpp() {
         DifficultyFlags::CAN_SELECT | DifficultyFlags::DEFAULT,
     );
 
-    let context = session
-        .create_map_player_context_like_cpp(631, map_entry, leader)
+    let context = create_map_player_cx(&session, 631, map_entry, leader)
         .expect("test Player difficulty owner resolves");
     let group = context.group.unwrap();
 
@@ -82,8 +81,7 @@ fn create_map_player_context_missing_default_raid_metadata_falls_back_to_legacy_
         .instances
         .set_fixture_legacy_raid_difficulty_for_test_like_cpp(4);
 
-    let context = session
-        .create_map_player_context_like_cpp(249, map_entry, player_guid)
+    let context = create_map_player_cx(&session, 249, map_entry, player_guid)
         .expect("test Player difficulty owner resolves");
 
     assert_eq!(context.player_difficulty_id, 4);

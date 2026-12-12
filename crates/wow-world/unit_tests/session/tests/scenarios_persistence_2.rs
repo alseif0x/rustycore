@@ -373,7 +373,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         .expect("replacement owner");
 
     assert_eq!(session.resolved_player_flags_for_create_like_cpp(), None);
-    assert_eq!(session.player_explored_zones_snapshot_like_cpp(), None);
+    assert_eq!(explored_zones(&session), None);
     assert_eq!(session.resolved_watched_faction_index_like_cpp(), None);
     assert_eq!(session.player_quest_gameplay_snapshot_like_cpp(), None);
     assert_eq!(session.player_transport_state_like_cpp(), None);

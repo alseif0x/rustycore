@@ -65,7 +65,7 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::default()));
     wow_world_quest::begin_player_quest_status_authority_load_like_cpp(session);
     session.complete_player_quest_status_authority_load_like_cpp();
-    session.set_represented_guild_id_like_cpp(0);
+    set_guild_id(session, 0);
     session.reset_represented_glyphs_like_cpp();
     session.mark_represented_glyphs_loaded_like_cpp();
     session.set_spell_area_store(Arc::new(SpellAreaStoreLikeCpp::default()));

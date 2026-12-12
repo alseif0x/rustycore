@@ -373,7 +373,7 @@ fn session_db_spawn_phase_visibility_uses_player_phase_can_see_like_cpp() {
     session.set_phase_group_store(Arc::clone(&phase_group_store));
 
     let (target_phase_shift, _) = session.db_spawn_phase_shift_like_cpp(571, 0, 20, 0, -1);
-    assert!(!session.can_see_phase_shift_like_cpp(&target_phase_shift));
+    assert!(!can_see_phase_shift(&session, &target_phase_shift));
 
     let mut player_phase_shift = PhaseShift::default();
     init_db_phase_shift_like_cpp(
@@ -385,7 +385,7 @@ fn session_db_spawn_phase_visibility_uses_player_phase_can_see_like_cpp() {
         0,
     );
     session.set_represented_player_phase_shift_like_cpp(player_phase_shift);
-    assert!(session.can_see_phase_shift_like_cpp(&target_phase_shift));
+    assert!(can_see_phase_shift(&session, &target_phase_shift));
 
     let (always_visible_shift, _) = session.db_spawn_phase_shift_like_cpp(
         571,
@@ -395,7 +395,7 @@ fn session_db_spawn_phase_visibility_uses_player_phase_can_see_like_cpp() {
         -1,
     );
     session.set_represented_player_phase_shift_like_cpp(PhaseShift::default());
-    assert!(session.can_see_phase_shift_like_cpp(&always_visible_shift));
+    assert!(can_see_phase_shift(&session, &always_visible_shift));
 }
 #[test]
 fn creature_movement_phase_launches_real_move_spline_for_represented_wander() {
