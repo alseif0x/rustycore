@@ -1,6 +1,6 @@
 # RustyCore — Open Defects in Existing Code
 
-**Reconciled:** 2026-12-12 against `3.4.3` @ `3511601e5` (originally audited 2026-07-22 @ `55719eb4`).
+**Reconciled:** 2026-12-12 against `3.4.3` @ `59e580f7b` (originally audited 2026-07-22 @ `55719eb4`).
 
 This register tracks **open defects and verified behavioral discrepancies in already-implemented Rust code**, contrasted against C++ (`/home/server/woltk-trinity-legacy`). Entries from the July 2026 audit are **leads to verify against current code**, not automatic proof that the defect still exists unchanged; pre-`#1241` paths (such as `session.rs` or monolithic `handlers/*.rs`) have since been split across `crates/wow-world/` and `crates/wow-world-*`.
 
@@ -57,12 +57,12 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 
 ### HIGH — mechanics / silent failure / exploit
 
-- [ ] **D-H1 Melee damage formula absent.** Uses raw weapon-damage range without armor mitigation, AP scaling, or level reduction (C++ `Unit::CalcArmorReducedDamage`).
-- [ ] **D-H2 Melee hit table absent.** Miss/dodge/parry/block/glancing/crit bypassed with hardcoded normal swing (C++ `Unit::MeleeSpellHitResult`).
-- [ ] **D-H3 Spell damage/heal uses raw base points.** Missing coefficient, crit, and resist calculations.
-- [ ] **D-H4 ⚠VERIFY Quest kill-credit (`MONSTER` objective).** Contested across initial audit passes; verify live kill advancement under `#41`.
+- [x] **D-H1 Melee damage formula absent.** Fixed: `represented_white_swing_damage_like_cpp` (`crates/wow-world-creature/src/player_melee_application.rs`) rolls weapon damage, applies `melee_damage_bonus` done/taken, and reduces physical damage via `armor_reduced_damage_like_cpp` (`crates/wow-world-spell/src/melee_damage.rs`, matching C++ `Unit::CalcArmorReducedDamage`).
+- [x] **D-H2 Melee hit table absent.** Fixed: `melee_outcome_like_cpp` (`crates/wow-combat/src/attack_table.rs`) implements the full C++ `Unit::RollMeleeOutcomeAgainst` table (immune/evade/miss/dodge/parry/glancing/block/crit/crushing/hit), wired into all 3 melee paths (`player_melee_application.rs`, `creature_melee_tick/creature_victim.rs`, `creature_melee_tick/player_victim.rs`).
+- [ ] **D-H3 Spell damage/heal uses raw base points.** Partial: `represented_spell_damage_bonus_done_like_cpp` and `represented_spell_healing_bonus_done_like_cpp` (`crates/wow-world-spell/src/effect_session/combat.rs`) apply spell-power/AP coefficients and done-percent modifiers; full spell crit and non-physical school resist parity remain open under `#31`/`#48`.
+- [x] **D-H4 Quest kill-credit (`MONSTER` objective).** Verified fixed: `on_creature_killed_with_generator_like_cpp` (`crates/wow-world/src/session/world_entities/creature_kill.rs`, invoked from `crates/wow-world-entities/src/creature_kill_session.rs`) dispatches `QUEST_OBJECTIVE_MONSTER` (`objective_type: 0`) credit through `quest_objective_operation_like_cpp`.
 - [x] **D-H5 Quest area-trigger (explore) objectives not wired.** Fixed: `crates/wow-world-quest/src/quest/objectives/area_trigger.rs` handles `QUEST_OBJECTIVE_AREATRIGGER` (`area_explored_or_event_happens_like_cpp`, matching C++ `MiscHandler.cpp:512–555`).
-- [ ] **D-H6 Quest item-loot objectives not credited on loot path.** Verify against current loot/quest handlers under `#41`/`#55`.
+- [x] **D-H6 Quest item-loot objectives not credited on loot path.** Verified fixed: `crates/wow-world-loot-ops/src/session_loot/requests/item_storage.rs` credits both quest-bound items (`LootQuestBoundProgress` transaction) and non-bound quest items (`apply_quest_source_item_added_non_bound_objective_progress_with_generator_like_cpp` + `save_changed_represented_quest_statuses_like_cpp`).
 - [x] **D-H7 Auras not saved at logout.** Fixed: `crates/wow-world-core/src/session/player_save_owner/general_auras.rs` captures general saveable active player auras matching C++ `Aura::CanBeSaved` (`SpellAuras.cpp:1134–1171`) and `crates/wow-database/src/player/lifecycle_adapter/save_plan.rs` persists all active aura families via `DEL_CHAR_AURA_EFFECT` → `DEL_CHAR_AURA` → `INS_AURA`/`INS_AURA_EFFECT` (`Player::_SaveAuras`, `Player.cpp:19811–19866`). (Note: `SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED` custom-attribute exclusions remain tracked alongside broader `SpellCustomAttributesStore` wiring under `#32`.)
 - [ ] **D-H8 Remaining `Player::SaveToDB` coverage.** Periodic timer, first-save randomization, and 15-table crash recovery landed in `#17`/`#47`, but broader C++ save tables remain Part-2 (`#48`/L24) scope.
 - [x] **D-H9 Trainer req-skill-rank and prerequisite-spell checks.** Fixed: `crates/wow-world-application/src/trainer_purchase/controller.rs` evaluates `trainer_spell.req_skill_line`, `req_skill_rank`, `req_ability`, and `req_level` through `prepare_trainer_offer_like_cpp`.
@@ -76,11 +76,11 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 
 ### MED — wrong values / loose checks / minor loss
 
-- [ ] **D-M1 Silent gold-save error.** Check for discarded DB execute results in gold persistence paths.
-- [ ] **D-M3 Off-hand dual-wield damage penalty missing** (`#29`).
-- [ ] **D-M4 Haste has no attack-speed cap** (`#29`/`#32`).
-- [ ] **D-M5 Threat equals raw damage** with no ability/role modifiers (`#29`/`#31`).
-- [ ] **D-M8 Group member DB insert failure logged-only** while runtime keeps member (`#51`).
+- [x] **D-M1 Silent gold-save error.** Verified fixed: all gold mutation paths (`buy.rs`, `sell.rs`, `buyback.rs`, `bank.rs`, `refund.rs`, repair, loot-money, mail, auction, quest reward, trainer) persist through `begin_exclusive_player_money_persistence_like_cpp` + `await_exclusive_player_money_transaction_outcome_like_cpp` before mutating runtime money.
+- [x] **D-M3 Off-hand dual-wield damage penalty missing.** Verified fixed: `weapon_damage_pct` initializes off-hand to `0.5` (`[1.0, 0.5, 1.0]` in `crates/wow-data/src/player/stats.rs`, computed through `crates/wow-world-inventory/src/stat_planning/equipment.rs`).
+- [x] **D-M4 Haste has no attack-speed cap.** Verified non-defect vs C++: C++ `Unit::ApplyAttackTimePercentMod` (`Unit.cpp:10201–10225`) applies multiplicative `m_modAttackSpeedPct` with no hard cap, matched by `Unit::apply_attack_time_multipliers_like_cpp` (`crates/wow-entities/src/unit/ops_2.rs`).
+- [x] **D-M5 Threat equals raw damage.** Verified fixed: `SPELL_AURA_MOD_THREAT` modifiers are wired across `crates/wow-world-spell/src/effect_session/threat.rs`, `initial_threat.rs`, and `crates/wow-world-creature/src/creature_melee_threat.rs`.
+- [ ] **D-M8 Group member DB insert failure logged-only** while runtime keeps member (`crates/wow-world-lifecycle/src/state/group.rs` mirrors C++ async fire-and-forget `CharacterDatabase.Execute`; tracked under `#51`/`#48`).
 - [ ] **D-M9 Phase not re-checked on movement** (verify remaining movement cases after `#1342` quest/aura phase recalculation).
 - [x] **D-M10 Position save binds `instance_id` vs C++ 7-field `SavePosition`.** Fixed: `CharStatements::UPD_CHARACTER_POSITION` (`crates/wow-database/src/statements/character/statement_def.rs`) now matches C++ `CHAR_UPD_CHARACTER_POSITION` (`CharacterDatabase.cpp:481`, 7 parameters: `x, y, z, orientation, map, zone, guid`); incremental `Player::SaveToDB` continues using `UPD_CHARACTER_POSITION_PRESERVE_TRAVEL` (8 parameters including `instance_id`).
 - [x] **D-M11 Loaded-grid GameObject/AreaTrigger GUID helpers hardcode realm `0`.** Fixed: `create_gameobject_like_cpp` and `create_area_trigger_like_cpp` in `wow-core/src/guid.rs` now accept `realm_id: u16` (matching `create_creature_like_cpp`/`create_vehicle_like_cpp` and C++ `ObjectGuid.cpp:590–632`), wired to `caches.realm_id` in `world-server/src/runtime/map.rs` and `wow-world-spawn/src/trigger_loaded_grid.rs`.
