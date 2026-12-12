@@ -51,17 +51,17 @@ fn test_create_world_object_helpers_like_cpp() {
     assert_eq!(vehicle.entry(), 29929);
     assert_eq!(vehicle.counter(), 0x6A);
 
-    let gameobject = ObjectGuid::create_gameobject_like_cpp(571, 9001, 22);
+    let gameobject = ObjectGuid::create_gameobject_like_cpp(7, 571, 9001, 22);
     assert_eq!(gameobject.high_type(), HighGuid::GameObject);
-    assert_eq!(gameobject.realm_id(), 0);
+    assert_eq!(gameobject.realm_id(), 7);
     assert_eq!(gameobject.server_id(), 0);
     assert_eq!(gameobject.map_id(), 571);
     assert_eq!(gameobject.entry(), 9001);
     assert_eq!(gameobject.counter(), 22);
 
-    let area_trigger = ObjectGuid::create_area_trigger_like_cpp(571, 2001, 99);
+    let area_trigger = ObjectGuid::create_area_trigger_like_cpp(7, 571, 2001, 99);
     assert_eq!(area_trigger.high_type(), HighGuid::AreaTrigger);
-    assert_eq!(area_trigger.realm_id(), 0);
+    assert_eq!(area_trigger.realm_id(), 7);
     assert_eq!(area_trigger.server_id(), 0);
     assert_eq!(area_trigger.map_id(), 571);
     assert_eq!(area_trigger.entry(), 2001);

@@ -251,7 +251,7 @@ fn selected_wire_preserves_unit_caster_and_empties_nonunit_cast_unit() {
     assert_eq!(decoded.flags & !0x0004, 0x0201);
     assert_eq!(decoded.cast_unit, None);
 
-    aura.caster_guid = ObjectGuid::create_gameobject_like_cpp(571, 77, 88);
+    aura.caster_guid = ObjectGuid::create_gameobject_like_cpp(1, 571, 77, 88);
     aura.aura_flags = 0;
     let nonunit_caster = aura.caster_guid;
     let decoded = serialize(&aura, &provenance(), &snapshot(1), facts());
@@ -316,7 +316,7 @@ fn selected_wire_rejects_invalid_identity_flags_masks_and_snapshot_coverage() {
         assert_rejected_unchanged(&aura, &cast, &invalid_snapshot, facts());
     }
 
-    aura.caster_guid = ObjectGuid::create_gameobject_like_cpp(571, 77, 88);
+    aura.caster_guid = ObjectGuid::create_gameobject_like_cpp(1, 571, 77, 88);
     aura.aura_flags = 0x0001;
     active = snapshot(0b101);
     assert_rejected_unchanged(&aura, &cast, &active, facts());

@@ -717,8 +717,8 @@ fn test_guid_like_cpp(high: HighGuid, counter: i64, entry: u32) -> ObjectGuid {
     match high {
         HighGuid::Creature => ObjectGuid::create_creature_like_cpp(1, 1, entry, counter),
         HighGuid::Vehicle => ObjectGuid::create_vehicle_like_cpp(1, 1, entry, counter),
-        HighGuid::GameObject => ObjectGuid::create_gameobject_like_cpp(1, entry, counter),
-        HighGuid::AreaTrigger => ObjectGuid::create_area_trigger_like_cpp(1, entry, counter),
+        HighGuid::GameObject => ObjectGuid::create_gameobject_like_cpp(1, 1, entry, counter),
+        HighGuid::AreaTrigger => ObjectGuid::create_area_trigger_like_cpp(1, 1, entry, counter),
         _ => ObjectGuid::create_world_object(high, 0, 0, 1, 0, entry, counter),
     }
 }

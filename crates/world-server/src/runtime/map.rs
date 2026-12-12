@@ -933,7 +933,7 @@ pub(crate) fn build_loaded_grid_gameobject_respawn_record_like_cpp(
                 return None;
             }
         };
-        ObjectGuid::create_gameobject_like_cpp(map_id, template.entry, low)
+        ObjectGuid::create_gameobject_like_cpp(caches.realm_id, map_id, template.entry, low)
     };
     let mut linked_trap_guid = None;
     let mut resolver_templates = vec![template.clone()];
@@ -1023,6 +1023,7 @@ pub(crate) fn build_loaded_grid_gameobject_respawn_record_like_cpp(
                 };
                 if let Some(trap_low) = trap_low {
                     linked_trap_guid = Some(ObjectGuid::create_gameobject_like_cpp(
+                        caches.realm_id,
                         map_id,
                         linked_entry,
                         trap_low,
@@ -1117,6 +1118,7 @@ pub(crate) fn build_loaded_grid_area_trigger_record_like_cpp(
 
     match area::trigger_loaded_grid::build_loaded_grid_area_trigger_record_from_spawn_data_like_cpp(
         map,
+        caches.realm_id,
         spawn,
         runtime_row,
         create_properties,

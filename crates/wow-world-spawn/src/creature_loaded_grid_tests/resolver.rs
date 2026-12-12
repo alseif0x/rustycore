@@ -401,7 +401,7 @@ fn loaded_grid_creature_lifecycle_resolver_rejects_wrong_map_or_high_guid() {
         )
     );
 
-    let wrong_high_guid = ObjectGuid::create_gameobject_like_cpp(571, entry, 99_005);
+    let wrong_high_guid = ObjectGuid::create_gameobject_like_cpp(1, 571, entry, 99_005);
     assert_eq!(
         resolver.resolve_loaded_grid_creature_like_cpp(62, wrong_high_guid),
         Err(
