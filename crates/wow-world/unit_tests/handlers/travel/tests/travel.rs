@@ -129,7 +129,11 @@ async fn far_teleport_self_create_projects_native_quest_log_and_live_self_res_sp
         send_rx.is_empty(),
         "unloaded traits are not an authoritative empty CREATE"
     );
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [],
+        true
+    ));
     assert_eq!(
         session.quest_log_create_entries_like_cpp()[4],
         (0x1234_5678, 1, 86_400, {
@@ -270,12 +274,18 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [],
+        true
+    ));
     assert!(session.set_pending_teleport_like_cpp(Some((0, destination))));
     session.set_player_health_like_cpp(135_791, 2_000_000);
-    assert!(
-        session.complete_represented_trait_config_authority_load_like_cpp([(900, 1, 62, 4)], true)
-    );
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [(900, 1, 62, 4)],
+        true
+    ));
     assert!(session.retain_loaded_trait_configs_like_cpp(&[
         wow_packet::packets::update::TraitConfigCreateData {
             id: 900,
@@ -483,7 +493,11 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
         0,
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [],
+        true
+    ));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 10);
     assert!(session.update_zone_represented_like_cpp(20, 20));
     assert!(
@@ -640,7 +654,11 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
         0,
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [],
+        true
+    ));
     assert!(session.set_pending_teleport_like_cpp(Some((30, destination))));
     session.set_represented_far_teleport_pending_like_cpp(true);
     session.set_state(crate::session::SessionState::Transfer);
@@ -686,7 +704,11 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
         0,
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(crate::handlers::test_support::complete_trait_load(
+        &mut session,
+        [],
+        true
+    ));
     let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
     assert!(session.set_pending_teleport_like_cpp(Some((571, destination))));
     session.set_represented_far_teleport_pending_like_cpp(true);

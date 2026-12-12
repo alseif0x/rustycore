@@ -152,8 +152,8 @@ fn account_toy_rows_preserve_cpp_flags_like_cpp() {
 fn add_account_toy_inserts_once_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    assert!(session.add_account_toy_like_cpp(30_000, false, false));
-    assert!(!session.add_account_toy_like_cpp(30_000, true, true));
+    assert!(add_account_toy_for_test(&mut session, 30_000, false, false));
+    assert!(!add_account_toy_for_test(&mut session, 30_000, true, true));
 
     assert_eq!(
         session.account_toy_rows_like_cpp(),

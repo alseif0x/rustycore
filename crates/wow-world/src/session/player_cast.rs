@@ -439,7 +439,7 @@ impl Runtime for WorldSession {
         if self.core.player_handle_like_cpp.is_none()
             && cast.metadata.prepared_residence_revision.is_none()
         {
-            return self.set_active_spell_cast_like_cpp(Some(cast));
+            return crate::handlers::test_support::set_active_cast(self, Some(cast));
         }
         let (Some(handle), Some(manager)) = (
             self.core.player_handle_like_cpp,

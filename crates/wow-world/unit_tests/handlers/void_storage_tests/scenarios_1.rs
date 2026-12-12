@@ -28,24 +28,39 @@ fn void_item_packet_uses_cpp_void_instance_fields_only() {
 #[test]
 fn login_load_rejects_invalid_rows_and_identity_collisions() {
     let (mut session, _, _) = make_void_storage_session();
-    session.clear_represented_void_storage_like_cpp();
+    crate::handlers::test_support::clear_void_storage(&mut session);
     install_void_test_item_template(&mut session, 19019);
     let item = represented_void_item(77, 19019);
-    assert!(session.load_represented_void_storage_row_like_cpp(3, item.clone()));
-    assert!(
-        !session.load_represented_void_storage_row_like_cpp(3, represented_void_item(78, 19019),)
-    );
-    assert!(!session.load_represented_void_storage_row_like_cpp(4, item.clone(),));
-    assert!(
-        !session.load_represented_void_storage_row_like_cpp(4, represented_void_item(0, 19019),)
-    );
-    assert!(
-        !session
-            .load_represented_void_storage_row_like_cpp(u8::MAX, represented_void_item(79, 19019),)
-    );
-    assert!(
-        !session.load_represented_void_storage_row_like_cpp(4, represented_void_item(80, 99999),)
-    );
+    assert!(crate::handlers::test_support::load_void_row(
+        &mut session,
+        3,
+        item.clone()
+    ));
+    assert!(!crate::handlers::test_support::load_void_row(
+        &mut session,
+        3,
+        represented_void_item(78, 19019),
+    ));
+    assert!(!crate::handlers::test_support::load_void_row(
+        &mut session,
+        4,
+        item.clone(),
+    ));
+    assert!(!crate::handlers::test_support::load_void_row(
+        &mut session,
+        4,
+        represented_void_item(0, 19019),
+    ));
+    assert!(!crate::handlers::test_support::load_void_row(
+        &mut session,
+        u8::MAX,
+        represented_void_item(79, 19019),
+    ));
+    assert!(!crate::handlers::test_support::load_void_row(
+        &mut session,
+        4,
+        represented_void_item(80, 99999),
+    ));
     assert_eq!(
         wow_world_application::represented_void_storage_item_at_like_cpp(&session, 3),
         Some(item)
@@ -184,10 +199,12 @@ fn login_load_adds_default_void_item_appearance_like_cpp() {
     ));
     assert!(wow_world_inventory::can_add_item_appearance_represented_like_cpp(&session, 65));
 
-    session.clear_represented_void_storage_like_cpp();
-    assert!(
-        session.load_represented_void_storage_row_like_cpp(0, represented_void_item(77, entry),)
-    );
+    crate::handlers::test_support::clear_void_storage(&mut session);
+    assert!(crate::handlers::test_support::load_void_row(
+        &mut session,
+        0,
+        represented_void_item(77, entry),
+    ));
     assert!(
         session
             .fixtures

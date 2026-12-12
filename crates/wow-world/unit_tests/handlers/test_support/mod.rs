@@ -62,33 +62,148 @@ pub(crate) use entries::*;
 pub(crate) use packets::*;
 pub(crate) use world::*;
 
-pub(crate) async fn handle_area_trigger_for_test(
-    session: &mut crate::session::WorldSession,
-    pkt: wow_packet::WorldPacket,
-) {
-    let catalogs = session.area_trigger_catalogs_for_test_like_cpp();
-    let gens = session.id_generators_for_test_like_cpp();
-    wow_world_instances::handle_area_trigger_with_catalogs_like_cpp(
-        session,
-        &catalogs,
-        gens.item.as_ref(),
-        pkt,
-    )
-    .await;
-}
+pub(crate) use session_helpers::*;
 
-pub(crate) fn set_homebind_for_test(
-    session: &mut crate::session::WorldSession,
-    map_id: u32,
-    area_id: u32,
-    position: wow_core::Position,
-) -> bool {
-    wow_world_spell::set_represented_homebind_like_cpp(
-        session,
-        crate::session::RepresentedHomebindLikeCpp {
-            map_id,
-            area_id,
-            position,
-        },
-    )
+pub(crate) mod session_helpers {
+    pub(crate) async fn handle_area_trigger_for_test(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let catalogs = session.area_trigger_catalogs_for_test_like_cpp();
+        let gens = session.id_generators_for_test_like_cpp();
+        wow_world_instances::handle_area_trigger_with_catalogs_like_cpp(
+            session,
+            &catalogs,
+            gens.item.as_ref(),
+            pkt,
+        )
+        .await;
+    }
+
+    pub(crate) fn set_homebind_for_test(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+        area_id: u32,
+        position: wow_core::Position,
+    ) -> bool {
+        wow_world_spell::set_represented_homebind_like_cpp(
+            session,
+            crate::session::RepresentedHomebindLikeCpp {
+                map_id,
+                area_id,
+                position,
+            },
+        )
+    }
+
+    pub(crate) async fn handle_use_toy_for_test(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let generators = session.id_generators_for_test_like_cpp();
+        let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+        wow_world_spell::handle_use_toy_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            &creature_spawn_catalogs,
+            pkt,
+        )
+        .await;
+    }
+
+    pub(crate) fn add_account_toy_for_test(
+        session: &mut crate::session::WorldSession,
+        item_id: u32,
+        is_favorite: bool,
+        has_fanfare: bool,
+    ) -> bool {
+        let (state, mut hub) = crate::session::split_lifecycle_mut(session);
+        state.add_account_toy_like_cpp(&mut hub, item_id, is_favorite, has_fanfare)
+    }
+
+    pub(crate) fn set_active_cast(
+        session: &mut crate::session::WorldSession,
+        cast: Option<crate::session::SpellCastState>,
+    ) -> bool {
+        session
+            .mutate_cast_execution_like_cpp(|state| state.active = cast)
+            .is_some()
+    }
+
+    pub(crate) fn clear_void_storage(session: &mut crate::session::WorldSession) {
+        let (state, mut hub) = crate::session::split_inventory_mut(session);
+        state.clear_represented_void_storage_like_cpp(&mut hub)
+    }
+
+    pub(crate) fn load_void_row(
+        session: &mut crate::session::WorldSession,
+        slot: u8,
+        item: crate::session::RepresentedVoidStorageItemLikeCpp,
+    ) -> bool {
+        wow_world_character::load_represented_void_storage_row_like_cpp(session, slot, item)
+    }
+
+    pub(crate) fn load_group_by_db_id(
+        session: &mut crate::session::WorldSession,
+        db_store_id: u32,
+    ) -> bool {
+        wow_world_character::load_represented_group_by_db_store_id_like_cpp(session, db_store_id)
+    }
+
+    pub(crate) fn begin_trait_load(session: &mut crate::session::WorldSession) {
+        wow_world_character::begin_represented_trait_config_authority_load_like_cpp(session)
+    }
+
+    pub(crate) fn complete_trait_load(
+        session: &mut crate::session::WorldSession,
+        configs: impl IntoIterator<Item = (i32, i32, i32, i32)>,
+        entries_empty: bool,
+    ) -> bool {
+        wow_world_character::complete_represented_trait_config_authority_load_like_cpp(
+            session,
+            configs,
+            entries_empty,
+        )
+    }
+
+    pub(crate) fn complete_empty_trait_load(session: &mut crate::session::WorldSession) -> bool {
+        complete_trait_load(session, [], true)
+    }
+
+    pub(crate) fn assert_empty_trait_load(session: &mut crate::session::WorldSession) {
+        assert!(complete_empty_trait_load(session));
+    }
+
+    pub(crate) fn install_loot_active_cast(
+        session: &mut crate::session::WorldSession,
+        player_guid: wow_core::ObjectGuid,
+    ) {
+        session.mutate_cast_execution_like_cpp(|s| {
+            s.active = Some(crate::session::SpellCastState {
+                spell_id: 133,
+                target_guid: player_guid,
+                target_data: wow_entities::SpellCastTargetsLikeCpp {
+                    flags: 0x2,
+                    unit: player_guid,
+                    ..Default::default()
+                },
+                cast_id: wow_core::ObjectGuid::create_world_object(
+                    wow_core::guid::HighGuid::Cast,
+                    0,
+                    1,
+                    0,
+                    0,
+                    1,
+                    7,
+                ),
+                cast_start_time: std::time::Instant::now(),
+                cast_time_ms: 30_000,
+                spell_visual: wow_entities::SpellCastVisualLikeCpp {
+                    spell_visual_id: 1,
+                    script_visual_id: 0,
+                },
+                metadata: crate::session::SpellCastMetadata::default(),
+            });
+        });
+    }
 }

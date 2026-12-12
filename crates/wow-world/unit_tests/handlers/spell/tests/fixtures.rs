@@ -291,23 +291,25 @@ pub(super) fn install_active_spell_cast(
     cast_id: ObjectGuid,
 ) {
     let player_guid = ObjectGuid::create_player(1, 42);
-    session.set_active_spell_cast_like_cpp(Some(SpellCastState {
-        spell_id,
-        target_guid: player_guid,
-        target_data: wow_entities::SpellCastTargetsLikeCpp {
-            flags: 0x2, // SpellCastTargetFlags::Unit
-            unit: player_guid,
-            ..Default::default()
-        },
-        cast_id,
-        cast_start_time: std::time::Instant::now(),
-        cast_time_ms: 30_000,
-        spell_visual: wow_entities::SpellCastVisualLikeCpp {
-            spell_visual_id: 1,
-            script_visual_id: 0,
-        },
-        metadata: SpellCastMetadata::default(),
-    }));
+    session.mutate_cast_execution_like_cpp(|s| {
+        s.active = Some(SpellCastState {
+            spell_id,
+            target_guid: player_guid,
+            target_data: wow_entities::SpellCastTargetsLikeCpp {
+                flags: 0x2, // SpellCastTargetFlags::Unit
+                unit: player_guid,
+                ..Default::default()
+            },
+            cast_id,
+            cast_start_time: std::time::Instant::now(),
+            cast_time_ms: 30_000,
+            spell_visual: wow_entities::SpellCastVisualLikeCpp {
+                spell_visual_id: 1,
+                script_visual_id: 0,
+            },
+            metadata: SpellCastMetadata::default(),
+        });
+    });
 }
 pub(super) fn install_pending_spell_cast_request(
     session: &mut crate::session::WorldSession,
@@ -617,4 +619,3 @@ pub(super) fn install_canonical_totem_for_session(
     );
     (player_guid, totem_guid)
 }
-

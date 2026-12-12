@@ -517,12 +517,11 @@ fn canonical_player_trait_config_authority_follows_detached_and_stale_ownership_
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(
-        session.complete_represented_trait_config_authority_load_like_cpp(
-            [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
-            true,
-        )
-    );
+    assert!(complete_trait_load(
+        &mut session,
+        [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
+        true,
+    ));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -552,7 +551,8 @@ fn canonical_player_trait_config_authority_follows_detached_and_stale_ownership_
 
     assert!(wow_world_spell::player_spell_runtime_snapshot_like_cpp(&session).is_none());
     assert!(
-        !session.complete_represented_trait_config_authority_load_like_cpp(
+        !complete_trait_load(
+            &mut session,
             [(9, 1, 71, 1), (10, 1, 72, 1), (11, 1, 73, 1)],
             true,
         ),

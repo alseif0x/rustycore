@@ -505,7 +505,7 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
         80,
         0,
     ));
-    session.set_active_spell_cast_like_cpp(Some(SpellCastState {
+    let cast = SpellCastState {
         spell_id: 61_806,
         target_guid: player_guid,
         target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -514,7 +514,8 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
         cast_time_ms: 10_000,
         spell_visual: wow_entities::SpellCastVisualLikeCpp::default(),
         metadata: SpellCastMetadata::default(),
-    }));
+    };
+    set_active_cast(&mut session, Some(cast));
     add_canonical_test_player_on_map(&canonical, player_guid, source_position, 571, 0);
     session.mutate_canonical_player_like_cpp(|player| {
         let unit = player.unit_mut();
@@ -593,7 +594,7 @@ async fn teleport_to_preflight_abort_preserves_non_melee_spell_casts_like_cpp() 
         58,
         0,
     ));
-    session.set_active_spell_cast_like_cpp(Some(SpellCastState {
+    let cast = SpellCastState {
         spell_id: 61_809,
         target_guid: player_guid,
         target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -602,7 +603,8 @@ async fn teleport_to_preflight_abort_preserves_non_melee_spell_casts_like_cpp() 
         cast_time_ms: 10_000,
         spell_visual: wow_entities::SpellCastVisualLikeCpp::default(),
         metadata: SpellCastMetadata::default(),
-    }));
+    };
+    set_active_cast(&mut session, Some(cast));
     add_canonical_test_player_on_map(
         &canonical,
         player_guid,
@@ -685,7 +687,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, source_position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_active_spell_cast_like_cpp(Some(SpellCastState {
+    let cast = SpellCastState {
         spell_id: 61_810,
         target_guid: player_guid,
         target_data: wow_entities::SpellCastTargetsLikeCpp::default(),
@@ -694,7 +696,8 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
         cast_time_ms: 10_000,
         spell_visual: wow_entities::SpellCastVisualLikeCpp::default(),
         metadata: SpellCastMetadata::default(),
-    }));
+    };
+    set_active_cast(&mut session, Some(cast));
     session.mutate_canonical_player_like_cpp(|player| {
         player
             .unit_mut()

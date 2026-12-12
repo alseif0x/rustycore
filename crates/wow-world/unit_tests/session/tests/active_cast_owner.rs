@@ -76,7 +76,7 @@ async fn ready_canonical_cast_is_taken_once_before_execution_and_failure_publica
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let mut ready = cast(guid);
     ready.cast_time_ms = 0;
-    assert!(session.set_active_spell_cast_like_cpp(Some(ready)));
+    assert!(set_active_cast(&mut session, Some(ready)));
     assert_eq!(session.last_spell_cast_time_like_cpp(), Some(None));
     session.tick_active_spell_cast().await;
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
@@ -116,7 +116,7 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
         session.mutate_cast_execution_like_cpp(|_| panic!("stale owner")),
         None::<()>
     );
-    assert!(!session.set_active_spell_cast_like_cpp(None));
+    assert!(!set_active_cast(&mut session, None));
     assert!(!session.interrupt_non_melee_spell_cast_for_loot_like_cpp());
     assert_eq!(session.remaining_active_spell_cast_ms_like_cpp(), None);
     assert_eq!(session.last_spell_cast_time_like_cpp(), None);

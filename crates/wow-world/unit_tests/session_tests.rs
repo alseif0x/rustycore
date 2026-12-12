@@ -401,7 +401,7 @@ use wow_social::group::{
 
 use fixtures::*;
 
-use crate::handlers::test_support::handle_area_trigger_for_test;
+use crate::handlers::test_support::session_helpers::*;
 
 fn next_group_seq_for_test(session: &mut WorldSession, category: u8) -> Option<i32> {
     let (state, mut hub) = crate::session::split_social_mut(session);

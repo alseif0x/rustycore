@@ -634,8 +634,9 @@ async fn native_self_resurrect_obtain_failure_kicks_and_retains_before_bones_or_
             .expect("the admitted Player allocates its canonical Cast GUID and residence stamp");
     let mut metadata = wow_entities::SpellCastMetadata::default();
     metadata.prepared_residence_revision = residence_revision;
-    assert!(
-        session.set_active_spell_cast_like_cpp(Some(wow_entities::SpellCastState {
+    assert!(set_active_cast(
+        &mut session,
+        Some(wow_entities::SpellCastState {
             spell_id,
             target_guid: player_guid,
             target_data: Default::default(),
@@ -644,8 +645,8 @@ async fn native_self_resurrect_obtain_failure_kicks_and_retains_before_bones_or_
             cast_time_ms: 0,
             spell_visual: Default::default(),
             metadata,
-        }))
-    );
+        })
+    ));
 
     session.tick_active_spell_cast().await;
 

@@ -413,14 +413,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::collections_session_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::combat::test_shims",
           "trait_path": null,
           "cfg": [
@@ -614,14 +606,6 @@
         },
         {
           "module": "crate::handlers::login_data_gossip_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -5575,71 +5559,6 @@
           ]
         },
         {
-          "module": "crate::handlers::collections_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_account_toy_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_account_toy_like_cpp (& mut self , item_id : u32 , is_favorite : bool , has_fanfare : bool ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::collections_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_use_toy",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_use_toy (& mut self , pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::collections_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "send_equip_error",
-          "visibility": "pub (crate)",
-          "signature": "fn send_equip_error (& self , result : InventoryResult , item1 : Option < ObjectGuid > , item2 : Option < ObjectGuid > , required_level : u32 , limit_category : u32 ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::collections_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_active_spell_cast_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_active_spell_cast_like_cpp (& mut self , cast : Option < SpellCastState >) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "setter",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::combat::test_shims",
           "trait_path": null,
           "kind": "method",
@@ -9014,86 +8933,6 @@
           "name": "skill_rewarded_spell_changes_for_login_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn skill_rewarded_spell_changes_for_login_like_cpp (& self , skill_id : u16 , skill_value : u16 , race : u8 , class : u8 , level : u8 ,) -> wow_data :: SkillRewardedSpellChangesLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "begin_represented_trait_config_authority_load_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn begin_represented_trait_config_authority_load_like_cpp (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "clear_represented_void_storage_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn clear_represented_void_storage_like_cpp (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "complete_represented_trait_config_authority_load_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn complete_represented_trait_config_authority_load_like_cpp (& mut self , configs : impl IntoIterator < Item = (i32 , i32 , i32 , i32) > , entries_empty : bool ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "load_represented_group_by_db_store_id_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn load_represented_group_by_db_store_id_like_cpp (& mut self , db_store_id : u32 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::login_load_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "load_represented_void_storage_row_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn load_represented_void_storage_row_like_cpp (& mut self , slot : u8 , item : RepresentedVoidStorageItemLikeCpp ,) -> bool",
           "cfg": [
             "cfg (test)"
           ],

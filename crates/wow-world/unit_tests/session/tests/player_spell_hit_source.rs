@@ -56,12 +56,11 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
             role: 0,
         },
     ])));
-    assert!(
-        session.complete_represented_trait_config_authority_load_like_cpp(
-            [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
-            true,
-        )
-    );
+    assert!(complete_trait_load(
+        session,
+        [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
+        true,
+    ));
     assert!(session.set_complete_player_skill_records_like_cpp(HashMap::new(), 0));
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::default()));
     wow_world_quest::begin_player_quest_status_authority_load_like_cpp(session);

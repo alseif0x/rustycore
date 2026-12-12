@@ -33,7 +33,7 @@ pub(crate) fn install_worldport_ack_inputs(session: &mut WorldSession) {
             base_mana: 100,
         },
     )])));
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(complete_trait_load(session, [], true));
 }
 
 fn recovery_handoff_session() -> (

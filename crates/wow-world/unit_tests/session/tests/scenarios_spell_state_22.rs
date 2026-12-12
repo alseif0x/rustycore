@@ -206,13 +206,11 @@ fn handle_use_toy_sends_prepare_and_toy_cast_flags_like_cpp() {
             spell_store.insert(spell_id, instant_toy_spell_info_like_cpp(spell_id));
             session.set_spell_store(Arc::new(spell_store));
 
-            session
-                .handle_use_toy(write_minimal_use_toy_packet_like_cpp(
-                    item_id,
-                    spell_id,
-                    client_cast_id,
-                ))
-                .await;
+            handle_use_toy_for_test(
+                &mut session,
+                write_minimal_use_toy_packet_like_cpp(item_id, spell_id, client_cast_id),
+            )
+            .await;
 
             let prepare = send_rx.try_recv().expect("SpellPrepare packet");
             assert_eq!(
@@ -280,26 +278,22 @@ fn handle_use_toy_rejects_second_cast_on_item_effect_cooldown_like_cpp() {
             spell_store.insert(spell_id, instant_toy_spell_info_like_cpp(spell_id));
             session.set_spell_store(Arc::new(spell_store));
 
-            session
-                .handle_use_toy(write_minimal_use_toy_packet_like_cpp(
-                    item_id,
-                    spell_id,
-                    first_client_cast_id,
-                ))
-                .await;
+            handle_use_toy_for_test(
+                &mut session,
+                write_minimal_use_toy_packet_like_cpp(item_id, spell_id, first_client_cast_id),
+            )
+            .await;
 
             assert_eq!(
                 drain_server_opcodes(&send_rx),
                 vec![ServerOpcodes::SpellPrepare, ServerOpcodes::SpellGo,]
             );
 
-            session
-                .handle_use_toy(write_minimal_use_toy_packet_like_cpp(
-                    item_id,
-                    spell_id,
-                    second_client_cast_id,
-                ))
-                .await;
+            handle_use_toy_for_test(
+                &mut session,
+                write_minimal_use_toy_packet_like_cpp(item_id, spell_id, second_client_cast_id),
+            )
+            .await;
 
             let failed = send_rx.try_recv().expect("CastFailed packet");
             assert_eq!(

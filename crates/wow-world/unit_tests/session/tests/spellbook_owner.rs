@@ -587,14 +587,15 @@ fn trait_config_lifecycle_matches_previous_route_for_active_and_detached_owner()
                     let expected = session.with_owned_player_like_cpp(projection);
                     session.with_owned_player_mut_like_cpp(prepare).unwrap();
                     if begin {
-                        session.begin_represented_trait_config_authority_load_like_cpp();
+                        begin_trait_load(&mut session);
                     }
                     assert_eq!(
                         session.with_owned_player_like_cpp(projection),
                         expected_begin
                     );
                     assert_eq!(
-                        session.complete_represented_trait_config_authority_load_like_cpp(
+                        complete_trait_load(
+                            &mut session,
                             configs.into_iter().inspect(|_| {
                                 assert!(manager.try_lock().is_ok());
                             }),
@@ -631,14 +632,9 @@ fn trait_config_lifecycle_does_not_reset_replacement_through_stale_or_missing_ow
         if missing {
             session.core.canonical_map_manager = None;
         }
-        session.begin_represented_trait_config_authority_load_like_cpp();
+        begin_trait_load(&mut session);
         for id in [0, 1] {
-            assert!(
-                !session.complete_represented_trait_config_authority_load_like_cpp(
-                    [(id, 1, 62, 4)],
-                    true
-                )
-            );
+            assert!(!complete_trait_load(&mut session, [(id, 1, 62, 4)], true));
         }
         assert_eq!(
             manager

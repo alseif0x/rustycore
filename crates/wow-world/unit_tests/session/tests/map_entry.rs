@@ -124,17 +124,16 @@ fn trait_create_projection_retains_full_rows_order_and_invalidation() {
     second.id = 100;
     second.name = "Second in insertion order".into();
     let configs = vec![first, second];
-    assert!(
-        session.complete_represented_trait_config_authority_load_like_cpp(
-            configs.iter().map(|c| (
-                c.id,
-                c.config_type,
-                c.chr_specialization_id,
-                c.combat_config_flags
-            )),
-            false,
-        )
-    );
+    assert!(complete_trait_load(
+        &mut session,
+        configs.iter().map(|c| (
+            c.id,
+            c.config_type,
+            c.chr_specialization_id,
+            c.combat_config_flags
+        )),
+        false,
+    ));
     assert!(
         session.owned_trait_configs_for_create_like_cpp().is_none(),
         "headers are not full configurations"
@@ -160,9 +159,9 @@ fn trait_create_projection_retains_full_rows_order_and_invalidation() {
         session.owned_trait_configs_for_create_like_cpp(),
         Some(configs)
     );
-    session.begin_represented_trait_config_authority_load_like_cpp();
+    begin_trait_load(&mut session);
     assert!(session.owned_trait_configs_for_create_like_cpp().is_none());
-    assert!(session.complete_represented_trait_config_authority_load_like_cpp([], true));
+    assert!(complete_trait_load(&mut session, [], true));
     assert_eq!(
         session.owned_trait_configs_for_create_like_cpp(),
         Some(vec![])
