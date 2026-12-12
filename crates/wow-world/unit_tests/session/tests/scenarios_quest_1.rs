@@ -125,9 +125,9 @@ fn reset_seasonal_clears_quest_v2_completed_bit_from_canonical_player_like_cpp()
     session
         .ensure_canonical_world_map_for_current_player_like_cpp()
         .expect("canonical seasonal map");
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 99);
+    seed_seasonal_quest(&mut session, 7, 1001, 99);
     session.set_quest_v2_store(Arc::new(seasonal_quest_v2_store_like_cpp([(1001, 65)])));
-    assert!(session.set_loaded_quest_completed_bit_like_cpp(65));
+    assert!(set_loaded_quest_bit(&mut session, 65));
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -150,7 +150,7 @@ fn reset_seasonal_clears_quest_v2_completed_bit_from_canonical_player_like_cpp()
 #[test]
 fn reset_seasonal_missing_quest_v2_store_removes_without_inventing_bit_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 99);
+    seed_seasonal_quest(&mut session, 7, 1001, 99);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -169,7 +169,7 @@ fn reset_seasonal_missing_quest_v2_store_removes_without_inventing_bit_like_cpp(
 fn can_take_quest_rejects_completed_seasonal_bucket_quest_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest = seasonal_test_quest_template(12_345, -376, 9);
-    session.seed_seasonal_quest_status_like_cpp(9, 12_345, 100);
+    seed_seasonal_quest(&mut session, 9, 12_345, 100);
 
     assert!(!wow_world_quest::can_take_quest(&session, &quest));
 }
@@ -177,7 +177,7 @@ fn can_take_quest_rejects_completed_seasonal_bucket_quest_like_cpp() {
 fn can_take_quest_allows_seasonal_when_only_other_event_bucket_has_quest_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest = seasonal_test_quest_template(12_345, -376, 9);
-    session.seed_seasonal_quest_status_like_cpp(10, 12_345, 100);
+    seed_seasonal_quest(&mut session, 10, 12_345, 100);
 
     assert!(wow_world_quest::can_take_quest(&session, &quest));
 }
@@ -195,7 +195,7 @@ fn can_take_quest_allows_seasonal_when_bucket_missing_or_empty_like_cpp() {
 fn can_take_quest_allows_non_seasonal_even_when_same_bucket_has_quest_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest = seasonal_test_quest_template(12_345, -101, 9);
-    session.seed_seasonal_quest_status_like_cpp(9, 12_345, 100);
+    seed_seasonal_quest(&mut session, 9, 12_345, 100);
 
     assert!(wow_world_quest::can_take_quest(&session, &quest));
 }
@@ -656,7 +656,8 @@ fn questgiver_quest_list_leaves_level_fields_zero_like_cpp() {
     assert!(quest_store.insert_gameobject_starter_relation_like_cpp(777, 9_002));
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,

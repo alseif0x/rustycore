@@ -140,14 +140,14 @@ fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
     );
 
     assert!(
-        !session.record_represented_items_set_item_like_cpp(chest_guid, true),
+        !record_set_item(&mut session, chest_guid, true),
         "C++ AddItemsSetItem returns before creating the set effect when player level exceeds heirloom max level"
     );
     assert!(session.represented_item_set_effect_like_cpp(709).is_none());
 
     session.set_player_level_like_cpp(18);
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
+    assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -192,7 +192,7 @@ fn represented_item_set_uses_primary_spec_not_loot_spec_like_cpp() {
         InventoryType::Chest,
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(item_guid, true));
+    assert!(!record_set_item(&mut session, item_guid, true));
     assert!(
         session
             .represented_item_set_spell_events_like_cpp()
@@ -667,11 +667,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     session.insert_inventory_item_object(bag);
     session.insert_inventory_item_object(armor);
 
-    assert!(
-        session
-            .repair_all_inventory_item_durability_with_player_money_like_cpp(0.8, 2.0)
-            .await
-    );
+    assert!(repair_all_player_money(&mut session, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 670);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&weapon_guid]
@@ -794,11 +790,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         .inventory_item_object_mut_for_test_like_cpp(&armor_guid)
         .unwrap()
         .set_durability(10);
-    assert!(
-        !session
-            .repair_all_inventory_item_durability_with_player_money_like_cpp(0.8, 2.0)
-            .await
-    );
+    assert!(!repair_all_player_money(&mut session, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 10);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&weapon_guid]

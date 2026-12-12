@@ -130,11 +130,7 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
     item.set_durability(10);
     session.insert_inventory_item_object(item);
 
-    assert!(
-        session
-            .repair_inventory_item_durability_like_cpp(item_guid, false, 0.0, 1.0)
-            .await
-    );
+    assert!(repair_item_durability(&mut session, item_guid, false, 0.0, 1.0).await);
     assert_eq!(
         port.durability_repairs(),
         vec![PlayerDurabilityRepairSaveLikeCpp {
@@ -160,11 +156,7 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
     });
     session.set_player_lifecycle_port_like_cpp(failed_port.clone());
 
-    assert!(
-        !session
-            .repair_inventory_item_durability_like_cpp(item_guid, false, 0.0, 1.0)
-            .await
-    );
+    assert!(!repair_item_durability(&mut session, item_guid, false, 0.0, 1.0).await);
     assert_eq!(failed_port.durability_repairs().len(), 1);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]

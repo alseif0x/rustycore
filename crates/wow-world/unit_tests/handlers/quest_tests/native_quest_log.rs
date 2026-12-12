@@ -98,7 +98,7 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
             state.status_mut_like_cpp(second_id).unwrap().slot = 11;
         })
         .expect("canonical quest status owner");
-    assert_eq!(session.first_free_quest_slot_like_cpp(), Some(2));
+    assert_eq!(first_free_quest_slot(&session), Some(2));
     let owner = session.core.quest_objective_access_like_cpp();
     assert_eq!(
         wow_world_quest::find_quest_slot_like_cpp(
@@ -141,7 +141,7 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
             .iter()
             .all(|entry| *entry == (0, 0, 0, [0; 24]))
     );
-    assert_eq!(session.first_free_quest_slot_like_cpp(), Some(0));
+    assert_eq!(first_free_quest_slot(&session), Some(0));
 }
 
 /// Source: Player.cpp `IncompleteQuest` (14526-14535) changes status first,
@@ -373,7 +373,7 @@ fn native_quest_log_access_does_not_resolve_a_map_player_without_owned_handle() 
     assert!(owner.owner_handle_absent_like_cpp());
     assert!(owner.quest_log_values_snapshot_like_cpp().is_none());
     assert_eq!(owner.set_quest_slot_like_cpp(0, 59_407), None);
-    assert_eq!(session.first_free_quest_slot_like_cpp(), None);
+    assert_eq!(first_free_quest_slot(&session), None);
     let manager = session
         .core
         .canonical_map_manager

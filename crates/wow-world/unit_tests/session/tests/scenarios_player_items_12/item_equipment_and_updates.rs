@@ -73,7 +73,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
             .resolved_inventory_item_object_like_cpp(item_guid)
             .is_some()
     );
-    let changed = session.apply_inventory_item_store_side_effects_like_cpp(
+    let changed = apply_inv_store_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         wow_entities::EQUIPMENT_SLOT_CHEST,
         item_guid,
@@ -120,7 +121,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     assert_eq!(equipped.ranged_expertise, 0.0);
     assert_eq!(equipped.combat_rating_expertise, 0.0);
 
-    session.apply_inventory_item_remove_side_effects_like_cpp(
+    apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         wow_entities::EQUIPMENT_SLOT_CHEST,
         item_guid,
@@ -181,7 +183,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
 
     // A broken equipped item removes its contribution; the durability repair
     // path reapplies it and publishes the same complete projection.
-    session.record_represented_item_mods_like_cpp(
+    record_item_mods(
+        &mut session,
         item_guid,
         wow_entities::EQUIPMENT_SLOT_CHEST,
         false,
@@ -199,11 +202,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
             .stats[wow_constants::Stats::Strength as usize],
         10
     );
-    assert!(
-        session
-            .repair_inventory_item_durability_like_cpp(item_guid, false, 1.0, 1.0)
-            .await
-    );
+    assert!(repair_item_durability(&mut session, item_guid, false, 1.0, 1.0).await);
     assert_eq!(
         session
             .canonical_player_effective_combat_stats_like_cpp()

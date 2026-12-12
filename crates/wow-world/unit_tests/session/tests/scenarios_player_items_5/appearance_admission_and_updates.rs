@@ -40,10 +40,10 @@ fn item_modified_appearance_helpers_use_cpp_lookup_shapes() {
         ]),
     ));
 
-    assert_eq!(session.item_modified_appearance_ref(11), Some((100, 2)));
-    assert_eq!(session.item_modified_appearance_for_item(100, 2), Some(11));
-    assert_eq!(session.item_modified_appearance_for_item(100, 9), Some(10));
-    assert_eq!(session.item_modified_appearance_for_item(101, 0), None);
+    assert_eq!(item_mod_appearance_ref(&session, 11), Some((100, 2)));
+    assert_eq!(item_mod_appearance_for_item(&session, 100, 2), Some(11));
+    assert_eq!(item_mod_appearance_for_item(&session, 100, 9), Some(10));
+    assert_eq!(item_mod_appearance_for_item(&session, 101, 0), None);
     assert_eq!(session.item_display_id(100, 2), Some(777));
     assert_eq!(session.item_display_id(100, 9), Some(555));
     assert_eq!(session.item_display_id(101, 0), None);
@@ -142,8 +142,7 @@ fn add_item_appearance_resizes_blocks_and_marks_flag_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    let update = session
-        .add_item_appearance_like_cpp(65)
+    let update = add_item_appearance(&mut session, 65)
         .expect("represented current player should receive transmog appearance");
     let active = update
         .active_player_data
@@ -162,7 +161,7 @@ fn add_item_appearance_resizes_blocks_and_marks_flag_like_cpp() {
             .mask
             .is_set(wow_entities::ACTIVE_PLAYER_DATA_TRANSMOG_BIT)
     );
-    assert!(session.add_item_appearance_like_cpp(65).is_none());
+    assert!(add_item_appearance(&mut session, 65).is_none());
 }
 #[test]
 fn add_item_appearance_for_item_resolves_modified_appearance_like_cpp() {

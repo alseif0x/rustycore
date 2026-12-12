@@ -698,8 +698,8 @@ fn represented_item_set_skips_unknown_spell_info_like_cpp() {
         InventoryType::Hands,
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
+    assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -771,8 +771,8 @@ fn represented_update_item_set_auras_replays_active_bonuses_like_cpp() {
         InventoryType::Hands,
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
+    assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -854,7 +854,7 @@ fn represented_update_item_set_auras_skips_apply_when_shapeshift_rejected_like_c
         InventoryType::Chest,
     );
 
-    assert!(session.record_represented_items_set_item_like_cpp(item_guid, true));
+    assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
         session.record_represented_update_item_set_auras_like_cpp(false),
         1
@@ -908,7 +908,7 @@ fn represented_update_item_set_auras_form_change_skips_remove_when_form_still_fi
         InventoryType::Chest,
     );
 
-    assert!(session.record_represented_items_set_item_like_cpp(item_guid, true));
+    assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
         session.record_represented_update_item_set_auras_like_cpp(true),
         1

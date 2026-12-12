@@ -49,10 +49,7 @@ fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
     let baseline = session.prepare_player_save_like_cpp(123).unwrap().request;
     assert!(baseline.inventory_items.unwrap().is_empty());
 
-    assert_eq!(
-        session.apply_represented_durability_loss_all_like_cpp(0.1, false),
-        1
-    );
+    assert_eq!(apply_durability_loss_all(&mut session, 0.1, false), 1);
     session
         .with_owned_player_like_cpp(|player| {
             let item = &player.inventory_runtime_like_cpp().item_objects()[&item_guid];
@@ -310,11 +307,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
             withdraw_repair_money_allowed: true,
         },
     ));
-    assert!(
-        session
-            .repair_all_inventory_item_durability_with_guild_bank_like_cpp(0.8, 2.0)
-            .await
-    );
+    assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&armor_guid]
@@ -353,11 +346,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
             withdraw_repair_money_allowed: false,
         },
     ));
-    assert!(
-        session
-            .repair_all_inventory_item_durability_with_guild_bank_like_cpp(0.8, 2.0)
-            .await
-    );
+    assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&armor_guid]
@@ -550,7 +539,7 @@ fn durability_points_loss_breaks_and_removes_equipped_item_mods_like_cpp() {
     // Ten percent of the effective 50-point maximum breaks the remaining five.
     equip_durability_test_weapon_like_cpp(&mut session, player_guid, weapon_guid, 5);
 
-    let affected = session.apply_represented_durability_loss_all_like_cpp(0.1, false);
+    let affected = apply_durability_loss_all(&mut session, 0.1, false);
 
     assert_eq!(affected, 1);
     assert_eq!(

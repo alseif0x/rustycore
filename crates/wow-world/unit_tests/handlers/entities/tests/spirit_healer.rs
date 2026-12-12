@@ -325,7 +325,8 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
         25,
         ItemUpdateState::Unchanged,
     );
-    session.apply_inventory_item_store_side_effects_like_cpp(
+    apply_inv_store_effects(
+        &mut session,
         wow_entities::INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_CHEST,
         gear_guid,

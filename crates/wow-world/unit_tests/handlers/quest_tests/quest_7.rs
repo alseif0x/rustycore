@@ -289,7 +289,7 @@ fn save_to_db_quest_status_list_skips_rewarded_non_repeatable_active_duplicate_l
         .fixture_set_rewarded_quest_like_cpp(active_rewarded_quest_id, true);
 
     assert_eq!(
-        session.represented_quest_statuses_for_save_like_cpp(),
+        quest_statuses_for_save(&session),
         vec![(active_quest_id, QUEST_STATUS_INCOMPLETE_LIKE_CPP)],
         "C++ reward save deletes active quest status and stores rewarded separately"
     );
@@ -341,11 +341,7 @@ fn quest_load_removes_active_rewarded_duplicate_and_compacts_slots_like_cpp() {
 fn save_to_db_quest_status_list_is_empty_without_active_quests_like_cpp() {
     let (session, _send_rx) = make_session();
 
-    assert!(
-        session
-            .represented_quest_statuses_for_save_like_cpp()
-            .is_empty()
-    );
+    assert!(quest_statuses_for_save(&session).is_empty());
 }
 #[test]
 fn quest_log_create_entries_store_flag_objectives_in_state_flags_like_cpp() {

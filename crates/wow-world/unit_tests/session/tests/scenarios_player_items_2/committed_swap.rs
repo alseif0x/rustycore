@@ -25,7 +25,8 @@ fn committed_swap_exchanges_top_level_items_and_object_containers_without_packet
         InventoryType::NonEquip,
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(session.apply_committed_inventory_item_swap_like_cpp(
+    assert!(apply_inv_swap(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
@@ -129,7 +130,8 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
             .unwrap();
     });
     let _ = drain_server_opcodes(&send_rx);
-    assert!(session.apply_committed_inventory_item_swap_like_cpp(
+    assert!(apply_inv_swap(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_BAG_START,
         INVENTORY_SLOT_BAG_0,
@@ -197,7 +199,8 @@ fn committed_swap_missing_destination_rejects_without_mutating_source() {
             .is_none()
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_committed_inventory_item_swap_like_cpp(
+    assert!(!apply_inv_swap(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_START,
@@ -276,7 +279,8 @@ fn committed_swap_stale_same_guid_owner_does_not_use_fixture_or_replacement() {
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_committed_inventory_item_swap_like_cpp(
+    assert!(!apply_inv_swap(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,

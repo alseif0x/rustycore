@@ -63,12 +63,15 @@ fn inventory_position_publication_deduplicates_and_sends_bag_then_player_then_st
             .unwrap();
     });
     let _ = drain_server_packet_bytes(&send_rx);
-    session.publish_inventory_position_changes_like_cpp(&[
-        (INVENTORY_SLOT_BAG_START, 1),
-        (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_CHEST),
-        (INVENTORY_SLOT_BAG_START, 1),
-        (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_CHEST),
-    ]);
+    publish_inv_pos_changes(
+        &mut session,
+        &[
+            (INVENTORY_SLOT_BAG_START, 1),
+            (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_CHEST),
+            (INVENTORY_SLOT_BAG_START, 1),
+            (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_CHEST),
+        ],
+    );
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 3);
     for bytes in &packets {
@@ -133,22 +136,25 @@ fn inventory_position_publication_without_gear_uses_current_map_and_no_stats() {
     );
     session.set_player_map_position_like_cpp(489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
-    session.publish_inventory_position_changes_like_cpp(&[
-        (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-        (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-    ]);
+    publish_inv_pos_changes(
+        &mut session,
+        &[
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+        ],
+    );
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(u16::from_le_bytes([packets[0][6], packets[0][7]]), 489);
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.publish_inventory_position_changes_like_cpp(&[(
-        INVENTORY_SLOT_BAG_0,
-        INVENTORY_SLOT_ITEM_START,
-    )]);
+    publish_inv_pos_changes(
+        &mut session,
+        &[(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+    );
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(u16::from_le_bytes([packets[0][6], packets[0][7]]), 571);
-    session.publish_inventory_position_changes_like_cpp(&[]);
+    publish_inv_pos_changes(&mut session, &[]);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }
 
@@ -175,9 +181,9 @@ fn inventory_position_publication_bag_slot_does_not_reconstruct_no_handle_fixtur
             .is_some()
     );
     let _ = drain_server_packet_bytes(&send_rx);
-    session.publish_inventory_position_changes_like_cpp(&[
-        (INVENTORY_SLOT_BAG_START, 1),
-        (INVENTORY_SLOT_BAG_START, 1),
-    ]);
+    publish_inv_pos_changes(
+        &mut session,
+        &[(INVENTORY_SLOT_BAG_START, 1), (INVENTORY_SLOT_BAG_START, 1)],
+    );
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }

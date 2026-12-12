@@ -336,13 +336,13 @@ fn load_character_reputation_rows_like_cpp_merges_rows_after_identity_and_store(
 #[test]
 fn load_seasonal_quest_status_clears_stale_state_and_resets_changed_on_empty_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(9, 12_345, 100);
+    seed_seasonal_quest(&mut session, 9, 12_345, 100);
     session
         .quest_state
         .fixture_set_seasonal_quest_changed_like_cpp(true);
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp([], Some(&quest_store), None);
+    let outcome = load_seasonal_quests(&mut session, [], Some(&quest_store), None);
 
     assert!(
         session
@@ -364,7 +364,8 @@ fn load_seasonal_quest_status_valid_row_populates_and_blocks_can_take_like_cpp()
     let quest_store = wow_data::quest::QuestStore::from_quests_like_cpp([quest.clone()]);
     let quest_v2_store = seasonal_quest_v2_store_like_cpp([(12_345, 65)]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,
@@ -395,7 +396,8 @@ fn load_seasonal_quest_status_missing_quest_v2_store_inserts_but_skips_bit_like_
     let (mut session, _, _) = make_session();
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,
@@ -419,7 +421,8 @@ fn load_seasonal_quest_status_zero_unique_bit_inserts_but_skips_bit_like_cpp() {
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
     let quest_v2_store = seasonal_quest_v2_store_like_cpp([(12_345, 0)]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,
@@ -443,7 +446,8 @@ fn load_seasonal_quest_status_repeated_bit_counts_no_change_like_cpp() {
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
     let quest_v2_store = seasonal_quest_v2_store_like_cpp([(12_345, 65)]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [
             SeasonalQuestStatusDbRowLikeCpp {
                 quest_id: 12_345,
@@ -472,7 +476,8 @@ fn initial_canonical_player_preserves_loaded_seasonal_unique_bit_like_cpp() {
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
     let quest_v2_store = seasonal_quest_v2_store_like_cpp([(12_345, 65)]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,
@@ -493,7 +498,8 @@ fn load_seasonal_quest_status_skips_missing_quest_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest_store = seasonal_quest_store_like_cpp([1]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 2,
             event_id: 9,
@@ -521,7 +527,8 @@ fn load_seasonal_quest_status_duplicate_event_quest_last_row_wins_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [
             SeasonalQuestStatusDbRowLikeCpp {
                 quest_id: 12_345,
@@ -552,7 +559,8 @@ fn load_seasonal_quest_status_event_out_of_range_is_skipped_not_truncated_like_c
     let (mut session, _, _) = make_session();
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: u32::from(u16::MAX) + 1,
@@ -574,7 +582,8 @@ fn load_seasonal_quest_status_negative_completed_time_is_skipped_like_cpp() {
     let (mut session, _, _) = make_session();
     let quest_store = seasonal_quest_store_like_cpp([12_345]);
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,
@@ -595,7 +604,8 @@ fn load_seasonal_quest_status_negative_completed_time_is_skipped_like_cpp() {
 fn load_seasonal_quest_status_without_quest_store_skips_rows_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    let outcome = session.load_seasonal_quest_status_like_cpp(
+    let outcome = load_seasonal_quests(
+        &mut session,
         [SeasonalQuestStatusDbRowLikeCpp {
             quest_id: 12_345,
             event_id: 9,

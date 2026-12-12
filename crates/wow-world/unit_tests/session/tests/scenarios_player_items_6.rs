@@ -240,8 +240,7 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    let update = session
-        .add_temporary_item_appearance_like_cpp(65, item_guid_1)
+    let update = add_temp_item_appearance(&mut session, 65, item_guid_1)
         .expect("first temporary provider should add conditional transmog");
     let active = update
         .active_player_data
@@ -253,11 +252,7 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
     );
     assert_eq!(session.has_item_appearance_like_cpp(65), (true, true));
 
-    assert!(
-        session
-            .add_temporary_item_appearance_like_cpp(65, item_guid_2)
-            .is_none()
-    );
+    assert!(add_temp_item_appearance(&mut session, 65, item_guid_2).is_none());
     assert_eq!(
         session.items_providing_temporary_appearance_like_cpp(65),
         HashSet::from([item_guid_1, item_guid_2])
@@ -283,11 +278,9 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
     );
     assert_eq!(session.has_item_appearance_like_cpp(65), (false, false));
 
-    session
-        .add_temporary_item_appearance_like_cpp(65, item_guid_1)
+    add_temp_item_appearance(&mut session, 65, item_guid_1)
         .expect("temporary appearance can be re-added");
-    let update = session
-        .add_item_appearance_like_cpp(65)
+    let update = add_item_appearance(&mut session, 65)
         .expect("permanent appearance should remove matching temporary appearance");
     let active = update
         .active_player_data
@@ -622,8 +615,7 @@ fn add_item_appearance_records_transmog_criteria_like_cpp() {
         .represented_temporary_item_appearances_like_cpp
         .insert(96, HashSet::from([ObjectGuid::create_item(1, 902)]));
 
-    session
-        .add_item_appearance_like_cpp(65)
+    add_item_appearance(&mut session, 65)
         .expect("first permanent piece should update transmog state");
     assert_eq!(
         session
@@ -638,9 +630,7 @@ fn add_item_appearance_records_transmog_criteria_like_cpp() {
     session
         .inventory
         .clear_represented_transmog_criteria_events_for_test_like_cpp();
-    session
-        .add_item_appearance_like_cpp(96)
-        .expect("second permanent piece should complete the set");
+    add_item_appearance(&mut session, 96).expect("second permanent piece should complete the set");
     assert_eq!(
         session
             .inventory

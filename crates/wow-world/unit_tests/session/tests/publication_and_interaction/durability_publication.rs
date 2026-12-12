@@ -59,14 +59,8 @@ fn native_durability_values_are_owner_only_batched_before_player_and_consumed_on
         peer.with_owned_player_mut_like_cpp(|player| player.clear_data_changes())
             .unwrap();
 
-        assert_eq!(
-            owner.apply_represented_durability_loss_all_like_cpp(0.1, false),
-            1
-        );
-        assert_eq!(
-            owner.apply_represented_durability_loss_all_like_cpp(0.25, false),
-            1
-        );
+        assert_eq!(apply_durability_loss_all(&mut owner, 0.1, false), 1);
+        assert_eq!(apply_durability_loss_all(&mut owner, 0.25, false), 1);
         if include_player_delta {
             owner
                 .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_health(77))

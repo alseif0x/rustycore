@@ -63,7 +63,8 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         Some(true)
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_inventory_item_remove_side_effects_like_cpp(
+    assert!(!apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         item_guid,
@@ -92,7 +93,8 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
             .is_empty()
     );
     assert!(drain_server_opcodes(&send_rx).is_empty());
-    assert!(!session.apply_inventory_item_store_side_effects_like_cpp(
+    assert!(!apply_inv_store_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         item_guid
@@ -129,7 +131,8 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
-    let _ = session.apply_inventory_item_remove_side_effects_like_cpp(
+    let _ = apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_MAINHAND,
         guid,
@@ -143,7 +146,8 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id,
         0
     );
-    let _ = session.apply_inventory_item_store_side_effects_like_cpp(
+    let _ = apply_inv_store_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_MAINHAND,
         guid,
@@ -204,7 +208,8 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
         item.set_max_durability(40);
         item.set_durability(0);
     });
-    assert!(!session.apply_inventory_item_store_side_effects_like_cpp(
+    assert!(!apply_inv_store_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_CHEST,
         guid
@@ -225,7 +230,8 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
             apply: true
         },]
     );
-    assert!(!session.apply_inventory_item_remove_side_effects_like_cpp(
+    assert!(!apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_CHEST,
         guid,
@@ -292,13 +298,15 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_inventory_item_remove_side_effects_like_cpp(
+    assert!(!apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_MAINHAND,
         item_guid,
         &[EnchantmentSlot::EnhancementTemporary]
     ));
-    assert!(!session.apply_inventory_item_store_side_effects_like_cpp(
+    assert!(!apply_inv_store_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_MAINHAND,
         item_guid

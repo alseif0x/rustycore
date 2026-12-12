@@ -381,7 +381,7 @@ fn add_active_quest(session: &mut WorldSession, quest_id: u32) {
             })
         })
     } else {
-        session.first_free_quest_slot_like_cpp()
+        first_free_quest_slot(&session)
     }
     .unwrap_or(0);
     add_active_quest_in_slot(session, quest_id, slot);

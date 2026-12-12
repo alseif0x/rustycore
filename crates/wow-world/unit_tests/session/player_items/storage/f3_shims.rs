@@ -119,6 +119,7 @@ impl WorldSession {
             return false;
         }
 
-        self.record_represented_item_mods_like_cpp(item_guid, slot, false) != 0
+        wow_world_inventory::record_represented_item_mods_like_cpp(self, item_guid, slot, false)
+            != 0
     }
 }
