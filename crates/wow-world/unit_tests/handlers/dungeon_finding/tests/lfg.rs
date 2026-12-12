@@ -9,6 +9,7 @@ use crate::handlers::dungeon_finding::{
     LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP, LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP,
     LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP,
 };
+use crate::handlers::test_support::session_helpers::df_get_system_info;
 use crate::handlers::test_support::session_helpers::set_loaded_identity;
 
 #[tokio::test]
@@ -19,7 +20,7 @@ async fn df_get_system_info_player_sends_empty_player_info_like_cpp_without_lfg_
     request.write_bit(false); // PartyIndex.HasValue
     request.flush_bits();
 
-    session.handle_df_get_system_info(request).await;
+    df_get_system_info(&mut session, request).await;
 
     let bytes = send_rx.try_recv().expect("LFG player info packet");
     assert_eq!(
@@ -211,7 +212,7 @@ async fn df_get_system_info_party_without_group_is_silent_like_cpp() {
     request.write_bit(false); // PartyIndex.HasValue
     request.flush_bits();
 
-    session.handle_df_get_system_info(request).await;
+    df_get_system_info(&mut session, request).await;
 
     assert!(send_rx.try_recv().is_err());
 }

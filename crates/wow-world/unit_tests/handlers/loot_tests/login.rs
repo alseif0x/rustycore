@@ -16,8 +16,8 @@ fn retired_object_authority_releases_every_session_window_like_cpp() {
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     authority.retire_like_cpp();
-    first.close_retired_active_loot_windows_like_cpp(first_guid);
-    second.close_retired_active_loot_windows_like_cpp(second_guid);
+    close_retired_loot_windows(&mut first, first_guid);
+    close_retired_loot_windows(&mut second, second_guid);
 
     for (session, owner_guid) in [(&first, owner), (&second, owner)] {
         assert!(!session.loot.has_active_loot_view_owner_like_cpp(owner_guid));

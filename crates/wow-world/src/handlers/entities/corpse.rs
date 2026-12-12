@@ -12,11 +12,6 @@
 use tracing::warn;
 use wow_constants::ConditionType;
 
-#[cfg(test)]
-use wow_packet::ClientPacket;
-#[cfg(test)]
-use wow_packet::packets::misc::PortGraveyard;
-
 mod host;
 
 impl crate::session::WorldSession {
@@ -108,7 +103,3 @@ impl crate::session::WorldSession {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/entities/corpse/test_only.rs"]
-mod test_only;

@@ -190,14 +190,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::character::account",
           "trait_path": null,
           "cfg": [],
@@ -214,14 +206,6 @@
           "trait_path": null,
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::character::bank::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::character::character_handler_host",
@@ -271,21 +255,7 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::character::items::equipment_sets",
-          "trait_path": null,
-          "cfg": [],
-          "source_class": "production"
-        },
-        {
           "module": "crate::handlers::character::items::equipment_sets::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::character::items::handlers::test_only",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -311,26 +281,10 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::character::query::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::character::stats",
           "trait_path": null,
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::character::stats_queries",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::character::stats_update",
@@ -373,31 +327,7 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::chat::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::collections::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::combat::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::dungeon_finding",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -447,14 +377,6 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::entities::corpse::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::entities::gameobject",
           "trait_path": null,
           "cfg": [
@@ -486,22 +408,6 @@
         },
         {
           "module": "crate::handlers::entities::player::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::group::ops_1::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::group::ops_2",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -549,34 +455,10 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::loot::authority::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::loot::claims::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::loot::claims::release",
           "trait_path": null,
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::loot::claims::release::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::loot::fanout::f3_shims",
@@ -591,22 +473,6 @@
           "trait_path": "LootHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::loot::persistence::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::loot::requests::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::loot::requests::test_support",
@@ -751,14 +617,6 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::quest::state::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::quest_item_storage_host",
           "trait_path": "QuestItemStorageHostLikeCpp",
           "cfg": [],
@@ -771,23 +629,7 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::spell::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::spell::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::support::session_shims",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -799,22 +641,6 @@
           "trait_path": "TalentHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::talent::state",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::talent::state::test_only",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::test_shims",
@@ -875,14 +701,6 @@
           "trait_path": "VoidStorageSessionHostLikeCpp",
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::player::quest_persistence_projection::f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::profession",
@@ -1720,22 +1538,6 @@
           ]
         },
         {
-          "module": "crate::handlers::calendar::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_calendar_get_num_pending",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_calendar_get_num_pending (& mut self , _pkt : wow_packet :: WorldPacket ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::character::account",
           "trait_path": null,
           "kind": "method",
@@ -2080,22 +1882,6 @@
           "signature": "fn send_show_bank_like_cpp (& mut self , banker_guid : ObjectGuid)",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character::bank::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_change_bank_bag_slot_flag",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_change_bank_bag_slot_flag (& mut self , packet : ChangeBankBagSlotFlag)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "external_impl",
             "visible"
@@ -2614,22 +2400,6 @@
           ]
         },
         {
-          "module": "crate::handlers::character::items::equipment_sets",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_save_equipment_set",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_save_equipment_set (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::character::items::equipment_sets::test_only",
           "trait_path": null,
           "kind": "method",
@@ -2684,22 +2454,6 @@
           "name": "handle_use_equipment_set",
           "visibility": "pub (crate)",
           "signature": "async fn handle_use_equipment_set (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character::items::handlers::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_cancel_temp_enchantment",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_cancel_temp_enchantment (& mut self , cancel : CancelTempEnchantment)",
           "cfg": [
             "cfg (test)"
           ],
@@ -3080,22 +2834,6 @@
           ]
         },
         {
-          "module": "crate::handlers::character::query::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_item_text_query",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_item_text_query (& mut self , query : ItemTextQuery)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::character::stats",
           "trait_path": null,
           "kind": "method",
@@ -3120,22 +2858,6 @@
           "signature": "fn stats_application_cx_like_cpp (& mut self ,) -> wow_world_inventory :: CharacterStatsApplicationCxLikeCpp < '_ >",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character::stats_queries",
-          "trait_path": null,
-          "kind": "method",
-          "name": "level_up_stat_deltas_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn level_up_stat_deltas_like_cpp (& mut self , new_level : u8 ,) -> Option < (i32 , [i32 ; 5]) >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "external_impl",
             "visible"
@@ -4721,22 +4443,6 @@
           ]
         },
         {
-          "module": "crate::handlers::chat::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_text_emote",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_text_emote (& mut self , pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::collections::test_shims",
           "trait_path": null,
           "kind": "method",
@@ -4822,38 +4528,6 @@
           "name": "handle_toy_clear_fanfare",
           "visibility": "pub (crate)",
           "signature": "async fn handle_toy_clear_fanfare (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::combat::test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_attack_stop",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_attack_stop (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::dungeon_finding",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_df_get_system_info",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_df_get_system_info (& mut self , pkt : wow_packet :: WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],
@@ -5615,22 +5289,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::entities::corpse::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "try_handle_client_port_graveyard_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn try_handle_client_port_graveyard_like_cpp (& mut self , mut pkt : wow_packet :: WorldPacket ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {
@@ -6450,38 +6108,6 @@
           ]
         },
         {
-          "module": "crate::handlers::group::ops_1::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "persist_group_intents_like_cpp",
-          "visibility": "pub (in crate :: handlers :: group)",
-          "signature": "async fn persist_group_intents_like_cpp (& self , group_guid : u64 , intents : Vec < GroupPersistenceIntentLikeCpp > ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::group::ops_2",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_clear_raid_marker",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_clear_raid_marker (& mut self , mut pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::group::test_shims",
           "trait_path": null,
           "kind": "method",
@@ -7070,38 +6696,6 @@
           ]
         },
         {
-          "module": "crate::handlers::loot::authority::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "request_represented_remote_master_loot_give_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn request_represented_remote_master_loot_give_like_cpp (& self , target : ObjectGuid , owner_guid : ObjectGuid , loot_obj : ObjectGuid , loot_list_id : u8 , dungeon_encounter_id : u32 , entry : LootEntry , claim : Option < LootClaimLease > ,) -> wow_world_core :: session :: mailbox :: MasterLootGiveResult",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot::claims::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "record_represented_gameobject_chest_release_metadata_like_cpp",
-          "visibility": "pub (in crate :: handlers :: loot)",
-          "signature": "fn record_represented_gameobject_chest_release_metadata_like_cpp (& mut self , gameobject_guid : ObjectGuid , source : GameObjectLootSource ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::loot::claims::release",
           "trait_path": null,
           "kind": "method",
@@ -7138,22 +6732,6 @@
           "signature": "fn loot_release_cx_like_cpp (& mut self ,) -> wow_world_loot_ops :: LootReleaseCxLikeCpp < '_ >",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot::claims::release::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_represented_gameobject_loot_release_like_cpp",
-          "visibility": "pub (in crate :: handlers :: loot)",
-          "signature": "fn apply_represented_gameobject_loot_release_like_cpp (& mut self , guid : ObjectGuid , player_guid : ObjectGuid , selected_pool_looted : bool , whole_object_fully_looted : bool ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "external_impl",
             "visible"
@@ -7665,38 +7243,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot::persistence::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "retire_committed_destroyed_item_loot_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn retire_committed_destroyed_item_loot_like_cpp (& mut self , item_guid : ObjectGuid , player_guid : ObjectGuid ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::loot::requests::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "close_retired_active_loot_windows_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn close_retired_active_loot_windows_like_cpp (& mut self , player_guid : ObjectGuid)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {
@@ -9901,22 +9447,6 @@
           ]
         },
         {
-          "module": "crate::handlers::quest::state::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "get_quest_slot_quest_id_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn get_quest_slot_quest_id_like_cpp (& self , slot : u8) -> Option < u32 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::quest_item_storage_host",
           "trait_path": "QuestItemStorageHostLikeCpp",
           "kind": "method",
@@ -10127,22 +9657,6 @@
           ]
         },
         {
-          "module": "crate::handlers::spell::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "try_handle_cancel_mod_speed_no_control_auras_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn try_handle_cancel_mod_speed_no_control_auras_like_cpp (& mut self , mut pkt : wow_packet :: WorldPacket ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::spell::test_shims",
           "trait_path": null,
           "kind": "method",
@@ -10335,22 +9849,6 @@
           ]
         },
         {
-          "module": "crate::handlers::support::session_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_gm_ticket_get_case_status",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_gm_ticket_get_case_status (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::talent::host",
           "trait_path": "TalentHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "kind": "method",
@@ -10376,38 +9874,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::talent::state",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_confirm_respec_wipe",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_confirm_respec_wipe (& mut self , packet : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::talent::state::test_only",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_learn_talents",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_learn_talents (& mut self , talent_tabs : & wow_data :: TalentTabStore , mut packet : WorldPacket ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {
@@ -11102,22 +10568,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::player::quest_persistence_projection::f3_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_status_persistence_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_status_persistence_like_cpp (& self , status : & PlayerQuestStatus ,) -> wow_persistence :: QuestStatusPersistenceLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {

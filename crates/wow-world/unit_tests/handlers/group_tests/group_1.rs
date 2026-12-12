@@ -4,7 +4,9 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_loaded_player_name};
+use crate::handlers::test_support::session_helpers::{
+    persist_group_intents, set_loaded_identity, set_loaded_player_name,
+};
 
 #[test]
 fn party_update_serializes_raid_group_flag_like_cpp() {
@@ -36,20 +38,20 @@ async fn represented_group_persistence_seam_preserves_intent_order_and_sequentia
     );
     session.set_represented_group_persistence_port_like_cpp(port.clone());
 
-    session
-        .persist_group_intents_like_cpp(
-            99,
-            vec![
-                wow_social::group::GroupPersistenceIntentLikeCpp::DeleteMember {
-                    member_guid: ObjectGuid::create_player(1, 42),
-                },
-                wow_social::group::GroupPersistenceIntentLikeCpp::UpdateLeader {
-                    db_store_id: 99,
-                    leader_guid: ObjectGuid::create_player(1, 77),
-                },
-            ],
-        )
-        .await;
+    persist_group_intents(
+        &session,
+        99,
+        vec![
+            wow_social::group::GroupPersistenceIntentLikeCpp::DeleteMember {
+                member_guid: ObjectGuid::create_player(1, 42),
+            },
+            wow_social::group::GroupPersistenceIntentLikeCpp::UpdateLeader {
+                db_store_id: 99,
+                leader_guid: ObjectGuid::create_player(1, 77),
+            },
+        ],
+    )
+    .await;
 
     assert_eq!(
         port.requests.lock().unwrap().as_slice(),
@@ -78,12 +80,12 @@ async fn represented_group_persistence_seam_accepts_typed_prefix_failure_without
     );
     session.set_represented_group_persistence_port_like_cpp(port.clone());
 
-    session
-        .persist_group_intents_like_cpp(
-            99,
-            vec![wow_social::group::GroupPersistenceIntentLikeCpp::DeleteGroup { db_store_id: 99 }],
-        )
-        .await;
+    persist_group_intents(
+        &session,
+        99,
+        vec![wow_social::group::GroupPersistenceIntentLikeCpp::DeleteGroup { db_store_id: 99 }],
+    )
+    .await;
 
     assert_eq!(port.requests.lock().unwrap().len(), 1);
 }

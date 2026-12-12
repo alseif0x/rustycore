@@ -52,7 +52,6 @@ pub(crate) mod loot_test_reexports {
         LOOT_MODE_DEFAULT_LIKE_CPP, LOOT_MODE_JUNK_FISH_LIKE_CPP, LootClaimPersistenceWorkerError,
         RepresentedGameObjectLootInstallObservationLikeCpp,
         generated_creature_loot_item_to_entry_like_cpp,
-        record_represented_gameobject_chest_release_metadata_like_cpp,
         represented_gameobject_loot_install_observation_like_cpp,
         represented_loot_object_guid_like_cpp, spawn_loot_claim_persistence_worker_like_cpp,
         spawn_loot_item_persistence_worker_like_cpp,

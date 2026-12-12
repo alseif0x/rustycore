@@ -5,8 +5,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::{
-    known_spells, learn_dep_spell, mark_talents_loaded, mutate_quest_gameplay, quest_gameplay_snap,
-    set_at_login_flags, set_known_spells, set_player_gold, talents_loaded,
+    confirm_respec_wipe, known_spells, learn_dep_spell, learn_talents, mark_talents_loaded,
+    mutate_quest_gameplay, quest_gameplay_snap, set_at_login_flags, set_known_spells,
+    set_player_gold, talents_loaded,
 };
 
 #[tokio::test]
@@ -17,12 +18,11 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
     mark_talents_loaded(&mut session);
     set_player_gold(&mut session, 20_000);
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     let reset_update = send_rx
         .try_recv()
@@ -526,9 +526,12 @@ async fn learn_talents_delegates_each_id_as_rank_zero_like_cpp() {
         install_test_talent_store(&mut session, &[(101, 0, 50_101), (202, 0, 50_202)]);
     mark_talents_loaded(&mut session);
 
-    session
-        .handle_learn_talents(&talent_tabs, learn_talents_packet(&[101, 202]))
-        .await;
+    learn_talents(
+        &mut session,
+        &talent_tabs,
+        learn_talents_packet(&[101, 202]),
+    )
+    .await;
 
     let first = send_rx
         .try_recv()

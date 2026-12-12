@@ -5,10 +5,3 @@
 
 //! Durable loot persistence: the bodies and workers moved to
 //! `wow_world_loot_ops` (#1363 slice 5b); the unit-test entry points stay.
-
-#[cfg(test)]
-use super::*;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/loot/persistence/f3_shims.rs"]
-mod f3_shims;

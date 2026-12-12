@@ -7,7 +7,7 @@ use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::{
-    mark_talents_loaded, set_at_login_flags, set_player_gold,
+    confirm_respec_wipe, mark_talents_loaded, set_at_login_flags, set_player_gold,
 };
 
 #[tokio::test]
@@ -62,12 +62,11 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
             .is_some_and(|overrides| overrides.contains(&70_101))
     );
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     assert!(
         drain_sent_packets(&send_rx)
@@ -148,12 +147,11 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
     mark_talents_loaded(&mut session);
     set_player_gold(&mut session, 20_000);
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     let _reset_update = send_rx
         .try_recv()
@@ -216,12 +214,11 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     let buy_failed = send_rx
         .try_recv()
@@ -324,12 +321,11 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
     );
     session.set_loot_money_persistence_test_result_like_cpp(false);
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -456,12 +452,11 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
             .contains_key(&feign_slot)
     );
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     let _aura_removed = send_rx
         .try_recv()
@@ -537,12 +532,14 @@ async fn confirm_respec_wipe_rejects_non_talent_reset_like_cpp() {
     let trainer = test_creature_guid(78);
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(
             trainer,
             wow_packet::packets::talent::SPEC_RESET_PET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(
         session
@@ -557,12 +554,11 @@ async fn confirm_respec_wipe_rejects_non_trainer_like_cpp() {
     let vendor = test_creature_guid(79);
     register_test_trainer(&mut session, vendor, NPCFlags1::VENDOR.bits());
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            vendor,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(vendor, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     assert!(
         session
@@ -578,12 +574,11 @@ async fn confirm_respec_wipe_rejects_low_level_like_cpp() {
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
     session.set_player_level_like_cpp(14);
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     assert!(
         session
@@ -601,12 +596,11 @@ async fn confirm_respec_wipe_rejects_mismatched_trainer_class_like_cpp() {
     mark_talents_loaded(&mut session);
     set_player_gold(&mut session, 20_000);
 
-    session
-        .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
-            trainer,
-            SPEC_RESET_TALENTS_LIKE_CPP,
-        ))
-        .await;
+    confirm_respec_wipe(
+        &mut session,
+        confirm_respec_wipe_packet(trainer, SPEC_RESET_TALENTS_LIKE_CPP),
+    )
+    .await;
 
     assert!(
         session

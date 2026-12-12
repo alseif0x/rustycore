@@ -390,7 +390,8 @@ async fn remote_master_loot_command_transports_and_commits_claim_like_cpp() {
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
 
-    let request = first.request_represented_remote_master_loot_give_like_cpp(
+    let request = req_remote_master_loot_give(
+        &first,
         second_guid,
         owner,
         represented_loot_object_guid_like_cpp(owner),

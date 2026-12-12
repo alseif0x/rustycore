@@ -2,7 +2,3 @@
 //!
 //! The inherent `WorldSession` impl is divided by responsibility under
 //! #662; every method keeps its original body.
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/group/ops_1/f3_shims.rs"]
-mod f3_shims;

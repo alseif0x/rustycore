@@ -38,9 +38,6 @@ mod ops_2;
 #[allow(unused_imports)]
 pub use ops_2::*;
 
-/// Test-only entry points for the moved chat handlers.
-mod test_shims;
-
 #[path = "../../unit_tests/handlers/chat/tests/mod.rs"]
 mod tests;
 

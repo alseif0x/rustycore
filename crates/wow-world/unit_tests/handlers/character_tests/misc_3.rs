@@ -377,9 +377,7 @@ async fn cancel_temp_enchantment_ignores_missing_enchant_like_cpp() {
     session.set_player_guid(Some(player_guid));
     let item_guid = insert_cancel_temp_enchant_test_item(&mut session, player_guid, 15, 0);
 
-    session
-        .handle_cancel_temp_enchantment(CancelTempEnchantment { slot: 15 })
-        .await;
+    cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 15 }).await;
 
     let item = session
         .inventory_item_objects_like_cpp()

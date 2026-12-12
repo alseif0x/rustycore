@@ -5,6 +5,9 @@
 //! handler tests live in `wow-world-social/unit_tests/chat_tests/`).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    cal_get_num_pending, gm_ticket_get_case_status,
+};
 
 #[tokio::test]
 async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connect_to() {
@@ -16,12 +19,8 @@ async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connec
     session
         .handle_lfg_list_get_status(WorldPacket::new_empty())
         .await;
-    session
-        .handle_calendar_get_num_pending(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_gm_ticket_get_case_status(WorldPacket::new_empty())
-        .await;
+    cal_get_num_pending(&mut session, WorldPacket::new_empty()).await;
+    gm_ticket_get_case_status(&mut session, WorldPacket::new_empty()).await;
     session
         .handle_request_raid_info(WorldPacket::new_empty())
         .await;

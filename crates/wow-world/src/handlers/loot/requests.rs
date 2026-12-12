@@ -12,7 +12,3 @@ use super::*;
 #[cfg(test)]
 #[path = "../../../unit_tests/handlers/loot/requests/test_support.rs"]
 mod test_support;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/loot/requests/f3_shims.rs"]
-mod f3_shims;

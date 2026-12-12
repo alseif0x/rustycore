@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::clear_raid_marker;
 
 #[tokio::test]
 async fn raid_target_party_index_instance_does_not_fall_back_to_home_like_cpp() {
@@ -124,9 +125,7 @@ async fn clear_raid_marker_removes_one_slot_and_fanouts_like_cpp() {
     );
     session.set_player_registry(player_registry);
 
-    session
-        .handle_clear_raid_marker(clear_raid_marker_packet(1))
-        .await;
+    clear_raid_marker(&mut session, clear_raid_marker_packet(1)).await;
 
     assert_eq!(
         group_registry
@@ -168,9 +167,7 @@ async fn clear_raid_marker_id_eight_removes_all_like_cpp() {
     );
     session.set_player_registry(player_registry);
 
-    session
-        .handle_clear_raid_marker(clear_raid_marker_packet(8))
-        .await;
+    clear_raid_marker(&mut session, clear_raid_marker_packet(8)).await;
 
     assert_eq!(
         group_registry
@@ -212,9 +209,7 @@ async fn clear_raid_marker_raid_requires_leader_or_assistant_like_cpp() {
     );
     session.set_player_registry(player_registry);
 
-    session
-        .handle_clear_raid_marker(clear_raid_marker_packet(3))
-        .await;
+    clear_raid_marker(&mut session, clear_raid_marker_packet(3)).await;
 
     assert_eq!(
         group_registry

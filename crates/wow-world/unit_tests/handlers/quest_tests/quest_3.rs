@@ -649,11 +649,8 @@ async fn quest_confirm_accept_first_free_slot_skips_occupied_slot_like_cpp() {
         .expect("accepted Player quest should be inserted into first free slot");
     assert_eq!(status.slot, 1);
     assert_eq!(status.status, QUEST_STATUS_INCOMPLETE_LIKE_CPP);
-    assert_eq!(
-        session.get_quest_slot_quest_id_like_cpp(0),
-        Some(occupied_quest_id)
-    );
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(1), Some(quest_id));
+    assert_eq!(quest_slot_quest_id(&session, 0), Some(occupied_quest_id));
+    assert_eq!(quest_slot_quest_id(&session, 1), Some(quest_id));
     let registry = session.player_registry().expect("test installs registry");
     let snapshot = registry
         .loot_player_context(receiver_guid)

@@ -30,7 +30,8 @@ async fn process_pending_shared_chest_restock_syncs_state_to_same_map_viewers_li
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_chest_release_metadata_like_cpp(
+    record_go_chest_release_meta(
+        &mut session,
         chest_guid,
         GameObjectLootSource {
             loot_id: 7_002,

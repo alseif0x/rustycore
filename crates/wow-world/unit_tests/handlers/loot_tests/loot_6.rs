@@ -287,12 +287,7 @@ fn partial_gathering_node_release_does_not_run_on_loot_release_state_like_cpp() 
         GAMEOBJECT_TYPE_GATHERING_NODE as u8,
     );
 
-    session.apply_represented_gameobject_loot_release_like_cpp(
-        gathering_node,
-        player_guid,
-        false,
-        false,
-    );
+    apply_go_loot_release(&mut session, gathering_node, player_guid, false, false);
 
     let state = session
         .world_entities

@@ -170,7 +170,7 @@ fn native_quest_log_missing_slot_does_not_block_incomplete_status_like_cpp() {
         .status_like_cpp(quest_id)
         .expect("quest status persists without a live QuestLog row");
     assert_eq!(status.status, QUEST_STATUS_INCOMPLETE_LIKE_CPP);
-    assert_eq!(session.get_quest_slot_quest_id_like_cpp(0), None);
+    assert_eq!(quest_slot_quest_id(&session, 0), None);
 }
 
 /// An unavailable Rust catalog is not evidence that every persisted quest is

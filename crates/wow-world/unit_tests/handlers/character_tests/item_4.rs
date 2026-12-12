@@ -427,24 +427,28 @@ async fn change_bank_bag_slot_flag_toggles_flag_after_banker_activation_like_cpp
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
-    session
-        .handle_change_bank_bag_slot_flag(ChangeBankBagSlotFlag {
+    change_bank_bag_slot_flag(
+        &mut session,
+        ChangeBankBagSlotFlag {
             slot: 2,
             flag: 4,
             enabled: true,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(16));
     assert!(send_rx.try_recv().is_ok(), "flag update should be sent");
 
-    session
-        .handle_change_bank_bag_slot_flag(ChangeBankBagSlotFlag {
+    change_bank_bag_slot_flag(
+        &mut session,
+        ChangeBankBagSlotFlag {
             slot: 2,
             flag: 4,
             enabled: false,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
     assert!(
@@ -457,13 +461,15 @@ async fn change_bank_bag_slot_flag_toggles_flag_after_banker_activation_like_cpp
 async fn change_bank_bag_slot_flag_rejects_without_current_bank_like_cpp() {
     let (mut session, send_rx, _canonical) = make_bank_slot_session(1);
 
-    session
-        .handle_change_bank_bag_slot_flag(ChangeBankBagSlotFlag {
+    change_bank_bag_slot_flag(
+        &mut session,
+        ChangeBankBagSlotFlag {
             slot: 2,
             flag: 4,
             enabled: true,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
     assert!(send_rx.try_recv().is_err());
@@ -476,13 +482,15 @@ async fn change_bank_bag_slot_flag_rejects_invalid_slot_like_cpp() {
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
-    session
-        .handle_change_bank_bag_slot_flag(ChangeBankBagSlotFlag {
+    change_bank_bag_slot_flag(
+        &mut session,
+        ChangeBankBagSlotFlag {
             slot: 7,
             flag: 4,
             enabled: true,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(6), Some(0));
@@ -532,9 +540,7 @@ async fn item_text_query_missing_item_sends_cpp_invalid_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let item_guid = ObjectGuid::create_world_object(HighGuid::Item, 0, 1, 0, 0, 700, 1);
 
-    session
-        .handle_item_text_query(ItemTextQuery { id: item_guid })
-        .await;
+    item_text_query(&mut session, ItemTextQuery { id: item_guid }).await;
 
     let bytes = send_rx.try_recv().expect("item text response");
     assert_eq!(
@@ -557,9 +563,7 @@ async fn item_text_query_inventory_item_sends_text_like_cpp() {
     item.set_text("abc");
     insert_inv_item_obj(&mut session, item);
 
-    session
-        .handle_item_text_query(ItemTextQuery { id: item_guid })
-        .await;
+    item_text_query(&mut session, ItemTextQuery { id: item_guid }).await;
 
     let bytes = send_rx.try_recv().expect("item text response");
     assert_eq!(
@@ -580,9 +584,7 @@ async fn cancel_temp_enchantment_clears_equipped_temporary_enchant_like_cpp() {
     session.set_player_guid(Some(player_guid));
     let item_guid = insert_cancel_temp_enchant_test_item(&mut session, player_guid, 15, 901);
 
-    session
-        .handle_cancel_temp_enchantment(CancelTempEnchantment { slot: 15 })
-        .await;
+    cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 15 }).await;
 
     let item = session
         .inventory_item_objects_like_cpp()
@@ -601,9 +603,7 @@ async fn cancel_temp_enchantment_ignores_non_equipment_slot_like_cpp() {
     session.set_player_guid(Some(player_guid));
     let item_guid = insert_cancel_temp_enchant_test_item(&mut session, player_guid, 36, 902);
 
-    session
-        .handle_cancel_temp_enchantment(CancelTempEnchantment { slot: 36 })
-        .await;
+    cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 36 }).await;
 
     let item = session
         .inventory_item_objects_like_cpp()

@@ -179,7 +179,3 @@ impl WorldSession {
         self.send_packet(&QuestGiverStatusMultiple { statuses });
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/character/query/test_only.rs"]
-mod test_only;

@@ -6,10 +6,3 @@
 //! Mount for the inventory packet handler scenarios. The handler bodies moved
 //! to `wow_world_inventory::item_session` and their test entry points to
 //! `handlers/item_test_shims.rs` (#1363 slice 8c).
-
-#[cfg(test)]
-use super::*;
-
-#[cfg(test)]
-#[path = "../../../../unit_tests/handlers/character/items/handlers/test_only.rs"]
-mod test_only;
