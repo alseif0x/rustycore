@@ -39,7 +39,7 @@ use wow_handler::{PacketProcessing, SessionStatus};
 use wow_packet::packets::quest::quest_giver_status;
 
 use crate::session::{RepresentedAdventureMapStartQuestLikeCpp, WorldSession};
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use crate::session::{
     RepresentedQuestRewardMailLikeCpp, RepresentedQuestRewardReputationLikeCpp,
     RepresentedQuestRewardSpellCastLikeCpp, RepresentedQuestRewardSpellKindLikeCpp,

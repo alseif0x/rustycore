@@ -4,5 +4,5 @@
 //! Raid profile values: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(in crate::session) use wow_world_core::session::player_cuf_profile_from_packet_like_cpp;

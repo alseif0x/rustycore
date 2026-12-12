@@ -6,7 +6,7 @@
 
 #[cfg(test)]
 use super::Player;
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 use super::RepresentedForceDeselectLikeCpp;
 use super::WorldSession;
 #[cfg(test)]

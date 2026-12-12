@@ -10,7 +10,7 @@ use super::WorldSession;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::RepresentedWargameInviteAcceptanceLikeCpp;
 
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_social::RepresentedSilencePartyTalkerLikeCpp;
 #[cfg(test)]
 pub(crate) use wow_world_social::{

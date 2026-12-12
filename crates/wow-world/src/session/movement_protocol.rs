@@ -14,7 +14,7 @@ pub(crate) use wow_world_core::session::movement_protocol::{
     TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP,
 };
 
-#[cfg(any(test, feature = "test-fixtures"))]
+#[cfg(test)]
 pub(crate) use wow_world_instances::RepresentedAreaZoneCriteriaLikeCpp;
 
 #[cfg(test)]
