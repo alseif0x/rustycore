@@ -11,8 +11,6 @@
 
 #![cfg(test)]
 
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use wow_core::ObjectGuid;

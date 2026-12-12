@@ -16,8 +16,7 @@ use syn::{
 };
 
 use super::{
-    BuilderRegistrationMacro, builder_registration_macro_invocation_opcode,
-    builder_registration_macro_shape, ident_is,
+    builder_registration_macro_invocation_opcode, builder_registration_macro_shape, ident_is,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1877,7 +1876,8 @@ fn is_allowed_statement_macro_definition(item: &Item, allowed: &BTreeSet<String>
             .is_some_and(|name| allowed.contains(&super::normalized_ident(name)))
 }
 
-/// Compatibility entry point for existing Inventory callers/tests.
+/// Compatibility entry point for existing Inventory tests.
+#[cfg(test)]
 pub(crate) fn analyze_owner_source(
     package: &str,
     logical_module: &str,
