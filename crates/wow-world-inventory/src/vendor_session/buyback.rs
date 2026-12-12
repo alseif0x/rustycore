@@ -100,7 +100,7 @@ pub async fn handle_buy_back_item_with_generator_like_cpp<H: VendorSessionHostLi
         return;
     }
 
-    let (store_result, store_dest, _) = match host.plan_store_new_direct_inventory_item_at(
+    let (store_result, _, _) = match host.plan_store_new_direct_inventory_item_at(
         buyback_item.entry_id,
         runtime_item.count(),
         NULL_BAG,

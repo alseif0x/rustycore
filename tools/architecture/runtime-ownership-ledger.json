@@ -824,11 +824,11 @@
         {
           "path": "crates/world-server/src/lib.rs",
           "logical_scope": "crate",
-          "production_lines": 20413,
+          "production_lines": 20405,
           "test_lines": 19024,
-          "total_lines": 39437,
+          "total_lines": 39429,
           "owner": "world-server crate composition root, bootstrap/loaders and runtime orchestration.",
-          "latest_growth_review": "2026-12-10 #1443 S2-S4 (#1597, #1598, #1599) + warning cleanup: tightened world-server baseline after extracting wow-game-events, world-static-data, and wow-world-spawn (-14,100 prod / -14,123 test / -28,223 total lines).",
+          "latest_growth_review": "2026-12-12 #584 (#1635): tightened world-server baseline after moving MapDb2Entries store projection into wow-world-instances (-8 prod / -8 total lines).",
           "open_retirement_issues": [
             584
           ],
