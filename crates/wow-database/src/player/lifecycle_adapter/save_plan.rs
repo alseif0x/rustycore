@@ -252,43 +252,89 @@ pub(super) fn player_character_save_statements_like_cpp(
             action_type: (button.packed_action >> 24) as u8,
         }));
     }
-    if let Some(aura_spell) = &request.resurrection_sickness {
-        steps.push(Step::DeleteLifecycleAuraEffectsBySpell {
-            guid,
-            spell_id: aura_spell.spell_id,
-        });
-        steps.push(Step::DeleteLifecycleAuraFamilyBySpell {
-            guid,
-            spell_id: aura_spell.spell_id,
-        });
-        let mut aura_families = aura_spell
-            .families
+    if let Some(general_auras) = &request.general_auras {
+        // C++ `Player::_SaveAuras` (`Player.cpp:19811-19866`): delete all
+        // character_aura_effect then character_aura rows for the player, then
+        // insert every persistable active aura family in deterministic order.
+        steps.push(Step::DeleteAllPlayerAuraEffects { guid });
+        steps.push(Step::DeleteAllPlayerAuras { guid });
+
+        let sickness_spell_id = request
+            .resurrection_sickness
+            .as_ref()
+            .map(|spell| spell.spell_id);
+        let mut all_families = general_auras
             .iter()
-            .filter(|family| family.spell_id == aura_spell.spell_id)
+            .filter(|family| {
+                !matches!(family.spell_id, 8_326 | 20_584)
+                    && Some(family.spell_id) != sickness_spell_id
+            })
             .collect::<Vec<_>>();
-        aura_families.sort_by_key(|family| (family.caster_guid_binary, family.item_guid_binary));
-        for aura_family in aura_families {
-            append_lifecycle_aura_family_insert_steps(&mut steps, guid, aura_family);
+        if let Some(aura_spell) = &request.resurrection_sickness {
+            all_families.extend(
+                aura_spell
+                    .families
+                    .iter()
+                    .filter(|family| family.spell_id == aura_spell.spell_id),
+            );
         }
-    }
-    if let Some(aura_families) = &request.ghost_wisp {
-        for spell_id in [8_326, 20_584] {
-            steps.push(Step::DeleteLifecycleAuraEffectsBySpell { guid, spell_id });
-            steps.push(Step::DeleteLifecycleAuraFamilyBySpell { guid, spell_id });
+        if let Some(ghost_families) = &request.ghost_wisp {
+            all_families.extend(
+                ghost_families
+                    .iter()
+                    .filter(|family| matches!(family.spell_id, 8_326 | 20_584)),
+            );
         }
-        let mut aura_families = aura_families
-            .iter()
-            .filter(|family| matches!(family.spell_id, 8_326 | 20_584))
-            .collect::<Vec<_>>();
-        aura_families.sort_by_key(|family| {
+        all_families.sort_by_key(|family| {
             (
                 family.spell_id,
                 family.caster_guid_binary,
                 family.item_guid_binary,
             )
         });
-        for aura_family in aura_families {
+        for aura_family in all_families {
             append_lifecycle_aura_family_insert_steps(&mut steps, guid, aura_family);
+        }
+    } else {
+        if let Some(aura_spell) = &request.resurrection_sickness {
+            steps.push(Step::DeleteLifecycleAuraEffectsBySpell {
+                guid,
+                spell_id: aura_spell.spell_id,
+            });
+            steps.push(Step::DeleteLifecycleAuraFamilyBySpell {
+                guid,
+                spell_id: aura_spell.spell_id,
+            });
+            let mut aura_families = aura_spell
+                .families
+                .iter()
+                .filter(|family| family.spell_id == aura_spell.spell_id)
+                .collect::<Vec<_>>();
+            aura_families
+                .sort_by_key(|family| (family.caster_guid_binary, family.item_guid_binary));
+            for aura_family in aura_families {
+                append_lifecycle_aura_family_insert_steps(&mut steps, guid, aura_family);
+            }
+        }
+        if let Some(aura_families) = &request.ghost_wisp {
+            for spell_id in [8_326, 20_584] {
+                steps.push(Step::DeleteLifecycleAuraEffectsBySpell { guid, spell_id });
+                steps.push(Step::DeleteLifecycleAuraFamilyBySpell { guid, spell_id });
+            }
+            let mut aura_families = aura_families
+                .iter()
+                .filter(|family| matches!(family.spell_id, 8_326 | 20_584))
+                .collect::<Vec<_>>();
+            aura_families.sort_by_key(|family| {
+                (
+                    family.spell_id,
+                    family.caster_guid_binary,
+                    family.item_guid_binary,
+                )
+            });
+            for aura_family in aura_families {
+                append_lifecycle_aura_family_insert_steps(&mut steps, guid, aura_family);
+            }
         }
     }
     if let Some(equipment_sets) = &request.equipment_sets {

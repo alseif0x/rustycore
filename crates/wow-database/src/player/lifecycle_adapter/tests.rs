@@ -55,6 +55,7 @@ fn minimal_character_request() -> PlayerCharacterSaveRequestLikeCpp {
         currencies: None,
         resurrection_sickness: None,
         ghost_wisp: None,
+        general_auras: None,
         spells: None,
         skills: None,
         glyphs: None,

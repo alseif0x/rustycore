@@ -210,6 +210,7 @@ fn periodic_save_request(guid: u64, params: &WaveParams) -> PlayerCharacterSaveR
         }),
         resurrection_sickness: None,
         ghost_wisp: None,
+        general_auras: None,
         spells: Some(PlayerSpellSaveGroupLikeCpp::Complete {
             rows: spells,
             fallback_rows_were_present: false,

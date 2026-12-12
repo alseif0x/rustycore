@@ -536,6 +536,19 @@ fn lifecycle_aura_family_uses_scoped_aura_keys_and_insert_bind_order() {
         &[crate::SqlParam::U64(77), crate::SqlParam::U32(20_584)]
     );
 
+    let delete_all_effects =
+        player_character_save_statement_like_cpp(&Step::DeleteAllPlayerAuraEffects { guid: 77 });
+    assert_eq!(
+        delete_all_effects.sql(),
+        CharStatements::DEL_CHAR_AURA_EFFECT.sql()
+    );
+    assert_eq!(delete_all_effects.params(), &[crate::SqlParam::U64(77)]);
+
+    let delete_all_auras =
+        player_character_save_statement_like_cpp(&Step::DeleteAllPlayerAuras { guid: 77 });
+    assert_eq!(delete_all_auras.sql(), CharStatements::DEL_CHAR_AURA.sql());
+    assert_eq!(delete_all_auras.params(), &[crate::SqlParam::U64(77)]);
+
     let aura_insert = player_character_save_statement_like_cpp(&Step::InsertLifecycleAura {
         guid: 77,
         caster_guid_binary: caster,

@@ -77,8 +77,7 @@ impl WorldSession {
             dungeon_difficulty,
             raid_difficulty,
             legacy_raid_difficulty,
-            // This frozen test-only projection predates the Player-owned
-            // login/death fields represented by the production save owner.
+            // Frozen test-only projection; predates Player-owned login/death fields.
             at_login_flags: 0,
             death_expire_time: 0,
         };
@@ -517,6 +516,7 @@ impl WorldSession {
             currencies: None,
             resurrection_sickness: None,
             ghost_wisp: None,
+            general_auras: None,
             spells,
             skills,
             glyphs,

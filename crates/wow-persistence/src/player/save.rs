@@ -33,6 +33,14 @@ pub struct PlayerCharacterSaveRequestLikeCpp {
     /// Complete selected Ghost and Wisp spell-key snapshots.
     /// `None` preserves rows when canonical aura authority or catalogs are incomplete.
     pub ghost_wisp: Option<Vec<PlayerLifecycleAuraFamilySave>>,
+    /// Complete C++ `Player::_SaveAuras` (`Player.cpp:19811-19866`) snapshot of
+    /// persistable active player auras outside the dedicated
+    /// `resurrection_sickness` and `ghost_wisp` fields. `Some(...)` authorizes
+    /// full table replacement (`DEL_CHAR_AURA_EFFECT` + `DEL_CHAR_AURA`)
+    /// followed by inserting `general_auras`, `resurrection_sickness`, and
+    /// `ghost_wisp`. `None` preserves non-selected rows and falls back to
+    /// per-spell reconciliation for `resurrection_sickness` / `ghost_wisp`.
+    pub general_auras: Option<Vec<PlayerLifecycleAuraFamilySave>>,
     pub spells: Option<PlayerSpellSaveGroupLikeCpp>,
     pub skills: Option<Vec<PlayerSkillSaveLikeCpp>>,
     pub glyphs: Option<Vec<PlayerGlyphSaveLikeCpp>>,
