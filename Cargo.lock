@@ -4396,7 +4396,6 @@ dependencies = [
 name = "wow-world"
 version = "0.1.0"
 dependencies = [
- "dashmap",
  "flume",
  "num-traits",
  "rand",
@@ -4408,9 +4407,7 @@ dependencies = [
  "wow-ai",
  "wow-anticheat",
  "wow-chat",
- "wow-combat",
  "wow-conditions",
- "wow-config",
  "wow-constants",
  "wow-core",
  "wow-crypto",
