@@ -514,7 +514,8 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
     assert_eq!(&fields[24..27], &["0", "0", "0"]);
     assert_eq!(&fields[27..30], &["0", "0", "0"]);
 
-    let _ = session.apply_inventory_item_remove_side_effects_like_cpp(
+    let _ = apply_inv_remove_effects(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_MAINHAND,
         item_guid,
@@ -572,7 +573,8 @@ fn committed_bank_relocation_updates_runtime_only_after_explicit_apply() {
         session.represented_non_bank_item_count_like_cpp(703),
         Some(4)
     );
-    assert!(session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,

@@ -732,8 +732,8 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    assert!(session.add_account_heirloom_like_cpp(44_000, 0x03));
-    assert!(!session.add_account_heirloom_like_cpp(44_000, 0x04));
+    assert!(add_account_heirloom(&mut session, 44_000, 0x03));
+    assert!(!add_account_heirloom(&mut session, 44_000, 0x04));
     let update = session
         .add_player_heirloom_dynamic_fields_like_cpp(44_000, 0x03)
         .expect("canonical current player should receive Player::AddHeirloom dynamic fields");

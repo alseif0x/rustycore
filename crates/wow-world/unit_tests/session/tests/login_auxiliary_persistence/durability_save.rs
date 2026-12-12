@@ -184,10 +184,7 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
                 player.clear_data_changes();
             })
             .unwrap();
-        assert_eq!(
-            session.apply_represented_durability_loss_all_like_cpp(0.1, false),
-            1
-        );
+        assert_eq!(apply_durability_loss_all(&mut session, 0.1, false), 1);
         let canonical = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
         canonical.lock().unwrap().update(1);
         {

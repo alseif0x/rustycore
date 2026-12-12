@@ -733,6 +733,6 @@ fn can_add_item_appearance_represented_applies_cpp_gates() {
     assert!(!wow_world_inventory::can_add_item_appearance_represented_like_cpp(&session, 72));
     // The canonical Player owns the collection; the session mirror is only the
     // handle-less fixture path.
-    assert!(session.add_item_appearance_like_cpp(65).is_some());
+    assert!(add_item_appearance(&mut session, 65).is_some());
     assert!(!wow_world_inventory::can_add_item_appearance_represented_like_cpp(&session, 65));
 }

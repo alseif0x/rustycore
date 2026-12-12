@@ -93,7 +93,7 @@ fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
         InventoryType::Weapon2Hand,
     );
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(true));
+    assert!(auto_unequip_offhand(&mut session, true));
 
     assert_eq!(
         session.represented_titan_grip_penalty_actions_like_cpp(),
@@ -211,7 +211,7 @@ fn auto_unequip_offhand_records_average_equipped_item_level_like_cpp() {
         InventoryType::Weapon2Hand,
     );
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(true));
+    assert!(auto_unequip_offhand(&mut session, true));
 
     assert_eq!(
         session.represented_avg_equipped_item_level_updates_like_cpp(),

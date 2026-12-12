@@ -94,15 +94,18 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
         assert!(!packets.contains(&Some(ServerOpcodes::InventoryChangeFailure)));
         // Position values precede the item relocation and bonus-stat fallback.
         assert_eq!(packets, vec![Some(ServerOpcodes::UpdateObject); 3]);
-        session.publish_inventory_position_changes_like_cpp(&[
-            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-            (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND),
-        ]);
+        publish_inv_pos_changes(
+            &mut session,
+            &[
+                (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+                (INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND),
+            ],
+        );
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[0]);
         assert!(send_rx.try_recv().is_err());
         session.send_item_relocation_values_update_like_cpp(guid, true, &[]);
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[1]);
-        assert!(session.send_represented_item_bonus_player_stat_update_like_cpp());
+        assert!(send_item_bonus_stat_update(&mut session));
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[2]);
         assert!(send_rx.try_recv().is_err());
     } else {

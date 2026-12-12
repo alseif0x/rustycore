@@ -63,20 +63,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/player_items_test_shims.rs",
-      "observed_lines": 170,
-      "ceiling_lines": 170,
-      "split": "cfg(test) method-syntax entry points for the player-item bodies moved to wow-world-inventory in #1363 slice 12b1 (player_items_session): the three repair test entry points (verbatim from the nested cfg(test) methods of session/player_items/{durability,bank}.rs except that they call the moved repair functions), one-call forwards to the moved functions the scenarios call (durability loss, item mods, the item-bonus stat publication, the item-set item record, the direct item-set removal, the offhand unequip, the collection hook and the appearance add and gate), the five one-statement wrappers the moved bodies now inline (the appearance and temporary-appearance adds, the two modified-appearance catalog reads, the account heirloom add) moved verbatim because only the scenarios still call them, and the recorded offhand-request accessor moved verbatim from the retired unit_tests/session/player_items/offhand/f3_shims.rs (without its redundant inner cfg(test)). Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12b1: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 195 -> 170 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/player_item_builders_test_shims.rs",
-      "observed_lines": 154,
-      "ceiling_lines": 154,
-      "split": "cfg(test) method-syntax entry points for the player-item builders, planning and committed publications moved to wow-world-application and wow-world-inventory (#1363 slice 12b1b): one-call forwards to the moved functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12b2b: row added under the shim physical-row convention (every handlers/*_test_shims.rs carries a ratcheting row at its live value from creation, enforced by session_method_index.py check); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 233 -> 154 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/split_forward_test_shims.rs",
       "observed_lines": 238,
       "ceiling_lines": 238,
@@ -109,13 +95,6 @@
       "observed_lines": 241,
       "ceiling_lines": 241,
       "split": "cfg(test) quest packet-handler entry points (#1363 slice 6c): the former handlers/quest/handlers/test_shims.rs moved verbatim; the six #[cfg(test)] wrappers that were nested in production impls of handlers/quest/handlers.rs and handlers/quest/handlers/{queries,acceptance,reward_flow}.rs (handle_adventure_map_start_quest, handle_quest_giver_status_query, handle_quest_giver_accept_quest, handle_quest_confirm_accept, handle_quest_giver_request_reward, handle_quest_giver_choose_reward), moved verbatim except that their one call names the moved wow-world-quest free function; the two pending-sharing readers of session/quest/state.rs whose only production caller moved; one-call method forwards for the moved functions the scenarios call; and the quest_handler_test_reexports module of the moved constants, packet readers and the names only the quest scenarios still read. Mounted from handlers/mod.rs outside the session and quest hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to either hotspot's test ceiling. 2026-10-15 #1363 slice 6c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 264 -> 246 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/quest_session_test_shims.rs",
-      "observed_lines": 193,
-      "ceiling_lines": 193,
-      "split": "cfg(test) quest-session entry points (#1363 slice 6a): one-call method forwards to the quest state, persistence, seasonal status, quest-giver dialog and publication and item-mutation persistence plans moved to wow-world-quest (quest_session) that the scenarios call, so no call site changes; and the two #[cfg(test)] quest readers that were nested in production impls of session/quest/giver.rs (seed_seasonal_quest_status_like_cpp) and handlers/quest/persistence.rs (represented_quest_statuses_for_save_like_cpp), moved verbatim. Mounted from handlers/mod.rs outside the session and quest hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to either hotspot's test ceiling. 2026-10-15 #1363 slice 6a: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 219 -> 193 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     }
   ],

@@ -101,11 +101,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     item.set_max_durability(50);
     session.insert_inventory_item_object(item);
 
-    assert!(
-        session
-            .repair_inventory_item_durability_like_cpp(item_guid, true, 0.8, 2.0)
-            .await
-    );
+    assert!(repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 700);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
@@ -133,11 +129,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
         .inventory_item_object_mut_for_test_like_cpp(&item_guid)
         .unwrap();
     item.set_durability(40);
-    assert!(
-        !session
-            .repair_inventory_item_durability_like_cpp(item_guid, true, 0.8, 2.0)
-            .await
-    );
+    assert!(!repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
     assert_eq!(session.player_gold_like_cpp(), 10);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
@@ -195,7 +187,7 @@ fn represented_item_mods_records_weapon_damage_without_stat_entry_like_cpp() {
     );
     session.insert_inventory_item_object(item);
 
-    session.record_represented_item_mods_like_cpp(item_guid, EQUIPMENT_SLOT_MAINHAND, true);
+    record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
     assert_eq!(
         session.represented_item_bonus_actions_like_cpp(),
@@ -324,7 +316,7 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
     );
     session.insert_inventory_item_object(item);
 
-    session.record_represented_item_mods_like_cpp(item_guid, EQUIPMENT_SLOT_MAINHAND, true);
+    record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
     assert_eq!(
         session.represented_item_bonus_actions_like_cpp(),
@@ -441,7 +433,7 @@ fn destroyed_inventory_item_mod_remove_matches_cpp_destroy_item_equipment_branch
     );
     session.insert_inventory_item_object(item);
 
-    session.record_represented_item_mods_like_cpp(item_guid, EQUIPMENT_SLOT_CHEST, true);
+    record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().stats_base
             [wow_constants::Stats::Strength as usize],
@@ -605,8 +597,8 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         InventoryType::Chest,
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
+    assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -618,7 +610,8 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         }]
     );
 
-    assert!(!session.record_direct_inventory_item_set_remove_like_cpp(
+    assert!(!record_direct_inv_set_remove(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         backpack_guid,
@@ -628,7 +621,8 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         1
     );
 
-    assert!(session.record_direct_inventory_item_set_remove_like_cpp(
+    assert!(record_direct_inv_set_remove(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_CHEST,
         chest_guid,
@@ -721,9 +715,9 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
         102,
         InventoryType::Chest,
     );
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
     session.set_player_skill_values_like_cpp(HashMap::from([(333, 80)]));
-    assert!(session.record_represented_items_set_item_like_cpp(chest_guid, true));
+    assert!(record_set_item(&mut session, chest_guid, true));
 
     equip_represented_test_item_like_cpp(
         &mut session,
@@ -732,7 +726,7 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
         103,
         InventoryType::Hands,
     );
-    assert!(!session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, hands_guid, true));
 
     let first_spec_guid = ObjectGuid::create_item(1, 910);
     let second_spec_guid = ObjectGuid::create_item(1, 911);
@@ -765,8 +759,8 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
         },
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(first_spec_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(second_spec_guid, true));
+    assert!(!record_set_item(&mut session, first_spec_guid, true));
+    assert!(record_set_item(&mut session, second_spec_guid, true));
     assert!(
         !session
             .represented_item_set_spell_events_like_cpp()

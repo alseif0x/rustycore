@@ -173,8 +173,8 @@ async fn represented_form_change_refreshes_item_set_auras_like_cpp() {
         112,
         InventoryType::Hands,
     );
-    let _ = session.record_represented_items_set_item_like_cpp(chest_guid, true);
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    let _ = record_set_item(&mut session, chest_guid, true);
+    assert!(record_set_item(&mut session, hands_guid, true));
     // The set bonus is stance-gated, so the initial equip pass cannot apply it.
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(set_spell_id),

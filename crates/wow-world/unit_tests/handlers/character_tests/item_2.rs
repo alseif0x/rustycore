@@ -22,14 +22,7 @@ fn inventory_move_planning_preserves_exact_store_and_bank_destinations_without_m
         ),
     ] {
         assert_eq!(
-            session.validate_inventory_swap_target_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                slot,
-                false,
-                true,
-            ),
+            validate_swap_bag0(&session, INVENTORY_SLOT_ITEM_START, slot, false, true),
             Some((InventoryResult::Ok, target))
         );
         assert!(
@@ -38,27 +31,27 @@ fn inventory_move_planning_preserves_exact_store_and_bank_destinations_without_m
                 .is_none()
         );
     }
-    let (result, destinations, _) = session
-        .plan_store_existing_inventory_item_at_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START + 1,
-            false,
-        )
-        .unwrap();
+    let (result, destinations, _) = plan_store_existing_item(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START + 1,
+        false,
+    )
+    .unwrap();
     assert_eq!(result, InventoryResult::Ok);
     assert_eq!(destinations.len(), 1);
     assert_eq!(destinations[0].count, 3);
-    let (result, destinations) = session
-        .plan_bank_existing_inventory_item_at_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
-            wow_entities::BANK_SLOT_ITEM_START,
-            false,
-        )
-        .unwrap();
+    let (result, destinations) = plan_bank_existing_item(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        INVENTORY_SLOT_BAG_0,
+        wow_entities::BANK_SLOT_ITEM_START,
+        false,
+    )
+    .unwrap();
     assert_eq!(result, InventoryResult::Ok);
     assert_eq!(destinations.len(), 1);
     assert_eq!(destinations[0].count, 3);
@@ -78,36 +71,34 @@ fn inventory_move_planning_exact_destination_rejects_split_allocation() {
     install_bank_move_item_fixture(&mut session, 120, 5);
     insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 120, 9002, 6);
     let destination = INVENTORY_SLOT_ITEM_START + 1;
-    let (result, destinations, _) = session
-        .plan_store_existing_inventory_item_at_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
-            destination,
-            false,
-        )
-        .unwrap();
+    let (result, destinations, _) = plan_store_existing_item(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        INVENTORY_SLOT_BAG_0,
+        destination,
+        false,
+    )
+    .unwrap();
     assert_eq!(result, InventoryResult::Ok);
     assert!(destinations.len() > 1);
     assert_eq!(
-        session.validate_inventory_swap_target_like_cpp(
-            INVENTORY_SLOT_BAG_0,
+        validate_swap_bag0(
+            &session,
             INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
             destination,
             false,
-            false,
+            false
         ),
         Some((InventoryResult::Ok, InventorySwapTargetLikeCpp::Inventory))
     );
     assert_eq!(
-        session.validate_inventory_swap_target_like_cpp(
-            INVENTORY_SLOT_BAG_0,
+        validate_swap_bag0(
+            &session,
             INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
             destination,
             false,
-            true,
+            true
         ),
         Some((
             InventoryResult::InternalBagError,
@@ -122,13 +113,12 @@ fn inventory_move_planning_rejects_missing_source_and_non_equippable_item() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     assert_eq!(
-        session.validate_inventory_swap_target_like_cpp(
-            INVENTORY_SLOT_BAG_0,
+        validate_swap_bag0(
+            &session,
             INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
             EQUIPMENT_SLOT_MAINHAND,
             false,
-            true,
+            true
         ),
         None
     );
@@ -144,17 +134,15 @@ fn inventory_move_planning_rejects_missing_source_and_non_equippable_item() {
     .unwrap();
     assert_eq!(result, InventoryResult::NotEquippable);
     assert_eq!(
-        session
-            .validate_inventory_swap_target_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                EQUIPMENT_SLOT_MAINHAND,
-                false,
-                false,
-            )
-            .unwrap()
-            .0,
+        validate_swap_bag0(
+            &session,
+            INVENTORY_SLOT_ITEM_START,
+            EQUIPMENT_SLOT_MAINHAND,
+            false,
+            false
+        )
+        .unwrap()
+        .0,
         InventoryResult::NotEquippable
     );
     assert!(send_rx.try_recv().is_err());
@@ -168,29 +156,29 @@ fn inventory_move_planning_does_not_fall_back_after_same_guid_owner_replacement(
     install_bank_move_item_fixture(&mut session, 120, 20);
     insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 120, 9004, 1);
     assert_eq!(
-        session
-            .plan_store_existing_inventory_item_at_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START + 1,
-                false,
-            )
-            .expect("NoHandle source fixture supports Store")
-            .0,
+        plan_store_existing_item(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1,
+            false,
+        )
+        .expect("NoHandle source fixture supports Store")
+        .0,
         InventoryResult::Ok
     );
     assert_eq!(
-        session
-            .plan_bank_existing_inventory_item_at_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                wow_entities::BANK_SLOT_ITEM_START,
-                false,
-            )
-            .expect("NoHandle source fixture supports Bank")
-            .0,
+        plan_bank_existing_item(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::BANK_SLOT_ITEM_START,
+            false,
+        )
+        .expect("NoHandle source fixture supports Bank")
+        .0,
         InventoryResult::Ok
     );
     assert!(send_rx.try_recv().is_err());
@@ -213,10 +201,9 @@ fn inventory_move_planning_does_not_fall_back_after_same_guid_owner_replacement(
         .unwrap();
     assert_ne!(stale, current);
     assert_eq!(
-        session.validate_inventory_swap_target_like_cpp(
-            INVENTORY_SLOT_BAG_0,
+        validate_swap_bag0(
+            &session,
             INVENTORY_SLOT_ITEM_START,
-            INVENTORY_SLOT_BAG_0,
             INVENTORY_SLOT_ITEM_START + 1,
             false,
             true,
@@ -224,26 +211,26 @@ fn inventory_move_planning_does_not_fall_back_after_same_guid_owner_replacement(
         None
     );
     assert!(
-        session
-            .plan_store_existing_inventory_item_at_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START + 1,
-                false,
-            )
-            .is_none()
+        plan_store_existing_item(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START + 1,
+            false,
+        )
+        .is_none()
     );
     assert!(
-        session
-            .plan_bank_existing_inventory_item_at_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                INVENTORY_SLOT_BAG_0,
-                wow_entities::BANK_SLOT_ITEM_START,
-                false,
-            )
-            .is_none()
+        plan_bank_existing_item(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::BANK_SLOT_ITEM_START,
+            false,
+        )
+        .is_none()
     );
     assert!(
         wow_world_application::plan_equip_existing_inventory_item_like_cpp(

@@ -29,7 +29,7 @@ fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_comple
             },
         );
 
-    assert!(session.use_represented_creature_questgiver_like_cpp(creature_guid, 777));
+    assert!(use_creature_qg(&mut session, creature_guid, 777));
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -75,7 +75,7 @@ fn creature_questgiver_ender_relation_precedes_starter_like_cpp() {
             },
         );
 
-    assert!(session.use_represented_creature_questgiver_like_cpp(creature_guid, 777));
+    assert!(use_creature_qg(&mut session, creature_guid, 777));
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -114,7 +114,7 @@ fn quest_giver_query_creature_inactive_ender_falls_through_to_same_starter_like_
     quest_store.starter_quests.insert(779, vec![9_104]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_104));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_104));
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -147,7 +147,7 @@ fn quest_giver_query_creature_inactive_ender_without_starter_rejects_like_cpp() 
     quest_store.ender_quests.insert(780, vec![9_105]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(!session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_105));
+    assert!(!send_qg_query_quest(&mut session, source_guid, 9_105));
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -160,7 +160,7 @@ fn creature_questgiver_without_creature_relations_sends_nothing_like_cpp() {
     assert!(quest_store.insert_gameobject_starter_relation_like_cpp(777, 9_101));
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(!session.use_represented_creature_questgiver_like_cpp(creature_guid, 777));
+    assert!(!use_creature_qg(&mut session, creature_guid, 777));
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -685,7 +685,7 @@ fn quest_giver_query_creature_starter_relation_allows_matching_details_like_cpp(
     quest_store.starter_quests.insert(777, vec![9_201]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_201));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_201));
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&bytes).server_opcode(),
@@ -693,7 +693,7 @@ fn quest_giver_query_creature_starter_relation_allows_matching_details_like_cpp(
     );
     assert!(packet_contains_quest_ids_in_order(&bytes, &[9_201]));
 
-    assert!(!session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_202));
+    assert!(!send_qg_query_quest(&mut session, source_guid, 9_202));
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -738,7 +738,7 @@ fn quest_giver_query_creature_ender_relation_allows_request_items_like_cpp() {
             .is_some()
     );
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_203));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_203));
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&bytes).server_opcode(),
@@ -780,7 +780,7 @@ fn quest_giver_query_gameobject_starter_relation_allows_matching_details_like_cp
     assert!(quest_store.insert_gameobject_starter_relation_like_cpp(779, 9_204));
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_204));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_204));
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&bytes).server_opcode(),
@@ -788,7 +788,7 @@ fn quest_giver_query_gameobject_starter_relation_allows_matching_details_like_cp
     );
     assert!(packet_contains_quest_ids_in_order(&bytes, &[9_204]));
 
-    assert!(!session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_205));
+    assert!(!send_qg_query_quest(&mut session, source_guid, 9_205));
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -808,7 +808,7 @@ fn quest_giver_query_gameobject_without_interaction_rejects_like_cpp() {
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
     assert!(
-        !session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_204),
+        !send_qg_query_quest(&mut session, source_guid, 9_204),
         "C++ CanInteractWithQuestGiver(TYPEID_GAMEOBJECT) gates query details before trusting starter relations"
     );
     assert!(send_rx.try_recv().is_err());
@@ -849,7 +849,7 @@ fn quest_giver_query_gameobject_ender_relation_allows_request_items_like_cpp() {
             },
         );
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_206));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_206));
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&bytes).server_opcode(),

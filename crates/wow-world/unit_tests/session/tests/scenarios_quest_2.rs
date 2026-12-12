@@ -186,7 +186,7 @@ fn quest_giver_query_rewarded_nonrepeatable_complete_ender_is_not_completable_li
             .is_some()
     );
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_204));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_204));
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         quest_giver_request_items_summary_like_cpp(&bytes),
@@ -209,8 +209,8 @@ fn quest_giver_query_unsupported_or_missing_source_sends_no_packet_like_cpp() {
     let missing_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 781, 28);
     let player_guid = ObjectGuid::create_player(1, 123);
 
-    assert!(!session.send_represented_quest_giver_query_quest_like_cpp(missing_guid, 9_207));
-    assert!(!session.send_represented_quest_giver_query_quest_like_cpp(player_guid, 9_207));
+    assert!(!send_qg_query_quest(&mut session, missing_guid, 9_207));
+    assert!(!send_qg_query_quest(&mut session, player_guid, 9_207));
     assert!(send_rx.try_recv().is_err());
 }
 // C++ anchor: /home/server/woltk-trinity-legacy/src/server/game/Entities/GameObject/GameObject.cpp:2236-2251

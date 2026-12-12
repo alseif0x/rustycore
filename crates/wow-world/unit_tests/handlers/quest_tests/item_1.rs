@@ -79,7 +79,8 @@ fn aggregate_item_removal_plan_persists_all_objectives_in_one_status() {
         .objective_counts = vec![1, 1];
 
     let removed_entries = [first_item_id as u32, second_item_id as u32];
-    let planned = session.plan_item_transfer_quest_persistence_like_cpp(
+    let planned = plan_item_transfer_quest_persist(
+        &session,
         &removed_entries,
         &[(first_item_id as u32, 0), (second_item_id as u32, 0)],
         &[],
@@ -118,7 +119,8 @@ fn mixed_item_transfer_quest_plan_applies_withdrawal_after_deposit() {
         .expect("active quest")
         .objective_counts = vec![1];
 
-    let planned = session.plan_item_transfer_quest_persistence_like_cpp(
+    let planned = plan_item_transfer_quest_persist(
+        &session,
         &[item_id as u32],
         &[(item_id as u32, 0)],
         &[(item_id as u32, 0, 1)],
@@ -150,16 +152,15 @@ fn quest_bound_withdrawal_plan_consumes_credit_without_physical_item() {
     }];
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     add_active_quest_in_slot(&mut session, quest_id, 0);
-    let mut plan = session.begin_item_transfer_quest_persistence_like_cpp(&[], &[]);
+    let mut plan = begin_item_transfer_quest_persist(&session, &[], &[]);
 
-    assert!(
-        session.plan_item_transfer_withdrawal_quest_persistence_like_cpp(
-            &mut plan,
-            item_id as u32,
-            0,
-            1,
-        )
-    );
+    assert!(plan_item_transfer_withdrawal_quest(
+        &session,
+        &mut plan,
+        item_id as u32,
+        0,
+        1,
+    ));
     let planned = wow_world_quest::finish_item_transfer_quest_persistence_like_cpp(&session, plan);
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].status, QUEST_STATUS_COMPLETE_LIKE_CPP);
@@ -201,7 +202,7 @@ async fn bank_withdrawal_credits_only_first_matching_bound_item_objective_like_c
         assert_eq!(owner.set_quest_slot_like_cpp(4, 7_401), Some(true));
     }
 
-    let planned = session.plan_bank_item_quest_persistence_like_cpp(item_id as u32, 0, false, 1, 1);
+    let planned = plan_bank_item_quest_persist(&session, item_id as u32, 0, false, 1, 1);
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].objective_counts, vec![1]);
     let planned_quest_id = planned[0].quest_id;
@@ -284,8 +285,7 @@ async fn bound_item_durable_plan_and_apply_use_the_same_quest_log_order_like_cpp
     add_active_quest_in_slot(&mut session, late_slot_quest_id, 9);
     add_active_quest_in_slot(&mut session, early_slot_quest_id, 2);
 
-    let planned = session
-        .plan_quest_source_item_bound_objective_persistence_like_cpp(item_id as u32, 0, 1)
+    let planned = plan_quest_src_bound_persist(&session, item_id as u32, 0, 1)
         .expect("one bound objective should be planned");
     assert_eq!(planned.statuses.len(), 1);
     assert_eq!(planned.statuses[0].quest_id, early_slot_quest_id);

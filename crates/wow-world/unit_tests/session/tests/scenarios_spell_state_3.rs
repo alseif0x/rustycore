@@ -87,10 +87,10 @@ fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
         );
     }
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(false));
+    assert!(auto_unequip_offhand(&mut session, false));
 
     assert_eq!(
-        session.represented_auto_unequip_offhand_requests_like_cpp(),
+        auto_unequip_offhand_reqs(&session),
         &[RepresentedAutoUnequipOffhandLikeCpp {
             item_guid: offhand_guid,
             item_entry: offhand_item_id,
@@ -223,10 +223,10 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         );
     }
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(false));
+    assert!(auto_unequip_offhand(&mut session, false));
 
     assert_eq!(
-        session.represented_auto_unequip_offhand_requests_like_cpp(),
+        auto_unequip_offhand_reqs(&session),
         &[RepresentedAutoUnequipOffhandLikeCpp {
             item_guid: offhand_guid,
             item_entry: offhand_item_id,

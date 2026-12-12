@@ -470,7 +470,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
     );
     session.insert_inventory_item_object(backpack);
 
-    assert!(session.apply_committed_inventory_item_swap_like_cpp(
+    assert!(apply_inv_swap(
+        &mut session,
         INVENTORY_SLOT_BAG_START,
         0,
         INVENTORY_SLOT_BAG_0,

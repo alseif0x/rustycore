@@ -783,10 +783,10 @@ async fn push_quest_to_party_repeatable_turn_in_success_prompts_request_items_wi
         recv_quest_giver_request_items_like_cpp(&receiver_rx, shared_quest_id);
     assert_eq!(collect, vec![(49211, 3, 0xA5)]);
     assert!(auto_launched);
-    assert!(
-        !receiver_session
-            .can_complete_repeatable_quest_represented_bounded_like_cpp(&quest_for_assertion)
-    );
+    assert!(!can_complete_repeatable_quest(
+        &receiver_session,
+        &quest_for_assertion
+    ));
     assert!(session.represented_push_quest_to_party_outcomes_like_cpp().iter().any(
         |outcome| outcome.target_guid == Some(receiver_guid)
             && matches!(

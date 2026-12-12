@@ -57,7 +57,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     session.set_loaded_player_flags_like_cpp(0x10);
     session.set_loaded_player_flags_ex_like_cpp(0x20);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(42);
-    assert!(session.set_loaded_quest_completed_bit_like_cpp(42));
+    assert!(set_loaded_quest_bit(&mut session, 42));
     assert_eq!(session.load_represented_explored_zones_like_cpp("1 0"), 1);
     session.set_represented_pending_quest_sharing_like_cpp(share_sender, 400);
     session.set_player_transport_info_like_cpp(Some(transport_info.clone()));
@@ -187,7 +187,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     session.set_loaded_player_flags_like_cpp(0x30);
     session.set_loaded_player_flags_ex_like_cpp(0x40);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(43);
-    assert!(session.clear_loaded_quest_completed_bit_like_cpp(42));
+    assert!(clear_loaded_quest_bit(&mut session, 42));
     assert_eq!(session.load_represented_explored_zones_like_cpp("2 0"), 1);
     session.clear_represented_pending_quest_sharing_like_cpp();
     session.set_player_transport_position_like_cpp(Some(Position::new(4.0, 5.0, 6.0, 0.75)));
@@ -417,7 +417,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     session.set_loaded_player_flags_like_cpp(0xdead);
     session.set_loaded_player_flags_ex_like_cpp(0xbeef);
     crate::session::hub_mut(&mut session).set_watched_faction_index_like_cpp(5);
-    assert!(!session.set_loaded_quest_completed_bit_like_cpp(42));
+    assert!(!set_loaded_quest_bit(&mut session, 42));
     assert_eq!(session.load_represented_explored_zones_like_cpp("4 0"), 0);
     session.set_represented_pending_quest_sharing_like_cpp(share_sender, 0xdead);
     session.set_player_transport_info_like_cpp(None);

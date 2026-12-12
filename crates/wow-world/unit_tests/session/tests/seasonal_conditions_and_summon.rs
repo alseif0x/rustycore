@@ -137,7 +137,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
 #[test]
 fn reset_seasonal_removes_older_than_start_and_erases_emptied_bucket_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 99);
+    seed_seasonal_quest(&mut session, 7, 1001, 99);
     session.set_seasonal_quest_changed_like_cpp_for_test(true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
@@ -158,14 +158,14 @@ fn reset_seasonal_removes_older_than_start_and_erases_emptied_bucket_like_cpp() 
 #[test]
 fn reset_seasonal_keeps_equal_and_newer_completions_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 100);
-    session.seed_seasonal_quest_status_like_cpp(7, 1002, 101);
+    seed_seasonal_quest(&mut session, 7, 1001, 100);
+    seed_seasonal_quest(&mut session, 7, 1002, 101);
     session.set_quest_v2_store(Arc::new(seasonal_quest_v2_store_like_cpp([
         (1001, 65),
         (1002, 66),
     ])));
-    assert!(session.set_loaded_quest_completed_bit_like_cpp(65));
-    assert!(session.set_loaded_quest_completed_bit_like_cpp(66));
+    assert!(set_loaded_quest_bit(&mut session, 65));
+    assert!(set_loaded_quest_bit(&mut session, 66));
     session.set_seasonal_quest_changed_like_cpp_for_test(true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
@@ -192,8 +192,8 @@ fn reset_seasonal_keeps_equal_and_newer_completions_like_cpp() {
 #[test]
 fn reset_seasonal_zero_or_missing_unique_bit_removes_without_inventing_bit_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 99);
-    session.seed_seasonal_quest_status_like_cpp(7, 1002, 98);
+    seed_seasonal_quest(&mut session, 7, 1001, 99);
+    seed_seasonal_quest(&mut session, 7, 1002, 98);
     session.set_quest_v2_store(Arc::new(seasonal_quest_v2_store_like_cpp([(1001, 0)])));
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
@@ -244,8 +244,8 @@ fn reset_seasonal_preexisting_empty_bucket_is_preserved_like_cpp() {
 #[tokio::test]
 async fn reset_seasonal_command_processing_drains_session_command_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_seasonal_quest_status_like_cpp(7, 1001, 99);
-    session.seed_seasonal_quest_status_like_cpp(7, 1002, 100);
+    seed_seasonal_quest(&mut session, 7, 1001, 99);
+    seed_seasonal_quest(&mut session, 7, 1002, 100);
     session
         .session_command_tx()
         .try_send(SessionCommand::ResetSeasonalQuestStatus(

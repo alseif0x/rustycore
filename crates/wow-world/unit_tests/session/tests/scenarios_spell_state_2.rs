@@ -272,7 +272,7 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
     assert_eq!(
-        session.represented_auto_unequip_offhand_requests_like_cpp(),
+        auto_unequip_offhand_reqs(&session),
         &[RepresentedAutoUnequipOffhandLikeCpp {
             item_guid: offhand_guid,
             item_entry: offhand_item_id,
@@ -385,9 +385,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
     assert!(
-        session
-            .represented_auto_unequip_offhand_requests_like_cpp()
-            .is_empty(),
+        auto_unequip_offhand_reqs(&session).is_empty(),
         "C++ skips forced offhand unequip for ITEM_FLAG3_ALWAYS_ALLOW_DUAL_WIELD"
     );
 
@@ -430,9 +428,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
     assert!(
-        session
-            .represented_auto_unequip_offhand_requests_like_cpp()
-            .is_empty(),
+        auto_unequip_offhand_reqs(&session).is_empty(),
         "C++ RemoveSpell skips AutoUnequipOffhandIfNeed when CONFIG_OFFHAND_CHECK_AT_SPELL_UNLEARN is false"
     );
 }
@@ -579,7 +575,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
             .has_item_flag2(ItemFieldFlags2::EQUIPPED),
         "fixture starts with the offhand ITEM_FIELD_FLAG2_EQUIPPED bit set"
     );
-    assert!(session.record_represented_items_set_item_like_cpp(offhand_guid, true));
+    assert!(record_set_item(&mut session, offhand_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -614,10 +610,10 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "fixture starts with C++ item/enchantment duration refs registered on the player"
     );
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(false));
+    assert!(auto_unequip_offhand(&mut session, false));
 
     assert_eq!(
-        session.represented_auto_unequip_offhand_requests_like_cpp(),
+        auto_unequip_offhand_reqs(&session),
         &[RepresentedAutoUnequipOffhandLikeCpp {
             item_guid: offhand_guid,
             item_entry: offhand_item_id,
@@ -880,7 +876,7 @@ fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like
         item.set_durability(0);
     });
 
-    assert!(session.represented_auto_unequip_offhand_if_need_like_cpp(false));
+    assert!(auto_unequip_offhand(&mut session, false));
 
     assert!(
         session

@@ -736,9 +736,9 @@ fn direct_inventory_store_plan_respects_cpp_explicit_empty_slot() {
     session.set_player_guid(Some(player_guid));
     install_stackable_test_item_template(&mut session, 700, 20);
 
-    let (result, dest, no_space) = session
-        .plan_store_new_direct_inventory_item_at(700, 5, INVENTORY_SLOT_BAG_0, 36)
-        .expect("player snapshot should exist");
+    let (result, dest, no_space) =
+        plan_store_new_direct_item(&session, 700, 5, INVENTORY_SLOT_BAG_0, 36)
+            .expect("player snapshot should exist");
 
     assert_eq!(result, InventoryResult::Ok);
     assert_eq!(no_space, None);
@@ -780,9 +780,9 @@ fn direct_inventory_store_plan_respects_cpp_explicit_stack_before_other_merge() 
         session.insert_inventory_item_object(item);
     }
 
-    let (result, dest, no_space) = session
-        .plan_store_new_direct_inventory_item_at(700, 3, INVENTORY_SLOT_BAG_0, 36)
-        .expect("player snapshot should exist");
+    let (result, dest, no_space) =
+        plan_store_new_direct_item(&session, 700, 3, INVENTORY_SLOT_BAG_0, 36)
+            .expect("player snapshot should exist");
 
     assert_eq!(result, InventoryResult::Ok);
     assert_eq!(no_space, None);

@@ -784,7 +784,7 @@ fn banked_quest_item_recomputes_objective_and_reopens_quest_like_cpp() {
     );
     let _ = send_rx.try_iter().count();
 
-    let planned = session.plan_bank_item_quest_persistence_like_cpp(item_id, 0, true, 0, 0);
+    let planned = plan_bank_item_quest_persist(&session, item_id, 0, true, 0, 0);
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].objective_counts, vec![0]);
     assert_eq!(
@@ -855,7 +855,7 @@ async fn withdrawn_banked_item_restores_bound_objective_like_cpp() {
             },
         );
 
-    let planned = session.plan_bank_item_quest_persistence_like_cpp(item_id, 0, false, 0, 1);
+    let planned = plan_bank_item_quest_persist(&session, item_id, 0, false, 0, 1);
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].objective_counts, vec![1]);
     assert_eq!(

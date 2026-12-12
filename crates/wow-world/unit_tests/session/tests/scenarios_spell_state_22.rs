@@ -558,7 +558,7 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
     );
     session.insert_inventory_item_object(item);
 
-    session.record_represented_item_mods_like_cpp(item_guid, EQUIPMENT_SLOT_CHEST, true);
+    record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
 
     assert_eq!(
         session.represented_item_bonus_actions_like_cpp(),
@@ -662,7 +662,7 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
         "C++ armor/resistance item mods surface as UnitData::Resistances[0]"
     );
 
-    session.record_represented_item_mods_like_cpp(item_guid, EQUIPMENT_SLOT_CHEST, false);
+    record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, false);
 
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().stats_base
@@ -750,8 +750,8 @@ fn represented_item_set_add_remove_tracks_threshold_spell_events_like_cpp() {
         InventoryType::Hands,
     );
 
-    assert!(!session.record_represented_items_set_item_like_cpp(chest_guid, true));
-    assert!(session.record_represented_items_set_item_like_cpp(hands_guid, true));
+    assert!(!record_set_item(&mut session, chest_guid, true));
+    assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp(),
         &[RepresentedItemSetSpellEventLikeCpp {
@@ -771,7 +771,7 @@ fn represented_item_set_add_remove_tracks_threshold_spell_events_like_cpp() {
         2
     );
 
-    assert!(session.record_represented_items_set_item_like_cpp(chest_guid, false));
+    assert!(record_set_item(&mut session, chest_guid, false));
     assert_eq!(
         session.represented_item_set_spell_events_like_cpp()[1],
         RepresentedItemSetSpellEventLikeCpp {

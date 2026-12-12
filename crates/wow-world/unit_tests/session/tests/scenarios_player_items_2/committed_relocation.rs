@@ -25,14 +25,16 @@ fn committed_relocation_same_position_and_occupied_destination_preserve_both_ite
         InventoryType::NonEquip,
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(!apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         7
     ));
-    assert!(!session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(!apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
@@ -109,7 +111,8 @@ fn committed_relocation_stale_same_guid_owner_rejects_available_fixture_source()
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(!apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
@@ -147,7 +150,8 @@ fn committed_relocation_moves_count_and_can_reverse_temporary_projection_without
         InventoryType::NonEquip,
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
@@ -165,7 +169,8 @@ fn committed_relocation_moves_count_and_can_reverse_temporary_projection_without
     assert_eq!(item.count(), 3);
     assert_eq!(item.slot(), INVENTORY_SLOT_ITEM_START + 1);
     assert_eq!(item.data().contained_in, owner);
-    assert!(session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START + 1,
         INVENTORY_SLOT_BAG_0,
@@ -229,7 +234,8 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
             .unwrap();
     });
     let _ = drain_server_opcodes(&send_rx);
-    assert!(session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_BAG_START,
         INVENTORY_SLOT_BAG_0,
@@ -258,7 +264,8 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
 fn committed_relocation_missing_source_or_container_preserves_fixture_source() {
     let (mut session, _, send_rx) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 30_213)));
-    assert!(!session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(!apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_0,
@@ -274,7 +281,8 @@ fn committed_relocation_missing_source_or_container_preserves_fixture_source() {
         InventoryType::NonEquip,
     );
     let _ = drain_server_opcodes(&send_rx);
-    assert!(!session.apply_committed_inventory_item_relocation_like_cpp(
+    assert!(!apply_inv_relocation(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         INVENTORY_SLOT_ITEM_START,
         INVENTORY_SLOT_BAG_START,

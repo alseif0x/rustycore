@@ -742,7 +742,8 @@ fn gameobject_use_questgiver_sends_gossip_like_cpp() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 19);
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,
@@ -774,7 +775,8 @@ fn gameobject_use_questgiver_single_gameobject_starter_auto_opens_quest_details_
     assert!(quest_store.insert_gameobject_starter_relation_like_cpp(777, 9_001));
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,
@@ -829,7 +831,8 @@ fn gameobject_use_questgiver_ender_relation_precedes_starter_like_cpp() {
             },
         );
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,
@@ -869,7 +872,7 @@ fn quest_giver_query_gameobject_inactive_ender_falls_through_to_same_starter_lik
     assert!(quest_store.insert_gameobject_starter_relation_like_cpp(778, 9_004));
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.send_represented_quest_giver_query_quest_like_cpp(source_guid, 9_004));
+    assert!(send_qg_query_quest(&mut session, source_guid, 9_004));
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -904,7 +907,8 @@ fn gameobject_use_questgiver_single_incomplete_ender_auto_opens_request_items_li
             },
         );
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,
@@ -938,7 +942,8 @@ fn gameobject_use_questgiver_without_gameobject_relations_keeps_only_gossip_like
     quest_store.starter_quests.insert(777, vec![9_001]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.use_represented_gameobject_questgiver_like_cpp(
+    assert!(use_go_qg(
+        &mut session,
         gameobject_guid,
         player_guid,
         777,
@@ -969,7 +974,7 @@ fn creature_questgiver_single_starter_auto_opens_quest_details_like_cpp() {
     quest_store.starter_quests.insert(777, vec![9_101]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
 
-    assert!(session.use_represented_creature_questgiver_like_cpp(creature_guid, 777));
+    assert!(use_creature_qg(&mut session, creature_guid, 777));
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(

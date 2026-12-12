@@ -53,15 +53,9 @@ mod login_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
-mod player_item_builders_test_shims;
-#[cfg(test)]
-mod player_items_test_shims;
-#[cfg(test)]
 mod progression_test_shims;
 #[cfg(test)]
 mod quest_handler_test_shims;
-#[cfg(test)]
-mod quest_session_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
 #[cfg(test)]

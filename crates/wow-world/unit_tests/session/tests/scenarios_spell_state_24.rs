@@ -47,7 +47,7 @@ fn represented_item_set_aura_refresh_materializes_remove_then_apply_like_cpp() {
         InventoryType::Chest,
     );
 
-    assert!(session.record_represented_items_set_item_like_cpp(item_guid, true));
+    assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
         session.apply_represented_item_set_aura_refresh_events_like_cpp(false),
         2
@@ -115,7 +115,7 @@ fn represented_item_set_aura_refresh_form_change_does_not_duplicate_active_aura_
         InventoryType::Chest,
     );
 
-    assert!(session.record_represented_items_set_item_like_cpp(item_guid, true));
+    assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
         session.apply_represented_item_set_aura_refresh_events_like_cpp(true),
         1

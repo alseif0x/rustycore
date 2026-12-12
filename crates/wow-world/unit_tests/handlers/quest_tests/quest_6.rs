@@ -857,7 +857,7 @@ async fn quest_log_remove_uses_native_quest_id_despite_conflicting_status_slot_l
         "a conflicting status.Slot does not make the native row ambiguous"
     );
     assert_eq!(session.get_quest_slot_quest_id_like_cpp(2), None);
-    assert_eq!(session.first_free_quest_slot_like_cpp(), Some(0));
+    assert_eq!(first_free_quest_slot(&session), Some(0));
     assert!(
         send_rx.try_recv().is_err(),
         "the handler queues native PlayerData for Map publication"
@@ -899,7 +899,7 @@ fn save_to_db_quest_status_list_includes_active_quests_like_cpp() {
     add_active_quest_in_slot_with_status(&mut session, 5919, 3, QUEST_STATUS_COMPLETE_LIKE_CPP);
 
     assert_eq!(
-        session.represented_quest_statuses_for_save_like_cpp(),
+        quest_statuses_for_save(&session),
         vec![
             (5919, QUEST_STATUS_COMPLETE_LIKE_CPP),
             (5920, QUEST_STATUS_INCOMPLETE_LIKE_CPP)
