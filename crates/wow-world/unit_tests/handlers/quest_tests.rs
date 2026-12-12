@@ -361,7 +361,7 @@ fn attach_map_manager(session: &mut WorldSession, manager: wow_map::MapManager) 
 async fn run_status_query(session: &mut WorldSession, guid: ObjectGuid) {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&guid);
-    session.handle_quest_giver_status_query(pkt).await;
+    qg_status_query(session, pkt).await;
 }
 
 fn add_active_quest(session: &mut WorldSession, quest_id: u32) {
@@ -432,26 +432,24 @@ fn add_rewarded_quest(session: &mut WorldSession, quest_id: u32) {
 async fn run_close_quest(session: &mut WorldSession, quest_id: u32) {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(quest_id);
-    session.handle_quest_giver_close_quest(pkt).await;
+    qg_close_quest(session, pkt).await;
 }
 
 async fn run_remove_quest_slot(session: &mut WorldSession, slot: u8) {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint8(slot);
-    session.handle_quest_log_remove_quest(pkt).await;
+    quest_log_remove(session, pkt).await;
 }
 
 async fn run_request_world_quest_update(session: &mut WorldSession) {
-    session
-        .handle_request_world_quest_update(WorldPacket::new_empty())
-        .await;
+    req_world_quest_update(session, WorldPacket::new_empty()).await;
 }
 
 async fn run_quest_confirm_accept(session: &mut WorldSession, quest_id: i32) {
     install_native_quest_log_player_like_cpp(session);
     let mut pkt = WorldPacket::new_empty();
     pkt.write_int32(quest_id);
-    session.handle_quest_confirm_accept(pkt).await;
+    quest_confirm_accept(session, pkt).await;
 }
 
 fn write_cpp_item_instance_like_cpp(
@@ -510,6 +508,18 @@ fn quest_giver_choose_reward_packet_like_cpp(
         if item_id == 0 { 0 } else { 1 },
     );
     pkt
+}
+
+async fn qg_choose_reward_pkt(
+    session: &mut WorldSession,
+    source_guid: ObjectGuid,
+    quest_id: u32,
+    loot_item_type: u8,
+    item_id: u32,
+) {
+    let pkt =
+        quest_giver_choose_reward_packet_like_cpp(source_guid, quest_id, loot_item_type, item_id);
+    qg_choose_reward(session, pkt).await;
 }
 
 fn quest_giver_request_reward_packet_like_cpp(
@@ -598,13 +608,13 @@ async fn run_quest_push_result(
     pkt.write_packed_guid(&sender_guid);
     pkt.write_uint32(quest_id);
     pkt.write_uint8(result);
-    session.handle_quest_push_result(pkt).await;
+    quest_push_result(session, pkt).await;
 }
 
 async fn run_push_quest_to_party(session: &mut WorldSession, quest_id: u32) {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(quest_id);
-    session.handle_push_quest_to_party(pkt).await;
+    push_quest_to_party(session, pkt).await;
 }
 
 fn store_with_sharable_quest(id: u32) -> QuestStore {

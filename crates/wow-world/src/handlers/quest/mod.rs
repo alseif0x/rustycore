@@ -71,7 +71,7 @@ pub(crate) use wow_world_quest::RepresentedQuestGiverStatusSourceLikeCpp;
 #[path = "../../../unit_tests/handlers/quest_tests.rs"]
 mod tests;
 #[cfg(test)]
-pub(crate) use super::quest_handler_test_shims::quest_handler_test_reexports::*;
+pub(crate) use super::test_support::quest_handler_helpers::quest_handler_test_reexports::*;
 
 #[cfg(test)]
 use wow_constants::quest::{

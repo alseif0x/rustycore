@@ -586,7 +586,8 @@ async fn battle_pet_grant_experience_spell_effect_levels_without_active_criteria
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             150,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,

@@ -786,14 +786,11 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
         })
         .expect("canonical Player quest owner");
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            source_guid,
-            quest_id,
-            0,
-            0,
-        ))
-        .await;
+    qg_choose_reward(
+        &mut session,
+        quest_giver_choose_reward_packet_like_cpp(source_guid, quest_id, 0, 0),
+    )
+    .await;
 
     assert_eq!(session.player_gold_like_cpp(), MAX_MONEY_AMOUNT - 1);
     assert_eq!(
@@ -830,14 +827,11 @@ async fn quest_giver_choose_reward_missing_source_rejects_before_mutation_like_c
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            missing_guid,
-            9_224,
-            0,
-            0,
-        ))
-        .await;
+    qg_choose_reward(
+        &mut session,
+        quest_giver_choose_reward_packet_like_cpp(missing_guid, 9_224, 0, 0),
+    )
+    .await;
 
     assert_eq!(
         session
@@ -885,14 +879,11 @@ async fn quest_giver_choose_reward_auto_complete_player_source_is_not_blocked_li
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            9_226,
-            0,
-            0,
-        ))
-        .await;
+    qg_choose_reward(
+        &mut session,
+        quest_giver_choose_reward_packet_like_cpp(player_guid, 9_226, 0, 0),
+    )
+    .await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1

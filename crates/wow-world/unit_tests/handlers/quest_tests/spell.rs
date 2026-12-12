@@ -30,14 +30,14 @@ async fn quest_giver_choose_reward_records_reward_spell_cast_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_spell_casts_like_cpp(),
@@ -77,14 +77,14 @@ async fn quest_giver_choose_reward_records_display_spells_only_without_reward_sp
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_spell_casts_like_cpp(),
@@ -121,7 +121,7 @@ async fn quest_confirm_accept_source_spell_records_two_self_casts_like_cpp() {
     quest.flags |= QUEST_FLAGS_SHARABLE_LIKE_CPP;
     quest.source_spell_id = 12_345;
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -132,7 +132,7 @@ async fn quest_confirm_accept_source_spell_records_two_self_casts_like_cpp() {
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     let status = canonical_player_quest_status_like_cpp(&session, quest_id)
         .expect("source-spell-only quest should still insert local Player AddQuest state");
     assert_eq!(status.quest_id, quest_id);
@@ -196,7 +196,7 @@ async fn quest_confirm_accept_source_item_bound_objective_broadcasts_to_group_li
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
     session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
 
     let canonical: crate::session::SharedCanonicalMapManager =
         Arc::new(std::sync::Mutex::new(wow_map::MapManager::default()));

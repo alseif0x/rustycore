@@ -40,7 +40,7 @@ async fn quest_confirm_accept_source_item_bound_objective_dont_report_flag_sends
         ItemFlags3::DontReportLootLogToParty as u32,
     );
     session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (mut sender_session, sender_rx) = make_session();
     sender_session.set_player_guid(Some(sender_guid));
     sender_session.set_loaded_player_name_like_cpp("Sender".to_string());
@@ -146,7 +146,7 @@ async fn quest_confirm_accept_native_quest_log_source_item_multiple_bound_object
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -237,7 +237,7 @@ async fn quest_confirm_accept_source_item_sequenced_objective_waits_for_previous
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -307,7 +307,7 @@ async fn quest_confirm_accept_source_item_optional_previous_allows_sequenced_obj
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -360,7 +360,7 @@ async fn quest_confirm_accept_source_item_progress_bar_part_objective_progresses
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -402,7 +402,7 @@ async fn quest_confirm_accept_source_item_zero_count_normalizes_to_one_and_fails
             91_000 + u64::from(slot),
         );
     }
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -413,7 +413,7 @@ async fn quest_confirm_accept_source_item_zero_count_normalizes_to_one_and_fails
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
     let outcomes = session.represented_quest_confirm_accepts_like_cpp();
     assert_eq!(outcomes.len(), 1);
@@ -454,7 +454,7 @@ async fn quest_confirm_accept_source_item_at_max_count_allows_can_add_gate_like_
     )));
     install_source_item_template(&mut session, source_item_id, 20, 1);
     insert_direct_inventory_item(&mut session, receiver_guid, 23, source_item_id, 1, 9002);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -500,7 +500,7 @@ async fn quest_confirm_accept_missing_source_item_proto_fails_can_add_gate_like_
         1,
         0,
     )));
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -551,7 +551,7 @@ async fn quest_confirm_accept_source_item_limit_category_missing_db2_entry_fails
         0,
     )));
     install_source_item_template_with_limit_category(&mut session, source_item_id, 20, 0, 44);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -562,7 +562,7 @@ async fn quest_confirm_accept_source_item_limit_category_missing_db2_entry_fails
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
     assert_eq!(
         session.represented_quest_confirm_accepts_like_cpp(),
@@ -620,7 +620,7 @@ async fn quest_confirm_accept_source_item_start_quest_still_respects_limit_categ
         },
     ])));
     insert_direct_inventory_item(&mut session, receiver_guid, 23, source_item_id, 1, 9906);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -631,7 +631,7 @@ async fn quest_confirm_accept_source_item_start_quest_still_respects_limit_categ
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
     assert_eq!(
         session.represented_quest_confirm_accepts_like_cpp(),
@@ -669,7 +669,7 @@ async fn quest_confirm_accept_without_source_item_does_not_overclaim_source_gate
     let sender_guid = ObjectGuid::create_player(1, 94);
     let quest_id = 7016;
     session.set_quest_store(Arc::new(store_with_source_item_quest(quest_id, 0, 0, 0)));
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -775,10 +775,7 @@ async fn push_quest_to_party_repeatable_turn_in_success_prompts_request_items_wi
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(
-        receiver_session.represented_pending_quest_sharing_like_cpp(),
-        None
-    );
+    assert_eq!(pending_quest_share(&receiver_session), None);
     let (collect, auto_launched) =
         recv_quest_giver_request_items_like_cpp(&receiver_rx, shared_quest_id);
     assert_eq!(collect, vec![(49211, 3, 0xA5)]);

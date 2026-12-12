@@ -762,7 +762,7 @@ async fn push_quest_to_party_success_prompts_receiver_details_and_sets_pending_l
         .process_represented_session_commands_like_cpp()
         .await;
     assert_eq!(
-        receiver_session.represented_pending_quest_sharing_like_cpp(),
+        pending_quest_share(&receiver_session),
         Some(crate::session::RepresentedPendingQuestSharingLikeCpp {
             sender_guid,
             quest_id: shared_quest_id,

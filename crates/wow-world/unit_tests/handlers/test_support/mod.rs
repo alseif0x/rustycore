@@ -10,8 +10,10 @@
 //! the names that reached the old prelude through `use super::*;` from
 //! `handlers::misc`.
 
+pub(crate) mod battle_pet_helpers;
 pub(crate) mod entries;
 pub(crate) mod packets;
+pub(crate) mod quest_handler_helpers;
 mod session_helpers_2;
 mod session_helpers_3;
 mod session_helpers_4;
@@ -69,6 +71,13 @@ pub(crate) use world::*;
 pub(crate) use session_helpers::*;
 
 pub(crate) mod session_helpers {
+    pub(crate) use super::battle_pet_helpers::*;
+    pub(crate) use super::quest_handler_helpers::{
+        adv_map_start_quest, clear_pending_quest_share, pending_quest_share, push_quest_to_party,
+        qg_accept_quest, qg_choose_reward, qg_close_quest, qg_complete_quest, qg_request_reward,
+        qg_status_query, quest_confirm_accept, quest_log_remove, quest_poi_query,
+        quest_push_result, req_world_quest_update, set_pending_quest_share,
+    };
     pub(crate) use super::session_helpers_2::*;
     pub(crate) use super::session_helpers_3::*;
     pub(crate) use super::session_helpers_4::*;

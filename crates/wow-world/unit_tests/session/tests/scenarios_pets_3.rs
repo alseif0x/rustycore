@@ -37,7 +37,7 @@ async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp(
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(pet_guid, 5),
+        bp_grant_level_represented(&mut session, pet_guid, 5),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::Changed
     );
 
@@ -117,7 +117,7 @@ async fn battle_pet_grant_level_does_not_abort_when_calculate_stats_returns_earl
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(pet_guid, 1),
+        bp_grant_level_represented(&mut session, pet_guid, 1),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::Changed
     );
 
@@ -180,7 +180,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
     );
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -192,7 +193,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             unknown_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -201,7 +203,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::UnknownPet
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             0,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -210,7 +213,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::InvalidXpOrSource
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::Invalid,
@@ -224,7 +228,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
         wow_data::BATTLE_PET_SPECIES_FLAG_CANT_BATTLE_LIKE_CPP,
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -234,7 +239,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
     );
     install_represented_battle_pet_species_flags_like_cpp(&mut session, 11, 0);
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             max_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -243,7 +249,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::AlreadyMaxLevel
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             1,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -316,7 +323,8 @@ async fn battle_pet_grant_experience_prefers_real_game_table_over_represented_pr
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             150,
             RepresentedBattlePetXpSourceLikeCpp::SpellEffect,
@@ -363,7 +371,8 @@ async fn battle_pet_grant_experience_pet_battle_applies_multiplier_and_active_cr
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             200,
             RepresentedBattlePetXpSourceLikeCpp::PetBattle,
@@ -431,7 +440,8 @@ async fn battle_pet_grant_experience_missing_later_xp_row_keeps_prior_criteria_b
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_represented_like_cpp(
+        bp_grant_xp_represented(
+            &mut session,
             pet_guid,
             250,
             RepresentedBattlePetXpSourceLikeCpp::PetBattle,

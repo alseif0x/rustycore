@@ -567,14 +567,11 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            source_guid,
-            9_223,
-            0,
-            0,
-        ))
-        .await;
+    qg_choose_reward(
+        &mut session,
+        quest_giver_choose_reward_packet_like_cpp(source_guid, 9_223, 0, 0),
+    )
+    .await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -632,14 +629,11 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            source_guid,
-            9_225,
-            0,
-            0,
-        ))
-        .await;
+    qg_choose_reward(
+        &mut session,
+        quest_giver_choose_reward_packet_like_cpp(source_guid, 9_225, 0, 0),
+    )
+    .await;
 
     assert_eq!(
         session

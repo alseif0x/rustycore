@@ -14,13 +14,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/battle_pet_test_shims.rs",
-      "observed_lines": 577,
-      "ceiling_lines": 577,
-      "split": "cfg(test) represented (fixture-backed) BattlePetMgr bodies (cage, add, experience, quality, level, remove, rename, the owner-aura experience entry and the represented cage handler) that were #[cfg(test)] methods nested in the production battle-pet impls of session/pets/battle_pet{,_journal}.rs, session/battle_pet_adapter.rs and handlers/pets/mod.rs, plus one-call method entry points for the journal helpers moved to wow-world-inventory (battle_pet_session). The moved durable operations reach the represented bodies through the cfg(any(test, feature = \"test-fixtures\")) BattlePetSessionHostLikeCpp fixture hooks. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)] so the classifier counts it as test code and the session hotspot's test lines do not grow. 2026-10-13 #1363 slice 7b: ratcheted at the live value from creation. Retire it when the represented fixture bodies give way to the canonical account owner in the scenarios; no growth is permitted from here. 2026-10-17 #1363 final cleanup: tightened 603 -> 577 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/progression_test_shims.rs",
       "observed_lines": 268,
       "ceiling_lines": 268,
@@ -67,13 +60,6 @@
       "observed_lines": 231,
       "ceiling_lines": 231,
       "split": "cfg(test) continue-login hydration entry points (#1363 slice 13c): one-call method forwards to the login hydration steps moved with the continue-login coordinator (the login spell application and the account mount load in wow-world-spell, the account item-appearance and transmog-illusion loads in wow-world-inventory, the explored-zones load in wow-world-instances, and the titles, group-leader flag and login known-spell projection in wow-world-application) that the scenarios call, so no call site changes; and the one-line split and hub forwards the coordinator inlined that only the scenarios still call (the account toy/heirloom loads of handlers/character/account/collections.rs, the canonical world-map entry of session/instances/map_resolution.rs, the first-login cast test entry of session/spell_state/cast.rs, the difficulty-load forward of the session/persistence/load F3 shim, the loaded-player flag/power/xp-clamp/account-data/achievement loads of session/persistence/{load,load_authority}.rs, the account appearance loads, slot counts and loaded enchantment publication of session/player_items, the skill-record replacement and the spell-hit aura tombstone), moved verbatim. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 13c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 265 -> 231 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/quest_handler_test_shims.rs",
-      "observed_lines": 241,
-      "ceiling_lines": 241,
-      "split": "cfg(test) quest packet-handler entry points (#1363 slice 6c): the former handlers/quest/handlers/test_shims.rs moved verbatim; the six #[cfg(test)] wrappers that were nested in production impls of handlers/quest/handlers.rs and handlers/quest/handlers/{queries,acceptance,reward_flow}.rs (handle_adventure_map_start_quest, handle_quest_giver_status_query, handle_quest_giver_accept_quest, handle_quest_confirm_accept, handle_quest_giver_request_reward, handle_quest_giver_choose_reward), moved verbatim except that their one call names the moved wow-world-quest free function; the two pending-sharing readers of session/quest/state.rs whose only production caller moved; one-call method forwards for the moved functions the scenarios call; and the quest_handler_test_reexports module of the moved constants, packet readers and the names only the quest scenarios still read. Mounted from handlers/mod.rs outside the session and quest hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to either hotspot's test ceiling. 2026-10-15 #1363 slice 6c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 264 -> 246 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     }
   ],

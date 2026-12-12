@@ -30,12 +30,11 @@ async fn quest_giver_reward_daily_flag_is_not_auto_complete_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_request_reward(quest_giver_request_reward_packet_like_cpp(
-            player_guid,
-            9_219,
-        ))
-        .await;
+    qg_request_reward(
+        &mut session,
+        quest_giver_request_reward_packet_like_cpp(player_guid, 9_219),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -71,13 +70,11 @@ async fn quest_giver_complete_daily_flag_requires_involved_source_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_220,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_220, true),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -114,29 +111,25 @@ async fn quest_giver_complete_auto_complete_requires_player_guid_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            wrong_guid, 9_218, true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(wrong_guid, 9_218, true),
+    )
+    .await;
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_218,
-            false,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_218, false),
+    )
+    .await;
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_218,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_218, true),
+    )
+    .await;
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&bytes).server_opcode(),
@@ -354,13 +347,11 @@ async fn quest_giver_complete_item_objective_requests_items_not_offer_reward_lik
         crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
     );
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_222,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_222, true),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -386,13 +377,11 @@ async fn quest_giver_complete_incomplete_item_turn_in_requests_items_like_cpp() 
         crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP,
     );
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_223,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_223, true),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -416,13 +405,11 @@ async fn quest_giver_complete_visible_quest_without_status_requests_items_like_c
             [quest_with_item_objective_like_cpp(9_240)],
         )));
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_240,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_240, true),
+    )
+    .await;
 
     let bytes = send_rx
         .try_recv()
@@ -447,13 +434,11 @@ async fn quest_giver_complete_invisible_quest_without_status_sends_nothing_like_
         wow_data::quest::QuestStore::from_quests_like_cpp([quest]),
     ));
 
-    session
-        .handle_quest_giver_complete_quest(quest_giver_complete_packet_like_cpp(
-            player_guid,
-            9_241,
-            true,
-        ))
-        .await;
+    qg_complete_quest(
+        &mut session,
+        quest_giver_complete_packet_like_cpp(player_guid, 9_241, true),
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
