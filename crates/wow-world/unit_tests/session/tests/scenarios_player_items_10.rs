@@ -258,16 +258,12 @@ fn get_inventory_item_by_guid_finds_nested_bag_item_like_cpp() {
     let (bag_guid, child_guid) =
         insert_open_item_bag_with_child(&mut session, player_guid, INVENTORY_SLOT_BAG_START, 5);
 
-    let direct = session
-        .get_inventory_item_by_guid_like_cpp(bag_guid)
-        .expect("direct bag item");
+    let direct = get_inv_item_by_guid(&session, bag_guid).expect("direct bag item");
     assert_eq!(direct.0, INVENTORY_SLOT_BAG_0);
     assert_eq!(direct.1, INVENTORY_SLOT_BAG_START);
     assert_eq!(direct.2.guid, bag_guid);
 
-    let nested = session
-        .get_inventory_item_by_guid_like_cpp(child_guid)
-        .expect("nested child item");
+    let nested = get_inv_item_by_guid(&session, child_guid).expect("nested child item");
     assert_eq!(nested.0, INVENTORY_SLOT_BAG_START);
     assert_eq!(nested.1, 5);
     assert_eq!(nested.2.guid, child_guid);
@@ -387,7 +383,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
         EQUIPMENT_SLOT_CHEST,
     );
     session.insert_inventory_item_object(chest_item);
-    let chest_proto = session.item_storage_template(100);
+    let chest_proto = item_storage_tmpl(&session, 100);
     session.fixtures.combat.in_combat = true;
     assert_eq!(
         session.can_destroy_direct_item_like_cpp(
@@ -435,7 +431,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
     child.set_container_guid_and_slot(bag_guid, 0);
     session.insert_inventory_item_object(child);
 
-    let bag_proto = session.item_storage_template(101);
+    let bag_proto = item_storage_tmpl(&session, 101);
     assert!(direct_item_has_items(&session, bag_guid));
     assert_eq!(
         session.can_destroy_direct_item_like_cpp(
@@ -570,7 +566,7 @@ fn inventory_item_object_uses_template_durability_and_runtime_fields() {
             .slot(),
         36
     );
-    assert!(session.remove_inventory_item_object(item_guid).is_some());
+    assert!(remove_inv_item_obj(&mut session, item_guid).is_some());
     assert!(
         !session
             .inventory

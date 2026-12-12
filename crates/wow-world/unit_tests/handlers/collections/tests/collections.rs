@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::entity_update_bridge::player_values_update_to_update_object;
+use crate::handlers::test_support::session_helpers::{get_inv_item_by_guid, set_account_mounts};
 use crate::session::RepresentedAuctionPlaceBidLikeCpp;
 use wow_constants::InventoryResult;
 use wow_constants::unit::NPCFlags1;
@@ -46,10 +47,13 @@ async fn can_duel_uses_mounted_spell_when_source_is_mounted_like_cpp() {
 #[tokio::test]
 async fn mount_set_favorite_updates_known_mount_and_sends_partial_update_like_cpp() {
     let (mut session, send_rx) = make_session();
-    session.set_account_mounts_like_cpp(vec![wow_packet::packets::misc::AccountMount {
-        spell_id: 1234,
-        flags: 0,
-    }]);
+    set_account_mounts(
+        &mut session,
+        vec![wow_packet::packets::misc::AccountMount {
+            spell_id: 1234,
+            flags: 0,
+        }],
+    );
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint16(ClientOpcodes::MountSetFavorite as u16);
@@ -432,8 +436,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
     );
     session.insert_inventory_item_object(toy_item);
 
-    let (_, _, preflight_item) = session
-        .get_inventory_item_by_guid_like_cpp(toy_guid)
+    let (_, _, preflight_item) = get_inv_item_by_guid(&session, toy_guid)
         .expect("toy item guid should resolve before AddToy");
     assert!(
         session

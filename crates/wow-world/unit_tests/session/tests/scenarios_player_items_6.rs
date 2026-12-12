@@ -53,8 +53,7 @@ async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_c
         &[expected_item]
     );
     assert_eq!(
-        session
-            .represented_battle_pet_like_cpp(pet_guid)
+        battle_pet(&session, pet_guid)
             .expect("removed pet row remains represented")
             .save_info,
         RepresentedBattlePetSaveInfoLikeCpp::Removed
@@ -102,7 +101,8 @@ fn load_account_item_appearances_rebuilds_blocks_and_favorites_like_cpp() {
         .represented_favorite_item_appearances_like_cpp
         .insert(998, FavoriteAppearanceStateLikeCpp::New);
 
-    session.load_represented_account_item_appearances_like_cpp(
+    load_account_item_appearances(
+        &mut session,
         [(2, 1_u32), (0, (1_u32 << 1) | (1_u32 << 31)), (1, 0_u32)],
         [65, 96],
     );
@@ -186,8 +186,7 @@ fn load_account_transmog_illusions_includes_static_defaults_like_cpp() {
         .represented_transmog_illusions_like_cpp
         .insert(999);
 
-    session
-        .load_represented_account_transmog_illusions_like_cpp([(0, 1_u32 << 1), (2, 1_u32 << 3)]);
+    load_account_transmog_illusions(&mut session, [(0, 1_u32 << 1), (2, 1_u32 << 3)]);
 
     assert!(session.has_transmog_illusion_like_cpp(1));
     assert!(session.has_transmog_illusion_like_cpp(67));
@@ -199,7 +198,7 @@ fn load_account_transmog_illusions_includes_static_defaults_like_cpp() {
 #[test]
 fn account_transmog_illusion_save_plan_writes_non_empty_blocks_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.load_represented_account_transmog_illusions_like_cpp([(2, 1_u32 << 3)]);
+    load_account_transmog_illusions(&mut session, [(2, 1_u32 << 3)]);
 
     let plan = session
         .account_transmog_illusion_save_plan_like_cpp()
@@ -706,8 +705,7 @@ fn add_transmog_set_skips_missing_and_marks_appearances_like_cpp() {
     ));
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    let update = session
-        .add_transmog_set_like_cpp(70)
+    let update = add_transmog_set(&mut session, 70)
         .expect("represented current player should receive transmog set update");
     let active = update
         .active_player_data
@@ -728,7 +726,7 @@ fn add_transmog_set_skips_missing_and_marks_appearances_like_cpp() {
             .mask
             .is_set(wow_entities::ACTIVE_PLAYER_DATA_TRANSMOG_BIT)
     );
-    assert!(session.add_transmog_set_like_cpp(99).is_none());
+    assert!(add_transmog_set(&mut session, 99).is_none());
 }
 #[test]
 fn item_template_flags_use_item_sparse_flags_like_cpp() {

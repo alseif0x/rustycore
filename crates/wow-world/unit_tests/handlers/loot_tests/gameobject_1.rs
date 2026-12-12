@@ -43,9 +43,7 @@ fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical loot owner map");
+    ensure_world_map(&mut session).expect("canonical loot owner map");
     install_group_loot_group(&mut session, player_guid, member_guid);
     assert_eq!(
         session.represented_group_looters_at_reward_distance_like_cpp(player_guid),

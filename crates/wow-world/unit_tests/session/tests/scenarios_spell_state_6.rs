@@ -629,10 +629,7 @@ async fn implicit_destination_selection_uses_cpp_effect_order_before_spell_go() 
         home_position,
         "effect 0 BIND keeps its HOME snapshot while later TELEPORT uses DB"
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((1, db_destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((1, db_destination)));
 }
 #[tokio::test]
 async fn environmental_damage_spell_damages_player_and_logs_fire_like_cpp() {

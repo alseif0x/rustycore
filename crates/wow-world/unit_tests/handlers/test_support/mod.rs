@@ -11,6 +11,7 @@
 //! `handlers::misc`.
 
 pub(crate) mod battle_pet_helpers;
+pub(crate) mod continue_login_helpers;
 pub(crate) mod entries;
 pub(crate) mod packets;
 pub(crate) mod progression_helpers;
@@ -21,8 +22,10 @@ mod session_helpers_4;
 mod session_helpers_5;
 pub(crate) mod spell_exec_helpers;
 pub(crate) mod spellbook_helpers;
+pub(crate) mod split_forward_helpers;
 pub(crate) mod world;
 pub(crate) mod world_entities_helpers;
+pub(crate) use split_forward_helpers as sf;
 
 pub(crate) use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -76,6 +79,7 @@ pub(crate) use session_helpers::*;
 
 pub(crate) mod session_helpers {
     pub(crate) use super::battle_pet_helpers::*;
+    pub(crate) use super::continue_login_helpers::*;
     pub(crate) use super::progression_helpers::*;
     pub(crate) use super::quest_handler_helpers::{
         adv_map_start_quest, clear_pending_quest_share, pending_quest_share, push_quest_to_party,
@@ -89,6 +93,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_helpers_5::*;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
+    pub(crate) use super::split_forward_helpers::*;
     pub(crate) use super::world_entities_helpers::*;
 
     pub(crate) async fn handle_area_trigger_for_test(
@@ -151,9 +156,7 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         cast: Option<crate::session::SpellCastState>,
     ) -> bool {
-        session
-            .mutate_cast_execution_like_cpp(|state| state.active = cast)
-            .is_some()
+        mutate_cast_exec(session, |state| state.active = cast).is_some()
     }
 
     pub(crate) fn clear_void_storage(session: &mut crate::session::WorldSession) {
@@ -204,7 +207,7 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         player_guid: wow_core::ObjectGuid,
     ) {
-        session.mutate_cast_execution_like_cpp(|s| {
+        mutate_cast_exec(session, |s| {
             s.active = Some(crate::session::SpellCastState {
                 spell_id: 133,
                 target_guid: player_guid,

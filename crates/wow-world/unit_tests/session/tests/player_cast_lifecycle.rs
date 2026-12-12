@@ -339,7 +339,7 @@ async fn canonical_prepare_allocates_map_cast_and_stamps_residence_like_cpp() {
     let mut spells = SpellStore::new();
     spells.insert(TEST_SPELL_ID, spell);
     session.set_spell_store(Arc::new(spells));
-    session.set_known_spells_like_cpp(vec![TEST_SPELL_ID]);
+    set_known_spells(&mut session, vec![TEST_SPELL_ID]);
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         // An empty effective visual catalog still takes the production
         // resolver path and returns the C++ default visual.
@@ -406,7 +406,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
     let mut spells = SpellStore::new();
     spells.insert(TEST_SPELL_ID, spell);
     baseline.set_spell_store(Arc::new(spells));
-    baseline.set_known_spells_like_cpp(vec![TEST_SPELL_ID]);
+    set_known_spells(&mut baseline, vec![TEST_SPELL_ID]);
     baseline.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
             [],
@@ -458,7 +458,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
         },
     );
     session.set_spell_store(Arc::new(spells));
-    session.set_known_spells_like_cpp(vec![TEST_SPELL_ID]);
+    set_known_spells(&mut session, vec![TEST_SPELL_ID]);
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
             [],
@@ -527,7 +527,9 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
     cast.metadata.client_started_global_cooldown = true;
     let gcd_started = cast.cast_start_time;
     assert!(set_active_cast(&mut session, Some(cast)));
-    session.mutate_cast_execution_like_cpp(|state| state.last_cast_time = Some(gcd_started));
+    mutate_cast_exec(&mut session, |state| {
+        state.last_cast_time = Some(gcd_started)
+    });
     tick_active_cast(&mut session).await;
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(
@@ -567,7 +569,9 @@ fn prepared_cancel_orders_interruption_before_result_and_clears_gcd_like_cpp() {
     cast.metadata.client_started_global_cooldown = true;
     let gcd_started = cast.cast_start_time;
     assert!(set_active_cast(&mut session, Some(cast)));
-    session.mutate_cast_execution_like_cpp(|state| state.last_cast_time = Some(gcd_started));
+    mutate_cast_exec(&mut session, |state| {
+        state.last_cast_time = Some(gcd_started)
+    });
     session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(session.last_spell_cast_time_like_cpp().flatten(), None);
@@ -691,7 +695,7 @@ async fn normal_start_and_go_carry_cpp_cast_flags_like_cpp() {
     let mut spells = SpellStore::new();
     spells.insert(TEST_SPELL_ID, spell);
     session.set_spell_store(Arc::new(spells));
-    session.set_known_spells_like_cpp(vec![TEST_SPELL_ID]);
+    set_known_spells(&mut session, vec![TEST_SPELL_ID]);
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
             [],

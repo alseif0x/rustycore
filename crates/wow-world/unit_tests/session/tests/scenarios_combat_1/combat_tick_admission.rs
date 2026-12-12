@@ -31,7 +31,7 @@ fn combat_tick_uses_canonical_player_victim_when_session_target_is_empty_like_cp
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -97,7 +97,7 @@ fn combat_tick_uses_canonical_player_base_attack_timer_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_attacking(Some(guid));
@@ -184,7 +184,7 @@ fn combat_tick_los_failure_resets_timer_without_damage_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -287,7 +287,7 @@ fn combat_tick_canonical_player_without_victim_does_not_use_stale_session_target
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -349,7 +349,7 @@ fn combat_tick_without_melee_attacking_state_skips_update_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

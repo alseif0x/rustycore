@@ -64,7 +64,7 @@ fn canonical_player_existing_instance_map_full_sends_transfer_abort_like_cpp() {
     install_occupant(&mut canonical.lock().unwrap(), leader, false);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -131,7 +131,7 @@ fn canonical_existing_instance_full_gate_does_not_count_game_masters_like_cpp() 
     install_occupant(&mut canonical.lock().unwrap(), existing_gm, true);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Existing {
             key: wow_map::MapKey::new(631, 9001),
             difficulty_id: 3,
@@ -191,7 +191,7 @@ fn canonical_game_master_bypasses_existing_instance_full_gate_like_cpp() {
     install_occupant(&mut canonical.lock().unwrap(), leader, false);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Existing {
             key: wow_map::MapKey::new(631, 9001),
             difficulty_id: 3,

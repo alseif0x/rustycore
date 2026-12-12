@@ -51,7 +51,7 @@ fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {
         },
     )])));
 
-    let template = session.item_storage_template(100).unwrap();
+    let template = item_storage_tmpl(&session, 100).unwrap();
 
     assert_eq!(template.entry, 100);
     assert_eq!(template.class_id, ItemClass::Container);
@@ -67,10 +67,10 @@ fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {
     assert!(template.is_crafting_reagent);
     assert!(template.is_bound_account_wide());
     assert_eq!(
-        session.item_template_inventory_type(100),
+        item_tmpl_inv_type(&session, 100),
         Some(InventoryType::Bag as u8)
     );
-    assert_eq!(session.item_storage_template(101), None);
+    assert_eq!(item_storage_tmpl(&session, 101), None);
 }
 
 #[test]

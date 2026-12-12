@@ -122,9 +122,7 @@ fn reset_seasonal_clears_quest_v2_completed_bit_from_canonical_player_like_cpp()
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical seasonal map");
+    ensure_world_map(&mut session).expect("canonical seasonal map");
     seed_seasonal_quest(&mut session, 7, 1001, 99);
     session.set_quest_v2_store(Arc::new(seasonal_quest_v2_store_like_cpp([(1001, 65)])));
     assert!(set_loaded_quest_bit(&mut session, 65));
@@ -217,9 +215,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -299,7 +295,7 @@ fn canonical_access_requirement_uses_team_quest_reward_like_cpp() {
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -319,7 +315,7 @@ fn canonical_access_requirement_uses_team_quest_reward_like_cpp() {
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(200, true);
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -363,7 +359,7 @@ fn canonical_access_requirement_quest_failed_text_sends_system_message_like_cpp(
     install_access_requirement_store_like_cpp(&mut session, requirement);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -769,22 +765,21 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     quest_store.ender_quests.insert(792, vec![quest_id]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
     session.set_player_gold_like_cpp(MAX_MONEY_AMOUNT - 1);
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(
+    mutate_quest_gameplay(&mut session, |quests| {
+        quests.insert_status_like_cpp(
+            quest_id,
+            crate::handlers::quest::PlayerQuestStatus {
                 quest_id,
-                crate::handlers::quest::PlayerQuestStatus {
-                    quest_id,
-                    status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: Vec::new(),
-                    slot: 0,
-                },
-            );
-        })
-        .expect("canonical Player quest owner");
+                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: Vec::new(),
+                slot: 0,
+            },
+        );
+    })
+    .expect("canonical Player quest owner");
 
     qg_choose_reward(
         &mut session,
@@ -794,8 +789,7 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
 
     assert_eq!(player_gold(&session), MAX_MONEY_AMOUNT - 1);
     assert_eq!(
-        session
-            .player_quest_gameplay_snapshot_like_cpp()
+        quest_gameplay_snap(&session)
             .map(|quests| quests.rewarded_quest_ids_like_cpp().contains(&quest_id)),
         Some(true)
     );
@@ -889,9 +883,7 @@ async fn quest_giver_choose_reward_auto_complete_player_source_is_not_blocked_li
         1
     );
 
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state after reward");
+    let quests = quest_gameplay_snap(&session).expect("canonical Player quest state after reward");
     assert!(!quests.statuses_like_cpp().contains_key(&9_226));
     assert!(quests.rewarded_quest_ids_like_cpp().contains(&9_226));
     assert_eq!(player_gold(&session), 42);

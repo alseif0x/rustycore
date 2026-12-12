@@ -36,7 +36,7 @@ fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     register_test_creature(&mut session, manager, victim, 40);
     session
         .mutate_canonical_creature_by_guid_like_cpp(victim, |creature| {
@@ -99,7 +99,7 @@ fn player_attack_uses_canonical_farsight_can_always_see_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -182,7 +182,7 @@ fn player_attack_uses_owner_group_visibility_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -271,7 +271,7 @@ fn player_attack_uses_private_object_group_visibility_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -334,10 +334,14 @@ fn player_attack_uses_private_object_group_visibility_like_cpp() {
 fn overlapping_rest_flags_only_report_visible_zero_boundary_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP, 0));
-    assert!(!session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42));
-    assert!(!session.remove_represented_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP));
-    assert!(session.remove_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP));
+    assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
+    assert!(!set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_TAVERN_LIKE_CPP,
+        42
+    ));
+    assert!(!remove_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP));
+    assert!(remove_rest_flag(&mut session, REST_FLAG_IN_TAVERN_LIKE_CPP));
 }
 #[test]
 fn fractional_rest_bonus_only_reports_visible_threshold_or_state_change_like_cpp() {
@@ -390,7 +394,7 @@ fn player_attack_waits_for_active_mover_visibility_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -481,7 +485,7 @@ fn player_attack_rejects_object_id_visibility_conditions_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player
@@ -818,9 +822,7 @@ fn visible_creatures_select_canonical_state_first_and_keep_phase_and_range_filte
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
 
     // Canonical incarnation in range, with a live canonical spline and a level
     // its legacy duplicate does not share.

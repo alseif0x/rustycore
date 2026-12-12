@@ -36,7 +36,7 @@ fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
         &[
@@ -162,7 +162,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
         &[
@@ -470,7 +470,7 @@ fn remove_known_spell_downgrades_learned_skill_without_race_class_info_to_zero_l
             state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
         },
     )]));
-    session.set_known_spells_like_cpp(vec![20]);
+    set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 

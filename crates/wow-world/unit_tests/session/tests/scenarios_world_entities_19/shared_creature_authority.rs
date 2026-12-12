@@ -107,7 +107,7 @@ async fn two_players_attacking_one_creature_resolve_once_under_the_map_owner_lik
             80,
             0,
         ));
-        let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+        let _ = ensure_world_map(&mut session);
         session
             .mutate_canonical_player_like_cpp(|player| {
                 let unit = player.unit_mut();

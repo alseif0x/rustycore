@@ -62,9 +62,7 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("experienced pet");
+    let pet = battle_pet(&session, pet_guid).expect("experienced pet");
     assert_eq!(pet.level, MAX_BATTLE_PET_LEVEL_LIKE_CPP);
     assert_eq!(pet.exp, 0);
     let expected = [

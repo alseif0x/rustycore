@@ -53,7 +53,7 @@ async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     assert_eq!(
         session.active_player_local_flags_like_cpp()
@@ -159,11 +159,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
 
     teleport_with_options(&mut session, 0, destination, TELE_TO_SEAMLESS_LIKE_CPP).await;
 
@@ -186,7 +182,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
         }
         .to_bytes()
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_ne!(
         session.active_player_local_flags_like_cpp()
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
@@ -310,7 +306,7 @@ async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
         vec![ServerOpcodes::CancelCombat],
         "C++ Player::TeleportTo suppresses both TransferPending and SuspendToken during PlayerLogout"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_ne!(
         session.active_player_local_flags_like_cpp()
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
@@ -394,7 +390,7 @@ async fn teleport_to_far_map_removes_current_player_dynamic_objects_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     let manager = canonical.lock().unwrap();
     let map = manager.find_map(571, 0).unwrap().map();
     assert!(
@@ -479,7 +475,7 @@ async fn teleport_to_far_map_removes_current_player_area_triggers_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     let manager = canonical.lock().unwrap();
     let map = manager.find_map(571, 0).unwrap().map();
     assert!(
@@ -535,7 +531,7 @@ async fn teleport_to_blocks_unescaped_death_knight_leaving_start_map_like_cpp() 
         send_rx.try_recv().is_err(),
         "C++ Player::TeleportTo returns before SMSG_TRANSFER_PENDING for unescaped DKs leaving map 609"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -607,7 +603,7 @@ async fn teleport_to_dk_escape_abort_still_masks_movement_flags_like_cpp() {
         send_rx.try_recv().is_err(),
         "C++ Player::TeleportTo returns before SMSG_TRANSFER_PENDING for unescaped DKs leaving map 609"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -641,11 +637,7 @@ async fn teleport_to_same_map_sends_move_teleport_and_sets_near_pending_like_cpp
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
 
     session.teleport_to(571, destination).await;
 
@@ -671,7 +663,7 @@ async fn teleport_to_same_map_sends_move_teleport_and_sets_near_pending_like_cpp
         .to_bytes()
     );
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
     assert_eq!(session.fall_information_like_cpp(), (0, source.z));
 }
@@ -705,9 +697,7 @@ async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical world map/player");
+    ensure_world_map(&mut session).expect("canonical world map/player");
     session.mutate_canonical_player_like_cpp(|player| {
         let motion = &mut player.unit_mut().subsystems_mut().motion;
         motion.start_spline(77, 1_000);

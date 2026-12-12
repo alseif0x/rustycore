@@ -47,9 +47,7 @@ fn enchantment_persistence_missing_catalog_zeros_fields_without_clearing_live_it
         .enchantments
         .clone();
     let _ = drain_server_opcodes(&send_rx);
-    let (persisted, cleared) = session
-        .inventory_remove_enchantment_persistence_like_cpp(guid, true)
-        .unwrap();
+    let (persisted, cleared) = inv_remove_enchant_persistence(&session, guid, true).unwrap();
     assert_eq!(persisted, "0 0 0 ".repeat(before.len()));
     assert!(cleared.is_empty());
     assert_eq!(
@@ -62,11 +60,7 @@ fn enchantment_persistence_missing_catalog_zeros_fields_without_clearing_live_it
     );
     assert!(drain_server_opcodes(&send_rx).is_empty());
     assert!(
-        session
-            .inventory_remove_enchantment_persistence_like_cpp(
-                ObjectGuid::create_item(1, 30_221),
-                false
-            )
+        inv_remove_enchant_persistence(&session, ObjectGuid::create_item(1, 30_221), false)
             .is_none()
     );
 }
@@ -129,9 +123,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
         .enchantments
         .clone();
     let _ = drain_server_opcodes(&send_rx);
-    let (persisted, cleared) = session
-        .inventory_remove_enchantment_persistence_like_cpp(guid, true)
-        .unwrap();
+    let (persisted, cleared) = inv_remove_enchant_persistence(&session, guid, true).unwrap();
     let fields: Vec<_> = persisted.split_whitespace().collect();
     assert_eq!(cleared, vec![EnchantmentSlot::EnhancementPermanent]);
     assert_eq!(&fields[0..3], &["0", "0", "0"]);
@@ -139,9 +131,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
     assert_eq!(&fields[24..27], &["0", "0", "0"]);
     assert_eq!(&fields[27..30], &["943", "1000", "4"]);
     assert!(persisted.ends_with(' '));
-    let (not_cleared, slots) = session
-        .inventory_remove_enchantment_persistence_like_cpp(guid, false)
-        .unwrap();
+    let (not_cleared, slots) = inv_remove_enchant_persistence(&session, guid, false).unwrap();
     assert!(not_cleared.starts_with("940 4000 2 "));
     assert!(slots.is_empty());
     assert_eq!(
@@ -168,11 +158,7 @@ fn enchantment_persistence_stale_same_guid_owner_does_not_read_available_fixture
         30_223,
         InventoryType::NonEquip,
     );
-    assert!(
-        session
-            .inventory_remove_enchantment_persistence_like_cpp(guid, false)
-            .is_some()
-    );
+    assert!(inv_remove_enchant_persistence(&session, guid, false).is_some());
     let canonical = shared_canonical_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
@@ -186,9 +172,7 @@ fn enchantment_persistence_stale_same_guid_owner_does_not_read_available_fixture
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    ensure_world_map(&mut session).unwrap();
     equip_represented_test_item_like_cpp(
         &mut session,
         INVENTORY_SLOT_ITEM_START,
@@ -209,11 +193,7 @@ fn enchantment_persistence_stale_same_guid_owner_does_not_read_available_fixture
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
-    assert!(
-        session
-            .inventory_remove_enchantment_persistence_like_cpp(guid, false)
-            .is_none()
-    );
+    assert!(inv_remove_enchant_persistence(&session, guid, false).is_none());
     assert!(
         session
             .inventory_item_objects_like_cpp()

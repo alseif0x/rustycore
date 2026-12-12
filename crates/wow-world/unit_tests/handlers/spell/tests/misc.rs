@@ -224,11 +224,11 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
     let spell_id = 13_354;
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_mana_like_cpp(&mut session, 500, 1000);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(
         spell_store_with_global_cooldown_and_mana_power_cost_like_cpp(spell_id, 1_500, 50, 10.0),
     );
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_200))
     });
@@ -247,7 +247,7 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
     );
     assert_eq!(canonical_player_mana_like_cpp(&mut session), 500);
 
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_500))
     });
@@ -272,7 +272,7 @@ async fn mana_cost_spell_on_non_mana_class_does_not_spend_primary_power_like_cpp
     let spell_id = 13_355;
     install_canonical_player(&mut session, &canonical, player_guid);
     assert!(session.sync_canonical_player_primary_power_like_cpp(PowerType::Rage, 500, 1000, 0));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(spell_id, 50, 0.0));
 
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;

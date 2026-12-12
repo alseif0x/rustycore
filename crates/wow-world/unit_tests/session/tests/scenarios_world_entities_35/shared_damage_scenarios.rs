@@ -48,7 +48,7 @@ fn attach_share_test_player_like_cpp(
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);

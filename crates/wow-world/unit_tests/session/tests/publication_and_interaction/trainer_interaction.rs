@@ -32,9 +32,7 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical map");
+    ensure_world_map(&mut session).expect("canonical map");
     session.set_player_faction_template_like_cpp(1);
 
     add_canonical_test_creature(
@@ -109,7 +107,7 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
     }
 
     assert_eq!(
-        session.canonical_creature_access_like_cpp(trainer_guid),
+        creature_access(&session, trainer_guid),
         Some(RepresentedCreatureAccessLikeCpp {
             entry: 500,
             position: Position::new(14.0, 0.0, 0.0, 0.0),

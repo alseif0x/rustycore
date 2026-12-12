@@ -535,15 +535,13 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
     assert!(session.set_player_gold_like_cpp(123));
-    assert_eq!(session.resolved_player_money_like_cpp(), Some(123));
+    assert_eq!(resolved_money(&session), Some(123));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -553,7 +551,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.resolved_player_money_like_cpp(), Some(123));
+    assert_eq!(resolved_money(&session), Some(123));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -568,7 +566,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_player_money_like_cpp(), None);
+    assert_eq!(resolved_money(&session), None);
     assert!(!session.set_player_gold_like_cpp(1));
     session.set_loot_money_persistence_test_result_like_cpp(true);
     assert_eq!(

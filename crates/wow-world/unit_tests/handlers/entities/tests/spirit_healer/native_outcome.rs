@@ -312,7 +312,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     let corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
-    session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE);
+    set_inventory_slot_count(&mut session, wow_entities::INVENTORY_DEFAULT_SIZE);
     let item_guid = ObjectGuid::create_item(1, 43_906);
     add_top_level_item(
         &mut session,
@@ -376,7 +376,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
         Some(corpse_guid)
     );
     assert!(port.delete_requests().is_empty());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert!(
         drain_packets(&send_rx)
             .iter()
@@ -396,7 +396,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
 async fn healer_resurrection_success_still_applies_durability_and_bones() {
     let (mut session, _send_rx, _realm_rx, port) = logged_in_released_ghost(43_909).await;
     let player_guid = session.player_guid().expect("released ghost Player GUID");
-    session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE);
+    set_inventory_slot_count(&mut session, wow_entities::INVENTORY_DEFAULT_SIZE);
     let item_guid = ObjectGuid::create_item(1, 43_910);
     add_top_level_item(
         &mut session,

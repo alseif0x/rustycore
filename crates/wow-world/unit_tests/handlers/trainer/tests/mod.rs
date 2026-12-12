@@ -383,7 +383,7 @@ fn trainer_fixture_with_store_and_map_difficulty(
             Vec::new(),
         ),
     ));
-    session.set_known_spells_like_cpp(vec![KNOWN_TRAINER_SPELL]);
+    set_known_spells(&mut session, vec![KNOWN_TRAINER_SPELL]);
     assert!(set_complete_spell_rows(
         &mut session,
         [RepresentedPlayerSpellLikeCpp {
@@ -397,9 +397,7 @@ fn trainer_fixture_with_store_and_map_difficulty(
     ));
     assert!(set_complete_spell_traits(&mut session, []));
     assert!(set_complete_override_spells(&mut session, []));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     // The production login path hydrates `Player::SetFactionForRace`
     // before publishing the Player. This synthetic fixture has no

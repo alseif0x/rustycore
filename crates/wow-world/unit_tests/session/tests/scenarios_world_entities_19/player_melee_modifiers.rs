@@ -45,7 +45,7 @@ async fn map_owned_player_melee_applies_victim_aurastate_and_mechanic_bonus_like
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -266,7 +266,7 @@ async fn map_owned_player_melee_applies_victim_armor_mitigation_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -405,7 +405,7 @@ async fn map_owned_player_melee_applies_victim_melee_damage_taken_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

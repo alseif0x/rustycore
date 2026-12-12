@@ -55,7 +55,7 @@ fn player_attack_creature_reputation_without_at_war_is_rejected_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_by_guid_like_cpp(player, |player| {
             player.reputation_mut_like_cpp().insert_faction_like_cpp(
@@ -136,7 +136,7 @@ fn player_attack_creature_reputation_at_war_is_accepted_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_by_guid_like_cpp(player, |player| {
             player.reputation_mut_like_cpp().insert_faction_like_cpp(
@@ -221,7 +221,7 @@ fn player_attack_creature_reputation_uses_faction_template_store_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_by_guid_like_cpp(player, |player| {
             player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
@@ -303,7 +303,7 @@ fn player_attack_creature_non_reputation_faction_does_not_require_at_war_like_cp
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     register_test_creature(&mut session, manager, victim, 40);
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
@@ -501,9 +501,7 @@ async fn spell_effect_grant_battle_pet_experience_requires_creature_target_like_
     .await
     .expect("represented spell should execute as a no-op without unitTarget creature metadata");
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("unchanged pet");
+    let pet = battle_pet(&session, pet_guid).expect("unchanged pet");
     assert_eq!(pet.level, 23);
     assert_eq!(pet.exp, 20);
     assert!(

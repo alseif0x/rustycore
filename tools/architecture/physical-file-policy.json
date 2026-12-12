@@ -14,24 +14,10 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/split_forward_test_shims.rs",
-      "observed_lines": 238,
-      "ceiling_lines": 238,
-      "split": "cfg(test) method-syntax entry points for the World forwards and bodies retired or moved in #1363 slice 12c: one-call forwards to the rest-flag and fully-looted removal functions moved to wow-world-instances and wow-world-loot-ops, and the split, field and one-call forwards whose production callers now name the split, the field or the destination (cast state, money, quest-state seam, player-item catalog and inventory reads, lifecycle, instances, battle-pet, aura and enchantment forwards), kept verbatim because only the scenarios call them. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12c: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions, splits and fields directly. 2026-10-17 #1363 final cleanup: tightened 241 -> 238 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/retired_forward_test_shims.rs",
       "observed_lines": 361,
       "ceiling_lines": 361,
       "split": "cfg(test) method-syntax entry points for the World split forwards and test-only bodies retired in #1363 slice 12d: the currency, instance, lifecycle, loot, interaction, player-item and gameobject split forwards whose production host impls now name the split or field, and the scenario-only taxi edge distance and map-difficulty condition reads, each kept verbatim because only the scenarios call them. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-17 #1363 slice 12d: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the splits and fields directly. 2026-10-17 #1363 final cleanup: tightened 362 -> 361 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/continue_login_test_shims.rs",
-      "observed_lines": 231,
-      "ceiling_lines": 231,
-      "split": "cfg(test) continue-login hydration entry points (#1363 slice 13c): one-call method forwards to the login hydration steps moved with the continue-login coordinator (the login spell application and the account mount load in wow-world-spell, the account item-appearance and transmog-illusion loads in wow-world-inventory, the explored-zones load in wow-world-instances, and the titles, group-leader flag and login known-spell projection in wow-world-application) that the scenarios call, so no call site changes; and the one-line split and hub forwards the coordinator inlined that only the scenarios still call (the account toy/heirloom loads of handlers/character/account/collections.rs, the canonical world-map entry of session/instances/map_resolution.rs, the first-login cast test entry of session/spell_state/cast.rs, the difficulty-load forward of the session/persistence/load F3 shim, the loaded-player flag/power/xp-clamp/account-data/achievement loads of session/persistence/{load,load_authority}.rs, the account appearance loads, slot counts and loaded enchantment publication of session/player_items, the skill-record replacement and the spell-hit aura tombstone), moved verbatim. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 13c: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 265 -> 231 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     }
   ],

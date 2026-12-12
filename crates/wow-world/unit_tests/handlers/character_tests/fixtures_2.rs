@@ -758,7 +758,7 @@ pub(super) fn make_bank_slot_session(
         ]),
     ));
     session.set_player_gold_like_cpp(150);
-    session.set_player_bank_bag_slot_count_like_cpp(0);
+    set_bank_bag_slots(&mut session, 0);
     (session, send_rx, canonical)
 }
 

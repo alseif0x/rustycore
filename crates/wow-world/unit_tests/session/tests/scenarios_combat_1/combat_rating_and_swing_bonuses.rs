@@ -54,7 +54,7 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -158,9 +158,7 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
         "C++ MeleeDamageBonusDone adds the SPELL_AURA_MOD_AUTOATTACK_DAMAGE percentage"
     );
 
-    session
-        .remove_aura(0)
-        .expect("remove autoattack damage aura");
+    remove_aura(&mut session, 0).expect("remove autoattack damage aura");
     assert_eq!(swing(&mut session), Some(vec![7]));
 }
 
@@ -195,7 +193,7 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();
@@ -366,7 +364,7 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

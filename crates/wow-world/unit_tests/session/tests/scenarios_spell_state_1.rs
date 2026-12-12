@@ -149,7 +149,7 @@ fn remove_known_spell_removes_non_talent_higher_ranks_like_cpp() {
             |_| true,
         ),
     ));
-    session.set_known_spells_like_cpp(vec![10, 20, 30, 40]);
+    set_known_spells(&mut session, vec![10, 20, 30, 40]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
@@ -229,7 +229,7 @@ fn remove_known_spell_preserves_talent_higher_rank_like_cpp() {
         },
     );
     session.set_spell_custom_attribute_store(Arc::new(outcome.store));
-    session.set_known_spells_like_cpp(vec![10, 20]);
+    set_known_spells(&mut session, vec![10, 20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
@@ -269,7 +269,7 @@ fn spell_required_queries_match_forward_reverse_maps_like_cpp() {
 fn remove_known_spell_removes_spells_requiring_it_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_spell_required_store(Arc::new(test_spell_required_store_like_cpp()));
-    session.set_known_spells_like_cpp(vec![10, 100, 101, 200]);
+    set_known_spells(&mut session, vec![10, 100, 101, 200]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
@@ -309,7 +309,7 @@ fn remove_known_spell_removes_learned_dependent_spells_and_overrides_like_cpp() 
             }],
         )]),
     }));
-    session.set_known_spells_like_cpp(vec![10, 20, 30]);
+    set_known_spells(&mut session, vec![10, 20, 30]);
     wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 100, 20);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
@@ -359,7 +359,7 @@ fn loaded_known_spell_dependencies_rebuild_all_active_override_edges_like_cpp() 
 
     let mut known_spells = vec![10, 20];
     assert_eq!(
-        session.apply_loaded_known_spell_dependencies_like_cpp(&mut known_spells),
+        apply_loaded_spell_deps(&mut session, &mut known_spells),
         0,
         "an already-persisted dependency and an auto-learned dependency do not append spell rows"
     );
@@ -373,7 +373,7 @@ fn loaded_known_spell_dependencies_rebuild_all_active_override_edges_like_cpp() 
     wow_world_spell::reset_represented_talents_like_cpp(&mut session);
     let mut active_projection = Vec::new();
     assert_eq!(
-        session.apply_loaded_spell_dependencies_from_roots_like_cpp(&[10], &mut active_projection,),
+        apply_loaded_spell_deps_from_roots(&mut session, &[10], &mut active_projection,),
         1,
         "an inactive non-disabled loaded root still runs AddSpell dependency expansion"
     );
@@ -410,15 +410,12 @@ fn loaded_dependency_spells_apply_learn_skill_before_authority_like_cpp() {
         covered_spell_ids: BTreeSet::from([10, 30]),
         ..Default::default()
     }));
-    session.replace_player_skill_records_like_cpp(HashMap::new(), true, false);
+    replace_skill_records(&mut session, HashMap::new(), true, false);
 
     let mut known_spells = vec![30];
     let mut side_effect_spells = vec![30];
     assert_eq!(
-        session.apply_loaded_spell_dependency_skills_like_cpp(
-            &mut known_spells,
-            &mut side_effect_spells,
-        ),
+        apply_loaded_spell_dep_skills(&mut session, &mut known_spells, &mut side_effect_spells,),
         (1, true)
     );
     assert_eq!(known_spells, vec![30, 10]);
@@ -430,7 +427,8 @@ fn loaded_dependency_spells_apply_learn_skill_before_authority_like_cpp() {
 fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_spell_learn_skill_store(Arc::new(test_spell_learn_skill_store_like_cpp()));
-    session.replace_player_skill_records_like_cpp(
+    replace_skill_records(
+        &mut session,
         HashMap::from([(
             755,
             RepresentedPlayerSkillLikeCpp {
@@ -446,7 +444,7 @@ fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
         false,
     );
     assert!(!session.player_skill_records_loaded_like_cpp());
-    session.set_known_spells_like_cpp(vec![10, 30]);
+    set_known_spells(&mut session, vec![10, 30]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
 
@@ -533,7 +531,7 @@ fn remove_known_spell_downgrades_to_previous_learned_skill_with_explicit_max_lik
             state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
         },
     )]));
-    session.set_known_spells_like_cpp(vec![20]);
+    set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
@@ -585,7 +583,7 @@ fn remove_known_spell_resets_skill_when_previous_learned_skill_missing_like_cpp(
             state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
         },
     )]));
-    session.set_known_spells_like_cpp(vec![20]);
+    set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
@@ -614,7 +612,7 @@ fn remove_known_spell_marks_previous_rank_dependent_like_cpp() {
             |_| true,
         ),
     ));
-    session.set_known_spells_like_cpp(vec![10, 20]);
+    set_known_spells(&mut session, vec![10, 20]);
     learn_dep_spell(&mut session, 20);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
@@ -643,7 +641,7 @@ fn remove_known_spell_clears_previous_rank_dependent_when_current_is_independent
             |_| true,
         ),
     ));
-    session.set_known_spells_like_cpp(vec![10, 20]);
+    set_known_spells(&mut session, vec![10, 20]);
     learn_dep_spell(&mut session, 10);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
@@ -672,7 +670,7 @@ fn remove_known_spell_does_not_create_missing_previous_rank_like_cpp() {
             |_| true,
         ),
     ));
-    session.set_known_spells_like_cpp(vec![20]);
+    set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
@@ -684,7 +682,7 @@ fn remove_known_spell_does_not_create_missing_previous_rank_like_cpp() {
 #[test]
 fn remove_known_spell_erases_override_source_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_known_spells_like_cpp(vec![10, 30]);
+    set_known_spells(&mut session, vec![10, 30]);
     wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 10, 20);
     wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 30, 40);
 
@@ -708,7 +706,7 @@ fn remove_known_spell_erases_override_source_like_cpp() {
 #[test]
 fn remove_known_spell_removes_trait_definition_override_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_known_spells_like_cpp(vec![20, 40]);
+    set_known_spells(&mut session, vec![20, 40]);
     session.set_trait_definition_store(Arc::new(TraitDefinitionStore::from_entries([
         wow_data::trait_tree::TraitDefinitionEntry {
             id: 7,
@@ -755,7 +753,7 @@ fn remove_known_spell_removes_trait_definition_override_like_cpp() {
 #[test]
 fn remove_known_spell_sends_unlearned_spells_with_suppress_flag_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    session.set_known_spells_like_cpp(vec![20, 40]);
+    set_known_spells(&mut session, vec![20, 40]);
 
     wow_world_spell::remove_known_spell_with_suppress_messaging_like_cpp(&mut session, 20, true);
 
@@ -784,7 +782,7 @@ fn remove_known_spell_sends_superceded_packet_when_previous_rank_reactivates_lik
             |_| true,
         ),
     ));
-    session.set_known_spells_like_cpp(vec![10, 20]);
+    set_known_spells(&mut session, vec![10, 20]);
 
     wow_world_spell::remove_known_spell_with_suppress_messaging_like_cpp(&mut session, 20, true);
 

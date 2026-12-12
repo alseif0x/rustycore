@@ -55,7 +55,7 @@ pub(crate) fn bp_cage_represented(
     inventory_can_store: bool,
     item_stored: bool,
 ) -> RepresentedBattlePetCageOutcomeLikeCpp {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return RepresentedBattlePetCageOutcomeLikeCpp::NoJournalLock;
     }
 
@@ -230,7 +230,7 @@ pub(crate) fn bp_grant_xp_represented(
     xp_source: RepresentedBattlePetXpSourceLikeCpp,
     pet_battle_xp_multiplier: f32,
 ) -> RepresentedBattlePetGrantExperienceOutcomeLikeCpp {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return RepresentedBattlePetGrantExperienceOutcomeLikeCpp::NoJournalLock;
     }
 
@@ -336,7 +336,7 @@ pub(crate) fn bp_change_quality_represented(
     pet_guid: ObjectGuid,
     quality: u8,
 ) -> RepresentedBattlePetQualityOutcomeLikeCpp {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return RepresentedBattlePetQualityOutcomeLikeCpp::NoJournalLock;
     }
 
@@ -396,7 +396,7 @@ pub(crate) fn bp_grant_level_represented(
     pet_guid: ObjectGuid,
     granted_levels: u16,
 ) -> RepresentedBattlePetGrantLevelOutcomeLikeCpp {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return RepresentedBattlePetGrantLevelOutcomeLikeCpp::NoJournalLock;
     }
 
@@ -468,7 +468,7 @@ pub(crate) fn bp_grant_level_represented(
 }
 
 pub(crate) fn bp_remove_pet(session: &mut WorldSession, pet_guid: ObjectGuid) -> bool {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return false;
     }
 
@@ -493,7 +493,7 @@ pub(crate) fn bp_modify_name(
     declined_names: Option<wow_packet::packets::misc::DeclinedNamesLikeCpp>,
     timestamp: i64,
 ) -> bool {
-    if !session.has_represented_battle_pet_journal_lock_like_cpp() {
+    if !super::sf::has_bp_journal_lock(session) {
         return false;
     }
 

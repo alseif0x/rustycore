@@ -213,9 +213,7 @@ async fn attack_swing_engages_and_creature_reacts_with_ai_reaction_then_attack_s
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical attacking Player map");
+    ensure_world_map(&mut session).expect("canonical attacking Player map");
     let manager = session
         .core
         .canonical_map_manager

@@ -111,7 +111,7 @@ fn player_spell_hit_source_first_login_tombstone_survives_area_change_like_cpp()
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
-    session.tombstone_player_spell_hit_aura_authority_like_cpp();
+    tombstone_spell_hit_aura(&mut session);
     assert!(!session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
     assert!(session.update_area_represented_like_cpp(2));
     session.set_area_table_store(Arc::new(AreaTableStore::from_entries([

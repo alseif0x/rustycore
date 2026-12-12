@@ -59,7 +59,7 @@ fn save_snapshot_reads_active_and_detached_owner_without_changing_state() {
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 7);
     session.core.current_map_id = 571;
     session.fixtures.identity.player_level = 17;
-    session.set_loaded_player_powers_like_cpp([111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     let position = Position::new(1.0, 2.0, 3.0, 0.5);
     session
         .with_owned_player_mut_like_cpp(|player| {

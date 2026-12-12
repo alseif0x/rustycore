@@ -358,9 +358,7 @@ async fn spell_effect_uncage_battle_pet_adds_pet_and_updates_criteria_like_cpp()
     assert!(!visual.read_bit().expect("speed as time"));
     assert_eq!(visual.remaining(), 0);
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("added represented pet");
+    let pet = battle_pet(&session, pet_guid).expect("added represented pet");
     assert_eq!(pet.save_info, RepresentedBattlePetSaveInfoLikeCpp::New);
     assert_eq!(
         session.represented_battle_pet_unique_owned_criteria_like_cpp(),
@@ -910,9 +908,7 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
     .await
     .expect("represented battle-pet level spell effect should execute");
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("leveled pet");
+    let pet = battle_pet(&session, pet_guid).expect("leveled pet");
     assert_eq!(pet.level, MAX_BATTLE_PET_LEVEL_LIKE_CPP);
     assert_eq!(pet.exp, 0);
     assert_eq!(pet.health, 1225);
@@ -1010,9 +1006,7 @@ async fn spell_effect_change_battle_pet_quality_is_empty_handler_like_cpp() {
     .await
     .expect("represented empty battle-pet quality spell handler should execute");
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("unchanged pet");
+    let pet = battle_pet(&session, pet_guid).expect("unchanged pet");
     assert_eq!(pet.quality, 2);
     assert_eq!(
         pet.save_info,

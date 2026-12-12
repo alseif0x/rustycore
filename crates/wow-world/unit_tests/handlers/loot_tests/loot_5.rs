@@ -644,11 +644,10 @@ async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
         slot: 0,
     };
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.insert_status_like_cpp(quest_id, status);
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |quests| {
+            quests.insert_status_like_cpp(quest_id, status);
+        })
+        .is_some()
     );
     assert_eq!(
         session
@@ -678,15 +677,13 @@ async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
 
     assert_eq!(player_gold(&session), 7);
     assert!(
-        session
-            .player_quest_gameplay_snapshot_like_cpp()
+        quest_gameplay_snap(&session)
             .expect("canonical Player quest state")
             .status_like_cpp(quest_id)
             .is_none()
     );
     assert!(
-        session
-            .player_quest_gameplay_snapshot_like_cpp()
+        quest_gameplay_snap(&session)
             .expect("canonical Player quest state")
             .rewarded_quest_ids_like_cpp()
             .contains(&quest_id)

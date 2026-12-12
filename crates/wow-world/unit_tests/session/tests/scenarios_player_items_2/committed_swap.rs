@@ -46,7 +46,7 @@ fn committed_swap_exchanges_top_level_items_and_object_containers_without_packet
             .guid,
         source
     );
-    let items = session.resolved_inventory_item_objects_like_cpp().unwrap();
+    let items = resolved_inv_item_objs(&session).unwrap();
     assert_eq!(items[&source].slot(), INVENTORY_SLOT_ITEM_START + 1);
     assert_eq!(items[&destination].slot(), INVENTORY_SLOT_ITEM_START);
     assert!(items[&source].container_guid().is_empty());
@@ -160,7 +160,7 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
             Some(destination_child)
         ))
     );
-    let items = session.resolved_inventory_item_objects_like_cpp().unwrap();
+    let items = resolved_inv_item_objs(&session).unwrap();
     assert_eq!(items[&source_child].container_guid(), source);
     assert_eq!(items[&destination_child].container_guid(), destination);
     assert_eq!(
@@ -240,9 +240,7 @@ fn committed_swap_stale_same_guid_owner_does_not_use_fixture_or_replacement() {
         20,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    ensure_world_map(&mut session).unwrap();
     let source = ObjectGuid::create_item(1, 30_197);
     let destination = ObjectGuid::create_item(1, 30_198);
     equip_represented_test_item_like_cpp(

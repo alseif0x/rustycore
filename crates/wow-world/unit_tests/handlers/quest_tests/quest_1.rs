@@ -65,8 +65,7 @@ async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
     .await;
 
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
-    let status = session
-        .player_quest_gameplay_snapshot_like_cpp()
+    let status = quest_gameplay_snap(&session)
         .and_then(|state| state.status_like_cpp(quest_id).cloned())
         .expect("accepted quest should enter the represented quest log");
     assert_eq!(status.slot, 0);

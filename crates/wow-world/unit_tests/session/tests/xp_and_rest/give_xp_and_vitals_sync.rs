@@ -521,7 +521,7 @@ fn give_xp_runtime_rejects_no_xp_gain_player_flag_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.set_loaded_player_flags_like_cpp(PLAYER_FLAGS_NO_XP_GAIN_LIKE_CPP);
+    set_loaded_player_flags(&mut session, PLAYER_FLAGS_NO_XP_GAIN_LIKE_CPP);
     session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
 
     assert!(!session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));

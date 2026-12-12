@@ -102,7 +102,7 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     let normal_slot = session
         .visible_aura_slot_for_spell_like_cpp(90_400)
         .expect("armor aura slot");
-    session.remove_aura(normal_slot).expect("remove armor aura");
+    remove_aura(&mut session, normal_slot).expect("remove armor aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 20, "removing the aura restores the armor");
 
@@ -226,7 +226,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     let dodge_slot = session
         .visible_aura_slot_for_spell_like_cpp(90_501)
         .expect("dodge aura slot");
-    session.remove_aura(dodge_slot).expect("remove dodge aura");
+    remove_aura(&mut session, dodge_slot).expect("remove dodge aura");
     let _ = session.send_stat_update();
     assert_eq!(stats(&session).dodge_pct, 0.0);
 }

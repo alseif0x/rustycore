@@ -537,9 +537,7 @@ fn visible_world_creatures_use_map_grid_and_phase_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
     for (guid, position) in [(visible_guid, visible_pos), (far_guid, far_pos)] {
         manager.lock().unwrap().add_creature(
             571,
@@ -580,9 +578,7 @@ fn visible_world_creatures_prefer_canonical_runtime_duplicate_with_active_spline
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical viewer map");
+    ensure_world_map(&mut session).expect("canonical viewer map");
 
     // #1263 F6-8B: the canonical incarnation owns the live runtime state, so it
     // is the one carrying the spline, and it is given a different level from

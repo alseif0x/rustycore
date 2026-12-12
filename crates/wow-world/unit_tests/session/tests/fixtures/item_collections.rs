@@ -460,7 +460,7 @@ pub(in crate::session::tests) fn assert_open_item_release_destroy_nested_item_le
     assert!(inv.is_some());
     assert_eq!(inv.unwrap().guid, child_guid);
 
-    session.remove_fully_looted_runtime_item(child_bag, child_slot, child_guid);
+    remove_fully_looted_item(&mut session, child_bag, child_slot, child_guid);
     assert!(
         session
             .get_inventory_item_by_pos(child_bag, child_slot)

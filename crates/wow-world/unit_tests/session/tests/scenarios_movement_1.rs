@@ -346,7 +346,7 @@ async fn teleport_units_uses_cross_map_db_destination_for_player_like_cpp() {
     .expect("TARGET_DEST_DB teleport should execute");
 
     assert_eq!(
-        session.pending_teleport_like_cpp(),
+        pending_teleport(&session),
         Some((
             1,
             Position::new(
@@ -455,10 +455,7 @@ async fn teleport_units_target_dest_home_uses_represented_homebind_like_cpp() {
         "C++ SelectSpellTargets resolves TARGET_DEST_HOME before SpellGo"
     );
     assert_eq!(packet_target.map_id, None);
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((1, home_position))
-    );
+    assert_eq!(pending_teleport(&session), Some((1, home_position)));
     assert_eq!(session.core.state, SessionState::Transfer);
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -550,7 +547,7 @@ async fn teleport_units_target_dest_home_script_effect_requires_complete_hook_ab
             Err("normal cast contains an unimplemented spell effect"),
             "exact_hook_present={exact_hook_present}"
         );
-        assert_eq!(session.pending_teleport_like_cpp(), None);
+        assert_eq!(pending_teleport(&session), None);
         assert_ne!(session.core.state, SessionState::Transfer);
         assert!(
             send_rx.try_recv().is_err(),
@@ -603,7 +600,7 @@ async fn teleport_units_target_dest_home_without_homebind_is_noop_boundary_like_
     .await
     .expect("missing represented homebind keeps current bounded no-op");
 
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -651,7 +648,7 @@ async fn teleport_units_without_destination_is_noop_like_cpp() {
     .expect("destination-less teleport should execute as effect no-op");
 
     assert_eq!(
-        session.pending_teleport_like_cpp(),
+        pending_teleport(&session),
         None,
         "C++ EffectTeleportUnits returns when m_targets.HasDst() is false"
     );
@@ -723,7 +720,7 @@ async fn primary_teleport_units_uses_explicit_destination_like_cpp() {
     .expect("represented primary teleport should execute");
 
     assert_eq!(
-        session.pending_teleport_like_cpp(),
+        pending_teleport(&session),
         Some((
             1,
             Position::new(
@@ -1017,7 +1014,7 @@ fn represented_non_mounted_flight_speed_removal_recomputes_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(vehicle_flight_slot).unwrap();
+    remove_aura(&mut session, vehicle_flight_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 8.4).abs() < 0.0001,

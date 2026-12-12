@@ -26,7 +26,7 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
         .spell_state
         .player_spell_test_fixture_mut_like_cpp()
         .known_spells = vec![12_345];
-    session.mutate_player_quest_gameplay_like_cpp(|state| {
+    mutate_quest_gameplay(&mut session, |state| {
         state.insert_status_like_cpp(
             100,
             wow_entities::PlayerQuestStatusRecord {
@@ -106,7 +106,7 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
         .player_spell_test_fixture_mut_like_cpp()
         .known_spells
         .push(54_321);
-    session.mutate_player_quest_gameplay_like_cpp(|state| {
+    mutate_quest_gameplay(&mut session, |state| {
         state.insert_status_like_cpp(
             300,
             wow_entities::PlayerQuestStatusRecord {

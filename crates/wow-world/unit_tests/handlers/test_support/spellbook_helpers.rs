@@ -168,8 +168,11 @@ pub(crate) fn apply_start_all_spells(
     known_spells: &mut Vec<i32>,
 ) -> usize {
     let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
-    session
-        .apply_represented_start_all_spells_with_catalogs_like_cpp(&player_bootstrap, known_spells)
+    super::continue_login_helpers::apply_start_all_spells_with_catalogs(
+        session,
+        &player_bootstrap,
+        known_spells,
+    )
 }
 
 pub(crate) fn fixture_replace_loaded_spells(

@@ -134,7 +134,7 @@ async fn cast_spell_applies_embedded_move_update_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     session.set_player_map_position_like_cpp(571, Position::new(10.0, 20.0, 30.0, 0.0));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(basic_spell_store([spell_id]));
 
     cast_spell_pkt(
@@ -153,7 +153,7 @@ async fn cast_spell_uses_represented_override_spell_info_like_cpp() {
     let override_spell_id = 13_348;
 
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![original_spell_id]);
+    set_known_spells(&mut session, vec![original_spell_id]);
     session.set_spell_store(basic_spell_store([original_spell_id, override_spell_id]));
     wow_world_spell::add_represented_override_spell_like_cpp(
         &mut session,
@@ -191,7 +191,7 @@ async fn cast_spell_falls_back_when_represented_override_missing_like_cpp() {
     let missing_override_spell_id = 13_350;
 
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![original_spell_id]);
+    set_known_spells(&mut session, vec![original_spell_id]);
     session.set_spell_store(basic_spell_store([original_spell_id]));
     wow_world_spell::add_represented_override_spell_like_cpp(
         &mut session,
@@ -229,7 +229,7 @@ async fn cast_spell_with_mana_cost_deducts_power_like_cpp() {
     let spell_id = 13_351;
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_mana_like_cpp(&mut session, 500, 1000);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(
         spell_id, 50, 10.0,
     ));
@@ -270,7 +270,7 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
         },
     ])));
     session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
-    session.set_loaded_player_powers_like_cpp([500, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
+    set_loaded_player_powers(&mut session, [500, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(
         session.represented_player_power_values_like_cpp().unwrap()[1],
         222
@@ -281,7 +281,7 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
         1_000,
         1_000,
     ));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(
         spell_id, 50, 10.0,
     ));
@@ -298,7 +298,7 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
         session.represented_player_power_values_like_cpp().unwrap()[1],
         222
     );
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
         350,
@@ -327,7 +327,7 @@ async fn cast_spell_with_insufficient_mana_fails_no_power_like_cpp() {
     let spell_id = 13_352;
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_mana_like_cpp(&mut session, 149, 1000);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(
         spell_id, 50, 10.0,
     ));
@@ -358,7 +358,7 @@ async fn cast_spell_late_check_failure_does_not_deduct_power_like_cpp() {
     let spell_id = 13_353;
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_mana_like_cpp(&mut session, 500, 1000);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_cost_and_missing_focus_like_cpp(
         spell_id, 150,
     ));
@@ -390,17 +390,17 @@ async fn retained_direct_cast_late_power_failure_restores_legacy_timestamp() {
     let spell_id = 13_357;
     install_canonical_player(&mut session, &canonical, player_guid);
     set_canonical_player_mana_like_cpp(&mut session, 149, 1000);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(
         spell_id, 50, 10.0,
     ));
     let previous_last_spell_cast_time =
         Some(std::time::Instant::now() - std::time::Duration::from_millis(5_000));
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time = previous_last_spell_cast_time
     });
     install_active_spell_cast(&mut session, spell_id, cast_id);
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         if let Some(active) = state.active.as_mut() {
             active.cast_start_time =
                 std::time::Instant::now() - std::time::Duration::from_millis(30_000);
@@ -434,9 +434,9 @@ async fn cast_spell_rejects_gcd_outside_spell_queue_window_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let spell_id = 13_338;
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_global_cooldown(spell_id, 1_500));
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time = Some(std::time::Instant::now())
     });
 
@@ -457,9 +457,9 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
     let player_guid = ObjectGuid::create_player(1, 42);
     let spell_id = 13_339;
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_global_cooldown(spell_id, 1_500));
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_200))
     });
@@ -477,7 +477,7 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
         "C++ RequestSpellCast only queues while GCD is still active"
     );
 
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_500))
     });
@@ -495,7 +495,7 @@ async fn cast_spell_rejects_active_cast_outside_spell_queue_window_like_cpp() {
     let active_cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 20);
     let queued_spell_id = 13_340;
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![12_345, queued_spell_id]);
+    set_known_spells(&mut session, vec![12_345, queued_spell_id]);
     session.set_spell_store(basic_spell_store([12_345, queued_spell_id]));
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
 
@@ -520,10 +520,10 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
     let active_cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 21);
     let queued_spell_id = 13_341;
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![12_345, queued_spell_id]);
+    set_known_spells(&mut session, vec![12_345, queued_spell_id]);
     session.set_spell_store(basic_spell_store([12_345, queued_spell_id]));
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         if let Some(active) = state.active.as_mut() {
             active.cast_start_time =
                 std::time::Instant::now() - std::time::Duration::from_millis(29_700);
@@ -544,7 +544,7 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
     );
     assert!(send_rx.is_empty());
 
-    session.mutate_cast_execution_like_cpp(|state| {
+    mutate_cast_exec(&mut session, |state| {
         if let Some(active) = state.active.as_mut() {
             active.cast_start_time =
                 std::time::Instant::now() - std::time::Duration::from_millis(30_000);

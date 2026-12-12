@@ -6,13 +6,12 @@ use std::sync::Arc;
 use super::commit::{accept_as_coordinator, install_port};
 use super::contents::{drain, insert_trade_item, open_pair, status, trade};
 use super::*;
+use crate::handlers::test_support::session_helpers::set_known_spells;
 use crate::session::WorldSession;
 use wow_constants::{EnchantmentSlot, SpellCastResult, UnitFlags};
 use wow_data::spell::spell_effect_types;
 use wow_data::{SpellEffectInfo, SpellStore};
-use wow_packet::packets::misc::{
-    TRADE_STATUS_CANCELLED_LIKE_CPP, TRADE_STATUS_COMPLETE_LIKE_CPP,
-};
+use wow_packet::packets::misc::{TRADE_STATUS_CANCELLED_LIKE_CPP, TRADE_STATUS_COMPLETE_LIKE_CPP};
 use wow_persistence::PlayerTradeItemPersistenceLikeCpp;
 
 const SPELL_GO: u16 = ServerOpcodes::SpellGo as u16;
@@ -43,14 +42,10 @@ fn install_enchant_spell(
     });
     store.insert(spell_id, info);
     session.set_spell_store(Arc::new(store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(session, vec![spell_id]);
 }
 
-fn item_enchantment(
-    session: &WorldSession,
-    guid: ObjectGuid,
-    slot: EnchantmentSlot,
-) -> (i32, u32) {
+fn item_enchantment(session: &WorldSession, guid: ObjectGuid, slot: EnchantmentSlot) -> (i32, u32) {
     session
         .core
         .with_owned_player_like_cpp(|player| {
@@ -158,15 +153,22 @@ async fn trade_accept_executes_permanent_enchant_and_decrements_cast_item_like_c
     assert_eq!(item_count(&pair.source, cast_item), Some(1));
     let requests = port.requests.lock().unwrap();
     assert_eq!(requests.len(), 1);
-    assert!(requests[0].items.contains(&PlayerTradeItemPersistenceLikeCpp::MergeInto {
-        item_guid: cast_item.counter() as u64,
-        new_count: 1,
-    }));
+    assert!(
+        requests[0]
+            .items
+            .contains(&PlayerTradeItemPersistenceLikeCpp::MergeInto {
+                item_guid: cast_item.counter() as u64,
+                new_count: 1,
+            })
+    );
 
     // Packet order: SMSG_SPELL_GO + SMSG_ENCHANTMENT_LOG before TRADE_STATUS_COMPLETE.
     let src_ops: Vec<u16> = source_pkts.iter().map(|p| opcode(p)).collect();
     let dst_ops: Vec<u16> = partner_pkts.iter().map(|p| opcode(p)).collect();
-    let src_go = src_ops.iter().position(|&op| op == SPELL_GO).expect("source SpellGo");
+    let src_go = src_ops
+        .iter()
+        .position(|&op| op == SPELL_GO)
+        .expect("source SpellGo");
     let src_log = src_ops
         .iter()
         .position(|&op| op == ENCHANTMENT_LOG)
@@ -181,7 +183,10 @@ async fn trade_accept_executes_permanent_enchant_and_decrements_cast_item_like_c
         .iter()
         .position(|&op| op == UPDATE_OBJECT)
         .expect("partner item enchantment UpdateObject");
-    let dst_go = dst_ops.iter().position(|&op| op == SPELL_GO).expect("partner SpellGo");
+    let dst_go = dst_ops
+        .iter()
+        .position(|&op| op == SPELL_GO)
+        .expect("partner SpellGo");
     let dst_log = dst_ops
         .iter()
         .position(|&op| op == ENCHANTMENT_LOG)
@@ -255,10 +260,14 @@ async fn trade_accept_executes_temporary_enchant_and_removes_last_cast_item_like
     assert_eq!(item_count(&pair.source, cast_item), None);
     let requests = port.requests.lock().unwrap();
     assert_eq!(requests.len(), 1);
-    assert!(requests[0].items.contains(&PlayerTradeItemPersistenceLikeCpp::FullyMerged {
-        item_guid: cast_item.counter() as u64,
-        from_owner_guid: pair.source_guid.counter() as u64,
-    }));
+    assert!(
+        requests[0]
+            .items
+            .contains(&PlayerTradeItemPersistenceLikeCpp::FullyMerged {
+                item_guid: cast_item.counter() as u64,
+                from_owner_guid: pair.source_guid.counter() as u64,
+            })
+    );
 }
 
 #[tokio::test]
@@ -293,7 +302,9 @@ async fn trade_accept_check_cast_failure_sends_cast_failed_and_keeps_trade_open_
     pair.source
         .core
         .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_unit_flags_like_cpp(UnitFlags::STUNNED);
+            player
+                .unit_mut()
+                .set_unit_flags_like_cpp(UnitFlags::STUNNED);
         })
         .unwrap();
 

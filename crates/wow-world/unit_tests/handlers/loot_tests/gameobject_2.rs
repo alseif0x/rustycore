@@ -574,7 +574,7 @@ fn gameobject_loot_distance_uses_known_open_lock_skill_spell_like_cpp() {
     let gameobject_guid = test_gameobject_guid(19_043);
     session.set_player_guid(Some(player_guid));
     session.set_player_position_like_cpp(Position::xyz(8.0, 0.0, 0.0));
-    session.set_known_spells_like_cpp(vec![8001]);
+    set_known_spells(&mut session, vec![8001]);
     record_go(
         &mut session,
         0,

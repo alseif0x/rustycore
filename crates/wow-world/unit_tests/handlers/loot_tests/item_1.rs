@@ -753,7 +753,7 @@ async fn production_registered_loot_money_consumer_routes_through_the_applicatio
     (entry.handler)(&mut session, &catalogs, loot_money_packet()).await;
 
     assert_eq!(
-        session.resolved_player_money_like_cpp(),
+        resolved_money(&session),
         Some(7),
         "the registered consumer applied the application-owned durable delta"
     );

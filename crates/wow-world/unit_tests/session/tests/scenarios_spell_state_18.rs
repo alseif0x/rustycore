@@ -490,7 +490,7 @@ async fn spell_dual_wield_effect_row_sets_canonical_player_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() }),
@@ -562,7 +562,7 @@ async fn spell_titan_grip_effect_row_sets_canonical_player_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     assert_eq!(
         session.mutate_canonical_player_like_cpp(|player| {
             (
@@ -644,7 +644,7 @@ async fn spell_dual_wield_effect_row_ignores_non_current_player_target_like_cpp(
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -711,7 +711,7 @@ async fn spell_parry_effect_row_sets_canonical_caster_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     assert_eq!(
         session.mutate_canonical_player_like_cpp(|player| { player.unit().can_parry_like_cpp() }),
         Some(false)
@@ -781,7 +781,7 @@ async fn spell_block_effect_row_sets_canonical_caster_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     assert_eq!(
         session.mutate_canonical_player_like_cpp(|player| { player.unit().can_block_like_cpp() }),
         Some(false)

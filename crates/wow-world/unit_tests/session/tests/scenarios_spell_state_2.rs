@@ -36,7 +36,7 @@ fn remove_known_spell_clears_titan_grip_and_penalty_aura_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.set_can_titan_grip(true, penalty_spell_id as u32);
     });
@@ -81,7 +81,7 @@ fn remove_known_spell_clears_titan_grip_and_penalty_aura_like_cpp() {
     attributes[0] = wow_data::spell::attributes::SPELL_ATTR0_PASSIVE;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session
         .apply_aura(penalty_spell_id, player_guid, 0, 0)
         .expect("represented penalty aura");
@@ -137,7 +137,7 @@ fn remove_known_spell_clears_dual_wield_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
@@ -168,7 +168,7 @@ fn remove_known_spell_clears_dual_wield_like_cpp() {
     attributes[0] = wow_data::spell::attributes::SPELL_ATTR0_PASSIVE;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
@@ -210,7 +210,7 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         let _ = player.visualize_item(
@@ -267,7 +267,7 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
     attributes[0] = wow_data::spell::attributes::SPELL_ATTR0_PASSIVE;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
@@ -332,7 +332,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
@@ -380,7 +380,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
     attributes[0] = wow_data::spell::attributes::SPELL_ATTR0_PASSIVE;
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
@@ -392,7 +392,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     session.set_offhand_check_at_spell_unlearn_like_cpp(false);
     session.set_item_stats_store(Arc::new(ItemStatsStore::from_sparse_templates([(
         offhand_item_id,
@@ -464,7 +464,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
@@ -799,9 +799,7 @@ fn represented_pvp_rules_aura_removal_recalculates_item_level_scaling_like_cpp()
         .find_map(|aura| (aura.spell_id == SPELL_PVP_RULES_ENABLED_LIKE_CPP).then_some(aura.slot))
         .expect("PvP rules aura slot");
 
-    session
-        .remove_aura(slot)
-        .expect("represented PvP rules aura should remove");
+    remove_aura(&mut session, slot).expect("represented PvP rules aura should remove");
 
     assert!(
         !session.represented_using_pvp_item_levels_like_cpp(),
@@ -833,7 +831,7 @@ fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);

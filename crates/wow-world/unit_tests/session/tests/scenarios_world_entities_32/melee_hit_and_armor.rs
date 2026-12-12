@@ -52,7 +52,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -257,9 +257,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         })
         .flatten()
         .expect("immunity aura slot");
-    session
-        .remove_aura(immunity_slot)
-        .expect("remove immunity aura");
+    remove_aura(&mut session, immunity_slot).expect("remove immunity aura");
 
     // The miss aura is removed again: the `+5` victim aura keeps the flat 5.0
     // band at zero, so only the avoidance/crit bands decide the later stages.
@@ -276,7 +274,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         })
         .flatten()
         .expect("miss aura slot");
-    session.remove_aura(miss_slot).expect("remove miss aura");
+    remove_aura(&mut session, miss_slot).expect("remove miss aura");
     let last_command = |outcome: &crate::session::CreatureMeleeTickOutcomeLikeCpp| {
         outcome.commands.last().expect("one swing command").clone()
     };
@@ -431,7 +429,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -579,9 +577,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         })
         .flatten()
         .expect("foreign bypass slot");
-    session
-        .remove_aura(second_bypass)
-        .expect("remove foreign bypass aura");
+    remove_aura(&mut session, second_bypass).expect("remove foreign bypass aura");
     session
         .apply_aura(91_172, creature_guid, 30_000, 1)
         .expect("apply second attacker bypass aura");

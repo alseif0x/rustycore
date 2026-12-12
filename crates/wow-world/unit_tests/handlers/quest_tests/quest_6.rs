@@ -823,22 +823,21 @@ async fn quest_log_remove_uses_native_quest_id_despite_conflicting_status_slot_l
     let (mut session, send_rx) = make_session();
     install_native_quest_log_player_like_cpp(&mut session);
     add_active_quest_in_slot(&mut session, 5915, 2);
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(
-                5916,
-                PlayerQuestStatus {
-                    quest_id: 5916,
-                    status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: Vec::new(),
-                    slot: 2,
-                },
-            );
-        })
-        .expect("canonical quest status owner");
+    mutate_quest_gameplay(&mut session, |quests| {
+        quests.insert_status_like_cpp(
+            5916,
+            PlayerQuestStatus {
+                quest_id: 5916,
+                status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: Vec::new(),
+                slot: 2,
+            },
+        );
+    })
+    .expect("canonical quest status owner");
     assert_eq!(session.get_quest_slot_quest_id_like_cpp(2), Some(5915));
 
     run_remove_quest_slot(&mut session, 2).await;

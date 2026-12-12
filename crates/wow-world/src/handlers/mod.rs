@@ -43,13 +43,9 @@ pub mod vehicle;
 pub mod void_storage;
 
 #[cfg(test)]
-mod continue_login_test_shims;
-#[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
-#[cfg(test)]
-mod split_forward_test_shims;
 #[cfg(test)]
 mod test_shims;
 #[cfg(test)]

@@ -540,7 +540,7 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(
         session.active_spell_cast_snapshot_like_cpp().is_none(),
         "C++ Player::TeleportTo interrupts non-melee casts before transfer"

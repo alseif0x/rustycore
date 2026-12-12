@@ -61,11 +61,7 @@ fn canonical_instance_reset_times_are_owned_by_player_like_cpp() {
         0,
     ));
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
 
     add_instance_enter_time(&mut session, 9001, 1_000);
 
@@ -101,7 +97,7 @@ fn canonical_player_dungeon_encounter_lock_query_uses_catalog_and_instance_lock_
         0,
     ));
     install_create_map_encounter_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let mut lock_mgr = wow_instances::InstanceLockMgr::default();
     lock_mgr
@@ -132,11 +128,7 @@ fn canonical_player_dungeon_encounter_lock_query_uses_catalog_and_instance_lock_
         },
     ])));
 
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     assert_eq!(
         session.player_is_locked_to_dungeon_encounter_like_cpp(player_guid, 733),
         Some(true)
@@ -183,7 +175,7 @@ fn canonical_instance_count_blocks_new_distinct_instance_like_cpp() {
     }
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -230,13 +222,13 @@ fn canonical_instance_count_rejection_marks_new_map_existing_lock_in_use_like_cp
     }
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
     );
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let locks = session
         .core
@@ -280,7 +272,7 @@ fn canonical_instance_count_allows_dead_player_like_cpp() {
         .insert_represented_instance_reset_time_for_test_like_cpp(100, u64::MAX);
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -323,7 +315,7 @@ fn canonical_instance_count_honors_ignore_farm_limit_flag_like_cpp() {
         .insert_represented_instance_reset_time_for_test_like_cpp(100, u64::MAX);
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -351,7 +343,7 @@ fn canonical_instance_entry_records_enter_time_like_cpp() {
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { key, .. }) if key.instance_id != 0
     ));
     assert_eq!(
@@ -394,7 +386,7 @@ fn canonical_instance_ignore_raid_config_bypasses_raid_group_requirement_like_cp
     );
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -424,9 +416,7 @@ fn canonical_player_dungeon_create_map_creates_temporary_lock_like_cpp() {
         wow_instances::InstanceLockMgr::default(),
     )));
 
-    let decision = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let decision = ensure_world_map(&mut session).unwrap();
     let lock_context =
         wow_world_instances::create_map_active_instance_lock_context_like_cpp(&session, 631, 3)
             .unwrap();
@@ -465,7 +455,7 @@ fn canonical_player_dungeon_create_map_creates_temporary_lock_like_cpp() {
     );
     drop(manager);
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let locks = session
         .core
@@ -504,9 +494,7 @@ fn canonical_player_dungeon_create_map_missing_lock_manager_does_not_invent_lock
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
     session.core.instance_lock_mgr = None;
 
-    let decision = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let decision = ensure_world_map(&mut session).unwrap();
 
     assert!(matches!(
         decision,
@@ -551,7 +539,7 @@ fn canonical_player_dungeon_create_map_reuses_active_lock_like_cpp() {
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
     let expected_token =
         install_active_instance_lock_mgr_like_cpp(&mut session, owner, 631, 3, 9001);
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     session
         .core
@@ -575,9 +563,7 @@ fn canonical_player_dungeon_create_map_reuses_active_lock_like_cpp() {
         )
         .unwrap();
 
-    let decision = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let decision = ensure_world_map(&mut session).unwrap();
 
     assert_eq!(
         decision,
@@ -659,9 +645,7 @@ fn canonical_player_group_create_and_adopt_link_owned_instance_once_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    let created = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let created = ensure_world_map(&mut session).unwrap();
     let wow_map::CreateMapDecision::Create { key, .. } = created else {
         panic!("group must create its first canonical instance map");
     };
@@ -683,9 +667,7 @@ fn canonical_player_group_create_and_adopt_link_owned_instance_once_like_cpp() {
         1
     );
 
-    let adopted = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let adopted = ensure_world_map(&mut session).unwrap();
     assert!(matches!(
         adopted,
         wow_map::CreateMapDecision::Existing { key: adopted_key, .. } if adopted_key == key
@@ -748,7 +730,7 @@ fn canonical_player_group_adopts_existing_unowned_instance_map_like_cpp() {
          expected_group_instances: &[(u32, u32)]| {
             for _ in 0..2 {
                 assert!(matches!(
-                    session.ensure_canonical_world_map_for_current_player_like_cpp(),
+                    ensure_world_map(session),
                     Some(wow_map::CreateMapDecision::Existing { key, .. })
                         if key == wow_map::MapKey::new(631, 1)
                 ));
@@ -809,9 +791,7 @@ fn canonical_player_group_adopts_existing_unowned_instance_map_like_cpp() {
     let (mut second_session, _second_pkt_tx, _second_send_rx) = make_session();
     let second_group_guid =
         configure_group_session(&mut second_session, second_leader, "DungeonSecondGroup");
-    let second_entries = second_session
-        .create_map_db2_entries_like_cpp(631, 3)
-        .unwrap();
+    let second_entries = create_map_db2_entries(&second_session, 631, 3).unwrap();
     assert!(second_entries.is_instance_id_bound());
     let shared_instance_lock_mgr = Arc::clone(
         session
@@ -890,7 +870,7 @@ fn canonical_player_existing_instance_map_rejects_incompatible_player_lock_like_
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let mut mgr = wow_instances::InstanceLockMgr::default();
     let target_lock = mgr
@@ -940,7 +920,7 @@ fn canonical_player_existing_instance_map_rejects_incompatible_player_lock_like_
     }
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -1008,9 +988,7 @@ fn canonical_player_dungeon_create_map_regenerates_conflicting_encounter_lock_in
             .set_instance_lock_token(Some(active_token.wrapping_add(1)));
     }
 
-    let decision = session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .unwrap();
+    let decision = ensure_world_map(&mut session).unwrap();
     let lock_context =
         wow_world_instances::create_map_active_instance_lock_context_like_cpp(&session, 631, 3)
             .unwrap();
@@ -1084,7 +1062,7 @@ fn canonical_world_map_login_binding_rejects_dungeon_missing_difficulty_like_cpp
     ));
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -1129,9 +1107,7 @@ fn canonical_loot_object_lookups_and_mutations_use_player_instance_like_cpp() {
     add_canonical_test_gameobject_on_map(&canonical, gameobject_guid, 9_207, position, 571, 7);
 
     assert_eq!(
-        session
-            .canonical_creature_access_like_cpp(creature_guid)
-            .map(|access| access.entry),
+        creature_access(&session, creature_guid).map(|access| access.entry),
         Some(9_107)
     );
     assert_eq!(

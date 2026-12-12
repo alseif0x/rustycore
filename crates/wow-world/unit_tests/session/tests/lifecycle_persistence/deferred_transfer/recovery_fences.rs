@@ -130,10 +130,7 @@ async fn recovery_fences_registered_worldport_leaves_new_postsave_far_transfer_p
         Some(1)
     );
     assert!(transfer.post_add.is_none());
-    assert_eq!(
-        session.pending_teleport_like_cpp().map(|pending| pending.0),
-        Some(1)
-    );
+    assert_eq!(pending_teleport(&session).map(|pending| pending.0), Some(1));
     assert!(
         output.try_recv().is_ok(),
         "the live transport receives the new far transfer"
@@ -176,7 +173,7 @@ async fn recovery_fences_disconnect_completes_new_postsave_far_transfer_before_s
         .expect("native transfer state after disconnect completion");
     assert!(!transfer.far_pending);
     assert!(transfer.post_add.is_none());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| player.unit().world().map_id()),
         Some(1),

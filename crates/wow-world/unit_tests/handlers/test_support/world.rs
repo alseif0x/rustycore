@@ -217,9 +217,7 @@ pub(crate) fn install_pending_bind_instance_context_like_cpp(
     let mgr = Arc::new(RwLock::new(wow_instances::InstanceLockMgr::default()));
     let realm = player_guid.realm_id();
     session.core.set_realm_id(realm);
-    let entries = session
-        .create_map_db2_entries_like_cpp(map_id, difficulty_id)
-        .unwrap();
+    let entries = super::sf::create_map_db2_entries(session, map_id, difficulty_id).unwrap();
     let leader = ObjectGuid::create_player(realm, 91000);
     let shared = wow_instances::SharedInstanceLockRow {
         instance_id,
@@ -499,7 +497,7 @@ pub(crate) fn install_trade_test_spell(session: &mut crate::session::WorldSessio
     let mut spell_store = SpellStore::new();
     spell_store.insert(spell_id, trade_test_spell_info(spell_id));
     session.set_spell_store(Arc::new(spell_store));
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    super::continue_login_helpers::set_known_spells(session, vec![spell_id]);
 }
 
 pub(crate) fn insert_trade_test_item(

@@ -26,7 +26,7 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
 
     assert!(!bp_remove_pet(&mut session, pet_guid));
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
             0x10,
             RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -39,14 +39,14 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
     assert!(bp_remove_pet(&mut session, new_pet_guid));
 
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
             0x10,
             RepresentedBattlePetSaveInfoLikeCpp::Removed,
         ))
     );
     assert_eq!(
-        session.represented_battle_pet_like_cpp(new_pet_guid),
+        battle_pet(&session, new_pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
             0,
             RepresentedBattlePetSaveInfoLikeCpp::Removed,

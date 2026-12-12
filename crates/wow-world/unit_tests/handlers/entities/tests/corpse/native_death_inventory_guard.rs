@@ -46,7 +46,10 @@ async fn native_quest_item_destroy_stops_after_player_retires_during_commit() {
     let item_guid = ObjectGuid::create_item(1, 94_005);
     let item_entry = 35_001;
 
-    assert!(session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE));
+    assert!(set_inventory_slot_count(
+        &mut session,
+        wow_entities::INVENTORY_DEFAULT_SIZE
+    ));
     assert_eq!(
         session.insert_inventory_item_like_cpp(
             inventory_slot,

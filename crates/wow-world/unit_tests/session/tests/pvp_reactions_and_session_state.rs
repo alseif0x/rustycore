@@ -35,7 +35,7 @@ fn stop_player_attack_canonical_no_victim_ignores_stale_session_target_like_cpp(
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.fixtures.combat.combat_target = Some(stale_victim);
     session.fixtures.combat.in_combat = true;
 

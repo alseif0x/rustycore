@@ -50,7 +50,7 @@ async fn teleport_to_instance_rejects_new_instance_farm_limit_before_transfer_li
         send_rx.try_recv().is_err(),
         "C++ Player::TeleportTo returns before SMSG_TRANSFER_PENDING when Map::PlayerCannotEnter rejects the instance cap"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
     assert!(
         canonical.lock().unwrap().find_map(631, 0).is_none(),
@@ -148,10 +148,7 @@ async fn teleport_to_instance_allows_transfer_after_player_cannot_enter_passes_l
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((631, destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((631, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
     assert_eq!(
         crate::session::hub_ref(&session).selection_guid_like_cpp(),
@@ -249,7 +246,7 @@ async fn teleport_to_blocks_client_without_target_map_expansion_like_cpp() {
         .to_bytes()
     );
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -351,10 +348,7 @@ async fn teleport_to_allows_target_map_when_session_expansion_matches_like_cpp()
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((870, destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((870, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -390,7 +384,7 @@ async fn teleport_to_battleground_without_assignment_is_silent_like_cpp() {
         send_rx.try_recv().is_err(),
         "C++ Player::TeleportTo returns false without SMSG_TRANSFER_ABORTED for unassigned battleground/arena maps"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
 }
 #[tokio::test]
@@ -431,10 +425,7 @@ async fn teleport_to_battleground_with_assignment_can_start_transfer_like_cpp() 
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((529, destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((529, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
     assert_eq!(
         session.represented_battleground_leave_requests_like_cpp(),
@@ -489,10 +480,7 @@ async fn teleport_to_leaves_represented_battleground_when_target_map_differs_lik
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(
-        session.pending_teleport_like_cpp(),
-        Some((571, destination))
-    );
+    assert_eq!(pending_teleport(&session), Some((571, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
     assert_eq!(
         session.represented_battleground_leave_requests_like_cpp(),
@@ -568,7 +556,7 @@ async fn teleport_to_far_map_requests_temporary_pet_unsummon_like_cpp() {
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
     assert_eq!(session.fixtures.pets.represented_pet_guid_like_cpp, None);
     assert_eq!(
@@ -733,7 +721,7 @@ async fn teleport_to_far_map_without_pet_does_not_request_pet_unsummon_like_cpp(
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 0);
 }
 #[tokio::test]
@@ -793,7 +781,7 @@ async fn teleport_to_far_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         Some((0, destination, TELE_TO_NONE_LIKE_CPP))
     );
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert!(
         session.fixtures.combat.in_combat,
         "C++ delayed far branch returns before CombatStop"
@@ -895,7 +883,7 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
         ]
     );
     assert_eq!(session.core.state, SessionState::Transfer);
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, destination)));
+    assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     assert!(!session.represented_has_delayed_teleport_like_cpp());
     assert_eq!(session.represented_delayed_teleport_like_cpp(), None);

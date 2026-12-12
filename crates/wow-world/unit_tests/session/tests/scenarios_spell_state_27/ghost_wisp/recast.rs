@@ -699,10 +699,7 @@ async fn wisp_recast_preserves_negative_transform_priority_and_display() {
         )
     };
     assert_eq!(initial_provenance.caster_level, Some(41));
-    fixture
-        .session
-        .remove_aura(initial_wisp_slot)
-        .expect("remove first Wisp source");
+    remove_aura(&mut fixture.session, initial_wisp_slot).expect("remove first Wisp source");
     outgoing(&fixture);
     assert_eq!(
         player_display(&fixture),
@@ -884,10 +881,7 @@ async fn wisp_recast_preserves_negative_transform_priority_and_display() {
         );
     }
 
-    fixture
-        .session
-        .remove_aura(wisp_slot)
-        .expect("remove Wisp source");
+    remove_aura(&mut fixture.session, wisp_slot).expect("remove Wisp source");
     assert_eq!(
         player_display(&fixture),
         1_826,

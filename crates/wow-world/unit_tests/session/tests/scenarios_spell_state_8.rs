@@ -327,7 +327,7 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
         .iter()
         .find_map(|(&slot, aura)| (aura.spell_id == 100).then_some(slot))
         .unwrap();
-    session.remove_aura(slot).unwrap();
+    remove_aura(&mut session, slot).unwrap();
 
     assert_eq!(
         session.fixtures.vehicles.player_mount_display_id_like_cpp,
@@ -636,9 +636,7 @@ fn canonical_pet_owns_live_mode_spell_and_speed_state_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     add_canonical_test_pet_with_number(
         &canonical,
         pet_guid,
@@ -801,7 +799,7 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
 
-    session.remove_aura(slot).unwrap();
+    remove_aura(&mut session, slot).unwrap();
 
     assert!(
         !session
@@ -868,7 +866,7 @@ fn represented_fly_aura_removal_skips_move_fall_when_gravity_disabled_like_cpp()
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
 
-    session.remove_aura(slot).unwrap();
+    remove_aura(&mut session, slot).unwrap();
 
     assert!(
         session
@@ -946,7 +944,7 @@ fn represented_fly_aura_removal_preserves_flags_when_mounted_flight_remains_like
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
 
-    session.remove_aura(fly_slot).unwrap();
+    remove_aura(&mut session, fly_slot).unwrap();
 
     assert!(
         session
@@ -1030,7 +1028,7 @@ fn represented_mount_removal_removes_capability_speed_aura_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(mounted_slot).unwrap();
+    remove_aura(&mut session, mounted_slot).unwrap();
 
     assert!(!session.fixtures.auras.visible_auras.values().any(|aura| {
         aura.spell_id == 12_346

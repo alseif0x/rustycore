@@ -18,9 +18,7 @@ fn canonical_player_skills_follow_active_detached_and_stale_ownership_like_cpp()
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -124,9 +122,7 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp

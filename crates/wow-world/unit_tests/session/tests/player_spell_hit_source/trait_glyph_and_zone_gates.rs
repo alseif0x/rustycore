@@ -88,13 +88,13 @@ fn player_spell_hit_source_authority_gates_update_zone_aura_producers_like_cpp()
     );
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
-    session.set_loaded_player_flags_like_cpp(PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP);
+    set_loaded_player_flags(&mut session, PLAYER_FLAGS_WAR_MODE_DESIRED_LIKE_CPP);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "C++ UpdateWarModeAuras casts 282559 or 269083 when War Mode is desired"
     );
 
-    session.set_loaded_player_flags_like_cpp(0);
+    set_loaded_player_flags(&mut session, 0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(4_197, 4_197);
     session.set_player_zone_area_authority_complete_like_cpp(true);
     assert!(

@@ -35,7 +35,7 @@ fn install_applied_save(
 
 fn add_durability_probe(session: &mut WorldSession, guid_counter: i64) -> ObjectGuid {
     let owner = session.player_guid().expect("canonical Player GUID");
-    session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE);
+    set_inventory_slot_count(session, wow_entities::INVENTORY_DEFAULT_SIZE);
     let guid = ObjectGuid::create_item(1, guid_counter);
     add_top_level_item(
         session,

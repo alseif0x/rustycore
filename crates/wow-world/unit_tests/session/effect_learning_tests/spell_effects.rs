@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::exec_spell;
 use crate::handlers::test_support::session_helpers::{
     known_spells, set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
+    set_known_spells,
 };
 
 #[tokio::test]
@@ -443,7 +444,7 @@ async fn spell_learn_spell_effect_row_does_not_duplicate_known_spell_like_cpp() 
     let learned_spell_id = 13_338_i32;
     let player_guid = ObjectGuid::create_player(1, 69);
     session.set_player_guid(Some(player_guid));
-    session.set_known_spells_like_cpp(vec![learned_spell_id]);
+    set_known_spells(&mut session, vec![learned_spell_id]);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,

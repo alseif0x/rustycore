@@ -8,6 +8,7 @@ use super::super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::session::mailbox::{
     DestroyVisibleObjectLikeCppCommand, RefreshVisibleWorldCreaturesLikeCppCommand,
     SendIfVisibleLikeCppCommand, SendPlayerAuraUpdateCommand, SessionCommand,
@@ -111,9 +112,7 @@ impl Fixture {
             80,
             0,
         ));
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .expect("canonical active viewer");
+        ensure_world_map(&mut session).expect("canonical active viewer");
         session.core.state = SessionState::LoggedIn;
         session.set_active_player_local_flags_like_cpp(0);
         session.register_in_player_registry();

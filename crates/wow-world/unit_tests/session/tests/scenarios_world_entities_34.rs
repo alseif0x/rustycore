@@ -41,7 +41,7 @@ fn legacy_creature_melee_tick_once_honors_player_damage_immunity_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -185,7 +185,7 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -210,7 +210,7 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         80,
         0,
     ));
-    let _ = split_session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut split_session);
     split_session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);

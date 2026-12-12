@@ -52,9 +52,7 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -446,9 +444,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player owner handle");
+    ensure_world_map(&mut session).expect("canonical player owner handle");
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -977,14 +973,14 @@ fn battle_pet_clear_fanfare_clears_known_pet_only_like_cpp() {
     assert!(!session.battle_pet_clear_fanfare_like_cpp(unknown_guid));
 
     assert_eq!(
-        session.represented_battle_pet_like_cpp(pet_guid),
+        battle_pet(&session, pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
             0x10,
             RepresentedBattlePetSaveInfoLikeCpp::Changed,
         ))
     );
     assert_eq!(
-        session.represented_battle_pet_like_cpp(new_pet_guid),
+        battle_pet(&session, new_pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
             0,
             RepresentedBattlePetSaveInfoLikeCpp::New,
@@ -1091,8 +1087,7 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
             .is_empty()
     );
     assert_eq!(
-        session
-            .represented_battle_pet_like_cpp(pet_guid)
+        battle_pet(&session, pet_guid)
             .expect("pet still present")
             .save_info,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged

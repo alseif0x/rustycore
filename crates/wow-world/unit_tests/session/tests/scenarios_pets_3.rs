@@ -41,9 +41,7 @@ async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp(
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("leveled pet");
+    let pet = battle_pet(&session, pet_guid).expect("leveled pet");
     assert_eq!(pet.level, MAX_BATTLE_PET_LEVEL_LIKE_CPP);
     assert_eq!(pet.exp, 0);
     assert_eq!(pet.health, 1225);
@@ -121,9 +119,7 @@ async fn battle_pet_grant_level_does_not_abort_when_calculate_stats_returns_earl
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("leveled pet");
+    let pet = battle_pet(&session, pet_guid).expect("leveled pet");
     assert_eq!(pet.level, 24);
     assert_eq!(pet.exp, 5);
     assert_eq!(pet.max_health, 100);
@@ -259,9 +255,7 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::MissingXpRow
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("unchanged pet");
+    let pet = battle_pet(&session, pet_guid).expect("unchanged pet");
     assert_eq!(pet.level, 23);
     assert_eq!(pet.exp, 5);
     assert_eq!(pet.health, 50);
@@ -333,9 +327,7 @@ async fn battle_pet_grant_experience_prefers_real_game_table_over_represented_pr
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("experienced pet");
+    let pet = battle_pet(&session, pet_guid).expect("experienced pet");
     assert_eq!(pet.level, 24);
     assert_eq!(pet.exp, 70);
 }
@@ -381,9 +373,7 @@ async fn battle_pet_grant_experience_pet_battle_applies_multiplier_and_active_cr
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::Changed
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("experienced pet");
+    let pet = battle_pet(&session, pet_guid).expect("experienced pet");
     assert_eq!(pet.level, MAX_BATTLE_PET_LEVEL_LIKE_CPP);
     assert_eq!(pet.exp, 0);
     assert_eq!(pet.health, 1225);
@@ -450,9 +440,7 @@ async fn battle_pet_grant_experience_missing_later_xp_row_keeps_prior_criteria_b
         RepresentedBattlePetGrantExperienceOutcomeLikeCpp::MissingXpRow
     );
 
-    let pet = session
-        .represented_battle_pet_like_cpp(pet_guid)
-        .expect("unchanged pet");
+    let pet = battle_pet(&session, pet_guid).expect("unchanged pet");
     assert_eq!(pet.level, 23);
     assert_eq!(pet.exp, 0);
     assert_eq!(pet.health, 50);
@@ -575,9 +563,7 @@ fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical player map");
+    ensure_world_map(&mut session).expect("canonical player map");
     session.add_represented_battle_pet_packet_info_like_cpp(
         pet_guid,
         RepresentedBattlePetDataLikeCpp {

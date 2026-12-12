@@ -695,9 +695,7 @@ async fn quest_confirm_accept_tracking_event_auto_rewards_like_cpp() {
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state");
+    let quests = quest_gameplay_snap(&session).expect("canonical Player quest state");
     assert_confirm_accept_outcome(
         &session,
         Some(ObjectGuid::create_player(1, 42)),

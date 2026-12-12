@@ -51,7 +51,7 @@ fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(true, penalty_spell_id);
@@ -133,7 +133,7 @@ fn auto_unequip_offhand_records_average_equipped_item_level_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
@@ -248,7 +248,7 @@ fn represented_condition_total_avg_item_level_uses_cpp_slot_formula_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     let _ = session.mutate_canonical_player_like_cpp(|player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
@@ -326,7 +326,7 @@ fn represented_condition_total_avg_item_level_uses_best_represented_slot_candida
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -425,7 +425,7 @@ fn represented_condition_avg_item_level_uses_runtime_item_level_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             equipped_chest_item_id,
@@ -549,7 +549,7 @@ fn represented_condition_avg_item_level_applies_item_bonus_level_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session.set_item_store(Arc::new(ItemStore::from_records([
         represented_test_item_record_like_cpp(
             chest_item_id,

@@ -20,7 +20,7 @@ async fn closed_instance_link_releases_character_login_claim_like_cpp() {
 
     first.poll_instance_link().await;
 
-    assert_eq!(first.player_loading(), None);
+    assert_eq!(player_loading(&first), None);
     assert_eq!(first.connect_to_key(), None);
     assert!(
         second.try_claim_character_login_like_cpp(guid),
@@ -72,9 +72,7 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -386,7 +384,7 @@ fn create_map_instance_lock_token_distinguishes_owner_like_cpp() {
     let owner_a = ObjectGuid::create_player(1, 42);
     let owner_b = ObjectGuid::create_player(1, 77);
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 2);
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let lock = wow_instances::InstanceLock::new(631, 3, u64::MAX, 9001);
 
     let token_a = create_map_instance_lock_token_like_cpp(owner_a, &entries, &lock);
@@ -407,7 +405,7 @@ fn create_map_active_instance_lock_context_rejects_missing_lock_inputs_like_cpp(
     );
 
     install_create_map_active_lock_stores_like_cpp(&mut session, 631, 3, 77, 0);
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let mut mgr = wow_instances::InstanceLockMgr::default();
     assert!(
         mgr.create_instance_lock_for_new_instance_at(
@@ -533,7 +531,7 @@ fn create_map_side_effects_create_instance_lock_for_new_instance_like_cpp() {
     );
     assert_eq!(context.instance_id, 9001);
     assert_eq!(context.difficulty_id, 3);
-    let entries = session.create_map_db2_entries_like_cpp(631, 3).unwrap();
+    let entries = create_map_db2_entries(&session, 631, 3).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let locks = session
         .core

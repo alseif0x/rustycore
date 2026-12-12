@@ -219,8 +219,7 @@ async fn bank_withdrawal_credits_only_first_matching_bound_item_objective_like_c
     assert_eq!(rows[4].quest_id(), 7_401);
     assert_eq!(rows[4].objective_progress()[0], 0);
     assert_eq!(
-        session
-            .player_quest_gameplay_snapshot_like_cpp()
+        quest_gameplay_snap(&session)
             .expect("canonical quest status owner")
             .statuses_like_cpp()
             .values()

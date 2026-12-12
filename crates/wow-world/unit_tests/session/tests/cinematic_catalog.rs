@@ -19,7 +19,7 @@ fn cinematic_catalog_wiring_changes_camera_state_not_trigger_admission() {
                 ]),
             ));
         }
-        session.send_represented_cinematic_start_like_cpp(444);
+        send_cinematic_start(&mut session, 444);
         assert!(send_rx.try_recv().is_ok());
         assert!(send_rx.try_recv().is_err());
         let state = session.player_cinematic_state_snapshot_like_cpp().unwrap();

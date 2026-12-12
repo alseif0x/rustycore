@@ -372,7 +372,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         .await
         .expect("represented stuck spell should execute");
 
-    assert_eq!(session.pending_teleport_like_cpp(), Some((0, home)));
+    assert_eq!(pending_teleport(&session), Some((0, home)));
     assert_eq!(
         session
             .with_owned_player_like_cpp(|player| {
@@ -552,13 +552,13 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
     let generators = session.id_generators_for_test_like_cpp();
     let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
     let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
-    let cast_count = session
-        .apply_represented_first_login_cast_spells_with_catalogs_like_cpp(
-            generators.item.as_ref(),
-            &creature_spawn_catalogs,
-            &player_bootstrap,
-        )
-        .await;
+    let cast_count = apply_first_login_cast_spells_with_catalogs(
+        &mut session,
+        generators.item.as_ref(),
+        &creature_spawn_catalogs,
+        &player_bootstrap,
+    )
+    .await;
 
     assert_eq!(
         cast_count, 1,
@@ -573,22 +573,12 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
 #[tokio::test]
 async fn first_login_cast_spells_noop_without_store_or_player_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    assert_eq!(
-        session
-            .apply_represented_first_login_cast_spells_like_cpp()
-            .await,
-        0
-    );
+    assert_eq!(apply_first_login_cast_spells(&mut session).await, 0);
     assert!(send_rx.try_recv().is_err());
 
     session.core.player_guid = Some(ObjectGuid::create_player(1, 0xC502));
     session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
-    assert_eq!(
-        session
-            .apply_represented_first_login_cast_spells_like_cpp()
-            .await,
-        0
-    );
+    assert_eq!(apply_first_login_cast_spells(&mut session).await, 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -611,10 +601,7 @@ fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
     let mut player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
     player_bootstrap.start_all_spells = true;
     assert_eq!(
-        session.apply_represented_start_all_spells_with_catalogs_like_cpp(
-            &player_bootstrap,
-            &mut known_spells,
-        ),
+        apply_start_all_spells_with_catalogs(&mut session, &player_bootstrap, &mut known_spells,),
         1,
         "C++ AddSpell semantics do not duplicate an already known spell"
     );

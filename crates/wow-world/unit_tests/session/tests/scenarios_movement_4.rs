@@ -24,9 +24,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -232,16 +230,14 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
 
     assert!(session.update_player_teleport_state_like_cpp(|state| *state = owned));
-    assert_eq!(session.pending_teleport_like_cpp(), owned.far_destination);
+    assert_eq!(pending_teleport(&session), owned.far_destination);
     assert_eq!(
         session.player_teleport_state_snapshot_like_cpp(),
         Some(owned)
@@ -286,7 +282,7 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
         .expect("replacement owner");
 
     assert_eq!(session.player_teleport_state_snapshot_like_cpp(), None);
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert!(!finish_worldport_before_disconnect(&mut session).await);
     assert!(!session.set_pending_teleport_like_cpp(Some((1, destination))));
     assert!(!session.set_represented_can_delay_teleport_like_cpp(true));
@@ -336,7 +332,7 @@ fn canonical_player_rejected_map_sync_does_not_remove_existing_map_player_like_c
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -393,7 +389,7 @@ fn canonical_player_dungeon_missing_map_difficulty_sends_transfer_abort_like_cpp
         .set_fixture_raid_difficulty_for_test_like_cpp(3);
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -462,7 +458,7 @@ fn canonical_player_existing_raid_in_progress_sends_transfer_abort_like_cpp() {
     }
 
     assert_eq!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Reject {
             side_effects: Vec::new()
         })
@@ -903,7 +899,7 @@ async fn teleport_to_instance_rejects_access_requirements_before_transfer_like_c
         send_rx.try_recv().is_err(),
         "C++ Player::TeleportTo returns before SMSG_TRANSFER_PENDING when Map::PlayerCannotEnter rejects"
     );
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
     assert_eq!(
         crate::session::hub_ref(&session).selection_guid_like_cpp(),

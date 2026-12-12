@@ -107,11 +107,7 @@ async fn update_processes_alive_delayed_same_map_teleport_like_cpp() {
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     session.set_player_health_like_cpp(100, 100);
     crate::session::hub_mut(&mut session).set_in_combat_like_cpp(true);
     session.set_represented_can_delay_teleport_like_cpp(true);
@@ -159,11 +155,7 @@ async fn update_keeps_delayed_teleport_for_ghost_without_emitting() {
         0,
     ));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, true);
     assert!(!session.player_is_alive_like_cpp());
@@ -226,11 +218,7 @@ async fn teleport_to_same_map_fanouts_move_update_teleport_to_visible_players_li
         0,
     ));
     source.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        source
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut source).is_some());
     source.set_player_movement_time_like_cpp(456);
     source.register_in_player_registry();
 
@@ -308,11 +296,7 @@ async fn teleport_to_same_map_not_leave_combat_preserves_combat_like_cpp() {
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     session.fixtures.combat.combat_target = Some(creature_guid);
     session.fixtures.combat.in_combat = true;
 
@@ -361,11 +345,7 @@ async fn teleport_to_same_map_logout_sets_near_pending_without_packet_like_cpp()
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     set_player_logout(&mut session, true);
 
     teleport_with_options(
@@ -381,7 +361,7 @@ async fn teleport_to_same_map_logout_sets_near_pending_without_packet_like_cpp()
         "C++ same-map TeleportTo does not SendTeleportPacket during PlayerLogout"
     );
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    assert_eq!(session.pending_teleport_like_cpp(), None);
+    assert_eq!(pending_teleport(&session), None);
 }
 #[tokio::test]
 async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers_like_cpp() {
@@ -534,11 +514,7 @@ async fn teleport_to_same_map_without_revive_flag_keeps_dead_player_like_cpp() {
         0,
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    assert!(
-        session
-            .ensure_canonical_world_map_for_current_player_like_cpp()
-            .is_some()
-    );
+    assert!(ensure_world_map(&mut session).is_some());
     session.set_player_health_like_cpp(0, 400);
 
     session.teleport_to(571, destination).await;
@@ -738,7 +714,7 @@ async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_c
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(6_310);
@@ -807,7 +783,7 @@ async fn fall_death_applies_item_durability_loss_message_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);

@@ -72,7 +72,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 0, 0));
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 202, 1, 1));
     session.mark_represented_talents_loaded_like_cpp();
-    session.set_known_spells_like_cpp(vec![50_101, 60_101, 50_202]);
+    set_known_spells(&mut session, vec![50_101, 60_101, 50_202]);
 
     let (state_plan, request) = talent_reset_persist_plan(&session, 42, 777, 777, 0, 123)
         .expect("coherent talent state should produce an atomic reset plan");
@@ -274,7 +274,7 @@ fn load_character_titles_parses_known_title_words_like_cpp() {
     session.represented_learn_title_like_cpp(999);
     session.represented_set_chosen_title_like_cpp(999);
 
-    session.load_represented_character_titles_like_cpp("1 2 invalid 8", 33);
+    load_character_titles(&mut session, "1 2 invalid 8", 33);
 
     assert!(session.represented_has_title_like_cpp(0));
     assert!(session.represented_has_title_like_cpp(33));
@@ -287,7 +287,7 @@ fn load_character_titles_parses_known_title_words_like_cpp() {
 fn load_character_titles_clears_unknown_chosen_title_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    session.load_represented_character_titles_like_cpp("1 0", 33);
+    load_character_titles(&mut session, "1 0", 33);
 
     assert!(session.represented_has_title_like_cpp(0));
     assert!(!session.represented_has_title_like_cpp(33));
@@ -311,11 +311,9 @@ fn load_character_titles_sets_canonical_player_title_like_cpp() {
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical title owner");
+    ensure_world_map(&mut session).expect("canonical title owner");
 
-    session.load_represented_character_titles_like_cpp("4", 2);
+    load_character_titles(&mut session, "4", 2);
 
     assert_eq!(session.represented_chosen_title_like_cpp(), 2);
     assert_eq!(
@@ -405,7 +403,7 @@ fn loaded_total_stat_percentage_uses_persisted_effect_amount_like_cpp() {
     assert_eq!(aura.difficulty_id, 0);
     assert_eq!(aura.represented_effect, None);
     let slot = aura.slot;
-    session.remove_aura(slot).expect("remove loaded aura");
+    remove_aura(&mut session, slot).expect("remove loaded aura");
     assert_eq!(
         session.represented_total_stat_multipliers_like_cpp(),
         [1.0; 5]

@@ -40,7 +40,11 @@ fn update_zone_coalesces_faction_to_city_zero_crossings_into_one_final_update_li
             flags: 0,
         },
     ])));
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_FACTION_AREA_LIKE_CPP, 0));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_FACTION_AREA_LIKE_CPP,
+        0
+    ));
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(update_zone(&mut session, 20, 102));
@@ -105,8 +109,16 @@ fn update_zone_with_overlapping_tavern_flag_does_not_dirty_player_flags_like_cpp
             flags: 0,
         },
     ])));
-    assert!(session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_FACTION_AREA_LIKE_CPP, 0));
-    assert!(!session.set_represented_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP, 42));
+    assert!(set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_FACTION_AREA_LIKE_CPP,
+        0
+    ));
+    assert!(!set_rest_flag(
+        &mut session,
+        REST_FLAG_IN_TAVERN_LIKE_CPP,
+        42
+    ));
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(update_zone(&mut session, 20, 102));

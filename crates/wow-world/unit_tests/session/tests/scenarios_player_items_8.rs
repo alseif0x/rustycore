@@ -266,9 +266,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         faction_template_entry(35, 72, 0, 0, 0),
         faction_template_entry(1, 1, 0, 0, 0),
     ])));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical map");
+    ensure_world_map(&mut session).expect("canonical map");
     session.set_player_faction_template_like_cpp(1);
     session.set_player_gold_like_cpp(500);
     assert!(session.load_character_reputation_rows_like_cpp([

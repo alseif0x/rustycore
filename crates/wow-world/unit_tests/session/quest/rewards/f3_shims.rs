@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_quest_gameplay;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -66,12 +67,12 @@ impl WorldSession {
             .await
     }
     pub(crate) fn record_represented_rewarded_quest_row_like_cpp(&mut self, quest_id: u32) {
-        let _ = self.mutate_player_quest_gameplay_like_cpp(|state| {
+        let _ = mutate_quest_gameplay(self, |state| {
             state.set_rewarded_row_like_cpp(quest_id, true);
         });
     }
     pub(crate) fn complete_player_quest_status_authority_load_like_cpp(&mut self) {
-        let _ = self.mutate_player_quest_gameplay_like_cpp(|state| {
+        let _ = mutate_quest_gameplay(self, |state| {
             state.set_status_authority_complete_like_cpp(true);
         });
     }
@@ -109,7 +110,7 @@ impl WorldSession {
         quest_id: u32,
         completed: bool,
     ) {
-        let _ = self.mutate_player_quest_gameplay_like_cpp(|state| {
+        let _ = mutate_quest_gameplay(self, |state| {
             if completed {
                 state.set_daily_like_cpp(quest_id, true);
             } else {

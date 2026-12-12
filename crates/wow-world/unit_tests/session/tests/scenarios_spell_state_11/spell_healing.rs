@@ -32,7 +32,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         0,
     ));
     session.set_player_health_like_cpp(100, 1_000);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     // `SpellBaseHealingBonusDone`: 100 base spell power, no mana slot, and
     // `ModHealingDonePercent = 1.5`.
     session
@@ -186,7 +186,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         let slot = session
             .visible_aura_slot_for_spell_like_cpp(aura_spell_id)
             .expect("taken aura slot");
-        session.remove_aura(slot).expect("remove taken aura");
+        remove_aura(&mut session, slot).expect("remove taken aura");
     }
     session
         .apply_aura(90_953, guid, 30_000, 1)
@@ -332,7 +332,7 @@ async fn spell_self_heal_syncs_player_health_like_cpp() {
         0,
     ));
     session.set_player_health_like_cpp(50, 100);
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     apply_healing(&mut session, None, guid, 20).await.unwrap();
 

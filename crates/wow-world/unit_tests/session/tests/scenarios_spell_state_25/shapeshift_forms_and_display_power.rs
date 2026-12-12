@@ -17,9 +17,7 @@ async fn removing_one_of_two_form_applications_retains_form_until_last_removal()
     session
         .apply_aura(spell_id, ObjectGuid::create_player(1, 183), 30_000, 1)
         .expect("second form application");
-    session
-        .remove_aura(0)
-        .expect("remove first form application");
+    remove_aura(&mut session, 0).expect("remove first form application");
     assert_eq!(
         crate::session::hub_ref(&session).represented_shapeshift_form_like_cpp(),
         Some(form_id)
@@ -28,9 +26,7 @@ async fn removing_one_of_two_form_applications_retains_form_until_last_removal()
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(spell_id),
         Some(true)
     );
-    session
-        .remove_aura(1)
-        .expect("remove last form application");
+    remove_aura(&mut session, 1).expect("remove last form application");
     assert_eq!(
         crate::session::hub_ref(&session).represented_shapeshift_form_like_cpp(),
         Some(0)
@@ -104,7 +100,7 @@ async fn represented_form_change_refreshes_item_equip_spells_like_cpp() {
         "C++ ApplyItemEquipSpell(item, true, true) adds the now-fitting equip spell"
     );
 
-    session.remove_aura(0).expect("remove cat form aura");
+    remove_aura(&mut session, 0).expect("remove cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(equip_spell_id),
         Some(false),
@@ -190,7 +186,7 @@ async fn represented_form_change_refreshes_item_set_auras_like_cpp() {
         "C++ ApplyEquipSpell(itemSet, true, formChange) applies the now-fitting set aura"
     );
 
-    session.remove_aura(0).expect("remove cat form aura");
+    remove_aura(&mut session, 0).expect("remove cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(set_spell_id),
         Some(false),
@@ -232,7 +228,7 @@ async fn represented_form_change_applies_and_removes_boost_spells_like_cpp() {
         "C++ HandleShapeshiftBoosts casts the form's hardcoded boost spell"
     );
 
-    session.remove_aura(0).expect("remove cat form aura");
+    remove_aura(&mut session, 0).expect("remove cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(boost_spell_id),
         Some(false),
@@ -268,7 +264,7 @@ async fn represented_form_change_applies_and_sweeps_stance_passives_like_cpp() {
     spell_store.insert_spell_shapeshift_masks_like_cpp(passive_spell_id, 1 << 0, 0);
     let (shapeshift_spell_id, _form_id) =
         represented_cat_form_fixture_like_cpp(&mut session, player_guid, spell_store);
-    session.set_known_spells_like_cpp(vec![passive_spell_id]);
+    set_known_spells(&mut session, vec![passive_spell_id]);
 
     session
         .apply_aura(shapeshift_spell_id, player_guid, 30_000, 1)
@@ -279,7 +275,7 @@ async fn represented_form_change_applies_and_sweeps_stance_passives_like_cpp() {
         "C++ HandleShapeshiftBoosts casts every known passive whose Stances admit the form"
     );
 
-    session.remove_aura(0).expect("remove cat form aura");
+    remove_aura(&mut session, 0).expect("remove cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(passive_spell_id),
         Some(false),
@@ -373,7 +369,7 @@ async fn represented_shapeshift_form_selects_display_power_like_cpp() {
         "the changed UNIT_FIELD_DISPLAYPOWER is published"
     );
 
-    session.remove_aura(0).expect("remove cat form aura");
+    remove_aura(&mut session, 0).expect("remove cat form aura");
     assert_eq!(
         display_power(&session),
         wow_constants::PowerType::Mana as u8
@@ -387,7 +383,7 @@ async fn represented_shapeshift_form_selects_display_power_like_cpp() {
         wow_constants::PowerType::Rage as u8,
         "C++ CalculateDisplayPowerType maps FORM_BEAR_FORM to POWER_RAGE"
     );
-    session.remove_aura(0).expect("remove bear form aura");
+    remove_aura(&mut session, 0).expect("remove bear form aura");
 }
 
 #[tokio::test]
@@ -424,7 +420,7 @@ async fn represented_power_display_aura_selects_display_power_like_cpp() {
         "C++ CalculateDisplayPowerType reads the aura's GetMiscValue outside a form"
     );
 
-    session.remove_aura(0).expect("remove power display aura");
+    remove_aura(&mut session, 0).expect("remove power display aura");
     assert_eq!(
         display_power(&session),
         wow_constants::PowerType::Mana as u8

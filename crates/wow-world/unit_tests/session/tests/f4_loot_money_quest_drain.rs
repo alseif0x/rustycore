@@ -53,29 +53,26 @@ fn loot_money_quest_session_like_cpp(
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical spell-click viewer map");
+    ensure_world_map(&mut session).expect("canonical spell-click viewer map");
     session.set_player_gold_like_cpp(90);
     // An ordinary login has loaded this player's empty aura set before looting.
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|state| {
-                state.insert_status_like_cpp(
-                    QUEST_ID,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id: QUEST_ID,
-                        status: crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: vec![],
-                        slot: 0,
-                    },
-                );
-            })
-            .is_some(),
+        mutate_quest_gameplay(&mut session, |state| {
+            state.insert_status_like_cpp(
+                QUEST_ID,
+                crate::handlers::quest::PlayerQuestStatus {
+                    quest_id: QUEST_ID,
+                    status: crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: vec![],
+                    slot: 0,
+                },
+            );
+        })
+        .is_some(),
         "quest fixture must be loaded into the canonical Player owner"
     );
     session.set_condition_store(Arc::new(
@@ -156,8 +153,7 @@ async fn dispatch_registered_loot_money_like_cpp(session: &mut WorldSession) {
 }
 
 fn quest_status_like_cpp(session: &WorldSession) -> Option<u8> {
-    session
-        .player_quest_gameplay_snapshot_like_cpp()
+    quest_gameplay_snap(&session)
         .and_then(|state| state.statuses_like_cpp().get(&QUEST_ID).map(|s| s.status))
 }
 
@@ -176,7 +172,7 @@ async fn loot_money_outcome_like_cpp(
         .filter_map(|bytes| wow_packet::WorldPacket::from_bytes(bytes).server_opcode())
         .collect();
     (
-        session.resolved_player_money_like_cpp(),
+        resolved_money(&session),
         quest_status_like_cpp(&session),
         opcodes,
         packets,

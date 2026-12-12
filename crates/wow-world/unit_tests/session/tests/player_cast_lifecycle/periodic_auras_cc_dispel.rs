@@ -357,7 +357,7 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
             max_duration: 3_000,
         },
     ])));
-    session.set_known_spells_like_cpp(vec![DOT_SPELL_ID, LEECH_SPELL_ID]);
+    set_known_spells(&mut session, vec![DOT_SPELL_ID, LEECH_SPELL_ID]);
 
     // 1. Cast DoT on creature (9s / 3s = 3 total ticks).
     let mut dot_req = request(player_guid, 1);
@@ -450,8 +450,8 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
     assert_eq!(hot_entry.4, 30); // overheal (180 + 50 vs 200 max)
 
     // 3. Player Periodic Damage % (10% of 200 = 20 dmg -> 180 HP) & Periodic Trigger Spell (+15 heal -> 195 HP).
-    session.remove_aura(0).expect("remove aura 0");
-    session.remove_aura(1).expect("remove aura 1");
+    remove_aura(&mut session, 0).expect("remove aura 0");
+    remove_aura(&mut session, 1).expect("remove aura 1");
     insert_player_visible_aura_like_cpp(
         &mut session,
         visible_aura(PCT_DOT_SPELL_ID, creature_guid, 2, 3_000),
@@ -469,7 +469,7 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
         .data()
         .health;
     assert_eq!(hp_after_pct, 180);
-    session.remove_aura(2).expect("remove aura 2");
+    remove_aura(&mut session, 2).expect("remove aura 2");
 
     insert_player_visible_aura_like_cpp(
         &mut session,
@@ -489,7 +489,7 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
         .data()
         .health;
     assert_eq!(hp_after_trigger, 195);
-    session.remove_aura(3).expect("remove aura 3");
+    remove_aura(&mut session, 3).expect("remove aura 3");
 
     // 4. Creature Periodic Leech: damages creature by 30 (380 -> 350) & heals player (150 -> 180)!
     {
@@ -615,7 +615,10 @@ async fn crowd_control_auras_sync_unit_flags_root_cast_interrupt_overlap_and_dea
     store.insert_spell_misc_attributes_like_cpp(8_326, ghost_attrs);
 
     session.set_spell_store(Arc::new(store));
-    session.set_known_spells_like_cpp(vec![STUN_AURA_1_ID, ROOT_AURA_ID, CAST_TIMED_SPELL_ID]);
+    set_known_spells(
+        &mut session,
+        vec![STUN_AURA_1_ID, ROOT_AURA_ID, CAST_TIMED_SPELL_ID],
+    );
 
     // 1. Cast Stun + Root on creature -> sets STUNNED and MovementFlag::ROOT on creature.
     let mut stun_c = request(player_guid, 10);
@@ -685,12 +688,12 @@ async fn crowd_control_auras_sync_unit_flags_root_cast_interrupt_overlap_and_dea
     assert!(player_flags().0.contains(UnitFlags::STUNNED));
 
     // Removing Stun #1 leaves Stun #2 active -> STILL stunned!
-    session.remove_aura(0).expect("remove stun 1");
+    remove_aura(&mut session, 0).expect("remove stun 1");
     sync_player_cc_unit_flags_like_cpp(&mut session);
     assert!(player_flags().0.contains(UnitFlags::STUNNED));
 
     // Removing Stun #2 clears STUNNED!
-    session.remove_aura(1).expect("remove stun 2");
+    remove_aura(&mut session, 1).expect("remove stun 2");
     sync_player_cc_unit_flags_like_cpp(&mut session);
     assert!(!player_flags().0.contains(UnitFlags::STUNNED));
 
@@ -835,11 +838,10 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     store.insert_spell_misc_attributes_like_cpp(DISPEL_MAGIC_SPELL_ID, allow_stun_attrs);
 
     session.set_spell_store(Arc::new(store));
-    session.set_known_spells_like_cpp(vec![
-        STUN_AURA_1_ID,
-        DISPEL_MAGIC_SPELL_ID,
-        DISPEL_ALL_SPELL_ID,
-    ]);
+    set_known_spells(
+        &mut session,
+        vec![STUN_AURA_1_ID, DISPEL_MAGIC_SPELL_ID, DISPEL_ALL_SPELL_ID],
+    );
 
     // 1. Apply Magic Stun (slot 0), Poison (slot 1), Curse (slot 2) on player.
     insert_player_visible_aura_like_cpp(

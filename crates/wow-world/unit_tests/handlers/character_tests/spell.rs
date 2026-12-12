@@ -223,7 +223,7 @@ fn login_passive_total_stat_aura_defers_values_update_until_create_like_cpp() {
     session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1_000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1_320, 5, 10);
-    session.set_known_spells_like_cpp(vec![spell_id]);
+    set_known_spells(&mut session, vec![spell_id]);
     let mut spell_store = total_stat_percentage_spell_store_like_cpp(spell_id, false);
     let mut attributes = [0; 15];
     attributes[0] = wow_data::spell::attributes::SPELL_ATTR0_PASSIVE;
@@ -301,7 +301,7 @@ fn login_combat_snapshot_clamps_saved_health_after_persisted_stat_auras_like_cpp
 fn login_known_spells_include_account_mounts_even_when_use_condition_fails_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(8);
     session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
-    session.set_known_spells_like_cpp(vec![635]);
+    set_known_spells(&mut session, vec![635]);
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
         wow_data::MountEntry {
             id: 1,
@@ -337,7 +337,7 @@ fn login_known_spells_include_account_mounts_even_when_use_condition_fails_like_
         },
     ])));
 
-    session.set_account_mounts_like_cpp(vec![
+    let mounts = vec![
         AccountMount {
             spell_id: 100,
             flags: 0,
@@ -346,9 +346,10 @@ fn login_known_spells_include_account_mounts_even_when_use_condition_fails_like_
             spell_id: 101,
             flags: 0,
         },
-    ]);
+    ];
+    set_account_mounts(&mut session, mounts);
 
-    let login_spells = session.login_known_spells_after_account_collections_like_cpp();
+    let login_spells = login_known_spells_after_collections(&session);
     assert!(login_spells.contains(&635));
     assert!(login_spells.contains(&100));
     assert!(
@@ -359,7 +360,7 @@ fn login_known_spells_include_account_mounts_even_when_use_condition_fails_like_
 #[test]
 fn login_known_spells_filters_complete_has_spell_mirror_like_cpp() {
     let (mut session, _) = make_session_with_send_capacity(1);
-    session.set_known_spells_like_cpp(vec![100, 200]);
+    set_known_spells(&mut session, vec![100, 200]);
     let rows = [
         crate::session::RepresentedPlayerSpellLikeCpp {
             spell_id: 100,
@@ -390,7 +391,7 @@ fn login_known_spells_filters_complete_has_spell_mirror_like_cpp() {
 
     assert_eq!(known_spells(&session), &[100, 200]);
     assert_eq!(
-        session.login_known_spells_after_account_collections_like_cpp(),
+        login_known_spells_after_collections(&session),
         vec![200],
         "C++ Player::SendKnownSpells excludes inactive and disabled PlayerSpellMap rows"
     );

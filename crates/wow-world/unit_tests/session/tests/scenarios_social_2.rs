@@ -46,7 +46,7 @@ fn canonical_current_expansion_raid_group_allows_entry_like_cpp() {
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create {
             key,
             difficulty_id: 3,
@@ -96,7 +96,7 @@ fn canonical_old_expansion_raid_skips_raid_group_requirement_like_cpp() {
     );
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -133,7 +133,7 @@ fn canonical_game_master_bypasses_raid_group_requirement_like_cpp() {
     );
 
     assert!(matches!(
-        session.ensure_canonical_world_map_for_current_player_like_cpp(),
+        ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })
     ));
     assert!(send_rx.try_recv().is_err());
@@ -286,7 +286,7 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     reg_creature(
         &mut session,
         571,
@@ -485,7 +485,7 @@ fn player_attack_accepts_in_progress_duel_before_sanctuary_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_by_guid_like_cpp(attacker, |player| {
             player.set_duel_opponent_in_progress_like_cpp(victim);

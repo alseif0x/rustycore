@@ -53,5 +53,5 @@ pub(in crate::session::tests) fn prepare_remove_spell_skill_range_fixture_like_c
             state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
         },
     )]));
-    session.set_known_spells_like_cpp(vec![20]);
+    set_known_spells(session, vec![20]);
 }

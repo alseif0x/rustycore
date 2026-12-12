@@ -93,9 +93,7 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
     let fire_slot = session
         .visible_aura_slot_for_spell_like_cpp(90_701)
         .expect("fire resistance aura slot");
-    session
-        .remove_aura(fire_slot)
-        .expect("remove fire resistance aura");
+    remove_aura(&mut session, fire_slot).expect("remove fire resistance aura");
     let _ = session.send_stat_update();
     assert_eq!(resistances(&session), [20, 30, 0, 0, 0, 0, 0]);
 }

@@ -269,9 +269,7 @@ pub(in crate::session::tests) fn install_active_instance_lock_mgr_like_cpp(
     difficulty_id: u8,
     instance_id: u32,
 ) -> u64 {
-    let entries = session
-        .create_map_db2_entries_like_cpp(map_id, difficulty_id)
-        .unwrap();
+    let entries = create_map_db2_entries(&session, map_id, difficulty_id).unwrap();
     let now = u64::try_from(unix_now()).unwrap_or(0);
     let mut mgr = wow_instances::InstanceLockMgr::default();
     let lock = mgr

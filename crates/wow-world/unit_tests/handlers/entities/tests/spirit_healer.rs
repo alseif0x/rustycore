@@ -108,7 +108,7 @@ pub(super) async fn logged_in_released_ghost(
         wow_world_core::session::movement_protocol::MoveTeleportAckActionLikeCpp::Accepted
     ));
     assert_eq!(
-        session.pending_teleport_like_cpp(),
+        pending_teleport(&session),
         None,
         "acknowledge repop's initial near teleport before healer assertions"
     );
@@ -254,7 +254,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
             spell_id: SICKNESS_SPELL as u32,
         },
     ])));
-    session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE);
+    set_inventory_slot_count(&mut session, wow_entities::INVENTORY_DEFAULT_SIZE);
 
     let player_stats_for_test_level = || wow_data::PlayerLevelStats {
         strength: 10,
@@ -1232,7 +1232,7 @@ async fn healer_skips_teleport_when_graveyard_matches_or_corpse_location_is_miss
             .handle_spirit_healer_activate(healer_packet(healer))
             .await;
 
-        assert_eq!(session.pending_teleport_like_cpp(), None);
+        assert_eq!(pending_teleport(&session), None);
         let teleport_state = crate::session::hub_ref(&session)
             .player_teleport_state_snapshot_like_cpp()
             .expect("canonical teleport state after same-graveyard/no-corpse activation");

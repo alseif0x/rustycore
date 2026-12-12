@@ -46,7 +46,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -234,9 +234,8 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
     // Sanctified Wrath: with the victim's total modifier below one, the
     // attacker's `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` shrinks the reduction
     // (`0.5 * (1 - 0.5) = 0.25`), and the same aura also halves the armour.
-    session
-        .remove_aura(aura_slot(&session, 91_193))
-        .expect("remove normal taken aura");
+    let slot = aura_slot(&session, 91_193);
+    remove_aura(&mut session, slot).expect("remove normal taken aura");
     session
         .apply_aura(91_194, player, 30_000, 1)
         .expect("apply reduction aura");
@@ -287,7 +286,7 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100_000);

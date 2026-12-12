@@ -133,9 +133,7 @@ async fn player_kill_same_faction_objective_skips_opposite_team_victim_like_cpp(
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     killed_player_credit(&mut session, victim_guid).await;
 
-    let state = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest state");
+    let state = quest_gameplay_snap(&session).expect("canonical Player quest state");
     let status = state
         .statuses_like_cpp()
         .get(&quest_id)
@@ -247,8 +245,7 @@ async fn mercenary_same_faction_outcome_like_cpp(
     }
     killed_player_credit(&mut session, victim_guid).await;
 
-    let status = session
-        .player_quest_gameplay_snapshot_like_cpp()
+    let status = quest_gameplay_snap(&session)
         .and_then(|state| state.status_like_cpp(quest_id).cloned())
         .expect("mercenary quest status");
     (

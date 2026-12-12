@@ -109,7 +109,7 @@ fn represented_mounted_flight_speed_removal_unsets_can_fly_when_last_source_like
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
 
-    session.remove_aura(slot).unwrap();
+    remove_aura(&mut session, slot).unwrap();
 
     assert!(
         !session
@@ -204,7 +204,7 @@ fn represented_swim_speed_removal_recomputes_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(swim_slot).unwrap();
+    remove_aura(&mut session, swim_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 4.722222).abs()
@@ -447,7 +447,7 @@ fn represented_backward_speed_slow_removal_restores_base_speeds_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(slow_slot).unwrap();
+    remove_aura(&mut session, slow_slot).unwrap();
 
     assert_eq!(
         session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::RunBack),
@@ -623,7 +623,7 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(mounted_slot).unwrap();
+    remove_aura(&mut session, mounted_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001,
@@ -756,7 +756,7 @@ fn represented_run_speed_slow_removal_recomputes_like_cpp() {
         })
         .unwrap();
 
-    session.remove_aura(slow_slot).unwrap();
+    remove_aura(&mut session, slow_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001,
@@ -874,7 +874,7 @@ fn represented_run_speed_use_normal_movement_speed_removal_recomputes_like_cpp()
         })
         .unwrap();
 
-    session.remove_aura(normal_cap_slot).unwrap();
+    remove_aura(&mut session, normal_cap_slot).unwrap();
 
     assert!(
         (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 21.0).abs() < 0.0001,

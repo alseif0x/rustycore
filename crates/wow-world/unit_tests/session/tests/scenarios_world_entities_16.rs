@@ -541,22 +541,21 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
     quest_store.ender_quests.insert(792, vec![9_223]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
     session.set_player_gold_like_cpp(5);
-    session
-        .mutate_player_quest_gameplay_like_cpp(|quests| {
-            quests.insert_status_like_cpp(
-                9_223,
-                crate::handlers::quest::PlayerQuestStatus {
-                    quest_id: 9_223,
-                    status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                    explored: false,
-                    accept_time_secs: 0,
-                    end_time_secs: 0,
-                    objective_counts: Vec::new(),
-                    slot: 0,
-                },
-            );
-        })
-        .expect("canonical Player quest owner");
+    mutate_quest_gameplay(&mut session, |quests| {
+        quests.insert_status_like_cpp(
+            9_223,
+            crate::handlers::quest::PlayerQuestStatus {
+                quest_id: 9_223,
+                status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+                explored: false,
+                accept_time_secs: 0,
+                end_time_secs: 0,
+                objective_counts: Vec::new(),
+                slot: 0,
+            },
+        );
+    })
+    .expect("canonical Player quest owner");
     assert_eq!(
         session
             .core
@@ -577,9 +576,7 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
         1
     );
 
-    let quests = session
-        .player_quest_gameplay_snapshot_like_cpp()
-        .expect("canonical Player quest owner after reward");
+    let quests = quest_gameplay_snap(&session).expect("canonical Player quest owner after reward");
     assert!(!quests.statuses_like_cpp().contains_key(&9_223));
     assert!(quests.rewarded_quest_ids_like_cpp().contains(&9_223));
     assert_eq!(player_gold(&session), 42);
@@ -714,22 +711,21 @@ fn quest_giver_query_creature_ender_relation_allows_request_items_like_cpp() {
     quest_store.ender_quests.insert(778, vec![9_203]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
     assert!(
-        session
-            .mutate_player_quest_gameplay_like_cpp(|quests| {
-                quests.insert_status_like_cpp(
-                    9_203,
-                    crate::handlers::quest::PlayerQuestStatus {
-                        quest_id: 9_203,
-                        status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
-                        explored: false,
-                        accept_time_secs: 0,
-                        end_time_secs: 0,
-                        objective_counts: Vec::new(),
-                        slot: 0,
-                    },
-                );
-            })
-            .is_some()
+        mutate_quest_gameplay(&mut session, |quests| {
+            quests.insert_status_like_cpp(
+                9_203,
+                crate::handlers::quest::PlayerQuestStatus {
+                    quest_id: 9_203,
+                    status: crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP,
+                    explored: false,
+                    accept_time_secs: 0,
+                    end_time_secs: 0,
+                    objective_counts: Vec::new(),
+                    slot: 0,
+                },
+            );
+        })
+        .is_some()
     );
 
     assert!(send_qg_query_quest(&mut session, source_guid, 9_203));

@@ -196,7 +196,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         true,
     );
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID, 135]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID, 135]);
 
     // Range 10: 30yd standard; Range 11: melee; Range 12: ranged 5-35yd (minRange + meleeRange).
     session.set_spell_range_store(Arc::new(SpellRangeStore::from_entries([
@@ -322,7 +322,7 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
         true,
     );
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID]);
     session.set_spell_range_store(Arc::new(SpellRangeStore::from_entries([range_entry(
         10,
         0,
@@ -350,13 +350,12 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
             .relocate(Position::new(35.0, 0.0, 0.0, 0.0));
     })
     .unwrap();
-    session
-        .mutate_cast_execution_like_cpp(|exec| {
-            if let Some(active) = exec.active.as_mut() {
-                active.cast_time_ms = 0;
-            }
-        })
-        .unwrap();
+    mutate_cast_exec(&mut session, |exec| {
+        if let Some(active) = exec.active.as_mut() {
+            active.cast_time_ms = 0;
+        }
+    })
+    .unwrap();
     tick_active_cast(&mut session).await;
     let launch_frames = drain_frames(&send_rx);
     assert!(
@@ -384,13 +383,12 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
             .relocate(Position::new(45.0, 0.0, 0.0, 0.0));
     })
     .unwrap();
-    session
-        .mutate_cast_execution_like_cpp(|exec| {
-            if let Some(active) = exec.active.as_mut() {
-                active.cast_time_ms = 0;
-            }
-        })
-        .unwrap();
+    mutate_cast_exec(&mut session, |exec| {
+        if let Some(active) = exec.active.as_mut() {
+            active.cast_time_ms = 0;
+        }
+    })
+    .unwrap();
     tick_active_cast(&mut session).await;
     let fail_frames = drain_frames(&send_rx);
     assert_eq!(
@@ -423,7 +421,7 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
         true,
     );
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID]);
     session.set_spell_range_store(Arc::new(SpellRangeStore::from_entries([range_entry(
         10,
         0,
@@ -516,7 +514,7 @@ async fn line_of_sight_blocked_and_ignore_los_attribute_like_cpp() {
         ),
     ));
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
 
     let mut store = SpellStore::new();
     store.insert(PREREQ_SPELL_ID, damage_spell(PREREQ_SPELL_ID, 0));
@@ -586,7 +584,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         true,
     );
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
 
     let walk_aura_spell_id = 79_206;
     let mut walk_aura_spell = minimal_spell();
@@ -674,9 +672,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
     assert!(session.active_spell_cast_snapshot_like_cpp().is_some());
 
     // Clear active cast & walking aura, stand still, start timed cast, then move -> interrupts!
-    session
-        .mutate_cast_execution_like_cpp(|exec| exec.active = None)
-        .unwrap();
+    mutate_cast_exec(&mut session, |exec| exec.active = None).unwrap();
     session
         .mutate_canonical_player_like_cpp(|p| {
             p.unit_mut()
@@ -740,7 +736,10 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
         true,
     );
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID, 135, 136]);
+    set_known_spells(
+        &mut session,
+        vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID, 135, 136],
+    );
 
     // Hydrate SpellCategories so prevention_type (Silence=1, Pacify=2) is authoritative
     let categories = SpellCategoriesStore::from_entries([
@@ -901,7 +900,7 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
     );
     crate::native_death_test_fixtures::prepare(&mut session);
     configure_cast_visuals(&mut session);
-    session.set_known_spells_like_cpp(vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
+    set_known_spells(&mut session, vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
 
     let mut store = SpellStore::new();
     store.insert(PREREQ_SPELL_ID, damage_spell(PREREQ_SPELL_ID, 0));
@@ -1034,13 +1033,12 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
                 .set_count(1);
         })
         .unwrap();
-    session
-        .mutate_cast_execution_like_cpp(|exec| {
-            if let Some(active) = exec.active.as_mut() {
-                active.cast_time_ms = 0;
-            }
-        })
-        .unwrap();
+    mutate_cast_exec(&mut session, |exec| {
+        if let Some(active) = exec.active.as_mut() {
+            active.cast_time_ms = 0;
+        }
+    })
+    .unwrap();
     tick_active_cast(&mut session).await;
     let late_frames = drain_frames(&send_rx);
     assert_eq!(
@@ -1089,7 +1087,10 @@ async fn category_cooldown_charges_and_gcd_not_persisted_as_spell_cooldown_like_
     let cat_spell_b = 20_002;
     let charge_spell = 20_003;
     let gcd_only_spell = 20_004;
-    session.set_known_spells_like_cpp(vec![cat_spell_a, cat_spell_b, charge_spell, gcd_only_spell]);
+    set_known_spells(
+        &mut session,
+        vec![cat_spell_a, cat_spell_b, charge_spell, gcd_only_spell],
+    );
 
     let exact_keys = [
         (cat_spell_a as u32, 0),

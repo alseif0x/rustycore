@@ -44,7 +44,7 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
     complete_equip_inv_load(&mut session);
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
     assert!(session.player_aura_authority_complete_like_cpp());
-    assert!(session.player_equipment_inventory_authority_complete_like_cpp());
+    assert!(equip_inv_auth_complete(&session));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "a GUID without its matching Player controller is incomplete identity proof"
@@ -61,7 +61,7 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
         0,
     ));
     assert!(session.player_aura_authority_complete_like_cpp());
-    assert!(session.player_equipment_inventory_authority_complete_like_cpp());
+    assert!(equip_inv_auth_complete(&session));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
     assert!(!session.ensure_login_player_controller_like_cpp(
@@ -78,11 +78,11 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
         session.player_aura_authority_complete_like_cpp(),
         "reattaching the same C++ Player identity must retain its aura-source proof"
     );
-    assert!(session.player_equipment_inventory_authority_complete_like_cpp());
+    assert!(equip_inv_auth_complete(&session));
 
     session.set_player_guid(Some(next_player_guid));
     assert!(!session.player_aura_authority_complete_like_cpp());
-    assert!(!session.player_equipment_inventory_authority_complete_like_cpp());
+    assert!(!equip_inv_auth_complete(&session));
     assert!(!session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 }
 
@@ -93,7 +93,7 @@ fn player_spell_hit_source_tombstone_does_not_cross_player_lifetimes_like_cpp() 
     let second = ObjectGuid::create_player(1, 70_031);
 
     session.set_player_guid(Some(first));
-    session.tombstone_player_spell_hit_aura_authority_like_cpp();
+    tombstone_spell_hit_aura(&mut session);
     assert!(
         session
             .fixtures
@@ -141,7 +141,7 @@ fn player_spell_hit_source_authority_is_fail_closed_for_sources_and_passives_lik
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
     const KNOWN_SPELL: i32 = 90_001;
-    session.set_known_spells_like_cpp(vec![KNOWN_SPELL]);
+    set_known_spells(&mut session, vec![KNOWN_SPELL]);
     assert!(set_complete_spell_rows(
         &mut session,
         [RepresentedPlayerSpellLikeCpp {

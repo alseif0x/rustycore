@@ -258,10 +258,7 @@ async fn ghost_wisp_persistence_captures_casts_and_roundtrips_loaded_metadata() 
             .collect::<Vec<_>>()
     };
     for slot in slots {
-        restored
-            .session
-            .remove_aura(slot)
-            .expect("remove selected aura");
+        remove_aura(&mut restored.session, slot).expect("remove selected aura");
     }
     let cleared = captured_families(&mut restored).expect("complete authority after removal");
     assert!(family(&cleared, GHOST, restored.player).auras.is_empty());

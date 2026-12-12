@@ -470,13 +470,13 @@ pub(crate) fn seed_seasonal_quest(
     quest_id: u32,
     completed_time: u64,
 ) {
-    let _ = session.mutate_player_quest_gameplay_like_cpp(|state| {
+    let _ = super::sf::mutate_quest_gameplay(session, |state| {
         state.seed_seasonal_quest_like_cpp(event_id, quest_id, completed_time);
     });
 }
 
 pub(crate) fn quest_statuses_for_save(session: &crate::session::WorldSession) -> Vec<(u32, u8)> {
-    let Some(state) = session.player_quest_gameplay_snapshot_like_cpp() else {
+    let Some(state) = super::sf::quest_gameplay_snap(session) else {
         return Vec::new();
     };
     let mut quests = state

@@ -21,9 +21,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("initial world map");
+    ensure_world_map(&mut session).expect("initial world map");
     let old_handle = session
         .core
         .player_handle_like_cpp
@@ -188,7 +186,7 @@ fn player_attack_game_master_typed_player_is_rejected_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
 
     let mut victim_player = Player::new(Some(9), false);
     victim_player
@@ -313,7 +311,7 @@ fn player_attack_rejects_canonical_uber_player_flag_like_cpp() {
         80,
         0,
     ));
-    let _ = session.ensure_canonical_world_map_for_current_player_like_cpp();
+    let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
@@ -424,9 +422,7 @@ async fn handle_attack_swing_same_target_no_change_sends_no_stop_or_duplicate_st
         80,
         0,
     ));
-    session
-        .ensure_canonical_world_map_for_current_player_like_cpp()
-        .expect("canonical attacking Player map");
+    ensure_world_map(&mut session).expect("canonical attacking Player map");
     let manager = session
         .core
         .canonical_map_manager

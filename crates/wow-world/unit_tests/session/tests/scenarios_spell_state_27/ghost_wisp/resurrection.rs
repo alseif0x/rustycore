@@ -423,10 +423,7 @@ async fn ghost_wisp_removal_publishes_aura_update_before_speed_packets() {
     let wisp_slot = wisp_slot.expect("active Wisp application");
     outgoing(&fixture);
 
-    fixture
-        .session
-        .remove_aura(wisp_slot)
-        .expect("selected Wisp aura removal");
+    remove_aura(&mut fixture.session, wisp_slot).expect("selected Wisp aura removal");
     let packets = outgoing(&fixture);
     let opcodes = packets
         .iter()
