@@ -5,5 +5,3 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
 pub(crate) use wow_world_quest::RepresentedQuestObjectiveProgressEventLikeCpp;
-
-pub(crate) use wow_world_core::session::state::hub_support::player_team_for_race_cpp;

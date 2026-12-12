@@ -42,13 +42,7 @@ use rand::Rng;
 pub(crate) use stats::RepresentedPlayerGearStatsLikeCpp;
 use tracing::{info, trace, warn};
 // Test-only: their production readers moved to `wow-world-entities` (#1363 slice 8a).
-#[cfg(test)]
-use wow_constants::CreatureFlagsExtra;
-#[cfg(test)]
-use wow_constants::movement::MovementFlag;
 use wow_constants::unit::NPCFlags1;
-#[cfg(test)]
-use wow_constants::unit::{UNIT_FLAGS2_ALLOWED_LIKE_CPP, UNIT_FLAGS3_ALLOWED_LIKE_CPP, UnitFlags};
 use wow_constants::{InventoryResult, ItemContext, TypeId, TypeMask, UnitStandStateType};
 // Test-only: their production readers moved to `wow-world-inventory` (#1363 slice 8b)
 // and `wow-world-character` (#1363 slice 8d).
@@ -65,38 +59,23 @@ use wow_crypto::rsa_sign::rsa_sign_connect_to;
 use wow_data::{PlayerCreateInfoLikeCpp, PlayerCreatePositionLikeCpp};
 // Test-only: its production caller moved to `wow-world-character` (#1263 F5, #1363 A5).
 #[cfg(test)]
-use wow_data::PlayerStatSystemProjectionLikeCpp;
-use wow_data::{
-    CurrencyTypesStore, HotfixRecordStatus, ItemExtendedCostStore, PlayerConditionContextLikeCpp,
-    PlayerConditionStore, PlayerSpellBonusInputLikeCpp, PlayerStatSystemInputLikeCpp,
-    calculate_player_stat_system_like_cpp, hotfix_locale_mask,
-    is_player_meeting_condition_like_cpp,
-};
+use wow_data::{CurrencyTypesStore, ItemExtendedCostStore, PlayerStatSystemProjectionLikeCpp};
 pub(crate) use wow_world_inventory::ExtendedCostItemTurninChange;
 // Test-only types whose production users moved to `wow-world-inventory`.
 #[cfg(test)]
-pub(crate) use std::f32::consts::PI;
-#[cfg(test)]
 pub(crate) use wow_constants::{EnchantmentSlot, ItemBondingType};
-#[cfg(test)]
-pub(crate) use wow_entities::SocketedGem;
 // Test-only: its production readers moved to `wow-world-entities` (#1363 slice 8a).
-#[cfg(test)]
-use wow_entities::MovementGeneratorType;
 use wow_entities::{GAMEOBJECT_TYPE_QUESTGIVER, SendNewItemPlan, WorldObject};
 // Test-only: their production readers moved to `wow-world-inventory` (#1363 slice 8b)
 // and `wow-world-character` (#1363 slice 8d).
 #[cfg(test)]
-use wow_entities::{INVENTORY_SLOT_BAG_END, INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START};
+use wow_entities::{INVENTORY_SLOT_BAG_START, INVENTORY_SLOT_ITEM_START};
 // Test-only: the production registration source that used these two moved to the
 // application crate's character/account area registrar under #1263 F5.
 #[cfg(test)]
 use wow_handler::{PacketProcessing, SessionStatus};
 #[cfg(test)]
-pub(crate) use wow_world_lifecycle::login_transport::{
-    GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT_LIKE_CPP,
-    player_visibility_create_update_from_snapshot_like_cpp,
-};
+pub(crate) use wow_world_lifecycle::login_transport::player_visibility_create_update_from_snapshot_like_cpp;
 
 // The character/account packet registrations that used to reach
 // `crate::session::registry::PacketHandlerEntry` from here moved to the
@@ -116,12 +95,7 @@ use crate::session::{
 };
 // Test-only: its production caller moved to `wow-world-character` (#1263 F5, #1363 A5).
 #[cfg(test)]
-use crate::session::{REST_STATE_NORMAL_LIKE_CPP, REST_STATE_RAF_LINKED_LIKE_CPP};
-#[cfg(test)]
 use crate::session::{RepresentedAlterAppearanceLikeCpp, RepresentedConfirmBarbersChoiceLikeCpp};
-#[cfg(test)]
-use enumeration_support::{enum_character_flags_like_cpp, enum_character_pet_data_like_cpp};
-use login_transport_support::{MapTransportCreateLikeCpp, TransportCreatePositionLikeCpp};
 #[cfg(test)]
 use wow_entities::GAMEOBJECT_TYPE_GOOBER;
 
@@ -129,21 +103,13 @@ use wow_entities::GAMEOBJECT_TYPE_GOOBER;
 // readers moved to `wow-world-character` (#1363 slices 8d and 8e) and `-application` (13c).
 #[cfg(test)]
 use {
-    login_transport_support::{
-        compose_init_self_create_blocks_like_cpp, transport_route_contains_saved_map_like_cpp,
-        validate_persisted_transport_login_like_cpp,
-    },
     wow_constants::character::RESPONSE_SUCCESS_LIKE_CPP,
     wow_core::{Position, guid::HighGuid},
-    wow_entities::INVENTORY_DEFAULT_SIZE,
     wow_packet::packets::update::*,
-    wow_packet::packets::{character::*, movement::TransportInfo},
-    wow_world_application::loaded_inventory_slot_count_with_legacy_rust_compat,
+    wow_packet::packets::character::*,
     wow_world_character::GOSSIP_OPTION_NPC_TRAINER_LIKE_CPP,
-    wow_world_character::{character_creation::*, character_login_support::*},
-    wow_world_character::{motd_lines_like_cpp, void_storage_login_context_like_cpp},
+    wow_world_character::character_login_support::*,
     wow_world_core::corpse_load::MapCorpseLoadOutcomeLikeCpp,
-    wow_world_inventory::loaded_item_support::*,
 };
 // Test-only: its production reader moved to `wow-world-application` (#1363 slice 13c).
 #[cfg(test)]
@@ -167,10 +133,7 @@ pub(crate) use wow_world_application::{
 // Test-only: the StorageMove free helpers moved to `wow-world-application`
 // (#1263 F4) and their production callers are that owner's own body.
 #[cfg(test)]
-pub(crate) use wow_world_application::{
-    bank_store_destination_applies_obtain_spells_like_cpp,
-    bank_store_item_added_quest_count_like_cpp, inventory_storage_move_quest_directions_like_cpp,
-};
+pub(crate) use wow_world_application::bank_store_item_added_quest_count_like_cpp;
 
 #[cfg(test)]
 fn plan_direct_inventory_swap_persistence_like_cpp(
@@ -199,19 +162,8 @@ const QUEST_GIVER_STATUS_TRACKED_QUERY_MAX_GUIDS_LIKE_CPP: u32 = 1000;
 // Test-only since #1363 slice 8d (the rename result uses the character crate's own).
 #[cfg(test)]
 const CHAR_CREATE_ERROR_LIKE_CPP: u8 = 25;
-pub(crate) use wow_constants::character::{
-    AT_LOGIN_CHANGE_FACTION_LIKE_CPP, AT_LOGIN_CHANGE_RACE_LIKE_CPP, AT_LOGIN_FIRST_LIKE_CPP,
-    AT_LOGIN_RENAME_LIKE_CPP, AT_LOGIN_RESURRECT_LIKE_CPP, CHAR_CUSTOMIZE_FLAG_CUSTOMIZE_LIKE_CPP,
-    CHAR_CUSTOMIZE_FLAG_FACTION_LIKE_CPP, CHAR_CUSTOMIZE_FLAG_RACE_LIKE_CPP,
-    CHARACTER_FLAG_DECLINED_LIKE_CPP, CHARACTER_FLAG_GHOST_LIKE_CPP,
-    CHARACTER_FLAG_RENAME_LIKE_CPP, CLASS_DEATH_KNIGHT_LIKE_CPP, CLASS_HUNTER_LIKE_CPP,
-    CLASS_WARLOCK_LIKE_CPP, PLAYER_FLAGS_GHOST_LIKE_CPP,
-};
 // Test-only: their production readers moved to `wow-world-character` (#1263 F5, #1363 A5).
 #[cfg(test)]
-pub(crate) use wow_constants::character::{
-    AT_LOGIN_CUSTOMIZE_LIKE_CPP, CHARACTER_FLAG_LOCKED_BY_BILLING_LIKE_CPP,
-};
 pub(crate) use wow_constants::character::{
     CHAR_NAME_INVALID_CHARACTER_LIKE_CPP, CHAR_NAME_NO_NAME_LIKE_CPP, CHAR_NAME_TOO_LONG_LIKE_CPP,
     CHAR_NAME_TOO_SHORT_LIKE_CPP,
@@ -225,14 +177,12 @@ use crate::session::{InventoryItem, WorldSession};
 // Test-only (#1363 slice 8c): the production readers of these names moved to
 // `wow-world-inventory` with the item handler bodies; the scenarios still use them.
 #[cfg(test)]
-use std::collections::{BTreeMap, BTreeSet};
-#[cfg(test)]
 use wow_entities::{INVENTORY_SLOT_BAG_0, NULL_BAG, NULL_SLOT, SwapItemPreflightResult};
 #[cfg(test)]
 use wow_packet::packets::item::*;
 #[cfg(test)]
 use wow_world_inventory::{
-    DestroyQuestItemLikeCpp, InventoryEquipChildPlanLikeCpp, autostore_bank_quest_checks_like_cpp,
+    DestroyQuestItemLikeCpp, InventoryEquipChildPlanLikeCpp,
     autostore_bank_target_like_cpp,
 };
 

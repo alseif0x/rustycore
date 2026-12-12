@@ -8,10 +8,9 @@
 pub(crate) use wow_world_entities::{
     BattlegroundFlagDropClickTarget, RepresentedBattlegroundObjectUseRejection,
     RepresentedCapturePointStateLikeCpp, RepresentedGameObjectCriteriaEvent,
+    RepresentedGameObjectUseEffect, RepresentedNewFlagStateRequest,
 };
-pub(crate) use wow_world_entities::{
-    RepresentedGameObjectUseEffect, RepresentedGameObjectUseState, RepresentedNewFlagStateRequest,
-};
+pub(crate) use wow_world_entities::RepresentedGameObjectUseState;
 
 #[cfg(test)]
 #[path = "../../unit_tests/session/gameobject_interaction/f3_shims.rs"]

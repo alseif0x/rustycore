@@ -44,25 +44,6 @@ impl WorldSession {
                 effect_mask,
             )
     }
-    pub(in crate::session) fn apply_aura_with_effect_mask_and_provenance_like_cpp(
-        &mut self,
-        spell_id: i32,
-        caster_guid: ObjectGuid,
-        duration_ms: u32,
-        aura_flags: u32,
-        effect_mask: u32,
-        provenance: wow_entities::AuraCastProvenanceLikeCpp,
-    ) -> Result<(), &'static str> {
-        self.apply_aura_with_effect_mask_provenance_and_update_like_cpp(
-            spell_id,
-            caster_guid,
-            duration_ms,
-            aura_flags,
-            effect_mask,
-            provenance,
-            true,
-        )
-    }
     /// Test-only entry point for a represented multi-effect application, needed
     /// by acceptance cases (for example the transform/`IsPolymorphed` path)
     /// that must mark more than the first effect active.
@@ -81,27 +62,6 @@ impl WorldSession {
             0x0000_0001,
             effect_mask,
         )
-    }
-    fn apply_aura_with_effect_mask_provenance_and_update_like_cpp(
-        &mut self,
-        spell_id: i32,
-        caster_guid: ObjectGuid,
-        duration_ms: u32,
-        aura_flags: u32,
-        effect_mask: u32,
-        provenance: wow_entities::AuraCastProvenanceLikeCpp,
-        send_update: bool,
-    ) -> Result<(), &'static str> {
-        self.player_aura_application_cx_like_cpp()
-            .apply_aura_with_effect_mask_provenance_and_update_like_cpp(
-                spell_id,
-                caster_guid,
-                duration_ms,
-                aura_flags,
-                effect_mask,
-                provenance,
-                send_update,
-            )
     }
 }
 

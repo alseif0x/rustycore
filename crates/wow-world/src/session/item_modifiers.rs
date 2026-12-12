@@ -8,16 +8,6 @@ use super::Arc;
 use super::PlayerStatsStore;
 use super::ShieldBlockRegularGameTableLikeCpp;
 use super::WorldSession;
-#[cfg(test)]
-pub(crate) use wow_world_inventory::RepresentedItemSetAuraRefreshEventLikeCpp;
-#[cfg(test)]
-pub(crate) use wow_world_inventory::RepresentedItemSetSpellEventLikeCpp;
-#[cfg(test)]
-pub(crate) use wow_world_inventory::{
-    RepresentedCombatStatRecalculationLikeCpp, RepresentedItemModsReapplyEventLikeCpp,
-};
-
-pub(in crate::session) use wow_world_inventory::ITEM_SET_FLAG_LEGACY_INACTIVE_LIKE_CPP;
 
 #[cfg(test)]
 pub(crate) type RepresentedItemSetEffectLikeCpp = wow_entities::PlayerItemSetEffectLikeCpp;
@@ -69,9 +59,6 @@ pub(crate) fn void_withdrawal_post_store_item_values_update_like_cpp(
         }),
     })
 }
-
-pub(crate) use wow_world_inventory::item_storage_fields_values_update_like_cpp;
-pub(in crate::session) use wow_world_inventory::represented_player_stat_changes_like_cpp;
 
 #[cfg(test)]
 pub(crate) use wow_world_core::session::player_class_mask_for_transmog_like_cpp;

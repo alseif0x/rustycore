@@ -153,6 +153,7 @@ pub struct Realm {
     pub icon: RealmTypeLikeCpp,
     pub flag: RealmFlagsLikeCpp,
     pub timezone: u8,
+    #[allow(dead_code)]
     pub allowed_security_level: u8,
     pub population: f32,
     pub build: u32,
@@ -166,9 +167,12 @@ pub struct RealmBuildInfo {
     pub major_version: u32,
     pub minor_version: u32,
     pub bugfix_version: u32,
+    #[allow(dead_code)]
     pub hotfix_version: [u8; 4],
     pub build: u32,
+    #[allow(dead_code)]
     pub win64_auth_seed: [u8; 16],
+    #[allow(dead_code)]
     pub mac64_auth_seed: [u8; 16],
 }
 

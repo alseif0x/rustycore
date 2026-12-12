@@ -4,13 +4,14 @@
 //! Collection adapter: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
-pub(in crate::session) use wow_world_inventory::DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP;
-#[cfg(any(test, feature = "test-fixtures"))]
-pub(crate) use wow_world_inventory::RepresentedTransmogCriteriaEvent;
+#[cfg(test)]
 pub(crate) use wow_world_inventory::{
     AccountItemAppearanceSavePlanLikeCpp, AccountTransmogIllusionSavePlanLikeCpp,
+    DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP,
 };
-
+#[cfg(any(test, feature = "test-fixtures"))]
+pub(crate) use wow_world_inventory::RepresentedTransmogCriteriaEvent;
+#[cfg(test)]
 pub(crate) use wow_world_lifecycle::{
     AccountHeirloomSaveRowLikeCpp, AccountMountSaveRowLikeCpp, AccountToySaveRowLikeCpp,
 };
