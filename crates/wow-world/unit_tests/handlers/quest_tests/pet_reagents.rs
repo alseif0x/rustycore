@@ -513,7 +513,7 @@ fn install_pet_reagent_fixture(session: &mut WorldSession, max_count: u32) -> Ob
     session.cache_item_template_addon_quest_log_item_id_like_cpp(PET_REAGENT_ENTRY, 0);
     install_native_quest_log_player_like_cpp(session);
     assert!(session.set_player_inventory_slot_count_like_cpp(wow_entities::INVENTORY_DEFAULT_SIZE));
-    session.complete_player_equipment_inventory_authority_load_like_cpp();
+    complete_equip_inv_load(session);
     session.complete_player_quest_status_authority_load_like_cpp();
     session
         .core

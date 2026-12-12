@@ -225,8 +225,7 @@ fn deleted_skill_tombstone_is_retained_only_in_runtime_after_save() {
     apply_prepared_player_spell_acquisition_before_save_like_cpp(&mut session, &relearn_prepared)
         .expect("saved tombstone must not block relearning the skill");
     assert!(
-        !session
-            .player_skill_non_durable_tombstones_like_cpp()
+        !crate::handlers::test_support::session_helpers::skill_non_durable_tombstones(&session)
             .contains(&95)
     );
     assert_eq!(session.player_skill_records_like_cpp()[&95].value, 1);

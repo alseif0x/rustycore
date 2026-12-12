@@ -252,9 +252,11 @@ async fn timed_logout_request_sits_roots_stuns_and_starts_the_countdown_like_cpp
     let (mut session, _pkt_tx, send_rx) = logged_in_canonical_session_like_cpp();
     let guid = session.player_guid().unwrap();
 
-    session
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut session,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
 
     let sent = logout_opcodes_like_cpp(&send_rx);
     assert_eq!(sent[0].1, logout_response_bytes_like_cpp(0, false));
@@ -298,9 +300,11 @@ async fn timed_logout_request_sits_roots_stuns_and_starts_the_countdown_like_cpp
 async fn logout_cancel_acks_and_restores_movement_like_cpp() {
     use wow_world_lifecycle::AccountDataHandlerHostLikeCpp;
     let (mut session, _pkt_tx, send_rx) = logged_in_canonical_session_like_cpp();
-    session
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut session,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
     let _ = logout_opcodes_like_cpp(&send_rx);
 
     let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
@@ -368,9 +372,11 @@ async fn logout_request_without_canonical_player_fails_closed_like_cpp() {
         .set_logout_start_time_like_cpp(logout_time);
     session.core.mark_player_logging_out_like_cpp(true);
 
-    session
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut session,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
 
     assert!(
         send_rx.is_empty(),
@@ -392,9 +398,11 @@ async fn logout_cancel_with_stale_player_guid_fails_closed_like_cpp() {
     use wow_world_lifecycle::AccountDataHandlerHostLikeCpp;
 
     let (mut session, _pkt_tx, send_rx) = logged_in_canonical_session_like_cpp();
-    session
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut session,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
     let _ = logout_opcodes_like_cpp(&send_rx);
     let handle = session.core.player_handle_like_cpp.unwrap();
     let logout_time = session.lifecycle.logout_time_for_test_like_cpp();
@@ -454,9 +462,11 @@ async fn logout_request_in_combat_is_denied_like_cpp() {
         })
         .unwrap();
 
-    session
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut session,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
 
     let sent = logout_opcodes_like_cpp(&send_rx);
     assert_eq!(sent.len(), 1);
@@ -496,9 +506,11 @@ async fn logout_request_falling_or_dueling_is_denied_like_cpp() {
             .core
             .with_owned_player_mut_like_cpp(|player| mutate(player))
             .unwrap();
-        session
-            .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-            .await;
+        logout_request(
+            &mut session,
+            wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+        )
+        .await;
         let sent = logout_opcodes_like_cpp(&send_rx);
         assert_eq!(sent[0].1, logout_response_bytes_like_cpp(result, false));
         assert_eq!(session.lifecycle.logout_time_for_test_like_cpp(), 0);
@@ -526,9 +538,11 @@ async fn resting_or_gm_logout_is_instant_and_idle_logout_waits_like_cpp() {
                 })
                 .unwrap();
         }
-        session
-            .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: idle })
-            .await;
+        logout_request(
+            &mut session,
+            wow_packet::packets::misc::LogoutRequest { idle_logout: idle },
+        )
+        .await;
         let sent = logout_opcodes_like_cpp(&send_rx);
         assert_eq!(sent[0].1, logout_response_bytes_like_cpp(0, instant));
         if instant {
@@ -554,9 +568,11 @@ async fn instant_logout_permission_grant_and_revoke_override_security_default_li
         session.core.security = security;
         session.core.account_state.instant_logout_permission = Some(permission);
 
-        session
-            .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-            .await;
+        logout_request(
+            &mut session,
+            wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+        )
+        .await;
 
         let sent = logout_opcodes_like_cpp(&send_rx);
         assert_eq!(sent[0].1, logout_response_bytes_like_cpp(0, instant));
@@ -804,9 +820,9 @@ fn player_logout_flag_round_trips_like_cpp() {
     let (mut session, _, _) = make_session();
     assert!(!session.player_logout_like_cpp());
 
-    session.set_player_logout_like_cpp(true);
+    set_player_logout(&mut session, true);
     assert!(session.player_logout_like_cpp());
 
-    session.set_player_logout_like_cpp(false);
+    set_player_logout(&mut session, false);
     assert!(!session.player_logout_like_cpp());
 }

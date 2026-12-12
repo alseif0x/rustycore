@@ -480,9 +480,7 @@ async fn disconnect_waits_for_item_publication_and_releases_once_like_cpp() {
         worker.await.unwrap().unwrap();
     });
 
-    session
-        .cleanup_shared_runtime_state_on_disconnect_like_cpp()
-        .await;
+    cleanup_shared_on_disconnect(&mut session).await;
     release_commit.await.unwrap();
 
     assert_eq!(

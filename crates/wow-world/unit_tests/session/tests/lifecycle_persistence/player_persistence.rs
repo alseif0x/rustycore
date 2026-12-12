@@ -293,8 +293,7 @@ async fn talent_reset_reaches_the_sqlx_free_port_before_runtime_publication_like
     let (mut session, port) =
         talent_reset_session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 3 }, 0x7500_0201);
 
-    let committed = session
-        .commit_represented_talent_reset_at_like_cpp(123, false)
+    let committed = commit_talent_reset_at(&mut session, 123, false)
         .await
         .expect("an applied adapter outcome should return the unpublished runtime plan");
 
@@ -323,8 +322,7 @@ async fn definite_talent_reset_rollback_does_not_publish_runtime_state_like_cpp(
     );
 
     assert!(
-        session
-            .commit_represented_talent_reset_at_like_cpp(123, false)
+        commit_talent_reset_at(&mut session, 123, false)
             .await
             .is_none()
     );
@@ -338,8 +336,7 @@ async fn talent_reset_uses_each_supplied_cost_policy_without_caching_it() {
     let (mut session, port) =
         talent_reset_session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 3 }, 0x7500_0204);
     for (free, expected_money, expected_cost) in [(true, 100_000, 0), (false, 90_000, 10_000)] {
-        let committed = session
-            .commit_represented_talent_reset_at_like_cpp(123, free)
+        let committed = commit_talent_reset_at(&mut session, 123, free)
             .await
             .expect("supplied policy must reach the persistence plan");
         let requests = port.talent_resets();
@@ -368,8 +365,7 @@ async fn unknown_talent_reset_commit_quarantines_without_publication_like_cpp() 
     );
 
     assert!(
-        session
-            .commit_represented_talent_reset_at_like_cpp(123, false)
+        commit_talent_reset_at(&mut session, 123, false)
             .await
             .is_none()
     );

@@ -74,15 +74,13 @@ async fn equipping_into_an_empty_slot_raises_item_equipped_once_after_the_commit
         InventoryType::Weapon,
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            item,
-            item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        item,
+        EQUIPMENT_SLOT_MAINHAND,
+    )
+    .await;
 
     assert_eq!(
         *probe.seen.lock().unwrap(),
@@ -109,15 +107,13 @@ async fn a_failed_or_unknown_equip_raises_no_item_equipped() {
             44_002,
             InventoryType::Weapon,
         );
-        session
-            .handle_auto_equip_item_slot(AutoEquipItemSlot {
-                inv_update: InvUpdate {
-                    items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-                },
-                item,
-                item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-            })
-            .await;
+        equip_slot_from(
+            &mut session,
+            vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+            item,
+            EQUIPMENT_SLOT_MAINHAND,
+        )
+        .await;
         assert!(probe.seen.lock().unwrap().is_empty());
         assert!(
             session
@@ -150,15 +146,13 @@ async fn a_swap_raises_item_equipped_only_for_the_item_that_reaches_the_slot() {
         InventoryType::Weapon,
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            item: new,
-            item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        new,
+        EQUIPMENT_SLOT_MAINHAND,
+    )
+    .await;
 
     assert_eq!(
         session

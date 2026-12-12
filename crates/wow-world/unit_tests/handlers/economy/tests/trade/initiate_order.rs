@@ -325,9 +325,11 @@ async fn logout_retirement_cancels_the_open_trade_and_refuses_new_ones_like_cpp(
 async fn target_in_logout_countdown_is_logging_out_until_it_cancels_like_cpp() {
     use wow_world_lifecycle::AccountDataHandlerHostLikeCpp;
     let mut pair = trade_pair_like_cpp(NEAR(), 1, 10, false);
-    pair.partner
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut pair.partner,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
     assert!(
         pair.partner.lifecycle.is_logging_out_like_cpp(),
         "countdown started"
@@ -381,9 +383,11 @@ async fn target_in_logout_countdown_is_logging_out_until_it_cancels_like_cpp() {
 #[tokio::test]
 async fn refused_logout_rerequest_clears_the_logging_out_mark_like_cpp() {
     let mut pair = trade_pair_like_cpp(NEAR(), 1, 10, false);
-    pair.partner
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut pair.partner,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
     assert!(pair.partner.lifecycle.is_logging_out_like_cpp());
     target(&mut pair, |t| {
         t.unit_mut().subsystems_mut().combat.set_in_combat_with(
@@ -392,9 +396,11 @@ async fn refused_logout_rerequest_clears_the_logging_out_mark_like_cpp() {
             false,
         );
     });
-    pair.partner
-        .handle_logout_request(wow_packet::packets::misc::LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(
+        &mut pair.partner,
+        wow_packet::packets::misc::LogoutRequest { idle_logout: false },
+    )
+    .await;
     assert!(!pair.partner.lifecycle.is_logging_out_like_cpp(), "refused");
     let _ = pair.partner_rx.try_iter().count();
 

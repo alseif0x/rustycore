@@ -17,26 +17,26 @@ async fn before_add_spell_packets_keep_cpp_order_without_name_query_injection() 
     session.set_player_guid(Some(guid));
 
     assert!(
-        session
-            .send_initial_packets_before_add_to_map(
-                guid,
-                &Position::ZERO,
-                571,
-                0,
-                CharacterLoginLocationLikeCpp {
-                    map_id: 571,
-                    bind_area_id: Some(0),
-                    position: Position::ZERO,
-                },
-                vec![123],
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                [0; 180],
-                Vec::new(),
-                false,
-            )
-            .await
+        send_init_pkts_before_add(
+            &mut session,
+            guid,
+            &Position::ZERO,
+            571,
+            0,
+            CharacterLoginLocationLikeCpp {
+                map_id: 571,
+                bind_area_id: Some(0),
+                position: Position::ZERO,
+            },
+            vec![123],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            [0; 180],
+            Vec::new(),
+            false,
+        )
+        .await
     );
 
     let opcodes = drain_server_opcodes(&send_rx);
@@ -285,9 +285,8 @@ fn login_combat_snapshot_clamps_saved_health_after_persisted_stat_auras_like_cpp
         1
     );
 
-    let (combat, _, current_power0) = session
-        .player_login_combat_stats_like_cpp(1, 5, 80, Some(15), 2_000)
-        .expect("login combat snapshot");
+    let (combat, _, current_power0) =
+        login_combat_stats(&mut session, 1, 5, 80, Some(15), 2_000).expect("login combat snapshot");
     assert_eq!(combat.max_health, 20);
     assert_eq!(
         combat.health, 15,

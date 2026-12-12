@@ -37,8 +37,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
     );
     session.mark_represented_cuf_profiles_loaded_like_cpp();
     assert_eq!(
-        session
-            .represented_load_cuf_profiles_packet_like_cpp()
+        load_cuf_profiles_pkt(&session)
             .expect("active canonical Player")
             .profiles[0]
             .profile_name,
@@ -86,11 +85,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert!(
-        session
-            .represented_load_cuf_profiles_packet_like_cpp()
-            .is_none()
-    );
+    assert!(load_cuf_profiles_pkt(&session).is_none());
     assert!(
         !session.represented_save_cuf_profiles_like_cpp(vec![cuf_profile_for_save_test(
             "StaleWrite",

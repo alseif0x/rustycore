@@ -421,18 +421,16 @@ async fn swap_inv_item_empty_source_returns_without_moving_destination_like_cpp(
         },
     );
 
-    session
-        .handle_swap_inv_item(SwapInvItem {
-            inv_update: InvUpdate {
-                items: vec![
-                    (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-                    (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1),
-                ],
-            },
-            src_slot: INVENTORY_SLOT_ITEM_START,
-            dst_slot: INVENTORY_SLOT_ITEM_START + 1,
-        })
-        .await;
+    swap_inv_slots(
+        &mut session,
+        vec![
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1),
+        ],
+        INVENTORY_SLOT_ITEM_START,
+        INVENTORY_SLOT_ITEM_START + 1,
+    )
+    .await;
 
     assert!(
         session
@@ -460,18 +458,16 @@ async fn swap_inv_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
 
-    session
-        .handle_swap_inv_item(SwapInvItem {
-            inv_update: InvUpdate {
-                items: vec![
-                    (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-                    (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1),
-                ],
-            },
-            src_slot: INVENTORY_SLOT_ITEM_START,
-            dst_slot: INVENTORY_SLOT_ITEM_START + 1,
-        })
-        .await;
+    swap_inv_slots(
+        &mut session,
+        vec![
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1),
+        ],
+        INVENTORY_SLOT_ITEM_START,
+        INVENTORY_SLOT_ITEM_START + 1,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -503,15 +499,13 @@ async fn auto_equip_item_slot_without_persistence_keeps_runtime_unchanged_like_c
         InventoryType::Weapon,
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            item: item_guid,
-            item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        item_guid,
+        EQUIPMENT_SLOT_MAINHAND,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -571,15 +565,13 @@ async fn auto_equip_item_slot_commit_failure_does_not_apply_item_mods_like_cpp()
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            item: item_guid,
-            item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        item_guid,
+        EQUIPMENT_SLOT_MAINHAND,
+    )
+    .await;
 
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().stats_base[0],
@@ -675,13 +667,15 @@ async fn auto_equip_item_slot_rejects_bad_inv_count_like_cpp() {
         },
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
+    auto_equip_item_slot(
+        &mut session,
+        AutoEquipItemSlot {
             inv_update: InvUpdate { items: Vec::new() },
             item: item_guid,
             item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         session
@@ -711,15 +705,13 @@ async fn auto_equip_item_slot_rejects_source_position_mismatch_like_cpp() {
         },
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1)],
-            },
-            item: item_guid,
-            item_dst_slot: EQUIPMENT_SLOT_MAINHAND,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START + 1)],
+        item_guid,
+        EQUIPMENT_SLOT_MAINHAND,
+    )
+    .await;
 
     assert!(
         session
@@ -749,15 +741,13 @@ async fn auto_equip_item_slot_rejects_non_equipment_destination_like_cpp() {
         },
     );
 
-    session
-        .handle_auto_equip_item_slot(AutoEquipItemSlot {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            item: item_guid,
-            item_dst_slot: INVENTORY_SLOT_ITEM_START + 1,
-        })
-        .await;
+    equip_slot_from(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        item_guid,
+        INVENTORY_SLOT_ITEM_START + 1,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -777,15 +767,13 @@ async fn swap_inv_item_rejects_bad_inv_update_count_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_swap_inv_item(SwapInvItem {
-            inv_update: InvUpdate {
-                items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
-            },
-            src_slot: 250,
-            dst_slot: 251,
-        })
-        .await;
+    swap_inv_slots(
+        &mut session,
+        vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
+        250,
+        251,
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -797,15 +785,17 @@ async fn swap_item_rejects_bad_inv_update_count_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_swap_item(SwapItem {
+    swap_item(
+        &mut session,
+        SwapItem {
             inv_update: InvUpdate { items: Vec::new() },
             container_slot_a: INVENTORY_SLOT_BAG_START,
             container_slot_b: INVENTORY_SLOT_BAG_START,
             slot_a: 0,
             slot_b: 1,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -817,8 +807,9 @@ async fn swap_item_validates_source_and_destination_positions_like_cpp() {
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(2);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_swap_item(SwapItem {
+    swap_item(
+        &mut session,
+        SwapItem {
             inv_update: InvUpdate {
                 items: vec![(200, 0), (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
             },
@@ -826,16 +817,18 @@ async fn swap_item_validates_source_and_destination_positions_like_cpp() {
             container_slot_b: INVENTORY_SLOT_BAG_0,
             slot_a: 0,
             slot_b: INVENTORY_SLOT_ITEM_START,
-        })
-        .await;
+        },
+    )
+    .await;
     assert_eq!(
         inventory_failure_result(&realm_rx.try_recv().expect("invalid source realm error")),
         InventoryResult::ItemNotFound as i32
     );
     assert!(instance_rx.try_recv().is_err());
 
-    session
-        .handle_swap_item(SwapItem {
+    swap_item(
+        &mut session,
+        SwapItem {
             inv_update: InvUpdate {
                 items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START), (200, 0)],
             },
@@ -843,8 +836,9 @@ async fn swap_item_validates_source_and_destination_positions_like_cpp() {
             container_slot_b: 200,
             slot_a: INVENTORY_SLOT_ITEM_START,
             slot_b: 0,
-        })
-        .await;
+        },
+    )
+    .await;
     assert_eq!(
         inventory_failure_result(
             &realm_rx
@@ -863,18 +857,16 @@ async fn swap_inv_item_rejects_bank_positions_without_bank_access_like_cpp() {
     let source_guid =
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 120, 70, 1);
 
-    session
-        .handle_swap_inv_item(SwapInvItem {
-            inv_update: InvUpdate {
-                items: vec![
-                    (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
-                    (INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START),
-                ],
-            },
-            src_slot: INVENTORY_SLOT_ITEM_START,
-            dst_slot: wow_entities::BANK_SLOT_ITEM_START,
-        })
-        .await;
+    swap_inv_slots(
+        &mut session,
+        vec![
+            (INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START),
+            (INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START),
+        ],
+        INVENTORY_SLOT_ITEM_START,
+        wow_entities::BANK_SLOT_ITEM_START,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -951,13 +943,13 @@ fn child_equip_plan_targets_db2_slot_before_parent_moves_like_cpp() {
     });
 
     assert_eq!(
-        session
-            .plan_inventory_equip_child_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                INVENTORY_SLOT_ITEM_START,
-                parent_guid,
-            )
-            .expect("child equip preflight"),
+        plan_inv_equip_child(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            parent_guid,
+        )
+        .expect("child equip preflight"),
         Some(InventoryEquipChildPlanLikeCpp {
             child_guid,
             destination_slot: wow_entities::EQUIPMENT_SLOT_OFFHAND,
@@ -1071,14 +1063,14 @@ fn child_equip_plan_preflights_displaced_equipment_storage_like_cpp() {
         InventoryType::Weapon,
     );
 
-    let plan = session
-        .plan_inventory_equip_child_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            parent_guid,
-        )
-        .expect("child equip preflight")
-        .expect("linked child");
+    let plan = plan_inv_equip_child(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        parent_guid,
+    )
+    .expect("child equip preflight")
+    .expect("linked child");
     assert_eq!(
         plan.displaced_storage,
         Some((

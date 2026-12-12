@@ -895,7 +895,8 @@ fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {
         let mut map_id = 33;
         let mut zone_id = 999;
         let mut position = saved_position;
-        assert!(session.retry_login_at_homebind_like_cpp(
+        assert!(retry_login_homebind(
+            &mut session,
             &mut map_id,
             &mut zone_id,
             &mut position,
@@ -1017,7 +1018,8 @@ fn garrison_login_rejects_unsupported_expansion_and_retries_homebind_like_cpp() 
         let mut zone_id = 999;
         let mut position = Position::ZERO;
         let homebind_position = Position::new(10.0, 20.0, 30.0, 1.0);
-        assert!(session.retry_login_at_homebind_like_cpp(
+        assert!(retry_login_homebind(
+            &mut session,
             &mut map_id,
             &mut zone_id,
             &mut position,
@@ -1080,7 +1082,8 @@ fn unavailable_login_grid_cleans_partial_player_and_kicks_without_failure_packet
         );
         assert!(registry.runtime_recipient(guid).is_some());
 
-        assert!(!session.continue_login_after_grid_load_like_cpp(
+        assert!(!continue_login_after_grid(
+            &mut session,
             guid,
             33,
             0,

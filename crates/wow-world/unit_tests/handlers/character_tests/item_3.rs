@@ -48,7 +48,8 @@ fn child_equip_plan_rejects_displacement_when_parent_started_equipped_like_cpp()
     );
 
     assert_eq!(
-        session.plan_inventory_equip_child_like_cpp(
+        plan_inv_equip_child(
+            &session,
             INVENTORY_SLOT_BAG_0,
             EQUIPMENT_SLOT_MAINHAND,
             parent_guid,
@@ -131,13 +132,15 @@ async fn auto_equip_item_rejects_bad_inv_update_count_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_auto_equip_item(AutoEquipItem {
+    auto_equip_item(
+        &mut session,
+        AutoEquipItem {
             inv_update: InvUpdate { items: Vec::new() },
             pack_slot: INVENTORY_SLOT_BAG_0,
             slot: INVENTORY_SLOT_ITEM_START,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -149,16 +152,18 @@ async fn auto_store_bag_item_rejects_non_empty_inv_update_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_auto_store_bag_item(AutoStoreBagItem {
+    auto_store_bag_item(
+        &mut session,
+        AutoStoreBagItem {
             inv_update: InvUpdate {
                 items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
             },
             container_slot_a: INVENTORY_SLOT_BAG_START,
             container_slot_b: INVENTORY_SLOT_BAG_0,
             slot_a: 0,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -680,15 +685,17 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
     );
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 
-    session
-        .handle_autobank_item(AutoBankItem {
+    autobank_item(
+        &mut session,
+        AutoBankItem {
             inv_update: InvUpdate {
                 items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
             },
             bag: INVENTORY_SLOT_BAG_0,
             slot: INVENTORY_SLOT_ITEM_START,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         session
@@ -713,17 +720,17 @@ fn bank_authorization_reads_the_single_interaction_source_like_cpp() {
 
     session.set_player_trainer_interaction_like_cpp(banker, 77);
     assert!(
-        session.represented_can_use_current_bank_like_cpp(),
+        can_use_current_bank(&session),
         "C++ CanUseBank reads SourceGuid and does not impose an interaction kind or TrainerId gate"
     );
 
     set_interaction_source(&mut session, vendor);
-    assert!(!session.represented_can_use_current_bank_like_cpp());
+    assert!(!can_use_current_bank(&session));
 
     set_interaction_source(&mut session, banker);
-    assert!(session.represented_can_use_current_bank_like_cpp());
+    assert!(can_use_current_bank(&session));
     assert!(session.reset_player_interaction_if_source_like_cpp(banker));
-    assert!(!session.represented_can_use_current_bank_like_cpp());
+    assert!(!can_use_current_bank(&session));
 }
 #[tokio::test]
 async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
@@ -740,7 +747,7 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     session.set_player_inventory_persistence_port_like_cpp(
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
-    assert!(session.represented_can_use_current_bank_like_cpp());
+    assert!(can_use_current_bank(&session));
     let precommit_plan = session
         .plan_inventory_storage_move_like_cpp(
             INVENTORY_SLOT_BAG_0,
@@ -756,15 +763,17 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
         Some((INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START, 1))
     );
 
-    session
-        .handle_autobank_item(AutoBankItem {
+    autobank_item(
+        &mut session,
+        AutoBankItem {
             inv_update: InvUpdate {
                 items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
             },
             bag: INVENTORY_SLOT_BAG_0,
             slot: INVENTORY_SLOT_ITEM_START,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         session
@@ -815,17 +824,19 @@ async fn storage_move_unknown_preserves_runtime_and_refuses_publication() {
         },
     );
     session.set_player_inventory_persistence_port_like_cpp(port);
-    assert!(session.represented_can_use_current_bank_like_cpp());
+    assert!(can_use_current_bank(&session));
 
-    session
-        .handle_autobank_item(AutoBankItem {
+    autobank_item(
+        &mut session,
+        AutoBankItem {
             inv_update: InvUpdate {
                 items: vec![(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],
             },
             bag: INVENTORY_SLOT_BAG_0,
             slot: INVENTORY_SLOT_ITEM_START,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         requests.lock().unwrap().len(),
@@ -871,15 +882,17 @@ async fn autostore_missing_bank_item_does_not_record_unapplied_move_like_cpp() {
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
-    session
-        .handle_autostore_bank_item(AutoStoreBankItem {
+    autostore_bank_item(
+        &mut session,
+        AutoStoreBankItem {
             inv_update: InvUpdate {
                 items: vec![(255, 39)],
             },
             bag: 255,
             slot: 39,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(session.represented_bank_item_moves_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());
@@ -888,24 +901,28 @@ async fn autostore_missing_bank_item_does_not_record_unapplied_move_like_cpp() {
 async fn auto_bank_item_rejects_without_current_bank_like_cpp() {
     let (mut session, send_rx, _canonical) = make_bank_slot_session(1);
 
-    session
-        .handle_autobank_item(AutoBankItem {
+    autobank_item(
+        &mut session,
+        AutoBankItem {
             inv_update: InvUpdate {
                 items: vec![(255, 19)],
             },
             bag: 255,
             slot: 19,
-        })
-        .await;
-    session
-        .handle_autostore_bank_item(AutoStoreBankItem {
+        },
+    )
+    .await;
+    autostore_bank_item(
+        &mut session,
+        AutoStoreBankItem {
             inv_update: InvUpdate {
                 items: vec![(255, 39)],
             },
             bag: 255,
             slot: 39,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(session.represented_bank_item_moves_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());

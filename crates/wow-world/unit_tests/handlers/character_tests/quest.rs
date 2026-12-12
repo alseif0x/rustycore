@@ -16,12 +16,9 @@ async fn persisted_transport_login_requests_world_row_by_guid_and_keeps_absence_
     let (mut session, _) = make_session_with_send_capacity(1);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    let empty = session
-        .resolve_persisted_transport_login_like_cpp(77, 571, Position::new(1.0, 2.0, 3.0, 4.0))
-        .await;
-    let failed = session
-        .resolve_persisted_transport_login_like_cpp(88, 571, Position::new(1.0, 2.0, 3.0, 4.0))
-        .await;
+    let empty = resolve_transport_login(&session, 77, 571, Position::new(1.0, 2.0, 3.0, 4.0)).await;
+    let failed =
+        resolve_transport_login(&session, 88, 571, Position::new(1.0, 2.0, 3.0, 4.0)).await;
 
     assert!(empty.is_none());
     assert!(failed.is_none());
@@ -164,8 +161,9 @@ fn recursive_destroy_plans_child_and_parent_quest_removal_like_cpp() {
             },
         );
 
-    let planned = session
-        .plan_destroyed_inventory_quest_persistence_like_cpp(&[
+    let planned = plan_destroyed_inv_quest_persist(
+        &session,
+        &[
             DestroyQuestItemLikeCpp {
                 bag: INVENTORY_SLOT_BAG_START,
                 slot: 0,
@@ -178,8 +176,9 @@ fn recursive_destroy_plans_child_and_parent_quest_removal_like_cpp() {
                 entry_id: parent_entry,
                 count: 1,
             },
-        ])
-        .expect("fixture canonical inventory owner");
+        ],
+    )
+    .expect("fixture canonical inventory owner");
 
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].objective_counts, vec![0, 0]);

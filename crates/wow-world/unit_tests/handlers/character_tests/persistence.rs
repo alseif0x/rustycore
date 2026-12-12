@@ -237,7 +237,8 @@ fn homebind_retry_refreshes_zone_when_saved_coordinates_already_match_like_cpp()
         let mut map_id = 1;
         let mut zone_id = 999;
         let mut position = homebind_position;
-        assert!(session.retry_login_at_homebind_like_cpp(
+        assert!(retry_login_homebind(
+            &mut session,
             &mut map_id,
             &mut zone_id,
             &mut position,

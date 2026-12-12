@@ -1498,7 +1498,7 @@ async fn repop_does_not_unroot_while_logging_out_or_stunned() {
             }
         });
         if player_logout {
-            session.set_player_logout_like_cpp(true);
+            set_player_logout(&mut session, true);
         }
         if timed_logout {
             session.lifecycle.set_logout_start_time_like_cpp(1);

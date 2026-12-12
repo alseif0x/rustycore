@@ -73,7 +73,7 @@ async fn restore_realm_channels_reinstates_the_realm_primary_and_clears_connect_
     session.poll_instance_link().await;
     session.set_connect_to_key(Some(7));
 
-    session.restore_realm_channels();
+    restore_realm_chans(&mut session);
 
     session.send_raw_packet(&[0xCC]);
     assert_eq!(realm_rx.try_recv().unwrap(), vec![0xCC]);
@@ -85,7 +85,7 @@ async fn restore_realm_channels_reinstates_the_realm_primary_and_clears_connect_
 
     // Restoring twice is idempotent: there is no parked realm channel left to
     // promote, so the primary must not be swapped for a dropped one.
-    session.restore_realm_channels();
+    restore_realm_chans(&mut session);
     session.send_raw_packet(&[0xDD]);
     assert_eq!(realm_rx.try_recv().unwrap(), vec![0xDD]);
 }

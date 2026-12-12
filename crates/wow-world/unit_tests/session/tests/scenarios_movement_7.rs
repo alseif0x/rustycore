@@ -366,7 +366,7 @@ async fn teleport_to_same_map_logout_sets_near_pending_without_packet_like_cpp()
             .ensure_canonical_world_map_for_current_player_like_cpp()
             .is_some()
     );
-    session.set_player_logout_like_cpp(true);
+    set_player_logout(&mut session, true);
 
     teleport_with_options(
         &mut session,
@@ -1071,7 +1071,7 @@ fn send_buy_and_sell_error_mirror_cpp_empty_vendor_fallback() {
         reason: BuyResult::CantFindItem,
     }
     .to_bytes();
-    session.send_buy_error(BuyResult::CantFindItem, Some(vendor_guid), 6948);
+    send_buy_err(&session, BuyResult::CantFindItem, Some(vendor_guid), 6948);
     assert_eq!(realm_rx.try_recv().unwrap(), expected); // Opcodes.cpp:1183 REALM
     assert!(send_rx.try_recv().is_err());
     send_sell_err(&session, SellResult::CantSellItem, None, item_guid);

@@ -29,7 +29,7 @@ fn account_transmog_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {
         .represented_favorite_item_appearances_like_cpp
         .insert(65, FavoriteAppearanceStateLikeCpp::Unchanged);
 
-    session.send_favorite_appearances_like_cpp();
+    send_fav_appearances(&session);
 
     assert_eq!(
         send_rx.try_recv(),

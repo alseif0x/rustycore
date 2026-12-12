@@ -22,7 +22,8 @@ pub(super) const AT_LOGIN_RESET_SPELLS_LIKE_CPP: u16 = 0x002;
 impl WorldSession {
     pub(crate) async fn handle_confirm_respec_wipe(&mut self, packet: WorldPacket) {
         let generators = self.id_generators_for_test_like_cpp();
-        self.handle_confirm_respec_wipe_with_generator_like_cpp(
+        wow_world_application::handle_confirm_respec_wipe_with_generator_like_cpp(
+            self,
             generators.item.as_ref(),
             false,
             packet,

@@ -40,9 +40,7 @@ async fn post_add_flushes_deferred_rest_flag_update_after_world_states_like_cpp(
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(
-        session
-            .send_initial_packets_after_add_to_map(player_guid, &player_position, 571, false)
-            .await
+        send_init_pkts_after_add(&mut session, player_guid, &player_position, 571, false).await
     );
 
     let opcodes: Vec<_> = drain_server_packet_bytes(&send_rx)

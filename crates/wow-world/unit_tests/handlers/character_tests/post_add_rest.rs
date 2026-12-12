@@ -170,8 +170,13 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
         }));
     session.set_player_lifecycle_port_like_cpp(port.clone());
     {
-        let mut operation =
-            Box::pin(session.send_initial_packets_after_add_to_map(guid, &position, 571, false));
+        let mut operation = Box::pin(send_init_pkts_after_add(
+            &mut session,
+            guid,
+            &position,
+            571,
+            false,
+        ));
         assert!(
             std::future::poll_fn(|cx| std::task::Poll::Ready(operation.as_mut().poll(cx)))
                 .await
@@ -199,11 +204,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
                 saved_values: PlayerInitialWorldStateRowsLikeCpp::Loaded(vec![]),
             }
         }));
-    assert!(
-        session
-            .send_initial_packets_after_add_to_map(guid, &position, 571, false)
-            .await
-    );
+    assert!(send_init_pkts_after_add(&mut session, guid, &position, 571, false).await);
     let after_resume = drain_server_opcodes(&send_rx);
     assert_eq!(
         after_resume.last(),

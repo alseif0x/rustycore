@@ -9,7 +9,7 @@ use wow_entities::{
 /// Complete a newly installed Player whose persisted carried inventory is known empty.
 pub(crate) fn complete_known_empty_player_inventory_like_cpp(session: &mut WorldSession) {
     session.set_player_inventory_slot_count_like_cpp(INVENTORY_DEFAULT_SIZE);
-    session.complete_player_equipment_inventory_authority_load_like_cpp();
+    crate::handlers::test_support::session_helpers::complete_equip_inv_load(session);
 
     session
         .core

@@ -170,7 +170,7 @@ fn complete_empty_player_spell_hit_authority_fixture_like_cpp() -> WorldSession 
         0,
     ));
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
-    session.complete_player_equipment_inventory_authority_load_like_cpp();
+    complete_equip_inv_load(&mut session);
     assert!(session.set_complete_represented_player_spell_rows_like_cpp([]));
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
     session
