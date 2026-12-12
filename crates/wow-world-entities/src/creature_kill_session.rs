@@ -202,9 +202,9 @@ fn reward_creature_kill_reputation_branch_like_cpp<H: WorldEntitiesHostLikeCpp>(
             paragon_reputation_store.as_deref(),
             currency_types_store.as_deref(),
         );
-        let packet = outcome
-            .send_state_rep_list_id
-            .map(|rep_list_id| mgr.set_faction_standing_packet_like_cpp(Some(rep_list_id)));
+        let packet = outcome.send_state_rep_list_id.map(|rep_list_id| {
+            wow_world_core::session::set_faction_standing_packet_like_cpp(mgr, Some(rep_list_id))
+        });
         (outcome, packet)
     }) else {
         return;

@@ -156,13 +156,15 @@ pub async fn handle_world_port_response_with_catalogs_like_cpp<H: WorldportHostL
     host.core_mut().reset_time_sync_like_cpp();
     host.core_mut().send_time_sync();
     if let Some(homebind) = wow_world_spell::represented_homebind_like_cpp(host) {
-        host.send_packet(&crate::character_login_support::login_bind_point_update_like_cpp(
-            crate::character_login_support::CharacterLoginLocationLikeCpp {
-                map_id: homebind.map_id,
-                bind_area_id: Some(homebind.area_id),
-                position: homebind.position,
-            },
-        ));
+        host.send_packet(
+            &crate::character_login_support::login_bind_point_update_like_cpp(
+                crate::character_login_support::CharacterLoginLocationLikeCpp {
+                    map_id: homebind.map_id,
+                    bind_area_id: Some(homebind.area_id),
+                    position: homebind.position,
+                },
+            ),
+        );
     }
     if let Some(talent_data) = host.hub_ref().resolved_update_talent_data_packet_like_cpp() {
         host.send_packet(&talent_data);
@@ -232,16 +234,18 @@ pub async fn handle_world_port_response_with_catalogs_like_cpp<H: WorldportHostL
     host.send_packet(&wow_packet::packets::misc::SendSpellCharges {
         entries: spell_charge_entries,
     });
-    if let Some(action_buttons) = host.hub_ref().represented_action_buttons_snapshot_like_cpp() {
+    if let Some(action_buttons) = host
+        .hub_ref()
+        .represented_action_buttons_snapshot_like_cpp()
+    {
         host.send_packet(&wow_packet::packets::misc::UpdateActionButtons {
             buttons: action_buttons.map(i64::from),
             reason: 0,
         });
     }
-    if let Some(initialize_factions) = host
-        .hub_mut()
-        .mutate_reputation_mgr_like_cpp(|mgr| mgr.initialize_factions_packet_like_cpp())
-    {
+    if let Some(initialize_factions) = host.hub_mut().mutate_reputation_mgr_like_cpp(|mgr| {
+        wow_world_core::session::initialize_factions_packet_like_cpp(mgr)
+    }) {
         host.send_packet(&initialize_factions);
     }
     host.send_packet(&wow_packet::packets::misc::SetupCurrency::empty());

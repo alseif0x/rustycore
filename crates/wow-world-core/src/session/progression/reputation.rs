@@ -9,11 +9,65 @@ use crate::session::{
     ReputationGainSourceLikeCpp,
 };
 use crate::session_policy::ReputationRatesLikeCpp;
+use std::borrow::{Borrow, BorrowMut};
 use std::sync::Arc;
 use wow_constants::Team;
 use wow_data::progression_rewards::ParagonReputationStore;
 use wow_data::reputation::{RepSpilloverTemplateStoreLikeCpp, ReputationRewardRateStoreLikeCpp};
-use wow_progression::{ReputationMgrLikeCpp, ReputationMgrMutLikeCpp, ReputationMgrRefLikeCpp};
+use wow_entities::PlayerReputationStateLikeCpp;
+use wow_packet::packets::reputation::{
+    FACTION_COUNT_LIKE_CPP, FactionStandingData, ForcedReaction, InitializeFactions,
+    SetFactionStanding, SetForcedReactions,
+};
+use wow_progression::{
+    RepListIdLikeCpp, ReputationMgrLikeCpp, ReputationMgrMutLikeCpp, ReputationMgrRefLikeCpp,
+};
+
+/// Build `SMSG_SET_FORCED_REACTIONS` from canonical reputation manager state.
+pub fn set_forced_reactions_packet_like_cpp<S: Borrow<PlayerReputationStateLikeCpp>>(
+    mgr: &ReputationMgrLikeCpp<S>,
+) -> SetForcedReactions {
+    SetForcedReactions {
+        reactions: mgr
+            .forced_reactions_snapshot_like_cpp()
+            .into_iter()
+            .map(|(faction, reaction)| ForcedReaction { faction, reaction })
+            .collect(),
+    }
+}
+
+/// Build `SMSG_INITIALIZE_FACTIONS` from canonical reputation manager state and
+/// clear `need_send` on emitted slots (C++ `ReputationMgr::SendInitialReputations`).
+pub fn initialize_factions_packet_like_cpp<S: BorrowMut<PlayerReputationStateLikeCpp>>(
+    mgr: &mut ReputationMgrLikeCpp<S>,
+) -> InitializeFactions {
+    let mut packet = InitializeFactions::default();
+    for (slot, flags, standing) in
+        mgr.take_initialize_factions_entries_like_cpp(FACTION_COUNT_LIKE_CPP)
+    {
+        packet.faction_flags[slot] = flags;
+        packet.faction_standings[slot] = standing;
+    }
+    packet
+}
+
+/// Build `SMSG_SET_FACTION_STANDING` from canonical reputation manager state and
+/// clear pending `need_send` / `send_faction_increased` flags (C++ `ReputationMgr::SendState`).
+pub fn set_faction_standing_packet_like_cpp<S: BorrowMut<PlayerReputationStateLikeCpp>>(
+    mgr: &mut ReputationMgrLikeCpp<S>,
+    faction_rep_list_id: Option<RepListIdLikeCpp>,
+) -> SetFactionStanding {
+    let updates = mgr.take_faction_standing_updates_like_cpp(faction_rep_list_id);
+    SetFactionStanding {
+        bonus_from_achievement_system: 0.0,
+        faction: updates
+            .entries
+            .into_iter()
+            .map(|(index, standing)| FactionStandingData { index, standing })
+            .collect(),
+        show_visual: updates.show_visual,
+    }
+}
 
 const FIRST_LOGIN_START_REPUTATION_STANDING_LIKE_CPP: i32 = 42_999;
 pub const FIRST_LOGIN_START_REPUTATION_COMMON_FACTIONS_LIKE_CPP: &[u32] = &[
@@ -79,7 +133,7 @@ impl crate::session::HubMut<'_> {
                     applied += 1;
                 }
             }
-            let packet = (applied > 0).then(|| mgr.set_faction_standing_packet_like_cpp(None));
+            let packet = (applied > 0).then(|| set_faction_standing_packet_like_cpp(mgr, None));
             (applied, packet)
         }) else {
             return 0;
@@ -370,5 +424,57 @@ impl crate::session::state::ProgressionState {
     #[cfg(any(test, feature = "test-fixtures"))]
     pub fn reputation_mgr_like_cpp_mut(&mut self) -> ReputationMgrMutLikeCpp<'_> {
         ReputationMgrLikeCpp::borrowing_mut_like_cpp(&mut self.reputation_state_like_cpp)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wow_data::reputation::{ReputationFlagsLikeCpp, ReputationRankLikeCpp};
+    use wow_progression::FactionStateLikeCpp;
+
+    #[test]
+    fn reputation_packet_presenters_encode_forced_initial_and_standing_packets() {
+        let mut mgr = ReputationMgrLikeCpp::new_like_cpp();
+        mgr.apply_force_reaction_like_cpp(72, ReputationRankLikeCpp::Exalted, true);
+        let forced = set_forced_reactions_packet_like_cpp(&mgr);
+        assert_eq!(
+            forced.reactions,
+            vec![ForcedReaction {
+                faction: 72,
+                reaction: ReputationRankLikeCpp::Exalted.as_u8() as i32,
+            }]
+        );
+
+        let mut stormwind = FactionStateLikeCpp::new_like_cpp(
+            72,
+            11,
+            ReputationFlagsLikeCpp::VISIBLE | ReputationFlagsLikeCpp::AT_WAR,
+        );
+        stormwind.standing = 3_500;
+        stormwind.need_send = true;
+        mgr.insert_state_for_test_like_cpp(stormwind);
+
+        let init = initialize_factions_packet_like_cpp(&mut mgr);
+        assert_eq!(
+            init.faction_flags[11],
+            (ReputationFlagsLikeCpp::VISIBLE | ReputationFlagsLikeCpp::AT_WAR).bits()
+        );
+        assert_eq!(init.faction_standings[11], 3_500);
+        assert!(!mgr.get_state(11).unwrap().need_send);
+
+        mgr.get_state_mut(11).unwrap().standing = 4_250;
+        mgr.get_state_mut(11).unwrap().need_send = true;
+        let standing = set_faction_standing_packet_like_cpp(&mut mgr, Some(11));
+        assert_eq!(standing.bonus_from_achievement_system, 0.0);
+        assert_eq!(
+            standing.faction,
+            vec![FactionStandingData {
+                index: 11,
+                standing: 4_250,
+            }]
+        );
+        assert!(!standing.show_visual);
+        assert!(!mgr.get_state(11).unwrap().need_send);
     }
 }

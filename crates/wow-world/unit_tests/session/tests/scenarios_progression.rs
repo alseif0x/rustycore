@@ -516,9 +516,9 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
     let (mut session, _, send_rx) = make_session();
     session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
-    let _ = session
-        .reputation_mgr_like_cpp_mut()
-        .initialize_factions_packet_like_cpp();
+    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
+        &mut session.reputation_mgr_like_cpp_mut(),
+    );
     session.set_start_all_reputation_like_cpp(true);
 
     let applied = session.apply_represented_first_login_reputation_like_cpp();
@@ -576,9 +576,9 @@ fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
     let (mut session, _, send_rx) = make_session();
     session.set_loaded_player_identity_like_cpp(0, 2, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
-    let _ = session
-        .reputation_mgr_like_cpp_mut()
-        .initialize_factions_packet_like_cpp();
+    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
+        &mut session.reputation_mgr_like_cpp_mut(),
+    );
 
     assert_eq!(
         session.apply_represented_first_login_reputation_like_cpp(),

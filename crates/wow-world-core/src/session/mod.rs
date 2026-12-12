@@ -221,7 +221,10 @@ pub use spell_click_values::{
 };
 
 mod progression;
-pub use progression::MAX_SPECIALIZATIONS_LIKE_CPP;
+pub use progression::{
+    MAX_SPECIALIZATIONS_LIKE_CPP, initialize_factions_packet_like_cpp,
+    set_faction_standing_packet_like_cpp, set_forced_reactions_packet_like_cpp,
+};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use progression::PlayerSkillTestFixtureLikeCpp;
 #[cfg(any(test, feature = "test-fixtures"))]

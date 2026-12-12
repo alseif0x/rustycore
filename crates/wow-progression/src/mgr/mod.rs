@@ -1,7 +1,8 @@
 //! The C++ `ReputationMgr` rules, operating on Player-owned state.
 //!
 //! The state lives with the canonical Player; these rules stay here, where the
-//! catalogs and packet builders they need are allowed. See `borrowed` (#735).
+//! catalogs they need are allowed. Wire packet presentation lives in
+//! `wow-world-core`. See `borrowed` (#735).
 
 use std::collections::BTreeMap;
 
@@ -14,13 +15,6 @@ use wow_data::reputation::{
     ReputationRankLikeCpp,
 };
 use wow_entities::PlayerReputationStateLikeCpp;
-use wow_packet::packets::reputation::{
-    FACTION_COUNT_LIKE_CPP, FactionStandingData as FactionStandingDataPacketLikeCpp,
-    ForcedReaction as ForcedReactionPacketLikeCpp,
-    InitializeFactions as InitializeFactionsPacketLikeCpp,
-    SetFactionStanding as SetFactionStandingPacketLikeCpp,
-    SetForcedReactions as SetForcedReactionsPacketLikeCpp,
-};
 
 mod borrowed;
 mod state_1;
