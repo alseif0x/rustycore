@@ -12,6 +12,10 @@ pub use reputation::{
     FIRST_LOGIN_START_REPUTATION_COMMON_FACTIONS_LIKE_CPP,
     FIRST_LOGIN_START_REPUTATION_HORDE_FACTIONS_LIKE_CPP,
 };
+pub use reputation::{
+    initialize_factions_packet_like_cpp, set_faction_standing_packet_like_cpp,
+    set_forced_reactions_packet_like_cpp,
+};
 
 #[cfg(any(test, feature = "test-fixtures"))]
 use super::RepresentedPlayerSkillLikeCpp;

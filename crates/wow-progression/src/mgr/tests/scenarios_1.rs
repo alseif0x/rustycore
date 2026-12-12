@@ -32,7 +32,7 @@ fn reputation_mgr_initial_state_matches_cpp_constructor_shape() {
 }
 
 #[test]
-fn initialize_factions_packet_like_cpp_uses_rep_list_indices_and_clears_need_send() {
+fn initialize_factions_entries_like_cpp_uses_rep_list_indices_and_clears_need_send() {
     let mut mgr = ReputationMgrLikeCpp::new_like_cpp();
     let mut state = FactionStateLikeCpp::new_like_cpp(
         72,
@@ -43,19 +43,21 @@ fn initialize_factions_packet_like_cpp_uses_rep_list_indices_and_clears_need_sen
     state.need_send = true;
     mgr.insert_state_for_test_like_cpp(state);
 
-    let packet = mgr.initialize_factions_packet_like_cpp();
+    let entries = mgr.take_initialize_factions_entries_like_cpp(1000);
 
     assert_eq!(
-        packet.faction_flags[4],
-        (ReputationFlagsLikeCpp::VISIBLE | ReputationFlagsLikeCpp::AT_WAR).bits()
+        entries,
+        vec![(
+            4,
+            (ReputationFlagsLikeCpp::VISIBLE | ReputationFlagsLikeCpp::AT_WAR).bits(),
+            1234
+        )]
     );
-    assert_eq!(packet.faction_standings[4], 1234);
-    assert!(!packet.faction_has_bonus[4]);
     assert!(!mgr.get_state(4).expect("state remains present").need_send);
 }
 
 #[test]
-fn set_faction_standing_packet_like_cpp_matches_send_state_order_and_clears_flags() {
+fn faction_standing_updates_like_cpp_matches_send_state_order_and_clears_flags() {
     let mut mgr = ReputationMgrLikeCpp::new_like_cpp();
     let mut primary = FactionStateLikeCpp::new_like_cpp(72, 4, ReputationFlagsLikeCpp::VISIBLE);
     primary.standing = 100;
@@ -69,48 +71,24 @@ fn set_faction_standing_packet_like_cpp_matches_send_state_order_and_clears_flag
     mgr.insert_state_for_test_like_cpp(secondary);
     mgr.set_send_faction_increased_like_cpp(true);
 
-    let packet = mgr.set_faction_standing_packet_like_cpp(Some(4));
+    let updates = mgr.take_faction_standing_updates_like_cpp(Some(4));
 
-    assert_eq!(packet.bonus_from_achievement_system, 0.0);
-    assert!(packet.show_visual);
-    assert_eq!(
-        packet.faction,
-        vec![
-            FactionStandingDataPacketLikeCpp {
-                index: 4,
-                standing: 100,
-            },
-            FactionStandingDataPacketLikeCpp {
-                index: 7,
-                standing: 25,
-            },
-        ]
-    );
+    assert!(updates.show_visual);
+    assert_eq!(updates.entries, vec![(4, 100), (7, 25)]);
     assert!(!mgr.send_faction_increased());
     assert!(!mgr.get_state(4).expect("primary").need_send);
     assert!(!mgr.get_state(7).expect("secondary").need_send);
 }
 
 #[test]
-fn set_forced_reactions_packet_like_cpp_matches_cpp_map_order() {
+fn forced_reactions_snapshot_like_cpp_matches_cpp_map_order() {
     let mut mgr = ReputationMgrLikeCpp::new_like_cpp();
     mgr.apply_force_reaction_like_cpp(930, ReputationRankLikeCpp::Hated, true);
     mgr.apply_force_reaction_like_cpp(72, ReputationRankLikeCpp::Exalted, true);
 
-    let packet = mgr.set_forced_reactions_packet_like_cpp();
-
     assert_eq!(
-        packet.reactions,
-        vec![
-            ForcedReactionPacketLikeCpp {
-                faction: 72,
-                reaction: 7,
-            },
-            ForcedReactionPacketLikeCpp {
-                faction: 930,
-                reaction: 0,
-            },
-        ]
+        mgr.forced_reactions_snapshot_like_cpp(),
+        vec![(72, 7), (930, 0)]
     );
 }
 

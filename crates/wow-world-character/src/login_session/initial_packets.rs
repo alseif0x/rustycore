@@ -133,10 +133,9 @@ pub async fn send_initial_packets_before_add_to_map<H: CharacterLoginHostLikeCpp
     });
 
     // 16. InitializeFactions (1000 factions, all neutral)
-    let Some(initialize_factions) = host
-        .hub_mut()
-        .mutate_reputation_mgr_like_cpp(|mgr| mgr.initialize_factions_packet_like_cpp())
-    else {
+    let Some(initialize_factions) = host.hub_mut().mutate_reputation_mgr_like_cpp(|mgr| {
+        wow_world_core::session::initialize_factions_packet_like_cpp(mgr)
+    }) else {
         return false;
     };
     host.send_packet(&initialize_factions);

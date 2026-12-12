@@ -4326,7 +4326,6 @@ dependencies = [
  "wow-constants",
  "wow-data",
  "wow-entities",
- "wow-packet",
 ]
 
 [[package]]

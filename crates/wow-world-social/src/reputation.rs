@@ -67,11 +67,9 @@ impl<'a> ReputationHandlerCxLikeCpp<'a> {
             return;
         }
 
-        let Some(packet) = self
-            .hub
-            .shared()
-            .with_reputation_mgr_like_cpp(|mgr| mgr.set_forced_reactions_packet_like_cpp())
-        else {
+        let Some(packet) = self.hub.shared().with_reputation_mgr_like_cpp(|mgr| {
+            wow_world_core::session::set_forced_reactions_packet_like_cpp(mgr)
+        }) else {
             return;
         };
         self.publication_like_cpp().send_packet(&packet);

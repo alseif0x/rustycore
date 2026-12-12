@@ -113,18 +113,20 @@ impl<S: std::borrow::Borrow<PlayerReputationStateLikeCpp>> ReputationMgrLikeCpp<
             })
             .collect()
     }
-    pub fn set_forced_reactions_packet_like_cpp(&self) -> SetForcedReactionsPacketLikeCpp {
-        SetForcedReactionsPacketLikeCpp {
-            reactions: self
-                .state()
-                .forced_reactions_like_cpp()
-                .map(|(faction_id, rank)| ForcedReactionPacketLikeCpp {
-                    faction: faction_id as i32,
-                    reaction: i32::from(rank.as_u8()),
-                })
-                .collect(),
-        }
+    pub fn forced_reactions_snapshot_like_cpp(&self) -> Vec<(i32, i32)> {
+        self.state()
+            .forced_reactions_like_cpp()
+            .map(|(faction_id, rank)| (faction_id as i32, i32::from(rank.as_u8())))
+            .collect()
     }
+}
+
+/// Domain projection for pending reputation standing updates (C++ `ReputationMgr::SendState`),
+/// encoded into wire packets by the application adapter (`wow-world-core`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FactionStandingUpdatesLikeCpp {
+    pub entries: Vec<(i32, i32)>,
+    pub show_visual: bool,
 }
 
 impl<S: std::borrow::BorrowMut<PlayerReputationStateLikeCpp>> ReputationMgrLikeCpp<S> {
@@ -489,42 +491,38 @@ impl<S: std::borrow::BorrowMut<PlayerReputationStateLikeCpp>> ReputationMgrLikeC
             }
         }
     }
-    pub fn initialize_factions_packet_like_cpp(&mut self) -> InitializeFactionsPacketLikeCpp {
-        let mut packet = InitializeFactionsPacketLikeCpp::default();
-
+    pub fn take_initialize_factions_entries_like_cpp(
+        &mut self,
+        max_slots: usize,
+    ) -> Vec<(usize, u16, i32)> {
+        let mut entries = Vec::new();
         for faction in self.state_mut().factions_mut_like_cpp() {
             let index = faction.reputation_list_id as usize;
-            if index >= FACTION_COUNT_LIKE_CPP {
+            if index >= max_slots {
                 continue;
             }
-
-            packet.faction_flags[index] = faction.flags.bits();
-            packet.faction_standings[index] = faction.standing;
+            entries.push((index, faction.flags.bits(), faction.standing));
             faction.need_send = false;
         }
-
-        packet
+        entries
     }
-    pub fn set_faction_standing_packet_like_cpp(
+    pub fn take_faction_standing_updates_like_cpp(
         &mut self,
         faction_rep_list_id: Option<RepListIdLikeCpp>,
-    ) -> SetFactionStandingPacketLikeCpp {
+    ) -> FactionStandingUpdatesLikeCpp {
         let primary_faction = faction_rep_list_id.and_then(|rep_list_id| {
             self.state().faction_like_cpp(rep_list_id).map(|state| {
-                FactionStandingDataPacketLikeCpp {
-                    index: state.reputation_list_id as i32,
-                    standing: standing_for_packet_like_cpp(state),
-                }
+                (
+                    state.reputation_list_id as i32,
+                    standing_for_packet_like_cpp(state),
+                )
             })
         });
 
-        let mut packet = SetFactionStandingPacketLikeCpp {
-            bonus_from_achievement_system: 0.0,
-            faction: Vec::new(),
-            show_visual: self.state().send_faction_increased_like_cpp(),
-        };
+        let mut entries = Vec::new();
+        let show_visual = self.state().send_faction_increased_like_cpp();
         if let Some(primary) = primary_faction {
-            packet.faction.push(primary);
+            entries.push(primary);
         }
 
         for state in self.state_mut().factions_mut_like_cpp() {
@@ -535,14 +533,17 @@ impl<S: std::borrow::BorrowMut<PlayerReputationStateLikeCpp>> ReputationMgrLikeC
             if Some(state.reputation_list_id) == faction_rep_list_id {
                 continue;
             }
-            packet.faction.push(FactionStandingDataPacketLikeCpp {
-                index: state.reputation_list_id as i32,
-                standing: standing_for_packet_like_cpp(state),
-            });
+            entries.push((
+                state.reputation_list_id as i32,
+                standing_for_packet_like_cpp(state),
+            ));
         }
 
         self.state_mut().set_send_faction_increased_like_cpp(false);
-        packet
+        FactionStandingUpdatesLikeCpp {
+            entries,
+            show_visual,
+        }
     }
     pub fn set_at_war_by_replist_like_cpp(
         &mut self,

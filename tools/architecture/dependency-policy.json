@@ -526,12 +526,6 @@
       "reason": "The reputation domain still reads concrete static-data stores (reputation rank tables and progression rewards) instead of receiving them as injected DTOs. The edge exists because the catalogs are the authority for rank thresholds; retiring it belongs to the B-phase rules extraction that injects catalog views, as #584 tracks."
     },
     {
-      "from": "wow-progression",
-      "to": "wow-packet",
-      "tracking_issue": 584,
-      "reason": "The reputation domain still builds its reputation-list presentation packets directly. The edge is presentation debt, not state ownership: the rank math and faction state are the domain's, and the retirement condition is moving packet construction behind the application adapter (B-phase rules extraction), as #584 tracks."
-    },
-    {
       "from": "wow-packet",
       "to": "wow-entities",
       "kind": "normal",
