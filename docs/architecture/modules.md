@@ -230,8 +230,9 @@ non-interactive and never prompts, so a shell, a script or an agent drives it th
 |---|---|
 | `new <id>` | scaffold from the official skeleton |
 | `install --path P` / `--git URL [--ref R] [--commit C]` | register a checkout |
-| `update <checkout> [--ref R] [--commit C]` | fetch a Git checkout; select a revision when requested |
-| `remove <id>` | delete exactly one validated checkout |
+| `update <id-or-dir> [--ref R] [--commit C]` | fetch a Git checkout; select a revision when requested, rolling back on invalid manifests |
+| `disable <id-or-dir>` / `enable <id-or-dir>` | toggle compositor registration without deleting the checkout or SQL history |
+| `remove <id-or-dir>` | delete exactly one validated checkout |
 | `list` | report installed modules |
 | `sync` / `check` | regenerate, or verify without writing |
 | `build` / `test` | cargo build/test the composed server |
@@ -264,11 +265,13 @@ entire stdout is not guaranteed to be a single JSON document.
 - The manager never runs SQL. Module SQL is recorded by `sync` and applied only through
   `rustycore-db` (see "Module SQL").
 
-The Git v1→v2 workflow still needs product-level acceptance. Inspection found that
-`install` calls `_pin`, which writes revision metadata into the checkout's `module.toml`,
-while `update` rejects any dirty checkout before fetching. This can make the manager's own
-metadata block an update; the risk has **not been reproduced** in this review. Existing
-local-path/composition tests do not establish a successful Git upgrade and restart cycle.
+Git revision pins are stored inside `<checkout>/.git/rustycore-pin.json` (never modifying
+tracked `module.toml`) and disabled state is stored in `modules/.disabled.json`, keeping
+Git checkouts clean for `update` and `doctor`. `tools/modules/test_rustycore_module.py`
+(`GitBackedLifecycleTests`) exercises pinned local-Git v1→v2 `install`, `update`,
+`disable`, `enable`, `remove`, dirty-worktree refusal, invalid-commit rollback, and SQL
+migration checksum immutability. Live server restart/DB-apply proof for an external module
+upgrade remains part of the live-QA acceptance pass.
 
 ### The skeleton
 
