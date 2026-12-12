@@ -8,7 +8,7 @@ use wow_loot::{
     LootConditionRowLikeCpp, condition_compare_values_like_cpp,
     loot_conditions_allow_player_like_cpp_representable,
 };
-use wow_packet::packets::loot::{LootEntry, LootEntryFlags};
+use wow_loot::{LootEntry, LootEntryFlags};
 
 use crate::LootTemplateRow;
 use crate::loot_template_rules::{

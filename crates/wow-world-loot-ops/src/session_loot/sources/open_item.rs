@@ -11,9 +11,10 @@
 use super::*;
 
 use wow_entities::INVENTORY_SLOT_BAG_0;
+use wow_loot::LootEntry;
 use wow_packet::ClientPacket;
 use wow_packet::packets::item::{ItemExpirePurchaseRefund, ItemInstance};
-use wow_packet::packets::loot::{LOOT_TYPE_ITEM_LIKE_CPP, LootEntry, LootItemData, LootResponse};
+use wow_packet::packets::loot::{LOOT_TYPE_ITEM_LIKE_CPP, LootItemData, LootResponse};
 use wow_packet::packets::spell::OpenItem;
 use wow_world_core::session::HubMut;
 use wow_world_inventory::InventoryState;

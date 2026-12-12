@@ -63,6 +63,7 @@ use wow_entities::{
     GAMEOBJECT_TYPE_GOOBER, GO_DYNFLAG_LO_NO_INTERACT, GameObjectLootSource,
     GatheringNodeUseSource, GoState, LootState,
 };
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_loot::{
     GeneratedLootItem, LOOT_METHOD_MASTER_LIKE_CPP, LootClaimLease, LootConditionId,
     LootConditionRowLikeCpp, LootFillError, LootFillOptions, LootItemRandomProperties,
@@ -77,11 +78,11 @@ use wow_loot::{
     rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp,
 };
 use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_ERROR_MASTER_INV_FULL_LIKE_CPP, LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
+    LOOT_ERROR_MASTER_INV_FULL_LIKE_CPP, LOOT_ERROR_MASTER_OTHER_LIKE_CPP,
     LOOT_ERROR_MASTER_UNIQUE_ITEM_LIKE_CPP, LOOT_RESPONSE_DEFAULT_FAILURE_REASON_LIKE_CPP,
     LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP, LOOT_TYPE_CHEST_LIKE_CPP, LOOT_TYPE_CORPSE_LIKE_CPP,
     LOOT_TYPE_FISHING_JUNK_LIKE_CPP, LOOT_TYPE_FISHING_LIKE_CPP, LOOT_TYPE_FISHINGHOLE_LIKE_CPP,
-    LootEntry, LootEntryFlags, LootRemoved, LootResponse, MasterLootCandidateList,
+    LootRemoved, LootResponse, MasterLootCandidateList,
 };
 use wow_world_core::session::mailbox::{
     SendCreatureLootReleaseValuesUpdateLikeCppCommand, SessionCommand,

@@ -7,7 +7,7 @@ use rand::{
 use wow_constants::{InventoryType, ItemQuality};
 use wow_data::{ItemRandomEnchantmentTemplateEntry, ItemRandomPropertyTemplateEntry};
 use wow_entities::Item;
-use wow_packet::packets::loot::LootEntry;
+use wow_loot::LootEntry;
 use wow_world_core::session::HubRef;
 
 use crate::{LootState, LootStoreRandomProperties};
@@ -184,7 +184,7 @@ mod tests {
     use wow_core::ObjectGuid;
     use wow_data::ItemRandomEnchantmentTemplateEntry;
     use wow_entities::{Item, ItemCreateInfo, MAX_ITEM_SPELLS};
-    use wow_packet::packets::loot::{LootEntry, LootEntryFlags};
+    use wow_loot::{LootEntry, LootEntryFlags};
 
     #[test]
     fn random_enchantment_selection_uses_cpp_weighted_chances() {

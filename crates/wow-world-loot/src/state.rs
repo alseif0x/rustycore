@@ -4,8 +4,8 @@ use std::sync::{Arc, atomic::AtomicUsize};
 use std::time::Duration;
 
 use wow_core::ObjectGuid;
+use wow_loot::CreatureLoot;
 use wow_loot::OwnedLootAuthority;
-use wow_packet::packets::loot::CreatureLoot;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 use crate::RepresentedLootRollCriteriaEvent;

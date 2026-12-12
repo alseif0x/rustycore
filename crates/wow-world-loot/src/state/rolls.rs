@@ -2,7 +2,8 @@ use super::{LootState, REMOTE_MASTER_LOOT_COMMAND_TIMEOUT};
 use tokio::time::timeout;
 use wow_core::ObjectGuid;
 use wow_loot::LootClaimLease;
-use wow_packet::packets::loot::{LootEntry, LootRoll};
+use wow_loot::LootEntry;
+use wow_packet::packets::loot::LootRoll;
 use wow_world_core::session::mailbox::{
     LootRollStoreWinnerCommand, LootRollVoteCommand, MasterLootGiveResult, SessionCommand,
 };

@@ -12,8 +12,8 @@ use std::collections::HashMap;
 use wow_core::ObjectGuid;
 pub(crate) use wow_entities::GameObjectLootSource;
 use wow_entities::Item;
+pub(crate) use wow_loot::CreatureLoot;
 use wow_loot::LootConditionRowLikeCpp;
-pub(crate) use wow_packet::packets::loot::CreatureLoot;
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 use wow_world_core::session::mailbox::ApplyLootMoneyLikeCppCommand;
 use wow_world_loot::RepresentedCreatureLootStateLikeCpp;
@@ -29,6 +29,7 @@ pub(crate) use rand::Rng;
 pub(crate) use wow_constants::ClientOpcodes;
 pub(crate) use wow_entities::GatheringNodeUseSource;
 pub(crate) use wow_entities::{INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START};
+pub(crate) use wow_loot::LootEntry;
 pub(crate) use wow_loot::{
     LOOT_METHOD_ROUND_ROBIN_LIKE_CPP, LootClaimLease, OwnedLootAuthority, ROLL_VOTE_GREED_LIKE_CPP,
     ROLL_VOTE_NEED_LIKE_CPP, ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP,
@@ -41,7 +42,7 @@ pub(crate) use wow_loot::{
     rebuild_represented_personal_loot_counts_like_cpp,
     rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp,
 };
-pub(crate) use wow_packet::packets::loot::{LootEntry, LootResponse};
+pub(crate) use wow_packet::packets::loot::LootResponse;
 pub(crate) use wow_persistence::StoredItemMoneyReconciliationLikeCpp;
 pub(crate) use wow_world_core::session::mailbox::{
     SyncChestGameobjectStateAndRefreshLikeCppCommand,

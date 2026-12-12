@@ -32,6 +32,18 @@ mod lifecycle;
 mod lifecycle_persistence;
 pub(crate) use lifecycle_persistence::RecordingPlayerLifecyclePort;
 pub(crate) use lifecycle_persistence::install_worldport_ack_inputs;
+#[path = "session/tests/canonical_player_ownership/lifecycle_and_access.rs"]
+mod canonical_player_lifecycle_and_access;
+#[path = "session/tests/canonical_player_ownership/vitals_and_interaction.rs"]
+mod canonical_player_vitals_and_interaction;
+#[path = "session/tests/publication_and_interaction/durability_publication.rs"]
+mod durability_publication;
+#[path = "session/tests/publication_and_interaction/dynamic_object_snapshots.rs"]
+mod dynamic_object_snapshots;
+#[path = "session/tests/gameobject_ticks_and_reactions.rs"]
+mod gameobject_ticks_and_reactions;
+#[path = "session/tests/xp_and_rest/give_xp_and_vitals_sync.rs"]
+mod give_xp_and_vitals_sync;
 #[path = "session/tests/login_auxiliary_persistence.rs"]
 mod login_auxiliary_persistence;
 #[path = "session/tests/mailbox_pump.rs"]
@@ -40,16 +52,26 @@ mod mailbox_pump;
 mod map_entry;
 #[path = "session/tests/map_phase_pass.rs"]
 mod map_phase_pass;
+#[path = "session/tests/publication_and_interaction/map_value_publication.rs"]
+mod map_value_publication;
 #[path = "session/tests/pending_cast_owner.rs"]
 mod pending_cast_owner;
+#[path = "session/tests/player_attack_and_tutorials.rs"]
+mod player_attack_and_tutorials;
 #[path = "session/tests/player_cast_lifecycle.rs"]
 mod player_cast_lifecycle;
 #[path = "session/tests/player_detach.rs"]
 mod player_detach;
 #[path = "session/tests/player_spell_hit_source.rs"]
 mod player_spell_hit_source;
+#[path = "session/tests/pvp_reactions_and_session_state.rs"]
+mod pvp_reactions_and_session_state;
+#[path = "session/tests/publication_and_interaction/rest_and_far_sight.rs"]
+mod rest_and_far_sight;
 #[path = "session/tests/rest_owner.rs"]
 mod rest_owner;
+#[path = "session/tests/xp_and_rest/rested_xp_and_taverns.rs"]
+mod rested_xp_and_taverns;
 #[path = "session/tests/routing.rs"]
 mod routing;
 #[path = "session/tests/save_plan_order.rs"]
@@ -82,38 +104,6 @@ mod scenarios_login_1;
 mod scenarios_login_2;
 #[path = "session/tests/scenarios_loot.rs"]
 mod scenarios_loot;
-#[path = "session/tests/seasonal_conditions_and_summon.rs"]
-mod seasonal_conditions_and_summon;
-#[path = "session/tests/spell_targets_and_time_sync.rs"]
-mod spell_targets_and_time_sync;
-#[path = "session/tests/publication_and_interaction/durability_publication.rs"]
-mod durability_publication;
-#[path = "session/tests/publication_and_interaction/dynamic_object_snapshots.rs"]
-mod dynamic_object_snapshots;
-#[path = "session/tests/publication_and_interaction/map_value_publication.rs"]
-mod map_value_publication;
-#[path = "session/tests/publication_and_interaction/rest_and_far_sight.rs"]
-mod rest_and_far_sight;
-#[path = "session/tests/publication_and_interaction/trainer_interaction.rs"]
-mod trainer_interaction;
-#[path = "session/tests/canonical_player_ownership/vitals_and_interaction.rs"]
-mod canonical_player_vitals_and_interaction;
-#[path = "session/tests/canonical_player_ownership/lifecycle_and_access.rs"]
-mod canonical_player_lifecycle_and_access;
-#[path = "session/tests/vehicles_and_bootstrap.rs"]
-mod vehicles_and_bootstrap;
-#[path = "session/tests/xp_and_rest/rested_xp_and_taverns.rs"]
-mod rested_xp_and_taverns;
-#[path = "session/tests/xp_and_rest/give_xp_and_vitals_sync.rs"]
-mod give_xp_and_vitals_sync;
-#[path = "session/tests/zone_exploration.rs"]
-mod zone_exploration;
-#[path = "session/tests/player_attack_and_tutorials.rs"]
-mod player_attack_and_tutorials;
-#[path = "session/tests/pvp_reactions_and_session_state.rs"]
-mod pvp_reactions_and_session_state;
-#[path = "session/tests/gameobject_ticks_and_reactions.rs"]
-mod gameobject_ticks_and_reactions;
 #[path = "session/tests/scenarios_money.rs"]
 mod scenarios_money;
 #[path = "session/tests/scenarios_movement_1.rs"]
@@ -306,12 +296,16 @@ mod scenarios_world_entities_7;
 mod scenarios_world_entities_8;
 #[path = "session/tests/scenarios_world_entities_9.rs"]
 mod scenarios_world_entities_9;
+#[path = "session/tests/seasonal_conditions_and_summon.rs"]
+mod seasonal_conditions_and_summon;
 #[path = "session/tests/session_account_state.rs"]
 mod session_account_state;
 #[path = "session/tests/skill_owner.rs"]
 mod skill_owner;
 #[path = "session/tests/spell_history_owner.rs"]
 mod spell_history_owner;
+#[path = "session/tests/spell_targets_and_time_sync.rs"]
+mod spell_targets_and_time_sync;
 #[path = "session/tests/spellbook_owner.rs"]
 mod spellbook_owner;
 #[path = "session/tests/talent_catalog.rs"]
@@ -320,6 +314,12 @@ mod talent_catalog;
 mod talent_owner;
 #[path = "session/tests/taxi_owner.rs"]
 mod taxi_owner;
+#[path = "session/tests/publication_and_interaction/trainer_interaction.rs"]
+mod trainer_interaction;
+#[path = "session/tests/vehicles_and_bootstrap.rs"]
+mod vehicles_and_bootstrap;
+#[path = "session/tests/zone_exploration.rs"]
+mod zone_exploration;
 
 use routing::assert_destroyed_party_update_like_cpp;
 
@@ -391,10 +391,9 @@ use wow_entities::{
     SocketedGem, TYPEID_UNIT, UNIT_DATA_BITS, UnitDataUpdate, UnitDataValues, UnitValuesUpdate,
     UpdateMask,
 };
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_packet::ServerPacket;
-use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_TYPE_CORPSE_LIKE_CPP, LOOT_TYPE_ITEM_LIKE_CPP, LootEntry, LootEntryFlags,
-};
+use wow_packet::packets::loot::{LOOT_TYPE_CORPSE_LIKE_CPP, LOOT_TYPE_ITEM_LIKE_CPP};
 use wow_social::group::{
     GroupInfo, GroupInstanceResetMethodLikeCpp, GroupInstanceResetResultLikeCpp, GroupRegistry,
     PendingInviteLikeCpp, PendingInvites,

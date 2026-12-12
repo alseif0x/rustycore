@@ -1,11 +1,11 @@
 use super::{LootState, REMOTE_MASTER_LOOT_COMMAND_TIMEOUT};
 use tokio::time::timeout;
 use wow_core::ObjectGuid;
+use wow_loot::LootEntry;
 use wow_loot::{
     CreatureLoot, LootClaimLease, creature_loot_is_allowed_to_player_like_cpp,
     loot_can_be_opened_by_player_like_cpp,
 };
-use wow_packet::packets::loot::LootEntry;
 use wow_world_core::session::HubRef;
 use wow_world_core::session::mailbox::{
     MasterLootGiveCommand, MasterLootGiveResult, SessionCommand,

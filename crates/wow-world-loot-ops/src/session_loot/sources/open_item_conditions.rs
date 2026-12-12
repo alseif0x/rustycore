@@ -10,7 +10,7 @@
 use super::*;
 
 use wow_conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP;
-use wow_packet::packets::loot::{LootEntry, LootEntryFlags};
+use wow_loot::{LootEntry, LootEntryFlags};
 use wow_world_lifecycle::LootTemplateRow;
 use wow_world_lifecycle::loot_template_rules::{
     CONDITION_OBJECT_ENTRY_GUID_LIKE_CPP, CONDITION_TYPE_MASK_LIKE_CPP,

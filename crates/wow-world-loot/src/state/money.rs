@@ -1,6 +1,6 @@
 use super::LootState;
 use wow_core::ObjectGuid;
-use wow_packet::packets::loot::CreatureLoot;
+use wow_loot::CreatureLoot;
 
 impl LootState {
     pub fn represented_loot_money_for_player_like_cpp(

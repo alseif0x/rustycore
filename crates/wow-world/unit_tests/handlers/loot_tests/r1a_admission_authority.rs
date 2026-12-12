@@ -124,7 +124,7 @@ fn money_loot_like_cpp(
     guid: ObjectGuid,
     coins: u32,
     player_guid: ObjectGuid,
-) -> wow_packet::packets::loot::CreatureLoot {
+) -> wow_loot::CreatureLoot {
     let mut loot = authoritative_test_loot_like_cpp(coins, false);
     loot.loot_guid = represented_loot_object_guid_like_cpp(guid);
     loot.allowed_looters = vec![player_guid];

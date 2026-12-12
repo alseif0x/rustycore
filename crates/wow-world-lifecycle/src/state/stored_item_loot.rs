@@ -8,7 +8,7 @@ use wow_loot::{
     loot_condition_reference_self_references_like_cpp,
     loot_condition_row_normalize_without_external_stores_like_cpp,
 };
-use wow_packet::packets::loot::{LootEntry, LootEntryFlags};
+use wow_loot::{LootEntry, LootEntryFlags};
 use wow_world_core::session::HubRef;
 
 use super::SessionLifecycleState;

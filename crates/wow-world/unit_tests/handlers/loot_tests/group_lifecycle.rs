@@ -4,10 +4,9 @@ use super::expect_found_like_cpp;
 use std::collections::HashMap;
 use std::sync::Arc;
 use wow_core::ObjectGuid;
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_loot::{LOOT_METHOD_GROUP_LIKE_CPP, LOOT_METHOD_MASTER_LIKE_CPP};
-use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_TYPE_CORPSE_LIKE_CPP, LootEntry, LootEntryFlags,
-};
+use wow_packet::packets::loot::LOOT_TYPE_CORPSE_LIKE_CPP;
 use wow_social::group::{GroupInfo, GroupRegistry, PendingInvites};
 
 use super::{

@@ -93,13 +93,14 @@ use wow_entities::{
     ItemCreateInfo, LootState, MAX_ITEM_SPELLS, MAX_MONEY_AMOUNT, ObjectChangedFields, Player,
     WorldObject,
 };
+use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_loot::{
     GeneratedLootItem, LOOT_SLOT_TYPE_OWNER_LIKE_CPP, LootClaimPayload, LootConditionRowLikeCpp,
     LootStore, LootStoreItem, LootStoreItemContext, LootStoreKind, LootStores, LootTemplateRow,
     OwnedLootAuthority, OwnedLootAuthorityLifecycle,
 };
 use wow_packet::packets::loot::{
-    CreatureLoot, LOOT_ERROR_MASTER_OTHER_LIKE_CPP, LOOT_ERROR_MASTER_UNIQUE_ITEM_LIKE_CPP,
+    LOOT_ERROR_MASTER_OTHER_LIKE_CPP, LOOT_ERROR_MASTER_UNIQUE_ITEM_LIKE_CPP,
     LOOT_ERROR_NO_LOOT_LIKE_CPP, LOOT_ERROR_PLAYER_NOT_FOUND_LIKE_CPP, LOOT_ERROR_TOO_FAR_LIKE_CPP,
     LOOT_RESPONSE_DEFAULT_FAILURE_REASON_LIKE_CPP, LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP,
     LOOT_TYPE_CHEST_LIKE_CPP, LOOT_TYPE_CORPSE_LIKE_CPP, LOOT_TYPE_CORPSE_PERSONAL_LIKE_CPP,
@@ -107,7 +108,7 @@ use wow_packet::packets::loot::{
     LOOT_TYPE_FISHINGHOLE_LIKE_CPP, LOOT_TYPE_GATHERING_NODE_LIKE_CPP, LOOT_TYPE_INSIGNIA_LIKE_CPP,
     LOOT_TYPE_ITEM_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_NONE_LIKE_CPP,
     LOOT_TYPE_PICKPOCKETING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP,
-    LootEntry, LootEntryFlags, LootResponse, LootRoll, MasterLootItem, SetLootSpecialization,
+    LootResponse, LootRoll, MasterLootItem, SetLootSpecialization,
 };
 use wow_packet::packets::update::{
     CreatureCreateData, ObjectDataValuesUpdate, UnitDataValuesDeltaUpdate,
