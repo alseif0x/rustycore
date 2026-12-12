@@ -6,4 +6,5 @@
 //! Login transport create-block support: re-exported from
 //! `wow-world-lifecycle` after the #1263 F5 move.
 
+#[cfg(test)]
 pub(crate) use wow_world_lifecycle::login_transport::*;

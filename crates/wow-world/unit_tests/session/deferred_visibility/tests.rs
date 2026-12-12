@@ -12,7 +12,7 @@ use crate::session::mailbox::{
     DestroyVisibleObjectLikeCppCommand, RefreshVisibleWorldCreaturesLikeCppCommand,
     SendIfVisibleLikeCppCommand, SendPlayerAuraUpdateCommand, SessionCommand,
 };
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use wow_constants::ServerOpcodes;
 use wow_core::{ObjectGuid, Position, guid::HighGuid};
 use wow_entities::ObjectNotifyFlags;

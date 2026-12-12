@@ -4,4 +4,5 @@
 //! Creature spell publication: re-exported from `wow-world-entities` after the
 //! #1263 F5 move.
 
+#[cfg(test)]
 pub(in crate::session) use wow_world_entities::creature_spell_publication::*;

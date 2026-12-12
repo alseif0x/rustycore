@@ -17,6 +17,7 @@ pub struct AppState {
     /// External address for clients (e.g., "example.com").
     pub external_address: String,
     /// Local/loopback address.
+    #[allow(dead_code)]
     pub local_address: String,
     /// REST API port.
     pub rest_port: u16,
@@ -120,6 +121,7 @@ mod tests {
 
 /// BNet account info loaded from the database.
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub struct AccountInfo {
     pub id: u32,
     pub login: String,
@@ -141,6 +143,7 @@ pub struct GameAccountInfo {
     pub unban_date: u64,
     pub is_permanently_banned: bool,
     pub is_banned: bool,
+    #[allow(dead_code)]
     pub security_level: u8,
     /// Character counts per realm (realm_id → count).
     pub char_counts: HashMap<u32, u8>,

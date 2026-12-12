@@ -20450,19 +20450,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "apply_aura_with_effect_mask_and_provenance_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn apply_aura_with_effect_mask_and_provenance_like_cpp (& mut self , spell_id : i32 , caster_guid : ObjectGuid , duration_ms : u32 , aura_flags : u32 , effect_mask : u32 , provenance : wow_entities :: AuraCastProvenanceLikeCpp ,) -> Result < () , & 'static str >",
-          "cfg": [],
-          "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "apply_aura_with_effect_mask_for_test_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn apply_aura_with_effect_mask_for_test_like_cpp (& mut self , spell_id : i32 , caster_guid : ObjectGuid , duration_ms : u32 , effect_mask : u32 ,) -> Result < () , & 'static str >",
@@ -20488,17 +20475,6 @@
           "guards": [
             "visible"
           ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "apply_aura_with_effect_mask_provenance_and_update_like_cpp",
-          "visibility": "private",
-          "signature": "fn apply_aura_with_effect_mask_provenance_and_update_like_cpp (& mut self , spell_id : i32 , caster_guid : ObjectGuid , duration_ms : u32 , aura_flags : u32 , effect_mask : u32 , provenance : wow_entities :: AuraCastProvenanceLikeCpp , send_update : bool ,) -> Result < () , & 'static str >",
-          "cfg": [],
-          "source_class": "production",
-          "guards": []
         },
         {
           "module": "crate::session",
@@ -51985,7 +51961,7 @@
           "symbol": "GroupRegistry",
           "visibility": "",
           "cfg": [],
-          "fingerprint": "wow_social::group::{GroupInstanceResetMethodLikeCpp,GroupInstanceResetResultLikeCpp,GroupRegistry,PendingInvites}",
+          "fingerprint": "wow_social::group::{GroupRegistry,PendingInvites}",
           "count": 1
         },
         {
@@ -51998,7 +51974,7 @@
           "symbol": "PendingInvites",
           "visibility": "",
           "cfg": [],
-          "fingerprint": "wow_social::group::{GroupInstanceResetMethodLikeCpp,GroupInstanceResetResultLikeCpp,GroupRegistry,PendingInvites}",
+          "fingerprint": "wow_social::group::{GroupRegistry,PendingInvites}",
           "count": 1
         },
         {

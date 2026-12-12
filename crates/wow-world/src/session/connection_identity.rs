@@ -8,17 +8,8 @@ use super::WorldSession;
 use super::{Arc, ObjectGuid, SessionManager};
 #[cfg(test)]
 use wow_core::ObjectGuidGenerator;
-#[cfg(test)]
-pub(in crate::session) use wow_world_core::session::PacketSpoofPendingBanLikeCpp;
-pub(in crate::session) use wow_world_core::session::PacketSpoofPendingBanTargetLikeCpp;
 pub use wow_world_core::session::SessionState;
-
-#[cfg(test)]
-pub(crate) use wow_world_social::{ChatFloodThrottleIndexLikeCpp, PlayerAwayModeLikeCpp};
-
-pub(crate) use wow_world_lifecycle::{
-    AccountDataLikeCpp, GLOBAL_CACHE_MASK_LIKE_CPP, PER_CHARACTER_CACHE_MASK_LIKE_CPP,
-};
+pub(crate) use wow_world_lifecycle::GLOBAL_CACHE_MASK_LIKE_CPP;
 
 impl WorldSession {
     pub fn set_realm_handle_like_cpp(&mut self, region: u8, battlegroup: u8, realm_id: u16) {

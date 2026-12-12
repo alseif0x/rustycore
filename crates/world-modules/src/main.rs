@@ -17,7 +17,7 @@ use anyhow::Result;
 
 #[tokio::main]
 async fn main() -> Result<ExitCode> {
-    let mut modules = wow_module_api::ModuleRegistry::new();
+    let modules = wow_module_api::ModuleRegistry::new();
     // No modules are installed; this is the no-op compositor.
     world_server::run_with_modules(std::env::args().skip(1).collect(), modules).await
 }

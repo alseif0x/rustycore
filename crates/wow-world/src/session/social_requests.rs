@@ -12,6 +12,7 @@ pub(crate) use wow_world_core::session::RepresentedWargameInviteAcceptanceLikeCp
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub(crate) use wow_world_social::RepresentedSilencePartyTalkerLikeCpp;
+#[cfg(test)]
 pub(crate) use wow_world_social::{
     RepresentedCalendarAddEventLikeCpp, RepresentedCalendarCommunityInviteLikeCpp,
     RepresentedCalendarRemoveEventLikeCpp, RepresentedDeclinePetitionLikeCpp,

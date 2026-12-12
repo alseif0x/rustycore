@@ -216,23 +216,27 @@ async fn set_aura_duration_updates_packet_provenance_and_remaining_lifetime() {
     };
 
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+        .player_aura_application_cx_like_cpp()
+        .apply_aura_with_effect_mask_provenance_and_update_like_cpp(
             84_301,
             caster_guid,
             600_000,
             0x0000_0015,
             0x7,
             provenance,
+            true,
         )
         .expect("finite aura application");
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+        .player_aura_application_cx_like_cpp()
+        .apply_aura_with_effect_mask_provenance_and_update_like_cpp(
             84_302,
             caster_guid,
             0,
             0x0000_0001,
             0x1,
             wow_entities::AuraCastProvenanceLikeCpp::default(),
+            true,
         )
         .expect("permanent aura application");
     install_known_empty_sickness_race(&mut session, 4);
@@ -433,13 +437,15 @@ fn legacy_player_sweep_keeps_nonempty_auras_when_race_classification_is_unknown(
     spell_store.insert(UNRELATED_AURA, unrelated_info);
     session.set_spell_store(std::sync::Arc::new(spell_store));
     session
-        .apply_aura_with_effect_mask_and_provenance_like_cpp(
+        .player_aura_application_cx_like_cpp()
+        .apply_aura_with_effect_mask_provenance_and_update_like_cpp(
             UNRELATED_AURA,
             caster_guid,
             30_000,
             1,
             1,
             wow_entities::AuraCastProvenanceLikeCpp::default(),
+            true,
         )
         .expect("canonical unrelated Aura application");
     let stale = std::time::Instant::now() - std::time::Duration::from_secs(60);

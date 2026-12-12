@@ -4,8 +4,6 @@
 
 use super::*;
 
-pub(crate) use wow_world_inventory::CR_ARMOR_PENETRATION_LIKE_CPP;
-
 mod damage;
 mod host;
 #[cfg(test)]

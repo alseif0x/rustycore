@@ -1,5 +1,4 @@
 use super::*;
-use crate::spell_acquisition::*;
 
 #[tokio::test]
 async fn spell_learn_spell_fallback_defers_without_complete_spell_rows_like_cpp() {
