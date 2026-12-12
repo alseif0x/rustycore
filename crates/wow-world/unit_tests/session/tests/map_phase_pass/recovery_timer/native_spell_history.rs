@@ -71,12 +71,12 @@ async fn admitted_player_update_maintains_loaded_native_history_and_reset_index(
     let (mut session, admission, _, _) = logged_in_recovery_session_at(UPDATE_TIME_NS);
     let handle = admission.handle;
 
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.record_loaded_character_spell_cooldown_like_cpp(21_169, 0, 49, 91, 49);
-    session.record_loaded_character_spell_cooldown_like_cpp(700, 0, 50, 92, 50);
-    session.record_loaded_character_spell_cooldown_like_cpp(701, 0, 51, 0, 0);
-    session.record_loaded_character_spell_cooldown_like_cpp(704, 0, 60, 97, 60);
-    session.record_loaded_character_spell_cooldown_like_cpp(704, 0, 51, 97, 51);
+    mark_spell_cooldowns_loaded(&mut session);
+    record_loaded_spell_cd(&mut session, 21_169, 0, 49, 91, 49);
+    record_loaded_spell_cd(&mut session, 700, 0, 50, 92, 50);
+    record_loaded_spell_cd(&mut session, 701, 0, 51, 0, 0);
+    record_loaded_spell_cd(&mut session, 704, 0, 60, 97, 60);
+    record_loaded_spell_cd(&mut session, 704, 0, 51, 97, 51);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -151,8 +151,8 @@ async fn admitted_player_update_maintains_loaded_native_history_and_reset_index(
     assert!(after.charges[&94].is_empty());
     assert_eq!(after.charges[&95].len(), 1);
 
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.record_loaded_character_spell_cooldown_like_cpp(703, 0, 55, 96, 55);
+    mark_spell_cooldowns_loaded(&mut session);
+    record_loaded_spell_cd(&mut session, 703, 0, 55, 96, 55);
     assert_eq!(
         history_for_player(&session, handle)
             .category_cooldowns
@@ -170,7 +170,7 @@ async fn admitted_player_update_maintains_loaded_native_history_and_reset_index(
 async fn admitted_player_update_expires_loaded_cooldown_one_nanosecond_after_ms_deadline() {
     let (mut session, admission, _, _) = logged_in_recovery_session_at(UPDATE_TIME_NS + 1);
     let handle = admission.handle;
-    session.record_loaded_character_spell_cooldown_like_cpp(21_169, 0, 50, 98, 50);
+    record_loaded_spell_cd(&mut session, 21_169, 0, 50, 98, 50);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -211,7 +211,7 @@ async fn history_update_remains_applied_when_later_selected_aura_work_refuses() 
     session.set_chr_races_store(Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([]),
     ));
-    session.record_loaded_character_spell_cooldown_like_cpp(21_169, 0, 49, 91, 49);
+    record_loaded_spell_cd(&mut session, 21_169, 0, 49, 91, 49);
 
     let reply = run_recovery_request(
         &mut session,
@@ -338,7 +338,7 @@ async fn stale_handle_does_not_maintain_reinstalled_player_history() {
 #[tokio::test]
 async fn replay_with_a_later_timestamp_does_not_expire_native_history() {
     let (mut session, admission, _, _) = logged_in_recovery_session_at(UPDATE_TIME_NS);
-    session.record_loaded_character_spell_cooldown_like_cpp(21_169, 0, 50, 91, 50);
+    record_loaded_spell_cd(&mut session, 21_169, 0, 50, 91, 50);
 
     let first = run_recovery_request(
         &mut session,

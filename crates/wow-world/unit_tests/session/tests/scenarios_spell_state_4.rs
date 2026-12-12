@@ -222,7 +222,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     );
                 }
 
-                let non_standing_outcome = source.apply_represented_live_intent_like_cpp(
+                let non_standing_outcome = apply_live_intent(&mut source,
                     RepresentedLiveIntentLikeCpp::StandStateChanged(
                         RepresentedStandStateChangedLikeCpp {
                             state: UnitStandStateType::Kneel,
@@ -302,7 +302,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                 registry.register_or_replace(viewer_guid, viewer_info, Default::default());
                 source.set_player_registry(registry);
 
-                let outcome = source.apply_represented_live_intent_like_cpp(
+                let outcome = apply_live_intent(&mut source,
                     RepresentedLiveIntentLikeCpp::StandStateChanged(
                         RepresentedStandStateChangedLikeCpp {
                             state: UnitStandStateType::Stand,
@@ -582,7 +582,8 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
         };
         set_active_cast(&mut session, Some(cast));
 
-        let outcome = session.apply_represented_live_intent_like_cpp(
+        let outcome = apply_live_intent(
+            &mut session,
             RepresentedLiveIntentLikeCpp::StandStateChanged(RepresentedStandStateChangedLikeCpp {
                 state: UnitStandStateType::Stand,
             }),
@@ -711,7 +712,8 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
         };
         set_active_cast(&mut session, Some(cast));
 
-        let outcome = session.apply_represented_live_intent_like_cpp(
+        let outcome = apply_live_intent(
+            &mut session,
             RepresentedLiveIntentLikeCpp::StandStateChanged(RepresentedStandStateChangedLikeCpp {
                 state: requested_state,
             }),
@@ -800,7 +802,8 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
         })
         .unwrap();
 
-    let outcome = session.apply_represented_live_intent_like_cpp(
+    let outcome = apply_live_intent(
+        &mut session,
         RepresentedLiveIntentLikeCpp::StandStateChanged(RepresentedStandStateChangedLikeCpp {
             state: UnitStandStateType::Stand,
         }),

@@ -25,7 +25,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        assert_eq!(session.remaining_active_spell_cast_ms_like_cpp(), Some(0));
+        assert_eq!(remaining_cast_ms(&session), Some(0));
         let calls = std::cell::Cell::new(0);
         assert_eq!(
             session.mutate_cast_execution_like_cpp(|execution| {
@@ -60,8 +60,8 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         assert!(active.is_none(), "do not mirror the canonical owner");
         assert!(last_cast_time.is_none());
         assert!(per_spell_cast_times.is_empty());
-        assert!(session.interrupt_non_melee_spell_cast_for_loot_like_cpp());
-        assert!(!session.interrupt_non_melee_spell_cast_for_loot_like_cpp());
+        assert!(interrupt_cast_for_loot(&mut session));
+        assert!(!interrupt_cast_for_loot(&mut session));
         assert_eq!(session.last_spell_cast_time_like_cpp(), Some(Some(stamp)));
         assert_eq!(
             session.spell_last_cast_time_like_cpp(133),
@@ -117,8 +117,8 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
         None::<()>
     );
     assert!(!set_active_cast(&mut session, None));
-    assert!(!session.interrupt_non_melee_spell_cast_for_loot_like_cpp());
-    assert_eq!(session.remaining_active_spell_cast_ms_like_cpp(), None);
+    assert!(!interrupt_cast_for_loot(&mut session));
+    assert_eq!(remaining_cast_ms(&session), None);
     assert_eq!(session.last_spell_cast_time_like_cpp(), None);
     assert_eq!(session.spell_last_cast_time_like_cpp(133), None);
     tick_active_cast(&mut session).await;

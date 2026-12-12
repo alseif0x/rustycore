@@ -290,7 +290,7 @@ async fn gossip_hello_questgiver_without_db_gossip_menu_opens_quest_like_cpp() {
         NPCFlags1::GOSSIP.bits() | NPCFlags1::QUEST_GIVER.bits(),
     );
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -310,7 +310,7 @@ async fn gossip_hello_questgiver_without_quest_relation_keeps_empty_gossip_fallb
         NPCFlags1::GOSSIP.bits() | NPCFlags1::QUEST_GIVER.bits(),
     );
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -344,7 +344,7 @@ async fn gossip_hello_hostile_questgiver_fallback_is_rejected_like_cpp() {
         NPCFlags1::GOSSIP.bits() | NPCFlags1::QUEST_GIVER.bits(),
     );
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert!(
         send_rx.try_recv().is_err(),

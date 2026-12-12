@@ -287,10 +287,7 @@ fn canonical_admission_replaces_pending_without_allocating_a_server_cast_id_like
     let second = request(guid, 2);
     assert!(crate::player_cast::request(&mut session, first));
     assert!(crate::player_cast::request(&mut session, second.clone()));
-    assert_eq!(
-        session.pending_spell_cast_snapshot_like_cpp(),
-        Some(Some(second))
-    );
+    assert_eq!(pending_cast_snapshot(&session), Some(Some(second)));
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CastFailed]
@@ -311,7 +308,7 @@ fn canonical_admission_replaces_pending_without_allocating_a_server_cast_id_like
     ));
     assert!(!crate::player_cast::request(&mut session, request(guid, 4)));
     assert_eq!(
-        session.pending_spell_cast_snapshot_like_cpp(),
+        pending_cast_snapshot(&session),
         Some(Some(request(guid, 2))),
         "SpellInProgress leaves the queued request untouched"
     );
@@ -363,7 +360,7 @@ async fn canonical_prepare_allocates_map_cast_and_stamps_residence_like_cpp() {
     assert_eq!(active.metadata.client_cast_id, Some(pending.cast_id));
     assert_eq!(active.metadata.prepared_residence_revision, Some(1));
     assert!(active.metadata.from_client);
-    assert_eq!(session.pending_spell_cast_snapshot_like_cpp(), Some(None));
+    assert_eq!(pending_cast_snapshot(&session), Some(None));
     let prepare = send_rx.try_recv().expect("mapping precedes Start");
     assert_eq!(
         &prepare[..2],
@@ -1006,7 +1003,7 @@ fn player_power_update_fans_out_to_visible_observers_like_cpp() {
     observer_info.client_visible_guids_like_cpp = observer_visibility;
     registry.register_or_replace(observer_guid, observer_info, Default::default());
 
-    source.send_player_power_update_like_cpp(source_guid, wow_constants::PowerType::Mana, 42);
+    send_power_update(&source, source_guid, wow_constants::PowerType::Mana, 42);
 
     // C++ `Unit::SetPower` sends the owner its own packet first.
     let own = source_rx.try_recv().expect("owner power update");

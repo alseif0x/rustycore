@@ -139,10 +139,7 @@ fn group_reconciliation_fixture_like_cpp(
         set_owned_group(&mut target_session, Some((group_guid, 0))),
         "target must start inside the group like C++ `Player::SetGroup`"
     );
-    assert_eq!(
-        target_session.resolved_group_guid_like_cpp(),
-        Some(group_guid)
-    );
+    assert_eq!(resolved_group_guid(&target_session), Some(group_guid));
 
     GroupReconciliationFixtureLikeCpp {
         leader_session,
@@ -197,7 +194,7 @@ async fn saturated_kick_reconciles_the_target_group_state_like_cpp() {
     );
     // Not yet applied: this is exactly the state C++ never reaches.
     assert_eq!(
-        fixture.target_session.resolved_group_guid_like_cpp(),
+        resolved_group_guid(&fixture.target_session),
         Some(fixture.group_guid)
     );
 
@@ -205,7 +202,7 @@ async fn saturated_kick_reconciles_the_target_group_state_like_cpp() {
         &mut fixture.target_session
     ));
 
-    assert_eq!(fixture.target_session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&fixture.target_session), None);
     assert!(
         !fixture
             .player_registry
@@ -275,7 +272,7 @@ async fn delivered_removal_after_reconciliation_does_not_publish_twice_like_cpp(
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(fixture.target_session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&fixture.target_session), None);
     assert!(
         drain_opcodes(&fixture.target_send_rx).is_empty(),
         "the late command finds the snapshot converged and publishes nothing"
@@ -305,7 +302,7 @@ async fn saturated_disband_reconciles_the_remaining_member_like_cpp() {
         &mut fixture.target_session
     ));
 
-    assert_eq!(fixture.target_session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&fixture.target_session), None);
     let opcodes = drain_opcodes(&fixture.target_send_rx);
     assert!(
         opcodes.contains(&(ServerOpcodes::GroupDestroyed as u16)),
@@ -345,7 +342,7 @@ async fn obsolete_removal_after_rejoining_the_same_group_is_ignored_like_cpp() {
         .await;
 
     assert_eq!(
-        fixture.target_session.resolved_group_guid_like_cpp(),
+        resolved_group_guid(&fixture.target_session),
         Some(group_guid),
         "an obsolete removal must not revoke a membership the authority holds"
     );
@@ -377,7 +374,7 @@ async fn removal_for_another_group_leaves_current_membership_alone_like_cpp() {
         .await;
 
     assert_eq!(
-        fixture.target_session.resolved_group_guid_like_cpp(),
+        resolved_group_guid(&fixture.target_session),
         Some(fixture.group_guid)
     );
 }
@@ -440,7 +437,7 @@ async fn replaced_session_incarnation_reconciles_group_state_like_cpp() {
     assert!(wow_world_instances::reconcile_group_state_like_cpp(
         &mut fixture.target_session
     ));
-    assert_eq!(fixture.target_session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&fixture.target_session), None);
     // The successor publishes the teardown on its own socket; the retired
     // incarnation's address received nothing.
     let opcodes = drain_opcodes(&fixture.target_send_rx);
@@ -564,7 +561,7 @@ async fn group_command_dropped_before_login_defers_reconciliation_like_cpp() {
     assert!(wow_world_instances::reconcile_group_state_like_cpp(
         &mut fixture.target_session
     ));
-    assert_eq!(fixture.target_session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&fixture.target_session), None);
 }
 
 /// A saturated subgroup change converges on the authority's subgroup.
@@ -590,7 +587,7 @@ async fn saturated_subgroup_change_reconciles_like_cpp() {
     ));
 
     assert_eq!(
-        fixture.target_session.resolved_group_guid_like_cpp(),
+        resolved_group_guid(&fixture.target_session),
         Some(group_guid)
     );
     assert_eq!(

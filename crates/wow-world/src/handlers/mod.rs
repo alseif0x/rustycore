@@ -49,8 +49,6 @@ mod continue_login_test_shims;
 #[cfg(test)]
 mod item_test_shims;
 #[cfg(test)]
-mod login_data_gossip_test_shims;
-#[cfg(test)]
 mod login_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
@@ -59,8 +57,6 @@ mod player_item_builders_test_shims;
 #[cfg(test)]
 mod player_items_test_shims;
 #[cfg(test)]
-mod player_test_shims;
-#[cfg(test)]
 mod progression_test_shims;
 #[cfg(test)]
 mod quest_handler_test_shims;
@@ -68,8 +64,6 @@ mod quest_handler_test_shims;
 mod quest_session_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
-#[cfg(test)]
-mod session_leftovers_test_shims;
 #[cfg(test)]
 mod session_lifecycle_test_shims;
 #[cfg(test)]
@@ -83,7 +77,5 @@ mod test_shims;
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
 pub(crate) mod test_support;
-#[cfg(test)]
-mod vendor_test_shims;
 #[cfg(test)]
 mod world_entities_registry_test_shims;

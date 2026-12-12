@@ -316,22 +316,25 @@ pub(super) fn install_pending_spell_cast_request(
     spell_id: i32,
     cast_id: ObjectGuid,
 ) {
-    session.request_represented_spell_cast_like_cpp(RepresentedPendingSpellCastRequestLikeCpp {
-        cast_id,
-        spell_id,
-        casting_unit_guid: ObjectGuid::create_player(1, 42),
-        target_guid: ObjectGuid::create_player(1, 42),
-        target_data: wow_entities::SpellCastTargetsLikeCpp {
-            flags: 0x2,
-            unit: ObjectGuid::create_player(1, 42),
-            ..Default::default()
+    request_spell_cast(
+        session,
+        RepresentedPendingSpellCastRequestLikeCpp {
+            cast_id,
+            spell_id,
+            casting_unit_guid: ObjectGuid::create_player(1, 42),
+            target_guid: ObjectGuid::create_player(1, 42),
+            target_data: wow_entities::SpellCastTargetsLikeCpp {
+                flags: 0x2,
+                unit: ObjectGuid::create_player(1, 42),
+                ..Default::default()
+            },
+            spell_visual: wow_entities::SpellCastVisualLikeCpp {
+                spell_visual_id: 0,
+                script_visual_id: 0,
+            },
+            metadata: SpellCastMetadata::default(),
         },
-        spell_visual: wow_entities::SpellCastVisualLikeCpp {
-            spell_visual_id: 0,
-            script_visual_id: 0,
-        },
-        metadata: SpellCastMetadata::default(),
-    });
+    );
 }
 pub(super) fn install_canonical_channeled_spell(
     session: &mut crate::session::WorldSession,

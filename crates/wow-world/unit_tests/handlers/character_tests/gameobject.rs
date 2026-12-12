@@ -33,20 +33,13 @@ async fn gossip_select_accepts_represented_goober_menu_and_removes_feign_like_cp
                 ..Default::default()
             },
         );
-    session.set_player_interaction_source_like_cpp(goober);
+    set_interaction_source(&mut session, goober);
     assert!(replace_gossip_options(
         &mut session,
         vec![gossip_opt(71, GOSSIP_ID, 0, 0, 0)],
     ));
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
-            gossip_unit: goober,
-            gossip_id: GOSSIP_ID as i32,
-            gossip_option_id: 71,
-            promotion_code: String::new(),
-        })
-        .await;
+    gossip_select(&mut session, goober, GOSSIP_ID as i32, 71).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -154,7 +147,7 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
                     ..Default::default()
                 },
             );
-        session.set_player_interaction_source_like_cpp(gameobject);
+        set_interaction_source(&mut session, gameobject);
         assert!(replace_gossip_options(
             &mut session,
             vec![gossip_opt(81, GOSSIP_ID, 0, 0, 0)],
@@ -179,14 +172,7 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             );
         }
 
-        session
-            .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
-                gossip_unit: gameobject,
-                gossip_id: GOSSIP_ID as i32,
-                gossip_option_id: 81,
-                promotion_code: String::new(),
-            })
-            .await;
+        gossip_select(&mut session, gameobject, GOSSIP_ID as i32, 81).await;
 
         assert!(
             send_rx.try_recv().is_err(),
@@ -237,7 +223,7 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
                 ..Default::default()
             },
         );
-    session.set_player_interaction_source_like_cpp(goober);
+    set_interaction_source(&mut session, goober);
     assert!(replace_gossip_options(
         &mut session,
         vec![
@@ -246,14 +232,7 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
         ],
     ));
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
-            gossip_unit: goober,
-            gossip_id: GOSSIP_ID as i32,
-            gossip_option_id: 91,
-            promotion_code: String::new(),
-        })
-        .await;
+    gossip_select(&mut session, goober, GOSSIP_ID as i32, 91).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -272,14 +251,7 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
     );
     assert!(!canonical_player_has_died_state_like_cpp(&mut session));
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
-            gossip_unit: goober,
-            gossip_id: GOSSIP_ID as i32,
-            gossip_option_id: 92,
-            promotion_code: String::new(),
-        })
-        .await;
+    gossip_select(&mut session, goober, GOSSIP_ID as i32, 92).await;
     assert!(
         send_rx.try_recv().is_err(),
         "a GameObject auctioneer option must not open an auction house"

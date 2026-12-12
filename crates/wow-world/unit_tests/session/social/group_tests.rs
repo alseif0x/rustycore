@@ -9,7 +9,7 @@
 //! would keep granting rights while the notification is still in flight.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_owned_group;
+use crate::handlers::test_support::session_helpers::{resolved_group_guid, set_owned_group};
 
 use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -349,7 +349,7 @@ fn tap_members_follow_the_group_authority_not_the_owned_snapshot_like_cpp() {
 
     // The owned snapshot is deliberately still stale here: this is the window
     // a lost `ApplyGroupRemovalLikeCpp` leaves open.
-    assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
+    assert_eq!(resolved_group_guid(&session), Some(group_guid));
     assert!(
         wow_world_instances::current_group_member_guids_for_tap_like_cpp(&session, owner)
             .is_empty(),

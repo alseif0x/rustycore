@@ -4,6 +4,7 @@
 // ratchet (see #277).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::{SessionPlayerController, VendorBuyItemTestOverrideLikeCpp};
 use crate::vendor_trade_persistence_test_fixture::{
     VendorTradePersistencePortFixtureLikeCpp, register_vendor_for_trade_test_like_cpp,
@@ -107,8 +108,9 @@ async fn vendor_currency_purchase_definite_rollback_keeps_runtime_unchanged_like
         VendorTradePersistencePortFixtureLikeCpp::definitely_rolled_back_like_cpp();
     session.set_vendor_trade_persistence_port_like_cpp(Arc::new(port));
 
-    session
-        .handle_buy_item(BuyItem {
+    buy_item(
+        &mut session,
+        BuyItem {
             vendor_guid: vendor,
             container_guid: ObjectGuid::EMPTY,
             quantity: 1,
@@ -116,10 +118,11 @@ async fn vendor_currency_purchase_definite_rollback_keeps_runtime_unchanged_like
             slot: 0,
             item_type: ItemVendorType::Currency as i32,
             item_id: 395,
-        })
-        .await;
+        },
+    )
+    .await;
 
-    assert_eq!(session.player_currency_quantity(395), Some(0));
+    assert_eq!(currency_qty(&session, 395), Some(0));
     let opcodes = drain_server_opcodes(&send_rx);
     let requests = requests.lock().unwrap();
     assert_eq!(
@@ -135,10 +138,7 @@ async fn vendor_currency_purchase_definite_rollback_keeps_runtime_unchanged_like
     assert!(request.item_turnins.is_empty());
     assert_eq!(opcodes, vec![ServerOpcodes::BuyFailed]);
     assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .begin_like_cpp()
-            .is_ok(),
+        loot_money_tracker(&session).begin_like_cpp().is_ok(),
         "a definite rollback must reopen payout/save admission"
     );
 }

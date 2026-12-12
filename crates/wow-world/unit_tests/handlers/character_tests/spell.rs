@@ -201,7 +201,7 @@ fn skill_rewarded_login_changes_use_real_spell_levels_and_conditions_like_cpp() 
         },
     ])));
 
-    let changes = session.skill_rewarded_spell_changes_for_login_like_cpp(164, 40, 1, 1, 10);
+    let changes = skill_rewarded_spells_login(&session, 164, 40, 1, 1, 10);
 
     assert_eq!(
         changes.remove,
@@ -454,9 +454,7 @@ async fn binder_activate_fans_spell_go_to_visible_nearby_observers_like_cpp() {
         &canonical,
     );
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
     let activating_player_spell_go = sender_rx.try_recv().expect("activator SpellGo");
 
     nearby_visible

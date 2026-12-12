@@ -407,13 +407,15 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     session.set_spell_store(Arc::new(spell_store));
     assert!(insert_visible_aura(&mut session, feign_death));
 
-    session
-        .handle_repair_item(wow_packet::packets::misc::RepairItem {
+    repair_item(
+        &mut session,
+        wow_packet::packets::misc::RepairItem {
             npc_guid: vendor_npc_guid,
             item_guid,
             use_guild_bank: false,
-        })
-        .await;
+        },
+    )
+    .await;
     assert_eq!(session.player_gold_like_cpp(), 500);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
@@ -422,13 +424,15 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         40
     );
 
-    session
-        .handle_repair_item(wow_packet::packets::misc::RepairItem {
+    repair_item(
+        &mut session,
+        wow_packet::packets::misc::RepairItem {
             npc_guid: repair_npc_guid,
             item_guid,
             use_guild_bank: false,
-        })
-        .await;
+        },
+    )
+    .await;
     assert_eq!(session.player_gold_like_cpp(), 207);
     assert!(
         !session

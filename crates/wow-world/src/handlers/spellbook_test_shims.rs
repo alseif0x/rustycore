@@ -38,7 +38,7 @@ impl WorldSession {
             .is_some_and(|store| store.is_spell_learn_to_spell_like_cpp(spell_id1, spell_id2))
     }
     pub(crate) fn represented_favorite_known_spells_like_cpp(&self) -> HashSet<i32> {
-        self.with_player_spell_runtime_like_cpp(|runtime| {
+        wow_world_spell::with_player_spell_runtime_like_cpp(self, |runtime| {
             runtime
                 .favorite_known_spells_like_cpp()
                 .iter()
@@ -160,7 +160,7 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(crate) fn represented_player_spell_rows_loaded_like_cpp(&self) -> bool {
-        self.with_player_spell_runtime_like_cpp(|runtime| runtime.rows_loaded_like_cpp())
+        wow_world_spell::with_player_spell_runtime_like_cpp(self, |r| r.rows_loaded_like_cpp())
             .unwrap_or(false)
     }
     #[cfg(test)]

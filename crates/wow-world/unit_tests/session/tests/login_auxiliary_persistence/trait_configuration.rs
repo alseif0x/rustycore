@@ -31,13 +31,13 @@ async fn trait_config_load_does_not_authorize_stale_or_missing_player_owner() {
             ),
         ]));
         assert!(
-            session
-                .load_active_player_trait_configs_like_cpp(
-                    &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
-                    guid
-                )
-                .await
-                .is_empty()
+            load_active_trait_configs(
+                &mut session,
+                &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
+                guid
+            )
+            .await
+            .is_empty()
         );
         assert!(
             wow_world_spell::complete_represented_spell_trait_definition_ids_like_cpp(&session)
@@ -123,9 +123,7 @@ async fn trait_config_load_borrows_catalog_and_preserves_fail_closed_active_and_
                     session
                         .set_complete_represented_spell_trait_definition_ids_like_cpp([(999, 998)])
                 );
-                let configs = session
-                    .load_active_player_trait_configs_like_cpp(&nodes, guid)
-                    .await;
+                let configs = load_active_trait_configs(&mut session, &nodes, guid).await;
                 assert_eq!(configs.len(), 1);
                 assert_eq!(configs[0].entries[0].trait_node_entry_id, 300);
                 assert_eq!(configs[0].entries[0].rank, 2);
@@ -193,9 +191,7 @@ async fn trait_config_loads_preserve_cpp_entry_then_config_order_and_raw_values(
     session.set_player_guid(Some(guid));
     install_canonical_player_owner_for_test(&mut session, 0, 0);
 
-    let configs = session
-        .load_active_player_trait_configs_like_cpp(&nodes, guid)
-        .await;
+    let configs = load_active_trait_configs(&mut session, &nodes, guid).await;
 
     assert_eq!(configs.len(), 1);
     assert_eq!(configs[0].id, 100);
@@ -364,9 +360,7 @@ async fn trait_config_login_replaces_invalid_rows_with_granted_entries_like_cpp(
     session.set_player_lifecycle_port_like_cpp(port);
     let guid = install_canonical_player_owner_for_test(&mut session, 0, 0);
 
-    let configs = session
-        .load_active_player_trait_configs_like_cpp(&node_entries, guid)
-        .await;
+    let configs = load_active_trait_configs(&mut session, &node_entries, guid).await;
 
     assert_eq!(configs.len(), 1);
     assert_eq!(configs[0].entries.len(), 1);
@@ -410,12 +404,12 @@ async fn malformed_trait_entry_keeps_authority_incomplete_without_suppressing_co
     let (mut session, _, _) = make_session();
     session.set_player_lifecycle_port_like_cpp(port);
 
-    let configs = session
-        .load_active_player_trait_configs_like_cpp(
-            &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
-            ObjectGuid::create_player(1, 49),
-        )
-        .await;
+    let configs = load_active_trait_configs(
+        &mut session,
+        &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
+        ObjectGuid::create_player(1, 49),
+    )
+    .await;
 
     assert_eq!(configs.len(), 1);
     assert!(configs[0].entries.is_empty());
@@ -457,12 +451,12 @@ async fn failed_trait_entries_do_not_suppress_the_independent_config_query_like_
     let (mut session, _, _) = make_session();
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    let configs = session
-        .load_active_player_trait_configs_like_cpp(
-            &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
-            ObjectGuid::create_player(1, 50),
-        )
-        .await;
+    let configs = load_active_trait_configs(
+        &mut session,
+        &wow_data::trait_tree::TraitNodeEntryStore::from_entries([]),
+        ObjectGuid::create_player(1, 50),
+    )
+    .await;
 
     assert_eq!(configs.len(), 1);
     assert_eq!(configs[0].trait_system_id, 7);

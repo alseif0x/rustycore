@@ -52,7 +52,7 @@ impl WorldSession {
             .handle_stand_state_change(pkt)
             .await
         {
-            let _ = self.apply_represented_live_intent_like_cpp(intent);
+            let _ = wow_world_application::apply_represented_live_intent_like_cpp(self, intent);
         }
     }
 }

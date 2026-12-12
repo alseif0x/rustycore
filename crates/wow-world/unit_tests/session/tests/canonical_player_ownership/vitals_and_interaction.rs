@@ -802,7 +802,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         None
     );
     assert_eq!(gossip_option(&session, 7), None);
-    assert!(!session.set_player_interaction_source_like_cpp(source_guid));
+    assert!(!set_interaction_source(&mut session, source_guid));
     assert!(!replace_gossip_options(&mut session, Vec::new()));
     assert_eq!(
         canonical

@@ -131,7 +131,7 @@ impl WorldSession {
         .is_some()
     }
     pub(crate) fn represented_spell_trait_definition_ids_like_cpp(&self) -> HashMap<i32, i32> {
-        self.with_player_spell_runtime_like_cpp(|runtime| {
+        wow_world_spell::with_player_spell_runtime_like_cpp(self, |runtime| {
             runtime
                 .trait_definition_ids_like_cpp()
                 .iter()

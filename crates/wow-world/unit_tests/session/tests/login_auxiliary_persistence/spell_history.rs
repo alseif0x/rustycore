@@ -49,9 +49,7 @@ async fn spell_history_loads_preserve_cpp_order_expiry_and_charge_aggregation() 
     session.set_player_lifecycle_port_like_cpp(port.clone());
     let guid = ObjectGuid::create_player(1, 46);
 
-    let (history, charges) = session
-        .load_character_spell_history_packets_like_cpp(guid)
-        .await;
+    let (history, charges) = load_spell_history_pkts(&mut session, guid).await;
 
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].spell_id, 133);
@@ -117,9 +115,8 @@ async fn spell_history_cooldown_failure_does_not_suppress_independent_charges_li
     let (mut session, _, _) = make_session();
     session.set_player_lifecycle_port_like_cpp(port);
 
-    let (history, charges) = session
-        .load_character_spell_history_packets_like_cpp(ObjectGuid::create_player(1, 47))
-        .await;
+    let (history, charges) =
+        load_spell_history_pkts(&mut session, ObjectGuid::create_player(1, 47)).await;
 
     assert!(history.is_empty());
     assert_eq!(charges.len(), 1);

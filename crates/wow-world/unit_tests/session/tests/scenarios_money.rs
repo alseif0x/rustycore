@@ -10,7 +10,7 @@ async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_deriva
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 70_002)));
     session.set_player_gold_like_cpp(100);
-    let tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let tracker = loot_money_tracker(&session);
     let mut worker = tracker.begin_like_cpp().expect("payout admitted first");
     let applied = Arc::new(AtomicBool::new(false));
 
@@ -590,7 +590,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
 #[test]
 fn player_currency_helpers_match_cpp_storage_lookup() {
     let (mut session, _, _) = make_session();
-    assert_eq!(session.player_currency_quantity(395), Some(0));
+    assert_eq!(currency_qty(&session, 395), Some(0));
     assert!(!wow_world_inventory::has_currency(&session, 395, 1));
 
     session.inventory.insert_player_currency_for_test_like_cpp(
@@ -606,7 +606,7 @@ fn player_currency_helpers_match_cpp_storage_lookup() {
         },
     );
 
-    assert_eq!(session.player_currency_quantity(395), Some(42));
+    assert_eq!(currency_qty(&session, 395), Some(42));
     assert!(wow_world_inventory::has_currency(&session, 395, 42));
     assert!(!wow_world_inventory::has_currency(&session, 395, 43));
 }
@@ -676,7 +676,7 @@ fn player_currency_vendor_add_caps_and_marks_state_like_cpp() {
     assert_eq!(delta.weekly_quantity, Some(120));
     assert_eq!(delta.max_quantity, Some(150));
     assert_eq!(delta.total_earned, Some(32));
-    assert_eq!(session.player_currency_quantity(395), Some(115));
+    assert_eq!(currency_qty(&session, 395), Some(115));
     assert_eq!(
         session
             .inventory

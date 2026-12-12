@@ -99,7 +99,7 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
     session.set_spell_store(self_res_spell_store(spell_id));
     session.set_serverside_spell_store(Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()));
     session.set_spell_category_store(Arc::new(wow_data::SpellCategoryStore::from_entries([])));
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {

@@ -175,9 +175,7 @@ async fn buy_bank_slot_buys_next_slot_and_spends_money_like_cpp() {
     ]);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: banker })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 1);
     assert_eq!(session.player_gold_like_cpp(), 50);
@@ -208,18 +206,13 @@ async fn buy_bank_slot_definite_rollback_keeps_runtime_and_packets_unchanged_lik
     ]);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: banker })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
     assert_eq!(session.player_gold_like_cpp(), 150);
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .begin_like_cpp()
-            .is_ok(),
+        loot_money_tracker(&session).begin_like_cpp().is_ok(),
         "a definite rollback must reopen payout admission"
     );
     assert_eq!(
@@ -237,9 +230,7 @@ async fn buy_bank_slot_rejects_non_banker_like_cpp() {
     let creature = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 2);
     insert_banker_creature(&canonical, creature, NPCFlags1::QUEST_GIVER.bits());
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: creature })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: creature }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
     assert_eq!(session.player_gold_like_cpp(), 150);
@@ -252,9 +243,7 @@ async fn buy_bank_slot_rejects_missing_price_like_cpp() {
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
     session.set_player_bank_bag_slot_count_like_cpp(2);
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: banker })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 2);
     assert_eq!(session.player_gold_like_cpp(), 150);
@@ -616,7 +605,7 @@ async fn banker_activate_removes_feign_after_validation_before_open_like_cpp() {
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
     session.set_player_trainer_interaction_like_cpp(banker, 77);
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -651,11 +640,13 @@ async fn banker_activate_invalid_source_preserves_feign_and_provenance_like_cpp(
     insert_banker_creature(&canonical, invalid_banker, NPCFlags1::VENDOR.bits());
     session.set_player_trainer_interaction_like_cpp(active_source, 77);
 
-    session
-        .handle_banker_activate(Hello {
+    banker_activate(
+        &mut session,
+        Hello {
             unit: invalid_banker,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -679,7 +670,7 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
     let source_guid =
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 704, 7_041, 1);
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
     assert_eq!(
         session.player_interaction_source_guid_like_cpp(),
@@ -724,10 +715,10 @@ fn bank_authorization_reads_the_single_interaction_source_like_cpp() {
         "C++ CanUseBank reads SourceGuid and does not impose an interaction kind or TrainerId gate"
     );
 
-    session.set_player_interaction_source_like_cpp(vendor);
+    set_interaction_source(&mut session, vendor);
     assert!(!session.represented_can_use_current_bank_like_cpp());
 
-    session.set_player_interaction_source_like_cpp(banker);
+    set_interaction_source(&mut session, banker);
     assert!(session.represented_can_use_current_bank_like_cpp());
     assert!(session.reset_player_interaction_if_source_like_cpp(banker));
     assert!(!session.represented_can_use_current_bank_like_cpp());
@@ -741,7 +732,7 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     let source_guid =
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 708, 7_081, 1);
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
     session.set_player_inventory_persistence_port_like_cpp(
@@ -813,7 +804,7 @@ async fn storage_move_unknown_preserves_runtime_and_refuses_publication() {
     let source_guid =
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 712, 7_121, 1);
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
     let (port, requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(
@@ -875,7 +866,7 @@ async fn autostore_missing_bank_item_does_not_record_unapplied_move_like_cpp() {
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 41);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
     session
@@ -947,7 +938,7 @@ fn install_money_hook_probe(
 ) -> Arc<MoneyHookProbe> {
     let probe = Arc::new(MoneyHookProbe {
         port: Arc::clone(port),
-        tracker: session.durable_loot_money_persistence_tracker_like_cpp(),
+        tracker: loot_money_tracker(&session),
         calls: std::sync::Mutex::new(Vec::new()),
     });
     let mut registry = wow_module_api::ModuleRegistry::new();
@@ -985,9 +976,7 @@ async fn buy_bank_slot_raises_money_changed_once_after_the_commit_outside_the_fe
     session.set_player_lifecycle_port_like_cpp(port.clone());
     let probe = install_money_hook_probe(&mut session, &port);
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: banker })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert_eq!(*probe.calls.lock().unwrap(), vec![(150, 50, 1, true)]);
 }
@@ -1005,9 +994,7 @@ async fn a_rolled_back_bank_slot_purchase_raises_no_money_changed_hook() {
     session.set_player_lifecycle_port_like_cpp(port.clone());
     let probe = install_money_hook_probe(&mut session, &port);
 
-    session
-        .handle_buy_bank_slot(BuyBankSlot { guid: banker })
-        .await;
+    buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
     assert!(probe.calls.lock().unwrap().is_empty());
 }

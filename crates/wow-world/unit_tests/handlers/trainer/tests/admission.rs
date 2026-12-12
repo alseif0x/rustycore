@@ -386,9 +386,7 @@ async fn trainer_buy_requires_exact_active_provenance_before_known_spell_like_cp
 async fn generic_source_with_zero_trainer_id_is_silent_before_known_spell_like_cpp() {
     let mut fixture = trainer_fixture();
     wow_world_spell::learn_known_spell_like_cpp(&mut fixture.session, KNOWN_TRAINER_SPELL);
-    fixture
-        .session
-        .set_player_interaction_source_like_cpp(fixture.trainer);
+    set_interaction_source(&mut fixture.session, fixture.trainer);
 
     trainer_buy_spell(
         &mut fixture.session,

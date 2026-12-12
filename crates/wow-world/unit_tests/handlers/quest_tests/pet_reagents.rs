@@ -145,11 +145,7 @@ async fn pet_removal_keeps_temporary_marker_in_active_battleground_without_reage
         }),
         Some((Some(stale), 42, MISSING_SUMMON, None, Some(31)))
     );
-    assert!(
-        !session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]
@@ -202,11 +198,7 @@ async fn pet_removal_missing_summon_catalog_preserves_markers_when_no_battlegrou
         }),
         Some((Some(stale), 42, MISSING_SUMMON, Some(0), None))
     );
-    assert!(
-        !session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]
@@ -275,11 +267,7 @@ async fn pet_removal_unavailable_item_metadata_preserves_markers_and_inventory()
         }),
         Some((Some(stale), 42, SUMMON, Some(0), 0, 0))
     );
-    assert!(
-        !session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]
@@ -553,9 +541,7 @@ fn disarmed_pet_reagent_fence(
     session: &WorldSession,
 ) -> crate::session::PlayerMoneyCommitCancellationFenceLikeCpp {
     crate::session::PlayerMoneyCommitCancellationFenceLikeCpp::new_disarmed_like_cpp(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .clone(),
+        loot_money_tracker(&session).clone(),
     )
 }
 

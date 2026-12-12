@@ -137,7 +137,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         Some(test_creature_guid(77))
     );
     assert_eq!(session.known_spells_like_cpp(), &[118, 133]);
-    assert_eq!(session.player_currency_quantity(395), Some(9));
+    assert_eq!(currency_qty(&session, 395), Some(9));
     assert_eq!(session.inventory_items_like_cpp()[&23].guid, item_guid);
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid].count(),

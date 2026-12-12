@@ -328,14 +328,16 @@ fn load_represented_pet_declined_names_replaces_and_clears_row_like_cpp() {
 fn beginning_character_pet_load_replaces_pet_query_holder_rows_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    session.load_represented_pet_spell_rows_like_cpp(
+    load_pet_spells(
+        &mut session,
         42,
         [CharacterPetSpellRowLikeCpp {
             spell_id: 123,
             active: ActiveState::Enabled as u8,
         }],
     );
-    session.load_represented_pet_spell_cooldown_rows_like_cpp(
+    load_pet_spell_cds(
+        &mut session,
         42,
         [CharacterPetSpellCooldownRowLikeCpp {
             spell_id: 123,
@@ -344,7 +346,8 @@ fn beginning_character_pet_load_replaces_pet_query_holder_rows_like_cpp() {
             category_end_unix_secs: 2,
         }],
     );
-    session.load_represented_pet_spell_charge_rows_like_cpp(
+    load_pet_spell_charges(
+        &mut session,
         42,
         [CharacterPetSpellChargeRowLikeCpp {
             category_id: 7,
@@ -352,7 +355,8 @@ fn beginning_character_pet_load_replaces_pet_query_holder_rows_like_cpp() {
             recharge_end_unix_secs: 2,
         }],
     );
-    session.load_represented_pet_aura_rows_like_cpp(
+    load_pet_auras(
+        &mut session,
         42,
         [CharacterPetAuraRowLikeCpp {
             caster_guid: ObjectGuid::EMPTY,
@@ -366,7 +370,8 @@ fn beginning_character_pet_load_replaces_pet_query_holder_rows_like_cpp() {
             remain_charges: 0,
         }],
     );
-    session.load_represented_pet_aura_effect_rows_like_cpp(
+    load_pet_aura_effects(
+        &mut session,
         42,
         [CharacterPetAuraEffectRowLikeCpp {
             caster_guid: ObjectGuid::EMPTY,
@@ -463,7 +468,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
     stable.active_pets[0].as_mut().unwrap().action_bar =
         "7 2 7 1 7 0 193 12345 129 23456 1 34567 193 45678 6 2 6 1 6 0".to_string();
     session.set_represented_pet_stable_like_cpp(stable);
-    session.load_represented_pet_spell_rows_like_cpp(
+    load_pet_spells(
+        &mut session,
         42,
         [
             CharacterPetSpellRowLikeCpp {
@@ -476,7 +482,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
             },
         ],
     );
-    session.load_represented_pet_spell_cooldown_rows_like_cpp(
+    load_pet_spell_cds(
+        &mut session,
         42,
         [CharacterPetSpellCooldownRowLikeCpp {
             spell_id: 1_234,
@@ -485,7 +492,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
             category_end_unix_secs: 1_700_000_020,
         }],
     );
-    session.load_represented_pet_spell_charge_rows_like_cpp(
+    load_pet_spell_charges(
+        &mut session,
         42,
         [
             CharacterPetSpellChargeRowLikeCpp {
@@ -501,7 +509,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
         ],
     );
     let foreign_caster_guid = ObjectGuid::create_player(1, 8_422);
-    session.load_represented_pet_aura_rows_like_cpp(
+    load_pet_auras(
+        &mut session,
         42,
         [
             CharacterPetAuraRowLikeCpp {
@@ -528,7 +537,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
             },
         ],
     );
-    session.load_represented_pet_aura_effect_rows_like_cpp(
+    load_pet_aura_effects(
+        &mut session,
         42,
         [
             CharacterPetAuraEffectRowLikeCpp {

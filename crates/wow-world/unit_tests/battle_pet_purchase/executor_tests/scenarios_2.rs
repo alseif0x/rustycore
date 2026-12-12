@@ -93,9 +93,8 @@ async fn lost_journal_authority_defers_then_handoff_recovers_exactly_once_like_c
 #[tokio::test]
 async fn cancelled_during_charge_pre_commit_leaves_no_trace_like_cpp() {
     let mut fixture = saga_fixture_like_cpp(SAGA_MONEY, Vec::new()).await;
-    let money_tracker = fixture
-        .session
-        .durable_loot_money_persistence_tracker_like_cpp();
+    let money_tracker =
+        crate::handlers::test_support::session_helpers::loot_money_tracker(&fixture.session);
     fixture
         .store
         .block_next_charge_pre_apply
@@ -129,9 +128,8 @@ async fn cancelled_during_charge_pre_commit_leaves_no_trace_like_cpp() {
 #[tokio::test]
 async fn cancelled_after_charge_commit_recovers_to_paid_pet_like_cpp() {
     let mut fixture = saga_fixture_like_cpp(SAGA_MONEY, Vec::new()).await;
-    let money_tracker = fixture
-        .session
-        .durable_loot_money_persistence_tracker_like_cpp();
+    let money_tracker =
+        crate::handlers::test_support::session_helpers::loot_money_tracker(&fixture.session);
     fixture
         .store
         .block_next_charge_post_apply
@@ -259,9 +257,8 @@ async fn cancelled_before_compensation_refund_recovers_exactly_once_like_cpp() {
         saga_durable_pet_row_like_cpp(2, SAGA_SPECIES, None),
     ];
     let mut fixture = saga_fixture_like_cpp(SAGA_MONEY, seeded).await;
-    let money_tracker = fixture
-        .session
-        .durable_loot_money_persistence_tracker_like_cpp();
+    let money_tracker =
+        crate::handlers::test_support::session_helpers::loot_money_tracker(&fixture.session);
     seed_third_pet_into_persistence_like_cpp(&fixture);
     fixture
         .store
@@ -318,9 +315,8 @@ async fn cancelled_after_compensation_refund_stays_refunded_once_like_cpp() {
         saga_durable_pet_row_like_cpp(2, SAGA_SPECIES, None),
     ];
     let mut fixture = saga_fixture_like_cpp(SAGA_MONEY, seeded).await;
-    let money_tracker = fixture
-        .session
-        .durable_loot_money_persistence_tracker_like_cpp();
+    let money_tracker =
+        crate::handlers::test_support::session_helpers::loot_money_tracker(&fixture.session);
     seed_third_pet_into_persistence_like_cpp(&fixture);
     fixture
         .store

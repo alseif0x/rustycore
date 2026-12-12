@@ -201,7 +201,7 @@ fn narrow_spell_queries_match_full_snapshot_for_active_and_detached_owner() {
             );
             let calls = std::cell::Cell::new(0);
             assert_eq!(
-                session.with_player_spell_runtime_like_cpp(|runtime| {
+                with_spell_runtime(&session, |runtime| {
                     calls.set(calls.get() + 1);
                     assert!(manager.try_lock().is_err());
                     runtime.known_spells_like_cpp().len()
@@ -236,9 +236,7 @@ fn narrow_spell_queries_reject_stale_and_missing_owner_without_fabricated_author
             session.core.canonical_map_manager = None;
         }
         assert_eq!(
-            session.with_player_spell_runtime_like_cpp(|_| panic!(
-                "unresolved owner must not run query"
-            )),
+            with_spell_runtime(&session, |_| panic!("unresolved owner must not run query")),
             None::<()>
         );
         assert_eq!(session.resolved_known_spells_like_cpp(), None);

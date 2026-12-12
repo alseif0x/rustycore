@@ -189,7 +189,7 @@ async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_
     session.set_player_guid(Some(player_guid));
     session.set_player_gold_like_cpp(100);
     session.set_loot_money_persistence_test_result_like_cpp(false);
-    let tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let tracker = loot_money_tracker(&session);
 
     assert_eq!(
         session
@@ -206,7 +206,7 @@ async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_
 #[tokio::test]
 async fn indeterminate_money_state_blocks_full_save_reconciliation_like_cpp() {
     let (mut session, _, _) = make_session();
-    let tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let tracker = loot_money_tracker(&session);
     tracker.mark_indeterminate_like_cpp();
 
     assert!(

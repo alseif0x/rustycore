@@ -14,13 +14,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/player_test_shims.rs",
-      "observed_lines": 142,
-      "ceiling_lines": 142,
-      "split": "cfg(test) method-syntax entry points for the player combat bodies moved to wow-world-entities (#1363 slice 7a) the pet bodies moved to wow-world-lifecycle (pet_session), including the six pet row-loader entry points that left unit_tests/session/pet_loading/f3_shims.rs, and the loot-money tracker read whose LootCxRef facade retired when the battle-pet purchase saga moved, mounted from handlers/mod.rs outside the session and character hotspot trees and marked #![cfg(test)] so the classifier counts it as test code, so the scenarios keep their method syntax without growing those hotspots' test lines. 2026-10-13 #1363 slice 7a: ratcheted at the live value from creation; each method is a one-call forward to the moved free function. Retire it by converting the scenario call sites to free-function calls in a slice that reviews those test ceilings; no growth is permitted from here. 2026-10-17 #1363 final cleanup: tightened 150 -> 142 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/battle_pet_test_shims.rs",
       "observed_lines": 577,
       "ceiling_lines": 577,
@@ -35,13 +28,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/vendor_test_shims.rs",
-      "observed_lines": 137,
-      "ceiling_lines": 137,
-      "split": "cfg(test) method-syntax entry points for the vendor and bank bodies moved to wow-world-inventory (vendor_session, #1363 slice 8b): handle_buy_item, handle_repair_item and handle_buy_bank_slot (moved verbatim from the cfg(test) impls of handlers/character/{vendor/buy,vendor,bank}.rs), handle_banker_activate and update_vendor_item_current_count, plus seven one-statement wrappers (has_item_count_direct_inventory, plan_destroy_item_count_direct_inventory, set_buyback_slot_metadata_like_cpp, resolved_buyback_price_like_cpp, resolved_player_bank_bag_slot_count_like_cpp, set_inventory_item_object_slot, send_sell_error) moved verbatim from handlers/character/items.rs and session/{buyback_adapter,player_items/bank,player_items/storage_slots,publication/operations}.rs because only the scenarios call them once the moved bodies make the split or core call through the host. Mounted from handlers/mod.rs outside the character and session hotspot trees and marked #![cfg(test)] so the classifier counts it as test code. 2026-10-13 #1363 slice 8b: ratcheted at the live value from creation. Retire it by converting the scenario call sites to free-function and split calls; no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/item_test_shims.rs",
       "observed_lines": 210,
       "ceiling_lines": 210,
@@ -53,13 +39,6 @@
       "observed_lines": 219,
       "ceiling_lines": 219,
       "split": "cfg(test) method-syntax entry points for the character login-load bodies moved to wow-world-character (login_session, #1363 slice 8d): handle_logout_request, test_load_initial_world_states_for_login_like_cpp and send_initial_packets_after_add_to_map (moved verbatim from the cfg(test) methods of handlers/character/{world_entry,world_entry/initial_packets,session_state}.rs, now naming the moved free functions), sixteen one-call forwards to the moved free functions the scenarios call (abort/continue/retry/repair/delete/seed login recovery, the corpse, customization and default-graveyard loads, the persisted transport resolve, the hearth handler, the login combat stats, the login packet prelude, the before-add burst, the login sequence, the realm-characters refresh and the post-add entry zone), plus nine one-statement wrappers (send_account_heirlooms_like_cpp, load_represented_cuf_profile_like_cpp, represented_load_cuf_profiles_packet_like_cpp, set_loaded_player_customizations_like_cpp, send_favorite_appearances_like_cpp, mark_represented_equipment_sets_loaded_like_cpp, represented_load_equipment_set_packet_like_cpp, insert_buyback_item_like_cpp, complete_player_equipment_inventory_authority_load_like_cpp) moved verbatim from session/{lifecycle_ops/operations,persistence/load,player_items/appearance,player_items/equipment_sets,player_items/items,player_items/persistence_load}.rs because only the scenarios call them once the moved bodies make the same split and state call through the host. Mounted from handlers/mod.rs outside the character and session hotspot trees and marked #![cfg(test)] so the classifier counts it as test code. 2026-10-13 #1363 slice 8d: ratcheted at the live value from creation. Retire it by converting the scenario call sites to free-function and split calls; no growth is permitted from here. 2026-10-17 #1363 final cleanup: tightened 386 -> 214 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here. 2026-10-28 #43 composition review: 214 -> 219 (+5). The existing logout test forward now supplies the borrowed resurrection catalogs, and the existing post-add forward returns the real bool outcome. No new test entry or production authority is added. Keeping this adapter beside its current callers avoids changing the scenarios during the behavior repair; retire it by explicit catalog/free-function calls at the existing #584 C4 checkpoint. Exact ceiling, no further growth.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/login_data_gossip_test_shims.rs",
-      "observed_lines": 128,
-      "ceiling_lines": 128,
-      "split": "cfg(test) method-syntax entry points for the login data and gossip bodies moved to wow-world-character (#1363 slice 8e): handle_binder_activate (moved verbatim from the cfg(test) method of handlers/character/gossip.rs, now naming the moved free function), seven one-call forwards to the moved free functions the scenarios call (handle_gossip_hello, handle_gossip_select_option, build_gossip_menu, skill_rewarded_quest_fallback_allowed_like_cpp, skill_rewarded_spell_changes_for_login_like_cpp, load_character_spell_history_packets_like_cpp, load_active_player_trait_configs_like_cpp), plus five one-statement wrappers (mark_represented_character_spell_cooldowns_loaded_like_cpp, record_loaded_character_spell_cooldown_like_cpp, mark_represented_character_spell_charges_loaded_like_cpp, record_loaded_character_spell_charge_like_cpp, set_player_interaction_source_like_cpp) moved verbatim from session/{spell_state/cooldown,spell_state/spell,npc_interaction}.rs because only the scenarios call them once the moved bodies make the same split and state call through the host. Mounted from handlers/mod.rs outside the character and session hotspot trees and marked #![cfg(test)] so the classifier counts it as test code. 2026-10-13 #1363 slice 8e: ratcheted at the live value from creation. Retire it by converting the scenario call sites to free-function and split calls; no growth is permitted from here. 2026-10-17 #1363 final cleanup: tightened 141 -> 128 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {
@@ -95,13 +74,6 @@
       "observed_lines": 154,
       "ceiling_lines": 154,
       "split": "cfg(test) method-syntax entry points for the player-item builders, planning and committed publications moved to wow-world-application and wow-world-inventory (#1363 slice 12b1b): one-call forwards to the moved functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12b2b: row added under the shim physical-row convention (every handlers/*_test_shims.rs carries a ratcheting row at its live value from creation, enforced by session_method_index.py check); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 233 -> 154 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/session_leftovers_test_shims.rs",
-      "observed_lines": 128,
-      "ceiling_lines": 128,
-      "split": "cfg(test) method-syntax entry points for the session leftovers moved in #1363 slice 12b7 to wow-world-application, wow-world-spell, wow-world-instances, wow-world-inventory and wow-world-loot-ops: one-call forwards the scenarios call, the cancel split forward and the two mount-capability wrappers whose only callers are scenarios, and the realm-id forward. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b7: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 155 -> 128 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {

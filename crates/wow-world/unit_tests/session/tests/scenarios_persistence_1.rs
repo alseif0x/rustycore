@@ -11,7 +11,7 @@ async fn save_first_durable_money_completion_preserves_and_drains_money_event() 
     let player_guid = ObjectGuid::create_player(1, 70_003);
     session.set_player_guid(Some(player_guid));
     session.set_player_gold_like_cpp(100);
-    let tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let tracker = loot_money_tracker(&session);
     let mut worker = tracker.begin_like_cpp().expect("payout admitted first");
     let applied = Arc::new(AtomicBool::new(false));
     let published = Arc::new(AtomicBool::new(false));

@@ -23,12 +23,12 @@ fn character_login_claim_allows_only_one_live_session_like_cpp() {
 fn logout_closes_old_money_tracker_and_character_select_rotates_fresh_tracker() {
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 70_001)));
-    let old_tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let old_tracker = loot_money_tracker(&session);
 
     session.set_player_logout_like_cpp(true);
     assert!(old_tracker.begin_like_cpp().is_err());
     session.set_player_guid(None);
-    let fresh_tracker = session.durable_loot_money_persistence_tracker_like_cpp();
+    let fresh_tracker = loot_money_tracker(&session);
 
     assert!(!Arc::ptr_eq(&old_tracker, &fresh_tracker));
     assert!(old_tracker.begin_like_cpp().is_err());
@@ -250,35 +250,27 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
     ));
 
     assert_eq!(
-        session
-            .represented_mount_capability_for_type_from_session_like_cpp(7, None)
-            .map(|capability| capability.id),
+        mount_cap_from_session(&session, 7, None).map(|capability| capability.id),
         Some(11)
     );
     session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 74)]));
-    assert!(
-        session
-            .represented_mount_capability_for_type_from_session_like_cpp(7, None)
-            .is_none()
-    );
+    assert!(mount_cap_from_session(&session, 7, None).is_none());
     assert_eq!(
-        session
-            .represented_mount_capability_selection_for_type_like_cpp(
-                7,
-                u32::from(session.player_skill_value_like_cpp(SKILL_RIDING_LIKE_CPP)),
-                None,
-                false,
-                false,
-            )
-            .unwrap_err(),
+        mount_cap_selection_for_type(
+            &session,
+            7,
+            u32::from(session.player_skill_value_like_cpp(SKILL_RIDING_LIKE_CPP)),
+            None,
+            false,
+            false,
+        )
+        .unwrap_err(),
         wow_data::MountCapabilityRejectLikeCpp::RidingSkill
     );
     session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
     session.set_known_spells_like_cpp(vec![]);
     assert_eq!(
-        session
-            .represented_mount_capability_selection_for_type_like_cpp(7, 75, None, false, false)
-            .unwrap_err(),
+        mount_cap_selection_for_type(&session, 7, 75, None, false, false).unwrap_err(),
         wow_data::MountCapabilityRejectLikeCpp::KnownSpell
     );
 }

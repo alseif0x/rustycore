@@ -4,7 +4,7 @@ use super::*;
 async fn health_aura_state_changes_only_in_the_current_admitted_unit_phase() {
     for (dead, stale) in [(false, false), (true, false), (false, true)] {
         let (mut session, admission, _packet_tx, _send_rx) = logged_in_recovery_session();
-        session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+        mark_spell_cooldowns_loaded(&mut session);
         session
             .core
             .with_owned_player_mut_like_cpp(|player| {

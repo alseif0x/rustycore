@@ -131,7 +131,8 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
 
     // First second: the two-second publication boundary has not been reached,
     // so the value changes without an SMSG_POWER_UPDATE.
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         None,
@@ -147,7 +148,8 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
     );
 
     // Second second: the boundary is crossed and the packet is sent.
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         None,
@@ -187,7 +189,8 @@ fn mana_regeneration_tick_uses_interrupted_rate_under_the_mp5_rule_like_cpp() {
     publish_mana_regen_snapshot_like_cpp(&mut session, 10.0, 4.0);
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         None,
@@ -325,7 +328,8 @@ fn food_emote_visual_prefers_standing_food_aura_like_cpp() {
 
     // Four seconds stay below the independent five-second emote window.
     for _ in 0..4 {
-        session.tick_player_regeneration_like_cpp(
+        tick_player_regen(
+            &mut session,
             1_000,
             &power_types,
             None,
@@ -337,7 +341,8 @@ fn food_emote_visual_prefers_standing_food_aura_like_cpp() {
         "the food emote waits for its own five-second timer"
     );
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         None,
@@ -374,7 +379,8 @@ fn drink_emote_visual_uses_standing_power_regen_aura_like_cpp() {
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
     for _ in 0..5 {
-        session.tick_player_regeneration_like_cpp(
+        tick_player_regen(
+            &mut session,
             1_000,
             &power_types,
             None,
@@ -411,7 +417,8 @@ fn food_emote_visual_skips_auras_without_standing_interrupt_flag_like_cpp() {
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
     for _ in 0..6 {
-        session.tick_player_regeneration_like_cpp(
+        tick_player_regen(
+            &mut session,
             1_000,
             &power_types,
             None,
