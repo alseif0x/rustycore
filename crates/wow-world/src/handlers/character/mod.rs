@@ -54,7 +54,6 @@ use wow_constants::{InventoryType, ItemFieldFlags, ItemVendorType, PowerType};
 #[cfg(test)]
 use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
-use wow_crypto::rsa_sign::rsa_sign_connect_to;
 #[cfg(test)]
 use wow_data::{PlayerCreateInfoLikeCpp, PlayerCreatePositionLikeCpp};
 // Test-only: its production caller moved to `wow-world-character` (#1263 F5, #1363 A5).

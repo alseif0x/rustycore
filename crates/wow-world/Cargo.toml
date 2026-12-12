@@ -36,7 +36,6 @@ num-traits = { workspace = true }
 rand = { workspace = true }
 tracing = { workspace = true }
 wow-core = { workspace = true }
-wow-crypto = { workspace = true }
 wow-constants = { workspace = true }
 wow-ai = { workspace = true }
 wow-chat = { workspace = true }

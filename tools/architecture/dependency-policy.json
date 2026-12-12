@@ -467,12 +467,6 @@
     },
     {
       "from": "wow-world",
-      "to": "wow-crypto",
-      "tracking_issue": 584,
-      "reason": "The mixed world application crate still performs protocol crypto work."
-    },
-    {
-      "from": "wow-world",
       "to": "wow-data",
       "tracking_issue": 584,
       "reason": "The mixed world application crate still reads concrete static-data stores."
