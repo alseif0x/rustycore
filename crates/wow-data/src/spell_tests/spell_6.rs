@@ -73,6 +73,13 @@ fn spell_family_name_sql_u16_maps_without_change() {
 }
 #[test]
 fn implicit_proc_aura_info_matches_cpp_trigger_table() {
+    assert_eq!(aura_types::SPELL_AURA_NONE, 0);
+    assert_eq!(aura_types::SPELL_AURA_DUMMY, 4);
+    assert_eq!(SPELL_AURA_DUMMY_LIKE_CPP, 4);
+    assert_eq!(
+        implicit_proc_aura_info_like_cpp(aura_types::SPELL_AURA_NONE),
+        None
+    );
     assert_eq!(
         implicit_proc_aura_info_like_cpp(aura_types::SPELL_AURA_DUMMY),
         Some(ImplicitProcAuraInfoLikeCpp {

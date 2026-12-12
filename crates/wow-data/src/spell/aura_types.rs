@@ -3,7 +3,10 @@
 //! Every value is unchanged.
 
 pub const SPELL_AURA_CONTROL_VEHICLE: i32 = 236;
-pub const SPELL_AURA_DUMMY: i32 = 0;
+/// C++ `AuraType::SPELL_AURA_NONE` (`SpellAuraDefines.h:95`).
+pub const SPELL_AURA_NONE: i32 = 0;
+/// C++ `AuraType::SPELL_AURA_DUMMY` (`SpellAuraDefines.h:99`).
+pub const SPELL_AURA_DUMMY: i32 = 4;
 /// C++ `AuraType::SPELL_AURA_SCHOOL_ABSORB`.
 pub const SPELL_AURA_SCHOOL_ABSORB: i32 = 69;
 /// C++ `AuraType::SPELL_AURA_MANA_SHIELD` (`SpellAuraDefines.h:192`), resolved
