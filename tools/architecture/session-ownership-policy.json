@@ -214,14 +214,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::canonical_objects_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::character::account",
           "trait_path": null,
           "cfg": [],
@@ -811,14 +803,6 @@
           "trait_path": "OpenItemHostLikeCpp",
           "cfg": [],
           "source_class": "production"
-        },
-        {
-          "module": "crate::handlers::open_item_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
         },
         {
           "module": "crate::handlers::pets::battle_pet_host",
@@ -2366,22 +2350,6 @@
           "name": "handle_calendar_get_num_pending",
           "visibility": "pub (crate)",
           "signature": "async fn handle_calendar_get_num_pending (& mut self , _pkt : wow_packet :: WorldPacket ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::canonical_objects_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "visible_dynamic_objects_from_canonical_map_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn visible_dynamic_objects_from_canonical_map_like_cpp (& self , map_id : u16 , position : & wow_core :: Position , visibility_radius : f32 ,) -> Option < Vec < wow_packet :: packets :: update :: DynamicObjectCreateData > >",
           "cfg": [
             "cfg (test)"
           ],
@@ -12296,38 +12264,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::open_item_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_open_item",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_open_item (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::open_item_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "item_template_lock_id",
-          "visibility": "pub (crate)",
-          "signature": "fn item_template_lock_id (& self , item_id : u32) -> Option < u16 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {

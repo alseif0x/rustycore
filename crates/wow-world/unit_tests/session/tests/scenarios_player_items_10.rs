@@ -5,6 +5,11 @@
 
 use super::*;
 
+async fn open_slot_23(session: &mut WorldSession) {
+    let pkt = WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]);
+    wow_world_loot_ops::handle_open_item(session, pkt).await;
+}
+
 #[test]
 fn open_item_wrapped_gift_row_helper_updates_runtime_and_top_level_metadata_like_cpp() {
     let (mut session, _, _) = make_session();
@@ -116,9 +121,7 @@ async fn open_item_wrapped_locked_template_returns_item_locked_like_cpp() {
         item.force_state(ItemUpdateState::Unchanged);
     }
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    open_slot_23(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -146,9 +149,7 @@ async fn open_item_locked_container_returns_item_locked_like_cpp() {
     install_lock_store(&mut session, 123);
     insert_open_item_top_level(&mut session, player_guid, 23, item_guid, 700, false);
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    open_slot_23(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -174,9 +175,7 @@ async fn open_item_unlocked_locked_template_continues_like_cpp() {
     install_lock_store(&mut session, 123);
     insert_open_item_top_level(&mut session, player_guid, 23, item_guid, 700, true);
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    open_slot_23(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);
@@ -199,9 +198,7 @@ async fn open_item_unknown_lock_id_returns_item_locked_like_cpp() {
     session.set_lock_store(Arc::new(LockStore::from_entries([])));
     insert_open_item_top_level(&mut session, player_guid, 23, item_guid, 700, true);
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    open_slot_23(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -233,9 +230,7 @@ async fn open_item_missing_runtime_object_fails_closed_like_cpp() {
             .inventory_item_object_contains_for_test_like_cpp(&item_guid)
     );
 
-    session
-        .handle_open_item(WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]))
-        .await;
+    open_slot_23(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(

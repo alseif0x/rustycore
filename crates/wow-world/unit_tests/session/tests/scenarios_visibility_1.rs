@@ -332,9 +332,10 @@ fn visible_dynamic_objects_skip_not_in_world_canonical_objects_like_cpp() {
         .object_mut()
         .remove_from_world();
 
-    let visible = session
-        .visible_dynamic_objects_from_canonical_map_like_cpp(571, &position, 100.0)
-        .expect("canonical map");
+    let visible = wow_world_entities::visible_dynamic_objects_from_canonical_map_like_cpp(
+        &session, 571, &position, 100.0,
+    )
+    .expect("canonical map");
 
     assert_eq!(visible.len(), 1);
     assert_eq!(visible[0].guid, in_world_guid);
