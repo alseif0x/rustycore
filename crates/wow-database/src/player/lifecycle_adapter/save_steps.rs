@@ -175,6 +175,12 @@ pub(super) enum PlayerCharacterSaveStepLikeCpp {
         item_guid_binary: [u8; 16],
         spell_id: u32,
     },
+    DeleteAllPlayerAuras {
+        guid: u64,
+    },
+    DeleteAllPlayerAuraEffects {
+        guid: u64,
+    },
     DeleteLifecycleAuraFamilyBySpell {
         guid: u64,
         spell_id: u32,
@@ -627,6 +633,16 @@ pub(super) fn player_character_save_statement_like_cpp(
             *item_guid_binary,
             *spell_id,
         ),
+        Step::DeleteAllPlayerAuras { guid } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::DEL_CHAR_AURA);
+            stmt.set_u64(0, *guid);
+            stmt
+        }
+        Step::DeleteAllPlayerAuraEffects { guid } => {
+            let mut stmt = PreparedStatement::for_statement(CharStatements::DEL_CHAR_AURA_EFFECT);
+            stmt.set_u64(0, *guid);
+            stmt
+        }
         Step::DeleteLifecycleAuraFamilyBySpell { guid, spell_id } => {
             lifecycle_auras::delete_by_spell(*guid, *spell_id)
         }

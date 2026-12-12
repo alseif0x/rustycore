@@ -143,6 +143,7 @@ fn character_save_adapter_preserves_the_frozen_statement_order_like_cpp() {
         currencies: None,
         resurrection_sickness: None,
         ghost_wisp: None,
+        general_auras: None,
         spells: Some(PlayerSpellSaveGroupLikeCpp::Complete {
             rows: vec![PlayerSpellSaveLikeCpp {
                 spell_id: 100,
@@ -922,5 +923,97 @@ fn save_traits_emits_exact_cpp_statement_order_and_type_null_bindings() {
     assert_eq!(
         trait_statements[12].params(),
         &[SqlParam::U64(1), SqlParam::I32(40)]
+    );
+}
+
+#[test]
+fn general_auras_save_deletes_all_player_auras_and_inserts_merged_families_like_cpp() {
+    let mut request = minimal_character_request();
+    let caster = [0x11; 16];
+    let item = [0; 16];
+    request.general_auras = Some(vec![PlayerLifecycleAuraFamilySave {
+        spell_id: 21_562,
+        caster_guid_binary: caster,
+        item_guid_binary: item,
+        auras: vec![PlayerLifecycleAuraSave {
+            difficulty: 0,
+            stack_count: 1,
+            max_duration: 1_800_000,
+            remaining_duration: 1_200_000,
+            charges: 0,
+            recalculate_mask: 0x1,
+            cast_item_id: 0,
+            cast_item_level: -1,
+            effects: vec![PlayerLifecycleAuraEffectSave {
+                index: 0,
+                amount: 165,
+                base_amount: 165,
+            }],
+        }],
+    }]);
+    request.resurrection_sickness = Some(PlayerLifecycleAuraSpellSave {
+        spell_id: 15_007,
+        families: vec![PlayerLifecycleAuraFamilySave {
+            spell_id: 15_007,
+            caster_guid_binary: [0x22; 16],
+            item_guid_binary: item,
+            auras: vec![PlayerLifecycleAuraSave {
+                difficulty: 0,
+                stack_count: 1,
+                max_duration: 600_000,
+                remaining_duration: 500_000,
+                charges: 0,
+                recalculate_mask: 0x1,
+                cast_item_id: 0,
+                cast_item_level: -1,
+                effects: vec![PlayerLifecycleAuraEffectSave {
+                    index: 0,
+                    amount: -75,
+                    base_amount: -75,
+                }],
+            }],
+        }],
+    });
+    request.ghost_wisp = Some(Vec::new());
+
+    let statements = player_character_save_statements_like_cpp(&request);
+    let aura_statements = statements
+        .iter()
+        .filter(|stmt| stmt.sql().contains("character_aura"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        aura_statements
+            .iter()
+            .map(|stmt| stmt.sql())
+            .collect::<Vec<_>>(),
+        vec![
+            CharStatements::DEL_CHAR_AURA_EFFECT.sql(),
+            CharStatements::DEL_CHAR_AURA.sql(),
+            CharStatements::INS_AURA.sql(),
+            CharStatements::INS_AURA_EFFECT.sql(),
+            CharStatements::INS_AURA.sql(),
+            CharStatements::INS_AURA_EFFECT.sql(),
+        ],
+        "C++ Player::_SaveAuras deletes all player aura effects then auras, then inserts merged families in spell order"
+    );
+    // Deterministic spell-ID sort puts 15007 before 21562.
+    assert_eq!(aura_statements[2].params()[3], crate::SqlParam::U32(15_007));
+    assert_eq!(aura_statements[4].params()[3], crate::SqlParam::U32(21_562));
+
+    // Empty general_auras + empty selected auras still deletes stale persisted rows.
+    let mut empty_request = minimal_character_request();
+    empty_request.general_auras = Some(Vec::new());
+    let empty_statements = player_character_save_statements_like_cpp(&empty_request);
+    let empty_aura_sql = empty_statements
+        .iter()
+        .filter(|stmt| stmt.sql().contains("character_aura"))
+        .map(PreparedStatement::sql)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        empty_aura_sql,
+        vec![
+            CharStatements::DEL_CHAR_AURA_EFFECT.sql(),
+            CharStatements::DEL_CHAR_AURA.sql(),
+        ]
     );
 }

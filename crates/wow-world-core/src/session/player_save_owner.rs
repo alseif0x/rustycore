@@ -40,6 +40,7 @@ use crate::session::persistence_capabilities::{
 use crate::session::{RepresentedPlayerSkillStateLikeCpp, SessionCore};
 
 mod currency;
+mod general_auras;
 mod ghost_wisp;
 #[path = "player_save_owner/inventory.rs"]
 mod item_capture;
@@ -723,6 +724,14 @@ fn request(
     let resurrection_sickness =
         resurrection_sickness::capture(player, chr_races_store, spell_store, difficulty_store);
     let ghost_wisp = ghost_wisp::capture(player, spell_store, difficulty_store);
+    let general_auras = general_auras::capture(
+        player,
+        chr_races_store,
+        spell_store,
+        difficulty_store,
+        resurrection_sickness.as_ref(),
+        ghost_wisp.as_ref(),
+    );
 
     let spell_runtime = Some(&game.spells);
     let spells = if let Some(spells) = (game.spells.rows_loaded_like_cpp()
@@ -1147,6 +1156,7 @@ fn request(
         currencies,
         resurrection_sickness,
         ghost_wisp,
+        general_auras,
         spells,
         skills,
         glyphs,
