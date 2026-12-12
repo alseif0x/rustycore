@@ -45,12 +45,11 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    first
-        .mutate_world_creature(owner, |creature| {
-            creature.set_corpse_delay(120, false);
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-        })
-        .unwrap();
+    mut_creature(&mut first, owner, |creature| {
+        creature.set_corpse_delay(120, false);
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+    })
+    .unwrap();
 
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
@@ -123,11 +122,10 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
         "the pre-COMMIT route survives request timeout and CMSG_LOOT_RELEASE"
     );
     assert!(
-        !first
-            .mutate_world_creature(owner, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        !mut_creature(&mut first, owner, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "completion must run AllLootRemovedFromCorpse without an active view"
     );
 }
@@ -139,11 +137,10 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
         ));
     let _ = drain_server_opcodes_like_cpp(&first_rx);
     let _ = drain_server_opcodes_like_cpp(&second_rx);
-    first
-        .mutate_world_creature(owner, |creature| {
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-        })
-        .unwrap();
+    mut_creature(&mut first, owner, |creature| {
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+    })
+    .unwrap();
 
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
@@ -200,11 +197,10 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
     assert_eq!(result, MasterLootGiveResult::Stored);
     assert_eq!(grants.load(Ordering::SeqCst), 1);
     assert!(
-        first
-            .mutate_world_creature(owner, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        mut_creature(&mut first, owner, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "the detached winner cannot finish lifecycle while the original viewer remains open"
     );
     assert_eq!(
@@ -218,11 +214,10 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
 
     loot_release(&mut first, loot_release_packet(owner)).await;
     assert!(
-        !first
-            .mutate_world_creature(owner, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        !mut_creature(&mut first, owner, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "the final real viewer release performs the ordinary C++ corpse transition"
     );
 }
@@ -290,12 +285,11 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    first
-        .mutate_world_creature(owner, |creature| {
-            creature.set_corpse_delay(120, false);
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-        })
-        .unwrap();
+    mut_creature(&mut first, owner, |creature| {
+        creature.set_corpse_delay(120, false);
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+    })
+    .unwrap();
 
     let authority =
         expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
@@ -375,11 +369,10 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
         "the material batch publishes the original roll removal exactly once"
     );
     assert!(
-        !first
-            .mutate_world_creature(owner, |creature| {
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
-            })
-            .unwrap(),
+        !mut_creature(&mut first, owner, |creature| {
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature)
+        })
+        .unwrap(),
         "post-COMMIT completion must finish the corpse lifecycle without an active view"
     );
 }
@@ -400,11 +393,9 @@ async fn dungeon_encounter_builds_independent_unlocked_personal_pools_like_cpp()
             },
         ])));
     let encounter_id = 733;
-    fixture
-        .session
-        .mutate_world_creature(fixture.owner_guid, |creature| {
-            creature.ai_ownership_mut().dungeon_encounter_id = encounter_id;
-        });
+    mut_creature(&mut fixture.session, fixture.owner_guid, |creature| {
+        creature.ai_ownership_mut().dungeon_encounter_id = encounter_id;
+    });
     fixture
         .session
         .loot

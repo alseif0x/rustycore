@@ -253,13 +253,12 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
     );
 
     // 3. Move target to 4.8yd: inside melee range (5.0yd), too close for ranged min (5 + 5 = 10yd)
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(4.8, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(4.8, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, 135, 3, None)
@@ -282,13 +281,12 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
     assert!(find_cast_failed(&frames).is_none());
 
     // Move target to 6.0yd > 5.0yd melee range -> OutOfRange
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(6.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(6.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 5, None)
@@ -346,13 +344,12 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
     assert!(has_opcode(&start_frames, ServerOpcodes::SpellStart));
 
     // Target moves to 35.0yd: maxRange = 30 + 3 = 33, launch tolerance +3.3 => 36.3yd -> allowed!
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(35.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(35.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     session
         .mutate_cast_execution_like_cpp(|exec| {
             if let Some(active) = exec.active.as_mut() {
@@ -368,13 +365,12 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
     );
 
     // Prepare another cast at 25yd, then move target to 45yd (> 36.3yd) -> fails at launch!
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(25.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(25.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 11, None)
@@ -382,13 +378,12 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
     session.tick_pending_spell_cast_request_like_cpp().await;
     let _ = drain_frames(&send_rx);
 
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(45.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(45.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     session
         .mutate_cast_execution_like_cpp(|exec| {
             if let Some(active) = exec.active.as_mut() {
@@ -456,13 +451,12 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
     );
 
     // Behind caster but within IsWithinBoundaryRadius (1.5yd <= MIN_MELEE_REACH 2.0) -> allowed!
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(-1.5, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(-1.5, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 21, None)
@@ -472,13 +466,12 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
 
     // In front at +10yd -> allowed!
-    session
-        .mutate_world_creature(target_guid, |c| {
-            c.unit_mut()
-                .world_mut()
-                .relocate(Position::new(10.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, target_guid, |c| {
+        c.unit_mut()
+            .world_mut()
+            .relocate(Position::new(10.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 22, None)

@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::{known_spells, learn_dep_spell};
 
 #[tokio::test]
 async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
@@ -144,7 +145,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
             .any(|packet| *packet == update_talent_data_pkt(&session).to_bytes()),
         "C++ sends SendTalentsInfoData after LearnTalent"
     );
-    assert!(session.known_spells_like_cpp().contains(&50_101));
+    assert!(known_spells(&session).contains(&50_101));
 
     session.set_represented_at_login_flags_like_cpp(
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
@@ -203,7 +204,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         "C++ skips criteria updates when noCost=true"
     );
     assert!(
-        !session.known_spells_like_cpp().contains(&50_101),
+        !known_spells(&session).contains(&50_101),
         "C++ ResetTalents(true) still removes active talents"
     );
 }
@@ -212,7 +213,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
 async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     session.set_known_spells_like_cpp(vec![118, 133, 19740]);
-    session.learn_dependent_known_spell_like_cpp(19740);
+    learn_dep_spell(&mut session, 19740);
     session.set_represented_at_login_flags_like_cpp(
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_SPELLS_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
@@ -239,7 +240,7 @@ async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp(
         "C++ SendNotification(LANG_RESET_SPELLS) should be emitted once"
     );
     assert!(
-        session.known_spells_like_cpp().is_empty(),
+        known_spells(&session).is_empty(),
         "C++ ResetSpells(false) removes every spell in the copied PlayerSpellMap before relearning defaults"
     );
     assert_eq!(
@@ -298,7 +299,7 @@ async fn login_spell_reset_relearns_quest_rewarded_spells_like_cpp() {
         .expect("C++ still notifies after ResetSpells");
 
     assert_eq!(
-        session.known_spells_like_cpp(),
+        known_spells(&session),
         &[learned_spell_id],
         "C++ LearnQuestRewardedSpells casts the reward spell when it teaches a missing quest-rewarded ability"
     );
@@ -342,7 +343,7 @@ async fn login_spell_reset_skips_quest_reward_spell_without_rewarded_skill_abili
         .expect("C++ still notifies after ResetSpells");
 
     assert!(
-        session.known_spells_like_cpp().is_empty(),
+        known_spells(&session).is_empty(),
         "C++ LearnQuestRewardedSpells requires SKILL_LINE_ABILITY_REWARDED_FROM_QUEST for missing first learned spell"
     );
 }
@@ -442,7 +443,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
         .player_quest_gameplay_snapshot_like_cpp()
         .expect("canonical Player quest state");
     assert!(
-        session.known_spells_like_cpp().is_empty(),
+        known_spells(&session).is_empty(),
         "RewardSpell=-1 removes source auras and returns without relearning spells"
     );
     assert!(!quests_after.statuses_like_cpp().contains_key(&quest_id));
@@ -746,7 +747,7 @@ async fn learn_talent_rejects_invalid_learn_spell_trigger_like_cpp() {
             .is_empty(),
         "C++ SpellMgr::IsSpellValid rejects SPELL_EFFECT_LEARN_SPELL when TriggerSpell is missing"
     );
-    assert!(!session.known_spells_like_cpp().contains(&50_101));
+    assert!(!known_spells(&session).contains(&50_101));
 }
 
 #[tokio::test]
@@ -772,9 +773,9 @@ async fn learn_talent_learns_active_talent_spell_and_trigger_like_cpp() {
             .expect("C++ sends talent data after AddTalent succeeds")
             .is_empty()
     );
-    assert!(session.known_spells_like_cpp().contains(&50_101));
+    assert!(known_spells(&session).contains(&50_101));
     assert!(
-        session.known_spells_like_cpp().contains(&60_101),
+        known_spells(&session).contains(&60_101),
         "C++ Player::AddTalent learns the talent spell, whose LearnSpell effect teaches TriggerSpell"
     );
 }
@@ -799,23 +800,23 @@ async fn learn_talent_upgrade_removes_previous_rank_spell_and_trigger_like_cpp()
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
     assert!(!send_rx.try_recv().expect("rank 0 learn sends").is_empty());
-    assert!(session.known_spells_like_cpp().contains(&50_101));
-    assert!(session.known_spells_like_cpp().contains(&60_101));
+    assert!(known_spells(&session).contains(&50_101));
+    assert!(known_spells(&session).contains(&60_101));
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 1))
         .await;
 
     assert!(!send_rx.try_recv().expect("rank 1 learn sends").is_empty());
     assert!(
-        !session.known_spells_like_cpp().contains(&50_101),
+        !known_spells(&session).contains(&50_101),
         "C++ Player::AddTalent removes the previous rank spell before learning the new rank"
     );
     assert!(
-        !session.known_spells_like_cpp().contains(&60_101),
+        !known_spells(&session).contains(&60_101),
         "C++ Player::AddTalent removes direct LearnSpell triggers from the previous rank"
     );
-    assert!(session.known_spells_like_cpp().contains(&50_102));
-    assert!(session.known_spells_like_cpp().contains(&60_102));
+    assert!(known_spells(&session).contains(&50_102));
+    assert!(known_spells(&session).contains(&60_102));
 }
 
 #[tokio::test]

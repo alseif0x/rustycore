@@ -36,15 +36,14 @@ fn legacy_creature_melee_tick_once_rejects_out_of_range_victim_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
     let seed = 0x91_006;
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, seed);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, seed);
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -70,15 +69,14 @@ fn legacy_creature_melee_tick_once_rejects_out_of_range_victim_like_cpp() {
     assert_eq!(health, 100);
     let mut expected_rng = StdRng::seed_from_u64(seed);
     let expected_first_roll = expected_rng.gen_range(0..=9_999_u32);
-    let actual_first_roll = session
-        .mutate_world_creature(creature_guid, |creature| {
-            assert!(
-                creature.runtime_rng_authority_complete_like_cpp(),
-                "C++ rejects range before entering its melee RNG surface"
-            );
-            creature.random_creature_spell_hit_roll_like_cpp()
-        })
-        .unwrap();
+    let actual_first_roll = mut_creature(&mut session, creature_guid, |creature| {
+        assert!(
+            creature.runtime_rng_authority_complete_like_cpp(),
+            "C++ rejects range before entering its melee RNG surface"
+        );
+        creature.random_creature_spell_hit_roll_like_cpp()
+    })
+    .unwrap();
     assert_eq!(actual_first_roll, Some(expected_first_roll));
 }
 #[test]
@@ -110,14 +108,13 @@ fn legacy_creature_melee_tick_once_rejects_bad_facing_victim_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -143,11 +140,10 @@ fn legacy_creature_melee_tick_once_rejects_bad_facing_victim_like_cpp() {
         .health;
     assert_eq!(health, 100);
     assert!(
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.runtime_rng_authority_complete_like_cpp()
-            })
-            .unwrap(),
+        mut_creature(&mut session, creature_guid, |creature| {
+            creature.runtime_rng_authority_complete_like_cpp()
+        })
+        .unwrap(),
         "C++ rejects facing before entering its melee RNG surface"
     );
 }
@@ -173,13 +169,12 @@ fn legacy_creature_melee_tick_once_failed_auto_attack_uses_retry_timer_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let rejected =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -243,15 +238,14 @@ fn legacy_creature_melee_tick_once_invalid_damage_roll_rearms_base_timer_like_cp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 5;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 5;
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -314,13 +308,12 @@ fn legacy_creature_melee_tick_once_checks_range_before_dead_victim_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -367,16 +360,15 @@ fn legacy_creature_melee_tick_once_attacker_state_rejection_consumes_swing_like_
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            creature
-                .unit_mut()
-                .set_unit_flags_like_cpp(UnitFlags::PACIFIED);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        creature
+            .unit_mut()
+            .set_unit_flags_like_cpp(UnitFlags::PACIFIED);
+    })
+    .unwrap();
 
     let rejected =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -461,28 +453,27 @@ fn legacy_creature_melee_tick_once_removes_attacking_auras_on_compatibility_hit_
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .register_applied_aura(
-                    removed_by_attacking,
-                    None,
-                    wow_entities::SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP,
-                    0,
-                );
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .register_applied_aura(kept, None, 0x20, 0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura(
+                removed_by_attacking,
+                None,
+                wow_entities::SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP,
+                0,
+            );
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura(kept, None, 0x20, 0);
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());

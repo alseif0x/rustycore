@@ -362,7 +362,8 @@ fn player_attack_evading_typed_creature_is_rejected_like_cpp() {
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),
@@ -380,11 +381,10 @@ fn player_attack_evading_typed_creature_is_rejected_like_cpp() {
         0,
         -1,
     );
-    session
-        .mutate_world_creature(victim, |creature| {
-            creature.set_in_evade_mode_like_cpp(true);
-        })
-        .unwrap();
+    mut_creature(&mut session, victim, |creature| {
+        creature.set_in_evade_mode_like_cpp(true);
+    })
+    .unwrap();
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 
@@ -416,15 +416,11 @@ fn corpse_despawn_syncs_canonical_corpse_timer() {
     register_test_creature(&mut session, manager.clone(), guid, 40);
     let despawn_at = Instant::now() + std::time::Duration::from_secs(30);
 
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.take_damage(40);
-            crate::creature_projection::test_support::set_corpse_despawn_at(
-                creature,
-                Some(despawn_at),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.take_damage(40);
+        crate::creature_projection::test_support::set_corpse_despawn_at(creature, Some(despawn_at));
+    })
+    .unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();

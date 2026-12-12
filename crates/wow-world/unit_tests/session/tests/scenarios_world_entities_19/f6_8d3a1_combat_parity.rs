@@ -127,35 +127,33 @@ fn d3a1_world_like_cpp(base: i64) -> D3a1WorldLikeCpp {
         unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
         unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
     }
-    session
-        .mutate_world_creature(hostile, |creature| {
-            creature.unit_mut().set_faction(14);
-            creature.engage_with_target_like_cpp(defender);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(defender, 5.0);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
-                creature,
-                D3A1_HOSTILE_SEED_LIKE_CPP,
-            );
-        })
-        .expect("the hostile creature is admitted");
-    session
-        .mutate_world_creature(neutral, |creature| {
-            creature.unit_mut().set_faction(15);
-            creature.engage_with_target_like_cpp(striker);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
-                creature,
-                D3A1_NEUTRAL_SEED_LIKE_CPP,
-            );
-        })
-        .expect("the neutral creature is admitted");
+    mut_creature(&mut session, hostile, |creature| {
+        creature.unit_mut().set_faction(14);
+        creature.engage_with_target_like_cpp(defender);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(defender, 5.0);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
+            creature,
+            D3A1_HOSTILE_SEED_LIKE_CPP,
+        );
+    })
+    .expect("the hostile creature is admitted");
+    mut_creature(&mut session, neutral, |creature| {
+        creature.unit_mut().set_faction(15);
+        creature.engage_with_target_like_cpp(striker);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
+            creature,
+            D3A1_NEUTRAL_SEED_LIKE_CPP,
+        );
+    })
+    .expect("the neutral creature is admitted");
     let (send_tx, _rx) = flume::bounded::<Vec<u8>>(8);
     let (command_tx, _crx) = flume::bounded::<SessionCommand>(8);
     let registration = PlayerRegistry::new().register_or_replace(

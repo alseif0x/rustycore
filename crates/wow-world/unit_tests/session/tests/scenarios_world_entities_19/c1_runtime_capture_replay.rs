@@ -163,12 +163,11 @@ fn c1_capture_records_every_mutation_root_outcome_like_cpp() {
         assert!(probe.contains("interest probe"), "{probe}");
         // Applied: the callback runs once on the incarnation.
         assert!(
-            session
-                .mutate_world_creature(guid, |creature| {
-                    runs += 1;
-                    creature.ai_ownership_mut().npc_flags = 0x0000_0042;
-                })
-                .is_some()
+            mut_creature(&mut session, guid, |creature| {
+                runs += 1;
+                creature.ai_ownership_mut().npc_flags = 0x0000_0042;
+            })
+            .is_some()
         );
         let applied = one_event_like_cpp(&drain_capture_like_cpp(&sink), "applied");
         assert_root_outcome_like_cpp(&applied, "applied", true, "applied", true);
@@ -196,11 +195,10 @@ fn c1_capture_records_every_mutation_root_outcome_like_cpp() {
 
         // No incarnation for the GUID on the addressed map.
         assert!(
-            session
-                .mutate_world_creature(absent_guid, |_| {
-                    runs += 1;
-                })
-                .is_none()
+            mut_creature(&mut session, absent_guid, |_| {
+                runs += 1;
+            })
+            .is_none()
         );
         let absent = one_event_like_cpp(&drain_capture_like_cpp(&sink), "absent");
         assert_root_outcome_like_cpp(&absent, "absent", false, "incarnation_absent", false);
@@ -208,11 +206,10 @@ fn c1_capture_records_every_mutation_root_outcome_like_cpp() {
         // No canonical map for the session's key.
         session.set_canonical_map_manager(shared_map_manager());
         assert!(
-            session
-                .mutate_world_creature(guid, |_| {
-                    runs += 1;
-                })
-                .is_none()
+            mut_creature(&mut session, guid, |_| {
+                runs += 1;
+            })
+            .is_none()
         );
         let unavailable = one_event_like_cpp(&drain_capture_like_cpp(&sink), "unavailable");
         assert_root_outcome_like_cpp(

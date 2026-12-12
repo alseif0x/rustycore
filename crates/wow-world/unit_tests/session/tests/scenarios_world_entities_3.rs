@@ -50,9 +50,7 @@ async fn talked_to_creature_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session
-        .talked_to_creature_like_cpp(creature_entry, creature_guid)
-        .await;
+    talked_to_creature(&mut session, creature_entry, creature_guid).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1

@@ -20,11 +20,10 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
     complete_equip_inv_load(&mut session);
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp(std::iter::empty::<
-            RepresentedPlayerSpellLikeCpp,
-        >(),)
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        std::iter::empty::<RepresentedPlayerSpellLikeCpp>(),
+    ));
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
 
     assert_eq!(
@@ -75,12 +74,11 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
     );
 
     session.set_known_spells_like_cpp(Vec::new());
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp(std::iter::empty::<
-            RepresentedPlayerSpellLikeCpp,
-        >(),)
-    );
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_rows(
+        &mut session,
+        std::iter::empty::<RepresentedPlayerSpellLikeCpp>(),
+    ));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert_eq!(
         session.sync_player_spell_hit_aura_authority_to_canonical_like_cpp(),
         Some(true)

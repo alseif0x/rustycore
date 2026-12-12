@@ -343,7 +343,8 @@ pub(in crate::session::tests) fn install_xp_victim_like_cpp(
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(
         session,
     );
-    session.register_world_creature(
+    reg_creature(
+        session,
         map_id,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(creature_guid, 9_001, 100),
@@ -362,11 +363,10 @@ pub(in crate::session::tests) fn install_xp_victim_like_cpp(
         -1,
     );
     if tapped {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.set_tapped_by_player(player_guid, &[]);
-            })
-            .expect("XP victim is installed in the represented map");
+        mut_creature(session, creature_guid, |creature| {
+            creature.set_tapped_by_player(player_guid, &[]);
+        })
+        .expect("XP victim is installed in the represented map");
     }
 }
 

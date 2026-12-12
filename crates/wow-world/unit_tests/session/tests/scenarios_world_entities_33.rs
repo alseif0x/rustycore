@@ -35,35 +35,30 @@ fn legacy_creature_melee_tick_once_absorbs_creature_victim_damage_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), victim_guid, 100);
     for guid in [victim_guid] {
-        session
-            .mutate_world_creature(guid, |creature| {
-                // #1263 F6-8D3b-3: a fresh creature now swings on its first ready
-                // update (C++ `m_attackTimer = {}`); this scenario's victims stay passive.
-                creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
-            })
-            .unwrap();
+        mut_creature(&mut session, guid, |creature| {
+            // #1263 F6-8D3b-3: a fresh creature now swings on its first ready
+            // update (C++ `m_attackTimer = {}`); this scenario's victims stay passive.
+            creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
+        })
+        .unwrap();
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(victim_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
+    mut_creature(&mut session, victim_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+    })
+    .unwrap();
     canonical
         .lock()
         .unwrap()
@@ -131,21 +126,20 @@ fn legacy_creature_melee_tick_once_absorbs_creature_victim_damage_like_cpp() {
 
     // The +5 hit aura cancels C++'s flat 5% miss band. Its amount is registered
     // on the canonical creature so the production creature projection reads it.
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            let aura = wow_entities::AppliedAuraRef::new(hit_spell_id as u32, attacker_guid, 0, 1);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .register_applied_aura_effect_like_cpp(
-                    aura,
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
-                    5,
-                    0,
-                );
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        let aura = wow_entities::AppliedAuraRef::new(hit_spell_id as u32, attacker_guid, 0, 1);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_effect_like_cpp(
+                aura,
+                wow_data::spell::aura_types::SPELL_AURA_MOD_HIT_CHANCE,
+                5,
+                0,
+            );
+    })
+    .unwrap();
 
     let shield = wow_entities::AppliedAuraRef::new(shield_spell_id as u32, attacker_guid, 0, 1);
     canonical
@@ -250,12 +244,11 @@ fn legacy_creature_melee_tick_once_absorbs_creature_victim_damage_like_cpp() {
         info.read_uint8().expect("victim state")
     };
     let tick = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(attacker_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, attacker_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config)
     };
 

@@ -64,7 +64,7 @@ async fn spell_threat_effect_adds_creature_threat_like_cpp() {
         .threat_value(player_guid);
     assert_eq!(legacy_threat, Some(35.0));
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(35.0)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -107,15 +107,14 @@ async fn spell_modify_threat_percent_scales_existing_creature_threat_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(player_guid, 120.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(player_guid, 120.0);
+    })
+    .unwrap();
     sync_creature_threat(&mut session, creature_guid, player_guid, 120.0);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -144,7 +143,7 @@ async fn spell_modify_threat_percent_scales_existing_creature_threat_like_cpp() 
         .threat_value(player_guid);
     assert_eq!(legacy_threat, Some(60.0));
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(60.0)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -199,13 +198,12 @@ async fn spell_taunt_effect_matches_caster_threat_to_highest_like_cpp() {
             .clone()
             .unwrap_or_else(|| manager.clone());
         register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                let combat = &mut creature.unit_mut().subsystems_mut().combat;
-                combat.add_threat(other_player_guid, 120.0);
-                combat.add_threat(player_guid, 5.0);
-            })
-            .unwrap();
+        mut_creature(&mut session, creature_guid, |creature| {
+            let combat = &mut creature.unit_mut().subsystems_mut().combat;
+            combat.add_threat(other_player_guid, 120.0);
+            combat.add_threat(player_guid, 5.0);
+        })
+        .unwrap();
         let mut spell_store = wow_data::SpellStore::new();
         let mut taunt_spell = threat_spell_info_like_cpp(
             spell_id,
@@ -305,7 +303,7 @@ async fn spell_taunt_effect_matches_caster_threat_to_highest_like_cpp() {
         );
         drop(manager_guard);
         assert_eq!(
-            session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+            creature_threat_value(&session, creature_guid, player_guid),
             Some(120.0)
         );
         let packets = drain_server_packet_bytes(&send_rx);

@@ -339,29 +339,27 @@ async fn disconnect_runs_full_creature_release_lifecycle_after_persistence_like_
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()
     });
-    let before = session
-        .mutate_world_creature(owner_guid, |creature| {
-            creature.set_corpse_delay(120, false);
-            set_corpse_despawn_at(creature, Some(Instant::now() + Duration::from_secs(120)));
-            creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
-            (
-                corpse_despawn_at(creature),
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
-            )
-        })
-        .unwrap();
+    let before = mut_creature(&mut session, owner_guid, |creature| {
+        creature.set_corpse_delay(120, false);
+        set_corpse_despawn_at(creature, Some(Instant::now() + Duration::from_secs(120)));
+        creature.apply_corpse_loot_flags_after_death_state_like_cpp(true, false);
+        (
+            corpse_despawn_at(creature),
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
+        )
+    })
+    .unwrap();
     assert!(before.1);
 
     cleanup_shared_on_disconnect(&mut session).await;
 
-    let after = session
-        .mutate_world_creature(owner_guid, |creature| {
-            (
-                corpse_despawn_at(creature),
-                crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
-            )
-        })
-        .unwrap();
+    let after = mut_creature(&mut session, owner_guid, |creature| {
+        (
+            corpse_despawn_at(creature),
+            crate::creature_projection::has_lootable_dynamic_flag_like_cpp(creature),
+        )
+    })
+    .unwrap();
     assert!(!after.1);
     assert!(after.0 <= before.0);
 }
@@ -535,11 +533,9 @@ async fn cmsg_loot_unit_never_regenerates_after_creature_clear_loot_like_cpp() {
             .session
             .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
     );
-    fixture
-        .session
-        .mutate_world_creature(fixture.owner_guid, |creature| {
-            creature.clear_loot_like_cpp();
-        });
+    mut_creature(&mut fixture.session, fixture.owner_guid, |creature| {
+        creature.clear_loot_like_cpp();
+    });
     let retired_generation = authority.generation_like_cpp();
 
     assert!(
@@ -580,13 +576,11 @@ fn stale_kill_generator_cannot_install_after_creature_lifecycle_aba_like_cpp() {
     stale_pool.allowed_looters = vec![fixture.first_tapper];
     stale_pool.items[0].allowed_looters = vec![fixture.first_tapper];
 
-    fixture
-        .session
-        .mutate_world_creature(fixture.owner_guid, |creature| {
-            creature.clear_loot_like_cpp();
-            creature.set_death_state_runtime(wow_constants::DeathState::JustRespawned, 0);
-            creature.set_death_state_runtime(wow_constants::DeathState::JustDied, 0);
-        });
+    mut_creature(&mut fixture.session, fixture.owner_guid, |creature| {
+        creature.clear_loot_like_cpp();
+        creature.set_death_state_runtime(wow_constants::DeathState::JustRespawned, 0);
+        creature.set_death_state_runtime(wow_constants::DeathState::JustDied, 0);
+    });
 
     assert!(
         !wow_world_loot_ops::install_represented_creature_kill_loot_if_current_like_cpp(

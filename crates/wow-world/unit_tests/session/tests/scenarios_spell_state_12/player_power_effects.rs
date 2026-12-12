@@ -600,16 +600,15 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player_guid);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(player_guid, 10.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player_guid);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(player_guid, 10.0);
+    })
+    .unwrap();
     sync_creature_threat(&mut session, creature_guid, player_guid, 10.0);
     // A threat entry would double the forwarded amount when modifiers applied.
     session.set_spell_threat_store(Arc::new(wow_data::SpellThreatStoreLikeCpp {
@@ -639,23 +638,22 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
         .await
         .expect("represented energize should execute");
 
-    let threat = session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .combat
-                .threat_value(player_guid)
-        })
-        .flatten()
-        .expect("the threatening creature records the forwarded threat");
+    let threat = mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .combat
+            .threat_value(player_guid)
+    })
+    .flatten()
+    .expect("the threatening creature records the forwarded threat");
     // 10 existing threat + the cast-level positive `HandleThreatSpells` bonus
     // (flat 4 * pctMod 2.0 = 8) + the `EnergizeBySpell` forwarding
     // (50 / 2 = 25, `ignoreModifiers = true`), which the 2.0 percentage must
     // not double to 50.
     assert_eq!(threat, 43.0);
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(43.0)
     );
     assert_eq!(

@@ -6,7 +6,7 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
     begin_trait_load(&mut session);
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "trait config and entry queries must both be authoritative"
@@ -17,7 +17,7 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
         [(1, 1, 71, 1), (2, 1, 72, 1)],
         true,
     ));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "a missing C++ specialization config can be created with granted entries"
@@ -28,7 +28,7 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
         [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
         false,
     ));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "a nonempty persisted entry query is not the narrow empty-config proof"
@@ -39,18 +39,16 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
         [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
         true,
     ));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
-    assert!(
-        session.set_complete_represented_spell_trait_definition_ids_like_cpp([(90_010, 70_010,)])
-    );
+    assert!(set_complete_spell_traits(&mut session, [(90_010, 70_010,)]));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "C++ active traits can cast an unrepresented trait spell"
     );
 
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(123), 0, 0, 123));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),

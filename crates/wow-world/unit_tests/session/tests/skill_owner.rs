@@ -114,15 +114,15 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
                 )
             };
             session.with_owned_player_mut_like_cpp(prepare).unwrap();
-            let expected_return = session
-                .fixture_replace_complete_spell_acquisition_runtime_like_cpp(
-                    spells.clone(),
-                    traits.clone(),
-                    overrides.clone(),
-                    skills.clone(),
-                    occupied,
-                    tombstones.clone(),
-                );
+            let expected_return = fixture_replace_spell_acq_runtime(
+                &mut session,
+                spells.clone(),
+                traits.clone(),
+                overrides.clone(),
+                skills.clone(),
+                occupied,
+                tombstones.clone(),
+            );
             let expected = session.with_owned_player_like_cpp(projection);
             session.with_owned_player_mut_like_cpp(prepare).unwrap();
             assert_eq!(

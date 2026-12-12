@@ -74,20 +74,18 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     session
         .mutate_canonical_player_like_cpp(|player| {
             let mut stats = *player.effective_combat_stats_like_cpp();
@@ -225,12 +223,11 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         .expect("apply hit-chance aura");
 
     let reset_swing = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
     };
     let victim_health = || {
         canonical
@@ -484,20 +481,18 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store =
         crate::selected_spell_fixtures::canonical_spell_store([(91_610, 0), (91_611, 0)]);
@@ -559,12 +554,11 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
         .expect("apply mana shield aura");
 
     let reset_swing = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
     };
     let victim_health = || {
         canonical
@@ -731,27 +725,25 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            // C++ `GetMaxPositiveAuraModifierByMiscMask` reads the attacker's
-            // own `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` effects.
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_812_u32, player, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        // C++ `GetMaxPositiveAuraModifierByMiscMask` reads the attacker's
+        // own `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` effects.
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_812_u32, player, 0, 1));
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([
         (91_810, 0),
@@ -826,12 +818,11 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
         .expect("apply hit-chance aura");
 
     let reset_swing = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, creature_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
     };
     let victim_health = || {
         canonical

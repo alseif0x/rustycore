@@ -20,7 +20,9 @@ mod session_helpers_3;
 mod session_helpers_4;
 mod session_helpers_5;
 pub(crate) mod spell_exec_helpers;
+pub(crate) mod spellbook_helpers;
 pub(crate) mod world;
+pub(crate) mod world_entities_helpers;
 
 pub(crate) use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -86,6 +88,8 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_helpers_4::*;
     pub(crate) use super::session_helpers_5::*;
     pub(crate) use super::spell_exec_helpers::*;
+    pub(crate) use super::spellbook_helpers::*;
+    pub(crate) use super::world_entities_helpers::*;
 
     pub(crate) async fn handle_area_trigger_for_test(
         session: &mut crate::session::WorldSession,

@@ -16,15 +16,14 @@ fn creature_aggro_tick_once_enters_combat_and_returns_command_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
-                .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
-                .expect("launch pre-aggro wander spline");
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
+            .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
+            .expect("launch pre-aggro wander spline");
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_008);
     let candidates = vec![
@@ -121,14 +120,13 @@ fn legacy_creature_threat_switches_only_above_cpp_melee_threshold() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(tank);
-            let combat = &mut creature.unit_mut().subsystems_mut().combat;
-            combat.add_threat(tank, 100.0);
-            combat.add_threat(challenger, 109.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(tank);
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.add_threat(tank, 100.0);
+        combat.add_threat(challenger, 109.0);
+    })
+    .unwrap();
     let candidates = vec![
         aggro_candidate_like_cpp(tank, Position::new(10.5, 10.0, 0.0, 0.0)),
         aggro_candidate_like_cpp(challenger, Position::new(10.5, 10.0, 0.0, 0.0)),
@@ -153,15 +151,14 @@ fn legacy_creature_threat_switches_only_above_cpp_melee_threshold() {
         "109% melee threat must not pull from the current tank"
     );
 
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(challenger, 2.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(challenger, 2.0);
+    })
+    .unwrap();
     let switched = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
         &candidates,
@@ -214,14 +211,13 @@ fn legacy_creature_suppresses_unattackable_threat_reference_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(suppressed);
-            let combat = &mut creature.unit_mut().subsystems_mut().combat;
-            combat.add_threat(suppressed, 500.0);
-            combat.add_threat(available, 10.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(suppressed);
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.add_threat(suppressed, 500.0);
+        combat.add_threat(available, 10.0);
+    })
+    .unwrap();
     let mut suppressed_candidate =
         aggro_candidate_like_cpp(suppressed, Position::new(10.5, 10.0, 0.0, 0.0));
     suppressed_candidate.player_school_immunity_mask = 0x1;
@@ -330,18 +326,15 @@ fn legacy_creature_never_suppresses_taunting_victim_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(tank);
-            let combat = &mut creature.unit_mut().subsystems_mut().combat;
-            combat.add_threat(tank, 100.0);
-            combat.add_threat(taunter, 1.0);
-            crate::creature_projection::apply_taunt_aura_like_cpp(
-                creature, taunter, 91_220, 1, 5_000,
-            )
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(tank);
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.add_threat(tank, 100.0);
+        combat.add_threat(taunter, 1.0);
+        crate::creature_projection::apply_taunt_aura_like_cpp(creature, taunter, 91_220, 1, 5_000)
             .expect("apply represented taunt");
-        })
-        .unwrap();
+    })
+    .unwrap();
     let mut taunter_candidate =
         aggro_candidate_like_cpp(taunter, Position::new(10.5, 10.0, 0.0, 0.0));
     taunter_candidate.player_damage_immunity_mask = 0x1;
@@ -385,23 +378,22 @@ fn legacy_creature_without_online_threat_enters_evade_and_clears_combat_like_cpp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(vanished);
-            creature.unit_mut().set_health(40);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(vanished, 25.0);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(ObjectGuid::create_player(1, 91_216), 5.0);
-            creature.set_tapped_by_player(vanished, &[]);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(vanished);
+        creature.unit_mut().set_health(40);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(vanished, 25.0);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(ObjectGuid::create_player(1, 91_216), 5.0);
+        creature.set_tapped_by_player(vanished, &[]);
+    })
+    .unwrap();
 
     let outcome = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
@@ -465,22 +457,20 @@ fn legacy_creature_threat_keeps_represented_non_player_victim_online_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), victim_guid, 100);
-    session
-        .mutate_world_creature(attacker_guid, |attacker| {
-            attacker.set_faction(14);
-            attacker.enter_combat(victim_guid);
-            attacker
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(victim_guid, 25.0);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(victim_guid, |victim| {
-            victim.set_faction(1);
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |attacker| {
+        attacker.set_faction(14);
+        attacker.enter_combat(victim_guid);
+        attacker
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(victim_guid, 25.0);
+    })
+    .unwrap();
+    mut_creature(&mut session, victim_guid, |victim| {
+        victim.set_faction(1);
+    })
+    .unwrap();
 
     let outcome = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
@@ -503,11 +493,10 @@ fn legacy_creature_threat_keeps_represented_non_player_victim_online_like_cpp() 
     );
     drop(guard);
 
-    session
-        .mutate_world_creature(victim_guid, |victim| {
-            victim.set_faction(14);
-        })
-        .unwrap();
+    mut_creature(&mut session, victim_guid, |victim| {
+        victim.set_faction(14);
+    })
+    .unwrap();
     let invalidated = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
         &[],
@@ -543,31 +532,28 @@ fn legacy_creature_call_assistance_accepts_represented_creature_victim_like_cpp(
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), victim_guid, 100);
-    session
-        .mutate_world_creature(caller_guid, |caller| {
-            caller.set_faction(14);
-            caller.enter_combat(victim_guid);
-            caller
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(victim_guid, 25.0);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(assistant_guid, |assistant| {
-            assistant.set_faction(14);
-            assistant.ai_ownership_mut().aggro_radius = 0.0;
-            assistant.set_react_state(wow_entities::ReactState::Aggressive);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(victim_guid, |victim| {
-            victim.set_faction(1);
-            victim.ai_ownership_mut().aggro_radius = 0.0;
-            victim.set_react_state(wow_entities::ReactState::Passive);
-        })
-        .unwrap();
+    mut_creature(&mut session, caller_guid, |caller| {
+        caller.set_faction(14);
+        caller.enter_combat(victim_guid);
+        caller
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(victim_guid, 25.0);
+    })
+    .unwrap();
+    mut_creature(&mut session, assistant_guid, |assistant| {
+        assistant.set_faction(14);
+        assistant.ai_ownership_mut().aggro_radius = 0.0;
+        assistant.set_react_state(wow_entities::ReactState::Aggressive);
+    })
+    .unwrap();
+    mut_creature(&mut session, victim_guid, |victim| {
+        victim.set_faction(1);
+        victim.ai_ownership_mut().aggro_radius = 0.0;
+        victim.set_react_state(wow_entities::ReactState::Passive);
+    })
+    .unwrap();
     let config = aggro_hostile_config_with_rate_like_cpp(3.0);
 
     let scheduled =
@@ -642,54 +628,48 @@ fn legacy_creature_call_assistance_engages_same_faction_after_delay_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), defensive_assistant_guid, 100);
-    session
-        .mutate_world_creature(caller_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(assistant_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-            creature.set_react_state(wow_entities::ReactState::Aggressive);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(dead_assistant_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(controlled_assistant_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-            creature
-                .unit_mut()
-                .add_unit_state(wow_constants::UnitState::STUNNED.bits());
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(passive_before_due_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-            creature.set_react_state(wow_entities::ReactState::Aggressive);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(defensive_assistant_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-            creature.set_react_state(wow_entities::ReactState::Defensive);
-        })
-        .unwrap();
+    mut_creature(&mut session, caller_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+    })
+    .unwrap();
+    mut_creature(&mut session, assistant_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+        creature.set_react_state(wow_entities::ReactState::Aggressive);
+    })
+    .unwrap();
+    mut_creature(&mut session, dead_assistant_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+    })
+    .unwrap();
+    mut_creature(&mut session, controlled_assistant_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+        creature
+            .unit_mut()
+            .add_unit_state(wow_constants::UnitState::STUNNED.bits());
+    })
+    .unwrap();
+    mut_creature(&mut session, passive_before_due_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+        creature.set_react_state(wow_entities::ReactState::Aggressive);
+    })
+    .unwrap();
+    mut_creature(&mut session, defensive_assistant_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+        creature.set_react_state(wow_entities::ReactState::Defensive);
+    })
+    .unwrap();
     let candidates = vec![aggro_candidate_like_cpp(
         victim,
         Position::new(10.5, 10.5, 0.0, 0.0),

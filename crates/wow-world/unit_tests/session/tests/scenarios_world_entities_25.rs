@@ -21,13 +21,12 @@ fn legacy_creature_melee_spell_serializes_cpp_base_miss_target() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, spell_id as u32);
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, spell_id as u32);
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     let mut config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),
         false,
@@ -197,14 +196,13 @@ fn creature_aggro_hit_roll_precedes_later_slot_schedule_rng_like_cpp() {
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, aggro_spell_id as u32);
-            creature.set_spell(1, combat_spell_id as u32);
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, aggro_spell_id as u32);
+        creature.set_spell(1, combat_spell_id as u32);
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
 
     let aggro_spell = creature_ai_test_spell_info_like_cpp(aggro_spell_id, 6, 0);
     let combat_spell = creature_ai_test_spell_info_like_cpp(combat_spell_id, 6, 0);
@@ -330,17 +328,16 @@ fn legacy_creature_unrepresented_aggro_spell_stops_later_slots_and_melee_like_cp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, aggro_spell_id as u32);
-            creature.set_spell(1, combat_spell_id as u32);
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            assert!(creature.can_swing());
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, aggro_spell_id as u32);
+        creature.set_spell(1, combat_spell_id as u32);
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        assert!(creature.can_swing());
+    })
+    .unwrap();
 
     let mut aggro_spell = creature_ai_test_spell_info_like_cpp(aggro_spell_id, 6, 0);
     aggro_spell.effect_type = wow_data::spell::spell_effect_types::SPELL_EFFECT_APPLY_AURA;
@@ -396,16 +393,15 @@ fn legacy_creature_unrepresented_aggro_spell_stops_later_slots_and_melee_like_cp
     assert_eq!(first.spell_effects_unrepresented, 1);
     assert_eq!(first.casts_ready, 0);
     assert!(first.plan.events.is_empty());
-    let (later_due, can_swing) = session
-        .mutate_world_creature(creature_guid, |creature| {
-            (
-                crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(
-                    creature, 1,
-                ),
-                creature.can_swing(),
-            )
-        })
-        .unwrap();
+    let (later_due, can_swing) = mut_creature(&mut session, creature_guid, |creature| {
+        (
+            crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(
+                creature, 1,
+            ),
+            creature.can_swing(),
+        )
+    })
+    .unwrap();
     assert_eq!(
         later_due, None,
         "JustEngagedWith stops after the failed cast"
@@ -419,13 +415,10 @@ fn legacy_creature_unrepresented_aggro_spell_stops_later_slots_and_melee_like_cp
     assert_eq!(next.casts_ready, 0);
     assert!(next.plan.events.is_empty());
     assert_eq!(
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(
-                    creature, 1,
-                )
-            })
-            .unwrap(),
+        mut_creature(&mut session, creature_guid, |creature| {
+            crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(creature, 1)
+        })
+        .unwrap(),
         None
     );
 }
@@ -446,13 +439,12 @@ fn legacy_creature_combat_ai_rearms_raw_schedule_but_obeys_category_cooldown_lik
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, spell_id as u32);
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, spell_id as u32);
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
 
     let mut config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),
@@ -506,35 +498,32 @@ fn legacy_creature_combat_ai_rearms_raw_schedule_but_obeys_category_cooldown_lik
             rng.gen_range(0..=9_999_u32) < 500
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, seed);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, seed);
+    })
+    .unwrap();
 
     let initialized = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(initialized.schedules_initialized, 1);
     assert_eq!(initialized.casts_ready, 0);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                creature,
-                Duration::from_secs(20),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            creature,
+            Duration::from_secs(20),
+        );
+    })
+    .unwrap();
 
     let first = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(first.casts_ready, 1, "spell tick outcome: {first:?}");
     assert_eq!(first.spell_misses, 1);
     assert_eq!(first.canonical_cast_cooldown_rejections, 0);
     assert_eq!(first.plan.events.len(), 1);
-    let repeat_due = session
-        .mutate_world_creature(creature_guid, |creature| {
-            crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(creature, 0)
-                .unwrap()
-        })
-        .unwrap();
+    let repeat_due = mut_creature(&mut session, creature_guid, |creature| {
+        crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(creature, 0)
+            .unwrap()
+    })
+    .unwrap();
     assert!((5_000..=10_000).contains(&repeat_due));
     let cooldown = canonical
         .lock()
@@ -553,28 +542,24 @@ fn legacy_creature_combat_ai_rearms_raw_schedule_but_obeys_category_cooldown_lik
     assert_eq!(cooldown.category_id, category_id);
     assert!(cooldown.category_end_ms >= 79_000);
 
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                creature,
-                Duration::from_secs(40),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            creature,
+            Duration::from_secs(40),
+        );
+    })
+    .unwrap();
     let blocked = run_canonical_creature_spell_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(blocked.casts_ready, 0, "spell tick outcome: {blocked:?}");
     assert_eq!(blocked.canonical_cast_cooldown_rejections, 1);
     assert_eq!(blocked.spell_misses, 0);
     assert!(blocked.plan.events.is_empty());
     assert!(
-        session
-            .mutate_world_creature(creature_guid, |creature| {
-                crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(
-                    creature, 0,
-                )
-            })
-            .unwrap()
-            .is_some(),
+        mut_creature(&mut session, creature_guid, |creature| {
+            crate::creature_projection::test_support::creature_spell_due_in_ms_for_test(creature, 0)
+        })
+        .unwrap()
+        .is_some(),
         "CombatAI rearms its raw EventMap cadence after CheckCast rejects"
     );
 }
@@ -594,13 +579,12 @@ fn legacy_creature_combat_ai_no_attack_miss_consumes_roll_then_tombstones_launch
         creature_guid,
         25,
     );
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+    })
+    .unwrap();
     let config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),
         false,

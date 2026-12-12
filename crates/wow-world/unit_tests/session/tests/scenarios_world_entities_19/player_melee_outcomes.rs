@@ -211,15 +211,14 @@ async fn map_owned_player_melee_publishes_a_block_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100_000);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
-                dodge_pct: 0.0,
-                parry_pct: 0.0,
-                block_pct: 100.0,
-            });
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp {
+            dodge_pct: 0.0,
+            parry_pct: 0.0,
+            block_pct: 100.0,
+        });
+    })
+    .unwrap();
 
     let (send_tx, _rx) = flume::bounded::<Vec<u8>>(8);
     let (command_tx, _crx) = flume::bounded::<SessionCommand>(8);
@@ -339,15 +338,14 @@ async fn map_owned_player_melee_applies_victim_avoidance_auras_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100_000);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_151, player_guid, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_151, player_guid, 0, 1));
+    })
+    .unwrap();
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         91_151,
@@ -488,15 +486,14 @@ async fn map_owned_player_melee_applies_victim_critical_chance_auras_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100_000);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_162, player_guid, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_162, player_guid, 0, 1));
+    })
+    .unwrap();
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         91_162,

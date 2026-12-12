@@ -43,7 +43,7 @@ async fn two_sessions_sharing_the_canonical_map_manager_see_same_creature_state(
         .current_hp();
     assert_eq!(hp_before, 100, "initial HP must be 100");
 
-    session1.mutate_world_creature(creature_guid, |c| {
+    mut_creature(&mut session1, creature_guid, |c| {
         c.take_damage(40);
     });
 
@@ -59,7 +59,7 @@ async fn two_sessions_sharing_the_canonical_map_manager_see_same_creature_state(
     );
 
     assert_eq!(
-        session2.mutate_world_creature(creature_guid, |c| c.current_hp()),
+        mut_creature(&mut session2, creature_guid, |c| c.current_hp()),
         Some(60),
         "session2 resolves the same incarnation through the shared manager"
     );
@@ -130,11 +130,10 @@ async fn two_players_attacking_one_creature_resolve_once_under_the_map_owner_lik
             register_test_creature(&mut session, manager.clone(), creature_guid, 100);
             // C++ `Unit::IsTotem()` zeroes the victim's dodge, parry and block
             // (`Unit.cpp:2313-2360`); both attackers must land their swing.
-            session
-                .mutate_world_creature(creature_guid, |creature| {
-                    creature.add_unit_type_mask_like_cpp(wow_entities::UNIT_MASK_TOTEM);
-                })
-                .unwrap();
+            mut_creature(&mut session, creature_guid, |creature| {
+                creature.add_unit_type_mask_like_cpp(wow_entities::UNIT_MASK_TOTEM);
+            })
+            .unwrap();
         }
         // `PlayerRegistration` is opaque by design (#150): the only way to get one
         // is to register, which is also what production does.

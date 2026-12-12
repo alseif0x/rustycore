@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{known_spells, set_complete_spell_rows};
 
 #[tokio::test]
 async fn spell_learn_spell_fallback_defers_without_complete_spell_rows_like_cpp() {
@@ -41,7 +42,7 @@ async fn spell_learn_spell_fallback_defers_without_complete_spell_rows_like_cpp(
         "an unknown durable row must not be guessed into a targeted UPSERT overlay"
     );
     assert!(
-        !session.known_spells_like_cpp().contains(&learned_spell_id),
+        !known_spells(&session).contains(&learned_spell_id),
         "runtime publication must also wait for the complete C++ PlayerSpellMap authority"
     );
     assert!(
@@ -72,18 +73,17 @@ fn fallback_reconciliation_preserves_dependent_promotion_like_cpp() {
             },
         );
 
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-        ])
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },]
+    ));
 
     let reconciled = session
         .spell_state

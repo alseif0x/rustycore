@@ -58,23 +58,22 @@ async fn d3a3_world_like_cpp(base: i64) -> D3a3WorldLikeCpp {
         creature,
         25,
     );
-    session
-        .mutate_world_creature(creature, |world_creature| {
-            let unit = world_creature.unit_mut();
-            unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Walk, 1.0);
-            unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Run, D3A3_RUN_RATE_LIKE_CPP);
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
-                world_creature,
-                D3A3_SEED_LIKE_CPP,
-            );
-            world_creature.set_spawn_id(D3A3_SPAWN_ID_LIKE_CPP);
-            world_creature.set_corpse_delay(1, false);
-            world_creature.set_respawn_delay(2);
-            world_creature.ai_ownership_mut().respawn_time_secs = 2;
-            // `Unit::Kill` → `setDeathState(JUST_DIED)` → `CORPSE`.
-            assert!(world_creature.take_damage(25), "the creature dies");
-        })
-        .expect("the creature is admitted");
+    mut_creature(&mut session, creature, |world_creature| {
+        let unit = world_creature.unit_mut();
+        unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Walk, 1.0);
+        unit.set_speed_rate_like_cpp(wow_constants::UnitMoveType::Run, D3A3_RUN_RATE_LIKE_CPP);
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(
+            world_creature,
+            D3A3_SEED_LIKE_CPP,
+        );
+        world_creature.set_spawn_id(D3A3_SPAWN_ID_LIKE_CPP);
+        world_creature.set_corpse_delay(1, false);
+        world_creature.set_respawn_delay(2);
+        world_creature.ai_ownership_mut().respawn_time_secs = 2;
+        // `Unit::Kill` → `setDeathState(JUST_DIED)` → `CORPSE`.
+        assert!(world_creature.take_damage(25), "the creature dies");
+    })
+    .expect("the creature is admitted");
 
     let (mut observer, _, observer_rx) = make_session();
     let observer_guid = ObjectGuid::create_player(1, base + 2);

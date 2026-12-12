@@ -60,18 +60,17 @@ async fn nearby_creature_create_like_cpp(live_flag: Option<UnitFlags>) -> (Vec<u
             0,
         ),
     );
-    let (live, template) = session
-        .mutate_world_creature(creature_guid, |creature| {
-            if let Some(flag) = live_flag {
-                let flags = creature.unit().unit_flags_like_cpp() | flag;
-                creature.unit_mut().set_unit_flags_like_cpp(flags);
-            }
-            (
-                creature.unit().unit_flags_like_cpp().bits(),
-                creature.ai_ownership().unit_flags,
-            )
-        })
-        .expect("the canonical creature is mutated in place");
+    let (live, template) = mut_creature(&mut session, creature_guid, |creature| {
+        if let Some(flag) = live_flag {
+            let flags = creature.unit().unit_flags_like_cpp() | flag;
+            creature.unit_mut().set_unit_flags_like_cpp(flags);
+        }
+        (
+            creature.unit().unit_flags_like_cpp().bits(),
+            creature.ai_ownership().unit_flags,
+        )
+    })
+    .expect("the canonical creature is mutated in place");
     let _ = drain_server_packet_bytes(&send_rx);
 
     send_nearby_creatures(&mut session, 571, &player_position, 0).await;

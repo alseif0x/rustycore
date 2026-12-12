@@ -36,11 +36,10 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
     let next_player_guid = ObjectGuid::create_player(1, 70_011);
 
     session.set_player_guid(Some(player_guid));
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp(std::iter::empty::<
-            RepresentedPlayerSpellLikeCpp,
-        >(),)
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        std::iter::empty::<RepresentedPlayerSpellLikeCpp>(),
+    ));
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
     complete_equip_inv_load(&mut session);
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
@@ -134,28 +133,26 @@ fn player_spell_hit_source_authority_is_fail_closed_for_sources_and_passives_lik
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "empty known_spells is not evidence until its represented DB rows are complete"
     );
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp(std::iter::empty::<
-            RepresentedPlayerSpellLikeCpp,
-        >(),)
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        std::iter::empty::<RepresentedPlayerSpellLikeCpp>(),
+    ));
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
     const KNOWN_SPELL: i32 = 90_001;
     session.set_known_spells_like_cpp(vec![KNOWN_SPELL]);
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id: KNOWN_SPELL,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
-            },
-        ])
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id: KNOWN_SPELL,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: RepresentedPlayerSpellStateLikeCpp::Unchanged,
+        },]
+    ));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_for_difficulty_like_cpp(2),
         "missing SpellMisc metadata must not classify a known spell as non-passive"
@@ -178,7 +175,7 @@ fn player_spell_hit_source_authority_is_fail_closed_for_sources_and_passives_lik
     let mut non_passive_store = SpellStore::new();
     non_passive_store.insert_spell_misc_attributes_for_difficulty_like_cpp(KNOWN_SPELL, 2, [0; 15]);
     session.set_spell_store(Arc::new(non_passive_store));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(&mut session, []));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_for_difficulty_like_cpp(2));
 
     session.insert_inventory_item_like_cpp(

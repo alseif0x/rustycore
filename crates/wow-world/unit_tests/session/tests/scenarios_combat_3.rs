@@ -170,13 +170,12 @@ fn combat_tick_offhand_only_does_not_clear_base_swing_error_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -226,7 +225,8 @@ fn player_attack_does_not_create_combat_ref_when_can_begin_combat_fails_like_cpp
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),
@@ -244,15 +244,14 @@ fn player_attack_does_not_create_combat_ref_when_can_begin_combat_fails_like_cpp
         0,
         -1,
     );
-    session
-        .mutate_world_creature(victim, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .combat_disallowed = true;
-        })
-        .unwrap();
+    mut_creature(&mut session, victim, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .combat_disallowed = true;
+    })
+    .unwrap();
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 
@@ -309,7 +308,8 @@ fn combat_tick_revalidates_and_purges_invalid_combat_refs_like_cpp() {
         80,
         0,
     ));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(11.0, 20.0, 30.0, 0.0),
         test_creature_create_data(victim, 9001, 25),
@@ -348,13 +348,12 @@ fn combat_tick_revalidates_and_purges_invalid_combat_refs_like_cpp() {
                 .is_in_combat_with(player)
         );
     }
-    session
-        .mutate_world_creature(victim, |creature| {
-            let mut victim_phase = PhaseShift::default();
-            victim_phase.add_phase_like_cpp(20, wow_constants::PhaseFlags::empty(), 1);
-            *creature.unit_mut().world_mut().phase_shift_mut() = victim_phase;
-        })
-        .unwrap();
+    mut_creature(&mut session, victim, |creature| {
+        let mut victim_phase = PhaseShift::default();
+        victim_phase.add_phase_like_cpp(20, wow_constants::PhaseFlags::empty(), 1);
+        *creature.unit_mut().world_mut().phase_shift_mut() = victim_phase;
+    })
+    .unwrap();
 
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
@@ -436,21 +435,20 @@ fn legacy_combat_ai_no_melee_fixture_preserves_rng_until_due_15691_hit_like_cpp(
             rng.gen_range(0..=9_999_u32) >= miss_threshold
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
-            creature.set_spell(0, spell_id as u32);
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-            let mut static_flags = [0; 8];
-            static_flags[0] = wow_constants::creature::CreatureStaticFlags::NO_MELEE_FLEE.bits();
-            creature.set_static_flags_runtime_like_cpp(static_flags);
-            crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, hit_seed);
-            assert!(creature.can_swing());
-            assert!(creature.runtime_rng_authority_complete_like_cpp());
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp("CombatAI", String::new());
+        creature.set_spell(0, spell_id as u32);
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+        let mut static_flags = [0; 8];
+        static_flags[0] = wow_constants::creature::CreatureStaticFlags::NO_MELEE_FLEE.bits();
+        creature.set_static_flags_runtime_like_cpp(static_flags);
+        crate::creature_projection::test_support::seed_runtime_rng_like_cpp(creature, hit_seed);
+        assert!(creature.can_swing());
+        assert!(creature.runtime_rng_authority_complete_like_cpp());
+    })
+    .unwrap();
 
     let mut spell = creature_ai_test_spell_info_like_cpp(spell_id, 6, 0);
     spell.recovery_time_ms = 0;
@@ -544,12 +542,11 @@ fn legacy_turret_ai_can_attack_uses_combat_reaches_and_strict_bounds_like_cpp() 
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_spell(0, 7_003);
-            creature.unit_mut().set_combat_reach(1.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_spell(0, 7_003);
+        creature.unit_mut().set_combat_reach(1.0);
+    })
+    .unwrap();
     let config = CreatureAggroConfigLikeCpp {
         spell_misc_store: Some(Arc::new(wow_data::SpellMiscStore::from_entries([
             spell_misc_entry_like_cpp(8_301, 7_003, 71),

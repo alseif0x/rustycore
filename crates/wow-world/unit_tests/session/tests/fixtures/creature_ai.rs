@@ -38,15 +38,14 @@ pub(in crate::session::tests) fn creature_spell_bound_hook_tick_fixture_like_cpp
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_identity_names_runtime_like_cpp(ai_name, String::new());
-            creature.set_spell(0, u32::try_from(spell_id).unwrap());
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_identity_names_runtime_like_cpp(ai_name, String::new());
+        creature.set_spell(0, u32::try_from(spell_id).unwrap());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut config = creature_ai_spell_test_config_like_cpp(
         creature_ai_test_spell_info_like_cpp(spell_id, 6, 0),

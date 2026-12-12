@@ -6,6 +6,7 @@ use wow_persistence::{
     VendorTradePersistenceRequestLikeCpp,
 };
 
+use crate::handlers::test_support::session_helpers::reg_creature;
 use crate::session::WorldSession;
 use wow_constants::NPCFlags1;
 use wow_core::{ObjectGuid, Position};
@@ -18,7 +19,8 @@ pub(crate) fn register_vendor_for_trade_test_like_cpp(
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(
         session,
     );
-    session.register_world_creature(
+    reg_creature(
+        session,
         571,
         Position::new(5.0, 0.0, 0.0, 0.0),
         wow_packet::packets::update::CreatureCreateData {

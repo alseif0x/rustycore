@@ -91,12 +91,11 @@ pub(in crate::session::tests) fn setup_dead_creature_past_despawn(
     // Kill the creature and set corpse_despawn_at to the past so that
     // the very next lifecycle phase despawns it.
     let past = Instant::now() - Duration::from_secs(1);
-    session
-        .mutate_world_creature(guid, |c| {
-            c.take_damage(10);
-            crate::creature_projection::test_support::set_corpse_despawn_at(c, Some(past));
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |c| {
+        c.take_damage(10);
+        crate::creature_projection::test_support::set_corpse_despawn_at(c, Some(past));
+    })
+    .unwrap();
 
     // Mark the creature as client-visible so the DESTROY packet is built.
     session.core.client_visible_guids_like_cpp.insert(guid);

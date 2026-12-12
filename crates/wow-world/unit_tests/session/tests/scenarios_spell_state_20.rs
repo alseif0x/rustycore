@@ -17,8 +17,9 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
     session.fixtures.identity.player_race = 1;
     session.set_player_class_like_cpp(1);
     session.set_player_level_like_cpp(40);
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [
             RepresentedPlayerSpellLikeCpp {
                 spell_id: 100,
                 active: true,
@@ -35,8 +36,8 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
                 favorite: false,
                 state: RepresentedPlayerSpellStateLikeCpp::Removed,
             },
-        ])
-    );
+        ]
+    ));
     session
         .spell_state
         .player_spell_test_fixture_mut_like_cpp()
@@ -97,7 +98,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         Err(SpellAcquisitionSnapshotAdapterErrorLikeCpp::IncompleteTraitDefinitions),
         "a populated mirror is not proof that every C++ PlayerSpell trait ID was loaded"
     );
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([(100, 7)]));
+    assert!(set_complete_spell_traits(&mut session, [(100, 7)]));
     assert_eq!(
         session.spell_acquisition_snapshot_like_cpp(
             PlayerAcquisitionLifecycleLikeCpp::InWorld,
@@ -107,7 +108,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         Err(SpellAcquisitionSnapshotAdapterErrorLikeCpp::IncompleteOverrides),
         "a populated m_overrideSpells mirror remains untrusted until its full source is replaced"
     );
-    assert!(session.set_complete_represented_override_spells_like_cpp([(90, 100)]));
+    assert!(set_complete_override_spells(&mut session, [(90, 100)]));
     let cast_resolutions = BTreeMap::from([(
         500,
         PlayerCastAcquisitionResolutionLikeCpp {
@@ -328,8 +329,8 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         Err(SpellAcquisitionSnapshotAdapterErrorLikeCpp::IncompleteTraitDefinitions),
         "character-owned trait and override state is reconstructed after reset"
     );
-    assert!(session.set_complete_represented_override_spells_like_cpp([]));
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_override_spells(&mut session, []));
+    assert!(set_complete_spell_traits(&mut session, []));
     let exact_empty_auxiliary_snapshot = session
         .spell_acquisition_snapshot_like_cpp(
             PlayerAcquisitionLifecycleLikeCpp::InWorld,
@@ -372,17 +373,10 @@ fn represented_favorite_known_spells_are_retained_only_for_known_spells_like_cpp
     session.set_known_spells_like_cpp(vec![100, 200]);
     session.set_represented_favorite_known_spells_like_cpp(HashSet::from([100, 300]));
 
-    assert_eq!(
-        session.represented_favorite_known_spells_like_cpp(),
-        HashSet::from([100])
-    );
+    assert_eq!(favorite_known_spells(&session), HashSet::from([100]));
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 100);
-    assert!(
-        session
-            .represented_favorite_known_spells_like_cpp()
-            .is_empty()
-    );
+    assert!(favorite_known_spells(&session).is_empty());
 }
 #[test]
 fn represented_spell_charge_restore_pops_last_charge_like_cpp() {
@@ -435,7 +429,8 @@ fn character_talent_load_applies_active_spell_side_effects_like_cpp() {
     let mut known_spells = vec![14_914];
     let mut dependent_spells = HashSet::new();
     assert!(
-        session.load_represented_talent_row_with_spell_side_effects_like_cpp(
+        load_talent_row_with_spells(
+            &mut session,
             &talent_tabs,
             406,
             0,

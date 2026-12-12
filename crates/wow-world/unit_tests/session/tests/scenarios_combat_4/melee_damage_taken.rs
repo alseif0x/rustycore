@@ -51,13 +51,12 @@ fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     // The victim's `SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN` halves the swing and the
     // attacker's `SPELL_AURA_MOD_IGNORE_TARGET_RESIST` bypasses a
@@ -149,15 +148,14 @@ fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
     // The flat -50 melee-damage-taken aura applies first; taken modifiers live
     // on the victim.
     let apply_victim_aura = |session: &mut WorldSession, spell_id: u32| {
-        session
-            .mutate_world_creature(guid, |creature| {
-                creature
-                    .unit_mut()
-                    .subsystems_mut()
-                    .auras
-                    .add_applied(wow_entities::AppliedAuraRef::new(spell_id, player, 0, 1));
-            })
-            .expect("victim aura");
+        mut_creature(session, guid, |creature| {
+            creature
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .add_applied(wow_entities::AppliedAuraRef::new(spell_id, player, 0, 1));
+        })
+        .expect("victim aura");
     };
     apply_victim_aura(&mut session, 91_131);
     assert_eq!(swing(&mut session).map(|swings| swings[0].damage), Some(50));

@@ -119,10 +119,7 @@ async fn trait_config_load_borrows_catalog_and_preserves_fail_closed_active_and_
                     ),
                 ]);
                 session.set_player_lifecycle_port_like_cpp(port.clone());
-                assert!(
-                    session
-                        .set_complete_represented_spell_trait_definition_ids_like_cpp([(999, 998)])
-                );
+                assert!(set_complete_spell_traits(&mut session, [(999, 998)]));
                 let configs = load_active_trait_configs(&mut session, &nodes, guid).await;
                 assert_eq!(configs.len(), 1);
                 assert_eq!(configs[0].entries[0].trait_node_entry_id, 300);

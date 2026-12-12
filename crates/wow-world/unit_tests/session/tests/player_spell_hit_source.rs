@@ -35,7 +35,7 @@ fn player_target_aura_spell_info_fixture_like_cpp(spell_id: i32, aura_types: &[i
 }
 
 fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut WorldSession) {
-    assert!(session.set_complete_represented_spell_trait_definition_ids_like_cpp([]));
+    assert!(set_complete_spell_traits(session, []));
     session.set_chr_specialization_store(Arc::new(ChrSpecializationStore::from_entries([
         ChrSpecializationEntry {
             id: 71,
@@ -171,7 +171,7 @@ fn complete_empty_player_spell_hit_authority_fixture_like_cpp() -> WorldSession 
     ));
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
     complete_equip_inv_load(&mut session);
-    assert!(session.set_complete_represented_player_spell_rows_like_cpp([]));
+    assert!(set_complete_spell_rows(&mut session, []));
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
     session
 }

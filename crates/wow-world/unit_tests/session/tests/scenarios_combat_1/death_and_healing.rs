@@ -17,11 +17,10 @@ fn death_sync_preserves_existing_canonical_death_time_ms() {
         let world_creature = manager.find_creature_mut(0, 0, guid).unwrap();
         world_creature.creature.mark_ai_dead(1_234);
     }
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.take_damage(40);
-        })
-        .unwrap();
+    mut_creature(&mut session, guid, |creature| {
+        creature.take_damage(40);
+    })
+    .unwrap();
 
     let manager = manager.lock().unwrap();
     let world_creature = manager.find_creature(0, 0, guid).unwrap();

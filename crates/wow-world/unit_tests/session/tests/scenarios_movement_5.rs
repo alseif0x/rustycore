@@ -99,7 +99,8 @@ async fn teleport_to_instance_allows_transfer_after_player_cannot_enter_passes_l
         .unwrap();
     session.register_in_player_registry();
     crate::session::hub_mut(&mut session).set_selection_guid_like_cpp(Some(selected_guid));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         571,
         Position::new(3701.0, 1500.0, 120.0, 0.0),
         test_creature_create_data(selected_guid, 9_101, 80),
@@ -118,16 +119,15 @@ async fn teleport_to_instance_allows_transfer_after_player_cannot_enter_passes_l
         -1,
     );
     wow_world_entities::start_player_attack_like_cpp(&mut session, selected_guid);
-    session
-        .mutate_world_creature(selected_guid, |creature| {
-            creature.enter_combat(player_guid);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(player_guid, 25.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, selected_guid, |creature| {
+        creature.enter_combat(player_guid);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(player_guid, 25.0);
+    })
+    .unwrap();
     assert_eq!(
         crate::session::hub_ref(&session).resolved_in_combat_like_cpp(),
         Some(true)

@@ -198,13 +198,12 @@ fn fresh_non_health_mutation_is_applied_once_to_the_incarnation_like_cpp() {
     );
 
     let mut callback_runs = 0_usize;
-    let applied = session
-        .mutate_world_creature(guid, |creature| {
-            callback_runs += 1;
-            creature.ai_ownership_mut().npc_flags = 0x0001_0042;
-            creature.unit_mut().set_level(41);
-        })
-        .is_some();
+    let applied = mut_creature(&mut session, guid, |creature| {
+        callback_runs += 1;
+        creature.ai_ownership_mut().npc_flags = 0x0001_0042;
+        creature.unit_mut().set_level(41);
+    })
+    .is_some();
 
     assert!(applied, "a fresh same-incarnation mutation is admitted");
     assert_eq!(callback_runs, 1, "the mutation executes exactly once");
@@ -271,12 +270,11 @@ fn aba_health_cycle_mutates_the_incarnation_once_like_cpp() {
 
     let mut callback_runs = 0_usize;
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00AB;
-            })
-            .is_some(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00AB;
+        })
+        .is_some(),
         "the canonical-first root mutates the current incarnation"
     );
     assert_eq!(callback_runs, 1);
@@ -321,12 +319,11 @@ fn destroyed_incarnation_copy_cannot_reach_the_replacement_like_cpp() {
 
     let mut callback_runs = 0_usize;
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00AC;
-            })
-            .is_some(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00AC;
+        })
+        .is_some(),
         "the canonical-first root mutates the current incarnation"
     );
     assert_eq!(callback_runs, 1);
@@ -363,11 +360,10 @@ fn missing_manager_map_or_object_refuses_before_invocation_like_cpp() {
     let (mut session, _, _) = make_session();
     let mut callback_runs = 0_usize;
     assert!(
-        session
-            .mutate_world_creature(guid, |_| {
-                callback_runs += 1;
-            })
-            .is_none(),
+        mut_creature(&mut session, guid, |_| {
+            callback_runs += 1;
+        })
+        .is_none(),
         "a session without a creature store has nothing to mutate"
     );
     assert_eq!(callback_runs, 0);
@@ -376,12 +372,11 @@ fn missing_manager_map_or_object_refuses_before_invocation_like_cpp() {
     let canonical = shared_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00AE;
-            })
-            .is_none(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00AE;
+        })
+        .is_none(),
         "a missing canonical map instance is unavailable ownership"
     );
     assert_eq!(callback_runs, 0);
@@ -389,12 +384,11 @@ fn missing_manager_map_or_object_refuses_before_invocation_like_cpp() {
     // A canonical map instance without the incarnation for this GUID.
     canonical.lock().unwrap().create_world_map(0, 0);
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00AF;
-            })
-            .is_none(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00AF;
+        })
+        .is_none(),
         "a missing canonical object is unavailable ownership"
     );
     assert_eq!(callback_runs, 0);
@@ -408,7 +402,8 @@ fn session_without_a_canonical_store_publishes_and_mutates_nothing_like_cpp() {
     let guid = test_creature_guid(91_607);
     let (mut session, _, _) = make_session();
     session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         0,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9_001, 100),
@@ -429,12 +424,11 @@ fn session_without_a_canonical_store_publishes_and_mutates_nothing_like_cpp() {
 
     let mut callback_runs = 0_usize;
     assert!(
-        session
-            .mutate_world_creature(guid, |creature| {
-                callback_runs += 1;
-                creature.ai_ownership_mut().npc_flags = 0x0000_00B0;
-            })
-            .is_none(),
+        mut_creature(&mut session, guid, |creature| {
+            callback_runs += 1;
+            creature.ai_ownership_mut().npc_flags = 0x0000_00B0;
+        })
+        .is_none(),
         "nothing was admitted, so nothing can be mutated"
     );
     assert_eq!(callback_runs, 0);

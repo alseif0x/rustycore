@@ -66,9 +66,10 @@ async fn creature_kill_target_dies_proc_filters_group_reward_distance_like_cpp()
         !target_dies_tappers.contains(&far_member),
         "C++ Player::IsAtGroupRewardDistance suppresses TARGET_DIES proc for far tappers"
     );
-    let authority = session
-        .mutate_world_creature(guid, |creature| creature.loot_authority_like_cpp().clone())
-        .expect("dead creature retains its object-owned loot authority");
+    let authority = mut_creature(&mut session, guid, |creature| {
+        creature.loot_authority_like_cpp().clone()
+    })
+    .expect("dead creature retains its object-owned loot authority");
     assert!(
         authority.personal_snapshot_like_cpp(far_member).is_some(),
         "C++ overworld loot still creates an independent pool for every connected tapper, regardless of group reward distance"
@@ -183,7 +184,8 @@ async fn creature_kill_sets_skinning_flags_when_skin_loot_template_exists_like_c
     manager.lock().unwrap().create_world_map(0, 0);
     session.set_canonical_map_manager(manager);
     session.core.current_map_id = 0;
-    session.register_world_creature(
+    reg_creature(
+        &mut session,
         0,
         Position::new(10.0, 10.0, 0.0, 0.0),
         test_creature_create_data(guid, 9001, 40),

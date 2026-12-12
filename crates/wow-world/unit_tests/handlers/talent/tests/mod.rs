@@ -467,7 +467,8 @@ fn register_test_trainer_with_class(
         session,
     );
     session.set_player_faction_template_like_cpp(1);
-    session.register_world_creature(
+    reg_creature(
+        session,
         0,
         Position::new(1.0, 0.0, 0.0, 0.0),
         test_creature_create_data(guid, npc_flags),
@@ -485,11 +486,10 @@ fn register_test_trainer_with_class(
         0,
         0,
     );
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.set_trainer_class_runtime_like_cpp(trainer_class);
-        })
-        .expect("test trainer exists");
+    mut_creature(session, guid, |creature| {
+        creature.set_trainer_class_runtime_like_cpp(trainer_class);
+    })
+    .expect("test trainer exists");
 }
 
 fn add_canonical_test_trainer_like_cpp(

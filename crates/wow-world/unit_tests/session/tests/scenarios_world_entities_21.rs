@@ -46,24 +46,22 @@ fn legacy_creature_call_assistance_rejects_blocked_static_vmap_los_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), assistant_guid, 100);
-    session
-        .mutate_world_creature(caller_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(assistant_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 0.0;
-            creature.unit_mut().set_level(25);
-            creature.set_faction(14);
-            creature
-                .unit_mut()
-                .world_mut()
-                .relocate(Position::new(12.0, 10.0, 0.0, 0.0));
-        })
-        .unwrap();
+    mut_creature(&mut session, caller_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+    })
+    .unwrap();
+    mut_creature(&mut session, assistant_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 0.0;
+        creature.unit_mut().set_level(25);
+        creature.set_faction(14);
+        creature
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(12.0, 10.0, 0.0, 0.0));
+    })
+    .unwrap();
 
     let outcome = run_canonical_creature_aggro_phase_with_terrain_for_test_like_cpp(
         &manager,
@@ -95,51 +93,47 @@ fn legacy_creature_overlapping_assistance_uses_later_valid_event_like_cpp() {
             .clone()
             .unwrap_or_else(|| manager.clone());
         register_test_creature(&mut session, manager.clone(), guid, 100);
-        session
-            .mutate_world_creature(guid, |creature| {
-                creature.ai_ownership_mut().aggro_radius = 0.0;
-                creature.unit_mut().set_level(25);
-                creature.set_faction(14);
-            })
-            .unwrap();
+        mut_creature(&mut session, guid, |creature| {
+            creature.ai_ownership_mut().aggro_radius = 0.0;
+            creature.unit_mut().set_level(25);
+            creature.set_faction(14);
+        })
+        .unwrap();
     }
-    session
-        .mutate_world_creature(first_caller_guid, |caller| {
-            assert!(caller.schedule_assistance_like_cpp(
-                missing_first_victim,
-                vec![assistant_guid],
-                1_500,
-            ));
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                caller,
-                ASSISTANCE_DELAY_ELAPSED_LIKE_CPP,
-            );
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(second_caller_guid, |caller| {
-            assert!(caller.schedule_assistance_like_cpp(
-                valid_second_victim,
-                vec![assistant_guid],
-                1_500,
-            ));
-            crate::creature_projection::test_support::backdate_runtime_clock_for_test(
-                caller,
-                ASSISTANCE_DELAY_ELAPSED_LIKE_CPP,
-            );
-        })
-        .unwrap();
-    session
-        .mutate_world_creature(assistant_guid, |assistant| {
-            assistant.enter_combat(missing_first_victim);
-            assert_eq!(
-                assistant.take_assistance_call_like_cpp(),
-                Some(missing_first_victim),
-                "C++ does not SetNoCallAssistance until a delayed event revalidates and executes"
-            );
-            let _ = assistant.reset_combat();
-        })
-        .unwrap();
+    mut_creature(&mut session, first_caller_guid, |caller| {
+        assert!(caller.schedule_assistance_like_cpp(
+            missing_first_victim,
+            vec![assistant_guid],
+            1_500,
+        ));
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            caller,
+            ASSISTANCE_DELAY_ELAPSED_LIKE_CPP,
+        );
+    })
+    .unwrap();
+    mut_creature(&mut session, second_caller_guid, |caller| {
+        assert!(caller.schedule_assistance_like_cpp(
+            valid_second_victim,
+            vec![assistant_guid],
+            1_500,
+        ));
+        crate::creature_projection::test_support::backdate_runtime_clock_for_test(
+            caller,
+            ASSISTANCE_DELAY_ELAPSED_LIKE_CPP,
+        );
+    })
+    .unwrap();
+    mut_creature(&mut session, assistant_guid, |assistant| {
+        assistant.enter_combat(missing_first_victim);
+        assert_eq!(
+            assistant.take_assistance_call_like_cpp(),
+            Some(missing_first_victim),
+            "C++ does not SetNoCallAssistance until a delayed event revalidates and executes"
+        );
+        let _ = assistant.reset_combat();
+    })
+    .unwrap();
     assert!(
         manager
             .lock()
@@ -153,13 +147,12 @@ fn legacy_creature_overlapping_assistance_uses_later_valid_event_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), assistant_guid, 100);
-    session
-        .mutate_world_creature(assistant_guid, |assistant| {
-            assistant.ai_ownership_mut().aggro_radius = 0.0;
-            assistant.unit_mut().set_level(25);
-            assistant.set_faction(14);
-        })
-        .unwrap();
+    mut_creature(&mut session, assistant_guid, |assistant| {
+        assistant.ai_ownership_mut().aggro_radius = 0.0;
+        assistant.unit_mut().set_level(25);
+        assistant.set_faction(14);
+    })
+    .unwrap();
 
     let outcome = run_canonical_creature_aggro_phase_for_test_like_cpp(
         &manager,
@@ -195,16 +188,15 @@ fn creature_aggro_preserves_high_priority_point_spline_above_chase_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
-                .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
-                .expect("launch high-priority point spline");
-            creature.unit_mut().subsystems_mut().motion.move_charge(42);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        crate::creature_movement::CreatureMovementLikeCpp::canonical_like_cpp(creature)
+            .begin_move_spline_like_cpp(Position::new(20.0, 10.0, 0.0, 0.0))
+            .expect("launch high-priority point spline");
+        creature.unit_mut().subsystems_mut().motion.move_charge(42);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_211);
     let outcome = run_canonical_creature_aggro_phase_for_test_like_cpp(
@@ -256,13 +248,12 @@ fn creature_aggro_tick_once_rejects_excessive_z_distance_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 5.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_combat_reach(0.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 5.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_combat_reach(0.0);
+    })
+    .unwrap();
 
     let high_player = ObjectGuid::create_player(1, 91_019);
     let allowed_player = ObjectGuid::create_player(1, 91_020);
@@ -308,16 +299,15 @@ fn creature_aggro_tick_once_honors_can_fly_z_exemption_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 50.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_flight_movement_type_runtime_like_cpp(
-                wow_constants::CreatureFlightMovementType::DisableGravity as u8,
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 50.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.set_flight_movement_type_runtime_like_cpp(
+            wow_constants::CreatureFlightMovementType::DisableGravity as u8,
+        );
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_022);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -347,14 +337,13 @@ fn creature_aggro_tick_once_uses_get_attack_distance_not_fixed_radius_like_cpp()
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 80);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 500.0;
-            creature.unit_mut().set_level(80);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_combat_distance_like_cpp(0.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 500.0;
+        creature.unit_mut().set_level(80);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.set_combat_distance_like_cpp(0.0);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_129);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -383,23 +372,22 @@ fn creature_aggro_tick_once_uses_detect_range_aura_modifiers_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 75);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 500.0;
-            creature.unit_mut().set_level(75);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_combat_distance_like_cpp(0.0);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .register_applied_aura_modifier_like_cpp(
-                    wow_entities::AppliedAuraRef::new(91_134, creature_guid, 0, 0x1),
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE,
-                    3,
-                );
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 500.0;
+        creature.unit_mut().set_level(75);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.set_combat_distance_like_cpp(0.0);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_modifier_like_cpp(
+                wow_entities::AppliedAuraRef::new(91_134, creature_guid, 0, 0x1),
+                wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE,
+                3,
+            );
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_135);
     let mut candidate = aggro_candidate_like_cpp(player, Position::new(29.0, 10.0, 0.0, 0.0));
@@ -430,14 +418,13 @@ fn creature_aggro_tick_once_adds_combat_distance_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 80);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 500.0;
-            creature.unit_mut().set_level(80);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_combat_distance_like_cpp(2.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 500.0;
+        creature.unit_mut().set_level(80);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.set_combat_distance_like_cpp(2.0);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_131);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -466,13 +453,12 @@ fn creature_aggro_tick_once_rejects_targets_beyond_home_range_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 250.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_combat_reach(0.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 250.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_combat_reach(0.0);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_024);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -506,13 +492,12 @@ fn creature_aggro_home_range_rejects_exact_3d_edge_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 250.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_combat_reach(0.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 250.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_combat_reach(0.0);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_061);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -546,16 +531,15 @@ fn creature_aggro_home_range_rejects_exact_2d_flight_edge_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 250.0;
-            creature.unit_mut().set_level(25);
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.set_flight_movement_type_runtime_like_cpp(
-                wow_constants::CreatureFlightMovementType::CanFly as u8,
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 250.0;
+        creature.unit_mut().set_level(25);
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.set_flight_movement_type_runtime_like_cpp(
+            wow_constants::CreatureFlightMovementType::CanFly as u8,
+        );
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_063);
     let candidates = vec![aggro_candidate_like_cpp(
@@ -589,13 +573,12 @@ fn creature_aggro_tick_once_skips_evading_attacker_as_sightless_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().aggro_radius = 50.0;
-            creature.unit_mut().set_level(25);
-            creature.set_in_evade_mode_like_cpp(true);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().aggro_radius = 50.0;
+        creature.unit_mut().set_level(25);
+        creature.set_in_evade_mode_like_cpp(true);
+    })
+    .unwrap();
 
     let player = ObjectGuid::create_player(1, 91_047);
     let candidates = vec![aggro_candidate_like_cpp(

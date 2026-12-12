@@ -636,14 +636,13 @@ async fn spell_taunt_effect_current_victim_is_ineffective_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            let combat = &mut creature.unit_mut().subsystems_mut().combat;
-            combat.add_threat(player_guid, 5.0);
-            combat.add_threat(other_player_guid, 120.0);
-            combat.current_victim_guid = Some(player_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        let combat = &mut creature.unit_mut().subsystems_mut().combat;
+        combat.add_threat(player_guid, 5.0);
+        combat.add_threat(other_player_guid, 120.0);
+        combat.current_victim_guid = Some(player_guid);
+    })
+    .unwrap();
     sync_creature_threat(&mut session, creature_guid, player_guid, 5.0);
     let mut spell_store = wow_data::SpellStore::new();
     let mut taunt_spell = threat_spell_info_like_cpp(
@@ -706,7 +705,7 @@ async fn spell_taunt_effect_current_victim_is_ineffective_like_cpp() {
         "C++ EffectTaunt rejects the already-current victim before its paired taunt aura applies"
     );
     assert_eq!(
-        session.canonical_creature_threat_value_like_cpp(creature_guid, player_guid),
+        creature_threat_value(&session, creature_guid, player_guid),
         Some(5.0)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -816,11 +815,10 @@ async fn spell_distract_effect_skips_engaged_target_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.ai_ownership_mut().combat_target = Some(player_guid);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.ai_ownership_mut().combat_target = Some(player_guid);
+    })
+    .unwrap();
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -915,16 +913,15 @@ async fn spell_sanctuary_outside_dungeon_stops_player_pve_combat_like_cpp() {
         false,
         false,
     ));
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.enter_combat(player_guid);
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .add_threat(player_guid, 40.0);
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.enter_combat(player_guid);
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .add_threat(player_guid, 40.0);
+    })
+    .unwrap();
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,

@@ -40,15 +40,15 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                         })
                         .unwrap();
                     match operation {
-                        0 => session.fixture_set_known_spells_like_cpp(spells.clone()),
+                        0 => fixture_set_known_spells(&mut session, spells.clone()),
                         1 => {
                             for &id in &spells {
-                                session.fixture_learn_known_spell_like_cpp(id);
+                                fixture_learn_spell(&mut session, id);
                             }
                         }
                         _ => {
                             for &id in &spells {
-                                session.fixture_learn_dependent_known_spell_like_cpp(id);
+                                fixture_learn_dep_spell(&mut session, id);
                             }
                         }
                     }
@@ -68,7 +68,7 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                         }
                         _ => {
                             for &id in &spells {
-                                session.learn_dependent_known_spell_like_cpp(id);
+                                learn_dep_spell(&mut session, id);
                             }
                         }
                     }
@@ -105,7 +105,7 @@ fn known_spell_commands_leave_replacement_untouched_for_stale_and_missing_owner(
         }
         session.set_known_spells_like_cpp(vec![]);
         wow_world_spell::learn_known_spell_like_cpp(&mut session, 20);
-        session.learn_dependent_known_spell_like_cpp(30);
+        learn_dep_spell(&mut session, 30);
         assert_eq!(
             manager
                 .lock()
@@ -159,16 +159,16 @@ fn narrow_spell_queries_match_full_snapshot_for_active_and_detached_owner() {
             let expected =
                 wow_world_spell::player_spell_runtime_snapshot_like_cpp(&session).unwrap();
             assert_eq!(
-                session.resolved_known_spells_like_cpp(),
+                resolved_known_spells(&session),
                 Some(expected.known_spells.clone())
             );
-            assert_eq!(session.known_spells_like_cpp(), expected.known_spells);
+            assert_eq!(known_spells(&session), expected.known_spells);
             assert_eq!(
                 wow_world_spell::represented_dependent_known_spells_like_cpp(&session),
                 expected.dependent_known_spells
             );
             assert_eq!(
-                session.represented_favorite_known_spells_like_cpp(),
+                favorite_known_spells(&session),
                 expected.favorite_known_spells
             );
             assert_eq!(
@@ -191,10 +191,7 @@ fn narrow_spell_queries_match_full_snapshot_for_active_and_detached_owner() {
                     .trait_definition_ids_complete
                     .then_some(expected.trait_definition_ids)
             );
-            assert_eq!(
-                session.represented_player_spell_rows_loaded_like_cpp(),
-                expected.rows_loaded
-            );
+            assert_eq!(spell_rows_loaded(&session), expected.rows_loaded);
             assert_eq!(
                 wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session),
                 (expected.rows_loaded && expected.rows_complete).then_some(expected.rows)
@@ -239,7 +236,7 @@ fn narrow_spell_queries_reject_stale_and_missing_owner_without_fabricated_author
             with_spell_runtime(&session, |_| panic!("unresolved owner must not run query")),
             None::<()>
         );
-        assert_eq!(session.resolved_known_spells_like_cpp(), None);
+        assert_eq!(resolved_known_spells(&session), None);
         assert_eq!(
             wow_world_spell::complete_represented_player_spell_rows_like_cpp(&session),
             None
@@ -252,20 +249,16 @@ fn narrow_spell_queries_reject_stale_and_missing_owner_without_fabricated_author
             wow_world_spell::complete_represented_spell_trait_definition_ids_like_cpp(&session),
             None
         );
-        assert!(session.known_spells_like_cpp().is_empty());
+        assert!(known_spells(&session).is_empty());
         assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).is_empty());
-        assert!(
-            session
-                .represented_favorite_known_spells_like_cpp()
-                .is_empty()
-        );
+        assert!(favorite_known_spells(&session).is_empty());
         assert!(wow_world_spell::represented_override_spells_like_cpp(&session).is_empty());
         assert!(
             session
                 .represented_spell_trait_definition_ids_like_cpp()
                 .is_empty()
         );
-        assert!(!session.represented_player_spell_rows_loaded_like_cpp());
+        assert!(!spell_rows_loaded(&session));
     }
 }
 
@@ -439,8 +432,8 @@ fn loaded_spell_reconciliation_matches_previous_active_and_detached_owner() {
                                     p.replace_spell_runtime_like_cpp(initial.clone())
                                 })
                                 .unwrap();
-                            let expected_result = session
-                                .fixture_replace_loaded_spell_rows_like_cpp(rows.clone(), complete);
+                            let expected_result =
+                                fixture_replace_loaded_spells(&mut session, rows.clone(), complete);
                             let expected = session
                                 .with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
                             session
@@ -449,7 +442,8 @@ fn loaded_spell_reconciliation_matches_previous_active_and_detached_owner() {
                                 })
                                 .unwrap();
                             assert_eq!(
-                                session.replace_loaded_represented_player_spell_rows_like_cpp(
+                                replace_loaded_spell_rows(
+                                    &mut session,
                                     rows.into_iter()
                                         .inspect(|_| assert!(manager.try_lock().is_ok())),
                                     complete
@@ -500,15 +494,12 @@ fn loaded_spell_reconciliation_rejects_invalid_rows_and_stale_owner() {
         session
             .with_owned_player_mut_like_cpp(|p| p.replace_spell_runtime_like_cpp(initial.clone()))
             .unwrap();
-        let result = session.fixture_replace_loaded_spell_rows_like_cpp(rows.clone(), true);
+        let result = fixture_replace_loaded_spells(&mut session, rows.clone(), true);
         let expected = session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
         session
             .with_owned_player_mut_like_cpp(|p| p.replace_spell_runtime_like_cpp(initial.clone()))
             .unwrap();
-        assert_eq!(
-            session.replace_loaded_represented_player_spell_rows_like_cpp(rows, true),
-            result
-        );
+        assert_eq!(replace_loaded_spell_rows(&mut session, rows, true), result);
         assert_eq!(
             session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone()),
             expected
@@ -528,7 +519,7 @@ fn loaded_spell_reconciliation_rejects_invalid_rows_and_stale_owner() {
         if missing {
             session.core.canonical_map_manager = None;
         }
-        assert!(!session.replace_loaded_represented_player_spell_rows_like_cpp([row], true));
+        assert!(!replace_loaded_spell_rows(&mut session, [row], true));
         assert_eq!(
             manager
                 .lock()
@@ -677,8 +668,7 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
                 player.replace_spell_runtime_like_cpp(runtime);
             };
             session.with_owned_player_mut_like_cpp(prepare).unwrap();
-            let expected_return =
-                session.fixture_set_complete_spell_trait_definition_ids_like_cpp(traits.clone());
+            let expected_return = fixture_set_complete_spell_traits(&mut session, traits.clone());
             let expected =
                 session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
             session.with_owned_player_mut_like_cpp(prepare).unwrap();
@@ -686,7 +676,8 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
             let observed = std::cell::Cell::new(0);
             let len = traits.len();
             assert_eq!(
-                session.set_complete_represented_spell_trait_definition_ids_like_cpp(
+                set_complete_spell_traits(
+                    &mut session,
                     traits.into_iter().inspect(|_| {
                         assert!(manager.try_lock().is_ok());
                         observed.set(observed.get() + 1);
@@ -745,7 +736,7 @@ fn spell_metadata_rejects_stale_and_missing_owner_without_mutating_replacement()
         if missing {
             session.core.canonical_map_manager = None;
         }
-        assert!(!session.set_complete_represented_spell_trait_definition_ids_like_cpp([(10, 20)]));
+        assert!(!set_complete_spell_traits(&mut session, [(10, 20)]));
         wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 50, 70);
         wow_world_spell::remove_represented_override_spell_like_cpp(&mut session, 50, 60);
         assert_eq!(
@@ -769,7 +760,8 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.mutate_player_spell_runtime_for_test_like_cpp(
+            mutate_spell_runtime(
+                &mut session,
                 |runtime: &mut wow_entities::PlayerSpellRuntimeState| {
                     calls.set(calls.get() + 1);
                     assert!(matches!(
@@ -831,7 +823,7 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     assert_eq!(
-        session.mutate_player_spell_runtime_for_test_like_cpp(|_| panic!(
+        mutate_spell_runtime(&mut session, |_| panic!(
             "stale owner must not run callback"
         )),
         None::<()>
@@ -851,7 +843,7 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
     );
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.mutate_player_spell_runtime_for_test_like_cpp(|_| panic!(
+        mutate_spell_runtime(&mut session, |_| panic!(
             "missing owner must not run callback"
         )),
         None::<()>

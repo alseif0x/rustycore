@@ -253,18 +253,17 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         powers: loaded_character_power_snapshot_like_cpp([321, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     };
     session.set_player_guid(Some(guid));
-    assert!(
-        session.set_complete_represented_player_spell_rows_like_cpp([
-            RepresentedPlayerSpellLikeCpp {
-                spell_id: 13_337,
-                active: true,
-                disabled: false,
-                dependent: false,
-                favorite: false,
-                state: RepresentedPlayerSpellStateLikeCpp::New,
-            },
-        ])
-    );
+    assert!(set_complete_spell_rows(
+        &mut session,
+        [RepresentedPlayerSpellLikeCpp {
+            spell_id: 13_337,
+            active: true,
+            disabled: false,
+            dependent: false,
+            favorite: false,
+            state: RepresentedPlayerSpellStateLikeCpp::New,
+        },]
+    ));
 
     session
         .lifecycle

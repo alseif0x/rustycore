@@ -88,11 +88,10 @@ async fn spell_direct_heal_applies_bonus_coefficient_from_ap_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
-    session
-        .mutate_world_creature(guid, |creature| {
-            creature.unit_mut().set_health(100);
-        })
-        .expect("wounded creature");
+    mut_creature(&mut session, guid, |creature| {
+        creature.unit_mut().set_health(100);
+    })
+    .expect("wounded creature");
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.replace_effective_combat_stats_like_cpp(

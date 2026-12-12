@@ -601,7 +601,7 @@ fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
     let mut known_spells = vec![80_001];
 
     assert_eq!(
-        session.apply_represented_start_all_spells_like_cpp(&mut known_spells),
+        apply_start_all_spells(&mut session, &mut known_spells),
         0,
         "C++ Player::LearnCustomSpells is gated by CONFIG_START_ALL_SPELLS"
     );
@@ -637,10 +637,7 @@ fn start_all_spells_uses_loaded_race_class_like_cpp() {
     session.set_start_all_spells_like_cpp(true);
     let mut known_spells = Vec::new();
 
-    assert_eq!(
-        session.apply_represented_start_all_spells_like_cpp(&mut known_spells),
-        1
-    );
+    assert_eq!(apply_start_all_spells(&mut session, &mut known_spells), 1);
     assert_eq!(known_spells, vec![80_003]);
     assert!(
         wow_world_spell::represented_dependent_known_spells_like_cpp(&session).contains(&80_003)

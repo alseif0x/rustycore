@@ -25,7 +25,8 @@ fn d3b2_session_like_cpp() -> (
 }
 
 fn d3b2_register_like_cpp(session: &mut WorldSession, map_id: u16, guid: ObjectGuid) {
-    session.register_world_creature(
+    reg_creature(
+        session,
         map_id,
         Position::new(30.0, 30.0, 0.0, 0.0),
         test_creature_create_data(guid, 9001, 25),
@@ -67,7 +68,7 @@ fn canonical_first_root_applies_a_session_mutation_after_an_executor_health_chan
         .expect("canonical incarnation");
 
     let mut runs = 0_usize;
-    let applied = session.mutate_world_creature(guid, |creature| {
+    let applied = mut_creature(&mut session, guid, |creature| {
         runs += 1;
         creature.ai_ownership_mut().npc_flags = 0x42;
         creature.current_hp()

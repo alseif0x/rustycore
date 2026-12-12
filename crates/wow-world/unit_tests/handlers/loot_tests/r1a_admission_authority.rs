@@ -38,6 +38,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
+use crate::handlers::test_support::session_helpers::remove_creature;
 use crate::session::{
     SharedCanonicalMapManager, WorldSession, insert_canonical_creature_map_object_on_map_like_cpp,
 };
@@ -363,7 +364,7 @@ async fn recreation_cannot_reuse_old_views_or_leases_like_cpp() {
 
     // C++ destroys the Creature and its Loot with the object.
     assert!(
-        session.remove_world_creature(guid).is_some(),
+        remove_creature(&mut session, guid).is_some(),
         "the fixture removes the object from its map"
     );
     assert!(

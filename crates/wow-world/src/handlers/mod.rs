@@ -49,13 +49,9 @@ mod loot_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
 #[cfg(test)]
-mod spellbook_test_shims;
-#[cfg(test)]
 mod split_forward_test_shims;
 #[cfg(test)]
 mod test_shims;
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
 pub(crate) mod test_support;
-#[cfg(test)]
-mod world_entities_registry_test_shims;

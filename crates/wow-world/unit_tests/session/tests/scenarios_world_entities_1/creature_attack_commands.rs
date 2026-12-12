@@ -77,7 +77,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
             )
         ));
     }
-    session.mutate_world_creature(source_guid, |creature| {
+    mut_creature(&mut session, source_guid, |creature| {
         *creature.unit_mut().world_mut().phase_shift_mut() = PhaseShift::from_phases([20]);
     });
     session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
@@ -101,7 +101,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
         "C++ MessageDistDeliverer rejects stale HaveAtClient entries outside source phase"
     );
 
-    session.mutate_world_creature(source_guid, |creature| {
+    mut_creature(&mut session, source_guid, |creature| {
         *creature.unit_mut().world_mut().phase_shift_mut() = PhaseShift::from_phases([10]);
     });
     session

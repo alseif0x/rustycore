@@ -50,17 +50,16 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     // A +50% damage-taken aura for the normal school (misc bit 0), applied the
     // way the round-105 creature-aura path does.
@@ -161,17 +160,16 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 400);
-            unit.set_power(PowerType::Mana, 400);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 400);
+        unit.set_power(PowerType::Mana, 400);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     let mut school_aura = power_spell_info_like_cpp(
         school_aura_id,
@@ -283,17 +281,16 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     // `SPELL_AURA_MOD_DAMAGE_DONE` so the school damage-taken term stays 1.0.
     let mut cheat_death = power_spell_info_like_cpp(
@@ -391,17 +388,16 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     let mut aura_spell = power_spell_info_like_cpp(
         aura_spell_id,
@@ -500,17 +496,16 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     // Aura type 255 with misc bit 5, matching the drain spell's mechanic 5.
     let mut aura_spell = power_spell_info_like_cpp(
@@ -610,17 +605,16 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     let mut aura_spell = power_spell_info_like_cpp(
         aura_spell_id,
@@ -738,17 +732,16 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
             player.clear_data_changes();
         })
         .unwrap();
-    session
-        .mutate_world_creature(creature_guid, |world_creature| {
-            let creature = &mut *world_creature;
-            let unit = creature.unit_mut();
-            unit.set_power_index(PowerType::Mana, Some(0));
-            unit.set_max_power(PowerType::Mana, 200);
-            unit.set_power(PowerType::Mana, 200);
-            unit.set_display_power(PowerType::Mana);
-            creature.clear_data_changes();
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |world_creature| {
+        let creature = &mut *world_creature;
+        let unit = creature.unit_mut();
+        unit.set_power_index(PowerType::Mana, Some(0));
+        unit.set_max_power(PowerType::Mana, 200);
+        unit.set_power(PowerType::Mana, 200);
+        unit.set_display_power(PowerType::Mana);
+        creature.clear_data_changes();
+    })
+    .unwrap();
 
     let mut aura_spell = power_spell_info_like_cpp(
         aura_spell_id,

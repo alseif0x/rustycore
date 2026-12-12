@@ -796,8 +796,8 @@ fn spell_learn_spell_queries_return_empty_without_store_like_cpp() {
             .spell_learn_spell_map_bounds_like_cpp(10)
             .is_empty()
     );
-    assert!(!session.is_spell_learn_spell_like_cpp(10));
-    assert!(!session.is_spell_learn_to_spell_like_cpp(10, 20));
+    assert!(!is_spell_learn_spell(&session, 10));
+    assert!(!is_spell_learn_to_spell(&session, 10, 20));
 }
 #[test]
 fn spell_learn_spell_queries_match_loaded_multimap_like_cpp() {
@@ -813,10 +813,10 @@ fn spell_learn_spell_queries_match_loaded_multimap_like_cpp() {
             auto_learned: false,
         }]
     );
-    assert!(session.is_spell_learn_spell_like_cpp(10));
-    assert!(session.is_spell_learn_to_spell_like_cpp(10, 20));
-    assert!(session.is_spell_learn_to_spell_like_cpp(30, 40));
-    assert!(!session.is_spell_learn_to_spell_like_cpp(10, 21));
+    assert!(is_spell_learn_spell(&session, 10));
+    assert!(is_spell_learn_to_spell(&session, 10, 20));
+    assert!(is_spell_learn_to_spell(&session, 30, 40));
+    assert!(!is_spell_learn_to_spell(&session, 10, 21));
 }
 #[test]
 fn pet_levelup_spell_list_returns_none_without_store_like_cpp() {

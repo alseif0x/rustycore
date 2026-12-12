@@ -156,7 +156,7 @@ async fn authoritative_partial_release_clears_round_robin_for_all_sessions_and_f
         .loot
         .insert_active_loot_view_authority_for_test_like_cpp(owner_guid, authority.clone());
     assert!(first.reconcile_represented_loot_cache_like_cpp(owner_guid, opened_first));
-    let _ = first.mutate_world_creature(owner_guid, |creature| {
+    let _ = mut_creature(&mut first, owner_guid, |creature| {
         creature
             .unit_mut()
             .world_mut()
@@ -210,15 +210,14 @@ async fn authoritative_partial_release_clears_round_robin_for_all_sessions_and_f
         "the releaser receives the forced DynamicFlags"
     );
     assert!(
-        !first
-            .mutate_world_creature(owner_guid, |creature| {
-                creature
-                    .unit()
-                    .world()
-                    .object()
-                    .changed_fields()
-                    .contains(ObjectChangedFields::DYNAMIC_FLAGS)
-            })
-            .unwrap()
+        !mut_creature(&mut first, owner_guid, |creature| {
+            creature
+                .unit()
+                .world()
+                .object()
+                .changed_fields()
+                .contains(ObjectChangedFields::DYNAMIC_FLAGS)
+        })
+        .unwrap()
     );
 }

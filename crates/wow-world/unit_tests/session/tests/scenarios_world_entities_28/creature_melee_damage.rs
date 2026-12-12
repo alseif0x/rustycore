@@ -53,13 +53,12 @@ fn legacy_creature_melee_tick_once_preserves_compatibility_creature_damage_like_
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), attacker, 25);
-    session
-        .mutate_world_creature(attacker, |creature| {
-            creature.enter_combat(victim);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker, |creature| {
+        creature.enter_combat(victim);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let outcome =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
@@ -134,15 +133,14 @@ fn legacy_creature_melee_tick_once_prevents_postmortem_cross_kill_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     for (attacker, victim) in [(creatures[0], creatures[1]), (creatures[1], creatures[0])] {
         register_test_creature(&mut session, Arc::clone(&manager), attacker, 1);
-        session
-            .mutate_world_creature(attacker, |creature| {
-                creature.enter_combat(victim);
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-                creature.ai_ownership_mut().min_damage = 1;
-                creature.ai_ownership_mut().max_damage = 1;
-            })
-            .unwrap();
+        mut_creature(&mut session, attacker, |creature| {
+            creature.enter_combat(victim);
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+            creature.ai_ownership_mut().min_damage = 1;
+            creature.ai_ownership_mut().max_damage = 1;
+        })
+        .unwrap();
     }
 
     let outcome =
@@ -240,18 +238,17 @@ async fn map_owned_player_melee_applies_attacker_ignore_target_resist_like_cpp()
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100_000);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            // `Unit::IsTotem()` zeroes the victim's dodge, parry and block, so the
-            // swing cannot be avoided and the damage term is isolated.
-            creature.add_unit_type_mask_like_cpp(wow_entities::UNIT_MASK_TOTEM);
-            creature.unit_mut().set_level(80);
-            creature.set_combat_log_stats_like_cpp(wow_entities::CreatureCombatLogStatsLikeCpp {
-                armor: 5_000,
-                ..Default::default()
-            });
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        // `Unit::IsTotem()` zeroes the victim's dodge, parry and block, so the
+        // swing cannot be avoided and the damage term is isolated.
+        creature.add_unit_type_mask_like_cpp(wow_entities::UNIT_MASK_TOTEM);
+        creature.unit_mut().set_level(80);
+        creature.set_combat_log_stats_like_cpp(wow_entities::CreatureCombatLogStatsLikeCpp {
+            armor: 5_000,
+            ..Default::default()
+        });
+    })
+    .unwrap();
 
     let spell_id = 91_130_i32;
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(91_130, 0)]);
@@ -360,11 +357,10 @@ fn legacy_creature_melee_tick_once_mitigates_creature_victim_like_cpp() {
     register_test_creature(&mut session, manager.clone(), victim_guid, 1_000);
     // #1263 F6-8E: the executor selects every creature of the map, so the
     // victim would answer the attacker; this scenario's victim stays passive.
-    session
-        .mutate_world_creature(victim_guid, |creature| {
-            creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
-        })
-        .unwrap();
+    mut_creature(&mut session, victim_guid, |creature| {
+        creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
+    })
+    .unwrap();
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
@@ -383,21 +379,19 @@ fn legacy_creature_melee_tick_once_mitigates_creature_victim_like_cpp() {
             .unit_mut()
             .set_level(80);
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            // The stages assert exact mitigated damage, so the attacker's flat
-            // 5% critical band stays off.
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        // The stages assert exact mitigated damage, so the attacker's flat
+        // 5% critical band stays off.
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     for (spell_id, aura_type, amount) in [
@@ -472,12 +466,11 @@ fn legacy_creature_melee_tick_once_mitigates_creature_victim_like_cpp() {
             .unwrap()
     };
     let tick = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(attacker_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, attacker_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config)
     };
 
@@ -506,15 +499,14 @@ fn legacy_creature_melee_tick_once_mitigates_creature_victim_like_cpp() {
 
     // The attacker's normal-school `MOD_TARGET_RESISTANCE` cancels the armour,
     // so the full `(10 + 5)` lands.
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .add_applied(wow_entities::AppliedAuraRef::new(91_201, victim_guid, 0, 1));
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(91_201, victim_guid, 0, 1));
+    })
+    .unwrap();
     let before = victim_health(&canonical);
     let outcome = tick(&mut session);
     assert_eq!(outcome.canonical_creature_hits, 1);
@@ -558,11 +550,10 @@ fn legacy_creature_melee_tick_once_resolves_creature_victim_bands_like_cpp() {
     register_test_creature(&mut session, manager.clone(), victim_guid, 1_000);
     // #1263 F6-8E: the executor selects every creature of the map, so the
     // victim would answer the attacker; this scenario's victim stays passive.
-    session
-        .mutate_world_creature(victim_guid, |creature| {
-            creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
-        })
-        .unwrap();
+    mut_creature(&mut session, victim_guid, |creature| {
+        creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
+    })
+    .unwrap();
     {
         let mut guard = canonical.lock().unwrap();
         let map = guard.find_map_mut(0, 0).unwrap().map_mut();
@@ -581,22 +572,20 @@ fn legacy_creature_melee_tick_once_resolves_creature_victim_bands_like_cpp() {
             .unit_mut()
             .set_level(80);
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            // The landed and dodge stages assert exact numbers, so the flat 5%
-            // critical band is disabled; the critical stage supplies its own
-            // `+100` victim aura.
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        // The landed and dodge stages assert exact numbers, so the flat 5%
+        // critical band is disabled; the critical stage supplies its own
+        // `+100` victim aura.
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     for (spell_id, aura_type, amount, misc_value_b) in [
@@ -698,12 +687,11 @@ fn legacy_creature_melee_tick_once_resolves_creature_victim_bands_like_cpp() {
             .unwrap()
     };
     let tick = |session: &mut WorldSession| {
-        session
-            .mutate_world_creature(attacker_guid, |creature| {
-                creature.ai_ownership_mut().last_swing_ms = 0;
-                creature.ai_ownership_mut().swing_timer_ms = 0;
-            })
-            .unwrap();
+        mut_creature(session, attacker_guid, |creature| {
+            creature.ai_ownership_mut().last_swing_ms = 0;
+            creature.ai_ownership_mut().swing_timer_ms = 0;
+        })
+        .unwrap();
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config)
     };
     let wire_hit_info = |outcome: &crate::session::CreatureMeleeTickOutcomeLikeCpp| {

@@ -59,20 +59,18 @@ fn legacy_creature_melee_tick_once_honors_player_damage_immunity_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 25);
-    session
-        .mutate_world_creature(creature_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, creature_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store =
         crate::selected_spell_fixtures::canonical_spell_store([(91_350, 0), (91_351, 0)]);
@@ -225,20 +223,18 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         .clone()
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), attacker_guid, 100);
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
-            creature.unit_mut().set_combat_reach(0.0);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(player);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.set_ai_position(Position::new(10.0, 10.0, 0.0, 0.0));
+        creature.unit_mut().set_combat_reach(0.0);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(player);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([
         (91_363, 0),
@@ -395,12 +391,11 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
                 .caster_guid = test_creature_guid(999_999);
         })
         .unwrap();
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let missing = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(
         (missing.commands[0].damage, missing.commands[0].absorbed),
@@ -427,12 +422,11 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
     split_session
         .apply_aura(91_365, split_target_guid, 30_000, 1)
         .unwrap();
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let immune = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(
         (immune.commands[0].damage, immune.commands[0].absorbed),
@@ -492,19 +486,17 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
                 .set_avoidance_like_cpp(wow_entities::CreatureAvoidanceLikeCpp::default());
         }
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().set_level(80);
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.set_flags_extra_runtime_like_cpp(
-                wow_constants::CreatureFlagsExtra::NO_CRIT.bits(),
-            );
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.unit_mut().set_level(80);
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature
+            .set_flags_extra_runtime_like_cpp(wow_constants::CreatureFlagsExtra::NO_CRIT.bits());
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     for (spell_id, aura_type, amount, misc_value) in [
@@ -548,13 +540,19 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
     }
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.unit_mut().subsystems_mut().auras.add_applied(
-                wow_entities::AppliedAuraRef::new(91_373, attacker_guid, 0, 1),
-            );
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .add_applied(wow_entities::AppliedAuraRef::new(
+                91_373,
+                attacker_guid,
+                0,
+                1,
+            ));
+    })
+    .unwrap();
     let split_cast_id = ObjectGuid::new(6, 91_374);
     {
         let mut manager = canonical.lock().unwrap();
@@ -714,12 +712,11 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
         .get_typed_creature_mut(split_target_guid)
         .unwrap()
         .set_in_evade_mode_like_cpp(true);
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let evading = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let manager = canonical.lock().unwrap();
@@ -755,12 +752,11 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
             .unwrap()
             .set_sparring_health_pct_like_cpp(100.0);
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let sparring = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let manager = canonical.lock().unwrap();
@@ -801,11 +797,10 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
     // The secondary `DealDamage` still applies Creature unkillable semantics.
     // Its non-melee log retains the five-point split calculated before the
     // health clamp, while the canonical target remains alive at one HP.
-    session
-        .mutate_world_creature(split_target_guid, |creature| {
-            creature.unit_mut().set_health(4);
-        })
-        .unwrap();
+    mut_creature(&mut session, split_target_guid, |creature| {
+        creature.unit_mut().set_health(4);
+    })
+    .unwrap();
     {
         let mut manager = canonical.lock().unwrap();
         let map = manager.find_map_mut(0, 0).unwrap().map_mut();
@@ -819,12 +814,11 @@ fn legacy_creature_melee_tick_once_splits_creature_victim_damage_like_cpp() {
         static_flags[0] = wow_constants::creature::CreatureStaticFlags::UNKILLABLE.bits();
         split_target.set_static_flags_runtime_like_cpp(static_flags);
     }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let unkillable = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     {
         let manager = canonical.lock().unwrap();

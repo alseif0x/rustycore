@@ -41,23 +41,21 @@ fn legacy_creature_melee_tick_once_preserves_unkillable_creature_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), lethal_victim_guid, 4);
     for guid in [victim_guid, zero_damage_victim_guid, lethal_victim_guid] {
-        session
-            .mutate_world_creature(guid, |creature| {
-                // #1263 F6-8D3b-3: a fresh creature now swings on its first ready
-                // update (C++ `m_attackTimer = {}`); this scenario's victims stay passive.
-                creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
-            })
-            .unwrap();
-    }
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.ai_ownership_mut().min_damage = 10;
-            creature.ai_ownership_mut().max_damage = 10;
-            creature.enter_combat(victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
+        mut_creature(&mut session, guid, |creature| {
+            // #1263 F6-8D3b-3: a fresh creature now swings on its first ready
+            // update (C++ `m_attackTimer = {}`); this scenario's victims stay passive.
+            creature.ai_ownership_mut().swing_timer_ms = u64::MAX;
         })
         .unwrap();
+    }
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.ai_ownership_mut().min_damage = 10;
+        creature.ai_ownership_mut().max_damage = 10;
+        creature.enter_combat(victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     {
         let mut static_flags = [0; 8];
         static_flags[0] = wow_constants::creature::CreatureStaticFlags::UNKILLABLE.bits();
@@ -163,13 +161,12 @@ fn legacy_creature_melee_tick_once_preserves_unkillable_creature_like_cpp() {
     // `damageDone` is still ten, but UNKILLABLE clamps `damageTaken` to zero
     // at one HP. C++ still calls AddThreat(0), entering combat and creating
     // reciprocal references without increasing the numeric value.
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.enter_combat(zero_damage_victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.enter_combat(zero_damage_victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let _zero_damage =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
     {
@@ -232,13 +229,12 @@ fn legacy_creature_melee_tick_once_preserves_unkillable_creature_like_cpp() {
         );
     }
 
-    session
-        .mutate_world_creature(attacker_guid, |creature| {
-            creature.enter_combat(lethal_victim_guid);
-            creature.ai_ownership_mut().last_swing_ms = 0;
-            creature.ai_ownership_mut().swing_timer_ms = 0;
-        })
-        .unwrap();
+    mut_creature(&mut session, attacker_guid, |creature| {
+        creature.enter_combat(lethal_victim_guid);
+        creature.ai_ownership_mut().last_swing_ms = 0;
+        creature.ai_ownership_mut().swing_timer_ms = 0;
+    })
+    .unwrap();
     let _lethal =
         run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &Default::default());
     {
