@@ -4052,7 +4052,6 @@ dependencies = [
  "wow-core",
  "wow-data",
  "wow-entities",
- "wow-movement",
  "wow-persistence",
 ]
 
@@ -4157,7 +4156,6 @@ dependencies = [
  "wow-constants",
  "wow-core",
  "wow-entities",
- "wow-movement",
 ]
 
 [[package]]

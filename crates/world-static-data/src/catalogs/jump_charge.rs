@@ -39,7 +39,7 @@ pub async fn load_jump_charge_catalog_like_cpp(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wow_movement::JumpChargeSpec;
+    use wow_data::JumpChargeSpecLikeCpp;
     use wow_persistence::PersistenceFutureLikeCpp;
 
     struct FixedPort {
@@ -81,7 +81,7 @@ mod tests {
         .unwrap();
 
         let params = outcome.store.get_jump_charge_params_like_cpp(17).unwrap();
-        assert_eq!(params.spec, JumpChargeSpec::MoveTimeSeconds(12.5));
+        assert_eq!(params.spec, JumpChargeSpecLikeCpp::MoveTimeSeconds(12.5));
         assert_eq!(params.jump_gravity, 8.5);
         assert_eq!(params.spell_visual_id, Some(21));
         assert_eq!(params.progress_curve_id, Some(31));
