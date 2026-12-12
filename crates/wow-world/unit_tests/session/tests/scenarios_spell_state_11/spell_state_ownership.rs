@@ -116,10 +116,10 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         wow_world_spell::complete_represented_override_spells_like_cpp(&session),
         Some(HashMap::from([(600, BTreeSet::from([635]))]))
     );
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.record_loaded_character_spell_cooldown_like_cpp(635, 6948, 9_000, 12, 8_000);
-    session.mark_represented_character_spell_charges_loaded_like_cpp();
-    session.record_loaded_character_spell_charge_like_cpp(42, 7_000, 8_000);
+    mark_spell_cooldowns_loaded(&mut session);
+    record_loaded_spell_cd(&mut session, 635, 6948, 9_000, 12, 8_000);
+    mark_spell_charges_loaded(&mut session);
+    record_loaded_spell_charge(&mut session, 42, 7_000, 8_000);
     let owned_history = session
         .player_spell_history_snapshot_like_cpp()
         .expect("active canonical spell history");

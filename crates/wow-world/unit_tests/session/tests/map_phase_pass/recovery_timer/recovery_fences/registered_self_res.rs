@@ -215,7 +215,7 @@ fn install_exact_test_spell(
         ))),
         ..Default::default()
     });
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(session);
 }
 
 fn install_reagent_item(session: &mut WorldSession, guid_counter: i64) -> ObjectGuid {

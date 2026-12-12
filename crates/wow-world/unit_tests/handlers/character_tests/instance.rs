@@ -85,9 +85,7 @@ async fn binder_activate_rejects_instanceable_map_like_cpp() {
         },
     ])));
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
     assert!(player_homebind(&session).is_none());
     assert_eq!(

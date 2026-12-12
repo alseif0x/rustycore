@@ -260,8 +260,8 @@ fn vendor_currency_purchase_publishes_only_committed_plan_like_cpp() {
     // durable success branch.
     session.set_player_currencies_like_cpp(planned);
 
-    assert_eq!(session.player_currency_quantity(395), Some(3));
-    assert_eq!(session.player_currency_quantity(396), Some(6));
+    assert_eq!(currency_qty(&session, 395), Some(3));
+    assert_eq!(currency_qty(&session, 396), Some(6));
     assert!(
         session
             .player_currencies_like_cpp()

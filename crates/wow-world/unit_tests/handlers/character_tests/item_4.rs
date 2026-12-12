@@ -142,7 +142,7 @@ async fn registered_bank_slot_flag_preserves_self_admission_and_rejects_invalid_
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
     assert!(send_rx.try_recv().is_err());
     let guid = session.player_guid().unwrap();
-    assert!(session.set_player_interaction_source_like_cpp(guid));
+    assert!(set_interaction_source(&mut session, guid));
     for (slot, flag) in [(7, 4), (2, 32)] {
         let mut packet = WorldPacket::new_empty();
         packet.write_uint32(slot);
@@ -177,7 +177,7 @@ async fn registered_bank_slot_flag_preserves_self_admission_and_rejects_invalid_
 async fn registered_bank_slot_flag_rejects_stale_owner_without_fixture_fallback() {
     let (mut session, send_rx, canonical) = make_bank_slot_session(4);
     let guid = session.player_guid().unwrap();
-    assert!(session.set_player_interaction_source_like_cpp(guid));
+    assert!(set_interaction_source(&mut session, guid));
     let mut first = Box::new(wow_entities::Player::new(Some(1), false));
     first.unit_mut().world_mut().object_mut().create(guid);
     first.set_interaction_source_like_cpp(guid);
@@ -424,7 +424,7 @@ async fn change_bank_bag_slot_flag_toggles_flag_after_banker_activation_like_cpp
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 4);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
 
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
     session
@@ -473,7 +473,7 @@ async fn change_bank_bag_slot_flag_rejects_invalid_slot_like_cpp() {
     let (mut session, send_rx, canonical) = make_bank_slot_session(2);
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 5);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
-    session.handle_banker_activate(Hello { unit: banker }).await;
+    banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
     session
@@ -509,14 +509,16 @@ async fn gossip_banker_selection_replaces_trainer_provenance_like_cpp() {
             action_menu_id: 0,
         });
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
+    gossip_select_opt(
+        &mut session,
+        wow_packet::packets::gossip::GossipSelectOption {
             gossip_unit: banker,
             gossip_id: 52,
             gossip_option_id: 51,
             promotion_code: String::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         WorldPacket::from_bytes(&send_rx.try_recv().unwrap()).server_opcode(),
@@ -659,10 +661,10 @@ fn extended_cost_item_turnin_plan_matches_cpp_destroy_order() {
         session.insert_inventory_item_object(item);
     }
 
-    assert!(session.has_item_count_direct_inventory(700, 9));
-    assert!(!session.has_item_count_direct_inventory(700, 10));
+    assert!(has_direct_inv_item_count(&session, 700, 9));
+    assert!(!has_direct_inv_item_count(&session, 700, 10));
     assert_eq!(
-        session.plan_destroy_item_count_direct_inventory(700, 6),
+        plan_destroy_direct_inv(&session, 700, 6),
         Some(vec![
             ExtendedCostItemTurninChange::Delete {
                 slot: 35,
@@ -704,7 +706,7 @@ fn vendor_item_current_count_updates_like_cpp() {
         5
     );
     assert_eq!(
-        session.update_vendor_item_current_count(vendor_guid, 700, 5, 60, 1, 2),
+        update_vendor_item_count(&mut session, vendor_guid, 700, 5, 60, 1, 2),
         3
     );
     assert_eq!(

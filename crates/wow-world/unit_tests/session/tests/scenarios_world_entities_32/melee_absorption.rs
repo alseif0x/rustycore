@@ -338,7 +338,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
     let _ = drain_server_opcodes(&send_rx);
     let _ = drain_server_opcodes(&realm_rx);
     session.core.state = crate::session::SessionState::LoggedIn;
-    session.handle_apply_creature_melee_damage_like_cpp_command_like_cpp(command);
+    apply_creature_melee_cmd(&mut session, command);
     assert_eq!(
         shield_amount(&session),
         None,
@@ -622,7 +622,7 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
     let _ = drain_server_opcodes(&send_rx);
     let _ = drain_server_opcodes(&realm_rx);
     session.core.state = crate::session::SessionState::LoggedIn;
-    session.handle_apply_creature_melee_damage_like_cpp_command_like_cpp(command);
+    apply_creature_melee_cmd(&mut session, command);
     let opcodes = drain_server_opcodes(&send_rx);
     let realm_opcodes = drain_server_opcodes(&realm_rx);
     assert!(

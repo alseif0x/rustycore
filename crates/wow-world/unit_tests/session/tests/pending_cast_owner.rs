@@ -53,9 +53,9 @@ fn pending_cast_uses_active_and_detached_player_and_publishes_replacement_cancel
         );
         assert_eq!(calls.get(), 1);
         assert!(manager.try_lock().is_ok());
-        session.request_represented_spell_cast_like_cpp(request(guid, 2));
+        request_spell_cast(&mut session, request(guid, 2));
         assert_eq!(
-            session.pending_spell_cast_snapshot_like_cpp(),
+            pending_cast_snapshot(&session),
             Some(Some(request(guid, 2)))
         );
         assert!(
@@ -66,9 +66,9 @@ fn pending_cast_uses_active_and_detached_player_and_publishes_replacement_cancel
         );
         assert_eq!(send_rx.try_recv().unwrap(), cancelled(1));
         assert!(send_rx.is_empty());
-        assert!(session.cancel_pending_spell_cast_request_like_cpp());
-        assert!(!session.cancel_pending_spell_cast_request_like_cpp());
-        assert_eq!(session.pending_spell_cast_snapshot_like_cpp(), Some(None));
+        assert!(cancel_pending_cast(&mut session));
+        assert!(!cancel_pending_cast(&mut session));
+        assert_eq!(pending_cast_snapshot(&session), Some(None));
         assert_eq!(send_rx.try_recv().unwrap(), cancelled(2));
         assert!(send_rx.is_empty());
     }
@@ -88,13 +88,13 @@ fn stale_pending_cast_cannot_cancel_replace_or_publish_for_new_incarnation() {
         .unwrap()
         .install_detached_player_like_cpp(replacement)
         .unwrap();
-    assert_eq!(session.pending_spell_cast_snapshot_like_cpp(), None);
+    assert_eq!(pending_cast_snapshot(&session), None);
     assert_eq!(
         session.with_owned_player_mut_like_cpp(|_| panic!("stale owner")),
         None::<()>
     );
-    assert!(!session.cancel_pending_spell_cast_request_like_cpp());
-    session.request_represented_spell_cast_like_cpp(request(guid, 4));
+    assert!(!cancel_pending_cast(&mut session));
+    request_spell_cast(&mut session, request(guid, 4));
     assert_eq!(
         manager
             .lock()
@@ -116,11 +116,11 @@ fn stale_pending_cast_cannot_cancel_replace_or_publish_for_new_incarnation() {
 async fn pending_tick_cancels_unknown_spell_from_canonical_owner_once() {
     let (mut session, _, send_rx) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.request_represented_spell_cast_like_cpp(request(guid, 5));
+    request_spell_cast(&mut session, request(guid, 5));
     assert!(send_rx.is_empty());
     session.tick_pending_spell_cast_request_like_cpp().await;
     assert_eq!(send_rx.try_recv().unwrap(), cancelled(5));
-    assert_eq!(session.pending_spell_cast_snapshot_like_cpp(), Some(None));
+    assert_eq!(pending_cast_snapshot(&session), Some(None));
     session.tick_pending_spell_cast_request_like_cpp().await;
     assert!(send_rx.is_empty());
 }

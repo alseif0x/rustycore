@@ -247,7 +247,12 @@ async fn spell_taunt_effect_matches_caster_threat_to_highest_like_cpp() {
                 .map_mut()
                 .generate_low_guid_like_cpp(HighGuid::Cast)
                 .expect("the represented player cast must allocate its Map-owned CastID");
-            represented_spell_cast_guid_for_map_like_cpp(session.realm_id(), 0, spell_id, counter)
+            represented_spell_cast_guid_for_map_like_cpp(
+                session.core.realm_id(),
+                0,
+                spell_id,
+                counter,
+            )
         };
         session
             .execute_spell_with_visual(

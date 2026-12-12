@@ -322,9 +322,7 @@ fn represented_mount_capability_uses_login_zone_area_fallback_like_cpp() {
         Some((0, 0))
     );
     assert_eq!(
-        session
-            .represented_mount_capability_for_type_from_session_like_cpp(7, None)
-            .map(|capability| capability.id),
+        mount_cap_from_session(&session, 7, None).map(|capability| capability.id),
         Some(11),
         "Rust uses a ground-mount fallback for represented area 0 until TerrainMgr can resolve C++ area ids"
     );
@@ -335,9 +333,7 @@ fn represented_mount_capability_uses_login_zone_area_fallback_like_cpp() {
     // closer than evaluating mount restrictions against area 0.
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(1519, 1519);
     assert_eq!(
-        session
-            .represented_mount_capability_for_type_from_session_like_cpp(7, None)
-            .map(|capability| capability.id),
+        mount_cap_from_session(&session, 7, None).map(|capability| capability.id),
         Some(11)
     );
 }

@@ -68,8 +68,8 @@ pub(super) fn install_recovery_sickness_fixture_with_normal_cast_costs(session: 
     session.set_spell_category_store(std::sync::Arc::new(
         wow_data::SpellCategoryStore::from_entries([]),
     ));
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.mark_represented_character_spell_charges_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(session);
+    mark_spell_charges_loaded(session);
 }
 
 pub(super) fn recovery_sickness_is_present(session: &WorldSession) -> bool {

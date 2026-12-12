@@ -450,7 +450,7 @@ async fn quest_giver_choose_reward_accepts_existing_reward_currency_like_cpp() {
         &session, quest_id
     ));
     assert_eq!(session.player_gold_like_cpp(), 42);
-    assert_eq!(session.player_currency_quantity(currency_id), Some(5));
+    assert_eq!(currency_qty(&session, currency_id), Some(5));
     assert_eq!(
         send_rx.try_recv().unwrap(),
         wow_packet::packets::misc::SetCurrency {
@@ -531,7 +531,7 @@ async fn quest_giver_choose_reward_fixed_currency_rewards_like_cpp() {
         &session, quest_id
     ));
     assert_eq!(session.player_gold_like_cpp(), 42);
-    assert_eq!(session.player_currency_quantity(currency_id), Some(7));
+    assert_eq!(currency_qty(&session, currency_id), Some(7));
     assert_eq!(
         send_rx.try_recv().unwrap(),
         wow_packet::packets::misc::SetCurrency {

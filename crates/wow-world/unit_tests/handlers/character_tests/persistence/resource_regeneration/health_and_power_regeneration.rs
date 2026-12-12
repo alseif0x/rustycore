@@ -72,7 +72,8 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
 
     // C++ `RegenerateAll` only runs `RegenerateHealth` once the two-second
     // window is pending.
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         Some(&tables),
@@ -84,7 +85,8 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
         "the health branch waits for the 2000ms window"
     );
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         Some(&tables),
@@ -133,7 +135,8 @@ fn health_regeneration_tick_suppresses_in_combat_without_modifiers_like_cpp() {
     let tables = health_regen_game_tables_like_cpp(0.1, 0.2);
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         2_000,
         &power_types,
         Some(&tables),
@@ -234,7 +237,8 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
     // C++ `Player::RegenerateHealth` (`Player.cpp:1857-1859`) replaces the
     // whole calculation with `GetMaxHealth() / 3.0f` while polymorphed, so the
     // in-combat gate that would otherwise suppress regeneration is bypassed.
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         2_000,
         &power_types,
         Some(&tables),
@@ -253,7 +257,8 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
         wow_world_spell::represented_player_is_polymorphed_like_cpp(&session),
         Some(false)
     );
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         2_000,
         &power_types,
         Some(&tables),
@@ -339,7 +344,8 @@ fn non_mana_power_regeneration_tick_decays_rage_like_cpp() {
     // C++ `PowerTypeEntry.RegenPeace` for rage is a per-second decay.
     let power_types = power_type_store_like_cpp(PowerType::Rage, -1.0, 0.0);
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         2_000,
         &power_types,
         None,
@@ -382,7 +388,8 @@ fn non_mana_power_regeneration_tick_throttles_energy_like_cpp() {
     publish_health_regen_snapshot_like_cpp(&mut session, 0, 0);
     let power_types = power_type_store_like_cpp(PowerType::Energy, 10.0, 0.0);
 
-    session.tick_player_regeneration_like_cpp(
+    tick_player_regen(
+        &mut session,
         1_000,
         &power_types,
         None,
@@ -460,7 +467,7 @@ fn regeneration_rates_scale_mana_and_health_like_cpp() {
     };
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
-    session.tick_player_regeneration_like_cpp(2_000, &power_types, Some(&tables), &rates);
+    tick_player_regen(&mut session, 2_000, &power_types, Some(&tables), &rates);
 
     assert_eq!(
         session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),

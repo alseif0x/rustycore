@@ -33,10 +33,10 @@ async fn character_save_reaches_the_sqlx_free_port_and_cleans_only_after_apply_l
         PersistenceOutcomeLikeCpp::Applied { rows: 12 },
         0x7500_0001,
     );
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.record_loaded_character_spell_cooldown_like_cpp(635, 6948, 9_000, 12, 8_000);
-    session.mark_represented_character_spell_charges_loaded_like_cpp();
-    session.record_loaded_character_spell_charge_like_cpp(42, 7_000, 8_000);
+    mark_spell_cooldowns_loaded(&mut session);
+    record_loaded_spell_cd(&mut session, 635, 6948, 9_000, 12, 8_000);
+    mark_spell_charges_loaded(&mut session);
+    record_loaded_spell_charge(&mut session, 42, 7_000, 8_000);
 
     session.save_current_player_to_db_like_cpp().await;
 
@@ -80,11 +80,7 @@ async fn definite_character_save_rollback_preserves_dirty_state_like_cpp() {
     assert_eq!(port.character_saves().len(), 1);
     assert!(session.lifecycle.tutorials_changed_like_cpp());
     assert!(!session.lifecycle.tutorials_loaded_from_db_like_cpp());
-    assert!(
-        !session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]
@@ -101,11 +97,7 @@ async fn unknown_character_save_commit_fences_and_preserves_dirty_state_like_cpp
     assert_eq!(port.character_saves().len(), 1);
     assert!(session.lifecycle.tutorials_changed_like_cpp());
     assert!(!session.lifecycle.tutorials_loaded_from_db_like_cpp());
-    assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]

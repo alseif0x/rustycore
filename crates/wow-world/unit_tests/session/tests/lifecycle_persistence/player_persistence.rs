@@ -216,7 +216,7 @@ async fn quest_currency_save_reaches_the_sqlx_free_port_before_publication_like_
             .await
             .is_ok()
     );
-    assert_eq!(session.player_currency_quantity(395), Some(7));
+    assert_eq!(currency_qty(&session, 395), Some(7));
     let requests = port.currency_saves();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].player_guid, 0x7400_0201);
@@ -258,7 +258,7 @@ async fn missing_currency_persistence_port_keeps_the_existing_unsaved_state_like
             .await
             .is_ok()
     );
-    assert_eq!(session.player_currency_quantity(395), Some(7));
+    assert_eq!(currency_qty(&session, 395), Some(7));
     assert_eq!(
         session
             .player_currencies_like_cpp()
@@ -292,7 +292,7 @@ async fn unknown_quest_currency_commit_restores_the_pre_save_snapshot_like_cpp()
             .await
             .is_err()
     );
-    assert_eq!(session.player_currency_quantity(395), Some(0));
+    assert_eq!(currency_qty(&session, 395), Some(0));
     assert_eq!(port.currency_saves().len(), 1);
 }
 
@@ -338,11 +338,7 @@ async fn definite_talent_reset_rollback_does_not_publish_runtime_state_like_cpp(
     );
     assert_eq!(port.talent_resets().len(), 1);
     assert_eq!(session.player_gold_like_cpp(), 100_000);
-    assert!(
-        !session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(!loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]
@@ -387,11 +383,7 @@ async fn unknown_talent_reset_commit_quarantines_without_publication_like_cpp() 
     );
     assert_eq!(port.talent_resets().len(), 1);
     assert_eq!(session.player_gold_like_cpp(), 100_000);
-    assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]

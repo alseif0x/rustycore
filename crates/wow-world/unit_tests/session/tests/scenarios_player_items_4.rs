@@ -227,10 +227,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
         session.resolved_player_inventory_slot_count_like_cpp(),
         Some(24)
     );
-    assert_eq!(
-        session.resolved_player_bank_bag_slot_count_like_cpp(),
-        Some(3)
-    );
+    assert_eq!(bank_bag_slot_count(&session), Some(3));
     assert_eq!(
         session.represented_bank_bag_slot_flag_like_cpp(2),
         Some(0x40)
@@ -248,10 +245,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
         session.resolved_player_inventory_slot_count_like_cpp(),
         Some(24)
     );
-    assert_eq!(
-        session.resolved_player_bank_bag_slot_count_like_cpp(),
-        Some(3)
-    );
+    assert_eq!(bank_bag_slot_count(&session), Some(3));
     assert_eq!(
         session.represented_bank_bag_slot_flag_like_cpp(2),
         Some(0x40)
@@ -276,7 +270,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
         session.resolved_player_inventory_slot_count_like_cpp(),
         None
     );
-    assert_eq!(session.resolved_player_bank_bag_slot_count_like_cpp(), None);
+    assert_eq!(bank_bag_slot_count(&session), None);
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), None);
     assert!(!session.set_player_inventory_slot_count_like_cpp(16));
     assert!(!session.set_player_bank_bag_slot_count_like_cpp(1));
@@ -338,7 +332,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
     );
     assert_eq!(session.insert_inventory_item_object(item_object), None);
     session.insert_buyback_item_like_cpp(BUYBACK_SLOT_START, inventory_item.clone());
-    session.set_buyback_slot_metadata_like_cpp(BUYBACK_SLOT_START, 77, 88);
+    set_buyback_slot_meta(&mut session, BUYBACK_SLOT_START, 77, 88);
 
     assert_eq!(
         session
@@ -354,9 +348,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         Some(5)
     );
     assert_eq!(
-        session
-            .resolved_buyback_price_like_cpp()
-            .map(|prices| prices[0]),
+        resolved_buyback_price(&session).map(|prices| prices[0]),
         Some(77)
     );
 
@@ -831,7 +823,7 @@ fn player_currency_item_refund_ignores_caps_and_total_counters_like_cpp() {
         },
     );
 
-    let delta = session.add_currency_item_refund(395, 20).unwrap().unwrap();
+    let delta = add_currency_refund(&mut session, 395, 20).unwrap().unwrap();
     assert_eq!(delta.currency_id, 395);
     assert_eq!(delta.amount, 20);
     assert_eq!(delta.quantity, 115);

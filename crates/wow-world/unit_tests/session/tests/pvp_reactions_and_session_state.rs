@@ -794,11 +794,11 @@ fn legit_characters_management() {
 fn realm_id_and_virtual_address_defaults() {
     let (mut session, _, _) = make_session();
 
-    assert_eq!(session.realm_id(), 1);
+    assert_eq!(session.core.realm_id(), 1);
     assert_eq!(session.core.virtual_realm_address(), 0x0101_0001);
 
     session.set_realm_id(5);
-    assert_eq!(session.realm_id(), 5);
+    assert_eq!(session.core.realm_id(), 5);
     assert_eq!(session.core.virtual_realm_address(), 0x0101_0005);
 }
 #[test]

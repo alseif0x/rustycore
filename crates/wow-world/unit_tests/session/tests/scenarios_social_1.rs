@@ -575,7 +575,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
 
     assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
+    assert_eq!(resolved_group_guid(&session), Some(group_guid));
     assert_eq!(next_group_seq_for_test(&mut session, 0), Some(1));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -585,7 +585,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
+    assert_eq!(resolved_group_guid(&session), Some(group_guid));
     assert_eq!(next_group_seq_for_test(&mut session, 0), Some(2));
 
     let replacement_state = wow_entities::PlayerGroupState {
@@ -607,7 +607,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_group_guid_like_cpp(), None);
+    assert_eq!(resolved_group_guid(&session), None);
     assert!(!set_owned_group(&mut session, None));
     assert_eq!(next_group_seq_for_test(&mut session, 0), None);
     assert_eq!(

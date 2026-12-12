@@ -282,7 +282,7 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
     session.set_player_health_like_cpp(100, 100);
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     crate::native_death_test_fixtures::prepare(&mut session);
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     assert!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -368,7 +368,7 @@ async fn spell_stuck_kills_from_category_only_cooldown_at_native_u64_health_like
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 7);
     crate::native_death_test_fixtures::prepare(&mut session);
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     let max_health = u64::from(u32::MAX) + 1;
     assert!(
         session
@@ -464,7 +464,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
     });
     session.set_graveyard_store(Arc::new(wow_data::GraveyardStore::default()));
     set_stuck_spell_store_like_cpp(&mut session, spell_id, true, 0);
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
 
     session
         .execute_spell(spell_id, player_guid)
@@ -530,7 +530,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         None,
     );
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     let hearthstone_cooldown_before = session
         .with_owned_player_like_cpp(|player| {
             player.unit().subsystems().spells.history.cooldown(8690)
@@ -579,7 +579,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         },
     );
     set_stuck_spell_store_like_cpp(&mut disabled_session, spell_id, false, 0);
-    disabled_session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut disabled_session);
     let disabled_hearthstone_cooldown_before = disabled_session
         .with_owned_player_like_cpp(|player| {
             player.unit().subsystems().spells.history.cooldown(8690)

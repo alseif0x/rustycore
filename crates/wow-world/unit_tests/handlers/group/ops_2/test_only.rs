@@ -34,7 +34,7 @@ impl crate::session::WorldSession {
         };
         let Some(group_guid) = current_group_guid_like_cpp(
             &group_reg,
-            self.resolved_group_guid_like_cpp(),
+            wow_world_instances::group_membership::resolved_group_guid_like_cpp(self),
             sender_guid,
             None,
         ) else {

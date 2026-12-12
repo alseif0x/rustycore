@@ -457,13 +457,13 @@ fn moved_bag_detects_active_child_item_loot_like_cpp_swap_item() {
         insert_open_item_bag_with_child(&mut session, player_guid, INVENTORY_SLOT_BAG_START, 0);
     let other_child = ObjectGuid::create_item(1, 1003);
 
-    assert!(!session.represented_bag_contains_active_item_loot_like_cpp(bag_guid));
+    assert!(!bag_has_active_item_loot(&session, bag_guid));
 
     session.loot.set_active_loot_guid(other_child);
-    assert!(!session.represented_bag_contains_active_item_loot_like_cpp(bag_guid));
+    assert!(!bag_has_active_item_loot(&session, bag_guid));
 
     session.loot.set_active_loot_guid(child_guid);
-    assert!(!session.represented_bag_contains_active_item_loot_like_cpp(bag_guid));
+    assert!(!bag_has_active_item_loot(&session, bag_guid));
 
     session.loot.insert_cached_loot_for_owner_like_cpp(
         child_guid,
@@ -496,7 +496,7 @@ fn moved_bag_detects_active_child_item_loot_like_cpp_swap_item() {
         },
     );
 
-    assert!(session.represented_bag_contains_active_item_loot_like_cpp(bag_guid));
+    assert!(bag_has_active_item_loot(&session, bag_guid));
 }
 #[test]
 fn inventory_item_object_uses_template_durability_and_runtime_fields() {
@@ -561,7 +561,7 @@ fn inventory_item_object_uses_template_durability_and_runtime_fields() {
     assert_eq!(stored.slot(), 35);
     assert_eq!(stored.update_state(), ItemUpdateState::Unchanged);
 
-    session.set_inventory_item_object_slot(item_guid, 36);
+    set_inv_item_slot(&mut session, item_guid, 36);
     assert_eq!(
         session
             .inventory

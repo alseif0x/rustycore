@@ -172,9 +172,7 @@ async fn binder_activate_sets_current_homebind_and_sends_bind_packets_like_cpp()
     std::thread::sleep(std::time::Duration::from_millis(2));
     let cast_time_lower_bound = crate::session::game_time_ms_like_cpp();
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
     let cast_time_upper_bound = crate::session::game_time_ms_like_cpp();
 
     assert_eq!(
@@ -265,9 +263,7 @@ async fn binder_activate_rejects_non_innkeeper_like_cpp() {
     insert_banker_creature(&canonical, creature, NPCFlags1::BANKER.bits());
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, 34);
 
-    session
-        .handle_binder_activate(Hello { unit: creature })
-        .await;
+    binder_activate(&mut session, Hello { unit: creature }).await;
 
     assert!(player_homebind(&session).is_none());
     assert!(send_rx.try_recv().is_err());
@@ -294,9 +290,7 @@ async fn binder_activate_rejects_player_outside_world_like_cpp() {
     );
     assert!(session.player_is_alive_like_cpp());
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
     assert!(player_homebind(&session).is_none());
     assert!(
@@ -326,9 +320,7 @@ async fn binder_activate_rejects_player_missing_from_canonical_world_like_cpp() 
     );
     assert!(session.player_is_alive_like_cpp());
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
     assert!(player_homebind(&session).is_none());
     assert!(
@@ -474,11 +466,13 @@ async fn invalid_gossip_hello_preserves_active_player_menu_state_like_cpp() {
             action_menu_id: 0,
         });
 
-    session
-        .handle_gossip_hello(Hello {
+    gossip_hello(
+        &mut session,
+        Hello {
             unit: invalid_source,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -519,7 +513,7 @@ async fn valid_direct_service_hello_replaces_stale_trainer_provenance_like_cpp()
             action_menu_id: 0,
         });
 
-    session.handle_gossip_hello(Hello { unit: vendor }).await;
+    gossip_hello(&mut session, Hello { unit: vendor }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -578,7 +572,7 @@ async fn gossip_hello_mixed_direct_service_keeps_service_like_cpp() {
         NPCFlags1::GOSSIP.bits() | NPCFlags1::QUEST_GIVER.bits() | NPCFlags1::BANKER.bits(),
     );
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -617,11 +611,13 @@ async fn gossip_hello_mixed_direct_service_keeps_service_like_cpp() {
     );
     empty_menu_session.set_gossip_catalog_persistence_port_like_cpp(empty_menu_catalog);
 
-    empty_menu_session
-        .handle_gossip_hello(Hello {
+    gossip_hello(
+        &mut empty_menu_session,
+        Hello {
             unit: empty_menu_guid,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         drain_server_opcodes(&empty_menu_rx),
@@ -643,7 +639,7 @@ async fn gossip_hello_canonical_only_direct_fallback_uses_resolved_flags_like_cp
     );
     attach_map_manager(&mut session, manager);
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -672,9 +668,7 @@ async fn gossip_auctioneer_hello_and_select_resolve_house_ids_like_cpp() {
         NPCFlags1::GOSSIP.bits() | NPCFlags1::AUCTIONEER.bits(),
     );
 
-    direct_session
-        .handle_gossip_hello(Hello { unit: direct_guid })
-        .await;
+    gossip_hello(&mut direct_session, Hello { unit: direct_guid }).await;
 
     assert_eq!(
         direct_rx
@@ -707,14 +701,7 @@ async fn gossip_auctioneer_hello_and_select_resolve_house_ids_like_cpp() {
             action_menu_id: 0,
         });
 
-    select_session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
-            gossip_unit: select_guid,
-            gossip_id: 315,
-            gossip_option_id: 314,
-            promotion_code: String::new(),
-        })
-        .await;
+    gossip_select(&mut select_session, select_guid, 315, 314).await;
 
     assert_eq!(
         select_rx
@@ -739,7 +726,7 @@ async fn gossip_hello_trainer_fallback_uses_canonical_access_like_cpp() {
     );
     attach_map_manager(&mut session, manager);
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     let bytes = send_rx.try_recv().expect("canonical trainer gossip menu");
     assert_eq!(gossip_message_counts(&bytes, guid), (1, 0));
@@ -781,7 +768,7 @@ async fn gossip_hello_trainer_fallback_rejects_canonical_player_out_of_world_lik
     attach_map_manager(&mut session, manager);
     attach_npc_creature(&mut session, guid, entry, NPCFlags1::TRAINER.bits());
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -820,7 +807,7 @@ async fn gossip_select_trainer_only_source_opens_resolved_trainer_without_close_
         .store,
     ));
 
-    session.handle_gossip_hello(Hello { unit: guid }).await;
+    gossip_hello(&mut session, Hello { unit: guid }).await;
 
     let menu_packet = send_rx.try_recv().expect("generated trainer-only menu");
     assert_eq!(
@@ -849,14 +836,16 @@ async fn gossip_select_trainer_only_source_opens_resolved_trainer_without_close_
 
     seed_represented_feign_death_like_cpp(&mut session, FEIGN_SLOT);
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
+    gossip_select_opt(
+        &mut session,
+        wow_packet::packets::gossip::GossipSelectOption {
             gossip_unit: guid,
             gossip_id: option.menu_id as i32,
             gossip_option_id: option.gossip_option_id,
             promotion_code: String::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -905,14 +894,16 @@ async fn gossip_select_requires_exact_active_source_and_routes_exact_match_like_
                 action_menu_id: 0,
             });
 
-        session
-            .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
+        gossip_select_opt(
+            &mut session,
+            wow_packet::packets::gossip::GossipSelectOption {
                 gossip_unit: requested,
                 gossip_id: 42,
                 gossip_option_id: 41,
                 promotion_code: String::new(),
-            })
-            .await;
+            },
+        )
+        .await;
 
         assert_eq!(drain_server_opcodes(&send_rx), expected_opcodes);
         assert_eq!(
@@ -955,14 +946,16 @@ async fn gossip_select_requires_exact_active_menu_id_like_cpp() {
         vec![gossip_opt(61, 62, 63, 6, 0)],
     ));
 
-    session
-        .handle_gossip_select_option(wow_packet::packets::gossip::GossipSelectOption {
+    gossip_select_opt(
+        &mut session,
+        wow_packet::packets::gossip::GossipSelectOption {
             gossip_unit: banker,
             gossip_id: 999,
             gossip_option_id: 61,
             promotion_code: String::new(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

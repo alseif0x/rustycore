@@ -52,7 +52,7 @@ fn completion_session(
             toggle_difficulty_id: 0,
         },
     ])));
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     (session, send_rx, player_guid)
 }
 

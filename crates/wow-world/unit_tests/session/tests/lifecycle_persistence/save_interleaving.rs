@@ -355,9 +355,7 @@ async fn full_save_rollback_and_unknown_leave_native_dirty_state_and_distinct_fe
             Some(wow_entities::PlayerSpellLoadState::New)
         );
         assert_eq!(
-            session
-                .durable_loot_money_persistence_tracker_like_cpp()
-                .is_indeterminate_like_cpp(),
+            loot_money_tracker(&session).is_indeterminate_like_cpp(),
             unknown
         );
     }
@@ -377,11 +375,7 @@ async fn full_save_cancellation_keeps_receipt_unapplied_and_quarantines_unknown_
     assert_eq!(port.character_saves().len(), 1);
     manager.try_lock().unwrap().update(10);
     drop(future);
-    assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
     assert_eq!(
         session
             .with_owned_player_like_cpp(|p| p.gameplay_state().spells.rows_like_cpp()[&10].state),
@@ -438,10 +432,10 @@ async fn full_save_publishes_pending_durable_item_loot_completion_before_capture
 fn full_save_preparation_is_owned_and_matches_previous_projection_for_loaded_groups() {
     let (mut session, _) = canonical_session(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.mark_represented_glyphs_loaded_like_cpp();
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
-    session.record_loaded_character_spell_cooldown_like_cpp(635, 6948, 9_000, 12, 8_000);
-    session.mark_represented_character_spell_charges_loaded_like_cpp();
-    session.record_loaded_character_spell_charge_like_cpp(42, 7_000, 8_000);
+    mark_spell_cooldowns_loaded(&mut session);
+    record_loaded_spell_cd(&mut session, 635, 6948, 9_000, 12, 8_000);
+    mark_spell_charges_loaded(&mut session);
+    record_loaded_spell_charge(&mut session, 42, 7_000, 8_000);
     session.lifecycle.set_tutorials_changed_like_cpp(true);
     session
         .lifecycle

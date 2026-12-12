@@ -380,10 +380,7 @@ async fn swap_definite_rollback_keeps_void_slots_unchanged() {
         vec![ServerOpcodes::VoidTransferResult]
     );
     assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .begin_like_cpp()
-            .is_ok(),
+        loot_money_tracker(&session).begin_like_cpp().is_ok(),
         "definite rollback must reopen payout/save admission"
     );
     assert_eq!(port.swaps.lock().unwrap().len(), 1);
@@ -417,11 +414,7 @@ async fn swap_unknown_commit_with_unchanged_money_quarantines_session() {
     wow_world_application::handle_void_storage_swap_item(&mut session, packet).await;
 
     assert_eq!(session.state(), SessionState::Disconnecting);
-    assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
     assert_eq!(
         wow_world_application::represented_void_storage_item_at_like_cpp(&session, 0),
         Some(item)
@@ -493,10 +486,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
         vec![ServerOpcodes::VoidTransferResult]
     );
     assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .begin_like_cpp()
-            .is_ok(),
+        loot_money_tracker(&session).begin_like_cpp().is_ok(),
         "definite rollback must reopen payout/save admission"
     );
     let requests = port.transfers.lock().unwrap();
@@ -584,11 +574,7 @@ async fn deposit_indeterminate_commit_quarantines_without_runtime_publication_li
         Some(160)
     );
     assert_eq!(session.state(), SessionState::Disconnecting);
-    assert!(
-        session
-            .durable_loot_money_persistence_tracker_like_cpp()
-            .is_indeterminate_like_cpp()
-    );
+    assert!(loot_money_tracker(&session).is_indeterminate_like_cpp());
 }
 
 #[tokio::test]

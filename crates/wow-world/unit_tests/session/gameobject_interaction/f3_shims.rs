@@ -46,7 +46,9 @@ impl WorldSession {
         }
 
         if only_visible_to_summoner_group && caster_guid.is_player() {
-            if let Some(group_guid) = self.resolved_group_guid_like_cpp() {
+            if let Some(group_guid) =
+                wow_world_instances::group_membership::resolved_group_guid_like_cpp(self)
+            {
                 return ObjectGuid::create_group(group_guid);
             }
         }

@@ -123,7 +123,10 @@ fn install_trade_templates(pair: &mut TradePairLikeCpp) {
     }
 }
 
-pub(super) fn install_port(pair: &mut TradePairLikeCpp, roll_back: bool) -> Arc<RecordingTradePortLikeCpp> {
+pub(super) fn install_port(
+    pair: &mut TradePairLikeCpp,
+    roll_back: bool,
+) -> Arc<RecordingTradePortLikeCpp> {
     install_trade_templates(pair);
     install_port_with(
         pair,
@@ -370,9 +373,7 @@ async fn missing_space_reports_failed_to_both_like_cpp() {
 }
 
 fn tracker_indeterminate(session: &WorldSession) -> bool {
-    session
-        .durable_loot_money_persistence_tracker_like_cpp()
-        .is_indeterminate_like_cpp()
+    loot_money_tracker(&session).is_indeterminate_like_cpp()
 }
 
 /// One item from the source, the partner already accepted; the source's

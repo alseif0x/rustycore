@@ -15,7 +15,8 @@ fn load_represented_pet_aura_rows_filters_unknown_spell_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let loaded = session.load_represented_pet_aura_rows_like_cpp(
+    let loaded = load_pet_auras(
+        &mut session,
         42,
         [
             CharacterPetAuraRowLikeCpp {
@@ -114,7 +115,8 @@ fn load_represented_pet_aura_rows_ticks_attr4_offline_auras_like_cpp() {
         },
     ])));
 
-    let loaded = session.load_represented_pet_aura_rows_with_timediff_like_cpp(
+    let loaded = load_pet_auras_timediff(
+        &mut session,
         42,
         [
             CharacterPetAuraRowLikeCpp {
@@ -205,7 +207,8 @@ fn load_represented_pet_aura_rows_normalizes_proc_charges_like_cpp() {
         ],
     )));
 
-    let loaded = session.load_represented_pet_aura_rows_like_cpp(
+    let loaded = load_pet_auras(
+        &mut session,
         42,
         [
             CharacterPetAuraRowLikeCpp {
@@ -275,7 +278,8 @@ fn load_represented_pet_aura_rows_filters_unknown_difficulty_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     session.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_ids([2])));
 
-    let loaded = session.load_represented_pet_aura_rows_like_cpp(
+    let loaded = load_pet_auras(
+        &mut session,
         42,
         [
             CharacterPetAuraRowLikeCpp {
@@ -332,7 +336,8 @@ fn load_represented_pet_aura_rows_filters_unknown_difficulty_like_cpp() {
 fn load_represented_pet_aura_effect_rows_filters_bad_effect_index_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    let loaded = session.load_represented_pet_aura_effect_rows_like_cpp(
+    let loaded = load_pet_aura_effects(
+        &mut session,
         42,
         [
             CharacterPetAuraEffectRowLikeCpp {

@@ -1,6 +1,5 @@
 //! Shared group-loot and generation-lifecycle fixtures for loot tests.
 
-use super::expect_found_like_cpp;
 use std::collections::HashMap;
 use std::sync::Arc;
 use wow_core::ObjectGuid;
@@ -10,9 +9,10 @@ use wow_packet::packets::loot::LOOT_TYPE_CORPSE_LIKE_CPP;
 use wow_social::group::{GroupInfo, GroupRegistry, PendingInvites};
 
 use super::{
-    broadcast_info, install_cached_test_creature_loot_authority_like_cpp, loot_unit,
-    loot_unit_packet, make_session_with_send_capacity, register_test_creature_like_cpp,
-    represented_loot_object_guid_like_cpp, set_owned_group, test_creature, test_creature_guid,
+    broadcast_info, expect_found_like_cpp, install_cached_test_creature_loot_authority_like_cpp,
+    loot_unit, loot_unit_packet, make_session_with_send_capacity, register_test_creature_like_cpp,
+    represented_loot_object_guid_like_cpp, resolved_group_guid, set_owned_group, test_creature,
+    test_creature_guid,
 };
 use crate::session::WorldSession;
 
@@ -30,7 +30,7 @@ pub(super) fn install_master_loot_group(
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
     assert!(set_owned_group(session, Some((group_guid, 0))));
-    assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
+    assert_eq!(resolved_group_guid(&session), Some(group_guid));
 }
 
 pub(super) fn install_group_loot_group(
@@ -46,7 +46,7 @@ pub(super) fn install_group_loot_group(
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
     assert!(set_owned_group(session, Some((group_guid, 0))));
-    assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
+    assert_eq!(resolved_group_guid(&session), Some(group_guid));
 }
 
 pub(super) fn generation_guarded_group_loot_like_cpp(

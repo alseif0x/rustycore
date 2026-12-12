@@ -389,9 +389,9 @@ fn represented_spell_charge_restore_pops_last_charge_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(player_guid));
-    session.record_loaded_character_spell_charge_like_cpp(7, 1_001, 1_020);
-    session.record_loaded_character_spell_charge_like_cpp(7, 1_002, 1_040);
-    session.mark_represented_character_spell_charges_loaded_like_cpp();
+    record_loaded_spell_charge(&mut session, 7, 1_001, 1_020);
+    record_loaded_spell_charge(&mut session, 7, 1_002, 1_040);
+    mark_spell_charges_loaded(&mut session);
 
     assert_eq!(
         session.apply_modify_spell_charges_effect_like_cpp(1, 7, player_guid),

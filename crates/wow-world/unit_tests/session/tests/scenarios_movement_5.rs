@@ -529,7 +529,8 @@ async fn teleport_to_far_map_requests_temporary_pet_unsummon_like_cpp() {
         },
     ])));
     session.core.expansion = 1;
-    session.set_represented_pet_mode_state_with_spell_like_cpp(
+    set_pet_mode_with_spell(
+        &mut session,
         Some(pet_guid),
         wow_packet::packets::pet::REACT_DEFENSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
@@ -624,7 +625,8 @@ async fn teleport_to_far_map_removes_temporary_pet_without_storing_pet_number_li
         },
     ])));
     session.core.expansion = 1;
-    session.set_represented_pet_mode_state_with_spell_like_cpp(
+    set_pet_mode_with_spell(
+        &mut session,
         Some(pet_guid),
         wow_packet::packets::pet::REACT_DEFENSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,

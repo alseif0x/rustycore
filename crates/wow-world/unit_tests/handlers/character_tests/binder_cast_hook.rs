@@ -64,9 +64,7 @@ async fn the_innkeeper_bind_cast_raises_no_spell_cast() {
         .unwrap();
     session.install_module_hooks_like_cpp(Arc::new(registry));
 
-    session
-        .handle_binder_activate(Hello { unit: innkeeper })
-        .await;
+    binder_activate(&mut session, Hello { unit: innkeeper }).await;
 
     let opcodes: Vec<_> = instance_rx
         .try_iter()

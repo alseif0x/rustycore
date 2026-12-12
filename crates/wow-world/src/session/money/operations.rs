@@ -31,7 +31,7 @@ impl WorldSession {
         old_money: u64,
         new_money: u64,
     ) {
-        if !self.stage_player_money_change_like_cpp(old_money, new_money) {
+        if !wow_world_inventory::stage_player_money_change_like_cpp(self, old_money, new_money) {
             return;
         }
         self.drain_represented_quest_objective_progress_like_cpp()

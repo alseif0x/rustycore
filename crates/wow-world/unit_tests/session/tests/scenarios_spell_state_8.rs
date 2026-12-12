@@ -650,7 +650,8 @@ fn canonical_pet_owns_live_mode_spell_and_speed_state_like_cpp() {
         0,
     );
     session.core.client_visible_guids_like_cpp.insert(pet_guid);
-    session.set_represented_pet_mode_state_with_spell_like_cpp(
+    set_pet_mode_with_spell(
+        &mut session,
         Some(pet_guid),
         wow_packet::packets::pet::REACT_PASSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_STAY_LIKE_CPP,

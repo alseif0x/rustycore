@@ -891,7 +891,7 @@ async fn quest_giver_choose_reward_removes_currency_objective_before_rewards_lik
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(session.player_gold_like_cpp(), 42);
-    assert_eq!(session.player_currency_quantity(currency_id), Some(6));
+    assert_eq!(currency_qty(&session, currency_id), Some(6));
     assert_eq!(
         send_rx.try_recv().unwrap(),
         wow_packet::packets::misc::SetCurrency {

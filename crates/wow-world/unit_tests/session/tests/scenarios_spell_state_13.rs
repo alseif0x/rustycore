@@ -348,7 +348,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         }
     ));
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
-    session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
+    mark_spell_cooldowns_loaded(&mut session);
     let cast = wow_entities::SpellCastState {
         spell_id: i32::try_from(current_cast_spell).expect("fixed fixture spell ID fits i32"),
         target_guid: player_guid,
@@ -452,14 +452,16 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
             character_pet_stable_row_like_cpp(44, PetSaveMode::NotInSlot as i16, 1),
         ],
     );
-    session.load_represented_pet_spell_rows_like_cpp(
+    load_pet_spells(
+        &mut session,
         42,
         [CharacterPetSpellRowLikeCpp {
             spell_id: 123,
             active: ActiveState::Enabled as u8,
         }],
     );
-    session.load_represented_pet_spell_cooldown_rows_like_cpp(
+    load_pet_spell_cds(
+        &mut session,
         42,
         [CharacterPetSpellCooldownRowLikeCpp {
             spell_id: 123,
@@ -468,7 +470,8 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
             category_end_unix_secs: 2_000,
         }],
     );
-    session.load_represented_pet_spell_charge_rows_like_cpp(
+    load_pet_spell_charges(
+        &mut session,
         42,
         [CharacterPetSpellChargeRowLikeCpp {
             category_id: 7,
@@ -652,7 +655,8 @@ fn start_all_spells_uses_loaded_race_class_like_cpp() {
 fn load_represented_pet_spell_rows_filters_zero_spell_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    let loaded = session.load_represented_pet_spell_rows_like_cpp(
+    let loaded = load_pet_spells(
+        &mut session,
         42,
         [
             CharacterPetSpellRowLikeCpp {
@@ -686,7 +690,8 @@ fn load_represented_pet_spell_cooldown_rows_filters_unknown_spell_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let loaded = session.load_represented_pet_spell_cooldown_rows_like_cpp(
+    let loaded = load_pet_spell_cds(
+        &mut session,
         42,
         [
             CharacterPetSpellCooldownRowLikeCpp {
@@ -735,7 +740,8 @@ fn load_represented_pet_spell_charge_rows_preserves_db_order_like_cpp() {
         },
     ])));
 
-    let loaded = session.load_represented_pet_spell_charge_rows_like_cpp(
+    let loaded = load_pet_spell_charges(
+        &mut session,
         42,
         [
             CharacterPetSpellChargeRowLikeCpp {

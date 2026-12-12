@@ -1019,7 +1019,7 @@ fn player_currency_remove_and_save_state_match_cpp() {
     );
 
     assert!(session.remove_currency(395, 100));
-    assert_eq!(session.player_currency_quantity(395), Some(0));
+    assert_eq!(currency_qty(&session, 395), Some(0));
     assert_eq!(
         session
             .inventory
@@ -1074,7 +1074,7 @@ fn send_buy_and_sell_error_mirror_cpp_empty_vendor_fallback() {
     session.send_buy_error(BuyResult::CantFindItem, Some(vendor_guid), 6948);
     assert_eq!(realm_rx.try_recv().unwrap(), expected); // Opcodes.cpp:1183 REALM
     assert!(send_rx.try_recv().is_err());
-    session.send_sell_error(SellResult::CantSellItem, None, item_guid);
+    send_sell_err(&session, SellResult::CantSellItem, None, item_guid);
     let expected = SellResponse::error(ObjectGuid::EMPTY, item_guid, SellResult::CantSellItem);
     assert_eq!(realm_rx.try_recv().unwrap(), expected.to_bytes()); // Opcodes.cpp:2050 REALM
 }
