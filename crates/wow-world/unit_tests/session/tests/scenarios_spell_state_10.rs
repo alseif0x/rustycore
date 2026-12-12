@@ -605,7 +605,8 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    assert!(session.ensure_canonical_player_owner_for_map_like_cpp(
+    assert!(ensure_player_owner_for_map(
+        &mut session,
         wow_map::MapKey::new(571, 0),
         Position::new(10.0, 0.0, 0.0, 0.0),
     ));

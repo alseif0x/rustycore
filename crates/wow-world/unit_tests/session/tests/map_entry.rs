@@ -86,11 +86,7 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
                 instance.is_empty(),
                 "failure/cancellation must not publish a late token"
             );
-            assert!(
-                session
-                    .finish_worldport_native_before_disconnect_like_cpp()
-                    .await
-            );
+            assert!(finish_worldport_before_disconnect(&mut session).await);
             assert_eq!(session.core.player_handle_like_cpp, Some(handle));
             assert_eq!(session.player_position_like_cpp(), Some(destination));
         }
@@ -237,7 +233,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     assert_eq!(session.pending_teleport_like_cpp(), Some((0, home)));
     drain_server_opcodes(&output);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([]));
-    assert!(!session.try_attach_worldport_destination_like_cpp(0, home));
+    assert!(!try_attach_worldport(&mut session, 0, home));
     for _ in 0..2 {
         wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
         assert_eq!(session.core.state, SessionState::Disconnecting);
@@ -254,7 +250,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     assert_eq!(save.header.position, source);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
     session.teleport_to(0, home).await;
-    assert!(!session.try_attach_worldport_destination_like_cpp(0, home));
+    assert!(!try_attach_worldport(&mut session, 0, home));
     assert!(output.is_empty());
     session
         .with_owned_player_mut_like_cpp(|p| {
@@ -314,10 +310,11 @@ fn rejected_entry_preserves_source_coordinates_and_exact_detached_owner() {
         } else {
             session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
         }
-        assert!(
-            !session
-                .try_attach_worldport_destination_like_cpp(1, Position::new(10.0, 20.0, 30.0, 0.0))
-        );
+        assert!(!try_attach_worldport(
+            &mut session,
+            1,
+            Position::new(10.0, 20.0, 30.0, 0.0)
+        ));
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         assert_eq!(session.core.player_map_id_like_cpp(), 0);
         let manager = manager.try_lock().expect("failure releases map guards");
@@ -386,7 +383,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         // Exercise attachment separately from packet publication. This is not
         // full ACK/client acceptance; preparing a map must not count as entry.
-        assert!(session.try_attach_worldport_destination_like_cpp(0, destination));
+        assert!(try_attach_worldport(&mut session, 0, destination));
         assert_eq!(
             session.current_canonical_player_map_key_like_cpp(),
             Some(wow_map::MapKey::new(0, 0))
@@ -417,7 +414,7 @@ fn map_entry_preparation_preserves_active_and_detached_player_residence() {
         let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
         let residence = manager.lock().unwrap().player_residence_like_cpp(handle);
         for created in [true, false] {
-            let decision = session.prepare_canonical_map_entry_like_cpp(1).unwrap();
+            let decision = prepare_map_entry(&mut session, 1).unwrap();
             let key = match decision {
                 wow_map::CreateMapDecision::Create { key, .. } => {
                     assert!(created);
@@ -451,7 +448,7 @@ fn map_entry_missing_catalog_does_not_change_the_current_player() {
     install_canonical_player_owner_for_test(&mut session, 0, 0);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
     let handle = session.core.player_handle_like_cpp.unwrap();
-    assert_eq!(session.prepare_canonical_map_entry_like_cpp(1), None);
+    assert_eq!(prepare_map_entry(&mut session, 1), None);
     let manager = session
         .core
         .canonical_map_manager

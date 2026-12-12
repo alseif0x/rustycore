@@ -43,7 +43,7 @@ async fn db_query_bulk_raw_blob_cache_is_not_sent_as_typed_cpp_storage() {
 async fn query_page_text_without_catalog_capability_sends_cpp_deny_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
-    session
+    query_cx(&mut session)
         .handle_query_page_text(QueryPageText {
             page_text_id: 123,
             item_guid: ObjectGuid::EMPTY,
@@ -80,7 +80,7 @@ async fn query_page_text_uses_typed_catalog_and_preserves_exact_chain_packet_lik
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     install_world_query_catalogs_like_cpp(&mut session, [], [], pages.clone(), []);
 
-    session
+    query_cx(&mut session)
         .handle_query_page_text(QueryPageText {
             page_text_id: 123,
             item_guid: ObjectGuid::EMPTY,
@@ -121,7 +121,7 @@ async fn query_page_text_preserves_partial_chain_and_empty_failure_shapes_like_c
         let (mut session, send_rx) = make_session_with_send_capacity(1);
         install_world_query_catalogs_like_cpp(&mut session, [], [], expected_pages.clone(), []);
 
-        session
+        query_cx(&mut session)
             .handle_query_page_text(QueryPageText {
                 page_text_id: 123,
                 item_guid: ObjectGuid::EMPTY,
@@ -154,7 +154,7 @@ async fn query_player_names_without_port_preserves_failure_order_and_realm_routi
     let second = ObjectGuid::create_player(1, 42);
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
 
-    session
+    query_cx(&mut session)
         .handle_query_player_names(QueryPlayerNames {
             players: vec![first, second],
         })
@@ -204,7 +204,7 @@ async fn query_player_names_uses_typed_port_and_preserves_exact_mixed_packet_lik
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
     session.set_player_name_query_persistence_port_like_cpp(port.clone());
 
-    session
+    query_cx(&mut session)
         .handle_query_player_names(QueryPlayerNames {
             players: vec![found, missing, failed],
         })
@@ -293,7 +293,7 @@ async fn query_player_names_connected_target_overlays_live_identity_like_cpp() {
     session.set_battlenet_account_id(88);
     session.set_player_name_query_persistence_port_like_cpp(port);
 
-    session
+    query_cx(&mut session)
         .handle_query_player_names(QueryPlayerNames {
             players: vec![found],
         })
@@ -333,7 +333,7 @@ async fn query_corpse_location_without_runtime_corpse_sends_cpp_invalid_shape() 
     session.install_realm_send_channel_for_test(realm_tx);
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
 
-    session
+    query_cx(&mut session)
         .handle_query_corpse_location(QueryCorpseLocationFromClient { player })
         .await;
 
@@ -354,7 +354,7 @@ async fn query_corpse_transport_without_runtime_corpse_sends_cpp_default_shape()
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
     let transport = ObjectGuid::create_world_object(HighGuid::Transport, 0, 1, 571, 0, 77, 42);
 
-    session
+    query_cx(&mut session)
         .handle_query_corpse_transport(QueryCorpseTransport { player, transport })
         .await;
 

@@ -363,14 +363,11 @@ async fn trainer_buy_requires_exact_active_provenance_before_known_spell_like_cp
             _ => unreachable!(),
         };
 
-        fixture
-            .session
-            .handle_trainer_buy_spell(trainer_buy_packet(
-                request_guid,
-                request_id,
-                KNOWN_TRAINER_SPELL,
-            ))
-            .await;
+        trainer_buy_spell(
+            &mut fixture.session,
+            trainer_buy_packet(request_guid, request_id, KNOWN_TRAINER_SPELL),
+        )
+        .await;
 
         assert!(
             fixture.send_rx.try_recv().is_err(),
@@ -393,10 +390,11 @@ async fn generic_source_with_zero_trainer_id_is_silent_before_known_spell_like_c
         .session
         .set_player_interaction_source_like_cpp(fixture.trainer);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(fixture.trainer, 0, KNOWN_TRAINER_SPELL))
-        .await;
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(fixture.trainer, 0, KNOWN_TRAINER_SPELL),
+    )
+    .await;
 
     assert!(
         fixture.send_rx.try_recv().is_err(),
@@ -425,10 +423,11 @@ async fn trainer_buy_signed_id_bits_and_binding_survive_repeated_failures_like_c
     }
     .to_bytes();
     for _ in 0..2 {
-        fixture
-            .session
-            .handle_trainer_buy_spell(trainer_buy_packet(fixture.trainer, -1, KNOWN_TRAINER_SPELL))
-            .await;
+        trainer_buy_spell(
+            &mut fixture.session,
+            trainer_buy_packet(fixture.trainer, -1, KNOWN_TRAINER_SPELL),
+        )
+        .await;
         assert_eq!(fixture.send_rx.try_recv().unwrap(), expected);
         assert!(
             fixture

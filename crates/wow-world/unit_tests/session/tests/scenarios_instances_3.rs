@@ -67,7 +67,7 @@ fn canonical_instance_reset_times_are_owned_by_player_like_cpp() {
             .is_some()
     );
 
-    session.add_instance_enter_time_like_cpp(9001, 1_000);
+    add_instance_enter_time(&mut session, 9001, 1_000);
 
     assert_eq!(
         session.with_owned_player_like_cpp(|player| {

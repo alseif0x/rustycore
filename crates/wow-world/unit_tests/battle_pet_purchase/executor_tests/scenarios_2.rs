@@ -437,10 +437,11 @@ async fn deterministic_selection_flows_into_command_and_pet_like_cpp() {
 #[tokio::test]
 async fn handler_battle_pet_buy_runs_the_full_saga_like_cpp() {
     let mut fixture = saga_handler_fixture_like_cpp(SAGA_MONEY, SAGA_PRICE, None, Vec::new()).await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
+    )
+    .await;
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(750));
     assert_eq!(fixture.store.money_mutations(), 1);
     let commands = fixture.store.commands_snapshot();
@@ -489,10 +490,11 @@ async fn handler_buy_revalidates_membership_and_current_price_like_cpp() {
     // A spell outside the trainer's current spell set is rejected with
     // the C++ generic failure before any saga state exists.
     let mut fixture = saga_handler_fixture_like_cpp(SAGA_MONEY, SAGA_PRICE, None, Vec::new()).await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(999_999))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(999_999),
+    )
+    .await;
     assert_eq!(
         fixture.send_rx.try_recv().expect("teach failure"),
         TrainerBuyFailed {
@@ -515,10 +517,11 @@ async fn handler_buy_revalidates_membership_and_current_price_like_cpp() {
         Vec::new(),
     ))
     .await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
+    )
+    .await;
     let commands = fixture.store.commands_snapshot();
     assert_eq!(commands.len(), 1);
     assert_eq!(commands[0].price, 400);
@@ -541,10 +544,11 @@ async fn handler_capacity_failure_publishes_no_packets_like_cpp() {
         ],
     )
     .await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
+    )
+    .await;
     assert!(fixture.store.commands_snapshot().is_empty());
     assert_eq!(fixture.store.money(PLAYER_COUNTER as u64), Some(SAGA_MONEY));
     assert_no_packets(&fixture);
@@ -701,10 +705,11 @@ async fn handler_castable_battle_pet_spell_fails_closed_before_money_like_cpp() 
         Vec::new(),
     )
     .await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
+    )
+    .await;
     assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
     assert!(
         !fixture
@@ -738,10 +743,11 @@ async fn handler_castable_battle_pet_spell_never_reaches_the_saga_even_uncapped_
         vec![saga_durable_pet_row_like_cpp(1, SAGA_SPECIES, None)],
     )
     .await;
-    fixture
-        .session
-        .handle_trainer_buy_spell(saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32))
-        .await;
+    crate::handlers::test_support::session_helpers::trainer_buy_spell(
+        &mut fixture.session,
+        saga_buy_packet_like_cpp(SAGA_SPELL_ID as i32),
+    )
+    .await;
     assert_eq!(fixture.session.player_gold_like_cpp(), SAGA_MONEY);
     assert_eq!(fixture.persistence.pet_count(), 1);
     assert!(fixture.store.commands_snapshot().is_empty());

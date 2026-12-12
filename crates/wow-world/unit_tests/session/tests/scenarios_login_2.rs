@@ -143,10 +143,7 @@ fn account_toy_rows_preserve_cpp_flags_like_cpp() {
             },
         ]
     );
-    assert_eq!(
-        session.account_toy_active_player_rows_like_cpp(),
-        vec![30_000, 30_001]
-    );
+    assert_eq!(account_toy_rows(&session), vec![30_000, 30_001]);
 }
 #[test]
 fn add_account_toy_inserts_once_like_cpp() {

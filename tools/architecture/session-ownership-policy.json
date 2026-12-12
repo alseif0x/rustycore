@@ -381,14 +381,6 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::chat::ops_2",
           "trait_path": null,
           "cfg": [
@@ -1107,14 +1099,6 @@
           "source_class": "production"
         },
         {
-          "module": "crate::handlers::trainer_talent_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::travel::travel",
           "trait_path": null,
           "cfg": [],
@@ -1206,14 +1190,6 @@
         },
         {
           "module": "crate::handlers::world_entities_test_shims::gameobject_use_types_f3_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -5254,149 +5230,6 @@
           "guards": [
             "external_impl",
             "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "character_query_test_cx_like_cpp",
-          "visibility": "private",
-          "signature": "fn character_query_test_cx_like_cpp (& mut self) -> CharacterQueryHandlerCxLikeCpp < '_ >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_corpse_location",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_corpse_location (& mut self , query : QueryCorpseLocationFromClient ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_corpse_transport",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_corpse_transport (& mut self , query : QueryCorpseTransport)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_creature",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_creature (& mut self , query : QueryCreature)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_game_object",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_game_object (& mut self , query : QueryGameObject)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_page_text",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_page_text (& mut self , query : QueryPageText)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_pet_name",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_pet_name (& mut self , query : QueryPetName)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_query_player_names",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_query_player_names (& mut self , query : QueryPlayerNames)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::character_query_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "realm_query_response_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn realm_query_response_like_cpp (& self , virtual_realm_address : u32 ,) -> wow_packet :: packets :: query :: RealmQueryResponse",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {
@@ -18047,22 +17880,6 @@
           ]
         },
         {
-          "module": "crate::handlers::trainer_talent_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_trainer_buy_spell",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_trainer_buy_spell (& mut self , pkt : wow_packet :: WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::travel::travel",
           "trait_path": null,
           "kind": "method",
@@ -19381,150 +19198,6 @@
           "name": "use_represented_gameobject_trap_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn use_represented_gameobject_trap_like_cpp (& mut self , gameobject_guid : ObjectGuid , user_guid : ObjectGuid , source : wow_entities :: TrapUseSource ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "account_heirloom_active_player_rows_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn account_heirloom_active_player_rows_like_cpp (& self) -> Vec < (i32 , u32) >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "account_toy_active_player_rows_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn account_toy_active_player_rows_like_cpp (& self) -> Vec < i32 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_instance_enter_time_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_instance_enter_time_like_cpp (& mut self , instance_id : u32 , enter_time : u64)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "begin_worldport_post_add_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn begin_worldport_post_add_like_cpp (& mut self , map_id : u32 , position : Position ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "create_map_difficulty_context_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn create_map_difficulty_context_like_cpp (& self , map_id : u32 , difficulty_id : wow_map :: Difficulty ,) -> Option < wow_map :: CreateMapDifficultyContext >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "ensure_canonical_player_owner_for_map_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn ensure_canonical_player_owner_for_map_like_cpp (& mut self , key : wow_map :: MapKey , position : Position ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "finish_worldport_native_before_disconnect_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn finish_worldport_native_before_disconnect_like_cpp (& mut self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "prepare_canonical_map_entry_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn prepare_canonical_map_entry_like_cpp (& mut self , map_id : u32 ,) -> Option < wow_map :: CreateMapDecision >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::worldport_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "try_attach_worldport_destination_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn try_attach_worldport_destination_like_cpp (& mut self , map_id : u32 , position : wow_core :: Position ,) -> bool",
           "cfg": [
             "cfg (test)"
           ],

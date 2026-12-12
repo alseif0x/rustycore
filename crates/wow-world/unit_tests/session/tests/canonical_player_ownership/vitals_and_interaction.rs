@@ -271,7 +271,8 @@ fn canonical_player_same_target_sync_preserves_mutable_state_like_cpp() {
         })
         .unwrap();
 
-    assert!(session.ensure_canonical_player_owner_for_map_like_cpp(
+    assert!(ensure_player_owner_for_map(
+        &mut session,
         wow_map::MapKey::new(571, 0),
         updated_position,
     ));

@@ -407,10 +407,11 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     ));
     session.set_player_health_like_cpp(0, 400);
     add_canonical_test_player_on_map(&canonical, player_guid, source, 571, 0);
-    assert!(
-        session
-            .ensure_canonical_player_owner_for_map_like_cpp(wow_map::MapKey::new(571, 0), source,)
-    );
+    assert!(ensure_player_owner_for_map(
+        &mut session,
+        wow_map::MapKey::new(571, 0),
+        source,
+    ));
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
@@ -1052,7 +1053,12 @@ fn send_buy_and_sell_error_mirror_cpp_empty_vendor_fallback() {
 
     let (realm_tx, realm_rx) = flume::unbounded();
     session.install_realm_send_channel_for_test(realm_tx);
-    let expected = BuyFailed { vendor_guid, muid: 6948, reason: BuyResult::CantFindItem }.to_bytes();
+    let expected = BuyFailed {
+        vendor_guid,
+        muid: 6948,
+        reason: BuyResult::CantFindItem,
+    }
+    .to_bytes();
     session.send_buy_error(BuyResult::CantFindItem, Some(vendor_guid), 6948);
     assert_eq!(realm_rx.try_recv().unwrap(), expected); // Opcodes.cpp:1183 REALM
     assert!(send_rx.try_recv().is_err());

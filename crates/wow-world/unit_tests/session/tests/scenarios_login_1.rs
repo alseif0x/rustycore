@@ -697,10 +697,7 @@ fn account_heirloom_rows_filter_by_heirloom_store_like_cpp() {
             flags: 0x03,
         }]
     );
-    assert_eq!(
-        session.account_heirloom_active_player_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
+    assert_eq!(account_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 20);
     assert_eq!(session.account_heirloom_bonus_like_cpp(44_001), 0);
 }

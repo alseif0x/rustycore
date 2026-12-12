@@ -256,9 +256,7 @@ fn create_map_difficulty_context_uses_downscaled_map_entries_like_cpp() {
         },
     ])));
 
-    let context = session
-        .create_map_difficulty_context_like_cpp(33, 5)
-        .unwrap();
+    let context = create_map_difficulty_cx(&session, 33, 5).unwrap();
 
     assert_eq!(
         context,
@@ -303,9 +301,7 @@ fn create_map_difficulty_context_marks_normal_instance_id_bound_like_cpp() {
         },
     ])));
 
-    let context = session
-        .create_map_difficulty_context_like_cpp(33, 1)
-        .unwrap();
+    let context = create_map_difficulty_cx(&session, 33, 1).unwrap();
 
     assert_eq!(
         context,
@@ -340,11 +336,7 @@ fn create_map_difficulty_context_rejects_unrepresentable_inputs_like_cpp() {
     }])));
     session.set_map_difficulty_store(Arc::new(MapDifficultyStore::from_entries([])));
 
-    assert!(
-        session
-            .create_map_difficulty_context_like_cpp(33, 1)
-            .is_none()
-    );
+    assert!(create_map_difficulty_cx(&session, 33, 1).is_none());
 }
 #[test]
 fn create_map_active_instance_lock_context_uses_solo_owner_like_cpp() {

@@ -206,4 +206,116 @@ pub(crate) mod session_helpers {
             });
         });
     }
+
+    pub(crate) fn query_cx(
+        session: &mut crate::session::WorldSession,
+    ) -> wow_world_character::CharacterQueryHandlerCxLikeCpp<'_> {
+        let catalogs = session
+            .world_query_catalogs_like_cpp()
+            .cloned()
+            .unwrap_or_default();
+        let (lifecycle, hub) = crate::session::split_lifecycle_mut(session);
+        wow_world_character::CharacterQueryHandlerCxLikeCpp::new(
+            hub,
+            std::sync::Arc::new(catalogs),
+            lifecycle,
+        )
+    }
+
+    pub(crate) async fn trainer_buy_spell(
+        session: &mut crate::session::WorldSession,
+        pkt: wow_packet::WorldPacket,
+    ) {
+        let generators = session.id_generators_for_test_like_cpp();
+        let selection = session
+            .battle_pet_selection_store_like_cpp()
+            .cloned()
+            .unwrap_or_else(|| {
+                std::sync::Arc::new(
+                    wow_data::battle_pet_selection::BattlePetSelectionStoreLikeCpp::default(),
+                )
+            });
+        wow_world_application::handle_trainer_buy_spell_with_generator_like_cpp(
+            session,
+            generators.item.as_ref(),
+            selection.as_ref(),
+            pkt,
+        )
+        .await;
+    }
+
+    pub(crate) fn try_attach_worldport(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+        position: wow_core::Position,
+    ) -> bool {
+        wow_world_instances::try_attach_worldport_destination_like_cpp(session, map_id, position)
+    }
+
+    pub(crate) fn prepare_map_entry(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+    ) -> Option<wow_map::CreateMapDecision> {
+        wow_world_instances::prepare_canonical_map_entry_like_cpp(session, map_id)
+    }
+
+    pub(crate) fn ensure_player_owner_for_map(
+        session: &mut crate::session::WorldSession,
+        key: wow_map::MapKey,
+        position: wow_core::Position,
+    ) -> bool {
+        wow_world_instances::ensure_canonical_player_owner_for_map_like_cpp(session, key, position)
+    }
+
+    pub(crate) fn add_instance_enter_time(
+        session: &mut crate::session::WorldSession,
+        instance_id: u32,
+        enter_time: u64,
+    ) {
+        let (state, mut hub) = crate::session::split_instances_mut(session);
+        state.add_instance_enter_time_like_cpp(&mut hub, instance_id, enter_time)
+    }
+
+    pub(crate) fn create_map_difficulty_cx(
+        session: &crate::session::WorldSession,
+        map_id: u32,
+        difficulty_id: wow_map::Difficulty,
+    ) -> Option<wow_map::CreateMapDifficultyContext> {
+        let (state, hub) = crate::session::split_instances_ref(session);
+        state.create_map_difficulty_context_like_cpp(hub, map_id, difficulty_id)
+    }
+
+    pub(crate) async fn finish_worldport_before_disconnect(
+        session: &mut crate::session::WorldSession,
+    ) -> bool {
+        let generators = session.id_generators_for_test_like_cpp();
+        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        wow_world_character::finish_worldport_native_before_disconnect_like_cpp(
+            session,
+            wow_world_entities::ResurrectionOperationCatalogs {
+                item_guid_generator: generators.item.as_ref(),
+                creature_spawns: &creature_spawns,
+                graveyards: None,
+            },
+        )
+        .await
+    }
+
+    pub(crate) fn begin_worldport_post_add(
+        session: &mut crate::session::WorldSession,
+        map_id: u32,
+        position: wow_core::Position,
+    ) -> bool {
+        wow_world_character::begin_worldport_post_add_like_cpp(session, map_id, position)
+    }
+
+    pub(crate) fn account_heirloom_rows(session: &crate::session::WorldSession) -> Vec<(i32, u32)> {
+        let (state, hub) = crate::session::split_lifecycle_ref(session);
+        state.account_heirloom_active_player_rows_like_cpp(hub)
+    }
+
+    pub(crate) fn account_toy_rows(session: &crate::session::WorldSession) -> Vec<i32> {
+        let (state, hub) = crate::session::split_lifecycle_ref(session);
+        state.account_toy_active_player_rows_like_cpp(hub)
+    }
 }

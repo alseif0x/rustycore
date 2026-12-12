@@ -1014,11 +1014,11 @@ fn instance_count_allows_under_limit_and_existing_instance_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     session.set_max_instances_per_hour_like_cpp(5);
     for instance_id in 100..104 {
-        session.add_instance_enter_time_like_cpp(instance_id, 1_000);
+        add_instance_enter_time(&mut session, instance_id, 1_000);
     }
 
     assert!(session.check_instance_count_at_like_cpp(200, 1_000));
-    session.add_instance_enter_time_like_cpp(104, 1_000);
+    add_instance_enter_time(&mut session, 104, 1_000);
     assert!(session.check_instance_count_at_like_cpp(102, 1_000));
     assert!(!session.check_instance_count_at_like_cpp(200, 1_000));
 }

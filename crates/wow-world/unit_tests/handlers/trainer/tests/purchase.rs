@@ -46,14 +46,15 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 80);
     assert!(
@@ -113,14 +114,15 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     );
     assert!(observed_rx.try_recv().is_err());
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(fixture.session.player_gold_like_cpp(), 80);
     assert_eq!(
         observed_rx.recv_async().await.unwrap(),
@@ -158,14 +160,15 @@ async fn stalled_instance_writer_commits_but_never_publishes_realm_visuals_like_
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             AVAILABLE_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 80);
     assert!(
@@ -229,14 +232,15 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
         .session
         .set_send_write_fence_like_cpp(instance_fence);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -271,14 +275,15 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
 async fn audited_castable_wrapper_commits_its_projected_target_once() {
     let mut fixture = trainer_wrapper_fixture();
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -332,14 +337,15 @@ async fn audited_castable_wrapper_commits_its_projected_target_once() {
     );
     assert!(fixture.send_rx.try_recv().is_err());
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert_eq!(
         fixture.send_rx.try_recv().unwrap(),

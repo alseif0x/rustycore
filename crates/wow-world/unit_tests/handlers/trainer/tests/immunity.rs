@@ -5,14 +5,15 @@ async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publicat
     let mut fixture = trainer_wrapper_fixture();
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 100);
     assert!(
@@ -39,14 +40,15 @@ async fn wrapper_ignores_covered_non_immunity_aura_like_cpp() {
     install_wrapper_and_aura_catalog(&mut fixture.session, 999, 79, 0, 0, 0);
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -70,14 +72,15 @@ async fn wrapper_ignores_effect_immunity_for_an_unrelated_effect_like_cpp() {
     );
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -122,14 +125,15 @@ async fn wrapper_effect_immunity_removes_only_its_matching_effect_like_cpp() {
     ));
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -154,28 +158,30 @@ async fn wrapper_matches_negative_aura_link_to_the_cast_spell_like_cpp() {
     install_wrapper_and_aura_catalog(&mut unrelated.session, 999, 79, 0, 0, 0);
     install_aura_link(&mut unrelated.session, 999, -12_345);
     seed_unclassified_active_aura(&mut unrelated.session, 2);
-    unrelated
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut unrelated.session,
+        trainer_buy_packet(
             unrelated.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(unrelated.session.player_gold_like_cpp(), 75);
 
     let mut matching = trainer_wrapper_fixture();
     install_wrapper_and_aura_catalog(&mut matching.session, 999, 79, 0, 0, 0);
     install_aura_link(&mut matching.session, 999, -WRAPPER_TRAINER_SPELL);
     seed_unclassified_active_aura(&mut matching.session, 2);
-    matching
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut matching.session,
+        trainer_buy_packet(
             matching.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(matching.session.player_gold_like_cpp(), 75);
     assert!(
         !matching
@@ -198,14 +204,15 @@ async fn wrapper_with_full_immunity_still_charges_and_publishes_visuals_like_cpp
     );
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -318,14 +325,15 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
         .set_loot_money_persistence_test_result_like_cpp(true);
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.core.current_map_difficulty_id_like_cpp(), 2);
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
@@ -351,14 +359,15 @@ async fn wrapper_effect_no_immunity_attribute_bypasses_effect_immunity_like_cpp(
     );
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -382,14 +391,15 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
     );
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
-    fixture
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut fixture.session,
+        trainer_buy_packet(
             fixture.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(fixture.session.player_gold_like_cpp(), 75);
     assert!(
@@ -403,14 +413,15 @@ async fn wrapper_spell_no_immunities_attribute_bypasses_effect_immunity_like_cpp
     install_wrapper_and_aura_catalog(&mut linked_id_immunity.session, 999, 37, 36, 0, 0x2000_0000);
     install_aura_link(&mut linked_id_immunity.session, 999, -WRAPPER_TRAINER_SPELL);
     seed_unclassified_active_aura(&mut linked_id_immunity.session, 2);
-    linked_id_immunity
-        .session
-        .handle_trainer_buy_spell(trainer_buy_packet(
+    trainer_buy_spell(
+        &mut linked_id_immunity.session,
+        trainer_buy_packet(
             linked_id_immunity.trainer,
             DEFAULT_TRAINER_ID as i32,
             WRAPPER_TRAINER_SPELL,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(linked_id_immunity.session.player_gold_like_cpp(), 75);
     assert!(
         !linked_id_immunity

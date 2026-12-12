@@ -56,13 +56,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/character_query_test_shims.rs",
-      "observed_lines": 84,
-      "ceiling_lines": 84,
-      "split": "cfg(test) method-syntax entry points for the character query handlers moved to wow-world-character (#1263 F5, #1363 A5). The file was handlers/character/query/test_shims.rs, mounted only for the test build but counted as production because it lacked #![cfg(test)]; #1363 slice 8b moved it verbatim outside the character hotspot tree (mounted from handlers/mod.rs) and marked it #![cfg(test)] (#1386 follow-up 4), so 77 lines leave the production figure without code change. 2026-10-13 #1363 slice 8b: ratcheted at the live value from creation; no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/item_test_shims.rs",
       "observed_lines": 210,
       "ceiling_lines": 210,
@@ -147,13 +140,6 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/trainer_talent_test_shims.rs",
-      "observed_lines": 34,
-      "ceiling_lines": 34,
-      "split": "cfg(test) method-syntax entry points for the trainer and talent-point bodies moved in #1363 slice 12a: the CMSG_TRAINER_BUY_SPELL test entry point (verbatim; it was a nested cfg(test) method of handlers/trainer.rs) and one-call forwards to the moved CMSG_TRAINER_LIST handler, the trainer offer decision (wow-world-application) and the talent-point refresh (wow-world-quest), the ones the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12a: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-15 #1363 slice 12b1: tightened 58 -> 57 to the live value: the redundant inner #[cfg(test)] on handle_trainer_buy_spell is dropped (#1410 review nit 4); the file is #![cfg(test)]. 2026-10-17 #1363 final cleanup: tightened 57 -> 34 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/player_items_test_shims.rs",
       "observed_lines": 170,
       "ceiling_lines": 170,
@@ -228,13 +214,6 @@
       "observed_lines": 205,
       "ceiling_lines": 205,
       "split": "cfg(test) lifecycle orchestration entry points (#1363 slice 13b): one-call method forwards to the bodies moved to wow-world-application (session_lifecycle: the finalization step, the periodic save, the talent-reset commit, the respec wipe, and the LifecycleCx buyback and account collection saves) that the scenarios call, so no call site changes; the six account split wrappers of session/lifecycle/account.rs, unregister_from_player_registry and the two disconnect-cleanup test entries of cleanup.rs, set_player_logout of logout.rs, restore_realm_channels of connection.rs, send_buy_error of publication/operations.rs and the talent-reset plan of persistence/plans.rs that only the scenarios still call, moved verbatim; and the persistence/commit.rs F3 shim mount. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 13b: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/worldport_test_shims.rs",
-      "observed_lines": 80,
-      "ceiling_lines": 80,
-      "split": "cfg(test) map-entry and far-transfer completion entry points (#1363 slice 13a): one-call method forwards to the bodies moved to wow-world-instances (instance_session map entry: the worldport attach, the canonical map entry preparation, the canonical Player residence) and wow-world-character (worldport_session: the homebind recovery, the native completion before disconnect, the post-add begin, the self CREATE send and build) that the scenarios call, so no call site changes; and the two instance split wrappers of session/instances/{instance,difficulty}.rs and the two account-collection wrappers of session/lifecycle_ops/operations.rs that only the scenarios still call, moved verbatim. Mounted from handlers/mod.rs outside the session hotspot tree and marked #![cfg(test)], so its lines are not production and are not charged to the session hotspot's test ceiling. 2026-10-15 #1363 slice 13a: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 84 -> 70 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here. 2026-10-28 #43 composition review: 70 -> 80 (+10). The existing native-before-disconnect test forward becomes async and supplies the borrowed resurrection catalogs, so it observes completion of the real pending operation. No new scenario entry or gameplay authority. Retire the adapter through explicit catalog/free-function calls at #584 C4; exact reviewed ceiling only.",
       "review_checkpoint": "1441:T4"
     },
     {

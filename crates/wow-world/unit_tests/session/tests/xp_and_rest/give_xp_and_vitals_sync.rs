@@ -463,7 +463,8 @@ fn give_xp_runtime_updates_canonical_progression_and_client_fields_like_cpp() {
     player_xp_table[11] = 75;
     session.set_player_xp_table(Arc::new(player_xp_table));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
-    assert!(session.ensure_canonical_player_owner_for_map_like_cpp(
+    assert!(ensure_player_owner_for_map(
+        &mut session,
         wow_map::MapKey::new(1, 0),
         Position::new(1.0, 2.0, 3.0, 0.0),
     ));
