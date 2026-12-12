@@ -191,11 +191,13 @@ fn represented_buyback_item_like_cpp(db_guid: u64) -> InventoryItem {
 async fn logout_buyback_clear_reaches_port_and_publishes_only_after_apply_like_cpp() {
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7500_0101)));
-    session.insert_buyback_item_like_cpp(94, represented_buyback_item_like_cpp(0x8100_0001));
+    insert_buyback_item(
+        &mut session,
+        94,
+        represented_buyback_item_like_cpp(0x8100_0001),
+    );
 
-    crate::session::cx_lifecycle(&mut session)
-        .clear_buyback_on_logout()
-        .await;
+    clear_buyback_on_logout(&mut session).await;
 
     assert_eq!(
         port.buyback_clears(),
@@ -219,11 +221,13 @@ async fn logout_buyback_clear_preserves_runtime_for_failed_and_unknown_durabilit
     ] {
         let (mut session, port) = session_with_port(outcome);
         session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7500_0102)));
-        session.insert_buyback_item_like_cpp(94, represented_buyback_item_like_cpp(0x8100_0002));
+        insert_buyback_item(
+            &mut session,
+            94,
+            represented_buyback_item_like_cpp(0x8100_0002),
+        );
 
-        crate::session::cx_lifecycle(&mut session)
-            .clear_buyback_on_logout()
-            .await;
+        clear_buyback_on_logout(&mut session).await;
 
         assert_eq!(port.buyback_clears().len(), 1);
         assert!(session.buyback_items_like_cpp().contains_key(&94));
@@ -234,11 +238,13 @@ async fn logout_buyback_clear_preserves_runtime_for_failed_and_unknown_durabilit
 async fn logout_buyback_clear_without_port_does_not_fabricate_durable_success_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7500_0103)));
-    session.insert_buyback_item_like_cpp(94, represented_buyback_item_like_cpp(0x8100_0003));
+    insert_buyback_item(
+        &mut session,
+        94,
+        represented_buyback_item_like_cpp(0x8100_0003),
+    );
 
-    crate::session::cx_lifecycle(&mut session)
-        .clear_buyback_on_logout()
-        .await;
+    clear_buyback_on_logout(&mut session).await;
 
     assert!(session.buyback_items_like_cpp().contains_key(&94));
 }
@@ -274,11 +280,9 @@ async fn logout_publishes_each_offline_mark_through_the_port_like_cpp() {
     let guid = ObjectGuid::create_player(1, 0x7200_0001);
     session.set_player_guid(Some(guid));
 
-    session.mark_character_offline().await;
-    session.mark_character_account_offline_like_cpp().await;
-    session
-        .mark_login_account_offline_on_disconnect_like_cpp()
-        .await;
+    mark_char_offline(&mut session).await;
+    mark_char_acct_offline(&mut session).await;
+    mark_login_acct_offline(&mut session).await;
 
     let marks = port.marks();
     assert_eq!(
@@ -315,7 +319,7 @@ async fn no_character_means_no_character_offline_request_like_cpp() {
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     assert!(session.player_guid().is_none());
 
-    session.mark_character_offline().await;
+    mark_char_offline(&mut session).await;
 
     assert!(port.marks().is_empty());
 }
@@ -328,8 +332,8 @@ async fn a_failed_offline_mark_is_handled_without_panicking_like_cpp() {
     });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7200_0002)));
 
-    session.mark_character_offline().await;
-    session.mark_character_account_offline_like_cpp().await;
+    mark_char_offline(&mut session).await;
+    mark_char_acct_offline(&mut session).await;
 
     assert_eq!(port.marks().len(), 2);
 }
@@ -343,7 +347,7 @@ async fn an_unknown_offline_mark_outcome_is_handled_distinctly_like_cpp() {
     });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7200_0003)));
 
-    session.mark_character_offline().await;
+    mark_char_offline(&mut session).await;
 
     assert_eq!(port.marks().len(), 1);
     assert!(
@@ -361,9 +365,7 @@ async fn a_session_without_a_port_performs_no_durable_write_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7200_0004)));
 
-    session.mark_character_offline().await;
-    session.mark_character_account_offline_like_cpp().await;
-    session
-        .mark_login_account_offline_on_disconnect_like_cpp()
-        .await;
+    mark_char_offline(&mut session).await;
+    mark_char_acct_offline(&mut session).await;
+    mark_login_acct_offline(&mut session).await;
 }

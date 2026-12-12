@@ -301,7 +301,7 @@ async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
         80,
         0,
     ));
-    session.set_player_logout_like_cpp(true);
+    set_player_logout(&mut session, true);
 
     session.teleport_to(0, destination).await;
 

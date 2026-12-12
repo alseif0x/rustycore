@@ -273,9 +273,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             pet_resummons
         );
     } else {
-        let complete = session
-            .send_initial_packets_after_add_to_map(guid, &position, 571, false)
-            .await;
+        let complete = send_init_pkts_after_add(&mut session, guid, &position, 571, false).await;
         if closure == OutputClosure::SelectedAuraUnavailable {
             assert!(!complete, "the selected full aura update is unavailable");
             assert_ne!(session.state(), crate::session::SessionState::LoggedIn);

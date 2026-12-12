@@ -65,13 +65,13 @@ mod tests {
         session.install_realm_send_channel_for_test(realm_tx);
         let generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
         assert_eq!(
-            session
-                .execute_finalization_step(
-                    FinalizationStep::LogoutPublication,
-                    FinalizationMode::CharacterSelection,
-                    &generator,
-                )
-                .await,
+            wow_world_application::execute_finalization_step(
+                &mut session,
+                FinalizationStep::LogoutPublication,
+                FinalizationMode::CharacterSelection,
+                &generator,
+            )
+            .await,
             FinalizationOutcome::Unavailable,
             "missing instance fence cannot authorize completion"
         );
@@ -81,7 +81,8 @@ mod tests {
             .transport
             .connection
             .set_send_write_fence_like_cpp(fence.clone());
-        let mut publication = Box::pin(session.execute_finalization_step(
+        let mut publication = Box::pin(wow_world_application::execute_finalization_step(
+            &mut session,
             FinalizationStep::LogoutPublication,
             FinalizationMode::CharacterSelection,
             &generator,
@@ -115,13 +116,13 @@ mod tests {
         drop(realm);
         drop(instance);
         assert_eq!(
-            session
-                .execute_finalization_step(
-                    FinalizationStep::LogoutPublication,
-                    FinalizationMode::TimedLogout,
-                    &generator,
-                )
-                .await,
+            wow_world_application::execute_finalization_step(
+                &mut session,
+                FinalizationStep::LogoutPublication,
+                FinalizationMode::TimedLogout,
+                &generator,
+            )
+            .await,
             FinalizationOutcome::Unavailable
         );
     }

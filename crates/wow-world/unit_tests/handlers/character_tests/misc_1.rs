@@ -400,9 +400,8 @@ fn child_redirect_validates_both_steps_without_mutating_runtime_like_upstream_cp
 
     let source = wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START);
     let destination = wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
-    let redirect = session
-        .plan_inventory_swap_preflight_like_cpp(source, destination)
-        .expect("player inventory preflight");
+    let redirect =
+        plan_inv_swap_preflight(&session, source, destination).expect("player inventory preflight");
     let SwapItemPreflightResult::ChildRedirect {
         first_src,
         first_dst,
@@ -414,16 +413,16 @@ fn child_redirect_validates_both_steps_without_mutating_runtime_like_upstream_cp
     };
 
     assert_eq!(
-        session
-            .plan_inventory_child_redirect_like_cpp(
-                INVENTORY_SLOT_BAG_0,
-                EQUIPMENT_SLOT_MAINHAND,
-                first_src,
-                first_dst,
-                second_src,
-                second_dst,
-            )
-            .expect("both redirected moves are legal"),
+        plan_inv_child_redirect(
+            &mut session,
+            INVENTORY_SLOT_BAG_0,
+            EQUIPMENT_SLOT_MAINHAND,
+            first_src,
+            first_dst,
+            second_src,
+            second_dst,
+        )
+        .expect("both redirected moves are legal"),
         CHILD_EQUIPMENT_SLOT_START
     );
     assert_eq!(
@@ -491,9 +490,8 @@ fn rejected_child_redirect_restores_validation_overlay_before_error_like_cpp() {
 
     let source = wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START);
     let destination = wow_entities::make_item_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
-    let redirect = session
-        .plan_inventory_swap_preflight_like_cpp(source, destination)
-        .expect("player inventory preflight");
+    let redirect =
+        plan_inv_swap_preflight(&session, source, destination).expect("player inventory preflight");
     let SwapItemPreflightResult::ChildRedirect {
         first_src,
         first_dst,
@@ -505,7 +503,8 @@ fn rejected_child_redirect_restores_validation_overlay_before_error_like_cpp() {
     };
 
     assert_eq!(
-        session.plan_inventory_child_redirect_like_cpp(
+        plan_inv_child_redirect(
+            &mut session,
             INVENTORY_SLOT_BAG_0,
             EQUIPMENT_SLOT_MAINHAND,
             first_src,
@@ -575,8 +574,7 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
     leaf.set_container_guid_and_slot(child_bag_guid, 0);
     session.insert_inventory_item_object(leaf);
 
-    let descendants = session
-        .represented_inventory_descendants_postorder_like_cpp(parent_guid)
+    let descendants = inv_descendants_postorder(&session, parent_guid)
         .expect("fixture canonical inventory owner");
     assert_eq!(
         descendants

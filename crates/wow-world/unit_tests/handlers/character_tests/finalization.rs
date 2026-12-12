@@ -179,7 +179,7 @@ fn login_without_grid_resolver_fails_closed_like_cpp() {
     ));
 
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 1, 0);
-    assert!(!session.continue_login_after_grid_load_like_cpp(guid, 1, 0, None));
+    assert!(!continue_login_after_grid(&mut session, guid, 1, 0, None));
 
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
     assert!(session.player_guid().is_none());
@@ -266,9 +266,7 @@ async fn logout_releases_active_loot_views_like_cpp_remove_from_world() {
         },
     );
 
-    session
-        .handle_logout_request(LogoutRequest { idle_logout: false })
-        .await;
+    logout_request(&mut session, LogoutRequest { idle_logout: false }).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

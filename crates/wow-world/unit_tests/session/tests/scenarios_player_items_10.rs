@@ -436,7 +436,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
     session.insert_inventory_item_object(child);
 
     let bag_proto = session.item_storage_template(101);
-    assert!(session.direct_item_contains_items(bag_guid));
+    assert!(direct_item_has_items(&session, bag_guid));
     assert_eq!(
         session.can_destroy_direct_item_like_cpp(
             INVENTORY_SLOT_BAG_START,
@@ -444,7 +444,7 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
                 .inventory
                 .inventory_item_object_for_test_like_cpp(&bag_guid),
             bag_proto.as_ref(),
-            session.direct_item_contains_items(bag_guid),
+            direct_item_has_items(&session, bag_guid),
         ),
         InventoryResult::DestroyNonemptyBag
     );

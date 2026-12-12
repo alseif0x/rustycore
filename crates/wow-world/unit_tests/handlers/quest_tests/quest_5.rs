@@ -684,7 +684,7 @@ async fn push_quest_to_party_low_receiver_expansion_emits_expansion_pair_like_cp
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.unregister_from_player_registry();
+    unregister_player_reg(&receiver_session);
     receiver_session.core.expansion = 1;
     receiver_session.register_in_player_registry();
 

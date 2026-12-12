@@ -95,9 +95,7 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(in crate::session) async fn process_pending_periodic_player_save_like_cpp(&mut self) {
-        let generators = self.id_generators_for_test_like_cpp();
-        self.process_pending_periodic_player_save_with_generator_like_cpp(generators.item.as_ref())
-            .await;
+        crate::handlers::test_support::session_helpers::process_periodic_save(self).await;
     }
     #[cfg(test)]
     pub(in crate::session) fn fixture_mark_player_skills_saved_like_cpp(&mut self) {

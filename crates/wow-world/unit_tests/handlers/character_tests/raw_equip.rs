@@ -103,7 +103,7 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
         );
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[0]);
         assert!(send_rx.try_recv().is_err());
-        session.send_item_relocation_values_update_like_cpp(guid, true, &[]);
+        send_item_reloc_update(&session, guid, true, &[]);
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[1]);
         assert!(send_item_bonus_stat_update(&mut session));
         assert_eq!(send_rx.try_recv().unwrap(), packet_bytes[2]);

@@ -74,8 +74,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
     session.mark_represented_talents_loaded_like_cpp();
     session.set_known_spells_like_cpp(vec![50_101, 60_101, 50_202]);
 
-    let (state_plan, request) = session
-        .represented_talent_reset_persistence_plan_like_cpp(42, 777, 777, 0, 123)
+    let (state_plan, request) = talent_reset_persist_plan(&session, 42, 777, 777, 0, 123)
         .expect("coherent talent state should produce an atomic reset plan");
 
     assert_eq!(state_plan.active_group, 0);
@@ -114,8 +113,7 @@ fn talent_reset_persistence_plan_carries_capped_fee_and_empty_retained_set() {
     let cost = next_reset_talents_cost(&session, now).expect("fixture specialization owner");
     assert_eq!(cost, 500_000);
 
-    let (_, request) = session
-        .represented_talent_reset_persistence_plan_like_cpp(42, 1_000_000, 500_000, cost, now)
+    let (_, request) = talent_reset_persist_plan(&session, 42, 1_000_000, 500_000, cost, now)
         .expect("loaded empty active group should still persist its reset");
 
     assert_eq!(request.player_guid, 42);
@@ -153,13 +151,13 @@ fn cuf_profile_loader_rejects_cpp_oob_id_bug() {
     let (mut session, _, _) = make_session();
     crate::session::hub_mut(&mut session).clear_represented_cuf_profiles_like_cpp();
 
-    assert!(!session.load_represented_cuf_profile_like_cpp(
+    assert!(!load_cuf_profile(
+        &mut session,
         wow_packet::packets::misc::MAX_CUF_PROFILES_LIKE_CPP as u8,
         cuf_profile_for_save_test("Invalid", 99)
     ));
     assert!(
-        session
-            .represented_load_cuf_profiles_packet_like_cpp()
+        load_cuf_profiles_pkt(&session)
             .expect("handle-less CUF fixture")
             .profiles
             .is_empty(),

@@ -729,7 +729,7 @@ fn loaded_customizations_update_canonical_player_like_cpp() {
             choice_id: 60,
         },
     ];
-    session.set_loaded_player_customizations_like_cpp(customizations.clone());
+    set_loaded_customizations(&mut session, customizations.clone());
 
     let actual = with_canonical_player_at_like_cpp(&canonical, guid, 571, 0, |player| {
         crate::canonical_player_access::canonical_player_presentation_like_cpp(player).4

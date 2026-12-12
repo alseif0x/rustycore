@@ -28,7 +28,8 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         .unwrap()
         .data()
         .clone();
-    session.send_item_relocation_values_update_like_cpp(
+    send_item_reloc_update(
+        &session,
         guid,
         true,
         &[EnchantmentSlot::EnhancementTemporary],
@@ -37,7 +38,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         item.set_item_flag(ItemFieldFlags::SOULBOUND)
     });
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.send_item_dynamic_flags_values_update_like_cpp(guid);
+    send_item_dyn_flags_update(&session, guid);
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(u16::from_le_bytes([packets[0][6], packets[0][7]]), 489);
@@ -223,8 +224,8 @@ fn inventory_item_and_container_publication_reject_stale_owner_without_fixture_p
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     let _ = drain_server_packet_bytes(&send_rx);
-    session.send_item_relocation_values_update_like_cpp(guid, true, &[]);
-    session.send_item_dynamic_flags_values_update_like_cpp(guid);
+    send_item_reloc_update(&session, guid, true, &[]);
+    send_item_dyn_flags_update(&session, guid);
     session
         .inventory
         .send_bag_object_slot_values_update_with_access_like_cpp(

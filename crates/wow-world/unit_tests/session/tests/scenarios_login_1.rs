@@ -25,7 +25,7 @@ fn logout_closes_old_money_tracker_and_character_select_rotates_fresh_tracker() 
     session.set_player_guid(Some(ObjectGuid::create_player(1, 70_001)));
     let old_tracker = loot_money_tracker(&session);
 
-    session.set_player_logout_like_cpp(true);
+    set_player_logout(&mut session, true);
     assert!(old_tracker.begin_like_cpp().is_err());
     session.set_player_guid(None);
     let fresh_tracker = loot_money_tracker(&session);
@@ -711,7 +711,7 @@ fn account_heirloom_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03)]);
 
     assert_eq!(session.account_heirloom_packet_rows_like_cpp().len(), 1);
-    session.send_account_heirlooms_like_cpp();
+    send_acct_heirlooms(&session);
 
     assert_eq!(
         send_rx.try_recv(),

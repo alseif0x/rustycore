@@ -234,9 +234,7 @@ async fn disconnect_cleanup_releases_active_loot_views_like_cpp_logout_player() 
         },
     );
 
-    session
-        .cleanup_shared_runtime_state_on_disconnect_like_cpp()
-        .await;
+    cleanup_shared_on_disconnect(&mut session).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

@@ -172,9 +172,7 @@ fn canonical_player_logout_disconnect_cleanup_removes_player_from_map_like_cpp()
                 insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
                 assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
 
-                session
-                    .cleanup_shared_runtime_state_on_disconnect_like_cpp()
-                    .await;
+                cleanup_shared_on_disconnect(&mut session).await;
 
                 assert!(
                     canonical

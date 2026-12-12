@@ -352,9 +352,7 @@ async fn disconnect_runs_full_creature_release_lifecycle_after_persistence_like_
         .unwrap();
     assert!(before.1);
 
-    session
-        .cleanup_shared_runtime_state_on_disconnect_like_cpp()
-        .await;
+    cleanup_shared_on_disconnect(&mut session).await;
 
     let after = session
         .mutate_world_creature(owner_guid, |creature| {

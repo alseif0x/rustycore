@@ -331,7 +331,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         None
     );
     assert_eq!(session.insert_inventory_item_object(item_object), None);
-    session.insert_buyback_item_like_cpp(BUYBACK_SLOT_START, inventory_item.clone());
+    insert_buyback_item(&mut session, BUYBACK_SLOT_START, inventory_item.clone());
     set_buyback_slot_meta(&mut session, BUYBACK_SLOT_START, 77, 88);
 
     assert_eq!(
@@ -619,7 +619,7 @@ fn loaded_player_visible_items_for_create_includes_loaded_enchant_visual_like_cp
 #[test]
 fn equipment_set_save_marks_written_sets_unchanged_and_removes_deleted_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.mark_represented_equipment_sets_loaded_like_cpp();
+    mark_equip_sets_loaded(&mut session);
 
     let mut changed = RepresentedEquipmentSetLikeCpp::equipment(
         7,
@@ -685,7 +685,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         1,
         [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
     ));
-    session.mark_represented_equipment_sets_loaded_like_cpp();
+    mark_equip_sets_loaded(&mut session);
     clear_void_storage(&mut session);
     assert!(load_void_row(
         &mut session,
@@ -702,8 +702,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
     ));
     wow_world_character::mark_represented_void_storage_loaded_like_cpp(&mut session);
     assert_eq!(
-        session
-            .represented_load_equipment_set_packet_like_cpp()
+        load_equip_set_pkt(&session)
             .expect("active canonical Player")
             .sets[0]
             .set_name,
@@ -767,11 +766,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert!(
-        session
-            .represented_load_equipment_set_packet_like_cpp()
-            .is_none()
-    );
+    assert!(load_equip_set_pkt(&session).is_none());
     assert!(
         wow_world_application::represented_void_storage_free_slots_like_cpp(&session).is_none()
     );

@@ -128,12 +128,15 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
     assert_eq!(owned_history.cooldowns[&635].item_id, 6948);
     assert_eq!(owned_history.cooldowns[&635].cooldown_end_ms, 9_000_000);
     assert_eq!(owned_history.charges[&42].len(), 1);
-    session.set_loaded_player_customizations_like_cpp(vec![
-        wow_packet::packets::update::ChrCustomizationChoiceValuesUpdate {
-            option_id: 50,
-            choice_id: 60,
-        },
-    ]);
+    set_loaded_customizations(
+        &mut session,
+        vec![
+            wow_packet::packets::update::ChrCustomizationChoiceValuesUpdate {
+                option_id: 50,
+                choice_id: 60,
+            },
+        ],
+    );
     assert!(session.replace_completed_achievement_ids_like_cpp([100, 200]));
     assert_eq!(
         session.completed_achievement_ids_snapshot_like_cpp(),
@@ -229,12 +232,15 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
     assert!(!session.set_complete_represented_player_spell_rows_like_cpp([owned_row]));
     assert_eq!(session.mutate_player_spell_history_like_cpp(|_| ()), None);
     assert!(!session.replace_completed_achievement_ids_like_cpp([100]));
-    session.set_loaded_player_customizations_like_cpp(vec![
-        wow_packet::packets::update::ChrCustomizationChoiceValuesUpdate {
-            option_id: 50,
-            choice_id: 60,
-        },
-    ]);
+    set_loaded_customizations(
+        &mut session,
+        vec![
+            wow_packet::packets::update::ChrCustomizationChoiceValuesUpdate {
+                option_id: 50,
+                choice_id: 60,
+            },
+        ],
+    );
     assert_eq!(
         canonical
             .lock()
