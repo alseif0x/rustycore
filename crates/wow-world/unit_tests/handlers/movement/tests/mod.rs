@@ -13,7 +13,7 @@ use crate::session::{
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 use wow_constants::ServerOpcodes;
 use wow_constants::movement::MovementFlag;
 use wow_constants::unit::UnitFlags;

@@ -11,9 +11,7 @@ use super::RepresentedWargameInviteAcceptanceLikeCpp;
 pub(crate) use wow_world_core::session::RepresentedBattlegroundQueueTypeIdLikeCpp;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::{
-    RepresentedBattlefieldListLikeCpp, RepresentedBattlefieldPortLikeCpp,
-    RepresentedBattlemasterHelloLikeCpp, RepresentedBattlemasterJoinArenaLikeCpp,
-    RepresentedBattlemasterJoinLikeCpp, RepresentedBattlemasterJoinSkirmishLikeCpp,
+    RepresentedBattlemasterHelloLikeCpp, RepresentedBattlemasterJoinSkirmishLikeCpp,
 };
 
 #[cfg(test)]

@@ -31,12 +31,7 @@ use wow_core::ObjectGuid;
 // Test-only represented GameObject/decay constants; production paths read the
 // same values through their own imports.
 #[cfg(test)]
-use wow_entities::{
-    GAMEOBJECT_TYPE_AREADAMAGE, GAMEOBJECT_TYPE_BINDER, GAMEOBJECT_TYPE_CHAIR,
-    GAMEOBJECT_TYPE_DOOR, GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_QUESTGIVER,
-};
-#[cfg(test)]
-use wow_world_core::session::{looted_corpse_decay_secs_like_cpp, mailbox::SessionCommand};
+use wow_world_core::session::mailbox::SessionCommand;
 
 #[cfg(test)]
 use wow_persistence::{
@@ -61,8 +56,6 @@ use super::test_support::loot_helpers::loot_test_reexports::*;
 // Gameobject interaction geometry is shared with the application layer's
 // LootRelease context; the canonical implementation lives in
 // `wow-world-entities`.
-#[cfg(test)]
-pub(crate) use wow_world_entities::represented_gameobject_display_box_contains_like_cpp;
 
 /// Unit fixtures that predate canonical map objects may exercise packet-cache
 /// behavior locally. This is a compile-time false branch in production: live

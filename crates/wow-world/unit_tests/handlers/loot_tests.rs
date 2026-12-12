@@ -9,13 +9,9 @@
 #![cfg(test)]
 
 use super::{
-    CreatureLootReleaseCommandQueueOutcomeLikeCpp, GAMEOBJECT_TYPE_AREADAMAGE,
-    GAMEOBJECT_TYPE_BINDER, GAMEOBJECT_TYPE_CHAIR, GAMEOBJECT_TYPE_DOOR,
-    GAMEOBJECT_TYPE_GUILD_BANK, GAMEOBJECT_TYPE_QUESTGIVER, INVENTORY_SLOT_BAG_0,
-    INVENTORY_SLOT_ITEM_START, ItemTemplateAddonLootMetadataLikeCpp, LOCK_KEY_SKILL_LIKE_CPP,
-    LOCK_KEY_SPELL_LIKE_CPP, LOOT_METHOD_ROUND_ROBIN_LIKE_CPP, LOOT_MODE_DEFAULT_LIKE_CPP,
-    LOOT_MODE_JUNK_FISH_LIKE_CPP, LOOT_SLOT_TYPE_ALLOW_LOOT_LIKE_CPP,
-    LOOT_SLOT_TYPE_ROLL_ONGOING_LIKE_CPP, LootItemClaimCommitContextLikeCpp,
+    CreatureLootReleaseCommandQueueOutcomeLikeCpp, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START,
+    ItemTemplateAddonLootMetadataLikeCpp, LOCK_KEY_SKILL_LIKE_CPP, LOCK_KEY_SPELL_LIKE_CPP,
+    LOOT_MODE_DEFAULT_LIKE_CPP, LOOT_MODE_JUNK_FISH_LIKE_CPP, LootItemClaimCommitContextLikeCpp,
     LootStoreRandomProperties, ROLL_ALL_TYPE_NO_DISENCHANT_LIKE_CPP, ROLL_FLAG_TYPE_NEED_LIKE_CPP,
     ROLL_VOTE_GREED_LIKE_CPP, ROLL_VOTE_NEED_LIKE_CPP, ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP,
     ROLL_VOTE_NOT_VALID_LIKE_CPP, ROLL_VOTE_PASS_LIKE_CPP, RepresentedLootPlayerContext,
@@ -25,14 +21,11 @@ use super::{
     SyncGooberGameobjectStateAndRefreshLikeCppCommand,
     assign_represented_personal_loot_items_like_cpp,
     classify_stored_item_money_reconciliation_like_cpp,
-    creature_loot_is_allowed_to_player_like_cpp, generated_creature_loot_item_to_entry_like_cpp,
-    generated_shared_gameobject_loot_item_to_entry_like_cpp, loot_is_looted_like_cpp,
-    loot_item_context, loot_money_durable_outcome_like_cpp, loot_type_for_client_like_cpp,
-    looted_corpse_decay_secs_like_cpp, mark_loot_allowed_for_player_like_cpp,
-    mark_loot_item_looted_for_player_like_cpp, prepare_represented_shared_loot_generation_like_cpp,
-    queue_creature_loot_release_command_reliably_like_cpp,
-    represented_gameobject_display_box_contains_like_cpp, represented_loot_object_guid_like_cpp,
-    represented_loot_response_items_like_cpp, start_loot_roll_packet_like_cpp,
+    generated_creature_loot_item_to_entry_like_cpp, loot_is_looted_like_cpp,
+    loot_money_durable_outcome_like_cpp, loot_type_for_client_like_cpp,
+    mark_loot_item_looted_for_player_like_cpp,
+    queue_creature_loot_release_command_reliably_like_cpp, represented_loot_object_guid_like_cpp,
+    represented_loot_response_items_like_cpp,
     stored_item_money_zero_without_source_outcome_like_cpp,
 };
 use crate::canonical_creature_fixtures::{self as fixtures, CanonicalCreatureFixtureLikeCpp as _};
@@ -46,13 +39,12 @@ use crate::session::directory::{
     PlayerSessionRegistrationLikeCpp,
 };
 use crate::session::mailbox::{
-    ApplyLootMoneyLikeCppCommand, KickLikeCppCommand, LootRollCommandIdentityLikeCpp,
-    LootRollVoteCommand, MasterLootGiveResult, SendCreatureSpellCastIfVisibleLikeCppCommand,
-    SendVisibleObjectValuesUpdateCommand, SessionCommand,
+    ApplyLootMoneyLikeCppCommand, KickLikeCppCommand, LootRollVoteCommand, MasterLootGiveResult,
+    SendCreatureSpellCastIfVisibleLikeCppCommand, SendVisibleObjectValuesUpdateCommand,
+    SessionCommand,
 };
 use crate::session::{
-    AuraApplication, InventoryItem, SPELL_AURA_INTERRUPT_FLAG_LOOTING_LIKE_CPP, SpellCastState,
-    WorldSession,
+    AuraApplication, InventoryItem, SPELL_AURA_INTERRUPT_FLAG_LOOTING_LIKE_CPP, WorldSession,
 };
 use crate::session::{
     DurableItemLootCompletionLikeCpp, LootMoneyDeliveryAddressLikeCpp,
@@ -60,56 +52,53 @@ use crate::session::{
     RepresentedLootRollCriteriaEvent, SessionState,
 };
 use crate::session_policy::LootDropRatesLikeCpp;
-use rand::{Rng, SeedableRng, rngs::StdRng};
+use rand::{SeedableRng, rngs::StdRng};
 use std::time::{Duration, Instant};
 use std::{
     collections::{HashMap, HashSet},
     sync::{
-        Arc, Barrier, Mutex, RwLock,
+        Arc, Barrier, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
 };
 use wow_ai::CreatureAI;
 use wow_conditions::QUEST_STATUS_REWARDED_LIKE_CPP;
 use wow_constants::{
-    InventoryResult, InventoryType, ItemBondingType, ItemClass, ItemContext, ItemFieldFlags,
-    ItemFlags2, ItemQuality, ServerOpcodes, TypeId, TypeMask, UnitDynFlags,
+    InventoryType, ItemBondingType, ItemContext, ItemFieldFlags, ItemFlags2, ItemQuality,
+    ServerOpcodes, UnitDynFlags,
 };
 use wow_core::{ObjectGuid, ObjectGuidGenerator, Position, guid::HighGuid};
 use wow_data::quest::{QUEST_REWARD_REPUTATIONS_COUNT, QuestObjective, QuestStore, QuestTemplate};
 use wow_data::{
     AreaTableEntry, AreaTableStore, ChrSpecializationEntry, ChrSpecializationStore,
-    ItemDisenchantLootEntry, ItemDisenchantLootStore, ItemRandomEnchantmentTemplateEntry,
-    ItemRandomEnchantmentTemplateStore, ItemRandomPropertiesEntry, ItemRandomPropertiesStore,
-    ItemRandomPropertyTemplateEntry, ItemRandomSuffixEntry, ItemRandomSuffixStore, ItemRecord,
-    ItemSparseTemplateEntry, ItemStatsStore, ItemStore, RandPropPointsEntry, RandPropPointsStore,
-    SpellEffectInfo, SpellInfo, SpellMiscEntry, SpellMiscStore, SpellRangeEntry, SpellRangeStore,
-    SpellStore,
+    ItemRandomEnchantmentTemplateEntry, ItemRandomEnchantmentTemplateStore,
+    ItemRandomPropertiesEntry, ItemRandomPropertiesStore, ItemRandomPropertyTemplateEntry,
+    ItemRandomSuffixEntry, ItemRandomSuffixStore, ItemStatsStore, ItemStore, RandPropPointsEntry,
+    RandPropPointsStore, SpellEffectInfo, SpellInfo, SpellMiscEntry, SpellMiscStore,
+    SpellRangeEntry, SpellRangeStore, SpellStore,
 };
 use wow_entities::{
-    AccessorObjectKind, CORPSE_DYNFLAG_LOOTABLE, Corpse, CorpseType, Creature, CreatureOwnedLoot,
-    GAMEOBJECT_TYPE_CHEST, GAMEOBJECT_TYPE_FISHING_HOLE, GAMEOBJECT_TYPE_FISHING_NODE,
-    GAMEOBJECT_TYPE_GATHERING_NODE, GAMEOBJECT_TYPE_GOOBER, GO_DYNFLAG_LO_NO_INTERACT, GameObject,
-    GameObjectLootSource, GameObjectOwnedLoot, GatheringNodeUseSource, GoState, Item,
-    ItemCreateInfo, LootState, MAX_ITEM_SPELLS, MAX_MONEY_AMOUNT, ObjectChangedFields, Player,
-    WorldObject,
+    AccessorObjectKind, CORPSE_DYNFLAG_LOOTABLE, CreatureOwnedLoot, GAMEOBJECT_TYPE_CHEST,
+    GAMEOBJECT_TYPE_FISHING_HOLE, GAMEOBJECT_TYPE_FISHING_NODE, GAMEOBJECT_TYPE_GATHERING_NODE,
+    GAMEOBJECT_TYPE_GOOBER, GO_DYNFLAG_LO_NO_INTERACT, GameObject, GameObjectLootSource,
+    GameObjectOwnedLoot, GatheringNodeUseSource, GoState, Item, LootState, MAX_MONEY_AMOUNT,
+    ObjectChangedFields, Player,
 };
 use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_loot::{
-    GeneratedLootItem, LOOT_SLOT_TYPE_OWNER_LIKE_CPP, LootClaimPayload, LootConditionRowLikeCpp,
-    LootStore, LootStoreItem, LootStoreItemContext, LootStoreKind, LootStores, LootTemplateRow,
-    OwnedLootAuthority, OwnedLootAuthorityLifecycle,
+    GeneratedLootItem, LootClaimPayload, LootConditionRowLikeCpp, LootStore, LootStoreItem,
+    LootStoreItemContext, LootStoreKind, LootStores, LootTemplateRow, OwnedLootAuthority,
+    OwnedLootAuthorityLifecycle,
 };
 use wow_packet::packets::loot::{
     LOOT_ERROR_MASTER_OTHER_LIKE_CPP, LOOT_ERROR_MASTER_UNIQUE_ITEM_LIKE_CPP,
     LOOT_ERROR_NO_LOOT_LIKE_CPP, LOOT_ERROR_PLAYER_NOT_FOUND_LIKE_CPP, LOOT_ERROR_TOO_FAR_LIKE_CPP,
     LOOT_RESPONSE_DEFAULT_FAILURE_REASON_LIKE_CPP, LOOT_RESPONSE_DEFAULT_THRESHOLD_LIKE_CPP,
-    LOOT_TYPE_CHEST_LIKE_CPP, LOOT_TYPE_CORPSE_LIKE_CPP, LOOT_TYPE_CORPSE_PERSONAL_LIKE_CPP,
-    LOOT_TYPE_DISENCHANTING_LIKE_CPP, LOOT_TYPE_FISHING_JUNK_LIKE_CPP, LOOT_TYPE_FISHING_LIKE_CPP,
-    LOOT_TYPE_FISHINGHOLE_LIKE_CPP, LOOT_TYPE_GATHERING_NODE_LIKE_CPP, LOOT_TYPE_INSIGNIA_LIKE_CPP,
-    LOOT_TYPE_ITEM_LIKE_CPP, LOOT_TYPE_MILLING_LIKE_CPP, LOOT_TYPE_NONE_LIKE_CPP,
+    LOOT_TYPE_CHEST_LIKE_CPP, LOOT_TYPE_CORPSE_LIKE_CPP, LOOT_TYPE_DISENCHANTING_LIKE_CPP,
+    LOOT_TYPE_FISHING_JUNK_LIKE_CPP, LOOT_TYPE_FISHING_LIKE_CPP, LOOT_TYPE_FISHINGHOLE_LIKE_CPP,
+    LOOT_TYPE_GATHERING_NODE_LIKE_CPP, LOOT_TYPE_INSIGNIA_LIKE_CPP, LOOT_TYPE_ITEM_LIKE_CPP,
     LOOT_TYPE_PICKPOCKETING_LIKE_CPP, LOOT_TYPE_PROSPECTING_LIKE_CPP, LOOT_TYPE_SKINNING_LIKE_CPP,
-    LootResponse, LootRoll, MasterLootItem, SetLootSpecialization,
+    LootRoll, MasterLootItem, SetLootSpecialization,
 };
 use wow_packet::packets::update::{
     CreatureCreateData, ObjectDataValuesUpdate, UnitDataValuesDeltaUpdate,
@@ -122,12 +111,10 @@ use wow_persistence::{
     StoredItemMoneyPersistenceAttemptLikeCpp, StoredItemMoneyPersistencePortLikeCpp,
     StoredItemMoneyPersistenceRequestLikeCpp,
 };
-use wow_world_entities::represented_gameobject_interaction_distance_like_cpp;
 use wow_world_lifecycle::{
     DurableItemLootMoneyNotificationLikeCpp,
     loot_template_rules::ITEM_FLAGS_CU_FOLLOW_LOOT_RULES_LIKE_CPP,
 };
-use wow_world_loot_ops::direct_item_count_after_loot_release_like_cpp;
 #[path = "loot_tests/canonical_world.rs"]
 mod canonical_world;
 use canonical_world::{

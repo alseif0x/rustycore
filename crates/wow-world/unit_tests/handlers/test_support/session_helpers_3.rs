@@ -265,14 +265,6 @@ pub(crate) fn add_currency_refund(
     wow_world_inventory::add_currency_item_refund(session, currency_id, amount)
 }
 
-pub(crate) fn stage_money_change(
-    session: &mut crate::session::WorldSession,
-    old_money: u64,
-    new_money: u64,
-) -> bool {
-    wow_world_inventory::stage_player_money_change_like_cpp(session, old_money, new_money)
-}
-
 pub(crate) async fn buy_item(
     session: &mut crate::session::WorldSession,
     buy: wow_packet::packets::misc::BuyItem,

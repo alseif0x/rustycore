@@ -1,8 +1,7 @@
 //! Shared canonical loot-authority fixtures for packet and lifecycle scenarios,
 //! and the F6-7 R2/R3 loot-authority regressions that drive them.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::Arc;
 use wow_core::{ObjectGuid, Position};
 use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
 use wow_packet::packets::loot::{
@@ -11,8 +10,7 @@ use wow_packet::packets::loot::{
 };
 
 use super::{
-    adopt_registered_creature_as_canonical_incarnation_like_cpp, attach_canonical_creature,
-    install_limited_test_item_template, loot_type_for_client_like_cpp,
+    attach_canonical_creature, install_limited_test_item_template, loot_type_for_client_like_cpp,
     make_canonical_creature_for_session, make_session_with_send_capacity,
     register_test_creature_like_cpp, represented_loot_object_guid_like_cpp,
     represented_loot_response_items_like_cpp, test_creature, test_creature_guid,
@@ -23,11 +21,8 @@ use crate::handlers::loot::rebuild_represented_personal_loot_counts_preserving_c
 use crate::handlers::test_support::session_helpers::{
     owned_loot_auth_outcome, reconcile_loot_cache, sync_creature_loot_canonical,
 };
-use crate::session::{SharedCanonicalMapManager, WorldSession};
-use wow_loot::{
-    OwnedLootAuthority, OwnedLootAuthorityLifecycle, OwnedLootAuthorityStamp, OwnedLootSnapshot,
-};
-use wow_map::MapManager;
+use crate::session::WorldSession;
+use wow_loot::OwnedLootAuthority;
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
 /// Test-only collapse of the explicit loot-authority lookup outcome.

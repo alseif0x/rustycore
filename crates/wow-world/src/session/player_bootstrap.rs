@@ -6,9 +6,9 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
+#[cfg(not(test))]
 use super::{
-    INVENTORY_DEFAULT_SIZE, PhaseShift, Player, Position, UnitFlags,
-    WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP, WeaponAttackType, WorldSession,
+    INVENTORY_DEFAULT_SIZE, PhaseShift, UnitFlags, WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP,
 };
 #[cfg(test)]
 use super::{
@@ -16,6 +16,7 @@ use super::{
     PlayerTeleportStateLikeCpp, RepresentedPlayerSpellRuntimeLikeCpp, UnitPvpFlags,
     player_cuf_profile_from_packet_like_cpp,
 };
+use super::{Player, Position, WeaponAttackType, WorldSession};
 use wow_world_application::{ContinueLoginHostLikeCpp, gender_from_u8};
 
 impl WorldSession {

@@ -4996,7 +4996,7 @@
           "kind": "method",
           "name": "handle_auctionable_token_sell",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_auctionable_token_sell (& mut self , pkt : wow_packet :: WorldPacket ,)",
+          "signature": "async fn handle_auctionable_token_sell (& mut self , pkt : wow_packet :: WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],
@@ -5028,7 +5028,7 @@
           "kind": "method",
           "name": "handle_commerce_token_get_log",
           "visibility": "pub (crate)",
-          "signature": "async fn handle_commerce_token_get_log (& mut self , pkt : wow_packet :: WorldPacket ,)",
+          "signature": "async fn handle_commerce_token_get_log (& mut self , pkt : wow_packet :: WorldPacket)",
           "cfg": [
             "cfg (test)"
           ],

@@ -4,7 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use wow_loot::{LOOT_METHOD_GROUP_LIKE_CPP, LOOT_METHOD_MASTER_LIKE_CPP};
+use wow_loot::LOOT_METHOD_GROUP_LIKE_CPP;
 
 #[tokio::test]
 async fn loot_roll_all_voted_finishes_need_winner_like_cpp() {

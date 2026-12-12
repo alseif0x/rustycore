@@ -13,11 +13,7 @@ use wow_packet::ClientPacket;
 #[cfg(test)]
 use wow_packet::packets::party::ClearRaidMarker;
 #[cfg(test)]
-use wow_social::group::{
-    AcceptGroupInviteResultLikeCpp, CreateGroupInviteResultLikeCpp, GroupAuthorityErrorLikeCpp,
-    GroupInfo, GroupMemberRemovalKindLikeCpp, GroupPersistenceIntentLikeCpp, GroupRegistry,
-    MEMBER_FLAG_ASSISTANT_LIKE_CPP, ReadyCheckEventLikeCpp,
-};
+use wow_social::group::GroupPersistenceIntentLikeCpp;
 
 mod ops_1;
 #[cfg(test)]

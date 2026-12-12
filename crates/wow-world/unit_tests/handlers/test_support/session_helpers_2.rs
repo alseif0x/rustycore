@@ -368,26 +368,6 @@ pub(crate) fn can_recv_creature_msg(
     )
 }
 
-pub(crate) fn apply_creature_aura_prov(
-    session: &mut crate::session::WorldSession,
-    spell_id: i32,
-    caster_guid: wow_core::ObjectGuid,
-    target_guid: wow_core::ObjectGuid,
-    effect_mask: u32,
-    duration_ms: u32,
-    provenance: wow_entities::AuraCastProvenanceLikeCpp,
-) -> Result<(), &'static str> {
-    wow_world_entities::apply_creature_aura_with_provenance_like_cpp(
-        session,
-        spell_id,
-        caster_guid,
-        target_guid,
-        effect_mask,
-        duration_ms,
-        provenance,
-    )
-}
-
 pub(crate) fn visible_gos_canonical(
     session: &crate::session::WorldSession,
     map_id: u16,

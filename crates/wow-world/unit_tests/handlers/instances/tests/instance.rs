@@ -5,13 +5,10 @@
 
 use super::*;
 use wow_constants::UnitStandStateType;
-use wow_packet::packets::misc::SetSavedInstanceExtend;
 use wow_persistence::{
     InstanceLockPersistenceLoadOutcomeLikeCpp, InstanceLockPersistenceMutationLikeCpp,
     InstanceLockPersistenceOutcomeLikeCpp, InstanceLockPersistencePlanLikeCpp,
     InstanceLockPersistencePortLikeCpp, PersistenceFutureLikeCpp,
-    RepresentedGroupPersistenceOutcomeLikeCpp, RepresentedGroupPersistencePortLikeCpp,
-    RepresentedGroupPersistenceRequestLikeCpp,
 };
 
 struct InstanceLockPersistenceFixtureLikeCpp {

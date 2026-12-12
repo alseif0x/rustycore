@@ -44,7 +44,11 @@ pub(crate) use wow_world_core::session::{
         character_power_snapshot_values_like_cpp, empty_character_power_snapshot_like_cpp,
         loaded_character_power_snapshot_like_cpp,
     },
-    state::hub_support::player_team_for_race_cpp,
+};
+pub(crate) use wow_world_entities::spell_click_values::{
+    NPC_CLICK_CAST_CASTER_CLICKER_LIKE_CPP, NPC_CLICK_CAST_ORIG_CASTER_OWNER_LIKE_CPP,
+    NPC_CLICK_CAST_TARGET_CLICKER_LIKE_CPP, RepresentedSpellClickExecutionOutcomeLikeCpp,
+    RepresentedSpellClickPlanLikeCpp, RepresentedSpellClickUnitRefLikeCpp,
 };
 pub(crate) use wow_world_entities::{
     CLASS_DEATH_KNIGHT_LIKE_CPP, DEATH_KNIGHT_ESCAPE_SPELL_LIKE_CPP,
@@ -53,11 +57,6 @@ pub(crate) use wow_world_entities::{
     TELE_TO_NOT_LEAVE_COMBAT_LIKE_CPP, TELE_TO_SPELL_LIKE_CPP,
     TRANSFER_ABORT_INSUF_EXPAN_LVL_LIKE_CPP, TRANSFER_ABORT_UNIQUE_MESSAGE_LIKE_CPP,
     insert_canonical_creature_map_object_on_map_like_cpp,
-};
-pub(crate) use wow_world_entities::spell_click_values::{
-    NPC_CLICK_CAST_CASTER_CLICKER_LIKE_CPP, NPC_CLICK_CAST_ORIG_CASTER_OWNER_LIKE_CPP,
-    NPC_CLICK_CAST_TARGET_CLICKER_LIKE_CPP, RepresentedSpellClickExecutionOutcomeLikeCpp,
-    RepresentedSpellClickPlanLikeCpp, RepresentedSpellClickUnitRefLikeCpp,
 };
 pub(crate) use wow_world_instances::{
     AREA_FLAG_ENEMIES_PVP_FLAGGED_LIKE_CPP, CreateMapSideEffectApplySummaryLikeCpp,
@@ -86,7 +85,7 @@ pub(crate) use wow_world_quest::{
     RepresentedQuestPushResultResponseLikeCpp, ResetSeasonalQuestStatusReasonLikeCpp,
     SeasonalQuestStatusDbRowLikeCpp, represented_gameobject_dynamic_flags_update_like_cpp,
 };
-pub(crate) use wow_world_social::{ChatFloodThrottleIndexLikeCpp, PlayerAwayModeLikeCpp};
+pub(crate) use wow_world_social::PlayerAwayModeLikeCpp;
 pub(crate) use wow_world_spell::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp;
 pub(crate) use wow_world_spell::{
     AREA_FLAG_FREE_FOR_ALL_PVP_LIKE_CPP, RepresentedPlayerSpellLikeCpp,

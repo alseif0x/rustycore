@@ -6,8 +6,5 @@
 pub(crate) use wow_world_inventory::RepresentedBankItemMoveLikeCpp;
 #[cfg(test)]
 pub(crate) use wow_world_inventory::{
-    RepresentedGuildBankInventoryMoveLikeCpp, RepresentedGuildBankListRequestLikeCpp,
-    RepresentedGuildBankMoneyMoveLikeCpp, RepresentedGuildBankTabActionKindLikeCpp,
-    RepresentedGuildBankTabActionLikeCpp, RepresentedGuildRepairBankStateLikeCpp,
-    RepresentedGuildRepairBankWithdrawLikeCpp,
+    RepresentedGuildRepairBankStateLikeCpp, RepresentedGuildRepairBankWithdrawLikeCpp,
 };
