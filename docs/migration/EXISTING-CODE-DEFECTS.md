@@ -1,6 +1,6 @@
 # RustyCore — Open Defects in Existing Code
 
-**Reconciled:** 2026-12-06 against `3.4.3` @ `23c1db459` (originally audited 2026-07-22 @ `55719eb4`).
+**Reconciled:** 2026-12-12 against `3.4.3` @ `3511601e5` (originally audited 2026-07-22 @ `55719eb4`).
 
 This register tracks **open defects and verified behavioral discrepancies in already-implemented Rust code**, contrasted against C++ (`/home/server/woltk-trinity-legacy`). Entries from the July 2026 audit are **leads to verify against current code**, not automatic proof that the defect still exists unchanged; pre-`#1241` paths (such as `session.rs` or monolithic `handlers/*.rs`) have since been split across `crates/wow-world/` and `crates/wow-world-*`.
 
@@ -38,14 +38,14 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - **Repeatable quest turn-in markers reversed (`#41`).**
   `get_represented_quest_giver_status_like_cpp` (`handlers/quest/eligibility.rs`) selects `TRIVIAL_REPEATABLE_TURNIN` when trivial and `REPEATABLE_TURNIN` otherwise; C++ `Player.cpp:15742–15748` checks above the quest-level-plus-hide-difference threshold in the opposite direction. Needs separate packet-status verification.
 
-- **Cinematic catalog not wired at startup (`#12`).**
-  `cinematic_sequences_store` defaults to `None` in production (`set_cinematic_sequences_store` is test-only); `world-server` does not load `CinematicSequences.db2`, so `TriggerCinematic` skips native camera-state initialization (`DB2Stores.cpp:106,681`, `Player.cpp:6178–6185`).
+- ~~**Cinematic catalog not wired at startup (`#12`).**~~
+  Fixed: `crates/world-server/src/app/static_data_items.rs` loads `CinematicSequences.db2` at startup and `crates/world-server/src/session_resources.rs` installs `CinematicSequencesStore` on every session (`install_cinematic_sequences_store`).
 
-- **`SMSG_HOTFIX_CONNECT` routed over primary socket instead of Realm (`#12`).**
-  `handle_hotfix_request` calls generic `send_packet` (which switches to the Instance channel after `ConnectTo`), whereas C++ `Opcodes.cpp:1566` routes `SMSG_HOTFIX_CONNECT` exclusively on Realm.
+- ~~**`SMSG_HOTFIX_CONNECT` routed over primary socket instead of Realm (`#12`).**~~
+  Fixed: `crates/wow-world-lifecycle/src/data_service_handlers.rs` routes `SMSG_HOTFIX_CONNECT` via `send_packet_realm(&response)` matching C++ `Opcodes.cpp:1566`.
 
-- **Save projection uses staged level/map and residence-dependent dead health (`#584`).**
-  `current_player_save_to_db_snapshot_like_cpp` reads staged level/map and zeroes dead health only in active residence (clamping to max when detached), whereas C++ `Player.cpp:19480–19557` reads `Player` directly and writes `GetHealth()`. (The earlier writeback replay bug was already deleted.)
+- **Save projection clamps Detached health to `max_health` (`#584`).**
+  `player_save_header_like_cpp` (`crates/wow-world-core/src/session/player_save_owner.rs:581–633`) now reads canonical `Player` level/map/position and writes `unit.data().health` directly while `Active` (matching C++ `Player.cpp:19422, 19557`), but still clamps `health` to `max_health` when `PlayerResidenceLikeCpp::Detached`.
 
 - **Progression arithmetic/catalog discrepancies (`#48`/L18):**
   - **Rest consumption:** Rust uses `i64` truncation toward zero vs C++ `AddPct(uint32&, float)` (`RestMgr.cpp:125–138`, `Util.h:71–87`).
@@ -61,11 +61,11 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - [ ] **D-H2 Melee hit table absent.** Miss/dodge/parry/block/glancing/crit bypassed with hardcoded normal swing (C++ `Unit::MeleeSpellHitResult`).
 - [ ] **D-H3 Spell damage/heal uses raw base points.** Missing coefficient, crit, and resist calculations.
 - [ ] **D-H4 ⚠VERIFY Quest kill-credit (`MONSTER` objective).** Contested across initial audit passes; verify live kill advancement under `#41`.
-- [ ] **D-H5 Quest area-trigger (explore) objectives not wired.** Type 10 falls through to `false` (`#41`/`#56`).
+- [x] **D-H5 Quest area-trigger (explore) objectives not wired.** Fixed: `crates/wow-world-quest/src/quest/objectives/area_trigger.rs` handles `QUEST_OBJECTIVE_AREATRIGGER` (`area_explored_or_event_happens_like_cpp`, matching C++ `MiscHandler.cpp:512–555`).
 - [ ] **D-H6 Quest item-loot objectives not credited on loot path.** Verify against current loot/quest handlers under `#41`/`#55`.
 - [ ] **D-H7 Auras not saved at logout.** Buffs/debuffs reset on relog (C++ `Player::_SaveAuras`, `#32`).
 - [ ] **D-H8 Remaining `Player::SaveToDB` coverage.** Periodic timer, first-save randomization, and 15-table crash recovery landed in `#17`/`#47`, but broader C++ save tables remain Part-2 (`#48`/L24) scope.
-- [ ] **D-H9 Trainer req-skill-rank and prerequisite-spell checks.** Verify current trainer acquisition path against C++ `Trainer.cpp:195–200`.
+- [x] **D-H9 Trainer req-skill-rank and prerequisite-spell checks.** Fixed: `crates/wow-world-application/src/trainer_purchase/controller.rs` evaluates `trainer_spell.req_skill_line`, `req_skill_rank`, `req_ability`, and `req_level` through `prepare_trainer_offer_like_cpp`.
 - [ ] **D-H10 Movement trusts client position.** Only NaN/map-bounds checks; no speed/teleport anticheat validation (`#63`/`#48` L21).
 - [ ] **D-H11 Vendor stock-limit TOCTOU.** Verify current vendor stock decrement for oversell races (`#584`/`#48` L12).
 - [ ] **D-H12 Buyback slot TOCTOU / overwrite without cleanup.** Verify current buyback storage path (`#584`/`#48` L12).
@@ -82,13 +82,13 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - [ ] **D-M5 Threat equals raw damage** with no ability/role modifiers (`#29`/`#31`).
 - [ ] **D-M8 Group member DB insert failure logged-only** while runtime keeps member (`#51`).
 - [ ] **D-M9 Phase not re-checked on movement** (verify remaining movement cases after `#1342` quest/aura phase recalculation).
-- [ ] **D-M10 Position save binds `instance_id`** vs C++ 7-field `SavePosition` (verify SQL parameter alignment).
+- [x] **D-M10 Position save binds `instance_id` vs C++ 7-field `SavePosition`.** Fixed: `CharStatements::UPD_CHARACTER_POSITION` (`crates/wow-database/src/statements/character/statement_def.rs`) now matches C++ `CHAR_UPD_CHARACTER_POSITION` (`CharacterDatabase.cpp:481`, 7 parameters: `x, y, z, orientation, map, zone, guid`); incremental `Player::SaveToDB` continues using `UPD_CHARACTER_POSITION_PRESERVE_TRAVEL` (8 parameters including `instance_id`).
 - [x] **D-M11 Loaded-grid GameObject/AreaTrigger GUID helpers hardcode realm `0`.** Fixed: `create_gameobject_like_cpp` and `create_area_trigger_like_cpp` in `wow-core/src/guid.rs` now accept `realm_id: u16` (matching `create_creature_like_cpp`/`create_vehicle_like_cpp` and C++ `ObjectGuid.cpp:590–632`), wired to `caches.realm_id` in `world-server/src/runtime/map.rs` and `wow-world-spawn/src/trigger_loaded_grid.rs`.
-- [ ] **D-M12 `SMSG_LOGOUT_COMPLETE` routing on immediate/timed logout.** Verify all logout paths route `0x2684` on `CONNECTION_TYPE_REALM` (`Opcodes.cpp:1665`) after `#54` (`#1485`).
-- [ ] **D-M13 Base `AreaTable.db2` loader field offset shift.** Check whether `ContinentID`, `ParentAreaID`, `AreaBit`, and `ExplorationLevel` in `wow-data/src/area.rs` still read indices `3/4/5/12` instead of `2/3/4/11` (external `IndexField = -1`).
+- [x] **D-M12 `SMSG_LOGOUT_COMPLETE` routing on immediate/timed logout.** Fixed: `crates/wow-world-application/src/session_lifecycle/finalization.rs` awaits the instance write fence and publishes `LogoutComplete` (`0x2684`) strictly over `realm_route_tx()` (`Opcodes.cpp:1665`).
+- [x] **D-M13 Base `AreaTable.db2` loader field offset shift.** Fixed: `crates/wow-data/src/area.rs` reads `ContinentID`, `ParentAreaID`, `AreaBit`, and `ExplorationLevel` at WDC4 field indices `2/3/4/11` (accounting for external `IndexField = -1`).
 
 ### LOW — cosmetic / non-issues in practice
 
 - [ ] **D-L1 Item `StackCount`/`Durability` written as `i32`** vs C++ `uint32` (identical bytes below 2³¹).
 - [ ] **D-L2 Item Expiration/Artifact size field** cosmetic type/empty-array differences.
-- [ ] **D-L3 DK `DisplayPower = 5` (Runes) vs `6` (RunicPower)** (`#1213`).
+- [x] **D-L3 DK `DisplayPower = 5` (Runes) vs `6` (RunicPower)** (`#1213`). Fixed: `power_type_for_class(6)` (`wow-packet`), `primary_power_type_for_player_class_like_cpp(6)` (`wow-world-core`), and creature projection all map Death Knight to `PowerType::RunicPower` (`6`).
