@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 use super::*;
+use crate::handlers::test_support::battle_pet_helpers::bp_remove_pet;
 
 impl crate::session::WorldSession {
     #[cfg(test)]
@@ -120,7 +121,7 @@ impl crate::session::WorldSession {
     ) -> bool {
         let Some(attachment) = self.lifecycle.battle_pet_account_attachment_like_cpp() else {
             #[cfg(test)]
-            return self.battle_pet_remove_pet_like_cpp(pet_guid);
+            return bp_remove_pet(self, pet_guid);
             #[cfg(not(test))]
             return false;
         };

@@ -364,7 +364,7 @@ fn quest_giver_choose_reward_choice_parser_reads_cpp_wire_item_choice() {
     assert_eq!(pkt.read_packed_guid().unwrap(), guid);
     assert_eq!(pkt.read_uint32().unwrap(), 7001);
     assert_eq!(
-        WorldSession::read_quest_choice_item_like_cpp(&mut pkt).unwrap(),
+        wow_world_quest::read_quest_choice_item_like_cpp(&mut pkt).unwrap(),
         QuestChoiceItemLikeCpp {
             loot_item_type: QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
             item_id: 19019,
@@ -380,7 +380,7 @@ fn quest_giver_choose_reward_choice_parser_skips_cpp_item_mods_and_bonus() {
     write_cpp_item_instance_like_cpp(&mut pkt, 392, 11, 22, &[(7, 1), (8, 2)], Some(&[91, 92]));
     pkt.write_int32(5);
 
-    let choice = WorldSession::read_quest_choice_item_like_cpp(&mut pkt).unwrap();
+    let choice = wow_world_quest::read_quest_choice_item_like_cpp(&mut pkt).unwrap();
 
     assert_eq!(
         choice,
@@ -420,14 +420,14 @@ async fn quest_giver_choose_reward_rejects_missing_reward_item_template_like_cpp
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            reward_item_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        reward_item_id,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -486,14 +486,14 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         !session
@@ -557,14 +557,14 @@ async fn quest_giver_choose_reward_direct_choice_inventory_failure_sends_quest_f
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            reward_item_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        reward_item_id,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -627,14 +627,14 @@ async fn quest_giver_choose_reward_fixed_reward_inventory_failure_sends_quest_fa
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -688,14 +688,14 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         !session
@@ -797,14 +797,14 @@ async fn quest_reward_item_definite_and_unknown_commit_fail_closed_before_public
         let requests = Arc::clone(&fixture.requests);
         session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
 
-        session
-            .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-                player_guid,
-                quest_id,
-                QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-                0,
-            ))
-            .await;
+        qg_choose_reward_pkt(
+            &mut session,
+            player_guid,
+            quest_id,
+            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+            0,
+        )
+        .await;
 
         assert_eq!(
             session
@@ -872,14 +872,14 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            reward_item_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        reward_item_id,
+    )
+    .await;
 
     assert!(
         !session

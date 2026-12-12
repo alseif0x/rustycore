@@ -3,6 +3,7 @@
 
 //! #1241 F3 test shims: WorldSession entry points kept only for unit_tests callers.
 
+use crate::handlers::test_support::battle_pet_helpers::bp_modify_name;
 #[allow(unused_imports)]
 use crate::session::*;
 
@@ -58,7 +59,7 @@ impl crate::session::WorldSession {
     ) -> bool {
         let Some(attachment) = self.lifecycle.battle_pet_account_attachment_like_cpp() else {
             #[cfg(test)]
-            return self.battle_pet_modify_name_like_cpp(pet_guid, name, declined_names, timestamp);
+            return bp_modify_name(self, pet_guid, name, declined_names, timestamp);
             #[cfg(not(test))]
             return false;
         };

@@ -72,7 +72,8 @@ impl wow_world_inventory::BattlePetSessionHostLikeCpp for WorldSession {
         quality: u8,
         level: u16,
     ) -> Option<Option<wow_core::ObjectGuid>> {
-        Some(WorldSession::battle_pet_add_pet_represented_like_cpp(
+        use crate::handlers::test_support::battle_pet_helpers as bp;
+        Some(bp::bp_add_represented(
             self, species, display_id, breed, quality, level,
         ))
     }
@@ -84,15 +85,14 @@ impl wow_world_inventory::BattlePetSessionHostLikeCpp for WorldSession {
         xp_source: wow_world_inventory::RepresentedBattlePetXpSourceLikeCpp,
         pet_battle_xp_multiplier: f32,
     ) -> Option<wow_world_inventory::RepresentedBattlePetGrantExperienceOutcomeLikeCpp> {
-        Some(
-            WorldSession::battle_pet_grant_battle_pet_experience_represented_like_cpp(
-                self,
-                pet_guid,
-                xp,
-                xp_source,
-                pet_battle_xp_multiplier,
-            ),
-        )
+        use crate::handlers::test_support::battle_pet_helpers as bp;
+        Some(bp::bp_grant_xp_represented(
+            self,
+            pet_guid,
+            xp,
+            xp_source,
+            pet_battle_xp_multiplier,
+        ))
     }
     #[cfg(test)]
     fn battle_pet_grant_level_fixture_like_cpp(
@@ -100,12 +100,11 @@ impl wow_world_inventory::BattlePetSessionHostLikeCpp for WorldSession {
         pet_guid: wow_core::ObjectGuid,
         granted_levels: u16,
     ) -> Option<wow_world_inventory::RepresentedBattlePetGrantLevelOutcomeLikeCpp> {
-        Some(
-            WorldSession::battle_pet_grant_battle_pet_level_represented_like_cpp(
-                self,
-                pet_guid,
-                granted_levels,
-            ),
-        )
+        use crate::handlers::test_support::battle_pet_helpers as bp;
+        Some(bp::bp_grant_level_represented(
+            self,
+            pet_guid,
+            granted_levels,
+        ))
     }
 }

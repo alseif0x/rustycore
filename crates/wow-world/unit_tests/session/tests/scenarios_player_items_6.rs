@@ -44,7 +44,7 @@ async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_c
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(pet_guid, true, true),
+        bp_cage_represented(&mut session, pet_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::Caged(expected_item)
     );
 

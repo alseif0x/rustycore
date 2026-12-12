@@ -52,14 +52,14 @@ async fn quest_giver_choose_reward_package_primary_inventory_failure_sends_equip
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            reward_item_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        reward_item_id,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -129,14 +129,14 @@ async fn quest_giver_choose_reward_package_fallback_inventory_failure_sends_equi
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            reward_item_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        reward_item_id,
+    )
+    .await;
 
     assert_eq!(
         session
@@ -180,7 +180,7 @@ async fn quest_confirm_accept_source_item_start_quest_no_grant_adds_local_state_
         0,
         quest_id as i32,
     );
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -191,7 +191,7 @@ async fn quest_confirm_accept_source_item_start_quest_no_grant_adds_local_state_
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_some());
     assert_eq!(
         session
@@ -250,7 +250,7 @@ async fn quest_confirm_accept_source_item_with_space_stores_and_pushes_item_like
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
     session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -261,7 +261,7 @@ async fn quest_confirm_accept_source_item_with_space_stores_and_pushes_item_like
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     let status = canonical_player_quest_status_like_cpp(&session, quest_id)
         .expect("source-item quest should still add local Player quest state");
     assert_eq!(status.status, QUEST_STATUS_COMPLETE_LIKE_CPP);
@@ -452,7 +452,7 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
         );
     }
 
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -649,7 +649,7 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
         );
     }
 
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -724,7 +724,7 @@ async fn quest_confirm_accept_source_item_binds_on_acquire_like_cpp_store_item()
         0,
         ItemBondingType::OnAcquire,
     );
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -777,7 +777,7 @@ async fn quest_confirm_accept_source_item_bound_objective_updates_quest_without_
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
     session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,
@@ -788,7 +788,7 @@ async fn quest_confirm_accept_source_item_bound_objective_updates_quest_without_
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    assert_eq!(session.represented_pending_quest_sharing_like_cpp(), None);
+    assert_eq!(pending_quest_share(&session), None);
     let status = canonical_player_quest_status_like_cpp(&session, quest_id)
         .expect("bound source-item quest should still add local Player quest state");
     assert_eq!(status.status, QUEST_STATUS_COMPLETE_LIKE_CPP);
@@ -872,7 +872,7 @@ async fn quest_confirm_accept_tracking_event_source_item_objective_auto_rewards_
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.set_represented_pending_quest_sharing_like_cpp(sender_guid, quest_id);
+    set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
         sender_guid,

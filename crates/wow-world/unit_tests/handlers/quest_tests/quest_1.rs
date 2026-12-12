@@ -58,9 +58,11 @@ async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
     session.install_realm_send_channel_for_test(realm_tx);
 
-    session
-        .handle_quest_giver_accept_quest(quest_giver_cmsg_packet(source_guid, quest_id, 0x00))
-        .await;
+    qg_accept_quest(
+        &mut session,
+        quest_giver_cmsg_packet(source_guid, quest_id, 0x00),
+    )
+    .await;
 
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
     let status = session
@@ -108,9 +110,11 @@ async fn quest_giver_accept_rejected_source_sends_no_quest_log_update_like_cpp()
     insert_gameobject(&mut manager, source_guid, gameobject_entry);
     attach_map_manager(&mut session, manager);
 
-    session
-        .handle_quest_giver_accept_quest(quest_giver_cmsg_packet(source_guid, quest_id, 0x00))
-        .await;
+    qg_accept_quest(
+        &mut session,
+        quest_giver_cmsg_packet(source_guid, quest_id, 0x00),
+    )
+    .await;
 
     assert!(
         !session
@@ -128,9 +132,7 @@ async fn adventure_map_start_quest_records_request_after_cpp_gates() {
         adventure_map_poi(20, 7001, 0),
     ])));
 
-    session
-        .handle_adventure_map_start_quest(adventure_map_start_quest_packet(7001))
-        .await;
+    adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
     assert_eq!(
         session.represented_adventure_map_start_quest_requests_like_cpp(),
@@ -149,9 +151,7 @@ async fn adventure_map_start_quest_unknown_quest_returns_silently_like_cpp() {
         adventure_map_poi(20, 7002, 0),
     ])));
 
-    session
-        .handle_adventure_map_start_quest(adventure_map_start_quest_packet(7002))
-        .await;
+    adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7002)).await;
 
     assert!(
         session
@@ -167,9 +167,7 @@ async fn adventure_map_start_quest_missing_player_condition_store_returns_silent
         adventure_map_poi(20, 7001, 42),
     ])));
 
-    session
-        .handle_adventure_map_start_quest(adventure_map_start_quest_packet(7001))
-        .await;
+    adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
     assert!(
         session
@@ -226,12 +224,14 @@ async fn quest_poi_query_filters_to_active_quest_slots_like_cpp() {
     missing_quest_pois[1] = 88;
     missing_quest_pois[2] = 77;
 
-    session
-        .handle_quest_poi_query(wow_packet::packets::query::QuestPoiQuery {
+    quest_poi_query(
+        &mut session,
+        wow_packet::packets::query::QuestPoiQuery {
             missing_quest_count: 3,
             missing_quest_pois,
-        })
-        .await;
+        },
+    )
+    .await;
 
     let bytes = realm_rx.try_recv().expect("quest POI response");
     assert!(send_rx.try_recv().is_err());
@@ -361,7 +361,7 @@ fn quest_giver_choose_reward_choice_parser_rejects_truncated_cpp_wire() {
     pkt.write_bits(u32::from(QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP), 2);
     write_cpp_item_instance_like_cpp(&mut pkt, 19019, 0, 0, &[], None);
 
-    assert!(WorldSession::read_quest_choice_item_like_cpp(&mut pkt).is_err());
+    assert!(wow_world_quest::read_quest_choice_item_like_cpp(&mut pkt).is_err());
 }
 #[test]
 fn quest_giver_choose_reward_choice_validation_matches_loaded_cpp_type() {
@@ -372,7 +372,7 @@ fn quest_giver_choose_reward_choice_validation_matches_loaded_cpp_type() {
     quest.reward_choice_item_types[1] = QUEST_CHOICE_LOOT_ITEM_TYPE_CURRENCY_LIKE_CPP;
 
     assert!(
-        WorldSession::represented_reward_choice_matches_loaded_type_like_cpp(
+        wow_world_quest::represented_reward_choice_matches_loaded_type_like_cpp(
             &quest,
             QuestChoiceItemLikeCpp {
                 loot_item_type: QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
@@ -382,7 +382,7 @@ fn quest_giver_choose_reward_choice_validation_matches_loaded_cpp_type() {
         )
     );
     assert!(
-        WorldSession::represented_reward_choice_matches_loaded_type_like_cpp(
+        wow_world_quest::represented_reward_choice_matches_loaded_type_like_cpp(
             &quest,
             QuestChoiceItemLikeCpp {
                 loot_item_type: QUEST_CHOICE_LOOT_ITEM_TYPE_CURRENCY_LIKE_CPP,
@@ -392,7 +392,7 @@ fn quest_giver_choose_reward_choice_validation_matches_loaded_cpp_type() {
         )
     );
     assert!(
-        !WorldSession::represented_reward_choice_matches_loaded_type_like_cpp(
+        !wow_world_quest::represented_reward_choice_matches_loaded_type_like_cpp(
             &quest,
             QuestChoiceItemLikeCpp {
                 loot_item_type: QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
@@ -435,14 +435,14 @@ async fn quest_giver_choose_reward_accepts_existing_reward_currency_like_cpp() {
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_CURRENCY_LIKE_CPP,
-            currency_id,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_CURRENCY_LIKE_CPP,
+        currency_id,
+    )
+    .await;
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
 
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
@@ -516,14 +516,14 @@ async fn quest_giver_choose_reward_fixed_currency_rewards_like_cpp() {
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
 
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
@@ -588,14 +588,14 @@ async fn quest_giver_choose_reward_removes_timed_quest_before_rewards_like_cpp()
                 slot: 0,
             },
         );
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_timed_quest_removals_like_cpp(),
@@ -635,14 +635,14 @@ async fn quest_giver_choose_reward_non_timed_quest_records_no_timed_removal_like
                 slot: 0,
             },
         );
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -689,14 +689,14 @@ async fn quest_giver_choose_reward_emits_reward_skill_fields_like_cpp() {
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
 
     let manager = session
@@ -762,14 +762,14 @@ async fn quest_giver_choose_reward_records_title_and_talent_rewards_like_cpp() {
                 slot: 0,
             },
         );
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_titles_like_cpp(),
@@ -815,14 +815,14 @@ async fn quest_giver_choose_reward_records_reward_mail_sender_entry_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_mails_like_cpp(),
@@ -955,9 +955,11 @@ async fn quest_giver_accept_raises_the_quest_accepted_hook_once_like_cpp() {
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
     session.install_realm_send_channel_for_test(realm_tx);
 
-    session
-        .handle_quest_giver_accept_quest(quest_giver_cmsg_packet(source_guid, quest_id, 0x00))
-        .await;
+    qg_accept_quest(
+        &mut session,
+        quest_giver_cmsg_packet(source_guid, quest_id, 0x00),
+    )
+    .await;
 
     assert_eq!(*probe.calls.lock().unwrap(), vec![(quest_id, 0, 1, true)]);
     assert_eq!(publish_quest_log_map_values_like_cpp(&mut session), 1);
@@ -1004,9 +1006,11 @@ async fn an_unsaved_quest_accept_raises_no_hook_like_cpp() {
         let quest_id = 7200 + low;
         let (mut session, _send_rx, source_guid) = quest_giver_session(quest_id, 9300 + low, low);
         let probe = install_accept_probe(&mut session, outcome);
-        session
-            .handle_quest_giver_accept_quest(quest_giver_cmsg_packet(source_guid, quest_id, 0x00))
-            .await;
+        qg_accept_quest(
+            &mut session,
+            quest_giver_cmsg_packet(source_guid, quest_id, 0x00),
+        )
+        .await;
         assert_eq!(
             probe.saves.lock().unwrap().len(),
             1,

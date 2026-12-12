@@ -71,9 +71,8 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
         let existing = session
             .player_quest_gameplay_snapshot_like_cpp()
             .expect("unowned quest fixture state");
-        let fixture_pending_share = session
-            .represented_pending_quest_sharing_like_cpp()
-            .map(|pending| (pending.sender_guid, pending.quest_id));
+        let fixture_pending_share =
+            pending_quest_share(&session).map(|pending| (pending.sender_guid, pending.quest_id));
         let fixture_inventory = session
             .inventory
             .resolved_player_inventory_runtime_like_cpp(crate::session::hub_ref(session))

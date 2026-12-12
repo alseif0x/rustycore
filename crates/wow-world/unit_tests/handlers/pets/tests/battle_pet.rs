@@ -297,9 +297,7 @@ async fn cage_battle_pet_requires_lock_like_cpp() {
         },
     );
 
-    session
-        .handle_cage_battle_pet_represented_like_cpp(cage_battle_pet_packet(pet_guid))
-        .await;
+    bp_handle_cage_represented(&mut session, cage_battle_pet_packet(pet_guid)).await;
 
     assert_eq!(
         session
@@ -358,9 +356,7 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
-    session
-        .handle_cage_battle_pet_represented_like_cpp(cage_battle_pet_packet(pet_guid))
-        .await;
+    bp_handle_cage_represented(&mut session, cage_battle_pet_packet(pet_guid)).await;
 
     assert_eq!(
         session.represented_battle_pet_cage_items_like_cpp(),

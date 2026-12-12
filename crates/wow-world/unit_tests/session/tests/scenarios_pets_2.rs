@@ -26,7 +26,13 @@ async fn battle_pet_modify_name_requires_lock_and_updates_name_state_like_cpp() 
         RepresentedBattlePetSaveInfoLikeCpp::New,
     );
 
-    assert!(!session.battle_pet_modify_name_like_cpp(pet_guid, "NoLock".to_string(), None, 10,));
+    assert!(!bp_modify_name(
+        &mut session,
+        pet_guid,
+        "NoLock".to_string(),
+        None,
+        10,
+    ));
     assert_eq!(
         session.represented_battle_pet_like_cpp(pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
@@ -36,14 +42,22 @@ async fn battle_pet_modify_name_requires_lock_and_updates_name_state_like_cpp() 
     );
 
     session.send_battle_pet_journal_lock_status_like_cpp().await;
-    assert!(!session.battle_pet_modify_name_like_cpp(unknown_guid, "Ghost".to_string(), None, 11,));
-    assert!(session.battle_pet_modify_name_like_cpp(
+    assert!(!bp_modify_name(
+        &mut session,
+        unknown_guid,
+        "Ghost".to_string(),
+        None,
+        11,
+    ));
+    assert!(bp_modify_name(
+        &mut session,
         pet_guid,
         "Misha".to_string(),
         Some(declined.clone()),
         12_345,
     ));
-    assert!(session.battle_pet_modify_name_like_cpp(
+    assert!(bp_modify_name(
+        &mut session,
         new_pet_guid,
         "Newbie".to_string(),
         None,
@@ -279,7 +293,7 @@ fn battle_pet_max_pet_level_ignores_removed_rows_like_cpp() {
     let high_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x1b1);
     let removed_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x1b2);
 
-    assert_eq!(session.battle_pet_max_pet_level_like_cpp(), Some(0));
+    assert_eq!(bp_max_pet_level(&session), Some(0));
 
     session.add_represented_battle_pet_packet_info_like_cpp(
         low_guid,
@@ -315,7 +329,7 @@ fn battle_pet_max_pet_level_ignores_removed_rows_like_cpp() {
         },
     );
 
-    assert_eq!(session.battle_pet_max_pet_level_like_cpp(), Some(19));
+    assert_eq!(bp_max_pet_level(&session), Some(19));
 }
 #[test]
 fn battle_pet_has_max_pet_count_uses_cpp_default_species_limit() {
@@ -358,7 +372,7 @@ fn battle_pet_has_max_pet_count_uses_cpp_default_species_limit() {
         },
     );
 
-    assert_eq!(session.battle_pet_count_like_cpp(11, None), 3);
+    assert_eq!(bp_count(&session, 11, None), 3);
     assert_eq!(
         wow_world_inventory::battle_pet_has_max_pet_count_like_cpp(&session, 11, None),
         Some(true)
@@ -389,7 +403,7 @@ fn battle_pet_has_max_pet_count_honors_legacy_account_unique_like_cpp() {
         },
     );
 
-    assert_eq!(session.battle_pet_count_like_cpp(11, None), 1);
+    assert_eq!(bp_count(&session, 11, None), 1);
     assert_eq!(
         wow_world_inventory::battle_pet_has_max_pet_count_like_cpp(&session, 11, None),
         Some(true)
@@ -439,9 +453,9 @@ fn battle_pet_count_filters_not_account_wide_owner_like_cpp() {
         );
     }
 
-    assert_eq!(session.battle_pet_count_like_cpp(11, Some(owner_a)), 2);
-    assert_eq!(session.battle_pet_count_like_cpp(11, Some(owner_b)), 2);
-    assert_eq!(session.battle_pet_count_like_cpp(11, None), 3);
+    assert_eq!(bp_count(&session, 11, Some(owner_a)), 2);
+    assert_eq!(bp_count(&session, 11, Some(owner_b)), 2);
+    assert_eq!(bp_count(&session, 11, None), 3);
 }
 #[test]
 fn battle_pet_heal_battle_pets_pct_heals_damaged_pets_and_sends_updates_like_cpp() {
@@ -595,18 +609,18 @@ async fn battle_pet_change_quality_applies_cpp_gates_without_side_effects() {
     );
 
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 3),
+        bp_change_quality_represented(&mut session, pet_guid, 3),
         RepresentedBattlePetQualityOutcomeLikeCpp::NoJournalLock
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(unknown_guid, 3),
+        bp_change_quality_represented(&mut session, unknown_guid, 3),
         RepresentedBattlePetQualityOutcomeLikeCpp::UnknownPet
     );
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 4),
+        bp_change_quality_represented(&mut session, pet_guid, 4),
         RepresentedBattlePetQualityOutcomeLikeCpp::QualityAboveRare
     );
     install_represented_battle_pet_species_flags_like_cpp(
@@ -615,12 +629,12 @@ async fn battle_pet_change_quality_applies_cpp_gates_without_side_effects() {
         wow_data::BATTLE_PET_SPECIES_FLAG_CANT_BATTLE_LIKE_CPP,
     );
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 3),
+        bp_change_quality_represented(&mut session, pet_guid, 3),
         RepresentedBattlePetQualityOutcomeLikeCpp::CantBattle
     );
     install_represented_battle_pet_species_flags_like_cpp(&mut session, 11, 0);
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 2),
+        bp_change_quality_represented(&mut session, pet_guid, 2),
         RepresentedBattlePetQualityOutcomeLikeCpp::NotUpgrade
     );
 
@@ -668,7 +682,7 @@ async fn battle_pet_change_quality_applies_stats_heals_and_sends_update_like_cpp
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 3),
+        bp_change_quality_represented(&mut session, pet_guid, 3),
         RepresentedBattlePetQualityOutcomeLikeCpp::Changed
     );
 
@@ -733,7 +747,7 @@ async fn battle_pet_change_quality_does_not_abort_when_calculate_stats_returns_e
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_change_battle_pet_quality_represented_like_cpp(pet_guid, 3),
+        bp_change_quality_represented(&mut session, pet_guid, 3),
         RepresentedBattlePetQualityOutcomeLikeCpp::Changed
     );
 
@@ -809,14 +823,14 @@ async fn battle_pet_grant_level_applies_cpp_gates_without_side_effects() {
     );
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(pet_guid, 1),
+        bp_grant_level_represented(&mut session, pet_guid, 1),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::NoJournalLock
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(unknown_guid, 1),
+        bp_grant_level_represented(&mut session, unknown_guid, 1),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::UnknownPet
     );
     install_represented_battle_pet_species_flags_like_cpp(
@@ -825,16 +839,16 @@ async fn battle_pet_grant_level_applies_cpp_gates_without_side_effects() {
         wow_data::BATTLE_PET_SPECIES_FLAG_CANT_BATTLE_LIKE_CPP,
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(pet_guid, 1),
+        bp_grant_level_represented(&mut session, pet_guid, 1),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::CantBattle
     );
     install_represented_battle_pet_species_flags_like_cpp(&mut session, 11, 0);
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(max_guid, 1),
+        bp_grant_level_represented(&mut session, max_guid, 1),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::AlreadyMaxLevel
     );
     assert_eq!(
-        session.battle_pet_grant_battle_pet_level_represented_like_cpp(pet_guid, 0),
+        bp_grant_level_represented(&mut session, pet_guid, 0),
         RepresentedBattlePetGrantLevelOutcomeLikeCpp::NoGrantedLevels
     );
 

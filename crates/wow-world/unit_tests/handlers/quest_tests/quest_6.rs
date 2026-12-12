@@ -128,8 +128,11 @@ async fn push_quest_to_party_grouped_receiver_busy_emits_sender_only_busy_like_c
     add_active_quest(&mut session, 7113);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session
-        .set_represented_pending_quest_sharing_like_cpp(ObjectGuid::create_player(1, 77), 9000);
+    set_pending_quest_share(
+        &mut receiver_session,
+        ObjectGuid::create_player(1, 77),
+        9000,
+    );
 
     run_push_quest_to_party(&mut session, 7113).await;
 
@@ -353,7 +356,7 @@ async fn request_world_quest_update_with_payload_ignores_bytes_and_sends_empty_r
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint8(1);
 
-    session.handle_request_world_quest_update(pkt).await;
+    req_world_quest_update(&mut session, pkt).await;
 
     assert_eq!(recv_world_quest_update_count(&send_rx), 0);
     assert!(send_rx.try_recv().is_err());
@@ -715,9 +718,7 @@ async fn quest_giver_close_short_packet_records_no_acknowledge_and_sends_no_pack
     session.set_quest_store(Arc::new(store_with_quests(&[5905])));
     add_active_quest(&mut session, 5905);
 
-    session
-        .handle_quest_giver_close_quest(WorldPacket::from_bytes(&[0x05, 0x17]))
-        .await;
+    qg_close_quest(&mut session, WorldPacket::from_bytes(&[0x05, 0x17])).await;
 
     assert!(
         session
@@ -733,9 +734,7 @@ async fn quest_log_remove_short_packet_does_not_remove_like_cpp() {
     install_native_quest_log_player_like_cpp(&mut session);
     add_active_quest_in_slot(&mut session, 5911, 0);
 
-    session
-        .handle_quest_log_remove_quest(WorldPacket::from_bytes(&[]))
-        .await;
+    quest_log_remove(&mut session, WorldPacket::from_bytes(&[])).await;
 
     assert!(
         session

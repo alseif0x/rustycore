@@ -43,15 +43,11 @@ pub mod vehicle;
 pub mod void_storage;
 
 #[cfg(test)]
-mod battle_pet_test_shims;
-#[cfg(test)]
 mod continue_login_test_shims;
 #[cfg(test)]
 mod loot_test_shims;
 #[cfg(test)]
 mod progression_test_shims;
-#[cfg(test)]
-mod quest_handler_test_shims;
 #[cfg(test)]
 mod retired_forward_test_shims;
 #[cfg(test)]

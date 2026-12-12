@@ -30,14 +30,14 @@ async fn quest_giver_choose_reward_records_reward_mail_quest_giver_sender_like_c
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_mails_like_cpp(),
@@ -81,14 +81,14 @@ async fn quest_giver_choose_reward_records_reward_reputation_override_like_cpp()
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -140,14 +140,14 @@ async fn quest_giver_choose_reward_records_reward_reputation_db2_lookup_gap_like
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -208,14 +208,14 @@ async fn quest_giver_choose_reward_resolves_reward_reputation_db2_value_like_cpp
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -293,14 +293,14 @@ async fn quest_giver_choose_reward_skips_missing_reward_reputation_faction_like_
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -340,14 +340,14 @@ async fn quest_giver_choose_reward_skips_reward_reputation_at_rank_cap_like_cpp(
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -387,14 +387,14 @@ async fn quest_giver_choose_reward_records_reward_reputation_below_rank_cap_like
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -467,14 +467,14 @@ async fn quest_giver_choose_reward_applies_reputation_reward_rate_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -535,14 +535,14 @@ async fn quest_giver_choose_reward_applies_low_level_quest_reputation_rate_like_
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert_eq!(
         session.represented_quest_reward_reputations_like_cpp(),
@@ -615,14 +615,14 @@ async fn quest_giver_choose_reward_skips_zero_reputation_reward_rate_like_cpp() 
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -653,14 +653,14 @@ async fn quest_giver_choose_reward_sets_daily_lockout_status_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -694,14 +694,14 @@ async fn quest_giver_choose_reward_sets_df_lockout_in_daily_table_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         !session
@@ -740,14 +740,14 @@ async fn quest_giver_choose_reward_sets_weekly_and_monthly_lockouts_like_cpp() {
                     slot: 0,
                 },
             );
-        session
-            .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-                player_guid,
-                quest_id,
-                QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-                0,
-            ))
-            .await;
+        qg_choose_reward_pkt(
+            &mut session,
+            player_guid,
+            quest_id,
+            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+            0,
+        )
+        .await;
     }
 
     assert!(
@@ -797,14 +797,14 @@ async fn quest_giver_choose_reward_sets_seasonal_lockout_status_like_cpp() {
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         session
@@ -871,14 +871,14 @@ async fn quest_giver_choose_reward_removes_currency_objective_before_rewards_lik
             },
         );
 
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     assert!(
         !session

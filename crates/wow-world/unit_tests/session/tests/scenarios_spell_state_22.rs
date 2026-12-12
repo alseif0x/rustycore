@@ -53,7 +53,8 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_grant_battle_pet_experience_with_owner_auras_like_cpp(
+        bp_grant_xp_with_auras(
+            &mut session,
             pet_guid,
             200,
             RepresentedBattlePetXpSourceLikeCpp::PetBattle,

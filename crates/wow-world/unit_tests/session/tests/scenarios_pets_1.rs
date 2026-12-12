@@ -1048,14 +1048,14 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
     assert!(session.battle_pet_set_battle_slot_like_cpp(slotted_guid, 1));
 
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(pet_guid, true, true),
+        bp_cage_represented(&mut session, pet_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::NoJournalLock
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(unknown_guid, true, true),
+        bp_cage_represented(&mut session, unknown_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::UnknownPet
     );
     install_represented_battle_pet_species_flags_like_cpp(
@@ -1064,24 +1064,24 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
         wow_data::BATTLE_PET_SPECIES_FLAG_NOT_TRADABLE_LIKE_CPP,
     );
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(pet_guid, true, true),
+        bp_cage_represented(&mut session, pet_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::NotTradable
     );
     install_represented_battle_pet_species_flags_like_cpp(&mut session, 11, 0);
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(slotted_guid, true, true),
+        bp_cage_represented(&mut session, slotted_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::InBattleSlot
     );
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(damaged_guid, true, true),
+        bp_cage_represented(&mut session, damaged_guid, true, true),
         RepresentedBattlePetCageOutcomeLikeCpp::Damaged
     );
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(pet_guid, false, true),
+        bp_cage_represented(&mut session, pet_guid, false, true),
         RepresentedBattlePetCageOutcomeLikeCpp::InventoryUnavailable
     );
     assert_eq!(
-        session.battle_pet_cage_battle_pet_represented_like_cpp(pet_guid, true, false),
+        bp_cage_represented(&mut session, pet_guid, true, false),
         RepresentedBattlePetCageOutcomeLikeCpp::StoreFailed
     );
 

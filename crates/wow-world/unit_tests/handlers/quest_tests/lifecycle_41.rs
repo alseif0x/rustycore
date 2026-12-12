@@ -364,14 +364,14 @@ async fn reward_quest_applies_max_level_money_completed_bit_skill_title_and_next
     // 1. ChooseReward at max level: grants 500 + 1250 = 1750 copper (0 XP), sets QuestCompletedBit 65,
     // advances skill 333 (295 -> 300, state=Changed), learns title 77 + emits SMSG_TITLE_EARNED,
     // and offers next quest 41_202 via SMSG_QUEST_GIVER_QUEST_DETAILS!
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_a_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        &mut session,
+        player_guid,
+        quest_a_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 
     let frames = drain_packets(&send_rx);
 

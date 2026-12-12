@@ -33,14 +33,14 @@ fn complete_quest_session_like_cpp(
 
 async fn choose_reward_like_cpp(session: &mut WorldSession, quest_id: u32) {
     let player_guid = session.player_guid().unwrap();
-    session
-        .handle_quest_giver_choose_reward(quest_giver_choose_reward_packet_like_cpp(
-            player_guid,
-            quest_id,
-            QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
-            0,
-        ))
-        .await;
+    qg_choose_reward_pkt(
+        session,
+        player_guid,
+        quest_id,
+        QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP,
+        0,
+    )
+    .await;
 }
 
 #[tokio::test]

@@ -24,7 +24,7 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
     );
     assert!(session.battle_pet_set_battle_slot_like_cpp(pet_guid, 1));
 
-    assert!(!session.battle_pet_remove_pet_like_cpp(pet_guid));
+    assert!(!bp_remove_pet(&mut session, pet_guid));
     assert_eq!(
         session.represented_battle_pet_like_cpp(pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
@@ -34,9 +34,9 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
     );
 
     session.send_battle_pet_journal_lock_status_like_cpp().await;
-    assert!(!session.battle_pet_remove_pet_like_cpp(unknown_guid));
-    assert!(session.battle_pet_remove_pet_like_cpp(pet_guid));
-    assert!(session.battle_pet_remove_pet_like_cpp(new_pet_guid));
+    assert!(!bp_remove_pet(&mut session, unknown_guid));
+    assert!(bp_remove_pet(&mut session, pet_guid));
+    assert!(bp_remove_pet(&mut session, new_pet_guid));
 
     assert_eq!(
         session.represented_battle_pet_like_cpp(pet_guid),
