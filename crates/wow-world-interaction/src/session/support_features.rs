@@ -14,12 +14,6 @@ impl InteractionState {
     }
 
     #[cfg(any(test, feature = "test-fixtures"))]
-    pub(crate) fn represented_support_tickets_enabled_like_cpp(&self) -> bool {
-        self.support_feature_test_fixture_like_cpp
-            .represented_support_tickets_enabled_like_cpp
-    }
-
-    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn represented_support_bugs_enabled_like_cpp(&self) -> bool {
         self.support_feature_test_fixture_like_cpp
             .represented_support_bugs_enabled_like_cpp

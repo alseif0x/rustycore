@@ -543,6 +543,141 @@
     },
     {
       "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn apply_offline_bootstrap_sql",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn connect_options_without_db",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn diagnose_auth_endpoints",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn inspect_pool",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn run_bootstrap",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "fn schema_exists",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::bootstrap",
+      "source": "crates/rustycore-db/src/bootstrap.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "updater-control"
+      ],
+      "boundary": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::endpoints",
+      "source": "crates/rustycore-db/src/endpoints.rs",
+      "enclosing": "fn run",
+      "logical_databases": [
+        "login"
+      ],
+      "boundary": "Explicit auth.realmlist endpoint diagnostic composition boundary (#352/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Read-only lookup on the configured auth/login MariaDB pool; no writes or cross-database transactions occur.",
+      "current_order": "Queries auth.realmlist rows through LoginStatements and validates configured external/local hostnames and subnet masks with world-server resolution semantics.",
+      "failure_and_unknown_commit": "Read-only diagnostic command; query errors abort with operational exit status without mutating database state."
+    },
+    {
+      "package": "rustycore-db",
+      "module": "crate::endpoints",
+      "source": "crates/rustycore-db/src/endpoints.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "login"
+      ],
+      "boundary": "Explicit auth.realmlist endpoint diagnostic composition boundary (#352/#1607)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Read-only lookup on the configured auth/login MariaDB pool; no writes or cross-database transactions occur.",
+      "current_order": "Queries auth.realmlist rows through LoginStatements and validates configured external/local hostnames and subnet masks with world-server resolution semantics.",
+      "failure_and_unknown_commit": "Read-only diagnostic command; query errors abort with operational exit status without mutating database state."
+    },
+    {
+      "package": "rustycore-db",
       "module": "crate::module",
       "source": "crates/rustycore-db/src/module.rs",
       "enclosing": "fn run",
@@ -987,6 +1122,233 @@
       "connection_affinity": "The workflow uses independent characters, hotfix, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::catalog_validation",
+      "source": "crates/world-server/src/app/catalog_validation.rs",
+      "enclosing": "fn load_and_validate_faction_change_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (faction-change catalog validation, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::catalog_validation",
+      "source": "crates/world-server/src/app/catalog_validation.rs",
+      "enclosing": "fn load_and_validate_jump_charge_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (jump-charge catalog validation, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::catalog_validation",
+      "source": "crates/world-server/src/app/catalog_validation.rs",
+      "enclosing": "fn load_and_validate_npc_vendor_and_aux_like_cpp",
+      "logical_databases": [
+        "characters",
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (vendor and auxiliary catalog validation, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent characters, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::catalog_validation",
+      "source": "crates/world-server/src/app/catalog_validation.rs",
+      "enclosing": "fn load_and_validate_player_choice_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (player-choice catalog validation, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::catalog_validation",
+      "source": "crates/world-server/src/app/catalog_validation.rs",
+      "enclosing": "fn load_trainer_catalog_phase_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (trainer catalog validation, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::databases",
+      "source": "crates/world-server/src/app/databases.rs",
+      "enclosing": "fn open_databases_and_realm_list_like_cpp",
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (database pool open and realm list, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::guid_allocators",
+      "source": "crates/world-server/src/app/guid_allocators.rs",
+      "enclosing": "fn initialize_guid_allocators_like_cpp",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (GUID allocator startup initialization, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent characters pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::spawn_and_events",
+      "source": "crates/world-server/src/app/spawn_and_events.rs",
+      "enclosing": "fn load_area_trigger_templates_phase_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (areatrigger template startup load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::spawn_and_events",
+      "source": "crates/world-server/src/app/spawn_and_events.rs",
+      "enclosing": "fn load_canonical_spawn_metadata_phase_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (canonical spawn metadata startup load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::static_data_core",
+      "source": "crates/world-server/src/app/static_data_core.rs",
+      "enclosing": "fn load_like_cpp",
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (core DB2/hotfix static data load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::static_data_items",
+      "source": "crates/world-server/src/app/static_data_items.rs",
+      "enclosing": "fn load_like_cpp",
+      "logical_databases": [
+        "characters",
+        "hotfix",
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (item/cinematic static data load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent characters, hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::static_data_skills_spells",
+      "source": "crates/world-server/src/app/static_data_skills_spells.rs",
+      "enclosing": "fn load_like_cpp",
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (skills and spells static data load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
+    },
+    {
+      "package": "world-server",
+      "module": "crate::app::static_data_world",
+      "source": "crates/world-server/src/app/static_data_world.rs",
+      "enclosing": "fn load_like_cpp",
+      "logical_databases": [
+        "world"
+      ],
+      "boundary": "world-server startup composition phase split from app::run_inner (world static data load, C4-8 #1580/#1581)",
+      "target_issues": [
+        153
+      ],
+      "stable_boundary": false,
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs."
     },
     {
       "package": "world-server",
@@ -8946,6 +9308,186 @@
     },
     {
       "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "enum ModuleDurableStateError::Sql",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::activate_module_state_format",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::compare_and_set_durable_state",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::ensure_schema",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::execute_idempotent_copper_reward",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::load_durable_state",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::mark_receipt_rolled_back",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::new",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::receipt_status",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "impl MariaDbModuleStateRepository::record_pending_or_unknown_receipt",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "module",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
+      "module": "crate::module_state",
+      "source": "crates/wow-database/src/module_state.rs",
+      "enclosing": "struct MariaDbModuleStateRepository",
+      "logical_databases": [
+        "characters"
+      ],
+      "boundary": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592)",
+      "target_issues": [],
+      "stable_boundary": true,
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation."
+    },
+    {
+      "package": "wow-database",
       "module": "crate::packet_spoof_ban_adapter",
       "source": "crates/wow-database/src/packet_spoof_ban_adapter.rs",
       "enclosing": "fn account_ban_statements_like_cpp",
@@ -11302,21 +11844,6 @@
       "package": "wow-database",
       "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
       "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn bind_key",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
-      "current_order": "Binds (player guid, caster GUID, item GUID, spell) for the by-key aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
       "enclosing": "fn bind_spell_key",
       "logical_databases": [
         "characters"
@@ -11332,21 +11859,6 @@
       "package": "wow-database",
       "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
       "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
       "enclosing": "fn delete_by_spell",
       "logical_databases": [
         "characters"
@@ -11356,21 +11868,6 @@
       "stable_boundary": true,
       "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
       "current_order": "Builds DEL_CHAR_AURA_BY_SPELL for (player guid, spell); the character save uses this broad spell key for selected lifecycle families.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::player::lifecycle_adapter::save_steps::lifecycle_auras",
-      "source": "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
-      "enclosing": "fn delete_effects",
-      "logical_databases": [
-        "characters"
-      ],
-      "boundary": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43)",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
       "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification."
     },
     {
@@ -15974,24 +16471,6 @@
       "connection_affinity": "The typed adapter is instantiated against exactly one of characters, hotfix, login, world per value/transaction; the list denotes supported logical databases, not a simultaneous distributed workflow.",
       "current_order": "Preserve the workflow's current source and await order; the inventory does not invent an atomic boundary.",
       "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; syntax alone adds no unknown-commit guarantee."
-    },
-    {
-      "package": "wow-database",
-      "module": "crate::transaction",
-      "source": "crates/wow-database/src/transaction.rs",
-      "enclosing": "fn commit_outcome_like_cpp",
-      "logical_databases": [
-        "characters",
-        "hotfix",
-        "login",
-        "world"
-      ],
-      "boundary": "wow-database typed adapter",
-      "target_issues": [],
-      "stable_boundary": true,
-      "connection_affinity": "The typed adapter is instantiated against exactly one of characters, hotfix, login, world per value/transaction; the list denotes supported logical databases, not a simultaneous distributed workflow.",
-      "current_order": "Reads a completed commit result and classifies it as committed, definitely rolled back or unknown; it neither commits nor retries. The third case is the one that matters: an ambiguous COMMIT must be reconciled by the caller, never assumed either way.",
-      "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; recording never alters it, and a poisoned recorder drops its event rather than propagating a panic through a persistence path."
     },
     {
       "package": "wow-database",

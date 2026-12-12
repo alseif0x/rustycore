@@ -1026,6 +1026,276 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn apply_offline_bootstrap_sql",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn apply_offline_bootstrap_sql"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn apply_offline_bootstrap_sql in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn connect_options_without_db",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn connect_options_without_db"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn connect_options_without_db in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn diagnose_auth_endpoints",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn diagnose_auth_endpoints"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn diagnose_auth_endpoints in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn inspect_pool",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn inspect_pool"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn inspect_pool in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn run_bootstrap",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn run_bootstrap"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn run_bootstrap in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::fn schema_exists",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "fn schema_exists"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow fn schema_exists in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::bootstrap:crates/rustycore-db/src/bootstrap.rs::module",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/bootstrap.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::bootstrap"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "updater-control"
+      ],
+      "capability_owner": "Explicit database bootstrap and environment doctor composition boundary (#255/#1607) currently owns the complete rustycore-db workflow module in crates/rustycore-db/src/bootstrap.rs.",
+      "connection_affinity": "Inspects or imports one configured logical MariaDB database at a time using a dedicated connection/pool; refuses silent overwrite without --replace-existing and claims no cross-database ACID boundary.",
+      "current_order": "Verifies pinned baseline manifest hashes before touching any database, checks schema existence, then runs offline bootstrap SQL or read-only doctor/migration inspection in deterministic order.",
+      "failure_and_unknown_commit": "DDL and offline SQL imports may commit partially in MariaDB; failures abort immediately with non-zero operational/incompatible exit status and require explicit restore or --replace-existing rather than automatic rollback.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::endpoints:crates/rustycore-db/src/endpoints.rs::fn run",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/endpoints.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::endpoints"
+      ],
+      "enclosings": [
+        "fn run"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "login"
+      ],
+      "capability_owner": "Explicit auth.realmlist endpoint diagnostic composition boundary (#352/#1607) currently owns the complete rustycore-db workflow fn run in crates/rustycore-db/src/endpoints.rs.",
+      "connection_affinity": "Read-only lookup on the configured auth/login MariaDB pool; no writes or cross-database transactions occur.",
+      "current_order": "Queries auth.realmlist rows through LoginStatements and validates configured external/local hostnames and subnet masks with world-server resolution semantics.",
+      "failure_and_unknown_commit": "Read-only diagnostic command; query errors abort with operational exit status without mutating database state.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:rustycore-db:crate::endpoints:crates/rustycore-db/src/endpoints.rs::module",
+      "source_class": "production",
+      "packages": [
+        "rustycore-db"
+      ],
+      "sources": [
+        "crates/rustycore-db/src/endpoints.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::endpoints"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "login"
+      ],
+      "capability_owner": "Explicit auth.realmlist endpoint diagnostic composition boundary (#352/#1607) currently owns the complete rustycore-db workflow module in crates/rustycore-db/src/endpoints.rs.",
+      "connection_affinity": "Read-only lookup on the configured auth/login MariaDB pool; no writes or cross-database transactions occur.",
+      "current_order": "Queries auth.realmlist rows through LoginStatements and validates configured external/local hostnames and subnet masks with world-server resolution semantics.",
+      "failure_and_unknown_commit": "Read-only diagnostic command; query errors abort with operational exit status without mutating database state.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:rustycore-db:crate::module:crates/rustycore-db/src/module.rs::fn run",
       "source_class": "production",
       "packages": [
@@ -1856,6 +2126,428 @@
       "connection_affinity": "The workflow uses independent characters, hotfix, login, world connections/pools in source order; no distributed ACID boundary is inferred.",
       "current_order": "Preserve the traced load/plan/append/commit/publication order for the whole workflow; helpers and concrete types are not independent units.",
       "failure_and_unknown_commit": "Preserve current rollback/commit error propagation and publication suppression; no stronger retry or unknown-outcome guarantee is inferred.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_faction_change_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/catalog_validation.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::catalog_validation"
+      ],
+      "enclosings": [
+        "fn load_and_validate_faction_change_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (faction-change catalog validation, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_and_validate_faction_change_like_cpp in crates/world-server/src/app/catalog_validation.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_jump_charge_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/catalog_validation.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::catalog_validation"
+      ],
+      "enclosings": [
+        "fn load_and_validate_jump_charge_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (jump-charge catalog validation, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_and_validate_jump_charge_like_cpp in crates/world-server/src/app/catalog_validation.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_npc_vendor_and_aux_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/catalog_validation.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::catalog_validation"
+      ],
+      "enclosings": [
+        "fn load_and_validate_npc_vendor_and_aux_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters",
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (vendor and auxiliary catalog validation, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_and_validate_npc_vendor_and_aux_like_cpp in crates/world-server/src/app/catalog_validation.rs.",
+      "connection_affinity": "The startup phase reads independent characters, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_and_validate_player_choice_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/catalog_validation.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::catalog_validation"
+      ],
+      "enclosings": [
+        "fn load_and_validate_player_choice_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (player-choice catalog validation, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_and_validate_player_choice_like_cpp in crates/world-server/src/app/catalog_validation.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::catalog_validation:crates/world-server/src/app/catalog_validation.rs::fn load_trainer_catalog_phase_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/catalog_validation.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::catalog_validation"
+      ],
+      "enclosings": [
+        "fn load_trainer_catalog_phase_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (trainer catalog validation, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_trainer_catalog_phase_like_cpp in crates/world-server/src/app/catalog_validation.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::databases:crates/world-server/src/app/databases.rs::fn open_databases_and_realm_list_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/databases.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::databases"
+      ],
+      "enclosings": [
+        "fn open_databases_and_realm_list_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (database pool open and realm list, C4-8 #1580/#1581) currently owns the complete world-server workflow fn open_databases_and_realm_list_like_cpp in crates/world-server/src/app/databases.rs.",
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::guid_allocators:crates/world-server/src/app/guid_allocators.rs::fn initialize_guid_allocators_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/guid_allocators.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::guid_allocators"
+      ],
+      "enclosings": [
+        "fn initialize_guid_allocators_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (GUID allocator startup initialization, C4-8 #1580/#1581) currently owns the complete world-server workflow fn initialize_guid_allocators_like_cpp in crates/world-server/src/app/guid_allocators.rs.",
+      "connection_affinity": "The startup phase reads independent characters pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::spawn_and_events:crates/world-server/src/app/spawn_and_events.rs::fn load_area_trigger_templates_phase_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/spawn_and_events.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::spawn_and_events"
+      ],
+      "enclosings": [
+        "fn load_area_trigger_templates_phase_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (areatrigger template startup load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_area_trigger_templates_phase_like_cpp in crates/world-server/src/app/spawn_and_events.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::spawn_and_events:crates/world-server/src/app/spawn_and_events.rs::fn load_canonical_spawn_metadata_phase_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/spawn_and_events.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::spawn_and_events"
+      ],
+      "enclosings": [
+        "fn load_canonical_spawn_metadata_phase_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (canonical spawn metadata startup load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_canonical_spawn_metadata_phase_like_cpp in crates/world-server/src/app/spawn_and_events.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::static_data_core:crates/world-server/src/app/static_data_core.rs::fn load_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/static_data_core.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::static_data_core"
+      ],
+      "enclosings": [
+        "fn load_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (core DB2/hotfix static data load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_like_cpp in crates/world-server/src/app/static_data_core.rs.",
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::static_data_items:crates/world-server/src/app/static_data_items.rs::fn load_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/static_data_items.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::static_data_items"
+      ],
+      "enclosings": [
+        "fn load_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters",
+        "hotfix",
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (item/cinematic static data load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_like_cpp in crates/world-server/src/app/static_data_items.rs.",
+      "connection_affinity": "The startup phase reads independent characters, hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::static_data_skills_spells:crates/world-server/src/app/static_data_skills_spells.rs::fn load_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/static_data_skills_spells.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::static_data_skills_spells"
+      ],
+      "enclosings": [
+        "fn load_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "hotfix",
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (skills and spells static data load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_like_cpp in crates/world-server/src/app/static_data_skills_spells.rs.",
+      "connection_affinity": "The startup phase reads independent hotfix, world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
+      "target_issues": [
+        153
+      ],
+      "retirement_condition": "The annotated issues [153] must migrate or explicitly decide the entire workflow before this exception can disappear.",
+      "stable_boundary": false
+    },
+    {
+      "id": "workflow:world-server:crate::app::static_data_world:crates/world-server/src/app/static_data_world.rs::fn load_like_cpp",
+      "source_class": "production",
+      "packages": [
+        "world-server"
+      ],
+      "sources": [
+        "crates/world-server/src/app/static_data_world.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::app::static_data_world"
+      ],
+      "enclosings": [
+        "fn load_like_cpp"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "world"
+      ],
+      "capability_owner": "world-server startup composition phase split from app::run_inner (world static data load, C4-8 #1580/#1581) currently owns the complete world-server workflow fn load_like_cpp in crates/world-server/src/app/static_data_world.rs.",
+      "connection_affinity": "The startup phase reads independent world pool(s) in C++ Main.cpp bootstrap order; no distributed ACID boundary is inferred.",
+      "current_order": "Preserve the traced startup load/validation/bootstrap order moved from app::run_inner; helpers and concrete types are not independent runtime units.",
+      "failure_and_unknown_commit": "Startup errors fail closed and abort server initialization before listener admission; no silent fallback or partial runtime publication occurs.",
       "target_issues": [
         153
       ],
@@ -17664,6 +18356,366 @@
       "stable_boundary": true
     },
     {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::enum ModuleDurableStateError::Sql",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "enum ModuleDurableStateError::Sql"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow enum ModuleDurableStateError::Sql in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::activate_module_state_format",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::activate_module_state_format"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::activate_module_state_format in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::compare_and_set_durable_state",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::compare_and_set_durable_state"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::compare_and_set_durable_state in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::ensure_schema",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::ensure_schema"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::ensure_schema in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::execute_idempotent_copper_reward",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::execute_idempotent_copper_reward"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::execute_idempotent_copper_reward in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::load_durable_state",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::load_durable_state"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::load_durable_state in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::mark_receipt_rolled_back",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::mark_receipt_rolled_back"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::mark_receipt_rolled_back in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::new",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::new"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::new in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::receipt_status",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::receipt_status"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::receipt_status in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::impl MariaDbModuleStateRepository::record_pending_or_unknown_receipt",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "impl MariaDbModuleStateRepository::record_pending_or_unknown_receipt"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow impl MariaDbModuleStateRepository::record_pending_or_unknown_receipt in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::module",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "module"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow module in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
+      "id": "workflow:wow-database:crate::module_state:crates/wow-database/src/module_state.rs::struct MariaDbModuleStateRepository",
+      "source_class": "production",
+      "packages": [
+        "wow-database"
+      ],
+      "sources": [
+        "crates/wow-database/src/module_state.rs"
+      ],
+      "source_prefixes": [],
+      "modules": [
+        "crate::module_state"
+      ],
+      "enclosings": [
+        "struct MariaDbModuleStateRepository"
+      ],
+      "enclosing_prefixes": [],
+      "targets": [],
+      "operations": [],
+      "logical_databases": [
+        "characters"
+      ],
+      "capability_owner": "wow-database MariaDB InnoDB adapter for #583 M3 stateful module durable state and idempotent reward receipts (#1592) currently owns the complete wow-database workflow struct MariaDbModuleStateRepository in crates/wow-database/src/module_state.rs.",
+      "connection_affinity": "Single Characters InnoDB pool; each CAS state update or reward+receipt execution runs on one pinned MariaDB transaction/connection.",
+      "current_order": "Verifies module_state_format portability before durable state reads/writes; execute_idempotent_copper_reward locks/inserts the module_reward_receipt row and updates characters.money atomically in one InnoDB transaction.",
+      "failure_and_unknown_commit": "Confirmed rollback allows clean retry (mark_receipt_rolled_back); pending/unknown-COMMIT receipts fail closed as duplicate-protected pending outcomes until explicit reconciliation.",
+      "target_issues": [],
+      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
+      "stable_boundary": true
+    },
+    {
       "id": "workflow:wow-database:crate::packet_spoof_ban_adapter:crates/wow-database/src/packet_spoof_ban_adapter.rs::fn account_ban_statements_like_cpp",
       "source_class": "production",
       "packages": [
@@ -22298,36 +23350,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter::save_steps::lifecycle_auras:crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs::fn bind_key",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter::save_steps::lifecycle_auras"
-      ],
-      "enclosings": [
-        "fn bind_key"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43) currently owns the complete wow-database workflow fn bind_key in crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs.",
-      "connection_affinity": "Pure in-place binding of the caller-provided PreparedStatement; no connection or transaction is acquired.",
-      "current_order": "Binds (player guid, caster GUID, item GUID, spell) for the by-key aura and aura-effect delete builders; execution remains in the enclosing character-save transaction.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::player::lifecycle_adapter::save_steps::lifecycle_auras:crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs::fn bind_spell_key",
       "source_class": "production",
       "packages": [
@@ -22358,36 +23380,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter::save_steps::lifecycle_auras:crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs::fn delete",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter::save_steps::lifecycle_auras"
-      ],
-      "enclosings": [
-        "fn delete"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43) currently owns the complete wow-database workflow fn delete in crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs.",
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::player::lifecycle_adapter::save_steps::lifecycle_auras:crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs::fn delete_by_spell",
       "source_class": "production",
       "packages": [
@@ -22412,36 +23404,6 @@
       "capability_owner": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43) currently owns the complete wow-database workflow fn delete_by_spell in crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs.",
       "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
       "current_order": "Builds DEL_CHAR_AURA_BY_SPELL for (player guid, spell); the character save uses this broad spell key for selected lifecycle families.",
-      "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
-      "id": "workflow:wow-database:crate::player::lifecycle_adapter::save_steps::lifecycle_auras:crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs::fn delete_effects",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::player::lifecycle_adapter::save_steps::lifecycle_auras"
-      ],
-      "enclosings": [
-        "fn delete_effects"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters"
-      ],
-      "capability_owner": "Private Characters statement construction for lifecycle aura families in the Player character-save plan (#43) currently owns the complete wow-database workflow fn delete_effects in crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs.",
-      "connection_affinity": "Pure statement bindings only; the lifecycle adapter appends the selected statements to its one Characters save transaction.",
-      "current_order": "Builds DEL_CHAR_AURA_EFFECT_BY_KEY for (player guid, caster GUID, item GUID, spell); the builder does not execute it.",
       "failure_and_unknown_commit": "No I/O or acknowledgement occurs here; the enclosing character-save transaction owns rollback and unknown-COMMIT classification.",
       "target_issues": [],
       "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
@@ -31520,39 +32482,6 @@
       "stable_boundary": true
     },
     {
-      "id": "workflow:wow-database:crate::transaction:crates/wow-database/src/transaction.rs::fn commit_outcome_like_cpp",
-      "source_class": "production",
-      "packages": [
-        "wow-database"
-      ],
-      "sources": [
-        "crates/wow-database/src/transaction.rs"
-      ],
-      "source_prefixes": [],
-      "modules": [
-        "crate::transaction"
-      ],
-      "enclosings": [
-        "fn commit_outcome_like_cpp"
-      ],
-      "enclosing_prefixes": [],
-      "targets": [],
-      "operations": [],
-      "logical_databases": [
-        "characters",
-        "hotfix",
-        "login",
-        "world"
-      ],
-      "capability_owner": "wow-database typed adapter currently owns the complete wow-database workflow fn commit_outcome_like_cpp in crates/wow-database/src/transaction.rs.",
-      "connection_affinity": "The typed adapter is instantiated against exactly one of characters, hotfix, login, world per value/transaction; the list denotes supported logical databases, not a simultaneous distributed workflow.",
-      "current_order": "Reads a completed commit result and classifies it as committed, definitely rolled back or unknown; it neither commits nor retries. The third case is the one that matters: an ambiguous COMMIT must be reconciled by the caller, never assumed either way.",
-      "failure_and_unknown_commit": "Preserve the workflow's current returned, logged, mapped, or ignored error path; recording never alters it, and a poisoned recorder drops its event rather than propagating a panic through a persistence path.",
-      "target_issues": [],
-      "retirement_condition": "This adapter workflow is an intended stable boundary; future callers must use its typed contract without leaking the underlying pool.",
-      "stable_boundary": true
-    },
-    {
       "id": "workflow:wow-database:crate::transaction:crates/wow-database/src/transaction.rs::fn is_database_deadlock_like_cpp",
       "source_class": "production",
       "packages": [
@@ -34850,6 +35779,7 @@
         "crates/wow-database/src/player/lifecycle_adapter/collections.rs",
         "crates/wow-database/src/player/lifecycle_adapter/economy.rs",
         "crates/wow-database/src/player/lifecycle_adapter/pet_save.rs",
+        "crates/wow-database/src/player/lifecycle_adapter/save_steps/lifecycle_auras.rs",
         "crates/wow-database/src/player/lifecycle_adapter/tests/economy.rs",
         "crates/wow-database/src/player/lifecycle_adapter/tests/login.rs",
         "crates/wow-database/src/player/lifecycle_adapter/tests/save_order.rs",
