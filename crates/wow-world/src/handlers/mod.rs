@@ -53,8 +53,6 @@ mod collections_session_test_shims;
 #[cfg(test)]
 mod continue_login_test_shims;
 #[cfg(test)]
-mod group_session_test_shims;
-#[cfg(test)]
 mod instance_session_test_shims;
 #[cfg(test)]
 mod item_mods_session_test_shims;
@@ -95,8 +93,6 @@ mod session_lifecycle_test_shims;
 #[cfg(test)]
 mod social_quest_test_shims;
 #[cfg(test)]
-mod spell_effect_session_test_shims;
-#[cfg(test)]
 mod spell_effect_test_shims;
 #[cfg(test)]
 mod spell_execution_test_shims;
@@ -114,11 +110,9 @@ mod teleport_test_shims;
 mod test_shims;
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
-mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod trainer_talent_test_shims;
-#[cfg(test)]
-mod travel_test_shims;
 #[cfg(test)]
 mod vendor_test_shims;
 #[cfg(test)]

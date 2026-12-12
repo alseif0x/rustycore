@@ -339,13 +339,14 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
     add_canonical_test_player_on_map(&canonical, player_guid, start, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     session.set_player_health_like_cpp(100, 100);
-    assert!(
-        session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
+    assert!(wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        RepresentedHomebindLikeCpp {
             map_id: 0,
             area_id: 12,
             position: home,
-        })
-    );
+        }
+    ));
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
     session.set_active_spell_cast_like_cpp(Some(wow_entities::SpellCastState {

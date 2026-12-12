@@ -398,11 +398,14 @@ async fn teleport_units_target_dest_home_uses_represented_homebind_like_cpp() {
         80,
         0,
     ));
-    let _ = session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
-        map_id: 1,
-        area_id: 1519,
-        position: home_position,
-    });
+    let _ = wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        RepresentedHomebindLikeCpp {
+            map_id: 1,
+            area_id: 1519,
+            position: home_position,
+        },
+    );
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(spell_id, spell_info);
@@ -508,11 +511,14 @@ async fn teleport_units_target_dest_home_script_effect_requires_complete_hook_ab
             80,
             0,
         ));
-        let _ = session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
-            map_id: 1,
-            area_id: 1519,
-            position: home_position,
-        });
+        let _ = wow_world_spell::set_represented_homebind_like_cpp(
+            &mut session,
+            RepresentedHomebindLikeCpp {
+                map_id: 1,
+                area_id: 1519,
+                position: home_position,
+            },
+        );
         add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
         let mut spell_store = wow_data::SpellStore::new();
         spell_store.insert(spell_id, spell_info);

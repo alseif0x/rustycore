@@ -400,3 +400,10 @@ use wow_social::group::{
 };
 
 use fixtures::*;
+
+use crate::handlers::test_support::handle_area_trigger_for_test;
+
+fn next_group_seq_for_test(session: &mut WorldSession, category: u8) -> Option<i32> {
+    let (state, mut hub) = crate::session::split_social_mut(session);
+    state.next_group_update_sequence_number_like_cpp(&mut hub, category)
+}

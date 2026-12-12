@@ -557,14 +557,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::group_session_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::guild",
           "trait_path": "GuildBankHandlerHostLikeCpp < SessionHandlerCatalogsLikeCpp >",
           "cfg": [],
@@ -1003,14 +995,6 @@
           "source_class": "test_fixture"
         },
         {
-          "module": "crate::handlers::spell_effect_session_test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
           "module": "crate::handlers::spell_effect_test_shims",
           "trait_path": null,
           "cfg": [
@@ -1154,14 +1138,6 @@
         },
         {
           "module": "crate::handlers::travel::travel::test_shims",
-          "trait_path": null,
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture"
-        },
-        {
-          "module": "crate::handlers::travel_test_shims",
           "trait_path": null,
           "cfg": [
             "cfg (test)"
@@ -8176,22 +8152,6 @@
           "name": "handle_update_raid_target",
           "visibility": "pub (crate)",
           "signature": "async fn handle_update_raid_target (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::group_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "next_group_update_sequence_number_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn next_group_update_sequence_number_like_cpp (& mut self , category : u8 ,) -> Option < i32 >",
           "cfg": [
             "cfg (test)"
           ],
@@ -16301,71 +16261,6 @@
           ]
         },
         {
-          "module": "crate::handlers::spell_effect_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "consume_add_farsight_set_seer_outcome_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn consume_add_farsight_set_seer_outcome_like_cpp (& mut self , outcome : & wow_map :: map :: FarsightDynamicObjectCreateOutcomeLikeCpp ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_effect_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "item_template_flags",
-          "visibility": "pub (crate)",
-          "signature": "fn item_template_flags (& self , item_id : u32) -> Option < ItemFlags >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_effect_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "send_set_viewpoint_target_visibility_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn send_set_viewpoint_target_visibility_like_cpp (& mut self , dynamic_object_guid : ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::handlers::spell_effect_session_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_represented_homebind_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_homebind_like_cpp (& mut self , homebind : RepresentedHomebindLikeCpp ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "setter",
-            "visible"
-          ]
-        },
-        {
           "module": "crate::handlers::spell_effect_test_shims",
           "trait_path": null,
           "kind": "method",
@@ -18435,22 +18330,6 @@
           "source_class": "test_fixture",
           "guards": [
             "external_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::travel_test_shims",
-          "trait_path": null,
-          "kind": "method",
-          "name": "handle_area_trigger",
-          "visibility": "pub (crate)",
-          "signature": "async fn handle_area_trigger (& mut self , pkt : WorldPacket)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "visible"
           ]
         },
         {

@@ -161,24 +161,10 @@
       "review_checkpoint": "1441:T4"
     },
     {
-      "path": "crates/wow-world/src/handlers/travel_test_shims.rs",
-      "observed_lines": 18,
-      "ceiling_lines": 18,
-      "split": "cfg(test) method-syntax entry points for the travel bodies moved to wow-world-instances (#1363 slice 4d): the CMSG_AREA_TRIGGER test entry point (verbatim except that it calls the moved body as a free function) and one-call forwards to the moved CMSG_ACTIVATE_TAXI body and its mount-display filter, the ones the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 4d: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 31 -> 20 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
       "path": "crates/wow-world/src/handlers/player_item_builders_test_shims.rs",
       "observed_lines": 154,
       "ceiling_lines": 154,
       "split": "cfg(test) method-syntax entry points for the player-item builders, planning and committed publications moved to wow-world-application and wow-world-inventory (#1363 slice 12b1b): one-call forwards to the moved functions the scenarios call, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12b2b: row added under the shim physical-row convention (every handlers/*_test_shims.rs carries a ratcheting row at its live value from creation, enforced by session_method_index.py check); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 233 -> 154 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/spell_effect_session_test_shims.rs",
-      "observed_lines": 42,
-      "ceiling_lines": 42,
-      "split": "cfg(test) method-syntax entry points for the spell-effect bodies moved to wow-world-spell (#1363 slice 12b2) and the item-flags catalog read only the scenarios call: one-call forwards, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 12b2b: row added under the shim physical-row convention (every handlers/*_test_shims.rs carries a ratcheting row at its live value from creation, enforced by session_method_index.py check); it retires with the other shims when the scenarios call the free functions directly.",
       "review_checkpoint": "1441:T4"
     },
     {
@@ -228,13 +214,6 @@
       "observed_lines": 88,
       "ceiling_lines": 88,
       "split": "cfg(test) method-syntax entry points for the spell-state bodies moved in #1363 slice 12b3 to wow-world-spell: one-call forwards the scenarios call, and the spell-row and mount-source reads, which have no production caller. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-16 #1363 slice 12b3: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 103 -> 88 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/group_session_test_shims.rs",
-      "observed_lines": 24,
-      "ceiling_lines": 24,
-      "split": "cfg(test) method-syntax entry points for the group bodies moved to wow-world-instances (group_session, #1363 slice 4d): one-call forwards to the reconciliation and the publication tail, and the next_group_update_sequence_number_like_cpp session wrapper moved verbatim after its last production caller (the moved party-update receiver) went, so no scenario call site changes. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production and are not charged to a hotspot's test ceiling. 2026-10-15 #1363 slice 4d: ratcheted at the live value from creation; it retires with the other shims when the scenarios call the free functions directly. 2026-10-17 #1363 final cleanup: tightened 37 -> 24 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
       "review_checkpoint": "1441:T4"
     },
     {

@@ -61,3 +61,34 @@ pub(crate) use wow_packet::packets::chat::{
 pub(crate) use entries::*;
 pub(crate) use packets::*;
 pub(crate) use world::*;
+
+pub(crate) async fn handle_area_trigger_for_test(
+    session: &mut crate::session::WorldSession,
+    pkt: wow_packet::WorldPacket,
+) {
+    let catalogs = session.area_trigger_catalogs_for_test_like_cpp();
+    let gens = session.id_generators_for_test_like_cpp();
+    wow_world_instances::handle_area_trigger_with_catalogs_like_cpp(
+        session,
+        &catalogs,
+        gens.item.as_ref(),
+        pkt,
+    )
+    .await;
+}
+
+pub(crate) fn set_homebind_for_test(
+    session: &mut crate::session::WorldSession,
+    map_id: u32,
+    area_id: u32,
+    position: wow_core::Position,
+) -> bool {
+    wow_world_spell::set_represented_homebind_like_cpp(
+        session,
+        crate::session::RepresentedHomebindLikeCpp {
+            map_id,
+            area_id,
+            position,
+        },
+    )
+}

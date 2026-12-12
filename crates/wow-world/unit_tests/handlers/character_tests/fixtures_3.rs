@@ -385,11 +385,8 @@ pub(super) fn make_hearth_and_resurrect_session(
             flags: area_flags,
         },
     ])));
-    let _ = session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
-        map_id: 571,
-        area_id: 77,
-        position: Position::new(10.0, 20.0, 30.0, 1.5),
-    });
+    let pos = Position::new(10.0, 20.0, 30.0, 1.5);
+    let _ = crate::handlers::test_support::set_homebind_for_test(&mut session, 571, 77, pos);
     (session, send_rx)
 }
 
@@ -948,6 +945,8 @@ pub(super) fn gameobject_query_catalog_row_like_cpp() -> GameObjectQueryTemplate
         size: 1.25,
         data,
         content_tuning_id: 42,
-        min_money: 0, max_money: 0, script_name: String::new(),
+        min_money: 0,
+        max_money: 0,
+        script_name: String::new(),
     }
 }

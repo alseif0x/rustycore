@@ -512,11 +512,14 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     session.set_player_health_like_cpp(100, 100);
-    let _ = session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
-        map_id: 0,
-        area_id: 12,
-        position: home,
-    });
+    let _ = wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        RepresentedHomebindLikeCpp {
+            map_id: 0,
+            area_id: 12,
+            position: home,
+        },
+    );
     session.set_taxi_flight_state_like_cpp(
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 571,
@@ -566,11 +569,14 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     add_canonical_test_player_on_map(&disabled_canonical, player_guid, position, 571, 0);
     assert!(disabled_session.adopt_registered_canonical_player_fixture_like_cpp());
     disabled_session.set_player_health_like_cpp(100, 100);
-    let _ = disabled_session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
-        map_id: 0,
-        area_id: 12,
-        position: home,
-    });
+    let _ = wow_world_spell::set_represented_homebind_like_cpp(
+        &mut disabled_session,
+        RepresentedHomebindLikeCpp {
+            map_id: 0,
+            area_id: 12,
+            position: home,
+        },
+    );
     set_stuck_spell_store_like_cpp(&mut disabled_session, spell_id, false, 0);
     disabled_session.mark_represented_character_spell_cooldowns_loaded_like_cpp();
     let disabled_hearthstone_cooldown_before = disabled_session

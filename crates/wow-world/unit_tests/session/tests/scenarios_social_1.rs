@@ -79,26 +79,12 @@ fn reset_group_update_sequence_does_not_reset_same_group_like_cpp() {
     assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
 
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(1)
-    );
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(2)
-    );
+    let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(1));
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(2));
 
     assert!(!wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(3)
-    );
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(3));
 }
 #[test]
 fn reset_group_update_sequence_resets_when_group_changes_like_cpp() {
@@ -118,42 +104,24 @@ fn reset_group_update_sequence_resets_when_group_changes_like_cpp() {
         .social
         .set_group_guid_for_test_like_cpp(Some(first_group_guid));
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(1)
-    );
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(2)
-    );
+    let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(1));
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(2));
 
     session
         .social
         .set_group_guid_for_test_like_cpp(Some(second_group_guid));
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(1)
-    );
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(1));
 }
 #[test]
 fn reset_group_update_sequence_without_group_is_noop_like_cpp() {
     let (mut session, _, _) = make_session();
 
     assert!(!wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(
-            wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP
-        ),
-        Some(0)
-    );
-    assert_eq!(session.next_group_update_sequence_number_like_cpp(99), None);
+    let home = wow_social::group::GROUP_CATEGORY_HOME_LIKE_CPP;
+    assert_eq!(next_group_seq_for_test(&mut session, home), Some(0));
+    assert_eq!(next_group_seq_for_test(&mut session, 99), None);
 }
 #[tokio::test]
 async fn party_update_command_consumes_receiver_sequence_like_cpp() {
@@ -608,10 +576,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
     assert!(session.set_owned_player_group_like_cpp(Some((group_guid, 0))));
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
     assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(0),
-        Some(1)
-    );
+    assert_eq!(next_group_seq_for_test(&mut session, 0), Some(1));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -621,10 +586,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert_eq!(session.resolved_group_guid_like_cpp(), Some(group_guid));
-    assert_eq!(
-        session.next_group_update_sequence_number_like_cpp(0),
-        Some(2)
-    );
+    assert_eq!(next_group_seq_for_test(&mut session, 0), Some(2));
 
     let replacement_state = wow_entities::PlayerGroupState {
         group_guid: ObjectGuid::create_group(group_guid + 1),
@@ -647,7 +609,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
 
     assert_eq!(session.resolved_group_guid_like_cpp(), None);
     assert!(!session.set_owned_player_group_like_cpp(None));
-    assert_eq!(session.next_group_update_sequence_number_like_cpp(0), None);
+    assert_eq!(next_group_seq_for_test(&mut session, 0), None);
     assert_eq!(
         canonical
             .lock()

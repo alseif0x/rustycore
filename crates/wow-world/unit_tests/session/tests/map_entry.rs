@@ -214,13 +214,14 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     let source = Position::new(1.0, 2.0, 3.0, 0.5);
     let home = Position::new(10.0, 20.0, 30.0, 0.5);
     session.set_player_position_like_cpp(source);
-    assert!(
-        session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
+    assert!(wow_world_spell::set_represented_homebind_like_cpp(
+        &mut session,
+        RepresentedHomebindLikeCpp {
             map_id: 0,
             area_id: 0,
             position: home,
-        })
-    );
+        }
+    ));
     let handle = session.core.player_handle_like_cpp.unwrap();
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
@@ -276,13 +277,14 @@ async fn recovery_missing_or_invalid_homebind_terminates_without_replacing_sourc
         assert!(session.set_pending_teleport_like_cpp(Some((1, Position::default()))));
         assert!(session.set_represented_far_teleport_pending_like_cpp(true));
         if invalid {
-            assert!(
-                session.set_represented_homebind_like_cpp(RepresentedHomebindLikeCpp {
+            assert!(wow_world_spell::set_represented_homebind_like_cpp(
+                &mut session,
+                RepresentedHomebindLikeCpp {
                     map_id: 0,
                     area_id: 0,
                     position: Position::new(f32::NAN, 0.0, 0.0, 0.0),
-                })
-            );
+                }
+            ));
         }
         wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
         assert_eq!(session.core.state, SessionState::Disconnecting);
