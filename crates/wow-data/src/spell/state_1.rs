@@ -95,7 +95,7 @@ pub struct SpellTargetPositionLoadReportLikeCpp {
     pub skipped_unsupported_target: usize,
 }
 
-pub const SPELL_AURA_DUMMY_LIKE_CPP: i32 = 0;
+pub const SPELL_AURA_DUMMY_LIKE_CPP: i32 = super::aura_types::SPELL_AURA_DUMMY;
 
 pub const TARGET_UNIT_PET_LIKE_CPP: u32 = 5;
 

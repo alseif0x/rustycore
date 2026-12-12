@@ -112,6 +112,16 @@ fn spell_pet_aura_store_loads_first_row_metadata_and_wildcard_like_cpp() {
         None,
         "C++ SpellMgr::GetPetAura keys by (spell << 8) + effect index"
     );
+    assert!(
+        !SpellPetAuraSourceEffectLikeCpp {
+            effect: spell_effect_types::SPELL_EFFECT_APPLY_AURA,
+            apply_aura_name: aura_types::SPELL_AURA_NONE,
+            target_a: TARGET_UNIT_PET_LIKE_CPP,
+            calc_value: 35,
+        }
+        .is_valid_pet_aura_source_like_cpp(),
+        "SPELL_AURA_NONE (0) must not match SPELL_AURA_DUMMY (4)"
+    );
 }
 #[test]
 fn spell_pet_aura_store_rejects_invalid_first_rows_like_cpp() {

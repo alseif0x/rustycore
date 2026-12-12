@@ -27,8 +27,8 @@ This register tracks **open defects and verified behavioral discrepancies in alr
 - **Remaining Sentinel Hill / Stormwind spawn coordinates (residual from closed `#1342`).**
   TDB `343.24081` still has unresolved Wrath coordinates for Sentinel Hill Riverpaw Bandit `275256` and Stormwind rabbit `9006772` ([1342-real-client-2026-11-24.md](../architecture/captures/1342-real-client-2026-11-24.md)). *(Fixed: self-GUID `CMSG_OBJECT_UPDATE_FAILED` in `crates/wow-world-lifecycle/src/support.rs` now invokes `LogoutPlayer(true)` via `finalize_session_with_resurrection_catalogs(CharacterSelection)` matching C++ `MiscHandler.cpp:1083-1095`.)*
 
-- **Shared `SPELL_AURA_DUMMY` constant mismatch (`#32`/`#49`).**
-  `crates/wow-data/src/spell/aura_types.rs` defines `SPELL_AURA_DUMMY = 0`, whereas C++ `SpellAuraDefines.h:95–99` defines `SPELL_AURA_NONE = 0` and `SPELL_AURA_DUMMY = 4`. Reconciling production consumers belongs to `#32`.
+- ~~**Shared `SPELL_AURA_DUMMY` constant mismatch (`#32`/`#49`).**~~
+  Fixed: `crates/wow-data/src/spell/aura_types.rs` now defines `SPELL_AURA_NONE = 0` and `SPELL_AURA_DUMMY = 4` (with `SPELL_AURA_DUMMY_LIKE_CPP` aliasing `aura_types::SPELL_AURA_DUMMY`), matching C++ `SpellAuraDefines.h:95-99`.
 
 - **Three unhandled 3.4.3 opcodes retained under bounded preservation holds (`#1263` D1–D3, expansion forbidden, no parity claimed):**
   1. **D1 `CMSG_BATTLEMASTER_JOIN_SKIRMISH` (`0x3522`)**: `STATUS_UNHANDLED` in C++ `Opcodes.cpp:220`; Rust `handlers/battlegrounds/pvp.rs` runs read-only gates (intent push is `#[cfg(test)]`). Closes with 3.4.3 capture + upstream history check.
