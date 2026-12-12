@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::set_player_gold;
 
 #[tokio::test]
 async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publication() {
@@ -293,7 +294,7 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);

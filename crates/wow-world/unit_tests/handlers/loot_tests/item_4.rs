@@ -102,7 +102,8 @@ async fn master_loot_item_self_target_can_store_maps_unique_error_like_cpp() {
     attach_addressed_empty_creature_loot_store_like_cpp(&mut session);
     session.loot.set_active_loot_guid(loot_owner);
     install_limited_test_item_template(&mut session, 700, 1);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         35,
         InventoryItem {
             guid: item_guid,
@@ -120,7 +121,7 @@ async fn master_loot_item_self_target_can_store_maps_unique_error_like_cpp() {
         ItemContext::None,
         35,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_owner,
         CreatureLoot {
@@ -312,7 +313,8 @@ async fn master_loot_item_remote_target_can_store_error_is_reported_by_target_se
 
     target_session.set_player_guid(Some(target_guid));
     install_limited_test_item_template(&mut target_session, 701, 1);
-    target_session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut target_session,
         35,
         InventoryItem {
             guid: existing_item_guid,
@@ -330,7 +332,7 @@ async fn master_loot_item_remote_target_can_store_error_is_reported_by_target_se
         ItemContext::None,
         35,
     );
-    target_session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut target_session, item);
 
     let master_future = master_loot_item(
         &mut master_session,

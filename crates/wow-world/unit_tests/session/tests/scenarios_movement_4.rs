@@ -284,7 +284,7 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
     assert_eq!(session.player_teleport_state_snapshot_like_cpp(), None);
     assert_eq!(pending_teleport(&session), None);
     assert!(!finish_worldport_before_disconnect(&mut session).await);
-    assert!(!session.set_pending_teleport_like_cpp(Some((1, destination))));
+    assert!(!set_pending_teleport(&mut session, Some((1, destination))));
     assert!(!session.set_represented_can_delay_teleport_like_cpp(true));
     assert!(!set_far_teleport_pending(&mut session, false));
     assert!(!session.set_near_teleport_pending_like_cpp(

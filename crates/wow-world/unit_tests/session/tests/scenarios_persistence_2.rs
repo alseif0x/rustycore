@@ -59,25 +59,28 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(load_explored_zones(&mut session, "1 0"), 1);
     set_pending_quest_share(&mut session, share_sender, 400);
     session.set_player_transport_info_like_cpp(Some(transport_info.clone()));
-    assert!(session.set_player_currencies_like_cpp(HashMap::from([(
-        395,
-        PlayerCurrency {
-            state: PlayerCurrencyState::Unchanged,
-            quantity: 10,
-            weekly_quantity: 1,
-            tracked_quantity: 2,
-            increased_cap_quantity: 3,
-            earned_quantity: 4,
-            flags: 5,
-        },
-    )])));
+    assert!(set_player_currencies(
+        &mut session,
+        HashMap::from([(
+            395,
+            PlayerCurrency {
+                state: PlayerCurrencyState::Unchanged,
+                quantity: 10,
+                weekly_quantity: 1,
+                tracked_quantity: 2,
+                increased_cap_quantity: 3,
+                earned_quantity: 4,
+                flags: 5,
+            },
+        )])
+    ));
     assert!(crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(Some(pet_guid)));
     assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x10), Some(1001)));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(100, 101);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     session.set_player_pvp_state_like_cpp(true, true, true);
-    session.set_player_game_master_like_cpp(true);
-    session.set_player_mounted_like_cpp(true);
+    set_player_gm(&mut session, true);
+    set_player_mounted(&mut session, true);
     assert!(
         session
             .mutate_active_player_update_state_like_cpp(|state| {
@@ -185,26 +188,29 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(clear_loaded_quest_bit(&mut session, 42));
     assert_eq!(load_explored_zones(&mut session, "2 0"), 1);
     clear_pending_quest_share(&mut session);
-    session.set_player_transport_position_like_cpp(Some(Position::new(4.0, 5.0, 6.0, 0.75)));
-    assert!(session.set_player_currencies_like_cpp(HashMap::from([(
-        395,
-        PlayerCurrency {
-            state: PlayerCurrencyState::Changed,
-            quantity: 20,
-            weekly_quantity: 2,
-            tracked_quantity: 3,
-            increased_cap_quantity: 4,
-            earned_quantity: 5,
-            flags: 6,
-        },
-    )])));
+    set_transport_pos(&mut session, Some(Position::new(4.0, 5.0, 6.0, 0.75)));
+    assert!(set_player_currencies(
+        &mut session,
+        HashMap::from([(
+            395,
+            PlayerCurrency {
+                state: PlayerCurrencyState::Changed,
+                quantity: 20,
+                weekly_quantity: 2,
+                tracked_quantity: 3,
+                increased_cap_quantity: 4,
+                earned_quantity: 5,
+                flags: 6,
+            },
+        )])
+    ));
     assert!(crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(None));
     assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x20), Some(1002)));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(200, 201);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     session.set_player_pvp_state_like_cpp(false, false, false);
-    session.set_player_game_master_like_cpp(false);
-    session.set_player_mounted_like_cpp(false);
+    set_player_gm(&mut session, false);
+    set_player_mounted(&mut session, false);
     assert!(
         session
             .mutate_active_player_update_state_like_cpp(|state| {
@@ -371,7 +377,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(session.resolved_watched_faction_index_like_cpp(), None);
     assert_eq!(quest_gameplay_snap(&session), None);
     assert_eq!(session.player_transport_state_like_cpp(), None);
-    assert_eq!(session.player_currencies_like_cpp(), None);
+    assert_eq!(player_currencies(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).player_pet_guid_state_like_cpp(),
         None
@@ -415,14 +421,14 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(load_explored_zones(&mut session, "4 0"), 0);
     set_pending_quest_share(&mut session, share_sender, 0xdead);
     session.set_player_transport_info_like_cpp(None);
-    assert!(!session.set_player_currencies_like_cpp(HashMap::new()));
+    assert!(!set_player_currencies(&mut session, HashMap::new()));
     assert!(!crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(None));
     assert!(!session.set_player_vehicle_seat_state_like_cpp(None, None));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(0xdead, 0xbeef);
-    session.set_player_zone_area_authority_complete_like_cpp(false);
+    set_zone_area_auth_complete(&mut session, false);
     session.set_player_pvp_state_like_cpp(false, false, true);
-    session.set_player_game_master_like_cpp(false);
-    session.set_player_mounted_like_cpp(false);
+    set_player_gm(&mut session, false);
+    set_player_mounted(&mut session, false);
     assert!(
         session
             .mutate_active_player_update_state_like_cpp(|state| {
@@ -735,7 +741,7 @@ fn first_login_flag_removal_is_not_persisted_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     const AT_LOGIN_FIRST_LIKE_CPP: u16 = 0x020;
 
-    session.set_represented_at_login_flags_like_cpp(AT_LOGIN_FIRST_LIKE_CPP);
+    set_at_login_flags(&mut session, AT_LOGIN_FIRST_LIKE_CPP);
 
     assert!(wow_world_spell::apply_represented_first_login_flag_if_needed_like_cpp(&mut session));
     assert_eq!(
@@ -862,7 +868,7 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
     ));
     set_loaded_player_powers(&mut session, [111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1);
-    session.set_player_gold_like_cpp(2);
+    set_player_gold(&mut session, 2);
     let _ = ensure_world_map(&mut session);
     session
         .mutate_canonical_player_like_cpp(|player| {

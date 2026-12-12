@@ -70,7 +70,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_position_like_cpp(position);
     set_priest_level80_stats(&mut session, 1000, 20);
     assert!(session.player_stat_changes_like_cpp().is_some());
@@ -159,7 +159,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
                 aura: 0,
             }
         ));
-        assert!(session.set_pending_teleport_like_cpp(Some((571, position))));
+        assert!(set_pending_teleport(&mut session, Some((571, position))));
         assert!(set_far_teleport_pending(&mut session, true));
         session.set_state(crate::session::SessionState::Transfer);
         if closure == OutputClosure::SelectedAuraUnavailable {
@@ -184,7 +184,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         }
         if closure == OutputClosure::RetainedBeforeZone {
             assert!(set_far_teleport_pending(&mut session, false));
-            assert!(session.set_pending_teleport_like_cpp(None));
+            assert!(set_pending_teleport(&mut session, None));
             assert!(begin_worldport_post_add(&mut session, 571, position));
             assert!(!begin_worldport_post_add(&mut session, 571, position));
             session.set_player_position_like_cpp(Position::new(4.0, 5.0, 6.0, 0.0));

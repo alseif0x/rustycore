@@ -3,6 +3,7 @@
 
 use super::initiate::{TradePairLikeCpp, initiate_trade_packet, trade_pair_like_cpp};
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_gold;
 use crate::session::WorldSession;
 use wow_packet::packets::misc::{
     EQUIP_ERR_NOT_ENOUGH_MONEY_LIKE_CPP, TRADE_STATUS_ACCEPTED_LIKE_CPP,
@@ -241,7 +242,7 @@ async fn clear_trade_item_follows_cpp_like_cpp() {
 #[tokio::test]
 async fn set_trade_gold_follows_trade_data_set_money_like_cpp() {
     let mut pair = open_pair().await;
-    assert!(pair.source.set_player_gold_like_cpp(100));
+    assert!(set_player_gold(&mut pair.source, 100));
 
     // The same amount (0): only the client state advances.
     pair.source
@@ -470,7 +471,7 @@ async fn partner_statuses_carry_the_same_bnet_flag_like_cpp() {
     pair.source
         .handle_set_trade_gold(set_trade_gold_packet(0))
         .await;
-    assert!(pair.source.set_player_gold_like_cpp(100));
+    assert!(set_player_gold(&mut pair.source, 100));
     pair.source
         .handle_set_trade_gold(set_trade_gold_packet(10))
         .await;

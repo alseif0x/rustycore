@@ -11,7 +11,7 @@ async fn sickness_session(
     wow_data::SpellInfo,
 ) {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(guid_counter).await;
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, None);
     let player_guid = session.player_guid().expect("canonical Player GUID");
@@ -94,7 +94,7 @@ fn snapshot(
 async fn selected_creation_sickness_uses_source_base_flags_and_finite_wire_flags() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_801).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     session.set_death_policy_like_cpp(wow_world_core::session::DeathPolicyLikeCpp {
         sickness_level: 11,
         corpse_reclaim_delay_pve: false,

@@ -392,7 +392,7 @@ async fn loot_money_stale_active_without_loot_view_returns_silently_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     assert!(session.loot.is_active_loot_guid(loot_guid));
     assert!(send_rx.try_recv().is_err());
@@ -437,7 +437,7 @@ async fn loot_money_zero_money_still_notifies_like_cpp() {
         },
     );
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -488,7 +488,7 @@ async fn loot_money_coin_removed_uses_loot_object_like_cpp() {
         },
     );
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -550,7 +550,7 @@ async fn loot_money_consumes_all_active_loot_views_like_cpp() {
         },
     );
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);
@@ -673,7 +673,7 @@ async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
         .send_represented_player_unit_values_updates_from_last_map_send_object_updates_like_cpp();
     let _ = drain_server_opcodes_like_cpp(&send_rx);
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     assert_eq!(player_gold(&session), 7);
     assert!(
@@ -778,7 +778,7 @@ async fn loot_money_splits_corpse_gold_to_near_group_members_like_cpp() {
         },
     );
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     let sent = send_rx.try_recv().unwrap();
     let mut sent = WorldPacket::from_bytes(&sent);

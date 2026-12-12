@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::set_player_gold;
 
 #[tokio::test]
 async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order() {
@@ -44,7 +45,7 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);
@@ -152,7 +153,7 @@ async fn stalled_instance_writer_commits_but_never_publishes_realm_visuals_like_
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(true);

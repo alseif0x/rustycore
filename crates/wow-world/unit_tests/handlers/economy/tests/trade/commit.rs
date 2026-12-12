@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use super::contents::{accept_both, drain, insert_trade_item, open_pair, status, trade};
 use super::initiate::TradePairLikeCpp;
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_gold;
 use crate::session::WorldSession;
 use wow_packet::packets::misc::{TRADE_STATUS_ACCEPTED_LIKE_CPP, TRADE_STATUS_COMPLETE_LIKE_CPP};
 use wow_persistence::{
@@ -239,8 +240,8 @@ async fn second_accept_swaps_items_and_gold_in_one_commit_like_cpp() {
             .with_owned_player_mut_like_cpp(|player| player.set_inventory_slot_count(16))
             .unwrap();
     }
-    assert!(pair.source.set_player_gold_like_cpp(100));
-    assert!(pair.partner.set_player_gold_like_cpp(10));
+    assert!(set_player_gold(&mut pair.source, 100));
+    assert!(set_player_gold(&mut pair.partner, 10));
 
     pair.source
         .handle_set_trade_item(set_trade_item_packet(0, 255, 35))

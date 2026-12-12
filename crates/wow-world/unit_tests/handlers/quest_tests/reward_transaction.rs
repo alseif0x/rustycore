@@ -290,7 +290,7 @@ async fn a_money_reward_reports_money_then_the_reward_with_committed_balances_li
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 250;
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
-    session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut session, 100);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();
     session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
     let probe = Arc::new(RewardOrderProbe {

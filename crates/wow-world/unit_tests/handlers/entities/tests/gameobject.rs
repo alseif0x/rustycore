@@ -191,7 +191,7 @@ async fn game_obj_report_use_records_use_criteria_from_canonical_go_like_cpp() {
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::GameObject, 0, 1, 571, 0, 777, 5);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
@@ -249,7 +249,7 @@ async fn game_obj_report_use_ignores_remote_control_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(controlled_guid);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
@@ -300,7 +300,7 @@ async fn game_obj_report_use_ai_can_consume_criteria_like_cpp() {
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::GameObject, 0, 1, 571, 0, 777, 7);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 10, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
@@ -380,7 +380,7 @@ async fn close_interaction_matching_source_resets_provenance_not_menu_like_cpp()
 
     session.handle_close_interaction(pkt).await;
 
-    assert!(session.player_interaction_source_guid_like_cpp().is_none());
+    assert!(interaction_source_guid(&session).is_none());
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),
@@ -412,10 +412,7 @@ async fn close_interaction_nonmatching_source_preserves_gossip_like_cpp() {
 
     session.handle_close_interaction(pkt).await;
 
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(active_guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(active_guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 77);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),

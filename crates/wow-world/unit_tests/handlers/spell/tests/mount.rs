@@ -21,7 +21,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
     };
 
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -35,7 +35,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
         .handle_cancel_aura(cancel_aura_packet(12_345, caster_guid))
         .await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     assert!(
         !session
             .resolved_player_visible_auras_like_cpp()
@@ -75,7 +75,7 @@ async fn cancel_aura_no_aura_cancel_spell_preserves_represented_mount_like_cpp()
         .handle_cancel_aura(cancel_aura_packet(12_345, caster_guid))
         .await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -115,7 +115,7 @@ async fn cancel_aura_preserves_represented_mount_from_other_caster_like_cpp() {
         .handle_cancel_aura(cancel_aura_packet(12_345, other_caster_guid))
         .await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -153,7 +153,7 @@ async fn cancel_aura_empty_caster_matches_represented_mount_like_cpp() {
         .handle_cancel_aura(cancel_aura_packet(12_345, ObjectGuid::EMPTY))
         .await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     assert!(
         !session
             .resolved_player_visible_auras_like_cpp()
@@ -192,7 +192,7 @@ async fn cancel_mount_aura_no_aura_cancel_spell_preserves_mount_like_cpp() {
         .handle_cancel_mount_aura(WorldPacket::new_empty())
         .await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     assert!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -235,7 +235,7 @@ async fn cast_known_account_mount_spell_applies_mounted_aura_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(opcodes.contains(&ServerOpcodes::SpellGo));
     assert!(opcodes.contains(&ServerOpcodes::AuraUpdate));
@@ -275,7 +275,7 @@ async fn cast_mount_spell_fails_not_here_without_mount_capability_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(
@@ -313,7 +313,7 @@ async fn cast_flying_mount_spell_fails_only_abovewater_in_water_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(
@@ -403,7 +403,7 @@ async fn cast_mount_spell_in_disallowed_shapeshift_form_sends_mount_result_like_
 
     cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(
@@ -450,7 +450,7 @@ async fn cast_mount_spell_in_stance_shapeshift_form_is_allowed_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(!opcodes.contains(&ServerOpcodes::MountResult));
     assert!(!opcodes.contains(&ServerOpcodes::CastFailed));
@@ -472,7 +472,7 @@ async fn cast_mount_spell_in_disallowed_transformed_display_sends_mount_result_l
 
     cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
-    assert!(!session.player_mounted_like_cpp());
+    assert!(!player_mounted(&session));
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(
@@ -506,7 +506,7 @@ async fn cast_mount_spell_with_mountable_transform_spell_is_allowed_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(!opcodes.contains(&ServerOpcodes::MountResult));
     assert!(!opcodes.contains(&ServerOpcodes::CastFailed));
@@ -533,7 +533,7 @@ async fn cast_mount_spell_in_mountable_transformed_model_is_allowed_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(mount_spell_id, player_guid)).await;
 
-    assert!(session.player_mounted_like_cpp());
+    assert!(player_mounted(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(!opcodes.contains(&ServerOpcodes::MountResult));
     assert!(!opcodes.contains(&ServerOpcodes::CastFailed));

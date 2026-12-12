@@ -114,7 +114,7 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 35);
     assert!(!has_self_res_spell(&session, spell_id));
     assert!(!send_rx.is_empty());
@@ -269,7 +269,7 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
             flags2: 0,
         },
     ])));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_loaded_player_powers(&mut session, [500, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(
         session.represented_player_power_values_like_cpp().unwrap()[1],

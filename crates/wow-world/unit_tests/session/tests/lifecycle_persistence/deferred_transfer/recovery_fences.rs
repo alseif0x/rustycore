@@ -67,7 +67,7 @@ fn recovery_handoff_session() -> (
             flags2: 0,
         },
     ]));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_map_store(Arc::clone(&maps));
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     install_worldport_ack_inputs(&mut session);
@@ -96,7 +96,10 @@ fn recovery_handoff_session() -> (
             ));
         })
         .unwrap();
-    assert!(session.set_pending_teleport_like_cpp(Some((571, old_position))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((571, old_position))
+    ));
     assert!(set_far_teleport_pending(&mut session, true));
     session
         .with_owned_player_mut_like_cpp(|player| {

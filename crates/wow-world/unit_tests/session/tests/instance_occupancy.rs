@@ -170,7 +170,7 @@ fn canonical_game_master_bypasses_existing_instance_full_gate_like_cpp() {
         80,
         0,
     ));
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session
         .instances
         .set_fixture_raid_difficulty_for_test_like_cpp(3);

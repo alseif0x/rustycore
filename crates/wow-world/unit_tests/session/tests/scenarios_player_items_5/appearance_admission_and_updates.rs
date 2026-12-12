@@ -230,7 +230,7 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 86_777);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     grant_learned_weapon_proficiency_like_cpp(
@@ -308,7 +308,7 @@ fn on_item_added_records_refundable_appearance_as_temporary_like_cpp() {
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
     let item_guid = ObjectGuid::create_item(1, 87_777);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     grant_learned_weapon_proficiency_like_cpp(

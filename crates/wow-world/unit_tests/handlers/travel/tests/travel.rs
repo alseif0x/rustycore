@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::pending_teleport;
+use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_pending_teleport};
 use wow_packet::packets::misc::ERR_TAXITOOFARAWAY_LIKE_CPP;
 use wow_world_core::session::RepresentedActivateTaxiLikeCpp;
 
@@ -12,7 +13,7 @@ use wow_world_core::session::RepresentedActivateTaxiLikeCpp;
 async fn world_port_response_ignores_ack_without_far_teleport_semaphore_like_cpp() {
     let (mut session, send_rx) = make_session();
     let destination = Position::new(11.0, 22.0, 33.0, 1.5);
-    assert!(session.set_pending_teleport_like_cpp(Some((0, destination))));
+    assert!(set_pending_teleport(&mut session, Some((0, destination))));
     session.set_state(crate::session::SessionState::Transfer);
 
     session
@@ -32,7 +33,7 @@ async fn suspend_token_response_sends_new_world_for_far_teleport_like_cpp() {
     // client sits at 0% on the loading screen forever. #NEXT.R8.ENTITIES.1229.
     let (mut session, send_rx) = make_session();
     let destination = Position::new(11.0, 22.0, 33.0, 1.5);
-    assert!(session.set_pending_teleport_like_cpp(Some((1, destination))));
+    assert!(set_pending_teleport(&mut session, Some((1, destination))));
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
@@ -53,7 +54,10 @@ async fn suspend_token_response_sends_new_world_for_far_teleport_like_cpp() {
 async fn suspend_token_response_no_op_without_far_teleport_like_cpp() {
     // C++ HandleSuspendTokenResponse early-returns unless IsBeingTeleportedFar().
     let (mut session, send_rx) = make_session();
-    assert!(session.set_pending_teleport_like_cpp(Some((1, Position::new(11.0, 22.0, 33.0, 1.5)))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((1, Position::new(11.0, 22.0, 33.0, 1.5)))
+    ));
     // far-teleport semaphore deliberately not set.
 
     session
@@ -280,7 +284,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         [],
         true
     ));
-    assert!(session.set_pending_teleport_like_cpp(Some((0, destination))));
+    assert!(set_pending_teleport(&mut session, Some((0, destination))));
     session.set_player_health_like_cpp(135_791, 2_000_000);
     assert!(crate::handlers::test_support::complete_trait_load(
         &mut session,
@@ -504,7 +508,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     );
     while send_rx.try_recv().is_ok() {}
 
-    assert!(session.set_pending_teleport_like_cpp(Some((571, destination))));
+    assert!(set_pending_teleport(&mut session, Some((571, destination))));
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
@@ -657,7 +661,7 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
         [],
         true
     ));
-    assert!(session.set_pending_teleport_like_cpp(Some((30, destination))));
+    assert!(set_pending_teleport(&mut session, Some((30, destination))));
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
@@ -708,7 +712,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
         true
     ));
     let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
-    assert!(session.set_pending_teleport_like_cpp(Some((571, destination))));
+    assert!(set_pending_teleport(&mut session, Some((571, destination))));
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
@@ -761,7 +765,7 @@ async fn activate_taxi_records_represented_request_for_flight_master_like_cpp() 
     let position = Position::new(10.0, 0.0, 0.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     wow_world_entities::set_player_alive_like_cpp(&mut session, true);
     session.set_player_faction_template_like_cpp(35);
     session.set_canonical_map_manager(Arc::clone(&canonical));
@@ -803,7 +807,7 @@ async fn set_taxi_benchmark_mode_sets_and_clears_player_flag_like_cpp() {
     let canonical = shared_canonical_map_manager_for_misc_test();
     let player_guid = ObjectGuid::create_player(1, 9010);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(

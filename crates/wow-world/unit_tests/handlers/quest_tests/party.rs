@@ -3,6 +3,7 @@
 use super::{
     add_active_quest_in_slot_with_status, install_native_quest_log_player_like_cpp, make_session,
 };
+use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_loaded_player_name};
 use crate::session::WorldSession;
 use crate::session::directory::PlayerRegistry;
 use std::sync::Arc;
@@ -24,13 +25,13 @@ pub(crate) fn install_confirm_accept_sender_snapshot(
         Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp())
     };
     session.set_player_registry(Arc::clone(&player_registry));
-    session.set_loaded_player_name_like_cpp("Receiver".to_string());
+    set_loaded_player_name(session, "Receiver".to_string());
     install_native_quest_log_player_like_cpp(session);
     session.register_in_player_registry();
 
     let (mut sender_session, sender_rx) = make_session();
     sender_session.set_player_guid(Some(sender_guid));
-    sender_session.set_loaded_player_name_like_cpp("Sender".to_string());
+    set_loaded_player_name(&mut sender_session, "Sender".to_string());
     sender_session.set_player_registry(player_registry);
     install_native_quest_log_player_like_cpp(&mut sender_session);
     if let Some(status) = sender_active_status {
@@ -125,8 +126,8 @@ pub(crate) fn install_represented_party(
     let player_registry = Arc::new(PlayerRegistry::default());
     let (mut receiver_session, receiver_rx) = make_session();
     receiver_session.set_player_guid(Some(receiver_guid));
-    receiver_session.set_loaded_player_name_like_cpp("Receiver".to_string());
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_player_name(&mut receiver_session, "Receiver".to_string());
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
     receiver_session.set_player_position_like_cpp(Position::new(11.0, 0.0, 0.0, 0.0));
     receiver_session.set_player_registry(Arc::clone(&player_registry));
 
@@ -155,7 +156,7 @@ pub(crate) fn install_represented_party(
     // `player_level_like_cpp`. Apply the session's loaded identity after
     // adoption so the fixture party member matches that owner instead of the
     // identity-less synthetic Player.
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
 
     let group_registry = Arc::new(GroupRegistry::default());
     let mut group = GroupInfo::new(sender_guid);

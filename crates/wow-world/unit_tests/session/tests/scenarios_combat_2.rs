@@ -207,7 +207,8 @@ fn combat_tick_uses_canonical_player_offhand_timer_like_cpp() {
     offhand_item.object_mut().set_entry(68_019);
     offhand_item.set_slot(EQUIPMENT_SLOT_OFFHAND);
     assert_eq!(
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item(
+            &mut session,
             EQUIPMENT_SLOT_OFFHAND,
             InventoryItem {
                 guid: offhand_guid,
@@ -218,7 +219,7 @@ fn combat_tick_uses_canonical_player_offhand_timer_like_cpp() {
         ),
         None
     );
-    assert_eq!(session.insert_inventory_item_object(offhand_item), None);
+    assert_eq!(insert_inv_item_obj(&mut session, offhand_item), None);
     session
         .mutate_canonical_player_like_cpp(|player| {
             let unit = player.unit_mut();

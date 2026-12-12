@@ -15,7 +15,7 @@ pub(in crate::session::tests) fn prepare_remove_spell_skill_range_fixture_like_c
     skill_value: u16,
     skill_max: u16,
 ) {
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 12, 0);
+    set_loaded_identity(session, 0, 1, 1, 12, 0);
     session.set_spell_chain_store(Arc::new(
         wow_data::SpellChainStoreLikeCpp::from_skill_line_ability_supercedes_like_cpp(
             [wow_data::SpellRankEdgeLikeCpp {

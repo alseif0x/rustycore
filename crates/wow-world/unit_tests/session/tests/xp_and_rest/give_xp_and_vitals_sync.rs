@@ -64,7 +64,7 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     session.ensure_login_player_controller_like_cpp(
         guid,
         "RestRecheck".to_string(),
@@ -121,9 +121,9 @@ fn give_xp_runtime_dispatches_mutable_script_before_rested_bonus_like_cpp() {
     let player = ObjectGuid::create_player(1, XP_HOOK_DOUBLE_PLAYER_COUNTER);
     let victim = test_creature_guid(0xE1D0);
     session.set_player_guid(Some(player));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 150.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 150.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     let calls_before = XP_HOOK_DOUBLE_CALLS.load(AtomicOrdering::SeqCst);
 
@@ -158,9 +158,9 @@ fn give_xp_runtime_does_not_reapply_zero_guard_after_script_like_cpp() {
     let player = ObjectGuid::create_player(1, XP_HOOK_ZERO_PLAYER_COUNTER);
     let victim = test_creature_guid(0xE1D1);
     session.set_player_guid(Some(player));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 0.5);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 0.5);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     let calls_before = XP_HOOK_ZERO_CALLS.load(AtomicOrdering::SeqCst);
 
@@ -198,7 +198,7 @@ fn give_xp_runtime_dispatches_script_before_max_level_return_like_cpp() {
     let player = ObjectGuid::create_player(1, XP_HOOK_MAX_PLAYER_COUNTER);
     let victim = test_creature_guid(0xE1D2);
     session.set_player_guid(Some(player));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 80, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 80, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     let calls_before = XP_HOOK_MAX_CALLS.load(AtomicOrdering::SeqCst);
@@ -217,7 +217,7 @@ fn give_xp_runtime_rejection_guards_run_before_script_like_cpp() {
     let (mut session, _, send_rx) = make_session_with_give_player_xp_hook();
     let player = ObjectGuid::create_player(1, XP_HOOK_GUARD_PLAYER_COUNTER);
     session.set_player_guid(Some(player));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     let calls_before = XP_HOOK_GUARD_CALLS.load(AtomicOrdering::SeqCst);
 
@@ -236,9 +236,9 @@ fn give_xp_runtime_rejection_guards_run_before_script_like_cpp() {
 fn give_xp_runtime_spends_rested_bonus_for_victim_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let victim = test_creature_guid(77);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
@@ -302,11 +302,11 @@ fn give_xp_runtime_spends_rested_bonus_for_victim_like_cpp() {
 fn give_xp_runtime_normalizes_zero_integer_rested_award_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let victim = test_creature_guid(0xE1C3);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     // C++ LoadRestBonus preserves this inconsistent persisted pair until
     // GetRestBonusFor unconditionally calls SetRestBonus on the next kill.
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 0.5);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 0.5);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
@@ -347,9 +347,9 @@ fn give_xp_runtime_normalizes_zero_integer_rested_award_like_cpp() {
 fn give_xp_runtime_zero_integer_rested_award_keeps_consistent_state_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let victim = test_creature_guid(0xE1C4);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.5);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.5);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
@@ -390,7 +390,7 @@ fn give_xp_runtime_routes_log_xp_gain_on_realm_connection_like_cpp() {
     let (realm_tx, realm_rx) = flume::unbounded();
     let victim = test_creature_guid(0xE1C0);
     session.install_realm_send_channel_for_test(realm_tx);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
@@ -418,7 +418,7 @@ fn give_xp_runtime_routes_level_up_info_on_realm_connection_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
     session.install_realm_send_channel_for_test(realm_tx);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 1, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 1, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(50);
 
     assert!(session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
@@ -501,9 +501,9 @@ fn give_xp_runtime_updates_canonical_progression_and_client_fields_like_cpp() {
 #[test]
 fn give_xp_runtime_rejects_dead_player_outside_battleground_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
 
     assert!(!session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
@@ -519,10 +519,10 @@ fn give_xp_runtime_rejects_dead_player_outside_battleground_like_cpp() {
 #[test]
 fn give_xp_runtime_rejects_no_xp_gain_player_flag_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     set_loaded_player_flags(&mut session, PLAYER_FLAGS_NO_XP_GAIN_LIKE_CPP);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
 
     assert!(!session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 0);
@@ -536,7 +536,7 @@ fn give_xp_runtime_raf_awards_triple_xp_without_spending_rested_bonus_like_cpp()
     let recruit_guid = ObjectGuid::create_player(1, 2);
     let victim = test_creature_guid(78);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.set_player_map_position_like_cpp(1, Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
@@ -573,7 +573,7 @@ fn give_xp_runtime_raf_awards_triple_xp_without_spending_rested_bonus_like_cpp()
     );
     assert!(player_registry.fixture_update(recruit_guid, |p| p.is_in_world = true));
     assert!(session.gets_recruit_a_friend_xp_bonus_like_cpp());
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
@@ -585,9 +585,9 @@ fn give_xp_runtime_raf_awards_triple_xp_without_spending_rested_bonus_like_cpp()
 fn give_xp_runtime_applies_rested_xp_consumption_modifier_like_cpp() {
     let (mut session, _, _) = make_session();
     let victim = test_creature_guid(79);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     let effect = wow_data::SpellEffectInfo {
         effect_index: 0,
@@ -614,9 +614,9 @@ fn give_xp_runtime_applies_rested_xp_consumption_modifier_like_cpp() {
 #[test]
 fn give_xp_runtime_does_not_spend_rested_bonus_without_victim_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
 
     assert!(session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
 

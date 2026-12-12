@@ -268,14 +268,15 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     ])));
     ensure_world_map(&mut session).expect("canonical map");
     session.set_player_faction_template_like_cpp(1);
-    session.set_player_gold_like_cpp(500);
-    assert!(session.load_character_reputation_rows_like_cpp([
-        wow_progression::mgr::CharacterReputationRowLikeCpp {
+    set_player_gold(&mut session, 500);
+    assert!(load_char_reputation_rows(
+        &mut session,
+        [wow_progression::mgr::CharacterReputationRowLikeCpp {
             faction_id: 72,
             standing: 9_000,
             flags: 0,
-        },
-    ]));
+        },]
+    ));
     add_canonical_test_creature(
         &canonical,
         repair_npc_guid,
@@ -378,7 +379,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     );
     // Preserve this repair-NPC case's ten-point loss and exact repair charge.
     item.set_max_durability(50);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().add_unit_state(UnitState::DIED.bits());
@@ -461,7 +462,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     let bag_guid = ObjectGuid::create_item(1, 901);
     let armor_guid = ObjectGuid::create_item(1, 902);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(2_000);
+    set_player_gold(&mut session, 2_000);
     session.set_item_store(Arc::new(ItemStore::from_records([
         ItemRecord {
             id: 100,
@@ -661,9 +662,9 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     );
     armor.set_max_durability(13);
     armor.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(weapon);
-    session.insert_inventory_item_object(bag);
-    session.insert_inventory_item_object(armor);
+    insert_inv_item_obj(&mut session, weapon);
+    insert_inv_item_obj(&mut session, bag);
+    insert_inv_item_obj(&mut session, armor);
 
     assert!(repair_all_player_money(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 670);
@@ -777,7 +778,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         "C++ DurabilityRepairAll delegates DurabilityRepair per item: repaired items send durability updates, and the equipped broken item reapply sends a stat VALUES delta"
     );
 
-    session.set_player_gold_like_cpp(10);
+    set_player_gold(&mut session, 10);
     session
         .inventory
         .inventory_item_object_mut_for_test_like_cpp(&weapon_guid)

@@ -299,7 +299,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
     assert_eq!(session.core.player_map_id_like_cpp(), 571);
     assert_eq!(session.fall_information_like_cpp(), (0, start.z));
 
-    session.set_player_gold_like_cpp(1234);
+    set_player_gold(&mut session, 1234);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(55);
     set_known_spells(&mut session, vec![118, 133]);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
@@ -405,9 +405,9 @@ fn first_login_start_all_explored_sets_all_cpp_blocks_and_sends_update() {
 #[test]
 fn offline_rested_xp_zero_logout_time_is_rejected_instead_of_cpp_wrap() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 0, 4_600, true);
 
@@ -421,9 +421,9 @@ fn offline_rested_xp_zero_logout_time_is_rejected_instead_of_cpp_wrap() {
 #[test]
 fn offline_rested_xp_future_logout_time_is_rejected_instead_of_cpp_wrap() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 4_601, 4_600, true);
 
@@ -437,11 +437,11 @@ fn offline_rested_xp_future_logout_time_is_rejected_instead_of_cpp_wrap() {
 #[test]
 fn offline_rested_xp_login_does_not_modify_current_health_or_power_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     session.set_player_health_like_cpp(41, 100);
     set_loaded_player_powers(&mut session, [17, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, true);
 
@@ -460,7 +460,7 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
     let guid = ObjectGuid::create_player(1, 0xE1B0);
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     session.ensure_login_player_controller_like_cpp(
         guid,
         "RestLogin".to_string(),
@@ -474,7 +474,7 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 100);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 123.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 123.0);
 
     assert!(!session.represented_is_resting_like_cpp());
     assert!(
@@ -560,7 +560,7 @@ fn ffa_realm_login_sets_ffa_only_for_non_resting_non_gm_player_like_cpp() {
         );
         insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
         session.set_ffa_pvp_realm_like_cpp(true);
-        session.set_player_game_master_like_cpp(game_master);
+        set_player_gm(&mut session, game_master);
         if resting {
             assert!(set_rest_flag(
                 &mut session,
@@ -731,7 +731,7 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
@@ -797,7 +797,7 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x01)]);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session

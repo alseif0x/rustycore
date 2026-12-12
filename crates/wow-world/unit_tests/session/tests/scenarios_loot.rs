@@ -42,7 +42,8 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
         state.set_rewarded_like_cpp(200, true);
     });
     let item_guid = ObjectGuid::create_item(1, 500);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         0,
         InventoryItem {
             guid: item_guid,
@@ -51,17 +52,12 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
             inventory_type: Some(0),
         },
     );
-    session.insert_inventory_item_object(session.make_inventory_item_object(
-        item_guid,
-        9001,
-        guid,
-        4,
-        0,
-        ItemContext::None,
-        0,
-    ));
+    let item_obj =
+        session.make_inventory_item_object(item_guid, 9001, guid, 4, 0, ItemContext::None, 0);
+    insert_inv_item_obj(&mut session, item_obj);
     let bag_guid = ObjectGuid::create_item(1, 501);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         1,
         InventoryItem {
             guid: bag_guid,
@@ -70,20 +66,14 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
             inventory_type: Some(18),
         },
     );
-    session.insert_inventory_item_object(session.make_inventory_item_object(
-        bag_guid,
-        8000,
-        guid,
-        1,
-        0,
-        ItemContext::None,
-        1,
-    ));
+    let bag_obj =
+        session.make_inventory_item_object(bag_guid, 8000, guid, 1, 0, ItemContext::None, 1);
+    insert_inv_item_obj(&mut session, bag_obj);
     let child_guid = ObjectGuid::create_item(1, 502);
     let mut child_item =
         session.make_inventory_item_object(child_guid, 9001, guid, 2, 0, ItemContext::None, 0);
     child_item.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(child_item);
+    insert_inv_item_obj(&mut session, child_item);
     session.set_player_registry(Arc::clone(&registry));
 
     session.register_in_player_registry();

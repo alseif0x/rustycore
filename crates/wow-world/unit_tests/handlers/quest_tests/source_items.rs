@@ -1,6 +1,6 @@
 //! Item and inventory fixtures shared by quest source-item scenarios.
 
-use super::quest_template;
+use super::{insert_inv_item, insert_inv_item_obj, quest_template};
 use crate::session::{InventoryItem, WorldSession};
 use std::sync::Arc;
 use wow_constants::{InventoryType, ItemBondingType, ItemClass, ItemContext};
@@ -199,15 +199,13 @@ pub(crate) fn insert_direct_inventory_item(
     db_guid: u64,
 ) {
     let item_guid = ObjectGuid::create_item(1, db_guid as i64);
-    session.insert_inventory_item_like_cpp(
-        slot,
-        InventoryItem {
-            guid: item_guid,
-            entry_id: entry,
-            db_guid,
-            inventory_type: None,
-        },
-    );
+    let inv_item = InventoryItem {
+        guid: item_guid,
+        entry_id: entry,
+        db_guid,
+        inventory_type: None,
+    };
+    insert_inv_item(session, slot, inv_item);
     let item = session.make_inventory_item_object(
         item_guid,
         entry,
@@ -217,7 +215,7 @@ pub(crate) fn insert_direct_inventory_item(
         ItemContext::None,
         slot,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
 }
 
 pub(crate) fn install_have_limit_category_like_cpp(

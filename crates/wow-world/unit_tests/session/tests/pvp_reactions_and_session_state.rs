@@ -463,7 +463,7 @@ fn player_registry_targetability_snapshot_syncs_from_session_and_canonical_like_
         .presentation
         .player_unit_flags_like_cpp
         .insert(UnitFlags::PLAYER_CONTROLLED | UnitFlags::ON_TAXI);
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_registry(Arc::clone(&player_registry));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);

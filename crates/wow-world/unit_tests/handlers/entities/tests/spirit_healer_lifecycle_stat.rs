@@ -82,7 +82,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_901).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
     let player_guid = session.player_guid().expect("canonical Player GUID");
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, None);
     session.set_spell_aura_options_store(Arc::new(wow_data::SpellAuraOptionsStore::from_entries(
@@ -635,7 +635,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
 async fn sickness_original_same_map_player_caster_level_is_captured() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_907).await;
     let player_guid = session.player_guid().expect("canonical Player GUID");
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
     install_stats_catalog(&mut session, 10);
@@ -719,7 +719,7 @@ async fn sickness_original_same_map_player_caster_level_is_captured() {
 async fn sickness_missing_planner_catalog_fails_before_aura_or_publication() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_902).await;
     let player_guid = session.player_guid().expect("canonical Player GUID");
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, None);
     session.catalogs.player_stats = None;
@@ -793,7 +793,7 @@ async fn sickness_replaces_foreign_or_mask_mismatched_application_before_fresh_c
     for (guid, use_foreign_caster, old_mask) in [(43_905, true, 0b111), (43_906, false, 0b001)] {
         let (mut session, _send_rx, _realm_rx, _port) = logged_in_released_ghost(guid).await;
         let player_guid = session.player_guid().expect("canonical Player GUID");
-        session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+        set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
         set_race_sickness_spell(&mut session, SICKNESS_SPELL);
         install_sickness_data(&mut session, SICKNESS_SPELL, None);
         install_stats_catalog(&mut session, 10);
@@ -958,7 +958,7 @@ fn forbidden_stats_calculator(
 #[tokio::test]
 async fn sickness_stale_owner_does_not_fall_back_or_mutate_retired_player() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_904).await;
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, None);
     install_stats_catalog(&mut session, 10);

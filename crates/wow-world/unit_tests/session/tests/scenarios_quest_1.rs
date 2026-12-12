@@ -555,9 +555,9 @@ fn xp_and_consumed_rest_state_share_one_semantic_request_like_cpp() {
     let (mut session, _, _) = make_session();
     let guid = ObjectGuid::create_player(1, 5009);
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     let victim = test_creature_guid(80);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
@@ -574,9 +574,9 @@ fn xp_and_zero_award_rest_state_normalization_share_semantic_request_like_cpp() 
     let (mut session, _, _) = make_session();
     let guid = ObjectGuid::create_player(1, 0xE1C5);
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 0.5);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 0.5);
     let old_rest_bonus = session.represented_xp_rest_bonus_like_cpp();
     let old_rest_state = session.represented_xp_rest_state_like_cpp();
     let victim = test_creature_guid(0xE1C5);
@@ -604,9 +604,9 @@ fn xp_and_sanitized_negative_rest_bonus_share_semantic_request_like_cpp() {
     let (mut session, _, _) = make_session();
     let guid = ObjectGuid::create_player(1, 0xE1C7);
     session.set_player_guid(Some(guid));
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, -0.5);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, -0.5);
     let old_rest_bonus = session.represented_xp_rest_bonus_like_cpp();
     let old_rest_state = session.represented_xp_rest_state_like_cpp();
     let victim = test_creature_guid(0xE1C7);
@@ -764,7 +764,7 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     let mut quest_store = wow_data::quest::QuestStore::from_quests_like_cpp([quest]);
     quest_store.ender_quests.insert(792, vec![quest_id]);
     session.catalogs.quests.store = Some(Arc::new(quest_store));
-    session.set_player_gold_like_cpp(MAX_MONEY_AMOUNT - 1);
+    set_player_gold(&mut session, MAX_MONEY_AMOUNT - 1);
     mutate_quest_gameplay(&mut session, |quests| {
         quests.insert_status_like_cpp(
             quest_id,
@@ -800,7 +800,7 @@ async fn quest_giver_choose_reward_missing_source_rejects_before_mutation_like_c
     let player_guid = ObjectGuid::create_player(1, 99);
     let missing_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 793, 41);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     let mut quest = test_quest_template(9_224);
     quest.reward_money_difficulty = 37;
     session.catalogs.quests.store = Some(Arc::new(
@@ -848,7 +848,7 @@ async fn quest_giver_choose_reward_auto_complete_player_source_is_not_blocked_li
     let player_guid = ObjectGuid::create_player(1, 99);
     session.set_player_guid(Some(player_guid));
     session.set_loot_money_persistence_test_result_like_cpp(true);
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     let mut quest = test_quest_template(9_226);
     quest.flags = crate::handlers::quest::QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;

@@ -52,7 +52,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
             .is_some()
     );
     assert_eq!(
-        session.player_resurrection_state_snapshot_like_cpp(),
+        player_res_snapshot(&session),
         Some(wow_entities::PlayerResurrectionStateLikeCpp {
             request: Some(request),
             delayed_after_teleport: None,
@@ -112,7 +112,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_resurrection_state_snapshot_like_cpp(), None);
+    assert_eq!(player_res_snapshot(&session), None);
     assert!(!session.set_represented_resurrection_request_like_cpp(request));
     session.add_represented_self_res_spell_like_cpp(21169);
     assert!(!has_self_res_spell(&session, 21169));
@@ -264,7 +264,7 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     let active = session
         .player_rest_state_snapshot_like_cpp()
@@ -321,7 +321,7 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
     assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
     assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(25.0), 0);
     assert!(!set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 1.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 1.0);
     assert_eq!(
         canonical
             .lock()

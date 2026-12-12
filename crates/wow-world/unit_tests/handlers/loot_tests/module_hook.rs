@@ -119,7 +119,7 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
     let probe = install_loot_probe(&mut first);
 
     first.set_loot_money_persistence_test_result_like_cpp(false);
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 0);
     assert!(
         probe.seen.lock().unwrap().is_empty(),
@@ -127,8 +127,8 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
     );
 
     first.set_loot_money_persistence_test_result_like_cpp(true);
-    first.handle_loot_money(loot_money_packet()).await;
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 7);
     // AzerothCore handles a repeated request on the emptied loot too
     // (`if (loot)`, then `OnLootMoney(player, loot->gold)` with 0,

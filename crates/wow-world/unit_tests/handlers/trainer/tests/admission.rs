@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::interaction_source_guid;
 
 fn trainer_spell_class_race_fit_like_cpp(
     session: &WorldSession,
@@ -399,7 +400,7 @@ async fn generic_source_with_zero_trainer_id_is_silent_before_known_spell_like_c
         "C++ GetTrainer(0) rejects a generic gossip source before TeachSpell"
     );
     assert_eq!(
-        fixture.session.player_interaction_source_guid_like_cpp(),
+        interaction_source_guid(&fixture.session),
         Some(fixture.trainer)
     );
     assert_eq!(fixture.session.player_interaction_trainer_id_like_cpp(), 0);

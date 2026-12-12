@@ -3,6 +3,9 @@
 //! Source movement guards, packet order and native damage integration.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    player_is_alive, set_player_cheat_god, set_player_gm,
+};
 use wow_world_entities::{
     apply_knock_back_ack_like_cpp,
     apply_movement_side_effects_like_cpp as apply_movement_side_effects_with_generator_like_cpp,
@@ -547,7 +550,7 @@ async fn movement_fall_land_lethal_damage_sends_player_values_update_like_cpp() 
     assert_eq!(events[0].damage, 1_000);
     assert_eq!(events[0].final_damage, 1_000);
     assert_eq!(session.player_health_like_cpp(), 0);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -610,7 +613,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     let mut god = make_session();
     god.set_player_health_like_cpp(1_000, 1_000);
     god.set_fall_information_like_cpp(1_200, 150.0);
-    god.set_player_cheat_god_like_cpp(true);
+    set_player_cheat_god(&mut god, true);
     apply_movement_side_effects_like_cpp(
         &mut god,
         Some(ClientOpcodes::MoveFallLand),
@@ -623,7 +626,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     let mut gm = make_session();
     gm.set_player_health_like_cpp(1_000, 1_000);
     gm.set_fall_information_like_cpp(1_200, 150.0);
-    gm.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut gm, true);
     apply_movement_side_effects_like_cpp(
         &mut gm,
         Some(ClientOpcodes::MoveFallLand),
@@ -688,7 +691,7 @@ async fn movement_under_map_applies_cpp_void_damage_and_flag() {
         crate::terrain::DEFAULT_MIN_HEIGHT_LIKE_CPP
     );
     assert_eq!(session.player_health_like_cpp(), 0);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(session.player_out_of_bounds_like_cpp());
     let sent = send_rx.try_recv().expect("void environmental damage log");
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);

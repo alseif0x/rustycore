@@ -201,7 +201,7 @@ async fn push_quest_to_party_grouped_receiver_dead_observes_runtime_under_map_sy
         .await;
 
     assert!(event.is_some());
-    assert!(!receiver_session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&receiver_session));
     assert!(
         !player_registry
             .group_presence(receiver_guid)

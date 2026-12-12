@@ -11,9 +11,7 @@ async fn cancelled_world_owner_claim_after_commit_reconciles_cache_and_forces_re
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority = expect_found_like_cpp(
-        session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner_guid));
     let claim = authority
         .reserve_item_for_award_like_cpp(player_guid, 0)
         .await
@@ -50,7 +48,7 @@ async fn cancelled_world_owner_claim_after_commit_reconciles_cache_and_forces_re
     let _ = waiter.await;
     commit_tx.send(()).unwrap();
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
 
     assert!(session.is_disconnecting());
     assert!(
@@ -80,8 +78,7 @@ async fn local_disenchant_batch_commits_all_materials_and_original_claim_like_cp
     let _ = drain_server_opcodes_like_cpp(&rx);
     let shared_send = session.send_tx().clone();
     session.install_realm_send_channel_for_test(shared_send);
-    let authority =
-        expect_found_like_cpp(session.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(player_guid)
         .unwrap()
@@ -141,8 +138,7 @@ async fn remote_disenchant_batch_uses_one_command_and_commits_all_materials_like
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(second_guid)
         .unwrap()
@@ -165,7 +161,8 @@ async fn remote_disenchant_batch_uses_one_command_and_commits_all_materials_like
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
 
-    let request = first.request_represented_remote_loot_roll_winner_store_like_cpp(
+    let request = req_remote_loot_winner_store(
+        &first,
         second_guid,
         owner,
         represented_loot_object_guid_like_cpp(owner),

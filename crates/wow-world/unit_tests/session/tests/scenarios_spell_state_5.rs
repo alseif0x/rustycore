@@ -57,13 +57,8 @@ async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_
         packet_update.clone(),
     )
     .to_bytes();
-    let expected_packet = session
-        .represented_unit_packet_update_to_update_object_like_cpp(
-            creature_guid,
-            571,
-            packet_update.clone(),
-        )
-        .to_bytes();
+    let expected_packet =
+        unit_pkt_update_to_obj(&session, creature_guid, 571, packet_update.clone()).to_bytes();
     assert_ne!(raw_packet, expected_packet);
 
     session
@@ -146,9 +141,8 @@ fn update_visible_spell_clicks_sends_conditioned_npcflags_delta_like_cpp() {
         (UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32) | wow_constants::unit::NPCFlags1::GOSSIP.bits(),
         0,
     ];
-    let expected_packet = session
-        .represented_unit_packet_update_to_update_object_like_cpp(creature_guid, 571, packet_update)
-        .to_bytes();
+    let expected_packet =
+        unit_pkt_update_to_obj(&session, creature_guid, 571, packet_update).to_bytes();
 
     assert_eq!(session.update_visible_spell_clicks_like_cpp(), 1);
     assert_eq!(
@@ -241,7 +235,7 @@ async fn complete_quest_triggers_visible_spellclick_refresh_like_cpp() {
         0,
     ));
     ensure_world_map(&mut session).expect("canonical spell-click viewer map");
-    session.set_player_gold_like_cpp(90);
+    set_player_gold(&mut session, 90);
     assert!(
         mutate_quest_gameplay(&mut session, |state| {
             state.insert_status_like_cpp(

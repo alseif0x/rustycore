@@ -11,7 +11,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     let player_guid = ObjectGuid::create_player(1, 82);
     let spell_id = 90_082;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1_000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1_320, 5, 10);
     session.set_player_health_like_cpp(5, 10);
@@ -50,7 +50,7 @@ async fn hearth_and_resurrect_allowed_area_resurrects_and_teleports_home_like_cp
 
     wow_world_character::handle_hearth_and_resurrect(&mut session, WorldPacket::new_empty()).await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         std::iter::from_fn(|| send_rx.try_recv().ok())
             .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))

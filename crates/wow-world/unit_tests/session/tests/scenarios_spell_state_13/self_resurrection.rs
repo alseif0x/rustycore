@@ -281,7 +281,7 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
     .await
     .expect("represented self-resurrect flat effect should execute");
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 35);
     let powers = session
         .mutate_canonical_player_like_cpp(|player| {
@@ -402,7 +402,7 @@ async fn spell_self_resurrect_percent_case_uses_max_health_and_mana_like_cpp() {
         .await
         .expect("represented self-resurrect percent effect should execute");
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 100);
     let powers = session
         .mutate_canonical_player_like_cpp(|player| {
@@ -467,7 +467,7 @@ async fn spell_self_resurrect_skips_alive_player_like_cpp() {
         .await
         .expect("alive player self-resurrect should be a C++ no-op");
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 40);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| player.self_res_spells().to_vec()),
@@ -511,7 +511,7 @@ async fn native_self_resurrect_actual_creature_caster_is_a_noop() {
         .await
         .expect("Source ignores a non-Player caster");
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 0);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| player
@@ -538,7 +538,7 @@ async fn native_self_resurrect_player_out_of_world_is_a_noop() {
         .await
         .expect("Source ignores a Player that is not in world");
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 0);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| player
@@ -733,7 +733,7 @@ async fn native_self_resurrect_int_min_stops_before_resurrection_mutation() {
             .is_err()
     );
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 0);
     assert_eq!(
         session.with_owned_player_like_cpp(|player| player

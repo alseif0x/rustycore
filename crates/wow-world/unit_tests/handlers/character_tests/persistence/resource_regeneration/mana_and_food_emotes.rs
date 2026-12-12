@@ -7,7 +7,7 @@ fn mana_regen_applies_canonical_aura_producers_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(8);
     let player_guid = ObjectGuid::create_player(1, 86);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 77, 110);
 
@@ -110,7 +110,7 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 87);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 100, 1_000, 100, 100);
     assert!(
         session
@@ -170,7 +170,7 @@ fn mana_regeneration_tick_uses_interrupted_rate_under_the_mp5_rule_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 88);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 100, 1_000, 100, 100);
     assert!(
         session
@@ -270,7 +270,7 @@ fn food_emote_session_like_cpp(
     let (mut session, send_rx) = make_session_with_send_capacity(32);
     let player_guid = ObjectGuid::create_player(1, guid_entry);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(
         &mut session,
         player_guid,
@@ -437,7 +437,7 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(16);
     let player_guid = ObjectGuid::create_player(1, 89);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 500, 1_000, 100, 100);
     // Keep the five-second rule inactive until the cast exercises the producer.
     assert!(

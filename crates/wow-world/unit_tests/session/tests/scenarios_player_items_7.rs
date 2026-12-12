@@ -11,7 +11,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 900);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(2_000);
+    set_player_gold(&mut session, 2_000);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: 100,
         class_id: ItemClass::Weapon as u8,
@@ -99,7 +99,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     );
     // This repair-cost fixture supplies its intended per-instance maximum.
     item.set_max_durability(50);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     assert!(repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 700);
@@ -123,7 +123,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
         "C++ DurabilityRepair sets item durability and reapplies equipped broken-item mods, both visible through update fields"
     );
 
-    session.set_player_gold_like_cpp(10);
+    set_player_gold(&mut session, 10);
     let item = session
         .inventory
         .inventory_item_object_mut_for_test_like_cpp(&item_guid)
@@ -185,7 +185,7 @@ fn represented_item_mods_records_weapon_damage_without_stat_entry_like_cpp() {
         ItemContext::None,
         EQUIPMENT_SLOT_MAINHAND,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
@@ -314,7 +314,7 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
         ItemContext::None,
         EQUIPMENT_SLOT_MAINHAND,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
@@ -431,7 +431,7 @@ fn destroyed_inventory_item_mod_remove_matches_cpp_destroy_item_equipment_branch
         ItemContext::None,
         EQUIPMENT_SLOT_CHEST,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
     assert_eq!(
@@ -494,7 +494,7 @@ fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp(
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(backpack_item);
+    insert_inv_item_obj(&mut session, backpack_item);
 
     let mut broken_item = session.make_inventory_item_object(
         broken_item_guid,
@@ -507,7 +507,7 @@ fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp(
     );
     broken_item.set_max_durability(10);
     broken_item.set_durability(0);
-    session.insert_inventory_item_object(broken_item);
+    insert_inv_item_obj(&mut session, broken_item);
 
     let actions_before = session.represented_item_bonus_actions_like_cpp().len();
     assert!(
@@ -572,8 +572,9 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
     );
     broken_chest.set_max_durability(10);
     broken_chest.set_durability(0);
-    session.insert_inventory_item_object(broken_chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, broken_chest);
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: chest_guid,
@@ -748,8 +749,9 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
     );
     broken_second.set_max_durability(10);
     broken_second.set_durability(0);
-    session.insert_inventory_item_object(broken_second);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, broken_second);
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_HANDS,
         InventoryItem {
             guid: second_spec_guid,

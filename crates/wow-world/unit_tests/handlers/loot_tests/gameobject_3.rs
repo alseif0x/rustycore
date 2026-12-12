@@ -43,7 +43,7 @@ async fn loot_item_gameobject_pickup_refreshes_canonical_owned_loot_like_cpp() {
         0,
         player_guid,
     );
-    session.refresh_represented_loot_owner_canonical_summary_like_cpp(loot_guid, player_guid);
+    refresh_loot_owner_summary(&mut session, loot_guid, player_guid);
 
     let loot = session
         .loot
@@ -589,7 +589,7 @@ async fn gameobject_owned_loot_release_partial_chest_uses_canonical_is_fully_loo
     assert_eq!(canonical.loot_state_unit_guid(), player_guid);
     assert!(canonical.restock_time() > 0);
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
-    assert!(session.reconcile_represented_loot_cache_like_cpp(loot_guid, player_guid));
+    assert!(reconcile_loot_cache(&mut session, loot_guid, player_guid));
     assert!(session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
     assert_eq!(
         session

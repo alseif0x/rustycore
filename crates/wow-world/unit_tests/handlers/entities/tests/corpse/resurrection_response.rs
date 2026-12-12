@@ -14,7 +14,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_player_health_like_cpp(0, 1_000);
     session
@@ -71,7 +71,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         operation: wow_entities::PlayerResurrectionOperation::RequestData(request),
         phase: wow_entities::PlayerResurrectionPhase::AwaitingTeleport,
     };
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session.represented_resurrection_request_like_cpp(),
         Some(request)
@@ -84,7 +84,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         session.represented_resurrection_request_like_cpp(),
         Some(request)
@@ -130,7 +130,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(
         delayed_res_after_teleport(&session),
         Some(teleport_completed),
@@ -146,7 +146,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         delayed_res_after_teleport(&session)
     );
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 450);
     session
         .core
@@ -308,7 +308,7 @@ async fn resurrect_response_decline_clears_request_like_cpp() {
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 1)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(
         session
             .represented_resurrection_request_like_cpp()
@@ -339,7 +339,7 @@ async fn resurrect_response_ignores_mismatched_resurrecter_like_cpp() {
     )
     .await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(
         session
             .represented_resurrection_request_like_cpp()
@@ -366,7 +366,7 @@ async fn resurrect_response_ignores_alive_player_like_cpp() {
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 777);
     assert!(
         session

@@ -5,6 +5,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::get_inv_item_by_guid;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::{
+    get_inv_item_by_pos, insert_inv_item, insert_inv_item_obj, set_player_gold,
+};
 
 #[tokio::test]
 async fn withdrawal_store_plan_merges_before_empty_slots_with_atomic_overlays_like_cpp() {
@@ -22,8 +25,9 @@ async fn withdrawal_store_plan_merges_before_empty_slots_with_atomic_overlays_li
         INVENTORY_SLOT_ITEM_START,
     );
     existing_item.set_count(19);
-    session.insert_inventory_item_object(existing_item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, existing_item);
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: existing_guid,
@@ -158,8 +162,9 @@ fn withdrawal_planner_excludes_slots_from_a_deposited_equipped_bag_like_cpp() {
             ItemContext::None,
             slot,
         );
-        session.insert_inventory_item_object(item);
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item_obj(&mut session, item);
+        insert_inv_item(
+            &mut session,
             slot,
             InventoryItem {
                 guid,
@@ -187,8 +192,8 @@ fn withdrawal_planner_excludes_slots_from_a_deposited_equipped_bag_like_cpp() {
         ItemContext::None,
         bag_slot,
     );
-    session.insert_inventory_item_object(bag_item);
-    session.insert_inventory_item_like_cpp(bag_slot, bag_inventory.clone());
+    insert_inv_item_obj(&mut session, bag_item);
+    insert_inv_item(&mut session, bag_slot, bag_inventory.clone());
 
     let child_guid = ObjectGuid::create_item(1, 701);
     let mut child_item = session.make_inventory_item_object(
@@ -201,7 +206,7 @@ fn withdrawal_planner_excludes_slots_from_a_deposited_equipped_bag_like_cpp() {
         5,
     );
     child_item.set_container_guid_and_slot(bag_guid, bag_slot);
-    session.insert_inventory_item_object(child_item);
+    insert_inv_item_obj(&mut session, child_item);
 
     let (_, child_only_destinations, _) =
         wow_world_application::plan_store_new_direct_inventory_item_with_overlays_like_cpp(
@@ -274,8 +279,8 @@ async fn nonempty_bag_deposit_plan_destroys_children_before_parent_atomically() 
         ItemContext::None,
         bag_slot,
     );
-    session.insert_inventory_item_object(bag_item);
-    session.insert_inventory_item_like_cpp(bag_slot, bag_inventory.clone());
+    insert_inv_item_obj(&mut session, bag_item);
+    insert_inv_item(&mut session, bag_slot, bag_inventory.clone());
 
     let child_guid = ObjectGuid::create_item(1, 502);
     let mut child_item = session.make_inventory_item_object(
@@ -288,7 +293,7 @@ async fn nonempty_bag_deposit_plan_destroys_children_before_parent_atomically() 
         5,
     );
     child_item.set_container_guid_and_slot(bag_guid, bag_slot);
-    session.insert_inventory_item_object(child_item);
+    insert_inv_item_obj(&mut session, child_item);
 
     let destroyed = wow_world_application::plan_void_storage_destroyed_items_like_cpp(
         &session,
@@ -322,12 +327,8 @@ async fn nonempty_bag_deposit_plan_destroys_children_before_parent_atomically() 
         .expect("fixture canonical inventory owner");
     assert_eq!(destroyed_guids, vec![child_guid, bag_guid]);
     assert!(changed_quest_ids.is_empty());
-    assert!(session.get_inventory_item_by_pos(bag_slot, 5).is_none());
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, bag_slot)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, bag_slot, 5).is_none());
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, bag_slot).is_none());
     assert!(
         !session
             .inventory_item_objects_like_cpp()
@@ -432,7 +433,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
     let vault_keeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1918, 43);
     insert_vault_keeper(&canonical, vault_keeper, 1918);
     install_void_test_item_template(&mut session, 19019);
-    session.set_player_gold_like_cpp(500_000);
+    set_player_gold(&mut session, 500_000);
     let item_guid = ObjectGuid::create_item(1, 501);
     let item = session.make_inventory_item_object(
         item_guid,
@@ -443,8 +444,9 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
         ItemContext::None,
         35,
     );
-    session.insert_inventory_item_object(item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, item);
+    insert_inv_item(
+        &mut session,
         35,
         InventoryItem {
             guid: item_guid,
@@ -577,7 +579,7 @@ async fn deposit_definite_rollback_retains_active_item_loot_view_atomically() {
         1,
         ItemFlags::HAS_LOOT,
     );
-    session.set_player_gold_like_cpp(500_000);
+    set_player_gold(&mut session, 500_000);
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 501);
     let item = session.make_inventory_item_object(
@@ -589,8 +591,9 @@ async fn deposit_definite_rollback_retains_active_item_loot_view_atomically() {
         ItemContext::None,
         35,
     );
-    session.insert_inventory_item_object(item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, item);
+    insert_inv_item(
+        &mut session,
         35,
         InventoryItem {
             guid: item_guid,
@@ -729,7 +732,7 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
     let vault_keeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1918, 43);
     insert_vault_keeper(&canonical, vault_keeper, 1918);
     install_void_test_item_template(&mut session, 19019);
-    session.set_player_gold_like_cpp(500_000);
+    set_player_gold(&mut session, 500_000);
 
     let deposit_guid = ObjectGuid::create_item(1, 501);
     let deposit_item = session.make_inventory_item_object(
@@ -741,8 +744,9 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(deposit_item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, deposit_item);
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: deposit_guid,

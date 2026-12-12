@@ -751,10 +751,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
 
     assert!(session.set_player_trainer_interaction_like_cpp(source_guid, 77));
     assert!(replace_gossip_options(&mut session, vec![option.clone()]));
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(source_guid)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(source_guid));
     assert!(session.player_trainer_interaction_matches_like_cpp(source_guid, 77));
     assert_eq!(gossip_option(&session, 7), Some(option.clone()));
 
@@ -782,7 +779,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_interaction_source_guid_like_cpp(), None);
+    assert_eq!(interaction_source_guid(&session), None);
     assert_eq!(
         session.resolved_player_interaction_trainer_id_like_cpp(),
         None

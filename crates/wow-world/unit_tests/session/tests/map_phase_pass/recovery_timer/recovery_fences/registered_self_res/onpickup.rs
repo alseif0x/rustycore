@@ -312,7 +312,8 @@ fn install_onpickup_item(session: &mut WorldSession, guid_counter: i64) -> Objec
     let owner = session.player_guid().expect("recovery Player GUID");
     let slot = wow_entities::INVENTORY_SLOT_ITEM_START + 1;
     let guid = ObjectGuid::create_item(1, guid_counter);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         slot,
         crate::session::InventoryItem {
             guid,
@@ -330,7 +331,7 @@ fn install_onpickup_item(session: &mut WorldSession, guid_counter: i64) -> Objec
         ItemContext::None,
         slot,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     session
         .with_owned_player_mut_like_cpp(|player| {
             player
@@ -580,7 +581,7 @@ async fn registered_self_res_completes_after_source_inert_onpickup_effect() {
         )
         .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 20);
     let go_ids = spell_go_ids(&send_rx);
     assert_eq!(go_ids.len(), 2);

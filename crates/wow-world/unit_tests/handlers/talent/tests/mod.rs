@@ -460,7 +460,7 @@ fn register_test_trainer_with_class(
     trainer_class: u8,
 ) {
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(session, 0, 1, 1, 80, 0);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     session.set_player_position_like_cpp(Position::new(0.0, 0.0, 0.0, 0.0));
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(

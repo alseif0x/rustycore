@@ -46,7 +46,7 @@ fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {
     ensure_world_map(&mut session).expect("canonical loot owner map");
     install_group_loot_group(&mut session, player_guid, member_guid);
     assert_eq!(
-        session.represented_group_looters_at_reward_distance_like_cpp(player_guid),
+        group_looters_at_distance(&session, player_guid),
         vec![player_guid]
     );
 
@@ -62,7 +62,7 @@ fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {
         },
     ])));
     assert_eq!(
-        session.represented_group_looters_at_reward_distance_like_cpp(player_guid),
+        group_looters_at_distance(&session, player_guid),
         vec![player_guid, member_guid]
     );
 
@@ -71,7 +71,7 @@ fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {
     wrong_instance.placement.instance_id = 1;
     registry.register_or_replace(member_guid, wrong_instance, Default::default());
     assert_eq!(
-        session.represented_group_looters_at_reward_distance_like_cpp(player_guid),
+        group_looters_at_distance(&session, player_guid),
         vec![player_guid]
     );
 }
@@ -694,7 +694,7 @@ async fn represented_gameobject_personal_encounter_money_pickup_consumes_only_pl
         .loot
         .insert_personal_loot_money_like_cpp(gameobject_guid, other_tapper, 456);
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     let mut notify =
         recv_packet_with_opcode(&send_rx, wow_constants::ServerOpcodes::LootMoneyNotify);

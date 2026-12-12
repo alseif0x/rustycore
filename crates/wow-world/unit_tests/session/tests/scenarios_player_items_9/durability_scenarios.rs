@@ -97,7 +97,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     let bag_guid = ObjectGuid::create_item(1, 901);
     let armor_guid = ObjectGuid::create_item(1, 902);
     session.set_player_guid(Some(player_guid));
-    session.set_player_gold_like_cpp(500);
+    set_player_gold(&mut session, 500);
     session.set_item_store(Arc::new(ItemStore::from_records([
         ItemRecord {
             id: 100,
@@ -297,9 +297,9 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     );
     armor.set_max_durability(13);
     armor.set_container_guid_and_slot(bag_guid, 0);
-    session.insert_inventory_item_object(weapon);
-    session.insert_inventory_item_object(bag);
-    session.insert_inventory_item_object(armor);
+    insert_inv_item_obj(&mut session, weapon);
+    insert_inv_item_obj(&mut session, bag);
+    insert_inv_item_obj(&mut session, armor);
 
     session.set_represented_guild_repair_bank_state_like_cpp(Some(
         RepresentedGuildRepairBankStateLikeCpp {
@@ -494,7 +494,7 @@ fn equip_durability_test_weapon_like_cpp(
         ItemContext::None,
         EQUIPMENT_SLOT_MAINHAND,
     );
-    session.insert_inventory_item_object(weapon);
+    insert_inv_item_obj(session, weapon);
 }
 
 fn durability_spell_store_like_cpp(

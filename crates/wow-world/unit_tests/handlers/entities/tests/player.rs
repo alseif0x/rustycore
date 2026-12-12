@@ -564,7 +564,7 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
     let player_position = Position::new(10.0, 0.0, 0.0, 0.0);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.represented_learn_title_like_cpp(42);
     add_canonical_test_player_on_map_for_misc_test(

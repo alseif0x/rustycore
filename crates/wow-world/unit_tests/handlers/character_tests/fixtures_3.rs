@@ -300,7 +300,8 @@ pub(super) fn insert_bank_move_test_item(
 ) -> ObjectGuid {
     let player_guid = session.player_guid().expect("test player");
     let item_guid = ObjectGuid::create_item(1, db_guid as i64);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         slot,
         InventoryItem {
             guid: item_guid,
@@ -318,7 +319,7 @@ pub(super) fn insert_bank_move_test_item(
         ItemContext::None,
         slot,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     item_guid
 }
 
@@ -333,7 +334,8 @@ pub(super) fn insert_equippable_test_item(
     let player_guid = session.player_guid().expect("test player");
     let item_guid = ObjectGuid::create_item(1, db_guid as i64);
     if bag == INVENTORY_SLOT_BAG_0 {
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item(
+            session,
             slot,
             InventoryItem {
                 guid: item_guid,
@@ -360,7 +362,7 @@ pub(super) fn insert_equippable_test_item(
             .guid;
         item.set_container_guid_and_slot(bag_guid, bag);
     }
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     item_guid
 }
 
@@ -371,7 +373,7 @@ pub(super) fn make_hearth_and_resurrect_session(
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.5));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 77);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
@@ -842,7 +844,8 @@ pub(super) fn insert_cancel_temp_enchant_test_item(
     enchantment_id: i32,
 ) -> ObjectGuid {
     let item_guid = ObjectGuid::create_item(1, 70_000 + i64::from(slot));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        session,
         slot,
         InventoryItem {
             guid: item_guid,
@@ -866,7 +869,7 @@ pub(super) fn insert_cancel_temp_enchant_test_item(
         12_000,
         3,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
     item_guid
 }
 

@@ -105,10 +105,9 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
     first.set_loot_money_persistence_test_result_like_cpp(false);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!(player_gold(&first), 0);
     assert_eq!(player_gold(&second), 0);
@@ -122,7 +121,7 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
     );
 
     first.set_loot_money_persistence_test_result_like_cpp(true);
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!(player_gold(&first), 4);
     assert_eq!(player_gold(&second), 4);
@@ -155,10 +154,9 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
     registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(registry);
     first.clear_loot_money_persistence_test_result_like_cpp();
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!((player_gold(&first), player_gold(&second)), (0, 0));
     assert_eq!(
@@ -178,7 +176,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
             chest: None,
         },
     ));
-    first.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!((player_gold(&first), player_gold(&second)), (4, 4));
     assert_eq!(calls.load(Ordering::Acquire), 1);
@@ -198,8 +196,7 @@ async fn cancelled_money_waiter_cannot_reopen_a_durable_claim_like_cpp() {
             9, false,
         ));
     first.set_loot_money_persistence_test_result_like_cpp(true);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority.reserve_money_like_cpp(first_guid).await.unwrap();
     let authority_generation = claim.generation_like_cpp();
     let authority_committed = Arc::new(AtomicBool::new(false));
@@ -294,8 +291,7 @@ async fn money_viewer_opened_during_persistence_receives_coin_removed_like_cpp()
             9, false,
         ));
     first.set_loot_money_persistence_test_result_like_cpp(true);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     assert!(authority.remove_viewer_like_cpp(second_guid));
     let _ = drain_server_opcodes_like_cpp(&first_rx);
     let _ = drain_server_opcodes_like_cpp(&second_rx);
@@ -375,8 +371,7 @@ async fn remote_master_loot_command_transports_and_commits_claim_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority
         .reserve_item_for_award_like_cpp(second_guid, 0)
         .await
@@ -427,8 +422,7 @@ async fn remote_roll_winner_command_transports_and_commits_claim_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(second_guid)
         .unwrap()
@@ -454,7 +448,8 @@ async fn remote_roll_winner_command_transports_and_commits_claim_like_cpp() {
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
 
-    let request = first.request_represented_remote_loot_roll_winner_store_like_cpp(
+    let request = req_remote_loot_winner_store(
+        &first,
         second_guid,
         owner,
         represented_loot_object_guid_like_cpp(owner),
@@ -499,8 +494,7 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
     })
     .unwrap();
 
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(second_guid)
         .unwrap()
@@ -539,18 +533,17 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
     let commit_gate = Arc::new(tokio::sync::Notify::new());
     second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
 
-    let mut request = Box::pin(
-        first.request_represented_remote_loot_roll_winner_store_like_cpp(
-            second_guid,
-            owner,
-            represented_loot_object_guid_like_cpp(owner),
-            0,
-            0,
-            vec![entry],
-            false,
-            Some(claim),
-        ),
-    );
+    let mut request = Box::pin(req_remote_loot_winner_store(
+        &first,
+        second_guid,
+        owner,
+        represented_loot_object_guid_like_cpp(owner),
+        0,
+        0,
+        vec![entry],
+        false,
+        Some(claim),
+    ));
     let mut target = Box::pin(async {
         tokio::task::yield_now().await;
         second.process_represented_session_commands_like_cpp().await;
@@ -609,38 +602,23 @@ fn represented_personal_loot_remote_context_uses_registry_fields_like_cpp() {
     };
 
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(6, 469, 0, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(6, 469, 0, 0), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(15, 1, 0, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(15, 1, 0, 0), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(16, 1, 0, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(16, 1, 0, 0), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(20, 0, 0, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(20, 0, 0, 0), &remote_context,),
         Some(true)
     );
     assert_eq!(
-        session.evaluate_creature_loot_condition_for_player_like_cpp_representable(
-            &loot_condition(27, 70, 3, 0),
-            &remote_context,
-        ),
+        eval_creature_loot_cond(&session, &loot_condition(27, 70, 3, 0), &remote_context,),
         Some(true)
     );
 }
@@ -683,8 +661,7 @@ async fn loot_response_success_keeps_cpp_failure_and_threshold_defaults() {
     );
     install_cached_test_creature_loot_authority_like_cpp(&mut session, creature_guid, player_guid);
 
-    let response = session
-        .represented_loot_response_for_owner_like_cpp(creature_guid, player_guid, false)
+    let response = loot_response_for_owner(&mut session, creature_guid, player_guid, false)
         .await
         .unwrap();
 
@@ -743,16 +720,12 @@ async fn dungeon_trash_builds_one_personal_pool_for_selected_group_looter_like_c
         .session
         .set_group_registry(Arc::clone(&groups), Arc::new(PendingInvites::default()));
 
-    fixture
-        .session
-        .ensure_represented_creature_kill_loot_like_cpp(fixture.owner_guid)
-        .await;
+    ensure_creature_kill_loot(&mut fixture.session, fixture.owner_guid).await;
 
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     let personal = authority.personal_snapshots_like_cpp();
     assert_eq!(personal.len(), 1);
     assert!(!personal.contains_key(&fixture.first_tapper));
@@ -818,7 +791,7 @@ fn personal_encounter_late_upsert_cannot_cross_clear_loot_like_cpp() {
         .loot
         .insert_personal_loot_money_like_cpp(gameobject_guid, late_player, 0);
 
-    session.mutate_canonical_gameobject_by_guid_like_cpp(gameobject_guid, |gameobject| {
+    mut_gameobject(&mut session, gameobject_guid, |gameobject| {
         gameobject.clear_loot_like_cpp();
     });
 

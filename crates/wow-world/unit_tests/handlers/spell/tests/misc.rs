@@ -198,7 +198,7 @@ async fn self_res_unlisted_spell_stays_silent_like_cpp() {
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(send_rx.is_empty());
 }
 #[tokio::test]
@@ -212,7 +212,7 @@ async fn self_res_missing_spell_info_keeps_self_res_spell_like_cpp() {
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert!(has_self_res_spell(&session, spell_id));
     assert!(send_rx.is_empty());
 }

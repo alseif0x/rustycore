@@ -18,12 +18,10 @@ fn open_item_get_inventory_item_by_pos_resolves_top_level_like_cpp() {
     );
     let top_item =
         session.make_inventory_item_object(top_guid, 700, player_guid, 1, 0, ItemContext::None, 23);
-    session.insert_inventory_item_object(top_item);
+    insert_inv_item_obj(&mut session, top_item);
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, 23)
-            .map(|i| i.guid),
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, 23).map(|i| i.guid),
         Some(top_guid)
     );
 }
@@ -41,11 +39,7 @@ fn open_item_get_inventory_item_by_pos_excludes_buyback_top_level_like_cpp() {
         },
     );
 
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, BUYBACK_SLOT_START)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, BUYBACK_SLOT_START).is_none());
 }
 
 #[test]
@@ -57,9 +51,7 @@ fn open_item_get_inventory_item_by_pos_resolves_nested_carried_bag_like_cpp() {
         insert_open_item_bag_with_child(&mut session, player_guid, INVENTORY_SLOT_BAG_START, 5);
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START, 5)
-            .map(|i| i.guid),
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_START, 5).map(|i| i.guid),
         Some(child_guid)
     );
 }
@@ -73,9 +65,7 @@ fn open_item_get_inventory_item_by_pos_resolves_nested_bank_bag_like_cpp() {
         insert_open_item_bag_with_child(&mut session, player_guid, BANK_SLOT_BAG_START, 5);
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(BANK_SLOT_BAG_START, 5)
-            .map(|i| i.guid),
+        get_inv_item_by_pos(&session, BANK_SLOT_BAG_START, 5).map(|i| i.guid),
         Some(child_guid)
     );
 }
@@ -89,9 +79,7 @@ fn open_item_get_inventory_item_by_pos_resolves_nested_reagent_bag_like_cpp() {
         insert_open_item_bag_with_child(&mut session, player_guid, REAGENT_BAG_SLOT_START, 5);
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(REAGENT_BAG_SLOT_START, 5)
-            .map(|i| i.guid),
+        get_inv_item_by_pos(&session, REAGENT_BAG_SLOT_START, 5).map(|i| i.guid),
         Some(child_guid)
     );
 }
@@ -103,16 +91,8 @@ fn open_item_get_inventory_item_by_pos_missing_bag_or_empty_slot_is_missing() {
     session.set_player_guid(Some(player_guid));
     insert_open_item_bag_with_child(&mut session, player_guid, INVENTORY_SLOT_BAG_START, 5);
 
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START + 1, 0)
-            .is_none()
-    );
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_START, 3)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_START + 1, 0).is_none());
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_START, 3).is_none());
 }
 
 #[test]

@@ -245,7 +245,7 @@ async fn run_one_void_deposit_with_outcome_like_cpp(
     let vault_keeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1918, 43);
     insert_vault_keeper(&canonical, vault_keeper, 1918);
     install_void_test_item_template(&mut session, 19019);
-    session.set_player_gold_like_cpp(500_000);
+    set_player_gold(&mut session, 500_000);
     let item_guid = ObjectGuid::create_item(1, 501);
     let item = session.make_inventory_item_object(
         item_guid,
@@ -256,8 +256,9 @@ async fn run_one_void_deposit_with_outcome_like_cpp(
         ItemContext::None,
         35,
     );
-    session.insert_inventory_item_object(item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, item);
+    insert_inv_item(
+        &mut session,
         35,
         InventoryItem {
             guid: item_guid,

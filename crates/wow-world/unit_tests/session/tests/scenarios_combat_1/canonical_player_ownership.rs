@@ -128,7 +128,7 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    session.set_player_cheat_god_like_cpp(true);
+    set_player_cheat_god(&mut session, true);
     session.set_player_normal_damage_immune_like_cpp(true);
     session.set_player_environmental_damage_immune_like_cpp(true);
     assert_eq!(
@@ -168,7 +168,7 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         .expect("replacement owner");
 
     assert_eq!(session.resolved_player_damage_control_like_cpp(), None);
-    session.set_player_cheat_god_like_cpp(true);
+    set_player_cheat_god(&mut session, true);
     session.set_player_environmental_damage_immune_like_cpp(true);
     assert_eq!(
         canonical

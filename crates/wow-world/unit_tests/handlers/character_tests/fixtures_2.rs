@@ -314,7 +314,7 @@ pub(super) fn make_session_with_realm_send_capacity(
 pub(super) fn make_quest_status_session() -> (WorldSession, flume::Receiver<Vec<u8>>) {
     let (mut session, send_rx) = make_session_with_send_capacity(8);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_faction_template_like_cpp(1);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     (session, send_rx)
@@ -513,8 +513,13 @@ pub(super) fn attach_stat_update_player_with_mana_and_health(
         "stat fixture must register the same map-owned Player identity as production"
     );
     if identity.1 != 0 && identity.2 != 0 && identity.3 != 0 {
-        session.set_loaded_player_identity_like_cpp(
-            identity.0, identity.1, identity.2, identity.3, identity.4,
+        set_loaded_identity(
+            session,
+            identity.0,
+            identity.1,
+            identity.2,
+            identity.3,
+            identity.4,
         );
     }
 }
@@ -757,7 +762,7 @@ pub(super) fn make_bank_slot_session(
             wow_data::BankBagSlotPricesEntry { id: 2, cost: 200 },
         ]),
     ));
-    session.set_player_gold_like_cpp(150);
+    set_player_gold(&mut session, 150);
     set_bank_bag_slots(&mut session, 0);
     (session, send_rx, canonical)
 }

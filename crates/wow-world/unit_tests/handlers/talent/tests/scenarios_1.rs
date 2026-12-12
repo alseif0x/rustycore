@@ -5,8 +5,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::{
-    known_spells, learn_dep_spell, mutate_quest_gameplay, quest_gameplay_snap, set_known_spells,
-    talents_loaded,
+    known_spells, learn_dep_spell, mark_talents_loaded, mutate_quest_gameplay, quest_gameplay_snap,
+    set_at_login_flags, set_known_spells, set_player_gold, talents_loaded,
 };
 
 #[tokio::test]
@@ -14,8 +14,8 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     let trainer = test_creature_guid(77);
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(20_000);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 20_000);
 
     session
         .handle_confirm_respec_wipe(confirm_respec_wipe_packet(
@@ -76,8 +76,8 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     let trainer = test_creature_guid(78);
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(0);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 0);
     set_talent_reset_state(&mut session, 500_000, 123);
 
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
@@ -137,8 +137,8 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
 async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(4);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
-    session.set_player_gold_like_cpp(9_999);
+    mark_talents_loaded(&mut session);
+    set_player_gold(&mut session, 9_999);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -150,7 +150,8 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
     );
     assert!(known_spells(&session).contains(&50_101));
 
-    session.set_represented_at_login_flags_like_cpp(
+    set_at_login_flags(
+        &mut session,
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
 
@@ -217,7 +218,8 @@ async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp(
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     set_known_spells(&mut session, vec![118, 133, 19740]);
     learn_dep_spell(&mut session, 19740);
-    session.set_represented_at_login_flags_like_cpp(
+    set_at_login_flags(
+        &mut session,
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_SPELLS_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
 
@@ -291,7 +293,7 @@ async fn login_spell_reset_relearns_quest_rewarded_spells_like_cpp() {
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(quest_id, true);
     set_known_spells(&mut session, vec![118, learned_spell_id]);
-    session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
+    set_at_login_flags(&mut session, AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
         wow_world_application::apply_represented_login_spell_reset_if_needed_like_cpp(&mut session),
@@ -336,7 +338,7 @@ async fn login_spell_reset_skips_quest_reward_spell_without_rewarded_skill_abili
         .quest_state
         .fixture_set_rewarded_quest_like_cpp(quest_id, true);
     set_known_spells(&mut session, vec![learned_spell_id]);
-    session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
+    set_at_login_flags(&mut session, AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
         wow_world_application::apply_represented_login_spell_reset_if_needed_like_cpp(&mut session)
@@ -410,7 +412,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
         3
     );
     set_known_spells(&mut session, vec![118]);
-    session.set_represented_at_login_flags_like_cpp(AT_LOGIN_RESET_SPELLS_LIKE_CPP);
+    set_at_login_flags(&mut session, AT_LOGIN_RESET_SPELLS_LIKE_CPP);
 
     assert!(
         wow_world_application::apply_represented_login_spell_reset_if_needed_like_cpp(&mut session),
@@ -458,7 +460,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
 async fn learn_talent_updates_represented_active_group_and_sends_talents_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 2, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(1);
     crate::session::hub_mut(&mut session).set_represented_bonus_talent_groups_like_cpp(1);
 
@@ -487,7 +489,7 @@ async fn learn_talent_updates_represented_active_group_and_sends_talents_like_cp
 async fn registered_learn_talent_borrows_the_supplied_process_catalog() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     let tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     let entry = crate::session::registry::get_handler(ClientOpcodes::LearnTalent).unwrap();
     assert_eq!(entry.status, SessionStatus::LoggedIn);
@@ -522,7 +524,7 @@ async fn learn_talents_delegates_each_id_as_rank_zero_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     let talent_tabs =
         install_test_talent_store(&mut session, &[(101, 0, 50_101), (202, 0, 50_202)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     session
         .handle_learn_talents(&talent_tabs, learn_talents_packet(&[101, 202]))
@@ -559,7 +561,7 @@ async fn learn_talents_delegates_each_id_as_rank_zero_like_cpp() {
 async fn learn_talent_rejects_zero_character_points_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     session.set_player_character_points_like_cpp(0);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
@@ -595,7 +597,7 @@ async fn learn_talent_rejects_unloaded_snapshot_without_sending_like_cpp() {
 async fn learn_talent_rejects_missing_talent_tab_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store_without_tab(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -613,7 +615,7 @@ async fn learn_talent_rejects_wrong_class_talent_tab_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs =
         install_test_talent_store_with_tab_class_mask(&mut session, &[(101, 0, 50_101)], 1 << 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -630,7 +632,7 @@ async fn learn_talent_rejects_wrong_class_talent_tab_like_cpp() {
 async fn learn_talent_rejects_rank_outside_cpp_max_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 9))
         .await;
@@ -647,7 +649,7 @@ async fn learn_talent_rejects_rank_outside_cpp_max_like_cpp() {
 async fn learn_talent_rejects_known_or_higher_rank_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 1, 50_101)]);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 1, 0));
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
@@ -672,7 +674,7 @@ async fn learn_talent_enforces_prereq_rank_like_cpp() {
     dependent.prereq_rank[0] = 1;
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![prereq, dependent], 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(202, 0))
         .await;
@@ -702,7 +704,7 @@ async fn learn_talent_enforces_tier_spent_points_like_cpp() {
     tier_one.tier_id = 1;
     let talent_tabs =
         install_test_talent_entries_with_tab_class_mask(&mut session, vec![filler, tier_one], 1);
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(202, 0))
         .await;
@@ -735,7 +737,7 @@ async fn learn_talent_rejects_invalid_learn_spell_trigger_like_cpp() {
         vec![talent],
         spell_store,
     );
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -762,7 +764,7 @@ async fn learn_talent_learns_active_talent_spell_and_trigger_like_cpp() {
         vec![talent],
         spell_store,
     );
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -795,7 +797,7 @@ async fn learn_talent_upgrade_removes_previous_rank_spell_and_trigger_like_cpp()
         vec![talent],
         spell_store,
     );
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -830,7 +832,7 @@ async fn learn_talent_removes_change_talent_interrupt_auras_like_cpp() {
         .get(50_101)
         .cloned()
         .expect("learned talent SpellInfo payload");
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([
         (50_101, 0),
         (90_001, 0),

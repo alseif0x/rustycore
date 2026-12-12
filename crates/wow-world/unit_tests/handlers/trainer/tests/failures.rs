@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::set_player_gold;
 use wow_constants::ClientOpcodes;
 use wow_handler::{PacketProcessing, SessionStatus};
 
@@ -10,7 +11,7 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     fixture
         .session
         .set_loot_money_persistence_test_result_like_cpp(false);
@@ -36,7 +37,7 @@ async fn missing_character_database_never_charges_grants_or_publishes() {
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
 
     trainer_buy_spell(
         &mut fixture.session,
@@ -59,7 +60,7 @@ async fn insufficient_money_uses_prepared_effective_price_without_mutation() {
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(19);
+    set_player_gold(&mut fixture.session, 19);
 
     trainer_buy_spell(
         &mut fixture.session,
@@ -249,7 +250,7 @@ async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure(
     fixture
         .session
         .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
-    fixture.session.set_player_gold_like_cpp(100);
+    set_player_gold(&mut fixture.session, 100);
     seed_feign_death(&mut fixture.session, 6);
 
     trainer_buy_spell(

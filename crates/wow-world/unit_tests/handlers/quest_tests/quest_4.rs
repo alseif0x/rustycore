@@ -530,7 +530,7 @@ async fn push_quest_to_party_grouped_receiver_wrong_class_emits_class_pair_like_
     add_active_quest(&mut session, shared_quest_id);
     let (player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
     receiver_session.sync_player_registry_state_like_cpp();
     assert_eq!(
         player_registry
@@ -581,7 +581,7 @@ async fn push_quest_to_party_grouped_receiver_wrong_race_emits_race_pair_like_cp
     add_active_quest(&mut session, shared_quest_id);
     let (player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
     receiver_session.sync_player_registry_state_like_cpp();
     assert_eq!(
         player_registry
@@ -633,7 +633,7 @@ async fn push_quest_to_party_receiver_class_precedes_race_like_cpp() {
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
     receiver_session.sync_player_registry_state_like_cpp();
 
     run_push_quest_to_party(&mut session, shared_quest_id).await;
@@ -677,7 +677,7 @@ async fn push_quest_to_party_zero_class_and_race_masks_do_not_block_like_cpp() {
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
     receiver_session.sync_player_registry_state_like_cpp();
 
     run_push_quest_to_party(&mut session, shared_quest_id).await;

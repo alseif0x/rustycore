@@ -118,7 +118,7 @@ fn canonical_game_master_bypasses_raid_group_requirement_like_cpp() {
         80,
         0,
     ));
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session
         .instances
         .set_fixture_raid_difficulty_for_test_like_cpp(3);
@@ -351,7 +351,7 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
 fn give_xp_runtime_preserves_cpp_group_rate_in_log_packet() {
     let (mut session, _, send_rx) = make_session();
     let victim = test_creature_guid(0xE1BF);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 

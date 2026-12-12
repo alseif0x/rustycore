@@ -477,10 +477,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
     session.set_represented_trade_item_like_cpp_for_test(2, item_guid);
     session.set_represented_trade_spell_like_cpp_for_test(7418, Some(item_guid));
     session.set_represented_trade_accepted_like_cpp_for_test(true);
-    assert_eq!(
-        session.resolved_represented_active_trade_partner_like_cpp(),
-        Some(Some(partner_guid))
-    );
+    assert_eq!(active_trade_partner(&session), Some(Some(partner_guid)));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
         canonical
@@ -518,10 +515,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(
-        session.resolved_represented_active_trade_partner_like_cpp(),
-        None
-    );
+    assert_eq!(active_trade_partner(&session), None);
     assert!(
         !session.set_represented_active_trade_partner_like_cpp(Some(ObjectGuid::create_player(
             1, 5_568

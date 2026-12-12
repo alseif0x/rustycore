@@ -64,7 +64,8 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
     let bag_guid = ObjectGuid::create_item(1, 93);
     let child_guid = ObjectGuid::create_item(1, 94);
     session.set_player_guid(Some(player_guid));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: bag_guid,
@@ -82,7 +83,7 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(bag.clone());
+    insert_inv_item_obj(&mut session, bag.clone());
     let mut child = session.make_inventory_item_object(
         child_guid,
         700,
@@ -93,12 +94,11 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
         0,
     );
     child.set_container_guid_and_slot(bag_guid, INVENTORY_SLOT_ITEM_START);
-    session.insert_inventory_item_object(child);
+    insert_inv_item_obj(&mut session, child);
     session.set_player_inventory_persistence_port_like_cpp(
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
-    let item = session
-        .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+    let item = get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
         .expect("bag metadata");
 
     assert!(
@@ -496,9 +496,8 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
         item.set_enchantment(EnchantmentSlot::Property0, 932, 2_000, 3);
         item.set_enchantment(EnchantmentSlot::Property1, 999, 1_000, 4);
     });
-    let mut timed_item = session
-        .resolved_inventory_item_object_like_cpp(item_guid)
-        .expect("canonical Player inventory item");
+    let mut timed_item =
+        resolved_inv_item_obj(&session, item_guid).expect("canonical Player inventory item");
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.add_enchantment_duration(
@@ -525,9 +524,7 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
         item_guid,
         &cleared,
     );
-    let item = session
-        .resolved_inventory_item_object_like_cpp(item_guid)
-        .expect("canonical Player inventory item");
+    let item = resolved_inv_item_obj(&session, item_guid).expect("canonical Player inventory item");
     assert!(!item.has_item_flag2(wow_constants::ItemFieldFlags2::EQUIPPED));
     assert_eq!(
         item.data().enchantments[EnchantmentSlot::EnhancementPermanent as usize].id,
@@ -568,15 +565,11 @@ fn committed_bank_relocation_updates_runtime_only_after_explicit_apply() {
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 703, 7_031, 4);
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid)
     );
-    assert_eq!(
-        session.represented_non_bank_item_count_like_cpp(703),
-        Some(4)
-    );
+    assert_eq!(non_bank_item_count(&session, 703), Some(4));
     assert!(apply_inv_relocation(
         &mut session,
         INVENTORY_SLOT_BAG_0,
@@ -586,20 +579,18 @@ fn committed_bank_relocation_updates_runtime_only_after_explicit_apply() {
         4,
     ));
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START).is_none()
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START,)
-            .map(|item| item.guid),
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::BANK_SLOT_ITEM_START,
+        )
+        .map(|item| item.guid),
         Some(source_guid)
     );
-    assert_eq!(
-        session.represented_non_bank_item_count_like_cpp(703),
-        Some(0)
-    );
+    assert_eq!(non_bank_item_count(&session, 703), Some(0));
 }
 #[tokio::test]
 async fn banker_activate_removes_feign_after_validation_before_open_like_cpp() {
@@ -628,10 +619,7 @@ async fn banker_activate_removes_feign_after_validation_before_open_like_cpp() {
             .contains_key(&FEIGN_SLOT)
     );
     assert!(!canonical_player_has_died_state_like_cpp(&mut session));
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(banker)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(banker));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 }
 #[tokio::test]
@@ -678,10 +666,7 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
 
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
-    assert_eq!(
-        session.player_interaction_source_guid_like_cpp(),
-        Some(banker)
-    );
+    assert_eq!(interaction_source_guid(&session), Some(banker));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
 
     autobank_item(
@@ -697,8 +682,7 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid),
         "runtime must not move when no character database can commit the plan"
@@ -775,21 +759,20 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     .await;
 
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid),
         "a failed SQL commit must not expose the planned bank location"
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START,)
-            .is_none()
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::BANK_SLOT_ITEM_START,
+        )
+        .is_none()
     );
-    assert_eq!(
-        session.represented_non_bank_item_count_like_cpp(708),
-        Some(1)
-    );
+    assert_eq!(non_bank_item_count(&session, 708), Some(1));
     assert!(session.represented_bank_item_moves_like_cpp().is_empty());
 
     let error = send_rx
@@ -843,21 +826,20 @@ async fn storage_move_unknown_preserves_runtime_and_refuses_publication() {
         "the unknown commit is the outcome of a real persistence attempt"
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(source_guid),
         "an unknown COMMIT must not expose the planned bank location"
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START,)
-            .is_none()
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::BANK_SLOT_ITEM_START,
+        )
+        .is_none()
     );
-    assert_eq!(
-        session.represented_non_bank_item_count_like_cpp(712),
-        Some(1)
-    );
+    assert_eq!(non_bank_item_count(&session, 712), Some(1));
     assert!(session.represented_bank_item_moves_like_cpp().is_empty());
 
     let refusal = send_rx

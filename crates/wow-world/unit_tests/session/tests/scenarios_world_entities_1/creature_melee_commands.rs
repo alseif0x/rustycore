@@ -193,7 +193,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
         .unwrap();
     assert_eq!(canonical_after, canonical_before);
     assert_eq!(session.player_health_like_cpp(), 95);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         session
             .view
@@ -318,7 +318,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
         .unwrap();
     assert_eq!(canonical_after, canonical_before);
     assert_eq!(session.player_health_like_cpp(), 40);
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(
         session
             .view

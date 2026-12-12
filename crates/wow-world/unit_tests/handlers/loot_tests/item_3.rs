@@ -42,10 +42,7 @@ fn loot_item_store_random_properties_are_generated_from_cpp_random_select() {
         },
     ])));
 
-    let generated = session.generate_loot_store_random_properties_with_rng_like_cpp(
-        entry.item_id,
-        &mut StdRng::seed_from_u64(1),
-    );
+    let generated = gen_loot_rand_props(&session, entry.item_id, &mut StdRng::seed_from_u64(1));
     assert_eq!(generated, LootStoreRandomProperties { id: 9001, seed: 0 });
     assert_ne!(generated.id, entry.random_properties_id);
     assert_ne!(generated.seed, entry.random_properties_seed);
@@ -90,8 +87,7 @@ fn loot_item_store_random_suffix_uses_cpp_property_points_seed() {
         },
     ])));
 
-    let generated = session
-        .generate_loot_store_random_properties_with_rng_like_cpp(25, &mut StdRng::seed_from_u64(1));
+    let generated = gen_loot_rand_props(&session, 25, &mut StdRng::seed_from_u64(1));
     assert_eq!(
         generated,
         LootStoreRandomProperties {

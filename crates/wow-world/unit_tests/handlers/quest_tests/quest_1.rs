@@ -412,7 +412,7 @@ async fn quest_giver_choose_reward_accepts_existing_reward_currency_like_cpp() {
     quest.reward_money_difficulty = 37;
     quest.reward_choice_items[0] = (currency_id, 5);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_CURRENCY_LIKE_CPP;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_currency_types_store(Arc::new(CurrencyTypesStore::from_entries([
         currency_entry_like_cpp(currency_id),
     ])));
@@ -493,7 +493,7 @@ async fn quest_giver_choose_reward_fixed_currency_rewards_like_cpp() {
     quest.reward_money_difficulty = 37;
     quest.reward_currencies[0] = currency_id;
     quest.reward_currency_amounts[0] = 7;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_currency_types_store(Arc::new(CurrencyTypesStore::from_entries([
         currency_entry_like_cpp(currency_id),
     ])));
@@ -571,7 +571,7 @@ async fn quest_giver_choose_reward_removes_timed_quest_before_rewards_like_cpp()
     let mut quest = quest_template(quest_id);
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
@@ -669,7 +669,7 @@ async fn quest_giver_choose_reward_emits_reward_skill_fields_like_cpp() {
     quest.reward_money_difficulty = 37;
     quest.reward_skill_line_id = 333;
     quest.reward_skill_points = 5;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     insert_player_quest_status_fixture_like_cpp(
         &mut session,

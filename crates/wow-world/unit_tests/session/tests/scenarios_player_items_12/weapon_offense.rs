@@ -9,7 +9,7 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
     let weapon_guid = ObjectGuid::create_item(1, 61_100);
     let weapon_id = 61_100u32;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -29,7 +29,7 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: weapon_id,
         class_id: ItemClass::Weapon as u8,
@@ -62,8 +62,9 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
         ItemContext::None,
         wow_entities::EQUIPMENT_SLOT_MAINHAND,
     );
-    session.insert_inventory_item_object(weapon);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, weapon);
+    insert_inv_item(
+        &mut session,
         wow_entities::EQUIPMENT_SLOT_MAINHAND,
         InventoryItem {
             guid: weapon_guid,
@@ -175,7 +176,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     let mainhand_id = 61_900u32;
     let offhand_id = 61_901u32;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 1, 80),
         wow_data::PlayerLevelStats {
@@ -195,7 +196,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_item_store(Arc::new(ItemStore::from_records([
         ItemRecord {
             id: mainhand_id,
@@ -266,8 +267,9 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
             ItemContext::None,
             slot,
         );
-        session.insert_inventory_item_object(item);
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item_obj(&mut session, item);
+        insert_inv_item(
+            &mut session,
             slot,
             InventoryItem {
                 guid,
@@ -428,7 +430,7 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
     let bow_guid = ObjectGuid::create_item(1, 62_000);
     let bow_id = 62_000u32;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 3, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 3, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 3, 80),
         wow_data::PlayerLevelStats {
@@ -448,7 +450,7 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 3, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 3, 80, 0);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: bow_id,
         class_id: ItemClass::Weapon as u8,
@@ -530,8 +532,9 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
         ItemContext::None,
         wow_entities::EQUIPMENT_SLOT_RANGED,
     );
-    session.insert_inventory_item_object(bow);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, bow);
+    insert_inv_item(
+        &mut session,
         wow_entities::EQUIPMENT_SLOT_RANGED,
         InventoryItem {
             guid: bow_guid,
@@ -585,7 +588,7 @@ async fn weapon_enchant_damage_adds_flat_and_shaman_totem_scaling_like_cpp() {
         let player_guid = ObjectGuid::create_player(1, 62_100 + i64::from(class));
         let weapon_guid = ObjectGuid::create_item(1, 62_100 + i64::from(class));
         session.set_player_guid(Some(player_guid));
-        session.set_loaded_player_identity_like_cpp(571, 1, class, 80, 0);
+        set_loaded_identity(&mut session, 571, 1, class, 80, 0);
         session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
             (1, class, 80),
             wow_data::PlayerLevelStats {
@@ -609,7 +612,7 @@ async fn weapon_enchant_damage_adds_flat_and_shaman_totem_scaling_like_cpp() {
             571,
             0,
         );
-        session.set_loaded_player_identity_like_cpp(571, 1, class, 80, 0);
+        set_loaded_identity(&mut session, 571, 1, class, 80, 0);
         session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
             id: weapon_id,
             class_id: ItemClass::Weapon as u8,
@@ -651,8 +654,9 @@ async fn weapon_enchant_damage_adds_flat_and_shaman_totem_scaling_like_cpp() {
             0,
             0,
         );
-        session.insert_inventory_item_object(item);
-        session.insert_inventory_item_like_cpp(
+        insert_inv_item_obj(&mut session, item);
+        insert_inv_item(
+            &mut session,
             wow_entities::EQUIPMENT_SLOT_MAINHAND,
             InventoryItem {
                 guid: weapon_guid,
@@ -680,7 +684,7 @@ async fn ranged_attack_power_auras_skip_wand_users_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 61_601);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -700,7 +704,7 @@ async fn ranged_attack_power_auras_skip_wand_users_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
 
     let mut spell_store =
         crate::selected_spell_fixtures::canonical_spell_store([(90_810, 0), (90_811, 0)]);

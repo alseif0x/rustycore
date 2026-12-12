@@ -483,8 +483,9 @@ fn represented_condition_avg_item_level_uses_runtime_item_level_like_cpp() {
         EQUIPMENT_SLOT_CHEST,
     );
     equipped_chest.set_debug_item_level(180);
-    session.insert_inventory_item_object(equipped_chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, equipped_chest);
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: equipped_chest_guid,
@@ -503,8 +504,9 @@ fn represented_condition_avg_item_level_uses_runtime_item_level_like_cpp() {
         INVENTORY_SLOT_ITEM_START,
     );
     bag_chest.set_debug_item_level(260);
-    session.insert_inventory_item_object(bag_chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, bag_chest);
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: bag_chest_guid,
@@ -604,8 +606,9 @@ fn represented_condition_avg_item_level_applies_item_bonus_level_like_cpp() {
         item_id: chest_item_id as i32,
         bonus_list_ids: vec![77, 78],
     });
-    session.insert_inventory_item_object(chest);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, chest);
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: chest_guid,

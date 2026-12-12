@@ -13,7 +13,7 @@ fn player_spell_hit_source_authority_evaluates_spell_area_quest_requirements_lik
         [test_quest_template(10_045)],
     )));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(3_518, 3_697);
-    session.set_player_zone_area_authority_complete_like_cpp(true);
+    set_zone_area_auth_complete(&mut session, true);
     session.complete_player_quest_status_authority_load_like_cpp();
     session.set_spell_area_store(Arc::new(spell_area_store_for_authority_like_cpp([
         wow_data::SpellAreaRowLikeCpp {
@@ -43,14 +43,14 @@ fn player_spell_hit_source_authority_evaluates_spell_area_quest_requirements_lik
     );
 
     session.quest_state.fixture_clear_rewarded_quests_like_cpp();
-    session.invalidate_player_quest_status_authority_like_cpp();
+    invalidate_quest_status_auth(&mut session);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "missing quest-source authority must fail closed"
     );
 
     session.complete_player_quest_status_authority_load_like_cpp();
-    session.set_player_zone_area_authority_complete_like_cpp(false);
+    set_zone_area_auth_complete(&mut session, false);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "a DB-seeded or zero terrain location must not prove the row out of scope"

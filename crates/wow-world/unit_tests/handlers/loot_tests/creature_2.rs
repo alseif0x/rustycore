@@ -56,7 +56,7 @@ async fn loot_release_keeps_unlooted_creature_loot_like_cpp() {
         !session.loot.cached_loot_contains_owner_like_cpp(loot_guid),
         "the closed session view is a discardable cache; the creature authority keeps loot"
     );
-    assert!(session.reconcile_represented_loot_cache_like_cpp(loot_guid, player_guid));
+    assert!(reconcile_loot_cache(&mut session, loot_guid, player_guid));
     assert_eq!(
         session
             .loot
@@ -134,7 +134,7 @@ async fn creature_owned_loot_release_partial_uses_canonical_is_fully_looted_like
         Some(&CreatureOwnedLoot::new(7, 0))
     );
     assert!(!canonical.is_fully_looted_like_cpp());
-    assert!(session.reconcile_represented_loot_cache_like_cpp(loot_guid, player_guid));
+    assert!(reconcile_loot_cache(&mut session, loot_guid, player_guid));
     assert_eq!(
         session
             .loot
@@ -264,7 +264,7 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
     .expect("dead creature should already own its normal corpse deadline");
 
     session.set_player_guid(Some(first_player));
-    assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, first_player));
+    assert!(reconcile_loot_cache(&mut session, owner_guid, first_player));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -293,7 +293,11 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
     assert!(!authority.is_fully_looted_like_cpp());
 
     session.set_player_guid(Some(second_player));
-    assert!(session.reconcile_represented_loot_cache_like_cpp(owner_guid, second_player));
+    assert!(reconcile_loot_cache(
+        &mut session,
+        owner_guid,
+        second_player
+    ));
     session.loot.set_active_loot_guid(owner_guid);
     let response = authoritative_test_loot_response_like_cpp(
         owner_guid,
@@ -664,15 +668,11 @@ async fn creature_skinning_loot_release_despawns_corpse_immediately_like_cpp() {
 async fn authoritative_partial_personal_creature_release_drops_cache_and_reopen_rehydrates_like_cpp()
  {
     let mut fixture = overworld_personal_loot_test_fixture_like_cpp();
-    fixture
-        .session
-        .ensure_represented_creature_kill_loot_like_cpp(fixture.owner_guid)
-        .await;
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    ensure_creature_kill_loot(&mut fixture.session, fixture.owner_guid).await;
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     let before_release = authority
         .snapshot_for_player_like_cpp(fixture.first_tapper)
         .unwrap();
@@ -683,11 +683,11 @@ async fn authoritative_partial_personal_creature_release_drops_cache_and_reopen_
         .find(|item| item.item_id == fixture.normal_item_id)
         .unwrap()
         .loot_list_id;
-    assert!(
-        fixture
-            .session
-            .reconcile_represented_loot_cache_like_cpp(fixture.owner_guid, fixture.first_tapper,)
-    );
+    assert!(reconcile_loot_cache(
+        &mut fixture.session,
+        fixture.owner_guid,
+        fixture.first_tapper,
+    ));
     let opened = authority
         .add_viewer_like_cpp(fixture.first_tapper)
         .expect("the authoritative personal pool opens");
@@ -749,15 +749,14 @@ async fn authoritative_partial_personal_creature_release_drops_cache_and_reopen_
         "C++ keeps the per-Loot was-opened state after closing the viewer"
     );
 
-    let response = fixture
-        .session
-        .represented_loot_response_for_owner_like_cpp(
-            fixture.owner_guid,
-            fixture.first_tapper,
-            false,
-        )
-        .await
-        .expect("the creature authority rehydrates a personal view");
+    let response = loot_response_for_owner(
+        &mut fixture.session,
+        fixture.owner_guid,
+        fixture.first_tapper,
+        false,
+    )
+    .await
+    .expect("the creature authority rehydrates a personal view");
     assert_eq!(response.coins, 7);
     assert!(
         fixture

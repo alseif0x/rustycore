@@ -304,7 +304,7 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
     }
     if completion_update_zone_auras {
         crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, 34);
-        session.set_player_zone_area_authority_complete_like_cpp(true);
+        set_zone_area_auth_complete(&mut session, true);
         assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
     }
     if in_raid_group {
@@ -827,9 +827,10 @@ async fn threshold_negative_outcome_like_cpp(
         .is_some(),
         "threshold fixture must use the canonical Player owner"
     );
-    session.set_player_gold_like_cpp(initial_quantity as u64);
-    assert!(
-        session.set_player_currencies_like_cpp(std::collections::HashMap::from([(
+    set_player_gold(&mut session, initial_quantity as u64);
+    assert!(set_player_currencies(
+        &mut session,
+        std::collections::HashMap::from([(
             395,
             wow_entities::PlayerCurrency {
                 state: wow_entities::PlayerCurrencyState::Unchanged,
@@ -840,8 +841,8 @@ async fn threshold_negative_outcome_like_cpp(
                 earned_quantity: 0,
                 flags: 0,
             },
-        )]))
-    );
+        )])
+    ));
     let mut faction = FactionEntry::for_test_like_cpp(7, 5);
     faction.reputation_flags[0] = ReputationFlagsLikeCpp::VISIBLE.bits();
     session.set_faction_store(Arc::new(FactionStore::from_entries([faction])));

@@ -22,20 +22,21 @@ fn repeated_login_attachment_preserves_loaded_reputation_for_final_save() {
     // The canonical Player must already carry this identity when the rows load;
     // otherwise the later unchanged-identity `send_login_sequence` ensure reads
     // a race change and reinitializes the manager.
-    session.set_loaded_player_identity_like_cpp(0, 10, 3, 80, 0);
+    set_loaded_identity(&mut session, 0, 10, 3, 80, 0);
     let mut faction = wow_data::progression_rewards::FactionEntry::for_test_like_cpp(910, 54);
     faction.reputation_race_mask[0] = 1791;
     faction.reputation_base[0] = -42000;
     session.set_faction_store(Arc::new(
         wow_data::progression_rewards::FactionStore::from_entries([faction]),
     ));
-    assert!(session.load_character_reputation_rows_like_cpp([
-        wow_progression::mgr::CharacterReputationRowLikeCpp {
+    assert!(load_char_reputation_rows(
+        &mut session,
+        [wow_progression::mgr::CharacterReputationRowLikeCpp {
             faction_id: 910,
             standing: 17,
             flags: 2,
-        },
-    ]));
+        },]
+    ));
     let before = session
         .with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).cloned())
         .unwrap()
@@ -71,13 +72,13 @@ fn repeated_login_attachment_preserves_loaded_reputation_for_final_save() {
     );
 
     // Updating only location/level/gender must not reinitialize loaded standing.
-    session.set_loaded_player_identity_like_cpp(1, 10, 3, 81, 1);
+    set_loaded_identity(&mut session, 1, 10, 3, 81, 1);
     assert_eq!(
         session.with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).unwrap().standing),
         Some(17)
     );
     // A genuinely different race still selects its initial faction state.
-    session.set_loaded_player_identity_like_cpp(1, 1, 3, 81, 1);
+    set_loaded_identity(&mut session, 1, 1, 3, 81, 1);
     assert_eq!(
         session.with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).unwrap().standing),
         Some(0)

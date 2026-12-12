@@ -5,22 +5,7 @@
   "completed_checkpoints": [
     "584:C4"
   ],
-  "legacy": [
-    {
-      "path": "crates/wow-world/src/handlers/loot_test_shims.rs",
-      "observed_lines": 432,
-      "ceiling_lines": 432,
-      "split": "cfg(test) method-syntax entry points and test-only re-exports for the loot bodies moved to wow-world-loot-ops (#1363 slices 5a-5c), mounted from handlers/mod.rs outside the loot hotspot tree, so its lines are not charged to the loot hotspot's test ceiling. 2026-10-13 #1363 slice 5c (#1381 review follow-up 1): ratcheted at the live value. It grew 354 (5a) -> 572 (5b); 5c adds the two cfg(test) CMSG_LOOT_MONEY/apply-loot-money entry points that were nested in the moved handlers/loot/handlers/money.rs and the re-exports the World loot module no longer imports, and retires 11 single-caller shims by converting their scenario call sites to free-function calls without raising the loot test ceiling, so it falls 572 -> 441. Retire the rest the same way; no growth is permitted from here. 2026-10-13 #1363 slice 7b (#1383 follow-up): marked #![cfg(test)] (it was already mounted only under #[cfg(test)]), so the classifier counts its 441 lines as test instead of production; the header was condensed so the file stays at 441. 2026-10-17 #1363 final cleanup: tightened 441 -> 434 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    },
-    {
-      "path": "crates/wow-world/src/handlers/retired_forward_test_shims.rs",
-      "observed_lines": 361,
-      "ceiling_lines": 361,
-      "split": "cfg(test) method-syntax entry points for the World split forwards and test-only bodies retired in #1363 slice 12d: the currency, instance, lifecycle, loot, interaction, player-item and gameobject split forwards whose production host impls now name the split or field, and the scenario-only taxi edge distance and map-difficulty condition reads, each kept verbatim because only the scenarios call them. Mounted from handlers/mod.rs outside the hotspot trees and marked #![cfg(test)], so its lines are not production. 2026-10-17 #1363 slice 12d: ratcheted at the live value from creation (shim physical-row convention); it retires with the other shims when the scenarios call the splits and fields directly. 2026-10-17 #1363 final cleanup: tightened 362 -> 361 to the live value (shim entry points retired at their scenario call sites, dead code and empty impls removed, or an earlier unrecorded shrink); no growth is permitted from here.",
-      "review_checkpoint": "1441:T4"
-    }
-  ],
+  "legacy": [],
   "exceptions": [],
   "generated": [],
   "vendored": [

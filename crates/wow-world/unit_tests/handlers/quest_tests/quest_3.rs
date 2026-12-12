@@ -16,7 +16,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_primary_everyone_like_c
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
     quest.quest_package_id = package_id;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(&mut session, reward_item_id, 0);
     session.set_quest_package_item_store(Arc::new(QuestPackageItemStore::from_entries([
         QuestPackageItemEntry {
@@ -114,7 +114,7 @@ async fn quest_giver_choose_reward_accepts_quest_package_fallback_like_cpp() {
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
     quest.quest_package_id = package_id;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(&mut session, reward_item_id, 0);
     session.set_quest_package_item_store(Arc::new(QuestPackageItemStore::from_entries([
         QuestPackageItemEntry {
@@ -212,7 +212,7 @@ async fn quest_giver_choose_reward_rejects_quest_package_wrong_faction_like_cpp(
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
     quest.quest_package_id = package_id;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_test_item_template_with_flags2_like_cpp(
         &mut session,
         reward_item_id,

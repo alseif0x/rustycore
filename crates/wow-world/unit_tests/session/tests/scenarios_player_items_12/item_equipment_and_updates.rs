@@ -9,7 +9,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     let item_guid = ObjectGuid::create_item(1, 61_001);
     let item_id = 61_001;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_stats(Arc::new(wow_data::PlayerStatsStore::from_entries([(
         (1, 5, 80),
         wow_data::PlayerLevelStats {
@@ -29,7 +29,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         }]),
     ));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_item_stats_store(Arc::new(ItemStatsStore::from_parts(
         [(
@@ -57,8 +57,9 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         ItemContext::None,
         wow_entities::EQUIPMENT_SLOT_CHEST,
     );
-    session.insert_inventory_item_object(item);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item_obj(&mut session, item);
+    insert_inv_item(
+        &mut session,
         wow_entities::EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: item_guid,
@@ -68,11 +69,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         },
     );
     // A post-login equip applies `_ApplyItemBonuses` to the Player owner once.
-    assert!(
-        session
-            .resolved_inventory_item_object_like_cpp(item_guid)
-            .is_some()
-    );
+    assert!(resolved_inv_item_obj(&session, item_guid).is_some());
     let changed = apply_inv_store_effects(
         &mut session,
         INVENTORY_SLOT_BAG_0,
@@ -250,7 +247,7 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
     let equipped_guid = ObjectGuid::create_item(1, 122_127);
     let backpack_guid = ObjectGuid::create_item(1, 122_128);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -271,7 +268,7 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
     );
     equipped.set_expiration(300);
     equipped.set_enchantment(EnchantmentSlot::EnhancementTemporary, 900, 12_000, 0);
-    session.insert_inventory_item_object(equipped);
+    insert_inv_item_obj(&mut session, equipped);
 
     let mut backpack = session.make_inventory_item_object(
         backpack_guid,
@@ -284,13 +281,13 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
     );
     backpack.set_expiration(600);
     backpack.set_enchantment(EnchantmentSlot::EnhancementTemporary, 901, 9_000, 0);
-    session.insert_inventory_item_object(backpack);
+    insert_inv_item_obj(&mut session, backpack);
 
-    let (item_updates, enchantment_updates) = session
-        .register_loaded_inventory_item_duration_refs_like_cpp(
-            &[equipped_guid, backpack_guid],
-            &[equipped_guid],
-        );
+    let (item_updates, enchantment_updates) = reg_loaded_item_duration_refs(
+        &mut session,
+        &[equipped_guid, backpack_guid],
+        &[equipped_guid],
+    );
 
     assert_eq!(
         item_updates,

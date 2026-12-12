@@ -178,7 +178,8 @@ fn player_spell_hit_source_authority_is_fail_closed_for_sources_and_passives_lik
     assert!(set_complete_spell_traits(&mut session, []));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_for_difficulty_like_cpp(2));
 
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: ObjectGuid::create_item(1, 90_002),

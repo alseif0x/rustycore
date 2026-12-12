@@ -230,7 +230,7 @@ fn visible_gameobjects_canonical_create_uses_viewer_dynamic_flags_like_cpp() {
     let player_position = Position::new(10.0, 10.0, 0.0, 0.0);
     let gameobject_guid = test_gameobject_guid(49_631, 49_631);
 
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_lifecycle_gameobject_on_map(
         &canonical,
@@ -674,7 +674,7 @@ fn creature_create_stats_uses_spawn_curmana_when_health_regen_disabled_like_cpp(
 fn creature_kill_reputation_mutates_and_sends_state_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
     let creature_guid = test_creature_guid(69201);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
 
     let mut faction = FactionEntry::for_test_like_cpp(7, 5);
     faction.reputation_flags[0] = ReputationFlagsLikeCpp::VISIBLE.bits();
@@ -745,7 +745,7 @@ async fn creature_kill_reputation_applies_group_rate_outside_dungeon_like_cpp() 
     let other_guid = ObjectGuid::create_player(1, 69_402);
     let creature_guid = test_creature_guid(69_401);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
@@ -799,7 +799,7 @@ async fn creature_kill_reputation_forces_full_rate_in_dungeon_like_cpp() {
     let other_guid = ObjectGuid::create_player(1, 69_404);
     let creature_guid = test_creature_guid(69_402);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {

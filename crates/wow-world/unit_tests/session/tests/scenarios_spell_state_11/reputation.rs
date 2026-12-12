@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn quest_reputation_gain_respects_no_quest_bonus_aura_gate_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.fixtures.auras.visible_auras.insert(
         1,
         reputation_aura_for_test(1, RepresentedAuraEffectLikeCpp::ModReputationGain, 25, None),
@@ -40,7 +40,7 @@ fn reputation_gain_applies_recruit_a_friend_bonus_for_non_spell_sources_like_cpp
     let player_guid = ObjectGuid::create_player(1, 1);
     let recruit_guid = ObjectGuid::create_player(1, 2);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
     session.set_reputation_rates_like_cpp(ReputationRatesLikeCpp {

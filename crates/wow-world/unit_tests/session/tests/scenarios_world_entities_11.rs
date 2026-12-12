@@ -358,9 +358,9 @@ fn player_attack_tracks_world_creature_attacker_set_like_cpp() {
 fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let victim = test_creature_guid(0xE1C1);
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_RESTED_LIKE_CPP, 70.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     install_xp_victim_like_cpp(&mut session, victim, false);
 
     assert!(!session.give_xp_runtime_like_cpp(50, victim, 1.0));

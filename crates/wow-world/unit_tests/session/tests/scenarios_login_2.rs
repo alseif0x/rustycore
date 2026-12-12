@@ -14,7 +14,7 @@ fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
     let owned_upgrade_guid = ObjectGuid::create_item(1, 90_002);
 
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     session.set_heirloom_store(Arc::new(HeirloomStore::from_entries([

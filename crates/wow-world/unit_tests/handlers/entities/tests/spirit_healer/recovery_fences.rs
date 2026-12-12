@@ -298,7 +298,7 @@ async fn recovery_fences_healer_no_corpse_keeps_source_no_save_behavior() {
         .handle_spirit_healer_activate(healer_packet(healer))
         .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(corpse_port.delete_requests(), deletes_before);
     assert_eq!(save_port.character_save_count(), 0);
     assert_eq!(item_durability(&session, item_guid), 75);
@@ -343,7 +343,10 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
     let _graveyards = install_distinct_recovery_graveyards(&mut session, corpse_guid);
     let save_port = install_applied_save(&mut session);
     let old_destination = session.player_position_like_cpp().unwrap();
-    assert!(session.set_pending_teleport_like_cpp(Some((571, old_destination))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((571, old_destination))
+    ));
     assert!(set_far_teleport_pending(&mut session, true));
 
     session

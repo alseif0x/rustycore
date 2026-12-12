@@ -32,7 +32,8 @@ async fn account_item_appearance_load_preserves_independent_query_failure_like_c
 async fn save_equipment_set_new_equipment_normalizes_and_sends_id_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let item_guid = ObjectGuid::create_item(1, 55);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         0,
         InventoryItem {
             guid: item_guid,
@@ -233,7 +234,8 @@ async fn save_equipment_set_negative_type_follows_cpp_non_equipment_branch() {
 #[tokio::test]
 async fn save_equipment_set_rejects_equipment_guid_mismatch_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         0,
         InventoryItem {
             guid: ObjectGuid::create_item(1, 55),
@@ -414,7 +416,8 @@ async fn delete_equipment_set_missing_id_is_silent_like_cpp() {
 async fn use_equipment_set_moves_direct_inventory_item_and_sends_result_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let item_guid = ObjectGuid::create_item(1, 55);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -435,16 +438,13 @@ async fn use_equipment_set_moves_direct_inventory_item_and_sends_result_like_cpp
         (0x0102_0304_0506_0708, 0)
     );
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, 0)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, 0)
             .unwrap()
             .guid,
         item_guid
     );
     assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
-            .is_none()
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START).is_none()
     );
 }
 #[tokio::test]
@@ -455,7 +455,8 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
     let entry_id = 111;
     session.set_player_guid(Some(player_guid));
     session.set_item_stats_store(Arc::new(strength_item_stats_store(entry_id, 11)));
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: item_guid,
@@ -473,7 +474,7 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
     let mut items = [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
     items[EQUIPMENT_SLOT_MAINHAND as usize] = item_guid;
 
@@ -498,7 +499,8 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
 async fn use_equipment_set_empty_slot_unequips_to_backpack_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let item_guid = ObjectGuid::create_item(1, 56);
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         1,
         InventoryItem {
             guid: item_guid,
@@ -519,14 +521,9 @@ async fn use_equipment_set_empty_slot_unequips_to_backpack_like_cpp() {
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
         (0x0102_0304_0506_0709, 0)
     );
-    assert!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, 1)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, 1).is_none());
     assert_eq!(
-        session
-            .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+        get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
             .unwrap()
             .guid,
         item_guid

@@ -303,7 +303,7 @@ pub(in crate::session::tests) fn insert_open_item_bag_with_child(
         ItemContext::None,
         bag_slot,
     );
-    session.insert_inventory_item_object(bag_item);
+    insert_inv_item_obj(session, bag_item);
 
     let child_guid = ObjectGuid::create_item(1, 1002);
     let mut child = session.make_inventory_item_object(
@@ -316,7 +316,7 @@ pub(in crate::session::tests) fn insert_open_item_bag_with_child(
         inner_slot,
     );
     child.set_container_guid_and_slot(bag_guid, bag_slot);
-    session.insert_inventory_item_object(child);
+    insert_inv_item_obj(session, child);
 
     (bag_guid, child_guid)
 }
@@ -413,7 +413,7 @@ pub(in crate::session::tests) fn insert_open_item_top_level(
     if unlocked {
         item.set_item_flag(ItemFieldFlags::UNLOCKED);
     }
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(session, item);
 }
 
 pub(in crate::session::tests) async fn assert_open_item_nested_has_loot_opens_without_internal_bag_error(
@@ -456,16 +456,12 @@ pub(in crate::session::tests) fn assert_open_item_release_destroy_nested_item_le
     let child_bag = child.bag_slot();
     let child_slot = child.slot();
 
-    let inv = session.get_inventory_item_by_pos(child_bag, child_slot);
+    let inv = get_inv_item_by_pos(&session, child_bag, child_slot);
     assert!(inv.is_some());
     assert_eq!(inv.unwrap().guid, child_guid);
 
     remove_fully_looted_item(&mut session, child_bag, child_slot, child_guid);
-    assert!(
-        session
-            .get_inventory_item_by_pos(child_bag, child_slot)
-            .is_none()
-    );
+    assert!(get_inv_item_by_pos(&session, child_bag, child_slot).is_none());
     assert!(
         !session
             .inventory

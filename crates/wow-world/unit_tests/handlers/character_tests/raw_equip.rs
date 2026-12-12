@@ -22,9 +22,7 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
         item.set_create_played_time(123);
         item.set_spell_charges(0, -2);
     });
-    let before = session
-        .resolved_inventory_item_object_like_cpp(guid)
-        .unwrap();
+    let before = resolved_inv_item_obj(&session, guid).unwrap();
     let (port, requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(outcome);
     session.set_player_inventory_persistence_port_like_cpp(port);
     while send_rx.try_recv().is_ok() {}
@@ -66,9 +64,7 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
     assert_eq!(request.destination_link.item_guid, 30_230);
     drop(recorded);
 
-    let item = session
-        .resolved_inventory_item_object_like_cpp(guid)
-        .unwrap();
+    let item = resolved_inv_item_obj(&session, guid).unwrap();
     let mut packets = Vec::new();
     let mut packet_bytes = Vec::new();
     while let Ok(bytes) = send_rx.try_recv() {
@@ -77,13 +73,11 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
     }
     if applied {
         assert!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+            get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
                 .is_none()
         );
         assert_eq!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
+            get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
                 .unwrap()
                 .guid,
             guid
@@ -110,16 +104,13 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
         assert!(send_rx.try_recv().is_err());
     } else {
         assert_eq!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
+            get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
                 .unwrap()
                 .guid,
             guid
         );
         assert!(
-            session
-                .get_inventory_item_by_pos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND)
-                .is_none()
+            get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND).is_none()
         );
         assert_eq!(item.slot(), before.slot());
         assert_eq!(item.count(), before.count());

@@ -346,9 +346,9 @@ fn overlapping_rest_flags_only_report_visible_zero_boundary_like_cpp() {
 #[test]
 fn fractional_rest_bonus_only_reports_visible_threshold_or_state_change_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_loaded_player_identity_like_cpp(1, 1, 8, 10, 0);
+    set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.load_represented_xp_rest_bonus_like_cpp(REST_STATE_NORMAL_LIKE_CPP, 0.0);
+    load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(0.5), 0);
     assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 0);
@@ -760,9 +760,8 @@ fn refresh_preserves_combined_scan_publication_and_stale_refusal() {
         (UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32) | wow_constants::unit::NPCFlags1::GOSSIP.bits(),
         0,
     ];
-    let expected_spell_click_packet = session
-        .represented_unit_packet_update_to_update_object_like_cpp(creature_guid, 571, packet_update)
-        .to_bytes();
+    let expected_spell_click_packet =
+        unit_pkt_update_to_obj(&session, creature_guid, 571, packet_update).to_bytes();
     let expected_gameobject_packet = expected_gameobject_dynamic_flags_update_like_cpp(
         gameobject_guid,
         571,

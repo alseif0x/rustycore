@@ -245,7 +245,7 @@ fn stale_player_map_key_does_not_rebind_creature_loot_authorities_like_cpp() {
 
     assert!(
         matches!(
-            session.represented_owned_loot_authority_outcome_like_cpp(owner_guid),
+            owned_loot_auth_outcome(&mut session, owner_guid),
             OwnedLootAuthorityLookupOutcomeLikeCpp::Unavailable
         ),
         "a logged-in player between maps must fail closed as unreadable, not absent"
@@ -315,7 +315,7 @@ async fn durable_item_completion_never_auto_releases_creature_or_gameobject_owne
         .unwrap();
     }
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
 
     assert!(!session.is_disconnecting());
     assert!(
@@ -402,8 +402,7 @@ async fn quest_required_creature_loot_is_not_generated_after_completion_like_cpp
     stores.insert(LootStoreKind::Creature, creature_store);
     session.set_loot_stores(Arc::new(stores));
 
-    let complete_loot = session
-        .generate_represented_creature_loot_items_for_player_like_cpp(loot_id, player_guid)
+    let complete_loot = gen_creature_loot_items(&mut session, loot_id, player_guid)
         .await
         .unwrap();
     assert!(
@@ -417,8 +416,7 @@ async fn quest_required_creature_loot_is_not_generated_after_completion_like_cpp
         .unwrap();
     status.status = crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP;
     status.objective_counts[0] = 5;
-    let incomplete_loot = session
-        .generate_represented_creature_loot_items_for_player_like_cpp(loot_id, player_guid)
+    let incomplete_loot = gen_creature_loot_items(&mut session, loot_id, player_guid)
         .await
         .unwrap();
     assert_eq!(incomplete_loot.len(), 1);
@@ -434,19 +432,19 @@ async fn represented_creature_money_uses_cpp_money_drop_rate() {
         ..LootDropRatesLikeCpp::default()
     });
 
-    let loot = session
-        .generate_represented_creature_loot_like_cpp(
-            owner_guid,
-            ObjectGuid::create_player(1, 42),
-            10,
-            25,
-            0,
-            100,
-            100,
-            0,
-        )
-        .await
-        .expect("canonical owner map allocates a LootObject");
+    let loot = gen_creature_loot(
+        &mut session,
+        owner_guid,
+        ObjectGuid::create_player(1, 42),
+        10,
+        25,
+        0,
+        100,
+        100,
+        0,
+    )
+    .await
+    .expect("canonical owner map allocates a LootObject");
 
     assert_eq!(loot.coins, 250);
     assert!(loot.items.is_empty());
@@ -457,19 +455,19 @@ async fn represented_creature_money_zero_gold_max_stays_zero_like_cpp() {
     let owner_guid = test_creature_guid(1);
     attach_loot_guid_allocator_for_owner(&mut session, owner_guid);
 
-    let loot = session
-        .generate_represented_creature_loot_like_cpp(
-            owner_guid,
-            ObjectGuid::create_player(1, 42),
-            10,
-            25,
-            0,
-            0,
-            0,
-            0,
-        )
-        .await
-        .expect("canonical owner map allocates a LootObject");
+    let loot = gen_creature_loot(
+        &mut session,
+        owner_guid,
+        ObjectGuid::create_player(1, 42),
+        10,
+        25,
+        0,
+        0,
+        0,
+        0,
+    )
+    .await
+    .expect("canonical owner map allocates a LootObject");
 
     assert_eq!(loot.coins, 0);
     assert!(loot.items.is_empty());
@@ -480,19 +478,19 @@ async fn represented_creature_loot_generation_carries_cpp_dungeon_encounter_id()
     let owner_guid = test_creature_guid(19_097);
     attach_loot_guid_allocator_for_owner(&mut session, owner_guid);
 
-    let loot = session
-        .generate_represented_creature_loot_like_cpp(
-            owner_guid,
-            ObjectGuid::create_player(1, 42),
-            10,
-            25,
-            0,
-            0,
-            0,
-            615,
-        )
-        .await
-        .expect("canonical owner map allocates a LootObject");
+    let loot = gen_creature_loot(
+        &mut session,
+        owner_guid,
+        ObjectGuid::create_player(1, 42),
+        10,
+        25,
+        0,
+        0,
+        0,
+        615,
+    )
+    .await
+    .expect("canonical owner map allocates a LootObject");
 
     assert_eq!(loot.dungeon_encounter_id, 615);
 }
@@ -500,16 +498,12 @@ async fn represented_creature_loot_generation_carries_cpp_dungeon_encounter_id()
 async fn overworld_creature_builds_independent_personal_loot_per_connected_tapper_like_cpp() {
     let mut fixture = overworld_personal_loot_test_fixture_like_cpp();
 
-    fixture
-        .session
-        .ensure_represented_creature_kill_loot_like_cpp(fixture.owner_guid)
-        .await;
+    ensure_creature_kill_loot(&mut fixture.session, fixture.owner_guid).await;
 
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     let (first_normal_slot, second_normal_slot) =
         assert_overworld_personal_loot_generation_like_cpp(&authority, &fixture);
     assert_overworld_personal_loot_claims_are_independent_like_cpp(
@@ -524,30 +518,25 @@ async fn overworld_creature_builds_independent_personal_loot_per_connected_tappe
 #[tokio::test]
 async fn cmsg_loot_unit_never_regenerates_after_creature_clear_loot_like_cpp() {
     let mut fixture = overworld_personal_loot_test_fixture_like_cpp();
-    fixture
-        .session
-        .ensure_represented_creature_kill_loot_like_cpp(fixture.owner_guid)
-        .await;
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    ensure_creature_kill_loot(&mut fixture.session, fixture.owner_guid).await;
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     mut_creature(&mut fixture.session, fixture.owner_guid, |creature| {
         creature.clear_loot_like_cpp();
     });
     let retired_generation = authority.generation_like_cpp();
 
     assert!(
-        fixture
-            .session
-            .represented_loot_response_for_owner_like_cpp(
-                fixture.owner_guid,
-                fixture.first_tapper,
-                false,
-            )
-            .await
-            .is_none()
+        loot_response_for_owner(
+            &mut fixture.session,
+            fixture.owner_guid,
+            fixture.first_tapper,
+            false,
+        )
+        .await
+        .is_none()
     );
     assert!(authority.is_retired_like_cpp());
     assert_eq!(authority.generation_like_cpp(), retired_generation);
@@ -560,15 +549,12 @@ async fn cmsg_loot_unit_never_regenerates_after_creature_clear_loot_like_cpp() {
 #[test]
 fn stale_kill_generator_cannot_install_after_creature_lifecycle_aba_like_cpp() {
     let mut fixture = overworld_personal_loot_test_fixture_like_cpp();
-    let authority = expect_found_like_cpp(
-        fixture
-            .session
-            .represented_owned_loot_authority_outcome_like_cpp(fixture.owner_guid),
-    );
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(
+        &mut fixture.session,
+        fixture.owner_guid,
+    ));
     let expected_generation = authority.generation_like_cpp();
-    let expected_revision = fixture
-        .session
-        .represented_creature_loot_state_like_cpp(fixture.owner_guid)
+    let expected_revision = creature_loot_state(&mut fixture.session, fixture.owner_guid)
         .unwrap()
         .loot_lifecycle_revision;
     let mut stale_pool = authoritative_test_loot_like_cpp(0, true);
@@ -609,8 +595,7 @@ async fn represented_creature_loot_captures_group_method_master_and_round_robin_
     attach_loot_guid_allocator_for_owner(&mut session, owner_guid);
     install_master_loot_group(&mut session, master_guid, candidate_guid);
 
-    let loot = session
-        .generate_represented_creature_loot_like_cpp(owner_guid, master_guid, 10, 25, 0, 0, 0, 0)
+    let loot = gen_creature_loot(&mut session, owner_guid, master_guid, 10, 25, 0, 0, 0, 0)
         .await
         .expect("canonical owner map allocates a LootObject");
 
@@ -671,7 +656,7 @@ async fn loot_money_non_allowed_active_creature_does_not_take_coins_like_cpp() {
     session.loot.set_active_loot_guid(loot_guid);
     insert_allowed_coin_loot_like_cpp(&mut session, loot_guid, other_guid, 7);
 
-    session.handle_loot_money(loot_money_packet()).await;
+    handle_loot_money(&mut session, loot_money_packet()).await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(player_gold(&session), 0);
@@ -841,7 +826,7 @@ async fn loot_item_creature_pickup_refreshes_canonical_owned_loot_like_cpp() {
         0,
         player_guid,
     );
-    session.refresh_represented_loot_owner_canonical_summary_like_cpp(loot_guid, player_guid);
+    refresh_loot_owner_summary(&mut session, loot_guid, player_guid);
 
     let loot = session
         .loot

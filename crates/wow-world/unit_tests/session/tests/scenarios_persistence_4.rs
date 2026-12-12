@@ -71,7 +71,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
     crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(0);
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 0, 0));
     assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 202, 1, 1));
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     set_known_spells(&mut session, vec![50_101, 60_101, 50_202]);
 
     let (state_plan, request) = talent_reset_persist_plan(&session, 42, 777, 777, 0, 123)
@@ -106,7 +106,7 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
 #[test]
 fn talent_reset_persistence_plan_carries_capped_fee_and_empty_retained_set() {
     let (mut session, _, _) = make_session();
-    session.mark_represented_talents_loaded_like_cpp();
+    mark_talents_loaded(&mut session);
     let month = 30 * 24 * 60 * 60;
     let now = 10 * month;
     set_talent_reset_state(&mut session, 500_000, now);
@@ -184,11 +184,10 @@ fn vendor_currency_purchase_plan_does_not_publish_before_commit_like_cpp() {
             flags: 0,
         },
     );
-    let runtime_before = session.player_currencies_like_cpp().unwrap();
+    let runtime_before = player_currencies(&session).unwrap();
     let mut planned = runtime_before.clone();
 
-    let gain = session
-        .plan_add_currency_vendor_like_cpp(&mut planned, 395, 3)
+    let gain = plan_add_currency_vendor(&session, &mut planned, 395, 3)
         .expect("represented vendor currency should be plannable")
         .expect("the uncapped gain should be nonzero");
     assert!(wow_entities::plan_remove_currency_like_cpp(
@@ -214,7 +213,7 @@ fn vendor_currency_purchase_plan_does_not_publish_before_commit_like_cpp() {
     );
     assert_eq!(request.rows.len(), 2);
     assert_eq!(
-        session.player_currencies_like_cpp(),
+        player_currencies(&session),
         Some(runtime_before),
         "a definite rollback or cancellation before COMMIT must leave runtime unchanged"
     );
@@ -239,10 +238,8 @@ fn vendor_currency_purchase_publishes_only_committed_plan_like_cpp() {
             flags: 0,
         },
     );
-    let mut planned = session.player_currencies_like_cpp().unwrap();
-    session
-        .plan_add_currency_vendor_like_cpp(&mut planned, 395, 3)
-        .unwrap();
+    let mut planned = player_currencies(&session).unwrap();
+    plan_add_currency_vendor(&session, &mut planned, 395, 3).unwrap();
     assert!(wow_entities::plan_remove_currency_like_cpp(
         &mut planned,
         396,
@@ -256,13 +253,12 @@ fn vendor_currency_purchase_publishes_only_committed_plan_like_cpp() {
     // This synchronous publication is the post-COMMIT half used by
     // `handle_buy_item`; no fallible/async operation separates it from the
     // durable success branch.
-    session.set_player_currencies_like_cpp(planned);
+    set_player_currencies(&mut session, planned);
 
     assert_eq!(currency_qty(&session, 395), Some(3));
     assert_eq!(currency_qty(&session, 396), Some(6));
     assert!(
-        session
-            .player_currencies_like_cpp()
+        player_currencies(&session)
             .unwrap()
             .values()
             .all(|currency| currency.state == PlayerCurrencyState::Unchanged)
@@ -420,7 +416,7 @@ fn loaded_player_aura_recreates_cast_and_unconditional_visual_provenance_like_cp
     let player_guid = ObjectGuid::create_player(1, 90_523);
     let spell_id = 20_601;
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -498,7 +494,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 90_524);
     let item_guid = ObjectGuid::create_item(1, 90_525);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -552,7 +548,8 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
         },
     ])));
 
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         EQUIPMENT_SLOT_CHEST,
         InventoryItem {
             guid: item_guid,
@@ -571,7 +568,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
         EQUIPMENT_SLOT_CHEST,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 912, 6_000, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let blocked = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(matches!(
@@ -616,7 +613,7 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
     let player_guid = ObjectGuid::create_player(1, 90_534);
     let item_guid = ObjectGuid::create_item(1, 90_535);
     session.set_player_guid(Some(player_guid));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(
         &canonical,
@@ -662,7 +659,7 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
         EQUIPMENT_SLOT_RANGED,
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 903, 6_000, 0);
-    session.insert_inventory_item_object(item);
+    insert_inv_item_obj(&mut session, item);
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
 

@@ -402,7 +402,7 @@ async fn quest_giver_choose_reward_rejects_missing_reward_item_template_like_cpp
     quest.reward_money_difficulty = 37;
     quest.reward_choice_items[0] = (reward_item_id, 1);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
         .quest_state
@@ -466,7 +466,7 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
         completion_effect: None,
         description: String::new(),
     });
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template(&mut session, required_item_id, 20, 0);
     insert_direct_inventory_item(&mut session, player_guid, 23, required_item_id, 5, 9911);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
@@ -530,7 +530,7 @@ async fn quest_giver_choose_reward_direct_choice_inventory_failure_sends_quest_f
     quest.reward_money_difficulty = 37;
     quest.reward_choice_items[0] = (reward_item_id, 1);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template_with_limit_category(
         &mut session,
         reward_item_id,
@@ -600,7 +600,7 @@ async fn quest_giver_choose_reward_fixed_reward_inventory_failure_sends_quest_fa
     quest.reward_money_difficulty = 37;
     quest.reward_items[0] = reward_item_id;
     quest.reward_amounts[0] = 1;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template_with_limit_category(
         &mut session,
         reward_item_id,
@@ -669,7 +669,7 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
     quest.reward_money_difficulty = 37;
     quest.reward_items[0] = reward_item_id;
     quest.reward_amounts[0] = 2;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template(&mut session, reward_item_id, 20, 0);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session
@@ -769,7 +769,7 @@ async fn quest_reward_item_definite_and_unknown_commit_fail_closed_before_public
         quest.reward_money_difficulty = 37;
         quest.reward_items[0] = reward_item_id;
         quest.reward_amounts[0] = 2;
-        session.set_player_gold_like_cpp(5);
+        set_player_gold(&mut session, 5);
         install_source_item_template(&mut session, reward_item_id, 20, 0);
         session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
         session
@@ -853,7 +853,7 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
     quest.reward_money_difficulty = 37;
     quest.reward_choice_items[0] = (reward_item_id, 3);
     quest.reward_choice_item_types[0] = QUEST_CHOICE_LOOT_ITEM_TYPE_ITEM_LIKE_CPP;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template(&mut session, reward_item_id, 20, 0);
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session

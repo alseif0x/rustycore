@@ -210,7 +210,7 @@ async fn selected_cast_go_uses_source_visual_and_refresh_keeps_aura_provenance()
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_871).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
     super::prepare_recovered_player_for_selected_cast_like_cpp(&mut session);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
     mark_sickness_no_threat(&mut session);
@@ -351,7 +351,7 @@ async fn unavailable_visual_rejects_before_power_and_server_cast_id_is_allocated
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_891).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
     super::prepare_recovered_player_for_selected_cast_like_cpp(&mut session);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
     install_sickness_mana_cost(&mut session);
@@ -420,7 +420,7 @@ async fn visual_override_potential_rejects_before_power_and_publication() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_901).await;
     let _packet_peer = keep_recovery_input_open(&mut session);
     super::prepare_recovered_player_for_selected_cast_like_cpp(&mut session);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 11, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
     install_source_visual(&mut session, SOURCE_VISUAL_ROW_ID);

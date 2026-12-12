@@ -35,8 +35,7 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
         corpse_despawn_at(creature)
     })
     .unwrap();
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority
         .reserve_item_for_award_like_cpp(first_guid, 0)
         .await
@@ -88,7 +87,7 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
     loot_release(&mut first, loot_release_packet(owner)).await;
     loot_release(&mut second, loot_release_packet(owner)).await;
     commit_tx.send(()).unwrap();
-    first.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut first).await;
 
     assert!(!first.is_disconnecting());
     assert!(runtime_inventory_applied.load(Ordering::Acquire));
@@ -116,8 +115,7 @@ async fn cancelled_disenchant_waiter_cannot_reopen_durable_batch_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(session.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(player_guid)
         .unwrap()

@@ -43,10 +43,10 @@ async fn quest_confirm_accept_source_item_bound_objective_dont_report_flag_sends
     set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (mut sender_session, sender_rx) = make_session();
     sender_session.set_player_guid(Some(sender_guid));
-    sender_session.set_loaded_player_name_like_cpp("Sender".to_string());
+    set_loaded_player_name(&mut sender_session, "Sender".to_string());
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     session.set_player_registry(Arc::clone(&player_registry));
-    session.set_loaded_player_name_like_cpp("Receiver".to_string());
+    set_loaded_player_name(&mut session, "Receiver".to_string());
     session.register_in_player_registry();
     sender_session.set_player_registry(Arc::clone(&player_registry));
     sender_session.register_in_player_registry();
@@ -61,7 +61,7 @@ async fn quest_confirm_accept_source_item_bound_objective_dont_report_flag_sends
 
     let (mut other_session, other_rx) = make_session();
     other_session.set_player_guid(Some(other_guid));
-    other_session.set_loaded_player_name_like_cpp("Other".to_string());
+    set_loaded_player_name(&mut other_session, "Other".to_string());
     other_session.set_player_registry(player_registry);
     other_session.register_in_player_registry();
 

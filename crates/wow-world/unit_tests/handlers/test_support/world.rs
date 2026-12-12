@@ -356,7 +356,7 @@ pub(crate) fn register_misc_test_creature(
     npc_flags: u64,
 ) {
     session.set_canonical_map_manager(shared_canonical_map_manager());
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    super::retired_forward_helpers::set_loaded_identity(session, 571, 1, 1, 80, 0);
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(
         session,
     );
@@ -507,7 +507,8 @@ pub(crate) fn insert_trade_test_item(
     item_guid: ObjectGuid,
     entry_id: u32,
 ) {
-    session.insert_inventory_item_like_cpp(
+    super::retired_forward_helpers::insert_inv_item(
+        session,
         slot,
         crate::session::InventoryItem {
             guid: item_guid,
@@ -525,7 +526,7 @@ pub(crate) fn insert_trade_test_item(
         ItemContext::None,
         slot,
     );
-    session.insert_inventory_item_object(item);
+    super::retired_forward_helpers::insert_inv_item_obj(session, item);
 }
 
 pub(crate) fn install_add_toy_item_templates(

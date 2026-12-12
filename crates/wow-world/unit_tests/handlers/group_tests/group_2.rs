@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_loaded_identity;
 
 #[tokio::test]
 async fn party_invite_low_level_friend_port_preserves_ignore_then_friend_order_like_cpp() {
@@ -26,7 +27,7 @@ async fn party_invite_low_level_friend_port_preserves_ignore_then_friend_order_l
     );
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 1, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_party_level_req_like_cpp(2);
     session.set_player_registry(player_registry);
     session.set_group_registry(
@@ -67,7 +68,7 @@ async fn party_invite_rejects_same_map_different_instances_like_cpp() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),
@@ -127,7 +128,7 @@ async fn party_invite_rejects_instance_difficulty_mismatch_like_cpp() {
     let pending_invites = Arc::new(PendingInvites::default());
 
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_represented_dungeon_difficulty_id_for_test_like_cpp(1);
     session.set_player_registry(player_registry);
     session.set_group_registry(
@@ -936,19 +937,19 @@ async fn party_invite_pending_invitee_cannot_hijack_uncreated_or_created_group_l
 
     let (mut leader_session, leader_send_rx) = make_session_with_send();
     leader_session.set_player_guid(Some(leader));
-    leader_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut leader_session, 0, 1, 1, 80, 0);
     leader_session.set_player_registry(Arc::clone(&player_registry));
     leader_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     let (mut a_session, a_send_rx) = make_session_with_send();
     a_session.set_player_guid(Some(invitee_a));
-    a_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut a_session, 0, 1, 1, 80, 0);
     a_session.set_player_registry(Arc::clone(&player_registry));
     a_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     let (mut b_session, b_send_rx) = make_session_with_send();
     b_session.set_player_guid(Some(invitee_b));
-    b_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut b_session, 0, 1, 1, 80, 0);
     b_session.set_player_registry(Arc::clone(&player_registry));
     b_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
@@ -1040,7 +1041,7 @@ async fn party_invite_not_leader_and_group_full_send_empty_name_like_cpp() {
     // 1. Non-leader member invites target -> ERR_NOT_LEADER with empty name (GroupHandler.cpp:141).
     let (mut member_session, member_send_rx) = make_session_with_send();
     member_session.set_player_guid(Some(member));
-    member_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut member_session, 0, 1, 1, 80, 0);
     member_session
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));
@@ -1064,7 +1065,7 @@ async fn party_invite_not_leader_and_group_full_send_empty_name_like_cpp() {
 
     let (mut leader_session, leader_send_rx) = make_session_with_send();
     leader_session.set_player_guid(Some(leader));
-    leader_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut leader_session, 0, 1, 1, 80, 0);
     leader_session
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));
@@ -1111,13 +1112,13 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
 
     let (mut leader_session, leader_send_rx) = make_session_with_send();
     leader_session.set_player_guid(Some(leader));
-    leader_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut leader_session, 0, 1, 1, 80, 0);
     leader_session.set_player_registry(Arc::clone(&player_registry));
     leader_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     let (mut a_session, _a_send_rx) = make_session_with_send();
     a_session.set_player_guid(Some(target_a));
-    a_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut a_session, 0, 1, 1, 80, 0);
     a_session.set_player_registry(Arc::clone(&player_registry));
     a_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
@@ -1223,7 +1224,7 @@ async fn party_invite_response_missing_leader_clears_all_pending_invites_like_cp
 
     let (mut a_session, _a_send_rx) = make_session_with_send();
     a_session.set_player_guid(Some(target_a));
-    a_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut a_session, 0, 1, 1, 80, 0);
     a_session.set_player_registry(Arc::clone(&player_registry));
     a_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
@@ -1268,7 +1269,7 @@ async fn party_invite_instance_category_mismatch_and_disband_category_preservati
 
     let (mut invitee_session, _invitee_send_rx) = make_session_with_send();
     invitee_session.set_player_guid(Some(invitee));
-    invitee_session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut invitee_session, 0, 1, 1, 80, 0);
     invitee_session.set_player_registry(Arc::clone(&player_registry));
     invitee_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 

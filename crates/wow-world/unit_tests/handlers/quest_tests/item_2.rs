@@ -17,7 +17,7 @@ async fn quest_giver_choose_reward_package_primary_inventory_failure_sends_equip
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
     quest.quest_package_id = package_id;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template_with_limit_category(
         &mut session,
         reward_item_id,
@@ -94,7 +94,7 @@ async fn quest_giver_choose_reward_package_fallback_inventory_failure_sends_equi
     quest.flags = QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;
     quest.reward_money_difficulty = 37;
     quest.quest_package_id = package_id;
-    session.set_player_gold_like_cpp(5);
+    set_player_gold(&mut session, 5);
     install_source_item_template_with_limit_category(
         &mut session,
         reward_item_id,
@@ -194,8 +194,7 @@ async fn quest_confirm_accept_source_item_start_quest_no_grant_adds_local_state_
     assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_some());
     assert_eq!(
-        session
-            .represented_inventory_item_counts_like_cpp()
+        inv_item_counts(&session)
             .expect("fixture canonical inventory owner")
             .get(&source_item_id)
             .copied()
@@ -422,7 +421,8 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
         (filler_item_id, sparse(InventoryType::NonEquip, 1, 0)),
     ])));
 
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         wow_entities::INVENTORY_SLOT_BAG_START,
         InventoryItem {
             guid: bag_guid,
@@ -440,7 +440,7 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
         ItemContext::None,
         wow_entities::INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag_item);
+    insert_inv_item_obj(&mut session, bag_item);
     for slot_offset in 0..wow_entities::INVENTORY_DEFAULT_SIZE {
         insert_direct_inventory_item(
             &mut session,
@@ -489,8 +489,7 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
     assert_eq!(child.slot(), 0);
     assert_eq!(child.count(), 3);
     assert_eq!(
-        session
-            .represented_inventory_item_counts_like_cpp()
+        inv_item_counts(&session)
             .expect("fixture canonical inventory owner")
             .get(&source_item_id)
             .copied(),
@@ -608,7 +607,8 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
         (filler_item_id, sparse(InventoryType::NonEquip, 1, 0)),
     ])));
 
-    session.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut session,
         wow_entities::INVENTORY_SLOT_BAG_START,
         InventoryItem {
             guid: bag_guid,
@@ -626,7 +626,7 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
         ItemContext::None,
         wow_entities::INVENTORY_SLOT_BAG_START,
     );
-    session.insert_inventory_item_object(bag_item);
+    insert_inv_item_obj(&mut session, bag_item);
     let mut child = session.make_inventory_item_object(
         child_guid,
         source_item_id,
@@ -637,7 +637,7 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
         0,
     );
     child.set_container_guid_and_slot(bag_guid, wow_entities::INVENTORY_SLOT_BAG_START);
-    session.insert_inventory_item_object(child);
+    insert_inv_item_obj(&mut session, child);
     for slot_offset in 0..wow_entities::INVENTORY_DEFAULT_SIZE {
         insert_direct_inventory_item(
             &mut session,
@@ -678,8 +678,7 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
     assert_eq!(child.bag_slot(), wow_entities::INVENTORY_SLOT_BAG_START);
     assert_eq!(child.slot(), 0);
     assert_eq!(
-        session
-            .represented_inventory_item_counts_like_cpp()
+        inv_item_counts(&session)
             .expect("fixture canonical inventory owner")
             .get(&source_item_id)
             .copied(),

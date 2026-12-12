@@ -884,7 +884,7 @@ async fn open_test_ae_pair_like_cpp(
             .loot
             .has_active_loot_view_owner_like_cpp(secondary_guid)
     );
-    let outcome = session.represented_owned_loot_authority_outcome_like_cpp(secondary_guid);
+    let outcome = owned_loot_auth_outcome(session, secondary_guid);
     let authority = expect_found_like_cpp(outcome);
     assert!(
         authority

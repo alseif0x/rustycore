@@ -11,7 +11,7 @@ fn difficulty_mutation_runs_once_on_active_and_detached_owner_before_save_projec
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        assert!(session.replace_player_difficulty_preferences_like_cpp(2, 15, 4));
+        assert!(replace_difficulty_prefs(&mut session, 2, 15, 4));
         let calls = std::cell::Cell::new(0);
         assert_eq!(
             session.with_owned_player_mut_like_cpp(|player| {

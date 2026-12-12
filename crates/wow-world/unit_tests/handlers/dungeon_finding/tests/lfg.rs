@@ -9,6 +9,7 @@ use crate::handlers::dungeon_finding::{
     LFG_LOCKSTATUS_MISSING_ACHIEVEMENT_LIKE_CPP, LFG_LOCKSTATUS_MISSING_ITEM_LIKE_CPP,
     LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP,
 };
+use crate::handlers::test_support::session_helpers::set_loaded_identity;
 
 #[tokio::test]
 async fn df_get_system_info_player_sends_empty_player_info_like_cpp_without_lfg_mgr() {
@@ -35,7 +36,7 @@ async fn df_get_system_info_player_sends_empty_player_info_like_cpp_without_lfg_
 #[test]
 fn lfg_lock_status_applies_access_requirement_order_like_cpp() {
     let (mut session, _send_rx) = make_session();
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     let dungeon = wow_data::LfgDungeonDataLikeCpp {
         id: 205,
         name: "Utgarde Pinnacle".to_string(),

@@ -112,7 +112,7 @@ async fn exercise(
     crate::player_inventory_test_fixture::complete_known_empty_player_currencies_like_cpp(
         &mut session,
     );
-    session.set_loaded_player_identity_like_cpp(571, 1, 5, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_position_like_cpp(position);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_chr_classes_store(Arc::new(
@@ -181,7 +181,7 @@ async fn exercise(
             p.unit_mut().set_health(500);
         })
         .unwrap();
-    assert!(session.set_pending_teleport_like_cpp(Some((571, position))));
+    assert!(set_pending_teleport(&mut session, Some((571, position))));
     assert!(set_far_teleport_pending(&mut session, true));
     session.set_state(SessionState::Transfer);
     if periodic {

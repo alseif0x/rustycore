@@ -322,8 +322,8 @@ fn session_for_chat_routing_like_cpp(
         crate::session::registry::build_dispatch_table(),
     );
     session.set_player_guid(Some(sender_guid));
-    session.set_loaded_player_name_like_cpp(format!("Player{}", sender_guid.counter()));
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_player_name(&mut session, format!("Player{}", sender_guid.counter()));
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_map_position_like_cpp(571, wow_core::Position::ZERO);
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());

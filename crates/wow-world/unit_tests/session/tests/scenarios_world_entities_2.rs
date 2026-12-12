@@ -299,7 +299,7 @@ fn update_visible_gameobjects_gm_chest_without_activation_gets_activate_like_cpp
     let quest_id = 12_547;
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
@@ -358,7 +358,7 @@ fn update_visible_gameobjects_gm_goober_without_activation_gets_activate_like_cp
     let quest_id = 12_548;
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_game_master_like_cpp(true);
+    set_player_gm(&mut session, true);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,

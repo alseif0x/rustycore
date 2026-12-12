@@ -12,7 +12,7 @@ mod ghost_visibility;
 fn creature_kill_reputation_applies_generic_and_faction_auras_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let creature_guid = test_creature_guid(69_501);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     configure_single_creature_kill_reputation_for_test(&mut session);
     session.fixtures.auras.visible_auras.insert(
         1,
@@ -68,7 +68,7 @@ fn creature_kill_reputation_applies_generic_and_faction_auras_like_cpp() {
 fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let creature_guid = test_creature_guid(69301);
-    session.set_loaded_player_identity_like_cpp(571, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_championing_faction_like_cpp(99);
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
@@ -150,7 +150,7 @@ fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_l
 fn creature_kill_reputation_respects_team_dependent_horde_branch_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let creature_guid = test_creature_guid(69202);
-    session.set_loaded_player_identity_like_cpp(571, 2, 1, 80, 0);
+    set_loaded_identity(&mut session, 571, 2, 1, 80, 0);
 
     let mut alliance_faction = FactionEntry::for_test_like_cpp(7, 5);
     alliance_faction.reputation_flags[0] = ReputationFlagsLikeCpp::VISIBLE.bits();

@@ -158,7 +158,7 @@ async fn update_keeps_delayed_teleport_for_ghost_without_emitting() {
     assert!(ensure_world_map(&mut session).is_some());
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, true);
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     session.set_represented_can_delay_teleport_like_cpp(true);
 
     session.teleport_to(571, destination).await;
@@ -437,7 +437,7 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     )
     .await;
 
-    assert!(session.player_is_alive_like_cpp());
+    assert!(player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 200);
     assert_eq!(
         session
@@ -523,7 +523,7 @@ async fn teleport_to_same_map_without_revive_flag_keeps_dead_player_like_cpp() {
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
-    assert!(!session.player_is_alive_like_cpp());
+    assert!(!player_is_alive(&session));
     assert_eq!(session.player_health_like_cpp(), 0);
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
 }
@@ -851,7 +851,7 @@ fn logout_save_snapshot_falls_back_to_session_position_without_canonical_player_
     ));
     session.set_player_level_like_cpp(42);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1234);
-    session.set_player_gold_like_cpp(5678);
+    set_player_gold(&mut session, 5678);
     session.set_player_health_like_cpp(33, 100);
     session.set_player_position_like_cpp(moved_position);
 
@@ -884,7 +884,10 @@ fn logout_save_snapshot_uses_pending_far_teleport_destination_like_cpp() {
         80,
         0,
     ));
-    assert!(session.set_pending_teleport_like_cpp(Some((0, teleport_destination))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((0, teleport_destination))
+    ));
 
     let snapshot = session
         .current_player_save_to_db_snapshot_like_cpp()
@@ -936,7 +939,10 @@ async fn periodic_player_save_defers_while_teleport_pending_like_cpp() {
     let (mut session, _, _) = make_session();
     session.core.state = SessionState::LoggedIn;
     session.set_player_save_interval_ms_like_cpp(100);
-    assert!(session.set_pending_teleport_like_cpp(Some((0, Position::new(10.0, 20.0, 30.0, 1.5)))));
+    assert!(set_pending_teleport(
+        &mut session,
+        Some((0, Position::new(10.0, 20.0, 30.0, 1.5)))
+    ));
     session.lifecycle.update_player_save_timer_like_cpp(100);
 
     session
@@ -1005,11 +1011,11 @@ fn player_currency_remove_and_save_state_match_cpp() {
     );
     assert!(!session.remove_currency(999, 1));
 
-    let mut persisted_currencies = session.player_currencies_like_cpp().unwrap();
+    let mut persisted_currencies = player_currencies(&session).unwrap();
     let request = session
         .catalogs
         .plan_player_currency_save_like_cpp(1, &mut persisted_currencies);
-    session.set_player_currencies_like_cpp(persisted_currencies);
+    set_player_currencies(&mut session, persisted_currencies);
     assert_eq!(request.rows.len(), 2);
     assert_eq!(
         session

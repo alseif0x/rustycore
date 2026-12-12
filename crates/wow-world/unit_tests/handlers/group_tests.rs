@@ -667,7 +667,7 @@ fn make_session_with_send() -> (WorldSession, flume::Receiver<Vec<u8>>) {
         send_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    session.set_loaded_player_identity_like_cpp(0, 1, 1, 80, 0);
+    set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
     (session, send_rx)
 }
 

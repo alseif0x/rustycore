@@ -69,7 +69,7 @@ impl WorldSession {
     pub(crate) fn represented_resurrection_request_like_cpp(
         &self,
     ) -> Option<PlayerResurrectionRequestLikeCpp> {
-        self.player_resurrection_state_snapshot_like_cpp()
+        wow_world_spell::player_resurrection_state_snapshot_like_cpp(self)
             .and_then(|state| state.request)
     }
     #[cfg(test)]

@@ -198,7 +198,19 @@ fn represented_loot_item_push_result_uses_realm_route_and_cpp_encounter_fields()
     let item_guid = ObjectGuid::create_item(1, 700);
     let entry = represented_loot_entry(0, 25, player_guid);
 
-    session.send_loot_item_push_result(player_guid, item_guid, &entry, 0, 0, 0, 1, 1, false, 615);
+    send_loot_item_push(
+        &session,
+        player_guid,
+        item_guid,
+        &entry,
+        0,
+        0,
+        0,
+        1,
+        1,
+        false,
+        615,
+    );
 
     assert!(instance_rx.try_recv().is_err());
     let sent = realm_rx.try_recv().unwrap();
@@ -255,8 +267,7 @@ async fn two_sessions_claim_one_authoritative_item_exactly_once_like_cpp() {
     let mut first = first_task.await.unwrap();
     let _second = second_task.await.unwrap();
     assert_eq!(grants.load(Ordering::SeqCst), 1);
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
     assert!(snapshot.loot.items[0].taken);
     assert_eq!(snapshot.loot.unlooted_count, 0);
@@ -325,14 +336,14 @@ async fn quest_bound_loot_credits_objective_without_physical_item_like_cpp() {
         status.status,
         crate::conditions::QUEST_STATUS_COMPLETE_LIKE_CPP
     );
-    assert!(!first.item_loot_quest_status_allows_like_cpp(
+    assert!(!item_loot_quest_allows(
+        &first,
         item_id,
         true,
         ItemTemplateAddonLootMetadataLikeCpp::default(),
     ));
 
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
     assert!(snapshot.loot.items[0].taken);
     assert_eq!(snapshot.loot.unlooted_count, 0);
@@ -360,7 +371,8 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
     install_quest_bound_loot_objective_like_cpp(&mut first, quest_id, item_id, 5, 6);
     install_limited_test_item_template(&mut first, item_id, 1);
     let existing_guid = ObjectGuid::create_item(1, 83_360);
-    first.insert_inventory_item_like_cpp(
+    insert_inv_item(
+        &mut first,
         INVENTORY_SLOT_ITEM_START,
         InventoryItem {
             guid: existing_guid,
@@ -378,7 +390,7 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    first.insert_inventory_item_object(existing_item);
+    insert_inv_item_obj(&mut first, existing_item);
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
@@ -398,8 +410,7 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
         status.status,
         crate::conditions::QUEST_STATUS_INCOMPLETE_LIKE_CPP
     );
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let snapshot = authority.snapshot_for_player_like_cpp(first_guid).unwrap();
     assert!(!snapshot.loot.items[0].taken);
     assert_eq!(snapshot.loot.unlooted_count, 1);
@@ -410,8 +421,7 @@ async fn item_grant_commit_unknown_quarantines_claim_and_kicks_even_when_queue_f
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority
         .reserve_item_for_award_like_cpp(first_guid, 0)
         .await
@@ -471,8 +481,7 @@ async fn failed_authoritative_item_store_rolls_back_for_retry_like_cpp() {
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
 
     loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     assert!(
         !authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -500,8 +509,7 @@ async fn stale_active_item_view_cannot_claim_replacement_generation_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let mut replacement = authoritative_test_loot_like_cpp(0, true);
     replacement.loot_guid = represented_loot_object_guid_like_cpp(owner);
     replacement.allowed_looters = vec![first_guid, second_guid];
@@ -527,8 +535,7 @@ async fn item_waiter_waking_on_replacement_rolls_back_new_generation_claim_like_
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let blocker = authority
         .reserve_item_like_cpp(first_guid, 0)
         .await
@@ -563,8 +570,7 @@ async fn cancelled_item_waiter_cannot_reopen_a_durable_claim_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             0, true,
         ));
-    let authority =
-        expect_found_like_cpp(first.represented_owned_loot_authority_outcome_like_cpp(owner));
+    let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority
         .reserve_item_for_award_like_cpp(first_guid, 0)
         .await
@@ -638,7 +644,7 @@ async fn durable_item_completion_auto_releases_only_after_items_and_coins_are_em
         .unwrap()
         .unwrap();
 
-        session.wait_for_active_loot_persistence_like_cpp().await;
+        wait_loot_persistence(&mut session).await;
 
         assert!(!session.is_disconnecting());
         assert_eq!(
@@ -705,7 +711,7 @@ async fn cancelled_item_handler_after_commit_releases_and_forces_inventory_reloa
     let _ = waiter.await;
     commit_tx.send(()).unwrap();
 
-    session.wait_for_active_loot_persistence_like_cpp().await;
+    wait_loot_persistence(&mut session).await;
 
     assert!(session.is_disconnecting());
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(owner_guid));

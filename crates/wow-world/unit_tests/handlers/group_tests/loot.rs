@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_loaded_player_name;
 
 #[test]
 fn party_update_sends_master_looter_only_for_master_loot_like_cpp() {
@@ -51,7 +52,7 @@ async fn party_invite_closed_command_channel_rolls_back_pending_like_cpp() {
     let target = ObjectGuid::create_player(1, 77);
     let target_name = format!("Player{}", target.low_value());
     session.set_player_guid(Some(inviter));
-    session.set_loaded_player_name_like_cpp("Leader".to_string());
+    set_loaded_player_name(&mut session, "Leader".to_string());
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let (target_send_tx, target_send_rx) = bounded(8);

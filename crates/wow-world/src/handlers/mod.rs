@@ -43,10 +43,6 @@ pub mod vehicle;
 pub mod void_storage;
 
 #[cfg(test)]
-mod loot_test_shims;
-#[cfg(test)]
-mod retired_forward_test_shims;
-#[cfg(test)]
 mod test_shims;
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
