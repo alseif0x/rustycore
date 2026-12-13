@@ -139,7 +139,7 @@ async fn registered_bank_slot_flag_preserves_self_admission_and_rejects_invalid_
     let entry = *registry.get(ClientOpcodes::ChangeBankBagSlotFlag).unwrap();
     let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     (entry.handler)(&mut session, &catalogs, WorldPacket::new_empty()).await;
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0));
     assert!(send_rx.try_recv().is_err());
     let guid = session.player_guid().unwrap();
     assert!(set_interaction_source(&mut session, guid));
@@ -150,7 +150,7 @@ async fn registered_bank_slot_flag_preserves_self_admission_and_rejects_invalid_
         packet.write_bit(true);
         packet.flush_bits();
         (entry.handler)(&mut session, &catalogs, packet).await;
-        assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
+        assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0));
         assert!(send_rx.try_recv().is_err());
     }
     for enabled in [true, false] {
@@ -161,7 +161,7 @@ async fn registered_bank_slot_flag_preserves_self_admission_and_rejects_invalid_
         packet.flush_bits();
         (entry.handler)(&mut session, &catalogs, packet).await;
         assert_eq!(
-            session.represented_bank_bag_slot_flag_like_cpp(2),
+            rep_bank_bag_slot_flag(&session, 2),
             Some(if enabled { 16 } else { 0 })
         );
         let bytes = send_rx.try_recv().expect("complete VALUES publication");
@@ -206,7 +206,7 @@ async fn registered_bank_slot_flag_rejects_stale_owner_without_fixture_fallback(
     packet.write_bit(true);
     packet.flush_bits();
     (entry.handler)(&mut session, &catalogs, packet).await;
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), None);
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), None);
     assert_eq!(
         canonical
             .lock()
@@ -437,7 +437,7 @@ async fn change_bank_bag_slot_flag_toggles_flag_after_banker_activation_like_cpp
     )
     .await;
 
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(16));
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(16));
     assert!(send_rx.try_recv().is_ok(), "flag update should be sent");
 
     change_bank_bag_slot_flag(
@@ -450,7 +450,7 @@ async fn change_bank_bag_slot_flag_toggles_flag_after_banker_activation_like_cpp
     )
     .await;
 
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0));
     assert!(
         send_rx.try_recv().is_ok(),
         "flag clear update should be sent"
@@ -471,7 +471,7 @@ async fn change_bank_bag_slot_flag_rejects_without_current_bank_like_cpp() {
     )
     .await;
 
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), Some(0));
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -493,7 +493,7 @@ async fn change_bank_bag_slot_flag_rejects_invalid_slot_like_cpp() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(6), Some(0));
+    assert_eq!(rep_bank_bag_slot_flag(&session, 6), Some(0));
 }
 #[tokio::test]
 async fn gossip_banker_selection_replaces_trainer_provenance_like_cpp() {

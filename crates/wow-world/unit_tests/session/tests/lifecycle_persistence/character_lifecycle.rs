@@ -4,6 +4,7 @@
 //! Character-save and logout lifecycle scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_session_realm_id;
 fn character_save_session_with_port(
     outcome: PersistenceOutcomeLikeCpp,
     guid_counter: i64,
@@ -252,7 +253,7 @@ async fn logout_buyback_clear_without_port_does_not_fabricate_durable_success_li
 #[tokio::test]
 async fn realm_character_count_refresh_reaches_the_lifecycle_port_without_database_handles() {
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
-    session.set_realm_id(12);
+    set_session_realm_id(&mut session, 12);
 
     wow_world_character::update_realm_characters(&session).await;
 

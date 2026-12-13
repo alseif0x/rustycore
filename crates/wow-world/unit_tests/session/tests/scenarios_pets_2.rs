@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    bpet_set_battle_slot, bpet_unlock_slot, rep_bpet_slot, rep_bpet_slot_locked,
+};
 
 #[tokio::test]
 async fn battle_pet_modify_name_requires_lock_and_updates_name_state_like_cpp() {
@@ -151,44 +154,32 @@ fn battle_pet_set_battle_slot_assigns_known_pet_to_valid_slot_like_cpp() {
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    assert!(session.battle_pet_set_battle_slot_like_cpp(pet_guid, 2));
-    assert_eq!(
-        session.represented_battle_pet_slot_like_cpp(2),
-        Some(pet_guid)
-    );
+    assert!(bpet_set_battle_slot(&mut session, pet_guid, 2));
+    assert_eq!(rep_bpet_slot(&session, 2), Some(pet_guid));
 
-    assert!(!session.battle_pet_set_battle_slot_like_cpp(unknown_guid, 1));
-    assert_eq!(session.represented_battle_pet_slot_like_cpp(1), None);
+    assert!(!bpet_set_battle_slot(&mut session, unknown_guid, 1));
+    assert_eq!(rep_bpet_slot(&session, 1), None);
 
-    assert!(!session.battle_pet_set_battle_slot_like_cpp(other_guid, 3));
-    assert_eq!(
-        session.represented_battle_pet_slot_like_cpp(2),
-        Some(pet_guid)
-    );
+    assert!(!bpet_set_battle_slot(&mut session, other_guid, 3));
+    assert_eq!(rep_bpet_slot(&session, 2), Some(pet_guid));
 }
 #[test]
 fn battle_pet_unlock_slot_sends_slot_update_once_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x131);
 
-    assert_eq!(
-        session.represented_battle_pet_slot_locked_like_cpp(1),
-        Some(true)
-    );
-    assert!(!session.battle_pet_unlock_slot_like_cpp(3));
+    assert_eq!(rep_bpet_slot_locked(&session, 1), Some(true));
+    assert!(!bpet_unlock_slot(&mut session, 3));
 
     session.add_represented_battle_pet_like_cpp(
         pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    assert!(session.battle_pet_set_battle_slot_like_cpp(pet_guid, 1));
-    assert!(session.battle_pet_unlock_slot_like_cpp(1));
-    assert_eq!(
-        session.represented_battle_pet_slot_locked_like_cpp(1),
-        Some(false)
-    );
-    assert!(!session.battle_pet_unlock_slot_like_cpp(1));
+    assert!(bpet_set_battle_slot(&mut session, pet_guid, 1));
+    assert!(bpet_unlock_slot(&mut session, 1));
+    assert_eq!(rep_bpet_slot_locked(&session, 1), Some(false));
+    assert!(!bpet_unlock_slot(&mut session, 1));
 
     let bytes = send_rx.try_recv().expect("slot update packet");
     assert!(send_rx.try_recv().is_err(), "unlock sends once");

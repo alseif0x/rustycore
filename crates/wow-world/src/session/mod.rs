@@ -355,6 +355,8 @@ pub(crate) use stand_state_adapter::{
 };
 mod state;
 pub use state::WorldSession;
+#[cfg(test)]
+pub(crate) use state::hub_support;
 pub(crate) use state::{
     HubMut, InventoryCxRef, LifecycleCx, QuestStateCx, QuestStateCxRef, cx_inventory_ref,
     cx_lifecycle, cx_quest_state, cx_quest_state_ref, hub_mut, hub_ref,
@@ -368,8 +370,6 @@ pub(crate) use state::{
     split_spell_state_mut, split_spell_state_ref, split_trade_mut, split_visibility_mut,
     split_visibility_ref, split_world_entities_mut, split_world_entities_ref,
 };
-#[cfg(test)]
-pub(crate) use state::{InventoryCx, cx_inventory, hub_support};
 #[cfg(test)]
 mod support_features;
 mod time_synchronization;
@@ -466,15 +466,13 @@ use wow_data::{
 #[cfg(test)]
 use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
-    BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, CinematicSequencesStore,
-    ExplorationBaseXpStoreLikeCpp, GlyphPropertiesStore, ImportPriceStores,
-    PetDefaultSpellStoreLikeCpp, PetDefaultSpellsEntryLikeCpp, PetFamilySpellStoreLikeCpp,
-    PetLevelupSpellSetLikeCpp, PetLevelupSpellStoreLikeCpp, PlayerConditionCountLikeCpp,
-    PlayerConditionSkillLikeCpp, PlayerCreateInfoCastSpellStoreLikeCpp,
-    PlayerCreateInfoCustomSpellStoreLikeCpp, ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry,
-    SpellGroupStackRuleLikeCpp, SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp,
-    SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
-    spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
+    BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, ExplorationBaseXpStoreLikeCpp,
+    GlyphPropertiesStore, PetDefaultSpellsEntryLikeCpp, PetLevelupSpellSetLikeCpp,
+    PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
+    PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
+    ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry, SpellGroupStackRuleLikeCpp,
+    SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp, SummonPropertiesEntry,
+    VehicleTemplateStoreLikeCpp, spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
 #[cfg(test)]
 use wow_entities::{

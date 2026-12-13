@@ -89,8 +89,9 @@ async fn stored_item_money_worker_requires_and_uses_the_typed_persistence_port_l
     );
 
     let requests = Arc::new(Mutex::new(Vec::new()));
-    session.set_stored_item_money_persistence_port_like_cpp(Arc::new(
-        StoredItemMoneyPortFixtureLikeCpp {
+    set_stored_item_money_port(
+        &mut session,
+        Arc::new(StoredItemMoneyPortFixtureLikeCpp {
             attempt: StoredItemMoneyPersistenceAttemptLikeCpp::Applied(
                 StoredItemMoneyPersistenceOutcomeLikeCpp {
                     criteria: None,
@@ -102,8 +103,8 @@ async fn stored_item_money_worker_requires_and_uses_the_typed_persistence_port_l
                 },
             ),
             requests: Arc::clone(&requests),
-        },
-    ));
+        }),
+    );
     let (_, _, applied_delta, notification) = session
         .persist_and_consume_stored_item_money_like_cpp(item_guid, 7, 50)
         .await
@@ -137,7 +138,7 @@ fn item_instance_guid_allocator_is_shared_across_concurrent_loot_sessions_like_c
             let start = Arc::clone(&start);
             std::thread::spawn(move || {
                 let mut session = make_session();
-                session.set_realm_id(7);
+                set_session_realm_id(&mut session, 7);
                 session.set_item_guid_generator_like_cpp(generator);
                 start.wait();
                 session
@@ -619,7 +620,7 @@ async fn durable_item_completion_auto_releases_only_after_items_and_coins_are_em
             coins,
         );
         let runtime_inventory_applied = Arc::new(AtomicBool::new(true));
-        let guard = session.begin_durable_item_loot_persistence_like_cpp();
+        let guard = begin_durable_item_loot_persistence(&session);
         super::super::spawn_loot_claim_persistence_worker_like_cpp(
             async { Ok::<(), ()>(()) },
             None,
@@ -680,7 +681,7 @@ async fn cancelled_item_handler_after_commit_releases_and_forces_inventory_reloa
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 0);
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (commit_tx, commit_rx) = tokio::sync::oneshot::channel();
-    let guard = session.begin_durable_item_loot_persistence_like_cpp();
+    let guard = begin_durable_item_loot_persistence(&session);
     let worker = super::super::spawn_loot_claim_persistence_worker_like_cpp(
         async move {
             let _ = started_tx.send(());

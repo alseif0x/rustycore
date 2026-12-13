@@ -1,6 +1,7 @@
 //! Session scenarios for zone transitions and area exploration (#1441 T4).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_exploration_base_xp_store;
 
 #[test]
 fn update_zone_coalesces_faction_to_city_zero_crossings_into_one_final_update_like_cpp() {
@@ -414,14 +415,15 @@ async fn check_area_explore_awards_exploration_xp_like_cpp() {
             flags: 0,
         },
     ])));
-    session.set_exploration_base_xp_store_like_cpp(Arc::new(
-        ExplorationBaseXpStoreLikeCpp::from_rows_like_cpp([
+    set_exploration_base_xp_store(
+        &mut session,
+        Arc::new(ExplorationBaseXpStoreLikeCpp::from_rows_like_cpp([
             wow_data::ExplorationBaseXpRowLikeCpp {
                 level: 12,
                 base_xp: 120,
             },
-        ]),
-    ));
+        ])),
+    );
     session.set_exploration_xp_rate_like_cpp(1.5);
     session.set_min_discovered_scaled_xp_ratio_like_cpp(0);
 
@@ -474,14 +476,15 @@ async fn check_area_explore_max_level_sends_zero_exploration_xp_like_cpp() {
             flags: 0,
         },
     ])));
-    session.set_exploration_base_xp_store_like_cpp(Arc::new(
-        ExplorationBaseXpStoreLikeCpp::from_rows_like_cpp([
+    set_exploration_base_xp_store(
+        &mut session,
+        Arc::new(ExplorationBaseXpStoreLikeCpp::from_rows_like_cpp([
             wow_data::ExplorationBaseXpRowLikeCpp {
                 level: 12,
                 base_xp: 120,
             },
-        ]),
-    ));
+        ])),
+    );
 
     assert!(
         session

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{canonical_player_pvp_flags, give_xp_runtime};
 
 #[test]
 fn player_attack_accepts_typed_player_victim_with_pvp_flag_snapshot_like_cpp() {
@@ -319,7 +320,7 @@ fn rested_xp_uses_configured_max_player_level_like_cpp() {
         session.represented_xp_rest_state_like_cpp(),
         REST_STATE_RESTED_LIKE_CPP
     );
-    assert!(!session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(!give_xp_runtime(&mut session, 50, victim, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 0);
 }
 #[test]
@@ -331,7 +332,7 @@ fn give_xp_uses_active_expansion_max_level_like_cpp() {
         crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
         session.set_rested_xp_config_like_cpp(80, 1.0, 1.0, 1.0);
 
-        assert!(!session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
+        assert!(!give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
         assert_eq!(session.player_xp_like_cpp(), 0);
         assert!(drain_server_packet_bytes(&send_rx).is_empty());
     }
@@ -372,7 +373,7 @@ fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     session.set_rested_xp_config_like_cpp(85, 1.0, 1.0, 1.0);
 
-    assert!(session.give_xp_runtime_like_cpp(50, ObjectGuid::EMPTY, 1.0));
+    assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 50);
 }
 #[test]
@@ -440,8 +441,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     session.set_tavern_area_trigger_store(Arc::new(outcome.store));
     session.set_state(SessionState::LoggedIn);
     assert!(
-        session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
     );
     let _ = drain_server_packet_bytes(&send_rx);
@@ -449,8 +449,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
     assert!(session.represented_is_resting_like_cpp());
     assert!(
-        !session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
     );
     assert_eq!(
@@ -467,8 +466,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
     assert!(!session.represented_is_resting_like_cpp());
     assert!(
-        session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
     );
     assert_eq!(
@@ -509,8 +507,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
     assert!(session.represented_is_resting_like_cpp());
     assert!(
-        !session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
     );
     assert_eq!(
@@ -530,8 +527,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
         "C++ RestMgr keeps PLAYER_FLAGS_RESTING while the city bit remains"
     );
     assert!(
-        session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP)),
         "C++ tavern handling restores FFA from Entered=false without consulting RestMgr"
     );
@@ -569,8 +565,7 @@ fn normal_realm_tavern_does_not_toggle_ffa_like_cpp() {
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
     assert!(
-        !session
-            .canonical_player_pvp_flags_like_cpp(guid)
+        !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
     );
 }

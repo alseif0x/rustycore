@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_player_update_state, mutate_active_player_update_state, player_has_in_pvp_flag,
+    set_player_pvp_state,
+};
 
 #[test]
 fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_like_cpp() {
@@ -78,17 +82,16 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x10), Some(1001)));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(100, 101);
     set_zone_area_auth_complete(&mut session, true);
-    session.set_player_pvp_state_like_cpp(true, true, true);
+    set_player_pvp_state(&mut session, true, true, true);
     set_player_gm(&mut session, true);
     set_player_mounted(&mut session, true);
     assert!(
-        session
-            .mutate_active_player_update_state_like_cpp(|state| {
-                state.active_local_flags = 0x11;
-                state.active_transport_server_time = 111;
-                state.multi_action_bars = 0x1f;
-            })
-            .is_some()
+        mutate_active_player_update_state(&mut session, |state| {
+            state.active_local_flags = 0x11;
+            state.active_transport_server_time = 111;
+            state.multi_action_bars = 0x1f;
+        })
+        .is_some()
     );
     session.set_player_moved_unit_guid_like_cpp(pet_guid);
     assert!(
@@ -134,10 +137,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         crate::session::hub_ref(&session).player_is_pvp_like_cpp(player_guid),
         Some(true)
     );
-    assert_eq!(
-        session.player_has_in_pvp_flag_like_cpp(player_guid),
-        Some(true)
-    );
+    assert_eq!(player_has_in_pvp_flag(&session, player_guid), Some(true));
     assert_eq!(
         crate::session::hub_ref(&session).player_is_game_master_like_cpp(),
         Some(true)
@@ -147,7 +147,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         Some((UnitFlags::PLAYER_CONTROLLED | UnitFlags::MOUNT, 1, 1.25))
     );
     assert_eq!(
-        session.active_player_update_state_like_cpp(),
+        active_player_update_state(&session),
         Some((0x11, 111, 0x1f))
     );
     assert_eq!(session.player_moved_unit_guid_like_cpp(), Some(pet_guid));
@@ -208,17 +208,16 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x20), Some(1002)));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(200, 201);
     set_zone_area_auth_complete(&mut session, true);
-    session.set_player_pvp_state_like_cpp(false, false, false);
+    set_player_pvp_state(&mut session, false, false, false);
     set_player_gm(&mut session, false);
     set_player_mounted(&mut session, false);
     assert!(
-        session
-            .mutate_active_player_update_state_like_cpp(|state| {
-                state.active_local_flags = 0x22;
-                state.active_transport_server_time = 222;
-                state.multi_action_bars = 0x2f;
-            })
-            .is_some()
+        mutate_active_player_update_state(&mut session, |state| {
+            state.active_local_flags = 0x22;
+            state.active_transport_server_time = 222;
+            state.multi_action_bars = 0x2f;
+        })
+        .is_some()
     );
     session.set_player_moved_unit_guid_like_cpp(player_guid);
     assert!(
@@ -253,10 +252,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         crate::session::hub_ref(&session).player_is_pvp_like_cpp(player_guid),
         Some(false)
     );
-    assert_eq!(
-        session.player_has_in_pvp_flag_like_cpp(player_guid),
-        Some(false)
-    );
+    assert_eq!(player_has_in_pvp_flag(&session, player_guid), Some(false));
     assert_eq!(
         crate::session::hub_ref(&session).player_is_game_master_like_cpp(),
         Some(false)
@@ -266,7 +262,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         Some((UnitFlags::PLAYER_CONTROLLED, 0, 1.75))
     );
     assert_eq!(
-        session.active_player_update_state_like_cpp(),
+        active_player_update_state(&session),
         Some((0x22, 222, 0x2f))
     );
     assert_eq!(session.player_moved_unit_guid_like_cpp(), Some(player_guid));
@@ -396,13 +392,13 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         crate::session::hub_ref(&session).player_is_pvp_like_cpp(player_guid),
         None
     );
-    assert_eq!(session.player_has_in_pvp_flag_like_cpp(player_guid), None);
+    assert_eq!(player_has_in_pvp_flag(&session, player_guid), None);
     assert_eq!(
         crate::session::hub_ref(&session).player_is_game_master_like_cpp(),
         None
     );
     assert_eq!(session.player_unit_presentation_snapshot_like_cpp(), None);
-    assert_eq!(session.active_player_update_state_like_cpp(), None);
+    assert_eq!(active_player_update_state(&session), None);
     assert_eq!(session.player_moved_unit_guid_like_cpp(), None);
     assert!(!session.set_near_teleport_pending_like_cpp(
         true,
@@ -426,17 +422,16 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(!session.set_player_vehicle_seat_state_like_cpp(None, None));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(0xdead, 0xbeef);
     set_zone_area_auth_complete(&mut session, false);
-    session.set_player_pvp_state_like_cpp(false, false, true);
+    set_player_pvp_state(&mut session, false, false, true);
     set_player_gm(&mut session, false);
     set_player_mounted(&mut session, false);
     assert!(
-        session
-            .mutate_active_player_update_state_like_cpp(|state| {
-                state.active_local_flags = 0xdead;
-                state.active_transport_server_time = -1;
-                state.multi_action_bars = 0;
-            })
-            .is_none()
+        mutate_active_player_update_state(&mut session, |state| {
+            state.active_local_flags = 0xdead;
+            state.active_transport_server_time = -1;
+            state.multi_action_bars = 0;
+        })
+        .is_none()
     );
     session.set_player_moved_unit_guid_like_cpp(ObjectGuid::EMPTY);
     assert!(

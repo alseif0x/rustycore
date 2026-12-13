@@ -1,6 +1,7 @@
 //! Player-item equipment, loading, and time-update scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::send_item_time_update_plan;
 
 #[tokio::test]
 async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
@@ -235,7 +236,7 @@ fn send_item_time_update_plan_sends_cpp_packet() {
     }
     .to_bytes();
 
-    session.send_item_time_update_plan(&update);
+    send_item_time_update_plan(&session, &update);
 
     assert_eq!(send_rx.try_recv().unwrap(), expected);
 }

@@ -113,7 +113,7 @@ async fn battle_pet_request_journal_sends_represented_pet_rows_like_cpp() {
             save_info: crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    assert!(session.battle_pet_set_battle_slot_like_cpp(pet_guid, 0));
+    assert!(bpet_set_battle_slot(&mut session, pet_guid, 0));
 
     bp_request_journal(&mut session, battle_pet_request_journal_packet()).await;
 
@@ -490,17 +490,14 @@ async fn battle_pet_set_battle_slot_assigns_known_pet_silently_like_cpp() {
     );
 
     bp_set_battle_slot(&mut session, battle_pet_set_battle_slot_packet(pet_guid, 1)).await;
-    assert_eq!(
-        session.represented_battle_pet_slot_like_cpp(1),
-        Some(pet_guid)
-    );
+    assert_eq!(rep_bpet_slot(&session, 1), Some(pet_guid));
 
     bp_set_battle_slot(
         &mut session,
         battle_pet_set_battle_slot_packet(unknown_guid, 2),
     )
     .await;
-    assert_eq!(session.represented_battle_pet_slot_like_cpp(2), None);
+    assert_eq!(rep_bpet_slot(&session, 2), None);
     assert!(send_rx.try_recv().is_err());
 }
 

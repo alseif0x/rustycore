@@ -218,7 +218,7 @@ async fn logout_releases_active_loot_views_like_cpp_remove_from_world() {
     ));
     let _ = ensure_world_map(&mut session);
     assert_eq!(
-        session.current_canonical_player_map_key_like_cpp(),
+        current_player_map_key(&session),
         Some(wow_map::MapKey::new(1, 0))
     );
     assert!(

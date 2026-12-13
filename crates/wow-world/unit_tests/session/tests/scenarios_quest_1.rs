@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::give_xp_runtime;
 
 #[tokio::test]
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
@@ -556,7 +557,7 @@ fn xp_and_consumed_rest_state_share_one_semantic_request_like_cpp() {
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     let victim = test_creature_guid(80);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
-    assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
     let request =
         session.current_player_xp_persistence_request_like_cpp(false, true, guid.counter() as u64);
@@ -578,7 +579,7 @@ fn xp_and_zero_award_rest_state_normalization_share_semantic_request_like_cpp() 
     let victim = test_creature_guid(0xE1C5);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
-    assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
     let rest_info_changed =
         session.represented_xp_rest_info_changed_since_like_cpp(old_rest_bonus, old_rest_state);
     let request = session.current_player_xp_persistence_request_like_cpp(
@@ -608,7 +609,7 @@ fn xp_and_sanitized_negative_rest_bonus_share_semantic_request_like_cpp() {
     let victim = test_creature_guid(0xE1C7);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
-    assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
     assert_eq!(
         session.represented_xp_rest_state_like_cpp(),

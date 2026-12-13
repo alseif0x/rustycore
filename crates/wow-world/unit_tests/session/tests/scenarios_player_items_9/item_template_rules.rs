@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_import_price_stores;
 
 #[test]
 fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {
@@ -226,24 +227,30 @@ fn item_buy_and_sell_price_follow_contrasted_cpp_standard_price_shape() {
             },
         ),
     ])));
-    session.set_import_price_stores(Arc::new(ImportPriceStores {
-        armor: ImportPriceArmorStore::from_entries([ImportPriceArmorEntry {
-            id: InventoryType::Chest as u32,
-            cloth_modifier: 1.0,
-            leather_modifier: 2.0,
-            chain_modifier: 3.0,
-            plate_modifier: 4.0,
-        }]),
-        quality: ImportPriceQualityStore::from_entries([ImportPriceQualityEntry {
-            id: ItemQuality::Rare as u32 + 1,
-            data: 5.0,
-        }]),
-        shield: ImportPriceShieldStore::from_entries([ImportPriceShieldEntry { id: 2, data: 9.0 }]),
-        weapon: ImportPriceWeaponStore::from_entries([
-            ImportPriceWeaponEntry { id: 3, data: 7.0 },
-            ImportPriceWeaponEntry { id: 5, data: 11.0 },
-        ]),
-    }));
+    set_import_price_stores(
+        &mut session,
+        Arc::new(ImportPriceStores {
+            armor: ImportPriceArmorStore::from_entries([ImportPriceArmorEntry {
+                id: InventoryType::Chest as u32,
+                cloth_modifier: 1.0,
+                leather_modifier: 2.0,
+                chain_modifier: 3.0,
+                plate_modifier: 4.0,
+            }]),
+            quality: ImportPriceQualityStore::from_entries([ImportPriceQualityEntry {
+                id: ItemQuality::Rare as u32 + 1,
+                data: 5.0,
+            }]),
+            shield: ImportPriceShieldStore::from_entries([ImportPriceShieldEntry {
+                id: 2,
+                data: 9.0,
+            }]),
+            weapon: ImportPriceWeaponStore::from_entries([
+                ImportPriceWeaponEntry { id: 3, data: 7.0 },
+                ImportPriceWeaponEntry { id: 5, data: 11.0 },
+            ]),
+        }),
+    );
     set_item_price_base_store(
         &mut session,
         Arc::new(ItemPriceBaseStore::from_entries([ItemPriceBaseEntry {

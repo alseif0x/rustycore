@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::canonical_player_pvp_flags;
 
 #[test]
 fn character_login_claim_allows_only_one_live_session_like_cpp() {
@@ -573,8 +574,7 @@ fn ffa_realm_login_sets_ffa_only_for_non_resting_non_gm_player_like_cpp() {
         session.set_state(SessionState::LoggedIn);
 
         assert_eq!(
-            session
-                .canonical_player_pvp_flags_like_cpp(guid)
+            canonical_player_pvp_flags(&session, guid)
                 .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP)),
             expected_ffa
         );

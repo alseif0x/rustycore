@@ -111,6 +111,7 @@ pub(crate) async fn open_go_chest(
     source: GameObjectLootSource,
 ) {
     let template_money = session
+        .catalogs
         .world_query_catalogs_like_cpp()
         .and_then(|catalogs| catalogs.gameobject.get(gameobject_guid.entry()))
         .map(|row| (row.min_money, row.max_money))
@@ -136,6 +137,7 @@ pub(crate) async fn gen_go_chest_loot(
     allowed_looters: &[ObjectGuid],
 ) -> Option<CreatureLoot> {
     let template_money = session
+        .catalogs
         .world_query_catalogs_like_cpp()
         .and_then(|catalogs| catalogs.gameobject.get(gameobject_guid.entry()))
         .map(|row| (row.min_money, row.max_money))

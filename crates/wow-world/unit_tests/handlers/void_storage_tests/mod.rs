@@ -116,9 +116,10 @@ fn make_void_storage_session() -> (
     ));
     session.set_player_faction_template_like_cpp(35);
     set_loaded_player_flags(&mut session, PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP);
-    session.set_void_storage_item_id_generator_like_cpp(Arc::new(
-        VoidStorageItemIdGeneratorLikeCpp::new(100),
-    ));
+    set_void_storage_id_gen(
+        &mut session,
+        Arc::new(VoidStorageItemIdGeneratorLikeCpp::new(100)),
+    );
     wow_world_character::mark_represented_void_storage_loaded_like_cpp(&mut session);
     let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 10)));
     session.set_canonical_map_manager(Arc::clone(&canonical));

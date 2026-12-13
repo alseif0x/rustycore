@@ -292,7 +292,7 @@ async fn item_template_addon_port_preserves_found_rows_and_request_order() {
         )],
     );
     let (mut session, _send_rx) = make_session();
-    session.set_item_template_addon_catalog_persistence_port_like_cpp(fixture.clone());
+    set_item_template_addon_port(&mut session, fixture.clone());
 
     assert_eq!(
         wow_world_loot_ops::load_item_template_addon_money_loot_like_cpp(&session, 1001).await,
@@ -337,7 +337,7 @@ async fn item_template_addon_port_preserves_absent_malformed_and_failed_defaults
         ],
     );
     let (mut session, _send_rx) = make_session();
-    session.set_item_template_addon_catalog_persistence_port_like_cpp(fixture);
+    set_item_template_addon_port(&mut session, fixture);
 
     for item_entry in [2001, 2002, 2003] {
         assert_eq!(

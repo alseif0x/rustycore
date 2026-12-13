@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_has_title, rep_learn_title, rep_set_chosen_title,
+};
 
 #[test]
 fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_like_cpp() {
@@ -180,13 +183,13 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
     );
 
     assert!(session.replace_player_taxi_state_like_cpp(owned_taxi.clone()));
-    session.represented_learn_title_like_cpp(42);
-    session.represented_set_chosen_title_like_cpp(42);
+    rep_learn_title(&mut session, 42);
+    rep_set_chosen_title(&mut session, 42);
     assert_eq!(
         crate::session::hub_ref(&session).player_taxi_state_snapshot_like_cpp(),
         Some(owned_taxi.clone())
     );
-    assert!(session.represented_has_title_like_cpp(42));
+    assert!(rep_has_title(&session, 42));
     assert_eq!(session.represented_chosen_title_like_cpp(), 42);
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -200,7 +203,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         crate::session::hub_ref(&session).player_taxi_state_snapshot_like_cpp(),
         Some(owned_taxi.clone())
     );
-    assert!(session.represented_has_title_like_cpp(42));
+    assert!(rep_has_title(&session, 42));
 
     let replacement_taxi =
         wow_entities::PlayerTaxiState::from_represented_parts_like_cpp(vec![90], None, 0, false);
@@ -223,10 +226,10 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         crate::session::hub_ref(&session).player_taxi_state_snapshot_like_cpp(),
         None
     );
-    assert!(!session.represented_has_title_like_cpp(42));
+    assert!(!rep_has_title(&session, 42));
     assert!(!session.replace_player_taxi_state_like_cpp(owned_taxi));
-    session.represented_learn_title_like_cpp(42);
-    session.represented_set_chosen_title_like_cpp(42);
+    rep_learn_title(&mut session, 42);
+    rep_set_chosen_title(&mut session, 42);
     assert_eq!(
         canonical
             .lock()

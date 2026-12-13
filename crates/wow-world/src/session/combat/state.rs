@@ -21,7 +21,3 @@ impl WorldSession {
         self.view.is_ffa_pvp_realm_like_cpp = is_ffa_pvp_realm;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/combat/state/f3_shims.rs"]
-mod f3_shims;

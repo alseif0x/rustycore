@@ -183,7 +183,7 @@ async fn buy_bank_slot_buys_next_slot_and_spends_money_like_cpp() {
 
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
-    assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 1);
+    assert_eq!(player_bank_bag_slot_count(&session), 1);
     assert_eq!(player_gold(&session), 50);
     assert!(
         send_rx.try_recv().is_ok(),
@@ -214,7 +214,7 @@ async fn buy_bank_slot_definite_rollback_keeps_runtime_and_packets_unchanged_lik
 
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
-    assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
+    assert_eq!(player_bank_bag_slot_count(&session), 0);
     assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -238,7 +238,7 @@ async fn buy_bank_slot_rejects_non_banker_like_cpp() {
 
     buy_bank_slot(&mut session, BuyBankSlot { guid: creature }).await;
 
-    assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 0);
+    assert_eq!(player_bank_bag_slot_count(&session), 0);
     assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
 }
@@ -251,7 +251,7 @@ async fn buy_bank_slot_rejects_missing_price_like_cpp() {
 
     buy_bank_slot(&mut session, BuyBankSlot { guid: banker }).await;
 
-    assert_eq!(session.player_bank_bag_slot_count_like_cpp(), 2);
+    assert_eq!(player_bank_bag_slot_count(&session), 2);
     assert_eq!(player_gold(&session), 150);
     assert!(send_rx.try_recv().is_err());
 }
@@ -688,7 +688,7 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
         Some(source_guid),
         "runtime must not move when no character database can commit the plan"
     );
-    assert!(session.represented_bank_item_moves_like_cpp().is_empty());
+    assert!(rep_bank_item_moves(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[test]
@@ -775,7 +775,7 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
         .is_none()
     );
     assert_eq!(non_bank_item_count(&session, 708), Some(1));
-    assert!(session.represented_bank_item_moves_like_cpp().is_empty());
+    assert!(rep_bank_item_moves(&session).is_empty());
 
     let error = send_rx
         .try_recv()
@@ -842,7 +842,7 @@ async fn storage_move_unknown_preserves_runtime_and_refuses_publication() {
         .is_none()
     );
     assert_eq!(non_bank_item_count(&session, 712), Some(1));
-    assert!(session.represented_bank_item_moves_like_cpp().is_empty());
+    assert!(rep_bank_item_moves(&session).is_empty());
 
     let refusal = send_rx
         .try_recv()
@@ -877,7 +877,7 @@ async fn autostore_missing_bank_item_does_not_record_unapplied_move_like_cpp() {
     )
     .await;
 
-    assert!(session.represented_bank_item_moves_like_cpp().is_empty());
+    assert!(rep_bank_item_moves(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -907,7 +907,7 @@ async fn auto_bank_item_rejects_without_current_bank_like_cpp() {
     )
     .await;
 
-    assert!(session.represented_bank_item_moves_like_cpp().is_empty());
+    assert!(rep_bank_item_moves(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 

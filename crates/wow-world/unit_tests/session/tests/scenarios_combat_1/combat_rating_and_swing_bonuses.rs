@@ -1,9 +1,10 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::combat_rating_multiplier;
 
 #[test]
 fn combat_rating_multiplier_uses_gt_table_like_cpp() {
     let (mut session, _, _) = make_session();
-    assert_eq!(session.combat_rating_multiplier_like_cpp(80, 8), 1.0);
+    assert_eq!(combat_rating_multiplier(&session, 80, 8), 1.0);
 
     let mut columns = [0.0f32; wow_data::CombatRatingsGameTableLikeCpp::VALUE_COLUMN_COUNT];
     columns[wow_data::CombatRatingsEntryLikeCpp::CRIT_MELEE] = 45.905987;
@@ -14,10 +15,10 @@ fn combat_rating_multiplier_uses_gt_table_like_cpp() {
         ]),
     ));
 
-    assert!((session.combat_rating_multiplier_like_cpp(1, 8) - (1.0 / 45.905987)).abs() < 0.00001);
-    assert!((session.combat_rating_multiplier_like_cpp(1, 2) - (1.0 / 45.250187)).abs() < 0.00001);
+    assert!((combat_rating_multiplier(&session, 1, 8) - (1.0 / 45.905987)).abs() < 0.00001);
+    assert!((combat_rating_multiplier(&session, 1, 2) - (1.0 / 45.250187)).abs() < 0.00001);
     assert_eq!(
-        session.combat_rating_multiplier_like_cpp(1, 23),
+        combat_rating_multiplier(&session, 1, 23),
         1.0,
         "C++ ratings without a CombatRatings column use default multiplier"
     );

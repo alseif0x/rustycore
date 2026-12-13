@@ -514,12 +514,7 @@ pub(super) fn attach_stat_update_player_with_mana_and_health(
     );
     if identity.1 != 0 && identity.2 != 0 && identity.3 != 0 {
         set_loaded_identity(
-            session,
-            identity.0,
-            identity.1,
-            identity.2,
-            identity.3,
-            identity.4,
+            session, identity.0, identity.1, identity.2, identity.3, identity.4,
         );
     }
 }
@@ -756,12 +751,13 @@ pub(super) fn make_bank_slot_session(
         0,
     ));
     session.set_player_faction_template_like_cpp(1);
-    session.set_bank_bag_slot_prices_store(Arc::new(
-        wow_data::BankBagSlotPricesStore::from_entries([
+    set_bank_bag_slot_prices_store(
+        &mut session,
+        Arc::new(wow_data::BankBagSlotPricesStore::from_entries([
             wow_data::BankBagSlotPricesEntry { id: 1, cost: 100 },
             wow_data::BankBagSlotPricesEntry { id: 2, cost: 200 },
-        ]),
-    ));
+        ])),
+    );
     set_player_gold(&mut session, 150);
     set_bank_bag_slots(&mut session, 0);
     (session, send_rx, canonical)

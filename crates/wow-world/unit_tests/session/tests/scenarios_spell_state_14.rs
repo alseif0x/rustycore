@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_pet_guid;
 
 #[test]
 fn load_represented_pet_aura_rows_filters_unknown_spell_like_cpp() {
@@ -425,9 +426,7 @@ fn resummon_pet_validates_action_bar_spells_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    let pet_guid = session
-        .represented_pet_guid_like_cpp()
-        .expect("represented active pet guid");
+    let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     let manager = canonical.lock().unwrap();
     let pet = manager
         .find_map(571, 0)

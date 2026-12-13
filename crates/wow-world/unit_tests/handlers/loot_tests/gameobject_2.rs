@@ -429,12 +429,7 @@ fn gameobject_loot_distance_uses_display_box_when_db2_exists_like_cpp() {
         Position::ZERO,
         GAMEOBJECT_TYPE_CHEST as u8,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
-        gameobject_guid,
-        77,
-        1.0,
-        [0.0, 0.0, 0.0, 1.0],
-    );
+    record_go_display_model(&mut session, gameobject_guid, 77, 1.0, [0.0, 0.0, 0.0, 1.0]);
     session.set_gameobject_display_info_store(Arc::new(
         wow_data::GameObjectDisplayInfoStore::from_entries([
             wow_data::GameObjectDisplayInfoEntry {

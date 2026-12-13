@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    set_pet_default_spell_store, set_pet_family_spell_store, set_pet_levelup_spell_store,
+};
 
 #[test]
 fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
@@ -827,7 +830,10 @@ fn pet_levelup_spell_list_returns_none_without_store_like_cpp() {
 #[test]
 fn pet_levelup_spell_list_matches_family_multimap_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_pet_levelup_spell_store(Arc::new(test_pet_levelup_spell_store_like_cpp()));
+    set_pet_levelup_spell_store(
+        &mut session,
+        Arc::new(test_pet_levelup_spell_store_like_cpp()),
+    );
 
     let spells = session
         .pet_levelup_spell_list_like_cpp(44)
@@ -847,7 +853,10 @@ fn pet_default_spells_entry_returns_none_without_store_like_cpp() {
 #[test]
 fn pet_default_spells_entry_matches_template_spells_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_pet_default_spell_store(Arc::new(test_pet_default_spell_store_like_cpp()));
+    set_pet_default_spell_store(
+        &mut session,
+        Arc::new(test_pet_default_spell_store_like_cpp()),
+    );
 
     let entry = session
         .pet_default_spells_entry_like_cpp(500)
@@ -864,7 +873,10 @@ fn pet_family_spells_return_none_without_store_like_cpp() {
 #[test]
 fn pet_family_spells_match_passive_family_store_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_pet_family_spell_store(Arc::new(test_pet_family_spell_store_like_cpp()));
+    set_pet_family_spell_store(
+        &mut session,
+        Arc::new(test_pet_family_spell_store_like_cpp()),
+    );
 
     assert_eq!(session.pet_family_spells_like_cpp(44), Some(vec![800]));
     assert!(session.pet_family_spells_like_cpp(45).is_none());

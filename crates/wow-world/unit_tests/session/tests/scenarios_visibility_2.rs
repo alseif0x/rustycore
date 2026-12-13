@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::record_go_display_model;
 
 #[tokio::test]
 async fn force_update_visibility_repopulates_client_guids_after_login_clear_like_cpp() {
@@ -143,7 +144,8 @@ async fn far_sight_update_visibility_uses_represented_seer_position_like_cpp() {
         visible_position,
         3,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
+    record_go_display_model(
+        &mut session,
         visible_go_guid,
         7492,
         1.0,

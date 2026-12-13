@@ -96,7 +96,9 @@ impl WorldEntitiesHostLikeCpp for WorldSession {
     ) -> Option<UnitPvpFlags> {
         #[cfg(test)]
         if self.core.player_handle_like_cpp.is_none() {
-            return player_guid.and_then(|guid| self.canonical_player_pvp_flags_like_cpp(guid));
+            return player_guid.and_then(|guid| {
+                crate::session::hub_ref(self).canonical_player_pvp_flags_like_cpp(guid)
+            });
         }
         let _ = player_guid;
         None

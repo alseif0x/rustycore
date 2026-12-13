@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::record_go_override;
 
 #[test]
 fn gameobject_use_goober_multi_interact_matches_cpp_per_player_branch() {
@@ -568,7 +569,7 @@ async fn gameobject_override_flags_restore_after_generic_just_deactivated_despaw
     session.set_state(SessionState::LoggedIn);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 250);
-    session.record_represented_gameobject_override_like_cpp(gameobject_guid, 0, 0, true);
+    record_go_override(&mut session, gameobject_guid, 0, 0, true);
     let state = session
         .world_entities
         .ensure_represented_gameobject_use_state_like_cpp(gameobject_guid);
@@ -600,7 +601,7 @@ async fn gameobject_without_override_source_does_not_restore_false_zero_like_cpp
     session.set_state(SessionState::LoggedIn);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 251);
-    session.record_represented_gameobject_override_like_cpp(gameobject_guid, 0, 0, false);
+    record_go_override(&mut session, gameobject_guid, 0, 0, false);
     let state = session
         .world_entities
         .ensure_represented_gameobject_use_state_like_cpp(gameobject_guid);

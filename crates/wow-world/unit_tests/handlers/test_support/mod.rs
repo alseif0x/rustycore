@@ -29,6 +29,7 @@ mod session_helpers_4;
 mod session_helpers_5;
 pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_2;
+pub(crate) mod session_shim_helpers_3;
 pub(crate) mod spell_exec_helpers;
 pub(crate) mod spellbook_helpers;
 pub(crate) mod split_forward_helpers;
@@ -108,6 +109,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_helpers_5::*;
     pub(crate) use super::session_shim_helpers_1::*;
     pub(crate) use super::session_shim_helpers_2::*;
+    pub(crate) use super::session_shim_helpers_3::*;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;
@@ -256,10 +258,7 @@ pub(crate) mod session_helpers {
     pub(crate) fn query_cx(
         session: &mut crate::session::WorldSession,
     ) -> wow_world_character::CharacterQueryHandlerCxLikeCpp<'_> {
-        let catalogs = session
-            .world_query_catalogs_like_cpp()
-            .cloned()
-            .unwrap_or_default();
+        let catalogs = world_query_catalogs(&session).cloned().unwrap_or_default();
         let (lifecycle, hub) = crate::session::split_lifecycle_mut(session);
         wow_world_character::CharacterQueryHandlerCxLikeCpp::new(
             hub,

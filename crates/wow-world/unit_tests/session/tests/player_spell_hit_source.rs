@@ -6,6 +6,7 @@
 //! its own bounded file. The scenarios and their registrations are unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
 
 fn player_target_aura_spell_info_fixture_like_cpp(spell_id: i32, aura_types: &[i32]) -> SpellInfo {
     SpellInfo {
@@ -96,13 +97,10 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
         Arc::new(BTreeSet::new()),
         Arc::new(BTreeSet::new()),
     );
-    assert!(
-        session.complete_represented_battle_pet_slot_authority_load_like_cpp([
-            (0, None, true),
-            (1, None, true),
-            (2, None, true),
-        ])
-    );
+    assert!(complete_bpet_slot_load(
+        session,
+        [(0, None, true), (1, None, true), (2, None, true),]
+    ));
     wow_world_lifecycle::begin_represented_character_pet_authority_load_like_cpp(session);
     assert_eq!(
         session.load_represented_pet_stable_rows_like_cpp(

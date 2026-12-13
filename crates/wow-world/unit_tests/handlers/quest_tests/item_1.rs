@@ -19,7 +19,7 @@ async fn quest_source_item_addon_port_preserves_lookup_and_zero_cache_like_cpp()
         },
     ]);
     let (mut session, _send_rx) = make_session();
-    session.set_item_template_addon_catalog_persistence_port_like_cpp(port.clone());
+    set_item_template_addon_port(&mut session, port.clone());
 
     assert_eq!(
         wow_world_quest::quest_source_item_quest_log_item_id_like_cpp(&mut session, 1001).await,

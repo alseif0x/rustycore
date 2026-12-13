@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{bpet_unlock_slot, complete_bpet_slot_load};
 
 #[test]
 fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_like_cpp() {
@@ -39,7 +40,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         Some(true)
     );
 
-    assert!(session.battle_pet_unlock_slot_like_cpp(0));
+    assert!(bpet_unlock_slot(&mut session, 0));
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player
             .unit()
@@ -50,13 +51,10 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         "battle-pet slot mutations must revoke the canonical proof immediately"
     );
     assert!(!session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
-    assert!(
-        session.complete_represented_battle_pet_slot_authority_load_like_cpp([
-            (0, None, true),
-            (1, None, true),
-            (2, None, true),
-        ])
-    );
+    assert!(complete_bpet_slot_load(
+        &mut session,
+        [(0, None, true), (1, None, true), (2, None, true),]
+    ));
     assert_eq!(
         session.sync_player_spell_hit_aura_authority_to_canonical_like_cpp(),
         Some(true)

@@ -257,7 +257,7 @@ fn homebind_retry_refreshes_zone_when_saved_coordinates_already_match_like_cpp()
             Some((12, 12))
         );
         assert_eq!(
-            session.current_canonical_player_map_key_like_cpp(),
+            current_player_map_key(&session),
             Some(wow_map::MapKey::new(1, 0))
         );
     });

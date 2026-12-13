@@ -44,7 +44,3 @@ impl crate::session::InventoryCxRef<'_> {
         self.lifecycle.take_durable_item_loot_completions_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/persistence/f3_shims.rs"]
-mod f3_shims;

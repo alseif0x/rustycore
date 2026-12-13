@@ -27,7 +27,3 @@ impl WorldSession {
         self.core.mmap_pathfinder_like_cpp = Some(pathfinder);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/instances/map_resolution/f3_shims.rs"]
-mod f3_shims;

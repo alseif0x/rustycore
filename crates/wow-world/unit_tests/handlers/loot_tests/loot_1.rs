@@ -14,7 +14,7 @@ fn map_owned_loot_guid_sequence_is_shared_across_owner_kinds_like_cpp() {
     let mut session = make_session();
     let map_id = 571;
     let realm_id = 7;
-    session.set_realm_id(realm_id);
+    set_session_realm_id(&mut session, realm_id);
     let shared_owner_counter = 19_700;
     let creature_owner = ObjectGuid::create_world_object(
         HighGuid::Creature,
@@ -107,7 +107,7 @@ fn loot_guid_allocator_refuses_different_owner_map_without_advancing_like_cpp() 
 #[test]
 fn personal_loot_pools_receive_distinct_map_owned_guids_like_cpp() {
     let mut session = make_session();
-    session.set_realm_id(7);
+    set_session_realm_id(&mut session, 7);
     let owner_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 9, 571, 7, 606, 19_704);
     let first_player = ObjectGuid::create_player(1, 42);

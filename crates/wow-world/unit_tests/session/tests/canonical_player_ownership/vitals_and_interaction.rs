@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::give_xp_runtime;
 
 #[test]
 fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
@@ -518,7 +519,7 @@ fn canonical_player_progression_follows_active_detached_and_stale_handle_ownersh
     assert!(!crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1));
     assert!(!crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(2));
     assert!(!session.set_player_character_points_like_cpp(3));
-    assert!(!session.give_xp_runtime_like_cpp(10, ObjectGuid::EMPTY, 1.0));
+    assert!(!give_xp_runtime(&mut session, 10, ObjectGuid::EMPTY, 1.0));
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
     assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
     assert_eq!(

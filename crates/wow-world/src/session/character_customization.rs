@@ -33,7 +33,3 @@ impl WorldSession {
         canonical.expect("test Player title owner must resolve")
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/character_customization/test_only.rs"]
-mod test_only;

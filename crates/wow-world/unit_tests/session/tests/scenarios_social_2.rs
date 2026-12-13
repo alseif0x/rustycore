@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::give_xp_runtime;
 
 #[test]
 fn canonical_current_expansion_raid_group_allows_entry_like_cpp() {
@@ -356,7 +357,7 @@ fn give_xp_runtime_preserves_cpp_group_rate_in_log_packet() {
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     let group_rate = 1.166;
-    assert!(session.give_xp_runtime_like_cpp(50, victim, group_rate));
+    assert!(give_xp_runtime(&mut session, 50, victim, group_rate));
     assert_eq!(session.player_xp_like_cpp(), 50);
 
     let packets = drain_server_packet_bytes(&send_rx);

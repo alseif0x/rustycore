@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    player_difficulty_prefs_snapshot, record_go_display_model,
+};
 
 #[test]
 fn represented_failed_map_difficulty_x_condition_matches_cpp_first_failed_order() {
@@ -428,7 +431,8 @@ async fn update_visibility_uses_map_sources_without_world_db_like_cpp() {
         Position::new(30.0, 30.0, 0.0, 0.0),
         3,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
+    record_go_display_model(
+        &mut session,
         gameobject_guid,
         7002,
         1.0,
@@ -693,10 +697,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
 
     assert!(replace_difficulty_prefs(&mut session, 2, 15, 4));
     assert!(session.set_pass_on_group_loot_like_cpp(true));
-    assert_eq!(
-        session.player_difficulty_preferences_snapshot_like_cpp(),
-        Some((2, 15, 4))
-    );
+    assert_eq!(player_difficulty_prefs_snapshot(&session), Some((2, 15, 4)));
     assert_eq!(resolved_pass_on_loot(&session), Some(true));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -709,10 +710,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
     );
     assert!(replace_difficulty_prefs(&mut session, 1, 14, 3));
     assert!(session.set_pass_on_group_loot_like_cpp(false));
-    assert_eq!(
-        session.player_difficulty_preferences_snapshot_like_cpp(),
-        Some((1, 14, 3))
-    );
+    assert_eq!(player_difficulty_prefs_snapshot(&session), Some((1, 14, 3)));
     assert_eq!(resolved_pass_on_loot(&session), Some(false));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
@@ -729,10 +727,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(
-        session.player_difficulty_preferences_snapshot_like_cpp(),
-        None
-    );
+    assert_eq!(player_difficulty_prefs_snapshot(&session), None);
     assert_eq!(resolved_pass_on_loot(&session), None);
     assert!(!replace_difficulty_prefs(&mut session, 2, 15, 4));
     assert!(!session.set_pass_on_group_loot_like_cpp(false));

@@ -15,7 +15,3 @@ impl WorldSession {
         wow_world_entities::sync_current_player_session_visibility_detection_like_cpp(self);
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/action_bar_adapter/f3_shims.rs"]
-mod f3_shims;

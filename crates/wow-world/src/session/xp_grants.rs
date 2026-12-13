@@ -123,7 +123,3 @@ impl WorldSession {
             .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/xp_grants/test_only.rs"]
-mod test_only;

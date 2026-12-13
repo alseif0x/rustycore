@@ -51,15 +51,18 @@ fn game_obj_use_test_session_like_cpp(
         .core
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
-    session.set_object_mgr_catalogs_like_cpp(Arc::new(crate::session::ObjectMgrCatalogsLikeCpp {
-        creature: Arc::new(wow_data::CreatureQueryCatalogLikeCpp::default()),
-        gameobject: Arc::new(wow_data::GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
-            template,
-            [],
-        )),
-        gameobject_quest_items: Arc::new(wow_data::GameObjectQuestItemStoreLikeCpp::default()),
-        page_text: Arc::new(wow_data::PageTextCatalogLikeCpp::default()),
-    }));
+    set_object_mgr_catalogs(
+        &mut session,
+        Arc::new(crate::session::ObjectMgrCatalogsLikeCpp {
+            creature: Arc::new(wow_data::CreatureQueryCatalogLikeCpp::default()),
+            gameobject: Arc::new(wow_data::GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
+                template,
+                [],
+            )),
+            gameobject_quest_items: Arc::new(wow_data::GameObjectQuestItemStoreLikeCpp::default()),
+            page_text: Arc::new(wow_data::PageTextCatalogLikeCpp::default()),
+        }),
+    );
 
     (session, player_guid, gameobject_guid)
 }

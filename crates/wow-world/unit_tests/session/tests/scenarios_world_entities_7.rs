@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::record_go_display_model;
 
 #[test]
 fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
@@ -33,7 +34,8 @@ fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
         Position::new(20.0, 20.0, 0.0, 0.0),
         wow_entities::GAMEOBJECT_TYPE_GATHERING_NODE as u8,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
+    record_go_display_model(
+        &mut session,
         gameobject_guid,
         7_014,
         1.0,
@@ -333,7 +335,8 @@ async fn send_nearby_gameobjects_does_not_recreate_known_gameobjects_like_cpp() 
         Position::new(20.0, 20.0, 0.0, 0.0),
         3,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
+    record_go_display_model(
+        &mut session,
         gameobject_guid,
         7000,
         1.5,

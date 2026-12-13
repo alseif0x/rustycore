@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
 
 #[test]
 fn gameobject_post_use_spell_records_missing_spell_like_cpp() {
@@ -207,7 +208,7 @@ fn gameobject_use_fishing_node_resolves_area_and_skill_from_session_state_like_c
         },
     ])));
     session.set_player_skill_values_like_cpp(HashMap::from([(1_000, 100)]));
-    session.record_represented_gameobject_zone_area_like_cpp(gameobject_guid, 1, 901);
+    record_go_zone_area(&mut session, gameobject_guid, 1, 901);
     {
         let state = session
             .world_entities
@@ -304,7 +305,7 @@ fn gameobject_use_fishing_node_resolves_profession_child_skill_like_cpp() {
         (SKILL_FISHING_LIKE_CPP, 1),
         (1_000, 100),
     ]));
-    session.record_represented_gameobject_zone_area_like_cpp(gameobject_guid, 1, 900);
+    record_go_zone_area(&mut session, gameobject_guid, 1, 900);
     {
         let state = session
             .world_entities
@@ -354,7 +355,7 @@ fn gameobject_use_fishing_node_success_clears_canonical_spell_id_like_cpp() {
         Position::ZERO,
         wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as u8,
     );
-    session.record_represented_gameobject_spell_id_like_cpp(gameobject_guid, 3456);
+    record_go_spell_id(&mut session, gameobject_guid, 3456);
     {
         let state = session
             .world_entities
@@ -401,7 +402,7 @@ fn gameobject_use_fishing_node_junk_keeps_canonical_spell_id_like_cpp() {
         Position::ZERO,
         wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as u8,
     );
-    session.record_represented_gameobject_spell_id_like_cpp(gameobject_guid, 3456);
+    record_go_spell_id(&mut session, gameobject_guid, 3456);
     {
         let state = session
             .world_entities
@@ -454,7 +455,7 @@ fn gameobject_use_fishing_node_wrong_owner_keeps_canonical_spell_id_like_cpp() {
         Position::ZERO,
         wow_entities::GAMEOBJECT_TYPE_FISHING_NODE as u8,
     );
-    session.record_represented_gameobject_spell_id_like_cpp(gameobject_guid, 3456);
+    record_go_spell_id(&mut session, gameobject_guid, 3456);
 
     assert!(
         !wow_world_entities::use_represented_gameobject_fishing_node_like_cpp(

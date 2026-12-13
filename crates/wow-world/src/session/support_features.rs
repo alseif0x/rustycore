@@ -6,7 +6,3 @@
 
 #[cfg(test)]
 pub(crate) mod test_fixtures;
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/support_features/f3_shims.rs"]
-mod f3_shims;

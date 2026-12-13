@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::active_player_local_flags;
 
 #[tokio::test]
 async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
@@ -56,7 +57,7 @@ async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     assert_eq!(
-        session.active_player_local_flags_like_cpp()
+        active_player_local_flags(&session)
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
         0,
         "C++ Player::TeleportTo removes PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME after SMSG_TRANSFER_PENDING"
@@ -109,7 +110,7 @@ async fn teleport_to_preflight_abort_preserves_transport_server_time_override_li
         .to_bytes()
     );
     assert_ne!(
-        session.active_player_local_flags_like_cpp()
+        active_player_local_flags(&session)
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
         0,
         "C++ Player::TeleportTo returns before clearing transport server time on preflight aborts"
@@ -184,7 +185,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_ne!(
-        session.active_player_local_flags_like_cpp()
+        active_player_local_flags(&session)
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
         0,
         "C++ clears transport server time only in the TransferPending branch"
@@ -308,7 +309,7 @@ async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_ne!(
-        session.active_player_local_flags_like_cpp()
+        active_player_local_flags(&session)
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
         0
     );

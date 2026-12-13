@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_map_key;
 
 #[test]
 fn instance_time_restriction_load_rows_match_cpp_insert_semantics() {
@@ -1173,7 +1174,7 @@ fn canonical_loot_lookup_fails_closed_while_player_is_in_two_maps_like_cpp() {
     add_canonical_test_creature_on_map(&canonical, creature_guid, 9_107, position, 0, 571, 7);
     add_canonical_test_gameobject_on_map(&canonical, gameobject_guid, 9_207, position, 571, 7);
 
-    assert_eq!(session.current_canonical_player_map_key_like_cpp(), None);
+    assert_eq!(current_player_map_key(&session), None);
     assert_eq!(
         session.core.canonical_object_lookup_map_key_like_cpp(571),
         None

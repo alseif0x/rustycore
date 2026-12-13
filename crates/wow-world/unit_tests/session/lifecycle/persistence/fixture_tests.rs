@@ -50,7 +50,7 @@ impl WorldSession {
             );
         }
         let (dungeon_difficulty, raid_difficulty, legacy_raid_difficulty) =
-            self.player_difficulty_preferences_snapshot_like_cpp()?;
+            crate::handlers::test_support::session_helpers::player_difficulty_prefs_snapshot(self)?;
         let character = PlayerCharacterSnapshotSaveLikeCpp {
             position: PlayerPositionSaveLikeCpp {
                 x: snapshot.position.x,

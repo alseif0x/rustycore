@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    record_go_anim_progress, set_cinematic_sequences_store,
+};
 
 #[tokio::test]
 async fn gameobject_use_spellcaster_casts_and_ticks_charges_like_cpp() {
@@ -381,13 +384,16 @@ fn gameobject_use_camera_records_cinematic_and_event_like_cpp() {
     assert_eq!(send_rx.try_recv().unwrap(), expected);
     assert_eq!(rep_cinematic(&session), None);
 
-    session.set_cinematic_sequences_store(Arc::new(
-        wow_data::CinematicSequencesStore::from_entries([wow_data::CinematicSequencesEntry {
-            id: 444,
-            sound_id: 0,
-            camera: [0; 8],
-        }]),
-    ));
+    set_cinematic_sequences_store(
+        &mut session,
+        Arc::new(wow_data::CinematicSequencesStore::from_entries([
+            wow_data::CinematicSequencesEntry {
+                id: 444,
+                sound_id: 0,
+                camera: [0; 8],
+            },
+        ])),
+    );
     assert!(
         wow_world_entities::use_represented_gameobject_camera_like_cpp(
             &mut session,
@@ -864,7 +870,7 @@ fn gameobject_use_goober_state_branch_matches_cpp_custom_anim_and_go_cast() {
     session.set_player_guid(Some(player_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
     session.set_player_registry(player_registry);
-    session.record_represented_gameobject_anim_progress_like_cpp(gameobject_guid, 123);
+    record_go_anim_progress(&mut session, gameobject_guid, 123);
 
     assert!(
         wow_world_entities::use_represented_gameobject_goober_state_like_cpp(

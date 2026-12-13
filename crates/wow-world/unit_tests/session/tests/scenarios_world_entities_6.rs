@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::record_go_display_model;
 
 #[path = "scenarios_world_entities_6/creature_visibility.rs"]
 mod creature_visibility;
@@ -859,12 +860,7 @@ fn visible_gameobjects_use_canonical_map_cells_like_cpp() {
         Position::new(20.0, 20.0, 0.0, 0.0),
         3,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
-        visible_guid,
-        7000,
-        1.5,
-        [0.0, 0.0, 0.0, 1.0],
-    );
+    record_go_display_model(&mut session, visible_guid, 7000, 1.5, [0.0, 0.0, 0.0, 1.0]);
     record_go_runtime(
         &mut session,
         571,
@@ -873,12 +869,7 @@ fn visible_gameobjects_use_canonical_map_cells_like_cpp() {
         Position::new(5000.0, 5000.0, 0.0, 0.0),
         3,
     );
-    session.record_represented_gameobject_display_model_like_cpp(
-        far_guid,
-        7001,
-        1.0,
-        [0.0, 0.0, 0.0, 1.0],
-    );
+    record_go_display_model(&mut session, far_guid, 7001, 1.0, [0.0, 0.0, 0.0, 1.0]);
 
     let visible =
         visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
