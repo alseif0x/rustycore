@@ -499,3 +499,59 @@ fn crossed_inebriation_threshold_matches_native_packet_bytes() {
         ]
     );
 }
+
+#[test]
+fn delete_equipment_set_reads_cpp_uint64_id() {
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_uint64(0x0102_0304_0506_0708);
+    pkt.reset_read();
+
+    let parsed = DeleteEquipmentSet::read(&mut pkt).unwrap();
+
+    assert_eq!(parsed.id, 0x0102_0304_0506_0708);
+    assert_eq!(pkt.remaining(), 0);
+}
+
+#[test]
+fn use_equipment_set_reads_cpp_inv_items_and_guid() {
+    let item_guid = ObjectGuid::create_item(1, 55);
+    let mut pkt = WorldPacket::new_empty();
+    pkt.write_bits(1, 2);
+    pkt.write_uint8(255);
+    pkt.write_uint8(36);
+    for i in 0..EQUIPMENT_SET_SLOTS_LIKE_CPP {
+        let guid = if i == 0 { item_guid } else { ObjectGuid::EMPTY };
+        pkt.write_guid(&guid);
+        pkt.write_uint8(255);
+        pkt.write_uint8(i as u8);
+    }
+    pkt.write_uint64(0x0102_0304_0506_0708);
+    pkt.reset_read();
+
+    let parsed = UseEquipmentSet::read(&mut pkt).unwrap();
+
+    assert_eq!(parsed.inv_update.items, vec![(255, 36)]);
+    assert_eq!(parsed.items[0].item, item_guid);
+    assert_eq!(parsed.items[0].container_slot, 255);
+    assert_eq!(parsed.items[0].slot, 0);
+    assert_eq!(parsed.guid, 0x0102_0304_0506_0708);
+    assert_eq!(pkt.remaining(), 0);
+}
+
+#[test]
+fn use_equipment_set_result_writes_cpp_guid_and_reason() {
+    let bytes = UseEquipmentSetResult {
+        guid: 0x0102_0304_0506_0708,
+        reason: 4,
+    }
+    .to_bytes();
+    assert_eq!(
+        u16::from_le_bytes([bytes[0], bytes[1]]),
+        ServerOpcodes::UseEquipmentSetResult as u16
+    );
+
+    let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
+    assert_eq!(pkt.read_uint64().unwrap(), 0x0102_0304_0506_0708);
+    assert_eq!(pkt.read_uint8().unwrap(), 4);
+    assert_eq!(pkt.remaining(), 0);
+}
