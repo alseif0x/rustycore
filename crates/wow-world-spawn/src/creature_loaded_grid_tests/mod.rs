@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod builder;
+mod builder_models_and_regen;
 mod resolver;
 
 use super::*;
