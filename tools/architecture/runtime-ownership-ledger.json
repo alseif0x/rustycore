@@ -776,8 +776,8 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 12706,
-          "test_lines": 161775,
-          "total_lines": 174481,
+          "test_lines": 161656,
+          "total_lines": 174362,
           "owner": "wow-world WorldSession/application monolith.",
           "latest_growth_review": "2026-12-10 #1441 T4 (reorganize scenarios_misc_1..12): replaced all 18 scenarios_misc_* files (204 tests, 10,837 lines) with responsibility-named modules/trees all <=1,000 lines (-1 cohesion review 122->121; -14 test / -14 total lines in session/mod.rs). Previous review: 2026-12-10 #1441 T2b (#1612).",
           "open_retirement_issues": [
@@ -787,9 +787,9 @@
         },
         {
           "path": "crates/wow-map/src/map/mod.rs",
-          "production_lines": 18599,
-          "test_lines": 20715,
-          "total_lines": 39314,
+          "production_lines": 18597,
+          "test_lines": 20713,
+          "total_lines": 39310,
           "owner": "wow-map canonical MapManager/runtime.",
           "open_retirement_issues": [
             584
@@ -800,8 +800,8 @@
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
           "production_lines": 1625,
-          "test_lines": 17009,
-          "total_lines": 18634,
+          "test_lines": 17007,
+          "total_lines": 18632,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [
@@ -837,8 +837,8 @@
         {
           "path": "crates/wow-world/src/handlers/quest/mod.rs",
           "production_lines": 370,
-          "test_lines": 13340,
-          "total_lines": 13710,
+          "test_lines": 13338,
+          "total_lines": 13708,
           "owner": "wow-world quest handler plus represented Player/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T1 Wave 3 (#1603): tightened quest handler ceiling after migrating session-free quest unit tests and retiring dead test-only shims (-102 test / -102 total lines). Previous review: 2026-12-06 #41.",
           "open_retirement_issues": [
