@@ -35,7 +35,3 @@ impl WorldSession {
         self.core.send_raw_packet(data)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/publication/operations/test_only.rs"]
-mod test_only;

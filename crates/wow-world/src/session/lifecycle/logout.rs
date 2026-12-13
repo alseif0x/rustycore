@@ -24,7 +24,3 @@ impl WorldSession {
         .await
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/lifecycle/logout/f3_shims.rs"]
-mod f3_shims;

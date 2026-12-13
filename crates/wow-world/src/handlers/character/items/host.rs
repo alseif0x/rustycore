@@ -255,7 +255,7 @@ impl ItemSessionHostLikeCpp for WorldSession {
     }
     #[cfg(test)]
     fn represented_avg_equipped_item_level_like_cpp(&self) -> Option<f32> {
-        WorldSession::represented_avg_equipped_item_level_like_cpp(self)
+        crate::handlers::test_support::session_helpers::avg_equipped_ilvl(self)
     }
 }
 

@@ -603,7 +603,7 @@ fn load_completed_achievement_rows_like_cpp_clears_stale_and_deduplicates() {
         .represented_completed_achievements_like_cpp
         .insert(7777);
 
-    session.load_completed_achievement_rows_like_cpp([9001, 9001, 0, 9002]);
+    load_completed_achievement_rows(&mut session, [9001, 9001, 0, 9002]);
 
     assert_eq!(
         session

@@ -14,7 +14,3 @@ impl WorldSession {
         self.core.instance_lock_mgr = Some(mgr);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/instances/binding/f3_shims.rs"]
-mod f3_shims;

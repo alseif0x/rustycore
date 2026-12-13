@@ -12,7 +12,3 @@ impl WorldSession {
         self.catalogs.spell_catalogs.spell_threat_store = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/world_entities/aggro/f3_shims.rs"]
-mod f3_shims;

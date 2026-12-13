@@ -661,7 +661,7 @@ fn canonical_player_battleground_context_follows_detached_and_stale_ownership_li
         .expect("canonical handle");
 
     assert!(session.set_player_battleground_context_like_cpp(3, 529));
-    assert!(session.set_represented_arena_team_id_invited_like_cpp(77));
+    assert!(set_arena_team_id_invited(&mut session, 77));
     session.set_represented_battleground_status_like_cpp(Some(4));
     session.add_represented_battleground_queue_slot_like_cpp(1, queue_type, 88);
     assert!(crate::session::hub_ref(&session).player_in_represented_battleground_like_cpp());
@@ -676,7 +676,7 @@ fn canonical_player_battleground_context_follows_detached_and_stale_ownership_li
     );
     assert!(crate::session::hub_ref(&session).player_in_represented_battleground_like_cpp());
     assert!(session.represented_battleground_status_is_wait_leave_like_cpp());
-    assert_eq!(session.represented_arena_team_id_invited_like_cpp(), 77);
+    assert_eq!(arena_team_id_invited(&session), 77);
 
     let replacement_state = wow_entities::PlayerBattlegroundState::from_represented_parts_like_cpp(
         Some(7),
@@ -704,7 +704,7 @@ fn canonical_player_battleground_context_follows_detached_and_stale_ownership_li
 
     assert!(!crate::session::hub_ref(&session).player_in_represented_battleground_like_cpp());
     assert!(!session.set_player_battleground_context_like_cpp(1, 489));
-    assert!(!session.set_represented_arena_team_id_invited_like_cpp(101));
+    assert!(!set_arena_team_id_invited(&mut session, 101));
     session.set_represented_battleground_status_like_cpp(Some(4));
     assert!(!session.represented_battleground_status_is_wait_leave_like_cpp());
     assert_eq!(

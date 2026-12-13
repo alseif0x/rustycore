@@ -470,14 +470,13 @@ use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
     BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, CinematicSequencesStore,
     ExplorationBaseXpStoreLikeCpp, GlyphPropertiesStore, ImportPriceStores, ItemClassStore,
-    ItemCurrencyCostStore, ItemDisenchantLootStore, ItemPriceBaseStore,
-    PetDefaultSpellStoreLikeCpp, PetDefaultSpellsEntryLikeCpp, PetFamilySpellStoreLikeCpp,
-    PetLevelupSpellSetLikeCpp, PetLevelupSpellStoreLikeCpp, PlayerConditionCountLikeCpp,
-    PlayerConditionSkillLikeCpp, PlayerCreateInfoCastSpellStoreLikeCpp,
-    PlayerCreateInfoCustomSpellStoreLikeCpp, ServersideSpellInfoLikeCpp,
-    ServersideSpellStoreLikeCpp, SpellEnchantProcEntryLikeCpp, SpellEnchantProcStoreLikeCpp,
-    SpellEquippedItemsEntry, SpellGroupStackRuleLikeCpp, SpellLinkedTypeLikeCpp,
-    SpellProcEntryLikeCpp, SpellThreatEntryLikeCpp, SpellTotemModelStoreLikeCpp,
+    ItemDisenchantLootStore, ItemPriceBaseStore, PetDefaultSpellStoreLikeCpp,
+    PetDefaultSpellsEntryLikeCpp, PetFamilySpellStoreLikeCpp, PetLevelupSpellSetLikeCpp,
+    PetLevelupSpellStoreLikeCpp, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
+    PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
+    ServersideSpellInfoLikeCpp, ServersideSpellStoreLikeCpp, SpellEnchantProcEntryLikeCpp,
+    SpellEnchantProcStoreLikeCpp, SpellEquippedItemsEntry, SpellGroupStackRuleLikeCpp,
+    SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp, SpellTotemModelStoreLikeCpp,
     SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
     spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
@@ -536,8 +535,6 @@ use wow_packet::packets::item::{InventoryChangeFailure, ItemEnchantTimeUpdate, I
 use wow_packet::packets::misc::{
     AccountHeirloom, AccountToy, BuyFailed, SellResponse, TRADE_SLOT_COUNT_LIKE_CPP,
 };
-#[cfg(test)]
-use wow_social::group::{GroupInstanceResetMethodLikeCpp, GroupInstanceResetResultLikeCpp};
 use wow_social::group::{GroupRegistry, PendingInvites};
 
 #[cfg(test)]

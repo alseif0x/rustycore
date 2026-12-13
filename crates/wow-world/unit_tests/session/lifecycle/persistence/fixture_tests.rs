@@ -392,36 +392,38 @@ impl WorldSession {
             }
         };
 
-        let void_storage = match self
-            .with_owned_void_storage_like_cpp(|items, loaded| (items.to_vec(), loaded))
-        {
-            Some((items, true)) => Some(
-                items
-                    .iter()
-                    .enumerate()
-                    .map(|(slot, item)| PlayerVoidStorageSlotSaveLikeCpp {
-                        slot: u8::try_from(slot).expect("void-storage slot fits u8"),
-                        item: item.as_ref().map(|item| PlayerVoidStorageSaveLikeCpp {
-                            item_id: item.item_id,
-                            item_entry: item.item_entry,
-                            creator_guid: item.creator_guid.counter() as u64,
-                            fixed_scaling_level: item.fixed_scaling_level,
-                            random_properties_id: item.random_properties_id,
-                            random_properties_seed: item.random_properties_seed,
-                            context: item.context,
-                        }),
-                    })
-                    .collect(),
-            ),
-            _ => {
-                warn!(
-                    account = self.core.account_id,
-                    player_guid = ?self.player_guid(),
-                    "Skipping represented void-storage save because canonical Player authority was unavailable or character_void_storage was not loaded coherently"
-                );
-                None
-            }
-        };
+        let void_storage =
+            match crate::handlers::test_support::session_helpers::with_owned_void_storage(
+                self,
+                |items, loaded| (items.to_vec(), loaded),
+            ) {
+                Some((items, true)) => Some(
+                    items
+                        .iter()
+                        .enumerate()
+                        .map(|(slot, item)| PlayerVoidStorageSlotSaveLikeCpp {
+                            slot: u8::try_from(slot).expect("void-storage slot fits u8"),
+                            item: item.as_ref().map(|item| PlayerVoidStorageSaveLikeCpp {
+                                item_id: item.item_id,
+                                item_entry: item.item_entry,
+                                creator_guid: item.creator_guid.counter() as u64,
+                                fixed_scaling_level: item.fixed_scaling_level,
+                                random_properties_id: item.random_properties_id,
+                                random_properties_seed: item.random_properties_seed,
+                                context: item.context,
+                            }),
+                        })
+                        .collect(),
+                ),
+                _ => {
+                    warn!(
+                        account = self.core.account_id,
+                        player_guid = ?self.player_guid(),
+                        "Skipping represented void-storage save because canonical Player authority was unavailable or character_void_storage was not loaded coherently"
+                    );
+                    None
+                }
+            };
 
         // C++ `_SaveQuestStatus` only consumes entries present in `m_QuestStatusSave`; it does
         // not rewrite every loaded quest during Player::SaveToDB. Rust's quest mutation paths

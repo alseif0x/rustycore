@@ -12,16 +12,4 @@ impl WorldSession {
             &self.social,
         )
     }
-    #[cfg(test)]
-    fn mutate_player_guild_state_like_cpp<R>(
-        &mut self,
-        f: impl FnOnce(&mut wow_entities::PlayerGuildState) -> R,
-    ) -> Option<R> {
-        let (social, hub) = crate::session::split_social_mut(self);
-        wow_world_social::mutate_player_guild_state_for_test_like_cpp(&hub.shared(), social, f)
-    }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/social/guild/f3_shims.rs"]
-mod f3_shims;

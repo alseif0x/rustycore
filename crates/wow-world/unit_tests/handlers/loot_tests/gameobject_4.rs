@@ -755,7 +755,7 @@ async fn loot_release_personal_chest_records_per_player_despawn_like_cpp() {
             .per_player_despawn_until
             .is_some()
     );
-    assert!(session.represented_gameobject_is_per_player_despawned_like_cpp(restocked_chest));
+    assert!(go_is_per_player_despawned(&mut session, restocked_chest));
 }
 #[tokio::test]
 async fn loot_release_personal_chest_without_have_at_client_sends_no_out_of_range_like_cpp() {

@@ -542,9 +542,10 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
     session.core.player_guid = Some(player_guid);
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_player_create_mode_like_cpp(wow_data::PLAYER_CREATE_MODE_NPE_LIKE_CPP);
-    session.set_player_create_cast_spell_store_like_cpp(Arc::new(
-        first_login_cast_spell_store_like_cpp(70_001, 70_002),
-    ));
+    set_player_create_cast_spell_store(
+        &mut session,
+        Arc::new(first_login_cast_spell_store_like_cpp(70_001, 70_002)),
+    );
     session.set_spell_store(Arc::new(first_login_noop_spell_store_like_cpp([
         70_001, 70_002,
     ])));

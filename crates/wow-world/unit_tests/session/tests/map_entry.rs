@@ -163,9 +163,9 @@ fn trait_create_projection_retains_full_rows_order_and_invalidation() {
 #[test]
 fn appearance_read_distinguishes_missing_active_and_detached_owner() {
     let (mut session, _, _) = make_session();
-    assert_eq!(session.owned_player_customizations_like_cpp(), None);
+    assert_eq!(owned_player_customizations(&session), None);
     install_canonical_player_owner_for_test(&mut session, 0, 0);
-    assert_eq!(session.owned_player_customizations_like_cpp(), Some(vec![]));
+    assert_eq!(owned_player_customizations(&session), Some(vec![]));
     let choices = vec![wow_entities::PlayerCustomizationChoice {
         option_id: 17,
         choice_id: 29,
@@ -175,15 +175,9 @@ fn appearance_read_distinguishes_missing_active_and_detached_owner() {
             player.gameplay_state_mut().customizations = choices.clone();
         })
         .unwrap();
-    assert_eq!(
-        session.owned_player_customizations_like_cpp(),
-        Some(choices.clone())
-    );
+    assert_eq!(owned_player_customizations(&session), Some(choices.clone()));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
-    assert_eq!(
-        session.owned_player_customizations_like_cpp(),
-        Some(choices)
-    );
+    assert_eq!(owned_player_customizations(&session), Some(choices));
     session
         .core
         .canonical_map_manager
@@ -193,7 +187,7 @@ fn appearance_read_distinguishes_missing_active_and_detached_owner() {
         .unwrap()
         .retire_player_like_cpp(session.core.player_handle_like_cpp.unwrap())
         .unwrap();
-    assert_eq!(session.owned_player_customizations_like_cpp(), None);
+    assert_eq!(owned_player_customizations(&session), None);
 }
 
 #[tokio::test]

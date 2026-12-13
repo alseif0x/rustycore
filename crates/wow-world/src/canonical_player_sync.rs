@@ -28,10 +28,10 @@ pub(crate) fn hydrate_player_presentation_like_cpp(
     // handle that this initial construction is about to install. Only old
     // unit fixtures hydrate equipment from their Session-side input.
     #[cfg(test)]
-    for (slot, values) in session
-        .loaded_player_visible_items_for_create_like_cpp()?
-        .into_iter()
-        .enumerate()
+    for (slot, values) in
+        crate::handlers::test_support::session_helpers::loaded_visible_items_for_create(session)?
+            .into_iter()
+            .enumerate()
     {
         crate::canonical_player_access::set_player_visible_item_values_like_cpp(
             player, slot as u8, values,

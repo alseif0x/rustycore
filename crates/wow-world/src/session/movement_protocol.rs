@@ -16,7 +16,3 @@ pub(crate) use wow_world_core::session::movement_protocol::{
 
 #[cfg(test)]
 pub(crate) use wow_world_instances::RepresentedAreaZoneCriteriaLikeCpp;
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/movement_protocol/f3_shims.rs"]
-mod f3_shims;

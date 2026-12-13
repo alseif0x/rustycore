@@ -217,10 +217,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
     assert!(set_inventory_slot_count(&mut session, 24));
     assert!(set_bank_bag_slots(&mut session, 3));
     assert!(session.set_represented_bank_bag_slot_flag_like_cpp(2, 0x40));
-    assert_eq!(
-        session.resolved_player_inventory_slot_count_like_cpp(),
-        Some(24)
-    );
+    assert_eq!(inv_slot_count(&session), Some(24));
     assert_eq!(bank_bag_slot_count(&session), Some(3));
     assert_eq!(
         session.represented_bank_bag_slot_flag_like_cpp(2),
@@ -235,10 +232,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.resolved_player_inventory_slot_count_like_cpp(),
-        Some(24)
-    );
+    assert_eq!(inv_slot_count(&session), Some(24));
     assert_eq!(bank_bag_slot_count(&session), Some(3));
     assert_eq!(
         session.represented_bank_bag_slot_flag_like_cpp(2),
@@ -260,10 +254,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(
-        session.resolved_player_inventory_slot_count_like_cpp(),
-        None
-    );
+    assert_eq!(inv_slot_count(&session), None);
     assert_eq!(bank_bag_slot_count(&session), None);
     assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), None);
     assert!(!set_inventory_slot_count(&mut session, 16));
@@ -600,9 +591,8 @@ fn loaded_player_visible_items_for_create_includes_loaded_enchant_visual_like_cp
     item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 908, 0, 0);
     insert_inv_item_obj(&mut session, item);
 
-    let visible_items = session
-        .loaded_player_visible_items_for_create_like_cpp()
-        .expect("fixture canonical inventory owner");
+    let visible_items =
+        loaded_visible_items_for_create(&session).expect("fixture canonical inventory owner");
 
     assert_eq!(
         visible_items[EQUIPMENT_SLOT_MAINHAND as usize],

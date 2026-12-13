@@ -253,7 +253,7 @@ async fn vehicle_passenger_turning_updates_facing_without_relocating_or_broadcas
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
     session.set_player_position_like_cpp(initial);
-    session.set_time_sync_clock_delta_for_test_like_cpp(1);
+    set_time_sync_clock_delta(&mut session, 1);
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
     drain_server_opcodes(&send_rx);
@@ -692,7 +692,7 @@ async fn movement_under_map_applies_cpp_void_damage_and_flag() {
     );
     assert_eq!(session.player_health_like_cpp(), 0);
     assert!(!player_is_alive(&session));
-    assert!(session.player_out_of_bounds_like_cpp());
+    assert!(player_out_of_bounds(&session));
     let sent = send_rx.try_recv().expect("void environmental damage log");
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);
     assert_eq!(opcode, ServerOpcodes::EnvironmentalDamageLog as u16);
@@ -709,7 +709,7 @@ async fn movement_under_map_applies_cpp_void_damage_and_flag() {
         &Default::default(),
     )
     .await;
-    assert!(!session.player_out_of_bounds_like_cpp());
+    assert!(!player_out_of_bounds(&session));
 }
 
 #[tokio::test]
@@ -818,7 +818,7 @@ fn movement_ack_helpers_validate_and_apply_cpp_side_effects() {
     );
 
     crate::session::hub_mut(&mut session).set_player_movement_time_like_cpp(100);
-    assert!(session.apply_move_time_skipped_like_cpp(guid, 25));
+    assert!(apply_move_time_skipped(&mut session, guid, 25));
     assert_eq!(session.player_movement_time_like_cpp(), 125);
     assert_eq!(session.movement_ack_events_like_cpp().len(), 2);
     assert_eq!(
@@ -831,7 +831,7 @@ fn movement_ack_helpers_validate_and_apply_cpp_side_effects() {
     );
 
     let wrong_guid = ObjectGuid::create_player(1, 43);
-    assert!(!session.apply_move_time_skipped_like_cpp(wrong_guid, 25));
+    assert!(!apply_move_time_skipped(&mut session, wrong_guid, 25));
     assert_eq!(session.player_movement_time_like_cpp(), 125);
     assert!(!session.movement_ack_events_like_cpp()[2].accepted);
 }

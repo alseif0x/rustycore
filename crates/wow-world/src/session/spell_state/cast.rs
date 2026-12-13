@@ -24,6 +24,3 @@ impl WorldSession {
             .represented_talent_respec_visual_spell_casts_like_cpp
     }
 }
-#[cfg(test)]
-#[path = "../../../unit_tests/session/spell_state/cast/f3_shims.rs"]
-mod f3_shims;

@@ -5,7 +5,4 @@
 
 use super::*;
 mod effect_host;
-#[cfg(test)]
-#[path = "../../../unit_tests/session/spell_effects/effects_player/test_only.rs"]
-mod effects_player_test_only;
 mod execution_host;

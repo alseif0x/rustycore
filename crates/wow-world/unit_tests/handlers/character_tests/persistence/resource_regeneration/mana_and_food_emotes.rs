@@ -450,7 +450,7 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
             })
             .is_some()
     );
-    assert!(!session.represented_player_mp5_regen_interrupted_like_cpp());
+    assert!(!mp5_regen_interrupted(&session));
 
     let spell = wow_data::SpellInfo {
         spell_id: 90_091,
@@ -490,7 +490,7 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
         Some(450)
     );
     assert!(
-        session.represented_player_mp5_regen_interrupted_like_cpp(),
+        mp5_regen_interrupted(&session),
         "Spell::TakePower arms the five-second MP5 rule after a mana cost"
     );
 }

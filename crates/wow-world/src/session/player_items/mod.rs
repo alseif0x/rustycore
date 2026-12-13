@@ -20,7 +20,3 @@ mod storage_slots;
 #[cfg(test)]
 pub(crate) mod test_fixtures;
 mod valuation;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/equipment/f3_shims.rs"]
-mod equipment_f3_shims;

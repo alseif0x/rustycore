@@ -742,10 +742,7 @@ async fn quest_push_short_packet_does_not_clear_pending_state_like_cpp() {
             .represented_quest_push_result_responses_like_cpp()
             .is_empty()
     );
-    assert_eq!(
-        session.represented_quest_push_result_sender_mismatch_count_like_cpp(),
-        0
-    );
+    assert_eq!(quest_push_sender_mismatch_count(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -761,10 +758,7 @@ async fn quest_push_no_pending_valid_packet_is_noop_like_cpp() {
             .represented_quest_push_result_responses_like_cpp()
             .is_empty()
     );
-    assert_eq!(
-        session.represented_quest_push_result_sender_mismatch_count_like_cpp(),
-        0
-    );
+    assert_eq!(quest_push_sender_mismatch_count(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -787,10 +781,7 @@ async fn quest_push_pending_sender_match_clears_and_records_response_evidence_li
             result: 6,
         }]
     );
-    assert_eq!(
-        session.represented_quest_push_result_sender_mismatch_count_like_cpp(),
-        0
-    );
+    assert_eq!(quest_push_sender_mismatch_count(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -808,10 +799,7 @@ async fn quest_push_pending_sender_mismatch_clears_without_response_evidence_lik
             .represented_quest_push_result_responses_like_cpp()
             .is_empty()
     );
-    assert_eq!(
-        session.represented_quest_push_result_sender_mismatch_count_like_cpp(),
-        1
-    );
+    assert_eq!(quest_push_sender_mismatch_count(&session), 1);
     assert!(send_rx.try_recv().is_err());
 }
 #[test]

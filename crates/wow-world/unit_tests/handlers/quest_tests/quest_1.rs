@@ -247,18 +247,21 @@ async fn quest_poi_query_filters_to_active_quest_slots_like_cpp() {
 #[tokio::test]
 async fn quest_poi_cache_consumes_typed_port_rows_and_caches_the_result() {
     let (mut session, _) = make_session();
-    session.set_quest_poi_persistence_port_like_cpp(Arc::new(QuestPoiPortFixtureLikeCpp(
-        QuestPoiLoadOutcomeLikeCpp::Loaded {
-            points: vec![QuestPoiPointLoadRowLikeCpp {
-                quest_id: 77,
-                idx1: 3,
-                x: 10,
-                y: 11,
-                z: 12,
-            }],
-            blobs: vec![quest_poi_blob_row_like_cpp(77, 3)],
-        },
-    )));
+    set_quest_poi_port(
+        &mut session,
+        Arc::new(QuestPoiPortFixtureLikeCpp(
+            QuestPoiLoadOutcomeLikeCpp::Loaded {
+                points: vec![QuestPoiPointLoadRowLikeCpp {
+                    quest_id: 77,
+                    idx1: 3,
+                    x: 10,
+                    y: 11,
+                    z: 12,
+                }],
+                blobs: vec![quest_poi_blob_row_like_cpp(77, 3)],
+            },
+        )),
+    );
 
     let first = wow_world_quest::quest_poi_store_like_cpp(&mut session).await;
     let second = wow_world_quest::quest_poi_store_like_cpp(&mut session).await;
@@ -274,12 +277,15 @@ async fn missing_or_failed_quest_poi_port_caches_the_existing_empty_result() {
     assert!(Arc::ptr_eq(&missing_first, &missing_second));
 
     let (mut failed, _) = make_session();
-    failed.set_quest_poi_persistence_port_like_cpp(Arc::new(QuestPoiPortFixtureLikeCpp(
-        QuestPoiLoadOutcomeLikeCpp::Failed {
-            stage: QuestPoiLoadStageLikeCpp::Points,
-            reason: "world DB unavailable".to_owned(),
-        },
-    )));
+    set_quest_poi_port(
+        &mut failed,
+        Arc::new(QuestPoiPortFixtureLikeCpp(
+            QuestPoiLoadOutcomeLikeCpp::Failed {
+                stage: QuestPoiLoadStageLikeCpp::Points,
+                reason: "world DB unavailable".to_owned(),
+            },
+        )),
+    );
     let failed_store = wow_world_quest::quest_poi_store_like_cpp(&mut failed).await;
     assert!(failed_store.is_empty());
 }

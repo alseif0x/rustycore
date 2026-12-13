@@ -27,6 +27,7 @@ mod session_helpers_2;
 mod session_helpers_3;
 mod session_helpers_4;
 mod session_helpers_5;
+pub(crate) mod session_shim_helpers_1;
 pub(crate) mod spell_exec_helpers;
 pub(crate) mod spellbook_helpers;
 pub(crate) mod split_forward_helpers;
@@ -104,6 +105,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_helpers_3::*;
     pub(crate) use super::session_helpers_4::*;
     pub(crate) use super::session_helpers_5::*;
+    pub(crate) use super::session_shim_helpers_1::*;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;

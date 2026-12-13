@@ -49,9 +49,7 @@ fn spell_threat_entry_prefers_exact_spell_like_cpp() {
         ),
     ));
 
-    let entry = session
-        .spell_threat_entry_like_cpp(42)
-        .expect("exact threat entry");
+    let entry = spell_threat_entry(&session, 42).expect("exact threat entry");
 
     assert_eq!(entry.flat_mod, 42);
 }
@@ -74,9 +72,7 @@ fn spell_threat_entry_falls_back_to_first_rank_like_cpp() {
         ),
     ));
 
-    let entry = session
-        .spell_threat_entry_like_cpp(42)
-        .expect("first-rank threat entry");
+    let entry = spell_threat_entry(&session, 42).expect("first-rank threat entry");
 
     assert_eq!(entry.flat_mod, 11);
 }

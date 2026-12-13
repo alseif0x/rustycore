@@ -775,9 +775,9 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 14827,
-          "test_lines": 168749,
-          "total_lines": 183576,
+          "production_lines": 14795,
+          "test_lines": 168091,
+          "total_lines": 182886,
           "owner": "wow-world WorldSession/application monolith.",
           "latest_growth_review": "2026-12-10 #1441 T4 (reorganize scenarios_misc_1..12): replaced all 18 scenarios_misc_* files (204 tests, 10,837 lines) with responsibility-named modules/trees all <=1,000 lines (-1 cohesion review 122->121; -14 test / -14 total lines in session/mod.rs). Previous review: 2026-12-10 #1441 T2b (#1612).",
           "open_retirement_issues": [
@@ -837,8 +837,8 @@
         {
           "path": "crates/wow-world/src/handlers/quest/mod.rs",
           "production_lines": 370,
-          "test_lines": 13471,
-          "total_lines": 13841,
+          "test_lines": 13465,
+          "total_lines": 13835,
           "owner": "wow-world quest handler plus represented Player/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T1 Wave 3 (#1603): tightened quest handler ceiling after migrating session-free quest unit tests and retiring dead test-only shims (-102 test / -102 total lines). Previous review: 2026-12-06 #41.",
           "open_retirement_issues": [

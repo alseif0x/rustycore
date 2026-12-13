@@ -163,7 +163,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
     );
     assert_eq!(session.resolved_player_scale_duration_like_cpp(), None);
     assert!(!crate::session::hub_mut(&mut session).set_fall_information_like_cpp(2_000, 10.0));
-    assert!(!session.set_represented_can_swim_to_fly_transition_like_cpp(false));
+    assert!(!set_can_swim_to_fly(&mut session, false));
     session.set_represented_mover_fixed_position_vehicle_like_cpp(false);
     assert_eq!(
         crate::session::hub_mut(&mut session).next_movement_counter_like_cpp(),

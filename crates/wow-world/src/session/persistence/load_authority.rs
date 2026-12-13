@@ -39,7 +39,3 @@ impl WorldSession {
         self.install_represented_trait_authority_rows_like_cpp(exact_configs, entries_empty)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/persistence/load_authority/f3_shims.rs"]
-mod f3_shims;

@@ -657,11 +657,7 @@ fn spell_area_queries_return_empty_without_store_like_cpp() {
             .spell_area_for_quest_end_map_bounds_like_cpp(30)
             .is_empty()
     );
-    assert!(
-        session
-            .spell_area_for_aura_map_bounds_like_cpp(40)
-            .is_empty()
-    );
+    assert!(spell_area_for_aura_bounds(&session, 40).is_empty());
 }
 #[test]
 fn spell_area_queries_match_primary_and_secondary_indices_like_cpp() {
@@ -684,7 +680,7 @@ fn spell_area_queries_match_primary_and_secondary_indices_like_cpp() {
             .len(),
         2
     );
-    assert_eq!(session.spell_area_for_aura_map_bounds_like_cpp(40).len(), 1);
+    assert_eq!(spell_area_for_aura_bounds(&session, 40).len(), 1);
 }
 #[test]
 fn spell_custom_attributes_return_zero_without_store_like_cpp() {

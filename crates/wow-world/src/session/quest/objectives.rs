@@ -15,7 +15,3 @@ impl WorldSession {
             .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/quest/objectives/f3_shims.rs"]
-mod f3_shims;
