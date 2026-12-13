@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_has_delayed_teleport;
 use crate::session::mailbox::{
     PlayerRecoveryAdmission, PlayerRecoveryReply, PlayerRecoveryStatus, RunPlayerRecoveryRequest,
     RunWorldPhasePassLikeCppRequest, SessionPhaseRequestLikeCpp,
@@ -368,7 +369,7 @@ async fn recovery_waits_for_periodic_save_before_later_player_work() {
             assert_eq!(session.state(), SessionState::Disconnecting);
             assert_eq!(death_timer(&session), 300_000);
             assert!(
-                session.represented_has_delayed_teleport_like_cpp(),
+                rep_has_delayed_teleport(&session),
                 "the unavailable save must stop before consuming delayed teleport"
             );
         } else {

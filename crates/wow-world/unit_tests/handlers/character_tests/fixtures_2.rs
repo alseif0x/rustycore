@@ -307,7 +307,7 @@ pub(super) fn make_session_with_realm_send_capacity(
 ) {
     let (mut session, instance_rx) = make_session_with_send_capacity(capacity);
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(capacity);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     (session, instance_rx, realm_rx)
 }
 

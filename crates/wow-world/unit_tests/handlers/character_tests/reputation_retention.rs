@@ -37,8 +37,7 @@ fn repeated_login_attachment_preserves_loaded_reputation_for_final_save() {
             flags: 2,
         },]
     ));
-    let before = session
-        .with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).cloned())
+    let before = with_reputation_mgr(&session, |mgr| mgr.get_state(54).cloned())
         .unwrap()
         .unwrap();
     assert_eq!(before.flags.bits(), 2);
@@ -57,8 +56,7 @@ fn repeated_login_attachment_preserves_loaded_reputation_for_final_save() {
         80,
         0,
     ));
-    let after = session
-        .with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).cloned())
+    let after = with_reputation_mgr(&session, |mgr| mgr.get_state(54).cloned())
         .unwrap()
         .unwrap();
     assert_eq!(after.flags, before.flags);
@@ -66,21 +64,19 @@ fn repeated_login_attachment_preserves_loaded_reputation_for_final_save() {
     assert_eq!(after.need_save, before.need_save);
     assert_eq!(after.need_send, before.need_send);
     assert!(
-        session
-            .with_reputation_mgr_like_cpp(|mgr| mgr.pending_save_rows_like_cpp().is_empty())
-            .unwrap()
+        with_reputation_mgr(&session, |mgr| mgr.pending_save_rows_like_cpp().is_empty()).unwrap()
     );
 
     // Updating only location/level/gender must not reinitialize loaded standing.
     set_loaded_identity(&mut session, 1, 10, 3, 81, 1);
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).unwrap().standing),
+        with_reputation_mgr(&session, |mgr| mgr.get_state(54).unwrap().standing),
         Some(17)
     );
     // A genuinely different race still selects its initial faction state.
     set_loaded_identity(&mut session, 1, 1, 3, 81, 1);
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| mgr.get_state(54).unwrap().standing),
+        with_reputation_mgr(&session, |mgr| mgr.get_state(54).unwrap().standing),
         Some(0)
     );
 }

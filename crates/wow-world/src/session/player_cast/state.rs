@@ -21,7 +21,8 @@ impl WorldSession {
     #[cfg(test)]
     pub(crate) async fn tick_pending_spell_cast_request_like_cpp(&mut self) {
         let generators = self.id_generators_for_test_like_cpp();
-        let creature_spawn_catalogs = self.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawn_catalogs =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         self.tick_pending_spell_cast_request_with_generator_like_cpp(
             generators.item.as_ref(),
             &creature_spawn_catalogs,
@@ -29,7 +30,3 @@ impl WorldSession {
         .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_cast/state/f3_shims.rs"]
-mod f3_shims;

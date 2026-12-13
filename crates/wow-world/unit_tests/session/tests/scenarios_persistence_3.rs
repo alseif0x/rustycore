@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{reputation_mgr, reputation_mgr_mut};
 
 #[test]
 fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_cpp() {
@@ -282,9 +283,8 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
     changed_equipment.guid = 900;
     session.insert_represented_equipment_set_like_cpp(900, changed_equipment);
 
-    session
-        .reputation_mgr_like_cpp_mut()
-        .insert_state_for_test_like_cpp(wow_progression::mgr::FactionStateLikeCpp {
+    reputation_mgr_mut(&mut session).insert_state_for_test_like_cpp(
+        wow_progression::mgr::FactionStateLikeCpp {
             standing: 123,
             flags: ReputationFlagsLikeCpp::VISIBLE,
             ..wow_progression::mgr::FactionStateLikeCpp::new_like_cpp(
@@ -292,7 +292,8 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
                 14,
                 ReputationFlagsLikeCpp::VISIBLE,
             )
-        });
+        },
+    );
 
     let request = session
         .current_player_character_save_request_like_cpp(&snapshot, 1_000)
@@ -326,8 +327,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         "failed transaction must leave equipment-set state dirty for retry"
     );
     assert!(
-        session
-            .reputation_mgr_like_cpp()
+        reputation_mgr(&session)
             .get_state(14)
             .expect("reputation state")
             .need_save,
@@ -353,8 +353,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         RepresentedEquipmentSetUpdateStateLikeCpp::Unchanged
     );
     assert!(
-        !session
-            .reputation_mgr_like_cpp()
+        !reputation_mgr(&session)
             .get_state(14)
             .expect("reputation state")
             .need_save

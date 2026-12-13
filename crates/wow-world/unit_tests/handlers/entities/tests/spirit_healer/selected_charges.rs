@@ -244,7 +244,7 @@ pub(super) async fn cast_full_selected_spell(
     original_caster_guid: Option<ObjectGuid>,
 ) -> Result<(), &'static str> {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,
         generators.item.as_ref(),

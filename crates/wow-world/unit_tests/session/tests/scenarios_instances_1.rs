@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    release_char_login_claim, session_connect_to_key, try_claim_char_login,
+};
 
 #[tokio::test]
 async fn closed_instance_link_releases_character_login_claim_like_cpp() {
@@ -11,7 +14,7 @@ async fn closed_instance_link_releases_character_login_claim_like_cpp() {
     let (mut first, _, _) = make_session();
     let (mut second, _, _) = make_session();
 
-    assert!(first.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut first, guid));
     first.set_player_loading(Some(guid));
     first.set_connect_to_key(Some(77));
     let (link_tx, link_rx) = tokio::sync::oneshot::channel();
@@ -21,12 +24,12 @@ async fn closed_instance_link_releases_character_login_claim_like_cpp() {
     first.poll_instance_link().await;
 
     assert_eq!(player_loading(&first), None);
-    assert_eq!(first.connect_to_key(), None);
+    assert_eq!(session_connect_to_key(&first), None);
     assert!(
-        second.try_claim_character_login_like_cpp(guid),
+        try_claim_char_login(&mut second, guid),
         "a failed instance handoff must not strand the process-wide login claim"
     );
-    second.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut second);
 }
 #[test]
 fn represented_player_recent_instance_defaults_to_zero_like_cpp() {

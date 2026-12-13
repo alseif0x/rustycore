@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[test]
 fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
@@ -575,7 +576,7 @@ fn far_sight_enable_existing_viewpoint_sets_seer_without_mutating_farsight_like_
 
     session.apply_far_sight_like_cpp(true);
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(target_guid));
+    assert_eq!(rep_seer_guid(&session), Some(target_guid));
     assert_eq!(
         canonical
             .lock()
@@ -611,10 +612,7 @@ async fn far_sight_empty_or_missing_viewpoint_keeps_seer_and_forces_visibility_l
     pkt.reset_read();
     far_sight(&mut session, pkt).await;
 
-    assert_eq!(
-        session.represented_seer_guid_like_cpp(),
-        Some(original_seer)
-    );
+    assert_eq!(rep_seer_guid(&session), Some(original_seer));
     assert_eq!(session.visibility.last_visibility_pos_like_cpp(), None);
 }
 

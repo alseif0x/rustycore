@@ -6,9 +6,9 @@ use super::*;
 async fn pending_worldport_uses_separate_cpp_connections() {
     let (mut session, instance) = make_session_with_send_capacity(100);
     let (realm_tx, realm) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let fence = wow_network::SocketWriteFenceLikeCpp::default();
-    session.install_realm_send_write_fence_for_test(fence.clone());
+    install_session_realm_send_write_fence(&mut session, fence.clone());
     session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 571]));
     let guid = ObjectGuid::create_player(1, 585_2173);
     assert!(session.ensure_login_player_controller_like_cpp(

@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, creature_spawn_catalogs,
+};
 
 const DEAD_CAST_ID: i32 = 133;
 
@@ -153,7 +156,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
             read_cast_failed_reason(&frames[1]),
             wow_constants::SpellCastResult::CasterDead as i32
         );
-        assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+        assert!(active_spell_cast_snapshot(&session).is_none());
         assert_eq!(
             session.with_owned_player_like_cpp(|player| {
                 (
@@ -186,7 +189,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         configure_cast_visuals(&mut server_session);
         install_dead_gate_spell(&mut server_session, spell_for_dead_gate(0), &[0], &[], true);
         let generators = server_session.id_generators_for_test_like_cpp();
-        let creature_spawns = server_session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns = creature_spawn_catalogs(&server_session);
         assert_eq!(
             wow_world_spell::try_cast_server_normal_player_spell_with_generator_like_cpp(
                 &mut server_session,
@@ -205,11 +208,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
             read_cast_failed_reason(&frames[0]),
             wow_constants::SpellCastResult::CasterDead as i32
         );
-        assert!(
-            server_session
-                .active_spell_cast_snapshot_like_cpp()
-                .is_none()
-        );
+        assert!(active_spell_cast_snapshot(&server_session).is_none());
         assert_eq!(
             server_session.with_owned_player_like_cpp(|player| {
                 (player.unit().death_state(), player.unit().data().health)
@@ -261,8 +260,7 @@ async fn world_dead_caster_allow_dead_self_res_uses_actual_map_spellinfo_key() {
     assert!(crate::player_cast::request(&mut session, pending));
     session.tick_pending_spell_cast_request_like_cpp().await;
 
-    let active = session
-        .active_spell_cast_snapshot_like_cpp()
+    let active = active_spell_cast_snapshot(&session)
         .expect("AllowWhileDead admits the timed normal SelfRes cast");
     assert_eq!(active.metadata.actual_spell_difficulty_id_like_cpp, Some(3));
     assert_eq!(

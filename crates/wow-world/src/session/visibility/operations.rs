@@ -15,11 +15,8 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(crate) async fn force_update_visibility_like_cpp(&mut self) {
-        let catalogs = self.creature_spawn_catalogs_for_test_like_cpp();
+        let catalogs =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         wow_world_entities::force_update_visibility_with_catalogs_like_cpp(self, &catalogs).await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/visibility/operations/f3_shims.rs"]
-mod f3_shims;

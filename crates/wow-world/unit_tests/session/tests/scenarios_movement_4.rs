@@ -4,7 +4,12 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::current_player_map_key;
+use crate::handlers::test_support::session_helpers::{
+    current_player_map_key, fall_information, forced_speed_changes, player_teleport_state_snapshot,
+    resolved_forced_speed_changes, resolved_player_move_speed_rate, set_forced_speed_changes,
+    set_near_teleport_pending, set_player_move_speed_rate, set_rep_can_delay_teleport,
+    update_player_teleport_state,
+};
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
 #[test]
@@ -32,9 +37,9 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         .expect("canonical handle");
 
     assert!(crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 87.5));
-    session.set_forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run, 2);
+    set_forced_speed_changes(&mut session, UnitMoveTypeLikeCpp::Run, 2);
     session.set_movement_force_mod_magnitude_changes_like_cpp(3);
-    session.set_player_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run, 1.5);
+    set_player_move_speed_rate(&mut session, UnitMoveTypeLikeCpp::Run, 1.5);
     session.set_movement_force_mod_magnitude_like_cpp(1.25);
     assert!(
         session
@@ -50,17 +55,14 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         crate::session::hub_mut(&mut session).next_movement_counter_like_cpp(),
         Some(0)
     );
-    assert_eq!(session.fall_information_like_cpp(), (1_200, 87.5));
-    assert_eq!(
-        session.forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
-        2
-    );
+    assert_eq!(fall_information(&session), (1_200, 87.5));
+    assert_eq!(forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run), 2);
     assert_eq!(
         crate::session::hub_ref(&session).resolved_movement_force_mod_magnitude_changes_like_cpp(),
         Some(3)
     );
     assert_eq!(
-        session.resolved_player_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run),
+        resolved_player_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         Some(1.5)
     );
     assert_eq!(
@@ -89,11 +91,8 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.fall_information_like_cpp(), (1_200, 87.5));
-    assert_eq!(
-        session.forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
-        2
-    );
+    assert_eq!(fall_information(&session), (1_200, 87.5));
+    assert_eq!(forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run), 2);
     assert_eq!(
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(1)
@@ -138,7 +137,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         None
     );
     assert_eq!(
-        session.resolved_forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
+        resolved_forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run),
         None
     );
     assert_eq!(
@@ -146,7 +145,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         None
     );
     assert_eq!(
-        session.resolved_player_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run),
+        resolved_player_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         None
     );
     assert_eq!(
@@ -237,12 +236,9 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.update_player_teleport_state_like_cpp(|state| *state = owned));
+    assert!(update_player_teleport_state(&mut session, |state| *state = owned));
     assert_eq!(pending_teleport(&session), owned.far_destination);
-    assert_eq!(
-        session.player_teleport_state_snapshot_like_cpp(),
-        Some(owned)
-    );
+    assert_eq!(player_teleport_state_snapshot(&session), Some(owned));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -252,10 +248,7 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.player_teleport_state_snapshot_like_cpp(),
-        Some(owned)
-    );
+    assert_eq!(player_teleport_state_snapshot(&session), Some(owned));
 
     let replacement_state = wow_entities::PlayerTeleportStateLikeCpp {
         recovery: Default::default(),
@@ -282,13 +275,14 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_teleport_state_snapshot_like_cpp(), None);
+    assert_eq!(player_teleport_state_snapshot(&session), None);
     assert_eq!(pending_teleport(&session), None);
     assert!(!finish_worldport_before_disconnect(&mut session).await);
     assert!(!set_pending_teleport(&mut session, Some((1, destination))));
-    assert!(!session.set_represented_can_delay_teleport_like_cpp(true));
+    assert!(!set_rep_can_delay_teleport(&mut session, true));
     assert!(!set_far_teleport_pending(&mut session, false));
-    assert!(!session.set_near_teleport_pending_like_cpp(
+    assert!(!set_near_teleport_pending(
+        &mut session,
         true,
         Some((571, destination)),
         Some((20, 21)),

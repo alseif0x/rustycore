@@ -21,7 +21,7 @@ async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_co
     let instance_fence = wow_network::SocketWriteFenceLikeCpp::default();
     let realm_fence = wow_network::SocketWriteFenceLikeCpp::default();
     session.set_send_write_fence_like_cpp(instance_fence.clone());
-    session.install_realm_send_write_fence_for_test(realm_fence.clone());
+    install_session_realm_send_write_fence(&mut session, realm_fence.clone());
     let instance_writer = tokio::spawn(async move {
         while let Ok(packet) = instance_rx.recv_async().await {
             instance_fence.acknowledge_marker_like_cpp(&packet);
@@ -62,7 +62,7 @@ async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_co
     let player_grid_loader: crate::session::PlayerGridLoadResolverLikeCpp =
         Arc::new(|_, _, _| crate::session::PlayerGridLoadOutcomeLikeCpp::default());
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     let feature_policy = session.support_feature_policy_for_test_like_cpp();
     let position = Position::ZERO;
 

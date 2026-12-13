@@ -1,6 +1,7 @@
 //! Session scenarios for zone transitions and area exploration (#1441 T4).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_reveal_world_map_overlay_criteria;
 use crate::handlers::test_support::session_helpers::set_exploration_base_xp_store;
 
 #[test]
@@ -359,10 +360,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
             .collect::<Vec<_>>(),
         vec!["0", "0", "2", "0"]
     );
-    assert_eq!(
-        session.represented_reveal_world_map_overlay_criteria_like_cpp(),
-        &[9_001]
-    );
+    assert_eq!(rep_reveal_world_map_overlay_criteria(&session), &[9_001]);
     {
         let manager = canonical.lock().unwrap();
         let player = manager
@@ -385,7 +383,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
     );
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_reveal_world_map_overlay_criteria_like_cpp(),
+        rep_reveal_world_map_overlay_criteria(&session),
         &[9_001],
         "C++ only updates criteria when the area bit was newly discovered"
     );
@@ -561,11 +559,7 @@ async fn check_area_explore_rejects_missing_and_invalid_area_bits_like_cpp() {
             .split_whitespace()
             .all(|token| token == "0")
     );
-    assert!(
-        session
-            .represented_reveal_world_map_overlay_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_reveal_world_map_overlay_criteria(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]

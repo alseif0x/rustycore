@@ -4,7 +4,7 @@ use super::*;
 async fn resurrect_response_accepts_matching_request_like_cpp() {
     let (mut session, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     let resurrecter = ObjectGuid::create_player(1, 77);
     let player_guid = ObjectGuid::create_player(1, 42);
@@ -192,7 +192,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         );
     }
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     assert!(
         wow_world_entities::continue_player_resurrection_after_teleport(
             &mut session,
@@ -220,7 +220,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
 async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_cpp() {
     let (mut session, _send_rx) = make_session();
     let (realm_tx, _realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));

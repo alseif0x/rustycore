@@ -7,6 +7,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     rep_dungeon_difficulty_id, rep_legacy_raid_difficulty_id, rep_raid_difficulty_id,
 };
+use crate::handlers::test_support::session_helpers::{rep_subgroup, reputation_mgr};
 
 #[tokio::test]
 async fn save_first_durable_money_completion_preserves_and_drains_money_event() {
@@ -258,7 +259,7 @@ fn load_represented_group_by_db_store_id_sets_group_and_difficulties_like_cpp() 
         session.social.group_guid_for_test_like_cpp(),
         Some(group_guid)
     );
-    assert_eq!(session.represented_subgroup_like_cpp(), Some(3));
+    assert_eq!(rep_subgroup(&session), Some(3));
     assert_eq!(rep_dungeon_difficulty_id(&session), 2);
     assert_eq!(rep_raid_difficulty_id(&session), 15);
     assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
@@ -274,7 +275,7 @@ fn load_represented_group_by_db_store_id_clears_missing_group_like_cpp() {
 
     assert!(!load_group_by_db_id(&mut session, 80_929));
     assert_eq!(session.social.group_guid_for_test_like_cpp(), None);
-    assert_eq!(session.represented_subgroup_like_cpp(), None);
+    assert_eq!(rep_subgroup(&session), None);
 }
 #[test]
 fn reset_group_update_sequence_starts_loaded_group_at_one_like_cpp() {
@@ -329,7 +330,7 @@ fn load_character_reputation_rows_like_cpp_merges_rows_after_identity_and_store(
         },]
     ));
 
-    let reputation = session.reputation_mgr_like_cpp();
+    let reputation = reputation_mgr(&session);
     let state = reputation.get_state(4).expect("reputation state");
     assert_eq!(state.standing, 3500);
     assert!(state.flags.contains(ReputationFlagsLikeCpp::VISIBLE));

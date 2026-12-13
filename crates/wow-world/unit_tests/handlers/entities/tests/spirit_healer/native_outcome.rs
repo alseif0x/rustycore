@@ -71,7 +71,7 @@ pub(super) fn install_distinct_graveyards(
 async fn native_resurrection_failure_returns_error_and_keeps_player_dead() {
     let (mut session, _send_rx, _old_realm_rx, _port) = logged_in_released_ghost(43_901).await;
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let has_ghost = session
         .core
         .with_owned_player_like_cpp(|player| {
@@ -85,7 +85,7 @@ async fn native_resurrection_failure_returns_error_and_keeps_player_dead() {
     assert!(has_ghost);
     remove_ghost_spell_metadata(&mut session);
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
 
     let result = wow_world_entities::resurrect_player_like_cpp(
         &mut session,
@@ -164,7 +164,7 @@ async fn native_resurrection_success_returns_ok_for_canonical_player() {
             })
             .unwrap();
         let generators = session.id_generators_for_test_like_cpp();
-        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns = creature_spawn_catalogs(&session);
         let result = wow_world_entities::resurrect_player_like_cpp(
             &mut session,
             wow_world_entities::ResurrectionOperationCatalogs {
@@ -230,14 +230,14 @@ async fn reclaim_resurrection_failure_keeps_corpse_and_dead_state() {
     let (mut session, _send_rx, _realm_rx, port) =
         corpse::released_ghost_without_reclaim_delay_like_cpp(43_903).await;
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     let corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
     session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
     remove_ghost_spell_metadata(&mut session);
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 
     let reclaimed = wow_world_entities::reclaim_corpse_like_cpp(
@@ -281,7 +281,7 @@ async fn reclaim_resurrection_success_still_converts_corpse() {
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
     session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 
     let reclaimed = wow_world_entities::reclaim_corpse_like_cpp(
@@ -308,7 +308,7 @@ async fn reclaim_resurrection_success_still_converts_corpse() {
 async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
     let (mut session, send_rx, _old_realm_rx, port) = logged_in_released_ghost(43_905).await;
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     let corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
@@ -351,7 +351,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
     );
     remove_ghost_spell_metadata(&mut session);
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
 
     wow_world_entities::send_spirit_resurrect(
         &mut session,
@@ -409,7 +409,7 @@ async fn healer_resurrection_success_still_applies_durability_and_bones() {
         ItemUpdateState::Unchanged,
     );
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 
     wow_world_entities::send_spirit_resurrect(
@@ -431,7 +431,7 @@ async fn healer_resurrection_success_still_applies_durability_and_bones() {
 async fn login_resurrection_failure_returns_error_and_retains_at_login_flag() {
     let (mut session, _send_rx, _old_realm_rx, port) = logged_in_released_ghost(43_908).await;
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     session
         .core

@@ -16,6 +16,7 @@
 //!   `SMSG_SPELL_DISPELL_LOG`, and CC flag resync on both player and creature).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use std::time::Instant;
 use wow_constants::{PowerType, UnitFlags, movement::MovementFlag};
 use wow_data::spell::{attributes, aura_types, dispel_types, spell_effect_types};
@@ -180,7 +181,7 @@ fn spawn_creature(
 
 async fn run_periodic_tick(session: &mut WorldSession, diff_ms: u32) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     tick_periodic_auras_like_cpp(session, diff_ms, generators.item.as_ref(), &creature_spawns)
         .await;
 }

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 
 #[test]
 fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
@@ -434,8 +435,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     .await;
     assert_eq!(player_gold(&session), 207);
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .contains_key(&feign_slot)
     );

@@ -358,7 +358,7 @@ async fn game_obj_report_use_ai_can_consume_criteria_like_cpp() {
 async fn close_interaction_matching_source_resets_provenance_not_menu_like_cpp() {
     let (mut session, send_rx) = make_session();
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1, 42);
-    session.set_player_trainer_interaction_like_cpp(source_guid, 77);
+    set_player_trainer_interaction(&mut session, source_guid, 77);
     session
         .interaction
         .gossip_options_for_test_mut_like_cpp()
@@ -376,7 +376,7 @@ async fn close_interaction_matching_source_resets_provenance_not_menu_like_cpp()
     close_interaction(&mut session, pkt).await;
 
     assert!(interaction_source_guid(&session).is_none());
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),
         1,
@@ -390,7 +390,7 @@ async fn close_interaction_nonmatching_source_preserves_gossip_like_cpp() {
     let (mut session, send_rx) = make_session();
     let active_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1, 43);
     let other_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 1, 44);
-    session.set_player_trainer_interaction_like_cpp(active_guid, 77);
+    set_player_trainer_interaction(&mut session, active_guid, 77);
     session
         .interaction
         .gossip_options_for_test_mut_like_cpp()
@@ -408,7 +408,7 @@ async fn close_interaction_nonmatching_source_preserves_gossip_like_cpp() {
     close_interaction(&mut session, pkt).await;
 
     assert_eq!(interaction_source_guid(&session), Some(active_guid));
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 77);
+    assert_eq!(player_interaction_trainer_id(&session), 77);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),
         1

@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    player_move_speed, rep_npc_can_interact_with,
+};
 
 #[test]
 fn represented_run_speed_minimum_speed_floor_applies_after_slow_like_cpp() {
@@ -62,7 +65,7 @@ fn represented_run_speed_minimum_speed_floor_applies_after_slow_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.25).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 5.25).abs() < 0.0001,
         "C++ SPELL_AURA_MOD_MINIMUM_SPEED floors the final slowed MOVE_RUN rate"
     );
     assert!(
@@ -140,9 +143,7 @@ fn represented_run_speed_minimum_speed_removal_recomputes_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.25).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 5.25).abs() < 0.0001);
     let minimum_slot = session
         .fixtures
         .auras
@@ -157,7 +158,7 @@ fn represented_run_speed_minimum_speed_removal_recomputes_like_cpp() {
     remove_aura(&mut session, minimum_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 2.8).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 2.8).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_RUN and drops the removed minimum-speed floor"
     );
 }
@@ -202,7 +203,7 @@ fn represented_run_speed_minimum_speed_rate_floor_applies_before_slow_like_cpp()
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 5.0).abs() < 0.0001,
         "C++ SPELL_AURA_MOD_MINIMUM_SPEED_RATE floors MOVE_RUN before the strongest slow"
     );
     assert!(
@@ -258,9 +259,7 @@ fn represented_run_speed_minimum_speed_rate_removal_recomputes_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 5.0).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 5.0).abs() < 0.0001);
     let minimum_rate_slot = session
         .fixtures
         .auras
@@ -275,7 +274,7 @@ fn represented_run_speed_minimum_speed_rate_removal_recomputes_like_cpp() {
     remove_aura(&mut session, minimum_rate_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 3.5).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 3.5).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_RUN and drops the pre-slow minimum-speed-rate floor"
     );
 }
@@ -552,7 +551,8 @@ fn npc_interaction_uses_player_instance_like_cpp() {
         .expect("canonical Player");
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -619,7 +619,8 @@ fn npc_interaction_rejects_legacy_fallback_when_canonical_player_is_out_of_world
     session.set_canonical_map_manager(manager);
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,

@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, reputation_mgr};
 
 #[path = "quests/quest_log_fixtures.rs"]
 mod quest_log_fixtures;
@@ -119,7 +120,7 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
     quest_statuses.sort_by_key(|status| (status.slot, status.quest_id));
     let currencies = player_currencies(&session).expect("handle-less currency fixture");
     let gold = player_gold(&session);
-    let reputation = session.reputation_mgr_like_cpp().cloned_state_like_cpp();
+    let reputation = reputation_mgr(&session).cloned_state_like_cpp();
     install_canonical_player_owner_for_test(session, 0, 0);
     session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
         HighGuid::Item,
@@ -128,9 +129,9 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
     assert!(set_player_currencies(session, currencies));
     set_player_gold(session, gold);
     assert!(
-        session
-            .mutate_reputation_mgr_like_cpp(|manager| manager.replace_state_like_cpp(reputation))
-            .is_some()
+        mutate_reputation_mgr(session, |manager| manager
+            .replace_state_like_cpp(reputation))
+        .is_some()
     );
     assert!(
         mutate_quest_gameplay(session, |state| *state = quests).is_some(),

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 
 /// Future global creature melee must deliver exactly one already-resolved
 /// map-owned swing to the victim session. C++ anchor:
@@ -332,7 +333,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
 async fn apply_creature_melee_damage_command_defers_lethal_durability_to_native_body_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let attacker_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1016);
     let victim_guid = ObjectGuid::create_player(1, 7010);
@@ -388,7 +389,7 @@ async fn apply_creature_melee_damage_command_defers_lethal_durability_to_native_
 async fn apply_creature_melee_damage_command_battleground_skips_durability_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let attacker_guid =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1017);
     let victim_guid = ObjectGuid::create_player(1, 7011);

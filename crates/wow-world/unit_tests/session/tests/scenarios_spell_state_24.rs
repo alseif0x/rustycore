@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 
 #[test]
 fn represented_item_set_aura_refresh_materializes_remove_then_apply_like_cpp() {
@@ -297,9 +298,8 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
         session.represented_item_bonus_actions_like_cpp(),
         outcome.effect_actions.as_slice()
     );
-    let visible_auras = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player AuraSubsystem");
+    let visible_auras =
+        resolved_player_visible_auras(&session).expect("canonical Player AuraSubsystem");
     assert!(visible_auras.values().any(|aura| {
         aura.spell_id == 1234 && aura.caster_guid == item_guid && aura.effect_mask == 1
     }));

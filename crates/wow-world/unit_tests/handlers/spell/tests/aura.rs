@@ -22,8 +22,7 @@ async fn cancel_channelling_no_aura_cancel_spell_preserves_channel_like_cpp() {
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -53,7 +52,7 @@ async fn cancel_aura_channeled_spell_interrupts_matching_channel_like_cpp() {
     cancel_aura(&mut session, cancel_aura_packet(12_345, ObjectGuid::EMPTY)).await;
 
     assert_eq!(canonical_channeled_spell_id(&mut session), None);
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert!(send_rx.is_empty());
 }
 #[tokio::test]
@@ -74,8 +73,7 @@ async fn cancel_aura_channeled_mismatched_current_spell_preserves_channel_like_c
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -100,8 +98,7 @@ async fn cancel_aura_channeled_no_aura_cancel_preserves_channel_like_cpp() {
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)

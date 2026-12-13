@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
+use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
 
 #[test]
 fn player_spell_hit_source_authority_requires_locked_complete_battle_pet_slots_like_cpp() {
@@ -43,7 +44,8 @@ fn player_spell_hit_source_authority_requires_complete_empty_character_pets_like
     );
 
     assert_eq!(
-        session.load_represented_pet_stable_rows_like_cpp(
+        load_rep_pet_stable_rows(
+            &mut session,
             0,
             [character_pet_stable_row_like_cpp(
                 42,
@@ -59,7 +61,8 @@ fn player_spell_hit_source_authority_requires_complete_empty_character_pets_like
     );
 
     assert_eq!(
-        session.load_represented_pet_stable_rows_like_cpp(
+        load_rep_pet_stable_rows(
+            &mut session,
             0,
             std::iter::empty::<CharacterPetStableRowLikeCpp>(),
         ),

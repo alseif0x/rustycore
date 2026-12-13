@@ -2,6 +2,7 @@
 //!
 //! Separated from mod.rs under #709.
 
+use super::session_shim_helpers_4::install_session_realm_send_channel;
 use super::*;
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
@@ -74,7 +75,7 @@ pub(crate) fn make_session_with_realm_send() -> (
 ) {
     let (mut session, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     (session, instance_rx, realm_rx)
 }
 

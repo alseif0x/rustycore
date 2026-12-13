@@ -291,9 +291,7 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
     fixture
         .session
         .set_spell_acquisition_static_authority_like_cpp([wrapper_id], []);
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session

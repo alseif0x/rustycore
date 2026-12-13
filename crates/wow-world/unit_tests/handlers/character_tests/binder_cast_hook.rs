@@ -39,12 +39,12 @@ async fn the_innkeeper_bind_cast_raises_no_spell_cast() {
         HomebindPortFixtureLikeCpp::new([PersistenceOutcomeLikeCpp::Applied { rows: 1 }]);
     session.set_player_lifecycle_port_like_cpp(homebind_port);
     let (realm_tx, _realm_rx) = flume::bounded::<Vec<u8>>(16);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let innkeeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 32);
     insert_banker_creature(&canonical, innkeeper, NPCFlags1::INNKEEPER.bits());
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, 34);
     install_bind_spell_fixture(&mut session);
-    session.set_player_trainer_interaction_like_cpp(innkeeper, 77);
+    set_player_trainer_interaction(&mut session, innkeeper, 77);
     let probe = Arc::new(CastProbe::default());
     let mut registry = wow_module_api::ModuleRegistry::new();
     registry

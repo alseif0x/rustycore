@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 
 #[tokio::test]
 async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_cpp() {
@@ -80,7 +81,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
     mut_creature(&mut session, source_guid, |creature| {
         *creature.unit_mut().world_mut().phase_shift_mut() = PhaseShift::from_phases([20]);
     });
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
     session
         .session_command_tx()
         .try_send(SessionCommand::SendIfVisibleLikeCpp(

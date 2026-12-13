@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_pet_speed_propagations;
+use crate::handlers::test_support::session_helpers::{
+    fall_information, forced_speed_changes, player_mount_vehicle_despawn_delay_ms,
+    player_move_speed, resolved_player_visible_auras, set_player_move_speed_and_notify,
+};
 
 #[test]
 fn removing_flight_flags_retains_disabled_gravity_without_starting_fall_like_cpp() {
@@ -234,10 +238,7 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
             .accessory_entry,
         7001
     );
-    assert_eq!(
-        session.player_mount_vehicle_despawn_delay_ms_like_cpp(),
-        2500
-    );
+    assert_eq!(player_mount_vehicle_despawn_delay_ms(&session), 2500);
     assert!(session.fixtures.vehicles.player_mounted_like_cpp);
     assert_eq!(
         session
@@ -352,7 +353,7 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
             .player_mount_vehicle_accessories_like_cpp
             .is_empty()
     );
-    assert_eq!(session.player_mount_vehicle_despawn_delay_ms_like_cpp(), 1);
+    assert_eq!(player_mount_vehicle_despawn_delay_ms(&session), 1);
     assert_eq!(
         session
             .fixtures
@@ -511,13 +512,8 @@ fn represented_mount_capability_applies_mounted_speed_aura_like_cpp() {
             && aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::MountedSpeed)
             && aura.represented_amount == 100
     }));
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001
-    );
-    assert_eq!(
-        session.forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
-        1
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001);
+    assert_eq!(forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run), 1);
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::MoveSetRunSpeed),
         "C++ Unit::SetSpeedRate sends SMSG_MOVE_SET_RUN_SPEED when the mounted run rate changes"
@@ -596,9 +592,8 @@ fn represented_mounted_aura_recalculates_amount_from_mount_capability_like_cpp()
 
     apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
-    let visible_auras = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let visible_auras =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(visible_auras.values().any(|aura| {
         aura.spell_id == 100
             && aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::Mounted)
@@ -609,9 +604,7 @@ fn represented_mounted_aura_recalculates_amount_from_mount_capability_like_cpp()
             && aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::MountedSpeed)
             && aura.represented_amount == 100
     }));
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001);
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::MoveSetRunSpeed),
         "C++ AuraEffect::CalculateAmount turns SPELL_AURA_MOUNTED amount into MountCapabilityEntry::ID before HandleAuraMounted casts the speed aura"
@@ -657,7 +650,7 @@ fn canonical_pet_owns_live_mode_spell_and_speed_state_like_cpp() {
         9_002,
     );
 
-    session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
+    set_player_move_speed_and_notify(&mut session, UnitMoveTypeLikeCpp::Run, 2.0);
 
     let manager = canonical.lock().unwrap();
     let pet = manager
@@ -814,7 +807,7 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
         "C++ HandleAuraAllowFlight calls MotionMaster::MoveFall after the last flight source is removed"
     );
     assert!(!session.represented_can_swim_to_fly_transition_like_cpp());
-    assert_eq!(session.fall_information_like_cpp(), (0, 44.0));
+    assert_eq!(fall_information(&session), (0, 44.0));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         opcodes.contains(&ServerOpcodes::MoveDisableTransitionBetweenSwimAndFly),
@@ -881,7 +874,7 @@ fn represented_fly_aura_removal_skips_move_fall_when_gravity_disabled_like_cpp()
         "C++ HandleAuraAllowFlight skips MotionMaster::MoveFall while IsGravityDisabled"
     );
     assert_eq!(
-        session.fall_information_like_cpp(),
+        fall_information(&session),
         (0, 44.0),
         "C++ SetCanFly(false) still resets player fall information before the gravity guard"
     );
@@ -1035,14 +1028,8 @@ fn represented_mount_removal_removes_capability_speed_aura_like_cpp() {
         aura.spell_id == 12_346
             || aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::MountedSpeed)
     }));
-    assert_eq!(
-        session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run),
-        7.0
-    );
-    assert_eq!(
-        session.forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
-        2
-    );
+    assert_eq!(player_move_speed(&session, UnitMoveTypeLikeCpp::Run), 7.0);
+    assert_eq!(forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run), 2);
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::MoveSetRunSpeed),
         "C++ Unit::SetSpeedRate sends SMSG_MOVE_SET_RUN_SPEED when dismount restores run speed"

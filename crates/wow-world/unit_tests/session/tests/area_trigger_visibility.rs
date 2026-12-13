@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 
 #[tokio::test]
 async fn area_phase_uses_live_conditions_and_updates_after_quest_or_aura_changes() {
@@ -224,7 +225,7 @@ async fn area_trigger_visibility_tracks_phase_instance_and_expiry() {
             0,
         ));
         add_canonical_test_player_on_map(&manager, guid, position, MAP, instance);
-        session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([phase]));
+        set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([phase]));
         wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut session, 0);
         let _ = drain_server_packet_bytes(&receiver);
         (session, receiver)
@@ -267,7 +268,7 @@ async fn area_trigger_visibility_tracks_phase_instance_and_expiry() {
     assert!(!sees_trigger(&wrong_phase));
     assert!(!sees_trigger(&wrong_instance));
 
-    wrong_phase.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([PHASE]));
+    set_rep_player_phase_shift(&mut wrong_phase, PhaseShift::from_phases([PHASE]));
     wrong_phase.force_update_visibility_like_cpp().await;
     assert!(sees_trigger(&wrong_phase));
 

@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    player_move_speed, set_player_move_speed_and_notify,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_pet_move_speed_rate, rep_pet_speed_propagations,
 };
 
@@ -749,7 +752,7 @@ fn represented_player_speed_change_propagates_to_active_pet_like_cpp() {
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
 
-    session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
+    set_player_move_speed_and_notify(&mut session, UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
         rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
@@ -766,7 +769,7 @@ fn represented_player_speed_change_propagates_to_active_pet_like_cpp() {
         "C++ player SetSpeedRate still sends the player-controlled mover speed packet"
     );
 
-    session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
+    set_player_move_speed_and_notify(&mut session, UnitMoveTypeLikeCpp::Run, 2.0);
     assert_eq!(
         rep_pet_speed_propagations(&session),
         1,
@@ -785,7 +788,7 @@ fn represented_player_speed_change_does_not_propagate_to_pet_in_combat_like_cpp(
     );
     session.fixtures.combat.in_combat = true;
 
-    session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
+    set_player_move_speed_and_notify(&mut session, UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
         rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
@@ -804,7 +807,7 @@ fn represented_player_speed_change_does_not_send_pet_spline_when_pet_not_visible
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
 
-    session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
+    set_player_move_speed_and_notify(&mut session, UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
         rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
@@ -882,7 +885,7 @@ fn represented_mount_speed_uses_cpp_not_stack_bonus_order_like_cpp() {
     apply_mounted_aura(&mut session, 100, ObjectGuid::EMPTY, &effect).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 28.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 28.0).abs() < 0.0001,
         "C++ Unit::UpdateSpeed uses max(stack_bonus, non_stack_bonus) before AddPct(main_speed_mod)"
     );
     assert!(
@@ -947,7 +950,7 @@ fn represented_non_mounted_flight_speed_sums_cpp_flight_modifiers_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_flight_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 21.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Flight) - 21.0).abs() < 0.0001,
         "C++ MOVE_FLIGHT non-mounted branch sums flight and vehicle-flight mods after max(not-stack, stack)"
     );
     assert!(
@@ -1003,9 +1006,7 @@ fn represented_non_mounted_flight_speed_removal_recomputes_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_flight_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 10.5).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Flight) - 10.5).abs() < 0.0001);
     let vehicle_flight_slot = session
         .fixtures
         .auras
@@ -1020,7 +1021,7 @@ fn represented_non_mounted_flight_speed_removal_recomputes_like_cpp() {
     remove_aura(&mut session, vehicle_flight_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 8.4).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Flight) - 8.4).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_FLIGHT and drops the removed vehicle-flight modifier"
     );
 }

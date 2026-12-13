@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::creature_spawn_catalogs;
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -274,7 +275,7 @@ fn player_test_cx(session: &mut WorldSession) -> PlayerHandlerCxLikeCpp<'_> {
 
 pub(crate) async fn far_sight(session: &mut WorldSession, pkt: WorldPacket) {
     player_test_cx(session).handle_far_sight(pkt).await;
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_entities::force_update_visibility_with_catalogs_like_cpp(session, &catalogs).await;
 }
 

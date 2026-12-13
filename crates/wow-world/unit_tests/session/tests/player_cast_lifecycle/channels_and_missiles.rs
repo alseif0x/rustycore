@@ -17,6 +17,7 @@
 //!   target entry/exit tracking, and death/transfer teardown.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{creature_spawn_catalogs, pending_spell_cast};
 use std::time::{Duration, Instant};
 use wow_constants::SpellState;
 use wow_data::spell::{attributes, aura_types, cast_prerequisites, spell_effect_types};
@@ -121,7 +122,7 @@ fn spell_with_id(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
 
 async fn tick_active_cast(session: &mut WorldSession) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -276,7 +277,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     let mut followup_queued = request(player_guid, 3);
     followup_queued.spell_id = FOLLOWUP_SPELL_ID;
     assert!(!crate::player_cast::request(&mut session, followup_queued));
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_some());
+    assert!(pending_spell_cast(&session).is_some());
 
     // 4. Expire channel -> tick sends SMSG_SPELL_CHANNEL_UPDATE(0) and queued spell executes!
     {

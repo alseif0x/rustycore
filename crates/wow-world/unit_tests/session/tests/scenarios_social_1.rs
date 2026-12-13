@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, rep_subgroup,
+};
 
 #[tokio::test]
 async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp() {
@@ -27,7 +30,7 @@ async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp()
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.represented_subgroup_like_cpp(), Some(4));
+    assert_eq!(rep_subgroup(&session), Some(4));
 
     session
         .session_command_tx()
@@ -42,7 +45,7 @@ async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp()
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.represented_subgroup_like_cpp(), Some(4));
+    assert_eq!(rep_subgroup(&session), Some(4));
 }
 #[tokio::test]
 async fn apply_group_subgroup_command_ignores_non_logged_in_session_like_cpp() {
@@ -65,7 +68,7 @@ async fn apply_group_subgroup_command_ignores_non_logged_in_session_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.represented_subgroup_like_cpp(), None);
+    assert_eq!(rep_subgroup(&session), None);
 }
 #[test]
 fn reset_group_update_sequence_does_not_reset_same_group_like_cpp() {
@@ -177,7 +180,7 @@ async fn party_update_command_consumes_receiver_sequence_like_cpp() {
 async fn group_removal_command_clears_remote_party_type_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = ObjectGuid::create_player(1, 42);
     let group_guid = 0xABCDEF;
     let player_registry = Arc::new(crate::session::directory::PlayerRegistry::default());
@@ -271,7 +274,7 @@ async fn group_removal_command_clears_remote_party_type_like_cpp() {
 async fn group_removal_command_can_send_group_uninvite_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = ObjectGuid::create_player(1, 42);
     let group_guid = 0xBCDEF0;
     let player_registry = Arc::new(crate::session::directory::PlayerRegistry::default());

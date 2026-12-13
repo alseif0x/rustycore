@@ -83,7 +83,7 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
         let fixture_bank_bag_slot_count = session
             .inventory
             .player_bank_bag_slot_count_for_test_like_cpp();
-        let fixture_reputation = session.reputation_mgr_like_cpp().cloned_state_like_cpp();
+        let fixture_reputation = reputation_mgr(&session).cloned_state_like_cpp();
         let fixture_map_id = session.core.player_map_id_like_cpp();
         ensure_native_quest_log_player_owner_like_cpp(session, fixture_map_id);
         assert!(
@@ -100,11 +100,10 @@ pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSessio
             "native quest fixture Player must retain preconfigured input state"
         );
         assert!(
-            session
-                .mutate_reputation_mgr_like_cpp(|manager| {
-                    manager.replace_state_like_cpp(fixture_reputation)
-                })
-                .is_some(),
+            mutate_reputation_mgr(session, |manager| {
+                manager.replace_state_like_cpp(fixture_reputation)
+            })
+            .is_some(),
             "native quest fixture Player must retain preconfigured reputation"
         );
         mutate_quest_gameplay(session, |quests| {

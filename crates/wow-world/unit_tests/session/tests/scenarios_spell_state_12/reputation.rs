@@ -1,6 +1,7 @@
 //! Spell reputation-effect scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::with_reputation_mgr;
 
 #[tokio::test]
 async fn spell_reputation_effect_modifies_current_player_reputation_like_cpp() {
@@ -45,7 +46,7 @@ async fn spell_reputation_effect_modifies_current_player_reputation_like_cpp() {
         .expect("represented EffectReputation should execute");
 
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| {
+        with_reputation_mgr(&session, |mgr| {
             mgr.get_state(rep_list_id).map(|state| state.standing)
         }),
         Some(Some(250))
@@ -138,7 +139,7 @@ async fn spell_reputation_effect_uses_spell_reward_rate_like_cpp() {
         .expect("represented EffectReputation should execute");
 
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| {
+        with_reputation_mgr(&session, |mgr| {
             mgr.get_state(rep_list_id).map(|state| state.standing)
         }),
         Some(Some(300))
@@ -183,7 +184,7 @@ async fn spell_reputation_effect_ignores_missing_faction_like_cpp() {
         .expect("missing faction represented EffectReputation should execute as C++ no-op");
 
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| mgr.get_state(5).is_none()),
+        with_reputation_mgr(&session, |mgr| mgr.get_state(5).is_none()),
         Some(true)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -233,7 +234,7 @@ async fn spell_reputation_effect_ignores_non_player_target_like_cpp() {
         .expect("non-player target represented EffectReputation should execute as C++ no-op");
 
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| {
+        with_reputation_mgr(&session, |mgr| {
             mgr.get_state(rep_list_id).map(|state| state.standing)
         }),
         Some(Some(0))

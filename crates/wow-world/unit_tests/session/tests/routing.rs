@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 
 fn borrowed_hotfix_catalog_fixture() -> Arc<wow_data::HotfixBlobCache> {
     let mut cache = wow_data::HotfixBlobCache::new();
@@ -95,7 +96,7 @@ async fn borrowed_hotfix_catalog_dispatch_preserves_locale_unknown_push_and_curr
     ] {
         let (mut session, _, instance_rx) = make_session();
         let (realm_tx, realm_rx) = flume::unbounded();
-        session.install_realm_send_channel_for_test(realm_tx);
+        install_session_realm_send_channel(&mut session, realm_tx);
         session.core.locale = locale.to_owned();
         let entry = session
             .dispatch_table
@@ -142,7 +143,7 @@ async fn borrowed_hotfix_catalog_dispatch_preserves_locale_unknown_push_and_curr
 async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = ObjectGuid::create_player(1, 42);
     let group_registry = Arc::new(GroupRegistry::default());
     let group = GroupInfo::new(player_guid);

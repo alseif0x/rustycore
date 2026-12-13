@@ -445,7 +445,7 @@ async fn selected_full_server_sickness_publishes_implicit_caster_unit_target() {
     let _packet_peer = keep_recovery_input_open(&mut session);
     super::prepare_recovered_player_for_selected_cast_like_cpp(&mut session);
     let generators = session.id_generators_for_test_like_cpp();
-    let spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&session);
 
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         &mut session,

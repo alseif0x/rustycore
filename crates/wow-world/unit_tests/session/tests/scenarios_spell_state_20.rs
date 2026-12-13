@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 
 #[test]
 fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
@@ -550,7 +551,8 @@ async fn battle_pet_grant_experience_spell_effect_levels_without_active_criteria
     session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
     session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -641,7 +643,8 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
     session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
     session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,

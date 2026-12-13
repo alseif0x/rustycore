@@ -6,6 +6,9 @@
 //! direct map-generator check, not a second cast authority.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, last_spell_cast_time,
+};
 use crate::session::mailbox::{
     DurableCreatureRuntimeCommandsLikeCpp, SendPlayerSpellIfVisibleLikeCppCommand,
     SharedClientVisibleGuidsLikeCpp,
@@ -271,7 +274,7 @@ fn reentry_changes_residence_revision_and_denies_prepared_cast_like_cpp() {
         wow_world_spell::take_ready_player_cast_like_cpp(&mut session).is_none(),
         "a prepared cast cannot cross an away-and-back residence"
     );
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
 }
 
 #[test]
@@ -353,9 +356,8 @@ async fn canonical_prepare_allocates_map_cast_and_stamps_residence_like_cpp() {
     assert!(crate::player_cast::request(&mut session, pending.clone()));
     session.tick_pending_spell_cast_request_like_cpp().await;
 
-    let active = session
-        .active_spell_cast_snapshot_like_cpp()
-        .expect("a timed canonical request remains prepared");
+    let active =
+        active_spell_cast_snapshot(&session).expect("a timed canonical request remains prepared");
     assert_eq!(active.cast_id.high_type(), HighGuid::Cast);
     assert_eq!(active.cast_id.counter(), 1);
     assert_eq!(active.metadata.client_cast_id, Some(pending.cast_id));
@@ -419,8 +421,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
     ));
     baseline.tick_pending_spell_cast_request_like_cpp().await;
     assert_eq!(
-        baseline
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&baseline)
             .expect("prepared cast")
             .cast_time_ms,
         1_500
@@ -476,8 +477,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
     assert!(crate::player_cast::request(&mut session, request(guid, 57)));
     session.tick_pending_spell_cast_request_like_cpp().await;
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .expect("prepared cast with haste")
             .cast_time_ms,
         1_000
@@ -531,11 +531,8 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
         state.last_cast_time = Some(gcd_started)
     });
     tick_active_cast(&mut session).await;
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
-    assert_eq!(
-        session.last_spell_cast_time_like_cpp().flatten(),
-        Some(gcd_started)
-    );
+    assert!(active_spell_cast_snapshot(&session).is_none());
+    assert_eq!(last_spell_cast_time(&session).flatten(), Some(gcd_started));
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -573,8 +570,8 @@ fn prepared_cancel_orders_interruption_before_result_and_clears_gcd_like_cpp() {
         state.last_cast_time = Some(gcd_started)
     });
     cancel_client_cast_req(&mut session, Some(TEST_SPELL_ID));
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
-    assert_eq!(session.last_spell_cast_time_like_cpp().flatten(), None);
+    assert!(active_spell_cast_snapshot(&session).is_none());
+    assert_eq!(last_spell_cast_time(&session).flatten(), None);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -609,7 +606,7 @@ fn server_normal_item_cast_cancel_uses_the_player_cast_interruption_route() {
 
     cancel_client_cast_req(&mut session, Some(TEST_SPELL_ID));
 
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -972,7 +969,7 @@ fn reentry_denies_a_residence_stamped_server_triggered_cast_like_cpp() {
         "a cast stamped with a previous residence cannot launch after reentry"
     );
     assert!(
-        session.active_spell_cast_snapshot_like_cpp().is_none(),
+        active_spell_cast_snapshot(&session).is_none(),
         "the stale prepared cast is dropped rather than retained"
     );
 }

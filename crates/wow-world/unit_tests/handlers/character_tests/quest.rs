@@ -378,7 +378,7 @@ async fn quest_giver_hello_trainer_questgiver_sends_mixed_gossip_like_cpp() {
     let bytes = send_rx.try_recv().expect("mixed prepared gossip menu");
     assert_eq!(gossip_message_counts(&bytes, guid), (1, 1));
     assert_eq!(interaction_source_guid(&session), Some(guid));
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
     assert_eq!(
         session.interaction.gossip_options_for_test_like_cpp().len(),
         1

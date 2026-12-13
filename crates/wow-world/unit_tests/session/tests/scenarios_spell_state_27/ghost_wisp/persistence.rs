@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 
 pub(super) fn set_aura_authority(fixture: &mut GhostFixture, complete: bool) {
     fixture
@@ -658,9 +659,7 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
         })
         .expect("canonical Player");
     let generators = resurrected.session.id_generators_for_test_like_cpp();
-    let creature_spawns = resurrected
-        .session
-        .creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&resurrected.session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut resurrected.session,
         wow_world_entities::ResurrectionOperationCatalogs {

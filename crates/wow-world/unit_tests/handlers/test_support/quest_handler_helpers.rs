@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::session_adventure_map_poi_store;
 use wow_constants::ClientOpcodes;
 use wow_packet::WorldPacket;
 use wow_world_quest::{QuestQueryHandlerCxLikeCpp, RepresentedPendingQuestSharingLikeCpp};
@@ -50,8 +51,7 @@ pub(crate) async fn qg_complete_quest(session: &mut WorldSession, pkt: WorldPack
 }
 
 pub(crate) async fn adv_map_start_quest(session: &mut WorldSession, pkt: WorldPacket) {
-    let store = session
-        .adventure_map_poi_store()
+    let store = session_adventure_map_poi_store(&session)
         .cloned()
         .unwrap_or_else(|| std::sync::Arc::new(wow_data::AdventureMapPoiStore::from_entries([])));
     wow_world_quest::handle_adventure_map_start_quest_with_catalog_like_cpp(

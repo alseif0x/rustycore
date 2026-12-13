@@ -21,7 +21,7 @@ async fn push_quest_to_party_receiver_positive_exclusive_group_active_peer_emits
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, peer_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -71,7 +71,7 @@ async fn push_quest_to_party_prerequisite_precedes_expansion_gate_like_cpp() {
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -124,7 +124,7 @@ async fn push_quest_to_party_grouped_receiver_busy_emits_sender_only_busy_like_c
     let quest_store = store_with_sharable_quest(7113);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, 7113);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -154,7 +154,7 @@ async fn push_quest_to_party_grouped_receiver_dead_emits_dead_pair_like_cpp() {
     let quest_store = store_with_sharable_quest(7114);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, 7114);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -187,7 +187,7 @@ async fn push_quest_to_party_grouped_receiver_dead_observes_runtime_under_map_sy
     let quest_store = store_with_sharable_quest(7114);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, 7114);
     let (player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -254,7 +254,7 @@ async fn push_quest_to_party_missing_group_registry_keeps_explicit_blocker_like_
     let quest_store = store_with_sharable_quest(7115);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, 7115);
     session.social.set_group_guid_for_test_like_cpp(Some(1234));
 

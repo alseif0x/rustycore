@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[tokio::test]
 async fn post_add_flushes_deferred_rest_flag_update_after_world_states_like_cpp() {
@@ -110,7 +111,7 @@ async fn far_sight_process_pending_canonical_clear_resets_session_seer_like_cpp(
 
     session.process_pending().await;
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
     assert_eq!(
         session.visibility.last_visibility_pos_like_cpp(),
         None,
@@ -167,7 +168,7 @@ async fn far_sight_process_pending_non_logged_in_keeps_session_seer_like_cpp() {
     session.process_pending().await;
 
     assert_eq!(
-        session.represented_seer_guid_like_cpp(),
+        rep_seer_guid(&session),
         Some(stale_dynamic_object_guid),
         "non-logged-in process_pending must not consume canonical farsight clear"
     );
@@ -221,7 +222,7 @@ async fn far_sight_process_pending_non_empty_canonical_keeps_session_seer_like_c
     session.process_pending().await;
 
     assert_eq!(
-        session.represented_seer_guid_like_cpp(),
+        rep_seer_guid(&session),
         Some(dynamic_object_guid),
         "non-empty canonical FarsightObject must preserve represented m_seer"
     );

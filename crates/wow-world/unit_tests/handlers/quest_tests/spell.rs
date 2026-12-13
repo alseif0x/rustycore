@@ -51,7 +51,7 @@ async fn quest_giver_choose_reward_records_reward_spell_cast_like_cpp() {
             cast_spell_runtime_unrepresented: true,
         }]
     );
-    assert!(!session.represented_can_delay_teleport_like_cpp());
+    assert!(!rep_can_delay_teleport(&session));
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_records_display_spells_only_without_reward_spell_like_cpp() {
@@ -109,7 +109,7 @@ async fn quest_giver_choose_reward_records_display_spells_only_without_reward_sp
             },
         ]
     );
-    assert!(!session.represented_can_delay_teleport_like_cpp());
+    assert!(!rep_can_delay_teleport(&session));
 }
 #[tokio::test]
 async fn quest_confirm_accept_source_spell_records_two_self_casts_like_cpp() {

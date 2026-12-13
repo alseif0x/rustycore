@@ -14,7 +14,7 @@ async fn push_quest_to_party_positive_prev_rewarded_passes_to_unrepresented_boun
     let quest_store = store_with_sharable_quest_previous(shared_quest_id, 9002);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -44,7 +44,7 @@ async fn push_quest_to_party_negative_prev_missing_active_incomplete_emits_prere
     let quest_store = store_with_sharable_quest_previous(shared_quest_id, -9003);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -80,7 +80,7 @@ async fn push_quest_to_party_negative_prev_active_incomplete_passes_to_unreprese
     let quest_store = store_with_sharable_quest_previous(shared_quest_id, -9004);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -116,7 +116,7 @@ async fn push_quest_to_party_dependent_previous_missing_rewarded_emits_prerequis
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, previous_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -158,7 +158,7 @@ async fn push_quest_to_party_dependent_previous_rewarded_nonnegative_group_passe
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, previous_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -198,7 +198,7 @@ async fn push_quest_to_party_dependent_previous_negative_exclusive_group_require
         QuestStore::from_quests_like_cpp([shared_quest, previous_quest, sibling_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -238,7 +238,7 @@ async fn push_quest_to_party_dependent_previous_negative_exclusive_group_require
         QuestStore::from_quests_like_cpp([shared_quest, previous_quest, sibling_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -274,7 +274,7 @@ async fn push_quest_to_party_dependent_breadcrumb_active_status_emits_prerequisi
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, breadcrumb_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -315,7 +315,7 @@ async fn push_quest_to_party_dependent_breadcrumb_active_status_emits_prerequisi
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, breadcrumb_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -348,7 +348,7 @@ async fn push_quest_to_party_breadcrumb_for_quest_evaluates_recursive_target_eli
     let quest_store = QuestStore::from_quests_like_cpp([shared_quest, target_quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -419,7 +419,7 @@ async fn push_quest_to_party_reputation_precedes_previous_prerequisite_like_cpp(
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -470,7 +470,7 @@ async fn push_quest_to_party_class_precedes_reputation_like_cpp() {
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -520,7 +520,7 @@ async fn push_quest_to_party_daily_precedes_low_level_like_cpp() {
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -574,7 +574,7 @@ async fn push_quest_to_party_receiver_level_snapshot_syncs_from_world_session_li
     let quest_store = store_with_sharable_quest_levels(shared_quest_id, 20, 0);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -621,7 +621,7 @@ async fn push_quest_to_party_log_full_precedes_daily_completed_like_cpp() {
     let quest_store = store_with_daily_sharable_quests(&[shared_quest_id]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -680,7 +680,7 @@ async fn push_quest_to_party_low_receiver_expansion_emits_expansion_pair_like_cp
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -728,7 +728,7 @@ async fn push_quest_to_party_success_prompts_receiver_details_and_sets_pending_l
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -819,7 +819,7 @@ async fn push_quest_to_party_repeatable_turn_in_command_queue_failure_sends_no_s
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
@@ -880,7 +880,7 @@ async fn push_quest_to_party_receiver_unknown_status_after_expansion_emits_inval
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);

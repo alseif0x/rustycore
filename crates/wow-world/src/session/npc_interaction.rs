@@ -3,7 +3,3 @@
 
 //! Npc interaction: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/npc_interaction/f3_shims.rs"]
-mod f3_shims;

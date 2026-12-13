@@ -94,8 +94,7 @@ async fn binder_activate_rejects_instanceable_map_like_cpp() {
         "C++ removes feign death before SendBindPoint rejects an instanceable map"
     );
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&FEIGN_DEATH_SLOT)
     );

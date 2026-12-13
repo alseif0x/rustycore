@@ -601,7 +601,7 @@ async fn banker_activate_removes_feign_after_validation_before_open_like_cpp() {
     seed_represented_feign_death_like_cpp(&mut session, FEIGN_SLOT);
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 37);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
-    session.set_player_trainer_interaction_like_cpp(banker, 77);
+    set_player_trainer_interaction(&mut session, banker, 77);
 
     banker_activate(&mut session, Hello { unit: banker }).await;
 
@@ -614,14 +614,13 @@ async fn banker_activate_removes_feign_after_validation_before_open_like_cpp() {
         "C++ removes feign death before SendShowBank"
     );
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&FEIGN_SLOT)
     );
     assert!(!canonical_player_has_died_state_like_cpp(&mut session));
     assert_eq!(interaction_source_guid(&session), Some(banker));
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
 }
 #[tokio::test]
 async fn banker_activate_invalid_source_preserves_feign_and_provenance_like_cpp() {
@@ -633,7 +632,7 @@ async fn banker_activate_invalid_source_preserves_feign_and_provenance_like_cpp(
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 38);
     let active_source = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 39);
     insert_banker_creature(&canonical, invalid_banker, NPCFlags1::VENDOR.bits());
-    session.set_player_trainer_interaction_like_cpp(active_source, 77);
+    set_player_trainer_interaction(&mut session, active_source, 77);
 
     banker_activate(
         &mut session,
@@ -645,14 +644,13 @@ async fn banker_activate_invalid_source_preserves_feign_and_provenance_like_cpp(
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&FEIGN_SLOT)
     );
     assert!(canonical_player_has_died_state_like_cpp(&mut session));
     assert!(
-        session.player_trainer_interaction_matches_like_cpp(active_source, 77),
+        player_trainer_interaction_matches(&session, active_source, 77),
         "invalid banker must return before fake-death removal and SendShowBank"
     );
 }
@@ -668,7 +666,7 @@ async fn autobank_item_without_persistence_keeps_runtime_unchanged_like_cpp() {
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
     assert_eq!(interaction_source_guid(&session), Some(banker));
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
 
     autobank_item(
         &mut session,
@@ -702,7 +700,7 @@ fn bank_authorization_reads_the_single_interaction_source_like_cpp() {
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());
     insert_banker_creature(&canonical, vendor, NPCFlags1::VENDOR.bits());
 
-    session.set_player_trainer_interaction_like_cpp(banker, 77);
+    set_player_trainer_interaction(&mut session, banker, 77);
     assert!(
         can_use_current_bank(&session),
         "C++ CanUseBank reads SourceGuid and does not impose an interaction kind or TrainerId gate"
@@ -713,7 +711,7 @@ fn bank_authorization_reads_the_single_interaction_source_like_cpp() {
 
     set_interaction_source(&mut session, banker);
     assert!(can_use_current_bank(&session));
-    assert!(session.reset_player_interaction_if_source_like_cpp(banker));
+    assert!(reset_player_interaction_if_source(&mut session, banker));
     assert!(!can_use_current_bank(&session));
 }
 #[tokio::test]

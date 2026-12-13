@@ -3,6 +3,7 @@
 #![cfg(test)]
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, with_reputation_mgr};
 use wow_entities::{
     PlayerEquipmentSetTypeLikeCpp as RepresentedEquipmentSetTypeLikeCpp,
     PlayerEquipmentSetUpdateStateLikeCpp as RepresentedEquipmentSetUpdateStateLikeCpp,
@@ -466,8 +467,7 @@ impl WorldSession {
             level_time,
         };
 
-        let reputations = self
-            .with_reputation_mgr_like_cpp(|mgr| mgr.pending_save_rows_like_cpp())?
+        let reputations = with_reputation_mgr(self, |mgr| mgr.pending_save_rows_like_cpp())?
             .into_iter()
             .map(
                 |(faction_id, standing, flags)| PlayerReputationSaveLikeCpp {
@@ -596,7 +596,7 @@ impl WorldSession {
             self.lifecycle.set_tutorials_changed_like_cpp(false);
         }
         if committed.reputation {
-            let _ = self.mutate_reputation_mgr_like_cpp(|mgr| {
+            let _ = mutate_reputation_mgr(self, |mgr| {
                 mgr.mark_pending_save_to_db_committed_like_cpp();
             });
         }

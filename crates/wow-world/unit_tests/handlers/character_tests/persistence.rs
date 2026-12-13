@@ -401,9 +401,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
         "absolute aura recalc keeps the loaded +3 stamina enchant before doubling stamina"
     );
 
-    let slot = session
-        .visible_aura_slot_for_spell_like_cpp(spell_id)
-        .expect("total-stat aura slot");
+    let slot = visible_aura_slot_for_spell(&session, spell_id).expect("total-stat aura slot");
     remove_aura(&mut session, slot).expect("remove total-stat aura");
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),

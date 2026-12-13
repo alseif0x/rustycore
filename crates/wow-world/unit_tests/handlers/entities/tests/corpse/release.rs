@@ -16,7 +16,7 @@ async fn release_publishes_exact_corpse_before_dead_cleanup_and_water_walk() {
     let (mut session, send_rx, _realm_rx, owner, port) =
         dead_player_session_with_graveyard_like_cpp(9_244);
     let own_output = session.core.send_tx().clone();
-    session.install_realm_send_channel_for_test(own_output);
+    install_session_realm_send_channel(&mut session, own_output);
     let registry = Arc::new(wow_world_core::player_directory::PlayerRegistry::new());
     session.set_player_registry(Arc::clone(&registry));
     session.core.state = crate::session::SessionState::LoggedIn;
@@ -60,7 +60,7 @@ async fn release_publishes_exact_corpse_before_dead_cleanup_and_water_walk() {
     session.core.client_visible_guids_like_cpp.insert(unrelated);
     peer.core.client_visible_guids_like_cpp.insert(unrelated);
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     session
         .core

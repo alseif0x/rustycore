@@ -734,8 +734,7 @@ fn can_take_quest_reputation_blocks_when_below_min_rep_like_cpp() {
         FactionEntry::for_test_like_cpp(faction_id, rep_list_id as i16),
     ])));
     // Jugador standing 100 — por debajo del mínimo requerido (500).
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(rep_list_id)
         .expect("reputation state")
         .standing = 100;
@@ -761,8 +760,7 @@ fn can_take_quest_reputation_blocks_when_at_or_above_max_rep_like_cpp() {
         FactionEntry::for_test_like_cpp(faction_id, rep_list_id as i16),
     ])));
     // Jugador standing 1000 — igual al máximo requerido (1000) → bloqueado.
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(rep_list_id)
         .expect("reputation state")
         .standing = 1000;
@@ -786,8 +784,7 @@ fn can_take_quest_reputation_allows_when_in_valid_range_like_cpp() {
         FactionEntry::for_test_like_cpp(faction_id, rep_list_id as i16),
     ])));
     // Standing 500 — exactamente en el mínimo (500) y por debajo del máximo (1000).
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(rep_list_id)
         .expect("reputation state")
         .standing = 500;

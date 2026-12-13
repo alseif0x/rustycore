@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_reputation_mgr, reputation_mgr, reputation_mgr_mut, set_start_all_reputation,
+    with_reputation_mgr,
+};
 
 #[tokio::test]
 async fn reputation_min_tracking_event_objective_auto_rewards_like_cpp() {
@@ -32,8 +36,7 @@ async fn reputation_min_tracking_event_objective_auto_rewards_like_cpp() {
     });
     session.set_player_guid(Some(player_guid));
     session.set_faction_store(Arc::new(FactionStore::from_entries([faction])));
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(rep_list_id)
         .expect("reputation state")
         .standing = 900;
@@ -172,8 +175,7 @@ async fn reputation_max_tracking_event_objective_auto_rewards_like_cpp() {
     });
     session.set_player_guid(Some(player_guid));
     session.set_faction_store(Arc::new(FactionStore::from_entries([faction])));
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(rep_list_id)
         .expect("reputation state")
         .standing = 1_100;
@@ -324,26 +326,25 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
         .expect("canonical handle");
 
     assert!(
-        session
-            .mutate_reputation_mgr_like_cpp(|mgr| {
-                let mut faction = wow_progression::FactionStateLikeCpp::new_like_cpp(
-                    72,
-                    5,
-                    ReputationFlagsLikeCpp::VISIBLE,
-                );
-                faction.standing = 1_234;
-                mgr.insert_state_for_test_like_cpp(faction);
-                mgr.apply_force_reaction_like_cpp(
-                    87,
-                    wow_data::reputation::ReputationRankLikeCpp::Hostile,
-                    true,
-                );
-            })
-            .is_some()
+        mutate_reputation_mgr(&mut session, |mgr| {
+            let mut faction = wow_progression::FactionStateLikeCpp::new_like_cpp(
+                72,
+                5,
+                ReputationFlagsLikeCpp::VISIBLE,
+            );
+            faction.standing = 1_234;
+            mgr.insert_state_for_test_like_cpp(faction);
+            mgr.apply_force_reaction_like_cpp(
+                87,
+                wow_data::reputation::ReputationRankLikeCpp::Hostile,
+                true,
+            );
+        })
+        .is_some()
     );
     session.set_championing_faction_like_cpp(72);
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|mgr| {
+        with_reputation_mgr(&session, |mgr| {
             (
                 mgr.get_state(5).map(|state| state.standing),
                 mgr.forced_rank_by_faction_id_like_cpp(87),
@@ -365,8 +366,9 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert_eq!(
-        session
-            .with_reputation_mgr_like_cpp(|mgr| { mgr.get_state(5).map(|state| state.standing) }),
+        with_reputation_mgr(&session, |mgr| {
+            mgr.get_state(5).map(|state| state.standing)
+        }),
         Some(Some(1_234))
     );
 
@@ -391,8 +393,8 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.with_reputation_mgr_like_cpp(|_| ()), None);
-    assert_eq!(session.mutate_reputation_mgr_like_cpp(|_| ()), None);
+    assert_eq!(with_reputation_mgr(&session, |_| ()), None);
+    assert_eq!(mutate_reputation_mgr(&mut session, |_| ()), None);
     session.set_championing_faction_like_cpp(72);
     assert_eq!(session.resolved_championing_faction_like_cpp(), None);
     assert_eq!(
@@ -506,10 +508,10 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
     let (mut session, _, send_rx) = make_session();
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
-    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
-        &mut session.reputation_mgr_like_cpp_mut(),
-    );
-    session.set_start_all_reputation_like_cpp(true);
+    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(&mut reputation_mgr_mut(
+        &mut session,
+    ));
+    set_start_all_reputation(&mut session, true);
 
     let applied = apply_first_login_reputation(&mut session);
 
@@ -528,7 +530,7 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
         .chain(FIRST_LOGIN_START_REPUTATION_ALLIANCE_FACTIONS_LIKE_CPP.iter())
     {
         let faction = faction_store.get(*faction_id).expect("configured faction");
-        let reputation = session.reputation_mgr_like_cpp();
+        let reputation = reputation_mgr(&session);
         let state = reputation
             .get_state(faction.reputation_index as u32)
             .expect("reputation state");
@@ -540,8 +542,7 @@ fn first_login_start_all_reputation_applies_cpp_common_and_alliance_lists() {
     }
     let horde = faction_store.get(76).expect("horde faction");
     assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
+        reputation_mgr(&session)
             .get_state(horde.reputation_index as u32)
             .expect("horde state")
             .standing,
@@ -566,14 +567,14 @@ fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
     let (mut session, _, send_rx) = make_session();
     set_loaded_identity(&mut session, 0, 2, 1, 1, 0);
     session.set_faction_store(Arc::new(first_login_reputation_faction_store_like_cpp()));
-    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(
-        &mut session.reputation_mgr_like_cpp_mut(),
-    );
+    let _ = wow_world_core::session::initialize_factions_packet_like_cpp(&mut reputation_mgr_mut(
+        &mut session,
+    ));
 
     assert_eq!(apply_first_login_reputation(&mut session), 0);
     assert!(send_rx.try_recv().is_err());
 
-    session.set_start_all_reputation_like_cpp(true);
+    set_start_all_reputation(&mut session, true);
     let applied = apply_first_login_reputation(&mut session);
 
     assert_eq!(
@@ -588,8 +589,7 @@ fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
         .clone();
     let orgrimmar = faction_store.get(76).expect("horde faction");
     assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
+        reputation_mgr(&session)
             .get_state(orgrimmar.reputation_index as u32)
             .expect("horde state")
             .standing,
@@ -597,8 +597,7 @@ fn first_login_start_all_reputation_is_config_gated_and_uses_horde_branch() {
     );
     let stormwind = faction_store.get(72).expect("alliance faction");
     assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
+        reputation_mgr(&session)
             .get_state(stormwind.reputation_index as u32)
             .expect("alliance state")
             .standing,
@@ -634,18 +633,17 @@ fn reputation_transition_writes_through_to_the_canonical_player_like_cpp() {
     ));
     ensure_world_map(&mut session).expect("canonical world map");
 
-    let applied = session
-        .mutate_reputation_mgr_like_cpp(|manager| {
-            manager.insert_state_for_test_like_cpp(wow_entities::PlayerFactionStateLikeCpp {
-                faction_id: 72,
-                reputation_list_id: 4,
-                standing: 1_500,
-                need_save: true,
-                ..Default::default()
-            });
-            manager.set_send_faction_increased_like_cpp(true);
-        })
-        .is_some();
+    let applied = mutate_reputation_mgr(&mut session, |manager| {
+        manager.insert_state_for_test_like_cpp(wow_entities::PlayerFactionStateLikeCpp {
+            faction_id: 72,
+            reputation_list_id: 4,
+            standing: 1_500,
+            need_save: true,
+            ..Default::default()
+        });
+        manager.set_send_faction_increased_like_cpp(true);
+    })
+    .is_some();
     assert!(applied, "the canonical owner must accept the transition");
 
     // Read the Player directly through its canonical owner handle: no
@@ -670,7 +668,7 @@ fn reputation_transition_writes_through_to_the_canonical_player_like_cpp() {
 
     // A later read through the manager observes the same owned state.
     assert_eq!(
-        session.with_reputation_mgr_like_cpp(|manager| manager
+        with_reputation_mgr(&session, |manager| manager
             .get_state(4)
             .map(|state| state.standing)),
         Some(Some(1_500))
@@ -734,7 +732,7 @@ fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_
             faction_template_entry(2, 930, 0, 0, 0),
         ]),
     ));
-    let mut reputation = session.reputation_mgr_like_cpp_mut();
+    let mut reputation = reputation_mgr_mut(&mut session);
     let state = reputation.get_state_mut(1).unwrap();
     state.standing = 3_500;
     drop(reputation);
@@ -754,8 +752,7 @@ fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_
         wow_data::reputation::ReputationRankLikeCpp::Friendly
     );
 
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(1)
         .unwrap()
         .flags |= ReputationFlagsLikeCpp::AT_WAR;
@@ -785,8 +782,7 @@ fn represented_get_reaction_player_controlled_reputation_branch_matches_cpp() {
         wow_data::reputation::ReputationRankLikeCpp::Friendly
     );
 
-    session
-        .reputation_mgr_like_cpp_mut()
+    reputation_mgr_mut(&mut session)
         .get_state_mut(2)
         .unwrap()
         .flags |= ReputationFlagsLikeCpp::AT_WAR;
@@ -795,13 +791,11 @@ fn represented_get_reaction_player_controlled_reputation_branch_matches_cpp() {
         wow_data::reputation::ReputationRankLikeCpp::Hostile
     );
 
-    session
-        .reputation_mgr_like_cpp_mut()
-        .apply_force_reaction_like_cpp(
-            930,
-            wow_data::reputation::ReputationRankLikeCpp::Hated,
-            true,
-        );
+    reputation_mgr_mut(&mut session).apply_force_reaction_like_cpp(
+        930,
+        wow_data::reputation::ReputationRankLikeCpp::Hated,
+        true,
+    );
     assert_eq!(
         crate::session::hub_ref(&session).represented_get_reaction_to_like_cpp(input),
         wow_data::reputation::ReputationRankLikeCpp::Hated

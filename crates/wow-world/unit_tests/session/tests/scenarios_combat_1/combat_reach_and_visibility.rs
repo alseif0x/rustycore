@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
 
 #[test]
 fn npc_interaction_uses_combat_reach_like_cpp() {
@@ -39,7 +40,8 @@ fn npc_interaction_uses_combat_reach_like_cpp() {
     session.set_player_faction_template_like_cpp(1);
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -58,7 +60,8 @@ fn npc_interaction_uses_combat_reach_like_cpp() {
         .set_combat_reach(1.5);
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,

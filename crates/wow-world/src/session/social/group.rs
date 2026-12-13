@@ -18,7 +18,3 @@ impl WorldSession {
         self.core.group_registry()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/social/group/f3_shims.rs"]
-mod f3_shims;

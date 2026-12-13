@@ -1,6 +1,7 @@
 //! Creature melee absorb and mana-shield scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 
 /// C++ `Unit::CalculateMeleeDamage`'s school-absorb stage for a player victim
 /// (`Unit.cpp:1449-1466`, `Unit::CalcAbsorbResist` `Unit.cpp:1789-1880`).
@@ -27,7 +28,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
 
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(32);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let observer = ObjectGuid::create_player(1, 91_513);
     let (observer_send_tx, _observer_send_rx) = flume::bounded(1);
@@ -433,7 +434,7 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
 
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(32);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {

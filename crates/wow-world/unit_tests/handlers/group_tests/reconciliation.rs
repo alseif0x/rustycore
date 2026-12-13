@@ -597,10 +597,7 @@ async fn saturated_subgroup_change_reconciles_like_cpp() {
         resolved_group_guid(&fixture.target_session),
         Some(group_guid)
     );
-    assert_eq!(
-        fixture.target_session.represented_subgroup_like_cpp(),
-        Some(3)
-    );
+    assert_eq!(rep_subgroup(&fixture.target_session), Some(3));
 }
 
 /// A subgroup command for a group the member is not in defers instead of
@@ -624,10 +621,7 @@ async fn subgroup_command_for_another_group_defers_reconciliation_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(
-        fixture.target_session.represented_subgroup_like_cpp(),
-        Some(0)
-    );
+    assert_eq!(rep_subgroup(&fixture.target_session), Some(0));
     assert!(
         fixture
             .player_registry

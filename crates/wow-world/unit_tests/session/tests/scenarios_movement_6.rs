@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::active_player_local_flags;
+use crate::handlers::test_support::session_helpers::{
+    fall_information, player_movement_jump, set_player_movement_jump,
+};
 
 #[tokio::test]
 async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
@@ -569,14 +572,17 @@ async fn teleport_to_dk_escape_abort_still_masks_movement_flags_like_cpp() {
             | MovementFlag::FALLING
             | MovementFlag::FLYING,
     );
-    session.set_player_movement_jump_like_cpp(wow_packet::packets::movement::JumpInfo {
-        fall_time: 1_500,
-        z_speed: 4.25,
-        has_direction: true,
-        sin_angle: 0.25,
-        cos_angle: 0.75,
-        xy_speed: 6.5,
-    });
+    set_player_movement_jump(
+        &mut session,
+        wow_packet::packets::movement::JumpInfo {
+            fall_time: 1_500,
+            z_speed: 4.25,
+            has_direction: true,
+            sin_angle: 0.25,
+            cos_angle: 0.75,
+            xy_speed: 6.5,
+        },
+    );
 
     session.teleport_to(571, destination).await;
 
@@ -596,7 +602,7 @@ async fn teleport_to_dk_escape_abort_still_masks_movement_flags_like_cpp() {
         "C++ resets movement flags before the far-branch DK escape abort"
     );
     assert_eq!(
-        session.player_movement_jump_like_cpp().fall_time,
+        player_movement_jump(&session).fall_time,
         0,
         "C++ Player::TeleportTo calls MovementInfo::ResetJump before the DK escape abort"
     );
@@ -666,7 +672,7 @@ async fn teleport_to_same_map_sends_move_teleport_and_sets_near_pending_like_cpp
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
     assert_eq!(pending_teleport(&session), None);
     assert_ne!(session.core.state, SessionState::Transfer);
-    assert_eq!(session.fall_information_like_cpp(), (0, source.z));
+    assert_eq!(fall_information(&session), (0, source.z));
 }
 #[tokio::test]
 async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp() {
@@ -712,14 +718,17 @@ async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp
             | MovementFlag::FALLING
             | MovementFlag::SPLINE_ELEVATION,
     );
-    session.set_player_movement_jump_like_cpp(wow_packet::packets::movement::JumpInfo {
-        fall_time: 2_250,
-        z_speed: 8.0,
-        has_direction: true,
-        sin_angle: 0.4,
-        cos_angle: 0.6,
-        xy_speed: 7.0,
-    });
+    set_player_movement_jump(
+        &mut session,
+        wow_packet::packets::movement::JumpInfo {
+            fall_time: 2_250,
+            z_speed: 8.0,
+            has_direction: true,
+            sin_angle: 0.4,
+            cos_angle: 0.6,
+            xy_speed: 7.0,
+        },
+    );
 
     session.teleport_to(571, destination).await;
 
@@ -733,7 +742,7 @@ async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp
         "C++ Player::TeleportTo keeps only MOVEMENTFLAG_MASK_HAS_PLAYER_STATUS_OPCODE before the same-map branch"
     );
     assert_eq!(
-        session.player_movement_jump_like_cpp().fall_time,
+        player_movement_jump(&session).fall_time,
         0,
         "C++ Player::TeleportTo resets MovementInfo::jump before the same-map branch"
     );

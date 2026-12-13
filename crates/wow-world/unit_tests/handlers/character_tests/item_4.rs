@@ -505,7 +505,7 @@ async fn gossip_banker_selection_replaces_trainer_provenance_like_cpp() {
         15_513,
         NPCFlags1::GOSSIP.bits() | NPCFlags1::BANKER.bits(),
     );
-    session.set_player_trainer_interaction_like_cpp(banker, 77);
+    set_player_trainer_interaction(&mut session, banker, 77);
     session
         .interaction
         .gossip_options_for_test_mut_like_cpp()
@@ -533,7 +533,7 @@ async fn gossip_banker_selection_replaces_trainer_provenance_like_cpp() {
         Some(ServerOpcodes::NpcInteractionOpenResult)
     );
     assert_eq!(interaction_source_guid(&session), Some(banker));
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
 }
 #[tokio::test]
 async fn item_text_query_missing_item_sends_cpp_invalid_shape() {

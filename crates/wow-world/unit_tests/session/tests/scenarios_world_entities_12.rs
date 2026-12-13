@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{add_rep_bpet_packet_info, rep_seer_guid};
 
 #[test]
 fn player_attack_creature_reputation_without_at_war_is_rejected_like_cpp() {
@@ -438,7 +439,8 @@ async fn spell_effect_grant_battle_pet_experience_requires_creature_target_like_
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
     session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -541,10 +543,7 @@ fn far_sight_enable_gameobject_viewpoint_keeps_previous_seer_like_cpp() {
 
     session.apply_far_sight_like_cpp(true);
 
-    assert_eq!(
-        session.represented_seer_guid_like_cpp(),
-        Some(previous_seer)
-    );
+    assert_eq!(rep_seer_guid(&session), Some(previous_seer));
     assert_eq!(
         canonical
             .lock()

@@ -242,8 +242,7 @@ async fn quest_giver_choose_reward_resolves_reward_reputation_db2_value_like_cpp
         }]
     );
     assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
+        reputation_mgr(&session)
             .get_state(5)
             .expect("quest reward faction state")
             .standing,

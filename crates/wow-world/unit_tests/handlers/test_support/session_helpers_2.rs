@@ -117,7 +117,7 @@ pub(crate) async fn send_nearby_creatures(
     position: &wow_core::Position,
     zone_id: u32,
 ) {
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_entities::send_nearby_creatures_with_catalogs_like_cpp(
         session, &catalogs, map_id, position, zone_id,
     )
@@ -125,7 +125,7 @@ pub(crate) async fn send_nearby_creatures(
 }
 
 pub(crate) async fn update_vis(session: &mut crate::session::WorldSession) {
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_entities::update_visibility_with_catalogs_like_cpp(session, &catalogs).await;
 }
 
@@ -241,7 +241,7 @@ pub(crate) fn record_go_runtime(
 
 pub(crate) async fn tick_active_cast(session: &mut crate::session::WorldSession) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -255,7 +255,7 @@ pub(crate) async fn cast_spell_pkt(
     pkt: wow_packet::WorldPacket,
 ) {
     let area_trigger_catalogs = session.area_trigger_catalogs_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     let progression = session.progression_catalogs_for_test_like_cpp();
     let generators = session.id_generators_for_test_like_cpp();
     wow_world_spell::handle_cast_spell_with_catalogs_like_cpp(
@@ -275,7 +275,7 @@ pub(crate) async fn self_res_pkt(
     pkt: wow_packet::WorldPacket,
 ) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::handle_self_res_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -291,7 +291,7 @@ pub(crate) async fn exec_spell_click_plan(
     plan: &crate::session::RepresentedSpellClickPlanLikeCpp,
 ) -> crate::session::RepresentedSpellClickExecutionOutcomeLikeCpp {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_represented_spell_click_plan_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -475,6 +475,7 @@ pub(crate) fn tick_go_door_or_button(
         .tick_represented_gameobject_door_or_button_like_cpp(gameobject_guid)
 }
 
+use super::session_shim_helpers_4::creature_spawn_catalogs;
 pub(crate) fn use_go_door_or_button(
     session: &mut crate::session::WorldSession,
     gameobject_guid: wow_core::ObjectGuid,

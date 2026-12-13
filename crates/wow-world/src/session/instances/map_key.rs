@@ -31,7 +31,3 @@ impl WorldSession {
         self.view.taxi_node_map_ids_like_cpp.insert(node_id, map_id);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/instances/map_key/f3_shims.rs"]
-mod f3_shims;

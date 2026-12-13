@@ -8,9 +8,7 @@ use wow_handler::{PacketProcessing, SessionStatus};
 #[tokio::test]
 async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session
@@ -34,9 +32,7 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
 #[tokio::test]
 async fn missing_character_database_never_charges_grants_or_publishes() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
 
     trainer_buy_spell(
@@ -57,9 +53,7 @@ async fn missing_character_database_never_charges_grants_or_publishes() {
 #[tokio::test]
 async fn insufficient_money_uses_prepared_effective_price_without_mutation() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 19);
 
     trainer_buy_spell(
@@ -140,9 +134,11 @@ async fn trainer_buy_wire_dispatch_reaches_handler_only_when_logged_in_like_cpp(
 
     let mut logged_in = trainer_fixture();
     logged_in.session.set_state(SessionState::LoggedIn);
-    logged_in
-        .session
-        .set_player_trainer_interaction_like_cpp(logged_in.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(
+        &mut logged_in.session,
+        logged_in.trainer,
+        DEFAULT_TRAINER_ID,
+    );
     logged_in
         .session
         .dispatch_packet(
@@ -162,9 +158,7 @@ async fn trainer_buy_wire_dispatch_reaches_handler_only_when_logged_in_like_cpp(
     assert!(logged_in.send_rx.try_recv().is_err());
 
     let mut authed = trainer_fixture();
-    authed
-        .session
-        .set_player_trainer_interaction_like_cpp(authed.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut authed.session, authed.trainer, DEFAULT_TRAINER_ID);
     authed
         .session
         .dispatch_packet(
@@ -181,9 +175,7 @@ async fn trainer_buy_wire_dispatch_reaches_handler_only_when_logged_in_like_cpp(
 #[tokio::test]
 async fn valid_trainer_mismatch_removes_feign_before_silent_reject_like_cpp() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
     trainer_buy_spell(
@@ -202,54 +194,44 @@ async fn valid_trainer_mismatch_removes_feign_before_silent_reject_like_cpp() {
     );
     assert!(fixture.send_rx.try_recv().is_err());
     assert!(
-        !fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
     assert!(!canonical_player_has_died_state(&mut fixture.session));
-    assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32
-        )
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32
+    ));
 }
 
 #[tokio::test]
 async fn malformed_trainer_buy_preserves_feign_and_binding_without_publication() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
     trainer_buy_spell(&mut fixture.session, WorldPacket::new_empty()).await;
 
     assert!(canonical_player_has_died_state(&mut fixture.session));
     assert!(
-        fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
-    assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32,
-        )
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32,
+    ));
     assert!(fixture.send_rx.try_recv().is_err());
 }
 
 #[tokio::test]
 async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     seed_feign_death(&mut fixture.session, 6);
 
@@ -282,18 +264,15 @@ async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure(
     );
     assert!(!canonical_player_has_died_state(&mut fixture.session));
     assert!(
-        !fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
-    assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32,
-        )
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32,
+    ));
     assert_eq!(player_gold(&fixture.session), 100);
     assert!(fixture.send_rx.try_recv().is_err());
 }
@@ -301,9 +280,7 @@ async fn missing_trainer_buy_spell_publishes_feign_removal_before_exact_failure(
 #[tokio::test]
 async fn invalid_trainer_does_not_remove_feign_or_binding_like_cpp() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     seed_feign_death(&mut fixture.session, 6);
 
     trainer_buy_spell(
@@ -318,17 +295,14 @@ async fn invalid_trainer_does_not_remove_feign_or_binding_like_cpp() {
 
     assert!(fixture.send_rx.try_recv().is_err());
     assert!(
-        fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
     assert!(canonical_player_has_died_state(&mut fixture.session));
-    assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32
-        )
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32
+    ));
 }

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
+use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 
 #[tokio::test]
 async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
@@ -570,7 +571,7 @@ fn player_attack_unseen_phase_creature_is_rejected_like_cpp() {
     ])));
     let mut player_phase = PhaseShift::default();
     player_phase.add_phase_like_cpp(10, wow_constants::PhaseFlags::empty(), 1);
-    session.set_represented_player_phase_shift_like_cpp(player_phase);
+    set_rep_player_phase_shift(&mut session, player_phase);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player,
         "Warrior".to_string(),

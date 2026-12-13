@@ -62,7 +62,7 @@ mod tests {
         );
         let (realm_tx, realm) = flume::bounded(1);
         realm_tx.send(vec![0]).unwrap();
-        session.install_realm_send_channel_for_test(realm_tx);
+        session.core.install_realm_send_channel_for_test(realm_tx);
         let generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
         assert_eq!(
             wow_world_application::execute_finalization_step(

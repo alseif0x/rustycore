@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 
 #[tokio::test]
 async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_cpp() {
@@ -17,7 +18,8 @@ async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_c
         display_id: 33,
     };
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,

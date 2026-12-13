@@ -28,7 +28,7 @@ async fn party_invite_low_level_friend_port_preserves_ignore_then_friend_order_l
 
     session.set_player_guid(Some(inviter));
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
-    session.set_party_level_req_like_cpp(2);
+    set_party_level_req(&mut session, 2);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),

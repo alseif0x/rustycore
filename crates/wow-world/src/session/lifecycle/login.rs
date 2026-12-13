@@ -9,7 +9,3 @@
 //! claim is taken before the login sequence commits and released on any exit
 //! path — completion, a failed ConnectTo, or disconnect — so a dropped
 //! instance socket cannot leave a character permanently unloggable.
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/lifecycle/login/f3_shims.rs"]
-mod f3_shims;

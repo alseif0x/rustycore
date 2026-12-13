@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    player_interaction_trainer_id, player_trainer_interaction_matches,
+    set_player_trainer_interaction,
+};
 
 #[test]
 fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
@@ -43,7 +47,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
             .player_skill_non_durable_tombstones_like_cpp
             .contains(&95)
     );
-    session.set_player_trainer_interaction_like_cpp(trainer, 77);
+    set_player_trainer_interaction(&mut session, trainer, 77);
     session.record_spell_acquisition_post_commit_action_like_cpp(
         crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateMountCapability {
             skill_id: u32::from(SKILL_RIDING_LIKE_CPP),
@@ -62,7 +66,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
 
     session.set_player_guid(Some(first_player));
     assert!(
-        session.player_trainer_interaction_matches_like_cpp(trainer, 77),
+        player_trainer_interaction_matches(&session, trainer, 77),
         "reasserting the same Player identity must not reset its PlayerMenu"
     );
     assert_eq!(
@@ -92,7 +96,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
     session.set_player_guid(None);
 
     assert!(interaction_source_guid(&session).is_none());
-    assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&session), 0);
     assert!(
         session
             .interaction

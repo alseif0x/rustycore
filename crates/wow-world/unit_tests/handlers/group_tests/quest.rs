@@ -110,7 +110,7 @@ async fn request_party_member_stats_offline_replies_only_to_requester_like_cpp()
 async fn request_party_member_stats_routes_reply_through_realm_like_cpp() {
     let (mut session, instance_rx) = make_session_with_send();
     let (realm_tx, realm_rx) = bounded(4);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let target = ObjectGuid::create_player(1, 77);
     session.set_player_registry(Arc::new(
         PlayerRegistry::with_canonical_player_fixtures_like_cpp(),
@@ -321,10 +321,7 @@ async fn silence_party_talker_leader_records_request_before_cpp_todo_boundary() 
     silence_party_talker(&mut session, silence_party_talker_packet(target, true)).await;
 
     assert!(send_rx.try_recv().is_err());
-    assert_eq!(session.represented_silence_party_talker_like_cpp().len(), 1);
-    assert_eq!(
-        session.represented_silence_party_talker_like_cpp()[0].target,
-        target
-    );
-    assert!(session.represented_silence_party_talker_like_cpp()[0].silent);
+    assert_eq!(rep_silence_party_talker(&session).len(), 1);
+    assert_eq!(rep_silence_party_talker(&session)[0].target, target);
+    assert!(rep_silence_party_talker(&session)[0].silent);
 }

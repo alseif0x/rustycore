@@ -334,7 +334,7 @@ async fn party_invite_server_uses_cpp_inviter_values_like_cpp() {
 async fn party_invite_and_result_route_through_realm_like_cpp() {
     let (mut session, instance_rx) = make_session_with_send();
     let (realm_tx, realm_rx) = bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let inviter = ObjectGuid::create_player(1, 42);
     let target = ObjectGuid::create_player(1, 77);
     let target_name = format!("Player{}", target.low_value());
@@ -732,7 +732,7 @@ async fn party_invite_allows_gm_target_when_cpp_config_enabled() {
 
     session.set_player_guid(Some(inviter));
     set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
-    session.set_allow_gm_group_like_cpp(true);
+    set_allow_gm_group(&mut session, true);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),
@@ -854,7 +854,7 @@ async fn party_invite_ignore_port_short_circuits_friend_lookup_like_cpp() {
 
     session.set_player_guid(Some(inviter));
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
-    session.set_party_level_req_like_cpp(2);
+    set_party_level_req(&mut session, 2);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),

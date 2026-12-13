@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    creature_spawn_catalogs, update_player_teleport_state,
+};
 use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::{Notify, Semaphore};
@@ -222,7 +225,7 @@ async fn recovery_fences_near_transfer_does_not_defer_a_confirmed_recovery_save(
     );
     session.set_player_lifecycle_port_like_cpp(port.clone());
     let handle = session.core.player_handle_like_cpp.unwrap();
-    session.update_player_teleport_state_like_cpp(|state| state.near_pending = true);
+    update_player_teleport_state(&mut session, |state| state.near_pending = true);
     manager_set_recovery_save_ready(&session, handle);
 
     assert_eq!(
@@ -324,7 +327,7 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
 
     wow_world_entities::self_resurrect_player_like_cpp(
         &mut session,
@@ -446,7 +449,7 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
 
     let mut resurrection = Box::pin(wow_world_entities::self_resurrect_player_like_cpp(
         &mut session,

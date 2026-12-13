@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::reputation_mgr;
 
 #[path = "scenarios_world_entities_8/ghost_visibility.rs"]
 mod ghost_visibility;
@@ -39,14 +40,7 @@ fn creature_kill_reputation_applies_generic_and_faction_auras_like_cpp() {
 
     reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(5)
-            .unwrap()
-            .standing,
-        375
-    );
+    assert_eq!(reputation_mgr(&session).get_state(5).unwrap().standing, 375);
     assert_eq!(
         creature_kill_events(&session)
             .iter()
@@ -117,22 +111,8 @@ fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_l
 
     reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(5)
-            .unwrap()
-            .standing,
-        0
-    );
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(9)
-            .unwrap()
-            .standing,
-        250
-    );
+    assert_eq!(reputation_mgr(&session).get_state(5).unwrap().standing, 0);
+    assert_eq!(reputation_mgr(&session).get_state(9).unwrap().standing, 250);
     assert_eq!(
         creature_kill_events(&session),
         &[
@@ -185,22 +165,8 @@ fn creature_kill_reputation_respects_team_dependent_horde_branch_like_cpp() {
 
     reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(5)
-            .unwrap()
-            .standing,
-        0
-    );
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(6)
-            .unwrap()
-            .standing,
-        400
-    );
+    assert_eq!(reputation_mgr(&session).get_state(5).unwrap().standing, 0);
+    assert_eq!(reputation_mgr(&session).get_state(6).unwrap().standing, 400);
 }
 #[test]
 fn register_world_creature_mirrors_existing_canonical_map_like_cpp() {

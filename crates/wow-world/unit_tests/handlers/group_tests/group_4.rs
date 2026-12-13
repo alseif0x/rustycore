@@ -35,13 +35,8 @@ async fn silence_party_talker_assistant_allowed_but_regular_member_rejected_like
         silence_party_talker_packet(target, false),
     )
     .await;
-    assert_eq!(
-        assistant_session
-            .represented_silence_party_talker_like_cpp()
-            .len(),
-        1
-    );
-    assert!(!assistant_session.represented_silence_party_talker_like_cpp()[0].silent);
+    assert_eq!(rep_silence_party_talker(&assistant_session).len(), 1);
+    assert!(!rep_silence_party_talker(&assistant_session)[0].silent);
 
     let (mut regular_session, _regular_send_rx) = make_session_with_send();
     regular_session.set_player_guid(Some(regular));
@@ -55,11 +50,7 @@ async fn silence_party_talker_assistant_allowed_but_regular_member_rejected_like
         silence_party_talker_packet(target, true),
     )
     .await;
-    assert!(
-        regular_session
-            .represented_silence_party_talker_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_silence_party_talker(&regular_session).is_empty());
 }
 #[tokio::test]
 async fn silence_party_talker_without_group_is_noop_like_cpp() {
@@ -75,11 +66,7 @@ async fn silence_party_talker_without_group_is_noop_like_cpp() {
     silence_party_talker(&mut session, silence_party_talker_packet(target, true)).await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(
-        session
-            .represented_silence_party_talker_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_silence_party_talker(&session).is_empty());
 }
 #[tokio::test]
 async fn set_assistant_leader_leader_marks_and_unmarks_member_with_party_update_like_cpp() {

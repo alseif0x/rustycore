@@ -1,6 +1,7 @@
 //! Player spell-state ownership, registry, and aura projection scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 
 #[test]
 fn represented_unit_values_update_preserves_unrepresented_spellclick_delta_like_cpp() {
@@ -340,9 +341,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
     );
     assert_eq!(resolved_aura_authority_complete(&session), Some(true));
     assert_eq!(
-        session
-            .resolved_player_visible_auras_like_cpp()
-            .expect("detached canonical visible-aura owner")[&8]
+        resolved_player_visible_auras(&session).expect("detached canonical visible-aura owner")[&8]
             .represented_amount,
         7
     );

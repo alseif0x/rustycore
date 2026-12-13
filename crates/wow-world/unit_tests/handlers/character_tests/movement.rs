@@ -32,9 +32,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
         "C++ restores 50% health after the stamina ability raises max health"
     );
 
-    let slot = session
-        .visible_aura_slot_for_spell_like_cpp(spell_id)
-        .expect("stamina ability aura slot");
+    let slot = visible_aura_slot_for_spell(&session, spell_id).expect("stamina ability aura slot");
     remove_aura(&mut session, slot).expect("remove stamina ability");
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),

@@ -47,8 +47,7 @@ async fn gossip_select_accepts_represented_goober_menu_and_removes_feign_like_cp
         "a valid GOOBER follows the C++ generic GameObject interaction path"
     );
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&FEIGN_SLOT)
     );
@@ -163,9 +162,7 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             );
         }
         if !same_phase {
-            session.set_represented_player_phase_shift_like_cpp(
-                wow_entities::PhaseShift::from_phases([10]),
-            );
+            set_rep_player_phase_shift(&mut session, wow_entities::PhaseShift::from_phases([10]));
             record_go_phase_shift(
                 &mut session,
                 gameobject,
@@ -180,8 +177,7 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             "{case}: rejection must precede fake-death removal and action routing"
         );
         assert!(
-            session
-                .resolved_player_visible_auras_like_cpp()
+            resolved_player_visible_auras(&session)
                 .expect("canonical Player AuraSubsystem")
                 .contains_key(&FEIGN_SLOT),
             "{case}: rejected source must preserve fake death"
@@ -239,8 +235,7 @@ async fn gossip_select_gameobject_rejects_npc_service_option_after_feign_like_cp
     );
     assert_eq!(interaction_source_guid(&session), Some(goober));
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&FEIGN_SLOT)
     );

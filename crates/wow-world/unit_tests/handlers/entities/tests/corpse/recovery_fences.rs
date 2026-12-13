@@ -14,7 +14,7 @@ fn dungeon_maps() -> Arc<wow_data::MapStore> {
 
 async fn repop_at_graveyard(session: &mut WorldSession, graveyards: &wow_data::GraveyardStore) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::repop_at_graveyard_like_cpp(
         session,
         wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
@@ -278,7 +278,7 @@ async fn recovery_fences_registered_near_ack_resumes_ready_to_save_without_repla
     let (mut session, send_rx, _realm_rx, player_guid) =
         dead_player_session_without_corpse_port(4_440);
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut session,
         wow_world_entities::ResurrectionOperationCatalogs {
@@ -358,7 +358,7 @@ async fn recovery_fences_reclaim_post_native_conversion_without_corpse_finishes(
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut session,
         wow_world_entities::ResurrectionOperationCatalogs {
@@ -495,7 +495,7 @@ async fn recovery_fences_forced_repop_cancelled_delete_keeps_countdown_and_owner
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let mut repop = Box::pin(wow_world_entities::handle_repop_request(
         &mut session,
@@ -545,7 +545,7 @@ async fn recovery_fences_forced_repop_cancelled_save_keeps_the_existing_owner_he
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let mut repop = Box::pin(wow_world_entities::handle_repop_request(
         &mut session,

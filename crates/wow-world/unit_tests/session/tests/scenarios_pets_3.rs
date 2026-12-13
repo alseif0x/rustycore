@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    add_rep_bpet_packet_info, bpet_update_notify, rep_bpet_data_updates,
+};
 
 #[tokio::test]
 async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp() {
@@ -11,7 +14,8 @@ async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp(
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18f);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -92,7 +96,8 @@ async fn battle_pet_grant_level_does_not_abort_when_calculate_stats_returns_earl
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x190);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -142,7 +147,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
     let max_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x192);
     let unknown_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x193);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -158,7 +164,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         max_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -294,7 +301,8 @@ async fn battle_pet_grant_experience_prefers_real_game_table_over_represented_pr
         wow_data::BattlePetXpGameTableLikeCpp::from_rows(rows),
     ));
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -340,7 +348,8 @@ async fn battle_pet_grant_experience_pet_battle_applies_multiplier_and_active_cr
     session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
     session.set_represented_battle_pet_xp_per_level_like_cpp(25, 100);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -407,7 +416,8 @@ async fn battle_pet_grant_experience_missing_later_xp_row_keeps_prior_criteria_b
     session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
     session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -521,19 +531,16 @@ fn battle_pet_update_notify_requires_known_active_pet_like_cpp() {
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    assert!(!session.battle_pet_update_notify_like_cpp(pet_guid));
-    assert_eq!(session.represented_battle_pet_data_updates_like_cpp(), &[]);
+    assert!(!bpet_update_notify(&mut session, pet_guid));
+    assert_eq!(rep_bpet_data_updates(&session), &[]);
 
     assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
-    assert!(!session.battle_pet_update_notify_like_cpp(other_guid));
-    assert!(!session.battle_pet_update_notify_like_cpp(unknown_guid));
-    assert_eq!(session.represented_battle_pet_data_updates_like_cpp(), &[]);
+    assert!(!bpet_update_notify(&mut session, other_guid));
+    assert!(!bpet_update_notify(&mut session, unknown_guid));
+    assert_eq!(rep_bpet_data_updates(&session), &[]);
 
-    assert!(session.battle_pet_update_notify_like_cpp(pet_guid));
-    assert_eq!(
-        session.represented_battle_pet_data_updates_like_cpp(),
-        &[pet_guid]
-    );
+    assert!(bpet_update_notify(&mut session, pet_guid));
+    assert_eq!(rep_bpet_data_updates(&session), &[pet_guid]);
 }
 #[test]
 fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
@@ -564,7 +571,8 @@ fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
         0,
     ));
     ensure_world_map(&mut session).expect("canonical player map");
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -588,7 +596,7 @@ fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
     );
     assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
 
-    assert!(session.battle_pet_update_notify_like_cpp(pet_guid));
+    assert!(bpet_update_notify(&mut session, pet_guid));
 
     let (summoned_guid, quality, level, player_mask, active_mask, unit_mask) = session
         .mutate_canonical_player_like_cpp(|player| {

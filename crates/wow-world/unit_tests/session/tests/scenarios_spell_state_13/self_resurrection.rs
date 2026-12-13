@@ -1,6 +1,9 @@
 //! Native SelfRes spell-effect scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    creature_spawn_catalogs, install_session_realm_send_channel,
+};
 
 #[derive(Default)]
 struct SelfResFailureCorpsePersistence {
@@ -260,7 +263,7 @@ async fn apply_native_self_resurrect_with_caster(
 async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let spell_id = 780_i32;
     let player_guid = ObjectGuid::create_player(1, 780);
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 100);
@@ -370,7 +373,7 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
         "the completed native operation clears its same-owner continuation"
     );
     let generators = session.id_generators_for_test_like_cpp();
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     assert!(
         wow_world_entities::continue_player_resurrection_after_teleport(
             &mut session,
@@ -392,7 +395,7 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
 async fn spell_self_resurrect_percent_case_uses_max_health_and_mana_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let spell_id = 781_i32;
     let player_guid = ObjectGuid::create_player(1, 781);
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 400);
@@ -568,7 +571,7 @@ async fn native_self_resurrect_missing_owner_fails_stopped_without_bones_or_save
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
 
     assert!(
         wow_world_entities::self_resurrect_player_like_cpp(

@@ -5,6 +5,11 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, install_session_realm_send_write_fence, rep_seer_guid,
+    reputation_mgr_mut, wait_instance_send_before_realm_send,
+    wait_realm_send_before_instance_update,
+};
+use crate::handlers::test_support::session_helpers::{
     session_is_legit_character, set_session_realm_id,
 };
 
@@ -738,26 +743,22 @@ fn far_sight_disable_sets_represented_seer_back_to_self_like_cpp() {
 
     session.apply_far_sight_like_cpp(false);
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
 }
 #[tokio::test]
 async fn cross_socket_fence_timeout_stops_later_channel_publication_like_cpp() {
     let (mut session, _, _instance_rx) = make_session();
     let (realm_tx, _realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     session.set_send_write_fence_like_cpp(SocketWriteFenceLikeCpp::default());
-    session.install_realm_send_write_fence_for_test(SocketWriteFenceLikeCpp::default());
+    install_session_realm_send_write_fence(&mut session, SocketWriteFenceLikeCpp::default());
 
     assert!(
-        !session
-            .wait_for_instance_send_before_realm_send_like_cpp()
-            .await,
+        !wait_instance_send_before_realm_send(&session).await,
         "an unacknowledged instance fence cannot authorize realm publication"
     );
     assert!(
-        !session
-            .wait_for_realm_send_before_instance_update_like_cpp()
-            .await,
+        !wait_realm_send_before_instance_update(&session).await,
         "an unacknowledged realm fence cannot authorize instance publication"
     );
     assert_ne!(session.state(), SessionState::Disconnecting);
@@ -844,13 +845,11 @@ fn represented_faction_reaction_static_branch_uses_forced_rank_like_cpp() {
             faction_template_entry(2, 930, 0, 0, 0),
         ]),
     ));
-    session
-        .reputation_mgr_like_cpp_mut()
-        .apply_force_reaction_like_cpp(
-            72,
-            wow_data::reputation::ReputationRankLikeCpp::Hostile,
-            true,
-        );
+    reputation_mgr_mut(&mut session).apply_force_reaction_like_cpp(
+        72,
+        wow_data::reputation::ReputationRankLikeCpp::Hostile,
+        true,
+    );
 
     assert_eq!(
         faction_reaction_to(
@@ -879,13 +878,11 @@ fn represented_faction_reaction_adapter_preserves_lower_rule_order() {
             faction_template_entry(2, 930, 0, 0, 0),
         ]),
     ));
-    session
-        .reputation_mgr_like_cpp_mut()
-        .apply_force_reaction_like_cpp(
-            72,
-            wow_data::reputation::ReputationRankLikeCpp::Hated,
-            true,
-        );
+    reputation_mgr_mut(&mut session).apply_force_reaction_like_cpp(
+        72,
+        wow_data::reputation::ReputationRankLikeCpp::Hated,
+        true,
+    );
 
     let mut input = RepresentedFactionReactionInputLikeCpp {
         source_faction_template_id: 1,
