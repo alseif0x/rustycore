@@ -892,7 +892,7 @@ async fn quest_confirm_accept_raises_the_quest_accepted_hook_after_the_save_like
             true,
             Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP),
         );
-        let probe = super::quest_1::install_accept_probe(&mut session, outcome);
+        let probe = super::item_4::install_accept_probe(&mut session, outcome);
 
         run_quest_confirm_accept(&mut session, quest_id as i32).await;
 

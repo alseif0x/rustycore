@@ -6,7 +6,6 @@
 //! C++ `OnPlayerSpellCast` is not raised for it.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[derive(Default)]
 struct CastProbe {

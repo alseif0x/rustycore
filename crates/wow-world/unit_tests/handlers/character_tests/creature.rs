@@ -4,7 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn quest_giver_status_tracked_supplied_creature_not_visible_sends_available_like_cpp() {

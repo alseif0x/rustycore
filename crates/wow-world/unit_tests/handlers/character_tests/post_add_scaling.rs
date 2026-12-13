@@ -1,5 +1,4 @@
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn worldport_scales_items_only_after_post_add_initialization() {

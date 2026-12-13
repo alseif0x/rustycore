@@ -1,8 +1,6 @@
-//! Item scenarios for [`super`].
-//!
-//! Split out of character_tests.rs under #628; assertions and
-//! registrations are unchanged and shared fixtures stay in the parent module.
+//! Item scenarios for [`super`] (split from character_tests.rs under #628).
 
+use super::item_2::relocate_bag_exchange_child_like_cpp;
 use super::*;
 
 #[tokio::test]
@@ -524,5 +522,206 @@ async fn use_equipment_set_empty_slot_unequips_to_backpack_like_cpp() {
             .unwrap()
             .guid,
         item_guid
+    );
+}
+
+#[test]
+fn bag_exchange_child_updates_runtime_container_and_wire_field_like_cpp() {
+    let player_guid = ObjectGuid::create_player(1, 42);
+    let old_bag_guid = ObjectGuid::create_item(1, 80);
+    let new_bag_guid = ObjectGuid::create_item(1, 81);
+    let mut child = wow_entities::Item::new(900);
+    child.set_container_guid_and_slot(old_bag_guid, INVENTORY_SLOT_BAG_START);
+    child.set_contained_in(old_bag_guid);
+    child.set_slot(7);
+
+    relocate_bag_exchange_child_like_cpp(&mut child, new_bag_guid, 2);
+
+    assert_eq!(child.container_guid(), new_bag_guid);
+    assert_eq!(child.data().contained_in, new_bag_guid);
+    assert_eq!(child.slot(), 2);
+    assert_ne!(child.data().contained_in, player_guid);
+}
+#[test]
+fn child_equip_plan_targets_db2_slot_before_parent_moves_like_cpp() {
+    let (mut session, _send_rx) = make_session_with_send_capacity(1);
+    let player_guid = ObjectGuid::create_player(1, 42);
+    let parent_entry = 123;
+    let child_entry = parent_entry;
+    session.set_player_guid(Some(player_guid));
+    install_equippable_item_fixture(&mut session, parent_entry, InventoryType::Weapon, None);
+    install_child_equipment_fixture(
+        &mut session,
+        parent_entry,
+        child_entry,
+        wow_entities::EQUIPMENT_SLOT_OFFHAND,
+    );
+    let parent_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        parent_entry,
+        77,
+        InventoryType::Weapon,
+    );
+    let child_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        CHILD_EQUIPMENT_SLOT_START,
+        child_entry,
+        78,
+        InventoryType::Weapon,
+    );
+    update_inv_item_obj(&mut session, child_guid, |child| {
+        child.set_item_flag(ItemFieldFlags::CHILD);
+        child.set_creator(parent_guid);
+    });
+
+    assert_eq!(
+        plan_inv_equip_child(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            INVENTORY_SLOT_ITEM_START,
+            parent_guid,
+        )
+        .expect("child equip preflight"),
+        Some(InventoryEquipChildPlanLikeCpp {
+            child_guid,
+            destination_slot: wow_entities::EQUIPMENT_SLOT_OFFHAND,
+            displaced_storage: None,
+        })
+    );
+}
+#[test]
+fn real_swap_plans_child_for_item_entering_source_equipment_slot_like_cpp() {
+    let (mut session, _send_rx) = make_session_with_send_capacity(1);
+    let player_guid = ObjectGuid::create_player(1, 42);
+    let entry = 124;
+    session.set_player_guid(Some(player_guid));
+    install_equippable_item_fixture(&mut session, entry, InventoryType::Weapon, None);
+    install_child_equipment_fixture(
+        &mut session,
+        entry,
+        entry,
+        wow_entities::EQUIPMENT_SLOT_OFFHAND,
+    );
+    let source_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        EQUIPMENT_SLOT_MAINHAND,
+        entry,
+        85,
+        InventoryType::Weapon,
+    );
+    let destination_parent_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        entry,
+        86,
+        InventoryType::Weapon,
+    );
+    let child_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        CHILD_EQUIPMENT_SLOT_START,
+        entry,
+        87,
+        InventoryType::Weapon,
+    );
+    update_inv_item_obj(&mut session, child_guid, |child| {
+        child.set_item_flag(ItemFieldFlags::CHILD);
+        child.set_creator(destination_parent_guid);
+    });
+
+    let plans = wow_world_inventory::plan_inventory_real_swap_children_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        EQUIPMENT_SLOT_MAINHAND,
+        source_guid,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        destination_parent_guid,
+    )
+    .expect("reverse-direction child preflight");
+
+    assert_eq!(
+        plans,
+        vec![InventoryEquipChildPlanLikeCpp {
+            child_guid,
+            destination_slot: wow_entities::EQUIPMENT_SLOT_OFFHAND,
+            displaced_storage: None,
+        }]
+    );
+}
+#[test]
+fn child_equip_plan_preflights_displaced_equipment_storage_like_cpp() {
+    let (mut session, _send_rx) = make_session_with_send_capacity(1);
+    let player_guid = ObjectGuid::create_player(1, 42);
+    let parent_entry = 125;
+    let child_entry = parent_entry;
+    let displaced_entry = parent_entry;
+    session.set_player_guid(Some(player_guid));
+    install_equippable_item_fixture(&mut session, parent_entry, InventoryType::Weapon, None);
+    install_child_equipment_fixture(
+        &mut session,
+        parent_entry,
+        child_entry,
+        wow_entities::EQUIPMENT_SLOT_OFFHAND,
+    );
+    let parent_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        parent_entry,
+        79,
+        InventoryType::Weapon,
+    );
+    let child_guid = insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        CHILD_EQUIPMENT_SLOT_START,
+        child_entry,
+        80,
+        InventoryType::Weapon,
+    );
+    update_inv_item_obj(&mut session, child_guid, |child| {
+        child.set_item_flag(ItemFieldFlags::CHILD);
+        child.set_creator(parent_guid);
+    });
+    insert_equippable_test_item(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        wow_entities::EQUIPMENT_SLOT_OFFHAND,
+        displaced_entry,
+        81,
+        InventoryType::Weapon,
+    );
+
+    let plan = plan_inv_equip_child(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        parent_guid,
+    )
+    .expect("child equip preflight")
+    .expect("linked child");
+    assert_eq!(
+        plan.displaced_storage,
+        Some((
+            INVENTORY_SLOT_BAG_0,
+            NULL_SLOT,
+            InventoryStorageTargetLikeCpp::Inventory,
+        ))
+    );
+    assert_eq!(
+        get_inv_item_by_pos(
+            &session,
+            INVENTORY_SLOT_BAG_0,
+            wow_entities::EQUIPMENT_SLOT_OFFHAND,
+        )
+        .map(|item| item.entry_id),
+        Some(displaced_entry),
+        "CanEquipChildItem must not mutate the destination during preflight"
     );
 }

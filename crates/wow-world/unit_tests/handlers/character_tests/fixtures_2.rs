@@ -3,7 +3,6 @@
 //! Separated from the character_tests root under #662; every fixture is unchanged.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 impl PlayerLifecyclePortLikeCpp for HomebindPortFixtureLikeCpp {
     fn mark_offline_like_cpp<'a>(

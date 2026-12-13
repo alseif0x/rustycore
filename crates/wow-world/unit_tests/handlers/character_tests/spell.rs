@@ -4,7 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn before_add_spell_packets_keep_cpp_order_without_name_query_injection() {

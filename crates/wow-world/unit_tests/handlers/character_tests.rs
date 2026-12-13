@@ -38,6 +38,7 @@ mod post_add_scaling;
 // ratchet (see #277).
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::player::inventory_persistence_test_fixture::PlayerInventoryPersistencePortFixtureLikeCpp;
 use crate::session::{
     AuraApplication, InventoryItem, RepresentedAuraEffectLikeCpp, RepresentedHomebindLikeCpp,
