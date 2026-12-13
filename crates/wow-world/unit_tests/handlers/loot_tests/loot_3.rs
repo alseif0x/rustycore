@@ -61,9 +61,7 @@ async fn represented_fishing_node_loot_walks_parent_area_like_cpp() {
     stores.insert(LootStoreKind::Fishing, fishing_store);
     session.set_loot_stores(Arc::new(stores));
 
-    session
-        .open_represented_fishing_node_loot_like_cpp(gameobject_guid, 77, false)
-        .await;
+    open_fishing_node_loot(&mut session, gameobject_guid, 77, false).await;
 
     let loot = session
         .loot
@@ -109,9 +107,7 @@ async fn represented_fishing_node_junk_loot_uses_default_zone_like_cpp() {
     stores.insert(LootStoreKind::Fishing, fishing_store);
     session.set_loot_stores(Arc::new(stores));
 
-    session
-        .open_represented_fishing_node_loot_like_cpp(gameobject_guid, 77, true)
-        .await;
+    open_fishing_node_loot(&mut session, gameobject_guid, 77, true).await;
 
     let loot = session
         .loot

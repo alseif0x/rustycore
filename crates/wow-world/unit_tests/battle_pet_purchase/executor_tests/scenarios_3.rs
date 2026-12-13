@@ -22,9 +22,7 @@ async fn recovery_after_account_transfer_compensates_without_applying_or_publish
     command.money_before = SAGA_MONEY;
     command.money_after = 750;
     fixture.store.seed_command(command);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.compensated, 1);
@@ -57,9 +55,7 @@ async fn completed_unpublished_after_account_transfer_closes_marker_without_publ
     command.money_before = SAGA_MONEY;
     command.money_after = 750;
     fixture.store.seed_command(command);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -99,9 +95,7 @@ async fn account_transfer_with_durable_pet_completes_without_refunding_or_publis
     command.money_before = SAGA_MONEY;
     command.money_after = 750;
     fixture.store.seed_command(command);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -139,14 +133,14 @@ async fn purchase_binds_the_battlenet_account_identity_like_cpp() {
         .begin_exclusive_player_money_persistence_like_cpp()
         .await
         .expect("money exclusivity");
-    let outcome = session
-        .execute_battle_pet_trainer_purchase_like_cpp(
-            guard,
-            saga_trainer_guid_like_cpp(),
-            TRAINER_ID,
-            saga_offer_like_cpp(SAGA_PRICE),
-        )
-        .await;
+    let outcome = exec_battle_pet_purchase(
+        &mut session,
+        guard,
+        saga_trainer_guid_like_cpp(),
+        TRAINER_ID,
+        saga_offer_like_cpp(SAGA_PRICE),
+    )
+    .await;
     assert!(matches!(
         outcome,
         BattlePetPurchaseExecutionLikeCpp::Purchased { .. }
@@ -208,9 +202,7 @@ async fn completed_unpublished_with_deleted_pet_settles_marker_and_batch_continu
     pending_command.money_after = 750;
     fixture.store.seed_command(pending_command);
 
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 2);
@@ -267,9 +259,7 @@ async fn mismatched_refund_waits_for_original_account_fence_like_cpp() {
         .persistence
         .process_lease
         .store(true, Ordering::SeqCst);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.compensated, 0);
@@ -286,9 +276,7 @@ async fn mismatched_refund_waits_for_original_account_fence_like_cpp() {
         .persistence
         .process_lease
         .store(false, Ordering::SeqCst);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.compensated, 1);

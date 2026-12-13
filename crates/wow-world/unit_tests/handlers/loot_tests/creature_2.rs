@@ -274,7 +274,7 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
             .expect("loot cache entry should be seeded"),
         first_player,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, first_player, response);
+    on_loot_opened(&mut session, owner_guid, first_player, response);
     let _ = drain_server_opcodes_like_cpp(&send_rx);
 
     assert!(
@@ -307,7 +307,7 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
             .expect("loot cache entry should be seeded"),
         second_player,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, second_player, response);
+    on_loot_opened(&mut session, owner_guid, second_player, response);
     let claim = authority
         .reserve_item_like_cpp(second_player, 0)
         .await

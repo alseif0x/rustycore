@@ -83,24 +83,24 @@ async fn a_chat_module_denies_or_rewrites_a_say_before_it_is_sent() {
     let censor = Arc::new(Censor::default());
     let (mut session, sender_rx, nearby_rx) = say_session(sender, nearby, Arc::clone(&censor));
 
-    session
-        .handle_chat_message(
-            chat_message_packet(ClientOpcodes::ChatMessageSay, "cheap gold here"),
-            ChatMsg::Say,
-        )
-        .await;
+    chat_message(
+        &mut session,
+        chat_message_packet(ClientOpcodes::ChatMessageSay, "cheap gold here"),
+        ChatMsg::Say,
+    )
+    .await;
     assert!(sender_rx.try_recv().is_err(), "a denied say is not echoed");
     assert!(
         nearby_rx.try_recv().is_err(),
         "a denied say is not broadcast"
     );
 
-    session
-        .handle_chat_message(
-            chat_message_packet(ClientOpcodes::ChatMessageYell, "darn it"),
-            ChatMsg::Yell,
-        )
-        .await;
+    chat_message(
+        &mut session,
+        chat_message_packet(ClientOpcodes::ChatMessageYell, "darn it"),
+        ChatMsg::Yell,
+    )
+    .await;
     let echo = sender_rx.try_recv().expect("sender echo");
     assert_eq!(chat_slash_cmd(&echo), ChatMsg::Yell as u8);
     assert_eq!(chat_text(&echo), "**** it");
@@ -132,12 +132,12 @@ async fn the_chat_hook_runs_after_the_cpp_checks() {
         ..ChatLevelRequirementsLikeCpp::default()
     });
 
-    session
-        .handle_chat_message(
-            chat_message_packet(ClientOpcodes::ChatMessageSay, "too low"),
-            ChatMsg::Say,
-        )
-        .await;
+    chat_message(
+        &mut session,
+        chat_message_packet(ClientOpcodes::ChatMessageSay, "too low"),
+        ChatMsg::Say,
+    )
+    .await;
 
     let _level_notice = sender_rx.try_recv();
     assert!(censor.seen.lock().unwrap().is_empty());
@@ -155,12 +155,12 @@ async fn a_replaced_text_the_client_rules_refuse_drops_the_message() {
             ..Censor::default()
         });
         let (mut session, sender_rx, nearby_rx) = say_session(sender, nearby, censor);
-        session
-            .handle_chat_message(
-                chat_message_packet(ClientOpcodes::ChatMessageSay, "hello"),
-                ChatMsg::Say,
-            )
-            .await;
+        chat_message(
+            &mut session,
+            chat_message_packet(ClientOpcodes::ChatMessageSay, "hello"),
+            ChatMsg::Say,
+        )
+        .await;
         assert!(sender_rx.try_recv().is_err(), "{bad:?} is not echoed");
         assert!(nearby_rx.try_recv().is_err(), "{bad:?} is not broadcast");
     }
@@ -173,12 +173,12 @@ async fn a_replaced_text_the_client_rules_refuse_drops_the_message() {
             ..Censor::default()
         }),
     );
-    session
-        .handle_chat_message(
-            chat_message_packet(ClientOpcodes::ChatMessageSay, "hello"),
-            ChatMsg::Say,
-        )
-        .await;
+    chat_message(
+        &mut session,
+        chat_message_packet(ClientOpcodes::ChatMessageSay, "hello"),
+        ChatMsg::Say,
+    )
+    .await;
     assert!(sender_rx.try_recv().is_err(), "a 512-byte text is refused");
 }
 
@@ -194,9 +194,7 @@ async fn a_whisper_reports_its_receiver_and_sends_the_replaced_text() {
     let censor = Arc::new(Censor::default());
     install(&mut session, Arc::clone(&censor));
 
-    session
-        .handle_chat_whisper(chat_whisper_packet("Target", "darn you"))
-        .await;
+    chat_whisper(&mut session, chat_whisper_packet("Target", "darn you")).await;
 
     assert_eq!(
         chat_text(&target_rx.try_recv().expect("whisper")),
@@ -220,9 +218,7 @@ async fn a_chat_module_can_deny_a_text_emote() {
     let censor = Arc::new(Censor::default());
     let (mut session, sender_rx, nearby_rx) = say_session(sender, nearby, Arc::clone(&censor));
 
-    session
-        .handle_chat_emote(chat_emote_packet("waves gold"))
-        .await;
+    chat_emote(&mut session, chat_emote_packet("waves gold")).await;
 
     assert!(sender_rx.try_recv().is_err());
     assert!(nearby_rx.try_recv().is_err());
@@ -255,12 +251,12 @@ async fn a_module_without_the_chat_family_leaves_chat_untouched() {
         .unwrap();
     session.install_module_hooks_like_cpp(Arc::new(registry));
 
-    session
-        .handle_chat_message(
-            chat_message_packet(ClientOpcodes::ChatMessageSay, "darn gold"),
-            ChatMsg::Say,
-        )
-        .await;
+    chat_message(
+        &mut session,
+        chat_message_packet(ClientOpcodes::ChatMessageSay, "darn gold"),
+        ChatMsg::Say,
+    )
+    .await;
 
     assert_eq!(chat_text(&sender_rx.try_recv().expect("echo")), "darn gold");
 }

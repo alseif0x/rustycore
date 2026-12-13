@@ -28,12 +28,8 @@ async fn represented_gameobject_chest_push_unique_use_records_effects_like_cpp()
         ..Default::default()
     };
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     assert_eq!(
         session
@@ -75,12 +71,8 @@ async fn represented_gameobject_chest_no_loot_unique_use_records_effects_like_cp
         ..Default::default()
     };
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     assert_eq!(
         session
@@ -111,12 +103,12 @@ async fn represented_gameobject_chest_use_sets_activated_loot_state_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session
-        .open_represented_gameobject_chest_like_cpp(
-            gameobject_guid,
-            GameObjectLootSource::default(),
-        )
-        .await;
+    open_go_chest(
+        &mut session,
+        gameobject_guid,
+        GameObjectLootSource::default(),
+    )
+    .await;
 
     let state = session
         .world_entities
@@ -164,9 +156,7 @@ async fn represented_chest_use_syncs_state_to_same_map_viewers_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     let command = match same_command_rx.try_recv() {
         Ok(SessionCommand::SyncChestGameobjectStateAndRefreshLikeCpp(command)) => command,
@@ -391,9 +381,7 @@ async fn represented_gathering_node_use_refreshes_same_map_gameobject_viewers_li
         linked_trap_entry: 0,
     };
 
-    session
-        .open_represented_gathering_node_like_cpp(gameobject_guid, 190_008, source)
-        .await;
+    open_gathering_node(&mut session, gameobject_guid, 190_008, source).await;
 
     let command = match same_command_rx.try_recv() {
         Ok(SessionCommand::SyncGatheringNodeGameobjectStateAndRefreshLikeCpp(command)) => command,

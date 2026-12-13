@@ -98,9 +98,7 @@ pub(super) async fn resurrect_with_recruiter_settings(
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     session
         .core

@@ -51,9 +51,7 @@ async fn lost_journal_authority_defers_then_handoff_recovers_exactly_once_like_c
     // The winning process attaches a fresh owner and recovery finishes
     // the command: one pet, one completion, one recovery publication.
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -160,9 +158,7 @@ async fn cancelled_after_charge_commit_recovers_to_paid_pet_like_cpp() {
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -208,9 +204,7 @@ async fn cancelled_during_apply_completes_through_detached_worker_and_recovery_l
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     // The receipt replay completes the command: no second pet and no
@@ -289,9 +283,7 @@ async fn cancelled_before_compensation_refund_recovers_exactly_once_like_cpp() {
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.compensated, 1);
@@ -344,9 +336,7 @@ async fn cancelled_after_compensation_refund_stays_refunded_once_like_cpp() {
         BattlePetPurchaseStatusLikeCpp::Compensated
     );
     assert!(money_tracker.is_indeterminate_like_cpp());
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated + summary.deferred, 0);
@@ -578,9 +568,7 @@ async fn recovery_publishes_exactly_one_pet_update_after_crash_before_apply_like
     drop(fixture);
 
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -612,9 +600,7 @@ async fn recovery_publishes_exactly_one_pet_update_after_crash_before_apply_like
     assert_no_packets(&restarted);
 
     // A further recovery replays nothing and publishes nothing.
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated + summary.deferred, 0);
@@ -652,9 +638,7 @@ async fn recovery_with_receipt_after_recorded_decision_completes_without_refundi
     command.status = BattlePetPurchaseStatusLikeCpp::CompensationPending;
     fixture.store.seed_command(command);
 
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);

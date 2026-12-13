@@ -43,7 +43,5 @@ pub mod vehicle;
 pub mod void_storage;
 
 #[cfg(test)]
-mod test_shims;
-#[cfg(test)]
 #[path = "../../unit_tests/handlers/test_support/mod.rs"]
 pub(crate) mod test_support;

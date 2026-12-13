@@ -221,7 +221,7 @@ async fn game_obj_report_use_records_use_criteria_from_canonical_go_like_cpp() {
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&gameobject_guid);
-    session.handle_game_obj_report_use(pkt).await;
+    game_obj_report_use(&mut session, pkt).await;
 
     assert_eq!(
         session
@@ -279,7 +279,7 @@ async fn game_obj_report_use_ignores_remote_control_like_cpp() {
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&gameobject_guid);
-    session.handle_game_obj_report_use(pkt).await;
+    game_obj_report_use(&mut session, pkt).await;
 
     assert!(
         session
@@ -335,7 +335,7 @@ async fn game_obj_report_use_ai_can_consume_criteria_like_cpp() {
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_packed_guid(&gameobject_guid);
-    session.handle_game_obj_report_use(pkt).await;
+    game_obj_report_use(&mut session, pkt).await;
 
     assert_eq!(
         session
@@ -376,7 +376,7 @@ async fn close_interaction_matching_source_resets_provenance_not_menu_like_cpp()
     pkt.write_packed_guid(&source_guid);
     pkt.reset_read();
 
-    session.handle_close_interaction(pkt).await;
+    close_interaction(&mut session, pkt).await;
 
     assert!(interaction_source_guid(&session).is_none());
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 0);
@@ -408,7 +408,7 @@ async fn close_interaction_nonmatching_source_preserves_gossip_like_cpp() {
     pkt.write_packed_guid(&other_guid);
     pkt.reset_read();
 
-    session.handle_close_interaction(pkt).await;
+    close_interaction(&mut session, pkt).await;
 
     assert_eq!(interaction_source_guid(&session), Some(active_guid));
     assert_eq!(session.player_interaction_trainer_id_like_cpp(), 77);

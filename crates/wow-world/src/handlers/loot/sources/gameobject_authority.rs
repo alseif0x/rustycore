@@ -17,7 +17,3 @@ impl WorldSession {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "../../../../unit_tests/handlers/loot/sources/gameobject_authority/f3_shims.rs"]
-mod f3_shims;

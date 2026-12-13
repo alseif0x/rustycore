@@ -349,8 +349,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
             .mana_regen_bonus,
         25
     );
-    let (_, changes) = session
-        .player_stat_changes_with_represented_item_bonuses_like_cpp(true)
+    let (_, changes) = player_stat_changes_with_item_bonuses(&mut session, true)
         .expect("login stat changes with loaded enchantments");
 
     assert_eq!(changes.health, 13, "current health clamps to the new max");

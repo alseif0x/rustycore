@@ -6,24 +6,19 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    cal_get_num_pending, gm_ticket_get_case_status,
+    cal_get_num_pending, gm_ticket_get_case_status, lfg_list_get_status, req_lfg_list_blacklist,
+    req_raid_info,
 };
 
 #[tokio::test]
 async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connect_to() {
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send();
 
-    session
-        .handle_request_lfg_list_blacklist(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_lfg_list_get_status(WorldPacket::new_empty())
-        .await;
+    req_lfg_list_blacklist(&mut session, WorldPacket::new_empty()).await;
+    lfg_list_get_status(&mut session, WorldPacket::new_empty()).await;
     cal_get_num_pending(&mut session, WorldPacket::new_empty()).await;
     gm_ticket_get_case_status(&mut session, WorldPacket::new_empty()).await;
-    session
-        .handle_request_raid_info(WorldPacket::new_empty())
-        .await;
+    req_raid_info(&mut session, WorldPacket::new_empty()).await;
     session
         .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
         .await;

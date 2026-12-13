@@ -9,7 +9,6 @@
 //! battleground family stays here until its turn.
 
 mod battleground_host;
-mod pvp;
 
 #[cfg(test)]
 mod test_shims;

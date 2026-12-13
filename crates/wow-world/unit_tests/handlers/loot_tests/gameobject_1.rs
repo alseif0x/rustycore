@@ -90,15 +90,15 @@ async fn represented_gameobject_chest_loot_carries_cpp_source_metadata() {
         ..Default::default()
     };
 
-    let loot = session
-        .generate_represented_gameobject_chest_loot_like_cpp(
-            gameobject_guid,
-            ObjectGuid::create_player(1, 42),
-            source,
-            &[],
-        )
-        .await
-        .expect("canonical owner map allocates a LootObject");
+    let loot = gen_go_chest_loot(
+        &mut session,
+        gameobject_guid,
+        ObjectGuid::create_player(1, 42),
+        source,
+        &[],
+    )
+    .await
+    .expect("canonical owner map allocates a LootObject");
 
     assert_eq!(loot.loot_type, LOOT_TYPE_CHEST_LIKE_CPP);
     assert_eq!(loot.dungeon_encounter_id, 733);
@@ -183,12 +183,8 @@ async fn represented_non_encounter_personal_chest_keeps_two_session_pools_indepe
         ..Default::default()
     };
 
-    first
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
-    second
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut first, gameobject_guid, source).await;
+    open_go_chest(&mut second, gameobject_guid, source).await;
 
     let authority = canonical_gameobject_snapshot(&first, gameobject_guid)
         .expect("canonical chest remains map-owned")
@@ -248,17 +244,17 @@ async fn represented_empty_non_encounter_personal_chest_still_opens_like_cpp() {
     );
     attach_canonical_gameobject(&mut session, gameobject);
 
-    session
-        .open_represented_gameobject_chest_like_cpp(
-            gameobject_guid,
-            GameObjectLootSource {
-                loot_id: 0,
-                dungeon_encounter_id: 0,
-                personal_loot_id: 10_021,
-                ..Default::default()
-            },
-        )
-        .await;
+    open_go_chest(
+        &mut session,
+        gameobject_guid,
+        GameObjectLootSource {
+            loot_id: 0,
+            dungeon_encounter_id: 0,
+            personal_loot_id: 10_021,
+            ..Default::default()
+        },
+    )
+    .await;
 
     let authority = canonical_gameobject_snapshot(&session, gameobject_guid)
         .unwrap()
@@ -286,17 +282,17 @@ async fn represented_empty_personal_encounter_chest_does_not_install_or_open_lik
     );
     attach_canonical_gameobject(&mut session, gameobject);
 
-    session
-        .open_represented_gameobject_chest_like_cpp(
-            gameobject_guid,
-            GameObjectLootSource {
-                loot_id: 0,
-                dungeon_encounter_id: 733,
-                personal_loot_id: 10_016,
-                ..Default::default()
-            },
-        )
-        .await;
+    open_go_chest(
+        &mut session,
+        gameobject_guid,
+        GameObjectLootSource {
+            loot_id: 0,
+            dungeon_encounter_id: 733,
+            personal_loot_id: 10_016,
+            ..Default::default()
+        },
+    )
+    .await;
 
     let gameobject = canonical_gameobject_snapshot(&session, gameobject_guid).unwrap();
     assert!(gameobject.loot_authority_like_cpp().is_pristine_like_cpp());
@@ -365,17 +361,17 @@ async fn represented_nonempty_personal_encounter_chest_keeps_live_canonical_pool
     stores.insert(LootStoreKind::Gameobject, gameobject_store);
     session.set_loot_stores(Arc::new(stores));
 
-    session
-        .open_represented_gameobject_chest_like_cpp(
-            gameobject_guid,
-            GameObjectLootSource {
-                loot_id: 0,
-                dungeon_encounter_id: 733,
-                personal_loot_id,
-                ..Default::default()
-            },
-        )
-        .await;
+    open_go_chest(
+        &mut session,
+        gameobject_guid,
+        GameObjectLootSource {
+            loot_id: 0,
+            dungeon_encounter_id: 733,
+            personal_loot_id,
+            ..Default::default()
+        },
+    )
+    .await;
 
     let gameobject = canonical_gameobject_snapshot(&session, gameobject_guid).unwrap();
     let pool = gameobject
@@ -406,13 +402,7 @@ async fn represented_gameobject_personal_encounter_loot_uses_current_player_when
         ..Default::default()
     };
 
-    let loot = session
-        .generate_represented_gameobject_chest_loot_like_cpp(
-            gameobject_guid,
-            player_guid,
-            source,
-            &[],
-        )
+    let loot = gen_go_chest_loot(&mut session, gameobject_guid, player_guid, source, &[])
         .await
         .expect("canonical owner map allocates a LootObject");
 
@@ -465,13 +455,7 @@ async fn represented_gameobject_personal_encounter_loot_uses_tap_list_like_cpp()
         ..Default::default()
     };
 
-    let loot = session
-        .generate_represented_gameobject_chest_loot_like_cpp(
-            gameobject_guid,
-            first_tapper,
-            source,
-            &[],
-        )
+    let loot = gen_go_chest_loot(&mut session, gameobject_guid, first_tapper, source, &[])
         .await
         .expect("canonical owner map allocates a LootObject");
 
@@ -527,13 +511,7 @@ async fn represented_gameobject_personal_encounter_loot_skips_locked_tappers_lik
         ..Default::default()
     };
 
-    let loot = session
-        .generate_represented_gameobject_chest_loot_like_cpp(
-            gameobject_guid,
-            locked_tapper,
-            source,
-            &[],
-        )
+    let loot = gen_go_chest_loot(&mut session, gameobject_guid, locked_tapper, source, &[])
         .await
         .expect("canonical owner map allocates a LootObject");
 
@@ -574,9 +552,7 @@ async fn represented_gameobject_personal_encounter_open_does_not_auto_allow_non_
         ..Default::default()
     };
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(gameobject_guid));
@@ -637,9 +613,7 @@ async fn represented_gameobject_personal_encounter_open_reads_player_money_like_
         ..Default::default()
     };
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     let mut response =
         recv_packet_with_opcode(&send_rx, wow_constants::ServerOpcodes::LootResponse);
@@ -811,12 +785,8 @@ async fn represented_gameobject_chest_first_generation_records_use_effects_like_
         ..Default::default()
     };
 
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
-    session
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
+    open_go_chest(&mut session, gameobject_guid, source).await;
 
     assert_eq!(
         session

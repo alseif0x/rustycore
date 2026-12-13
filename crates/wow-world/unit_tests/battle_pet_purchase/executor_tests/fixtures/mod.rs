@@ -76,29 +76,28 @@ pub(crate) async fn concurrent_sessions_charge_once_grant_once_and_compensate_on
             .begin_exclusive_player_money_persistence_like_cpp()
             .await
             .expect("money exclusivity");
-        first
-            .session
-            .execute_battle_pet_trainer_purchase_like_cpp(
-                guard,
-                saga_trainer_guid_like_cpp(),
-                TRAINER_ID,
-                saga_offer_like_cpp(SAGA_PRICE),
-            )
-            .await
+        exec_battle_pet_purchase(
+            &mut first.session,
+            guard,
+            saga_trainer_guid_like_cpp(),
+            TRAINER_ID,
+            saga_offer_like_cpp(SAGA_PRICE),
+        )
+        .await
     };
     let second_purchase = async {
         let guard = second_session
             .begin_exclusive_player_money_persistence_like_cpp()
             .await
             .expect("money exclusivity");
-        second_session
-            .execute_battle_pet_trainer_purchase_like_cpp(
-                guard,
-                saga_trainer_guid_like_cpp(),
-                TRAINER_ID,
-                saga_offer_like_cpp(SAGA_PRICE),
-            )
-            .await
+        exec_battle_pet_purchase(
+            &mut second_session,
+            guard,
+            saga_trainer_guid_like_cpp(),
+            TRAINER_ID,
+            saga_offer_like_cpp(SAGA_PRICE),
+        )
+        .await
     };
     let (first_outcome, second_outcome) = tokio::join!(first_purchase, second_purchase);
     let outcomes = [first_outcome, second_outcome];
@@ -165,14 +164,14 @@ pub(crate) async fn concurrent_sessions_charge_once_grant_once_and_compensate_on
         .begin_exclusive_player_money_persistence_like_cpp()
         .await
         .expect("money exclusivity");
-    let retry_outcome = losing_session
-        .execute_battle_pet_trainer_purchase_like_cpp(
-            retry_guard,
-            saga_trainer_guid_like_cpp(),
-            TRAINER_ID,
-            saga_offer_like_cpp(SAGA_PRICE),
-        )
-        .await;
+    let retry_outcome = exec_battle_pet_purchase(
+        &mut losing_session,
+        retry_guard,
+        saga_trainer_guid_like_cpp(),
+        TRAINER_ID,
+        saga_offer_like_cpp(SAGA_PRICE),
+    )
+    .await;
     assert_eq!(
         retry_outcome,
         BattlePetPurchaseExecutionLikeCpp::Unavailable(

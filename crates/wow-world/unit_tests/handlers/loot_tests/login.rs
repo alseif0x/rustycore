@@ -88,9 +88,7 @@ async fn represented_personal_encounter_late_session_without_canonical_tap_list_
         personal_loot_id,
         ..Default::default()
     };
-    first
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut first, gameobject_guid, source).await;
     let authority = canonical_gameobject_snapshot(&first, gameobject_guid)
         .unwrap()
         .loot_authority_like_cpp()
@@ -99,9 +97,7 @@ async fn represented_personal_encounter_late_session_without_canonical_tap_list_
         .snapshot_for_player_like_cpp(first_player)
         .expect("the first opener owns the initial encounter pool");
 
-    second
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut second, gameobject_guid, source).await;
 
     let personal = authority.personal_snapshots_like_cpp();
     assert_eq!(personal.len(), 1);

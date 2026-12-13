@@ -256,9 +256,7 @@ async fn healer_resurrection_runs_obtain_between_visibility_and_optional_sicknes
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert!(player_is_alive(&session));
     assert!(!visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
@@ -298,9 +296,7 @@ async fn known_missing_obtain_spell_is_ignored_and_healer_continues_to_sickness(
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert!(player_is_alive(&session));
     assert!(!visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
@@ -339,9 +335,7 @@ async fn healer_holds_obtain_phase_when_item_effect_catalog_is_unavailable() {
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert!(player_is_alive(&session));
     assert!(visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());

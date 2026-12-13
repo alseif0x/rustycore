@@ -246,20 +246,20 @@ async fn failed_disenchant_batch_grants_zero_and_original_slot_retries_like_cpp(
     session.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
 
     assert!(
-        !session
-            .store_direct_disenchant_batch_like_cpp(
-                &materials,
-                0,
-                Some(&claim),
-                Some(LootItemClaimCommitContextLikeCpp {
-                    owner_guid: owner,
-                    loot_obj: represented_loot_object_guid_like_cpp(owner),
-                    loot_list_id: 0,
-                    player_guid,
-                    free_for_all: false,
-                }),
-            )
-            .await
+        !store_direct_disenchant_batch(
+            &mut session,
+            &materials,
+            0,
+            Some(&claim),
+            Some(LootItemClaimCommitContextLikeCpp {
+                owner_guid: owner,
+                loot_obj: represented_loot_object_guid_like_cpp(owner),
+                loot_list_id: 0,
+                player_guid,
+                free_for_all: false,
+            }),
+        )
+        .await
     );
     assert_eq!(grants.load(Ordering::SeqCst), 0);
     assert!(!claim.is_committed_like_cpp());
@@ -476,9 +476,7 @@ async fn represented_personal_encounter_locked_or_empty_late_player_does_not_ins
         personal_loot_id,
         ..Default::default()
     };
-    first
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut first, gameobject_guid, source).await;
     let authority = canonical_gameobject_snapshot(&first, gameobject_guid)
         .unwrap()
         .loot_authority_like_cpp()
@@ -487,12 +485,8 @@ async fn represented_personal_encounter_locked_or_empty_late_player_does_not_ins
         .snapshot_for_player_like_cpp(first_player)
         .unwrap();
 
-    locked
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
-    empty
-        .open_represented_gameobject_chest_like_cpp(gameobject_guid, source)
-        .await;
+    open_go_chest(&mut locked, gameobject_guid, source).await;
+    open_go_chest(&mut empty, gameobject_guid, source).await;
 
     assert_eq!(authority.personal_snapshots_like_cpp().len(), 1);
     assert_eq!(
@@ -537,12 +531,8 @@ async fn represented_gathering_node_first_use_records_effects_like_cpp() {
         linked_trap_entry: 456,
     };
 
-    session
-        .open_represented_gathering_node_like_cpp(gameobject_guid, 190_003, source)
-        .await;
-    session
-        .open_represented_gathering_node_like_cpp(gameobject_guid, 190_003, source)
-        .await;
+    open_gathering_node(&mut session, gameobject_guid, 190_003, source).await;
+    open_gathering_node(&mut session, gameobject_guid, 190_003, source).await;
 
     assert_eq!(
         session
@@ -573,9 +563,7 @@ async fn represented_fishing_hole_updates_catch_criteria_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session
-        .open_represented_fishing_hole_like_cpp(gameobject_guid, 190_000, 123)
-        .await;
+    open_fishing_hole(&mut session, gameobject_guid, 190_000, 123).await;
 
     assert_eq!(
         session
@@ -611,12 +599,8 @@ async fn represented_gathering_node_runtime_state_matches_cpp_side_effects() {
         linked_trap_entry: 0,
     };
 
-    session
-        .open_represented_gathering_node_like_cpp(gameobject_guid, 190_007, source)
-        .await;
-    session
-        .open_represented_gathering_node_like_cpp(gameobject_guid, 190_007, source)
-        .await;
+    open_gathering_node(&mut session, gameobject_guid, 190_007, source).await;
+    open_gathering_node(&mut session, gameobject_guid, 190_007, source).await;
 
     let state = session
         .world_entities
@@ -799,24 +783,24 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
     );
     session.set_player_inventory_persistence_port_like_cpp(persistence);
 
-    let stored = session
-        .store_direct_loot_item_like_cpp(
-            &LootEntry {
-                loot_list_id: 0,
-                item_id,
-                quantity: 1,
-                random_properties_id: 0,
-                random_properties_seed: 0,
-                item_context: 0,
-                flags: LootEntryFlags::default(),
-                allowed_looters: vec![player_guid],
-                roll_winner: ObjectGuid::EMPTY,
-                ffa_looted_by: Vec::new(),
-                taken: false,
-            },
-            0,
-        )
-        .await;
+    let stored = store_direct_loot_item(
+        &mut session,
+        &LootEntry {
+            loot_list_id: 0,
+            item_id,
+            quantity: 1,
+            random_properties_id: 0,
+            random_properties_seed: 0,
+            item_context: 0,
+            flags: LootEntryFlags::default(),
+            allowed_looters: vec![player_guid],
+            roll_winner: ObjectGuid::EMPTY,
+            ffa_looted_by: Vec::new(),
+            taken: false,
+        },
+        0,
+    )
+    .await;
 
     assert!(!stored);
     let historical = session

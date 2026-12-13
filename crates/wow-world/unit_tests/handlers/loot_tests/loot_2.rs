@@ -679,7 +679,7 @@ async fn loot_error_response_keeps_cpp_threshold_default_like_cpp() {
     let owner = test_creature_guid(19_119);
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
 
-    session.send_loot_error_like_cpp(loot_obj, owner, LOOT_ERROR_TOO_FAR_LIKE_CPP);
+    send_loot_error(&session, loot_obj, owner, LOOT_ERROR_TOO_FAR_LIKE_CPP);
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -768,8 +768,7 @@ fn personal_encounter_late_upsert_cannot_cross_clear_loot_like_cpp() {
     );
     let authority = gameobject.loot_authority_like_cpp().clone();
     attach_canonical_gameobject(&mut session, gameobject);
-    let observation = session
-        .represented_gameobject_loot_install_observation_like_cpp(gameobject_guid)
+    let observation = go_loot_install_obs(&mut session, gameobject_guid)
         .expect("late generation observes the active chest lifetime");
 
     let mut stale_late_pool = authoritative_test_loot_like_cpp(0, true);

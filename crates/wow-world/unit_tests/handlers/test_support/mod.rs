@@ -14,6 +14,7 @@ pub(crate) mod battle_pet_helpers;
 pub(crate) mod continue_login_helpers;
 pub(crate) mod entries;
 pub(crate) mod handler_shim_helpers;
+pub(crate) mod handler_shim_helpers_2;
 pub(crate) mod loot_helpers;
 pub(crate) mod packets;
 pub(crate) mod progression_helpers;
@@ -72,6 +73,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::battle_pet_helpers::*;
     pub(crate) use super::continue_login_helpers::*;
     pub(crate) use super::handler_shim_helpers::*;
+    pub(crate) use super::handler_shim_helpers_2::*;
     pub(crate) use super::loot_helpers::{
         apply_pending_loot_completions, close_stale_loot_view, creature_loot_state,
         ensure_creature_kill_loot, eval_creature_loot_cond, gen_creature_loot,

@@ -16,7 +16,3 @@ impl WorldSession {
             .send_stat_update_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/character/stats_update/test_only.rs"]
-mod test_only;

@@ -31,7 +31,7 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::{
-    close_stale_loot_view, owned_loot_auth_outcome, prepare_owned_loot_auth,
+    close_stale_loot_view, on_loot_opened, owned_loot_auth_outcome, prepare_owned_loot_auth,
 };
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
@@ -207,7 +207,7 @@ fn unavailable_designated_owner_rejects_loot_open_without_side_effects_like_cpp(
             .expect("the fixture seeds the loot cache"),
         player_guid,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -250,7 +250,7 @@ fn absent_loot_authority_keeps_the_existing_open_and_release_paths_like_cpp() {
         &authoritative_test_loot_like_cpp(0, false),
         player_guid,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
     assert!(
         send_rx.try_recv().is_ok(),
         "absence keeps today's fallback, which still answers this open attempt"
@@ -305,7 +305,7 @@ fn found_loot_authority_still_opens_and_records_the_view_like_cpp() {
             .expect("the fixture seeds the loot cache"),
         player_guid,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
 
     assert!(send_rx.try_recv().is_ok(), "a successful open publishes");
     assert!(session.loot.cached_loot_contains_owner_like_cpp(owner_guid));
@@ -355,7 +355,7 @@ fn rejected_response_enqueue_still_rolls_back_the_open_like_cpp() {
             .expect("the fixture seeds the loot cache"),
         player_guid,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
 
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(owner_guid));
     assert!(!session.loot.has_active_loot_view_owner_like_cpp(owner_guid));
