@@ -13,16 +13,6 @@
 //! `docs/migration/EXISTING-CODE-DEFECTS.md`) removes the empty registered body
 //! that used to claim otherwise.
 
-#[cfg(test)]
-use tracing::warn;
-#[cfg(test)]
-use wow_core::GameTime;
-
-#[cfg(test)]
-use wow_packet::packets::misc::BattlePetDeletePet;
-#[cfg(test)]
-use wow_packet::packets::misc::BattlePetModifyName;
-
 mod battle_pet_host;
 #[cfg(test)]
 mod test_shims;
@@ -30,7 +20,3 @@ mod test_shims;
 #[cfg(test)]
 #[path = "../../../unit_tests/handlers/pets/tests/mod.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/pets/mod/test_only.rs"]
-mod test_only;

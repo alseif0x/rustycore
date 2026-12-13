@@ -110,9 +110,7 @@ async fn selected_creation_sickness_uses_source_base_flags_and_finite_wire_flags
         wow_constants::unit::NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     let applications = visible_sickness_aura(&session, SICKNESS_SPELL);
     assert_eq!(applications.len(), 1);

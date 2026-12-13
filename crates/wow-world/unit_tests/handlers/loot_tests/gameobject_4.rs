@@ -164,7 +164,7 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
             .expect("loot cache entry should be seeded"),
         player_guid,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
     let _ = drain_server_opcodes_like_cpp(&send_rx);
 
     assert!(
@@ -191,9 +191,7 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
     assert_eq!(before_reopen.loot.coins, 11);
     assert!(!before_reopen.loot.items[0].taken);
 
-    session
-        .open_represented_gameobject_chest_like_cpp(owner_guid, source)
-        .await;
+    open_go_chest(&mut session, owner_guid, source).await;
     assert!(session.loot.cached_loot_contains_owner_like_cpp(owner_guid));
     assert!(session.loot.is_personal_loot_owner_like_cpp(owner_guid));
     assert_eq!(
@@ -286,7 +284,7 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
             .expect("loot cache entry should be seeded"),
         first_player,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, first_player, response);
+    on_loot_opened(&mut session, owner_guid, first_player, response);
     let _ = drain_server_opcodes_like_cpp(&send_rx);
 
     assert!(
@@ -328,7 +326,7 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
             .expect("loot cache entry should be seeded"),
         second_player,
     );
-    session.represented_on_loot_opened_like_cpp(owner_guid, second_player, response);
+    on_loot_opened(&mut session, owner_guid, second_player, response);
     let claim = authority
         .reserve_item_like_cpp(second_player, 0)
         .await
@@ -409,11 +407,7 @@ fn personal_gameobject_upsert_before_release_invalidates_global_deactivation_lik
     late_pool.allowed_looters = vec![late];
     late_pool.items[0].allowed_looters = vec![late];
     assert!(
-        session
-            .upsert_represented_personal_gameobject_loot_authority_like_cpp(
-                owner_guid, late, late_pool, false,
-            )
-            .is_some()
+        upsert_personal_go_loot_auth(&mut session, owner_guid, late, late_pool, false,).is_some()
     );
 
     assert!(
@@ -497,11 +491,7 @@ fn personal_gameobject_release_before_upsert_rejects_resurrection_like_cpp() {
     late_pool.allowed_looters = vec![late];
     late_pool.items[0].allowed_looters = vec![late];
     assert!(
-        session
-            .upsert_represented_personal_gameobject_loot_authority_like_cpp(
-                owner_guid, late, late_pool, false,
-            )
-            .is_none(),
+        upsert_personal_go_loot_auth(&mut session, owner_guid, late, late_pool, false,).is_none(),
         "a generator finishing after JustDeactivated must not resurrect the object"
     );
     assert_eq!(

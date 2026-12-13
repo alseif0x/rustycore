@@ -362,9 +362,7 @@ async fn instance_lock_response_decline_repops_and_clears_pending_bind_like_cpp(
         },
     ));
 
-    session
-        .handle_instance_lock_response(WorldPacket::from_bytes(&[0x00]))
-        .await;
+    instance_lock_response(&mut session, WorldPacket::from_bytes(&[0x00])).await;
 
     assert!(canonical_player_pending_bind_for_test_like_cpp(&session).is_none());
     assert!(

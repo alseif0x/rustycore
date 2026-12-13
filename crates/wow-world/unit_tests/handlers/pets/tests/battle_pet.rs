@@ -218,9 +218,7 @@ async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
-        .await;
+    handle_battle_pet_delete(&mut session, battle_pet_delete_pet_packet(pet_guid)).await;
     assert_eq!(
         battle_pet(&session, pet_guid),
         Some(
@@ -238,9 +236,7 @@ async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
-    session
-        .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
-        .await;
+    handle_battle_pet_delete(&mut session, battle_pet_delete_pet_packet(pet_guid)).await;
     assert_eq!(
         battle_pet(&session, pet_guid)
             .expect("represented pet row remains until DB save")
@@ -261,9 +257,7 @@ async fn battle_pet_delete_pet_ignores_unknown_pet_like_cpp() {
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
-    session
-        .handle_battle_pet_delete_pet_represented_like_cpp(battle_pet_delete_pet_packet(pet_guid))
-        .await;
+    handle_battle_pet_delete(&mut session, battle_pet_delete_pet_packet(pet_guid)).await;
 
     assert!(battle_pet(&session, pet_guid).is_none());
     assert!(send_rx.try_recv().is_err());
@@ -392,11 +386,11 @@ async fn battle_pet_modify_name_requires_lock_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_modify_name_represented_like_cpp(battle_pet_modify_name_packet(
-            pet_guid, "Misha", None,
-        ))
-        .await;
+    handle_battle_pet_modify_name(
+        &mut session,
+        battle_pet_modify_name_packet(pet_guid, "Misha", None),
+    )
+    .await;
 
     let pet = battle_pet(&session, pet_guid).expect("pet remains");
     assert_eq!(pet.name, "");
@@ -427,13 +421,11 @@ async fn battle_pet_modify_name_handler_delegates_to_manager_like_cpp() {
     let _ = send_rx.try_recv().expect("battle pet journal packet");
     let before = i64::try_from(GameTime::now().as_secs()).unwrap_or(i64::MAX);
 
-    session
-        .handle_battle_pet_modify_name_represented_like_cpp(battle_pet_modify_name_packet(
-            pet_guid,
-            "Misha",
-            Some(declined),
-        ))
-        .await;
+    handle_battle_pet_modify_name(
+        &mut session,
+        battle_pet_modify_name_packet(pet_guid, "Misha", Some(declined)),
+    )
+    .await;
 
     let after = i64::try_from(GameTime::now().as_secs()).unwrap_or(i64::MAX);
     let pet = battle_pet(&session, pet_guid).expect("pet renamed");

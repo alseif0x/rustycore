@@ -72,9 +72,7 @@ async fn selected_lifetime_sickness_expiry_restores_stats_through_map_values() {
         session.player_position_like_cpp().expect("Player position"),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
     let refreshed = visible_sickness_aura(&session, SICKNESS_SPELL);
     assert_eq!(refreshed.len(), 1);
     assert_eq!(refreshed[0].duration_total, 900_000);

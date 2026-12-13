@@ -430,7 +430,7 @@ fn send_pending_raid_lock_sets_pending_bind_like_cpp_for_stop_prompt() {
         10,
     );
 
-    session.send_pending_raid_lock_like_cpp(77, 0xA5, true, false);
+    send_pending_raid_lock(&mut session, 77, 0xA5, true, false);
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -460,7 +460,7 @@ fn send_pending_raid_lock_warning_only_does_not_set_pending_bind_like_cpp() {
         10,
     );
 
-    session.send_pending_raid_lock_like_cpp(77, 0xA5, false, true);
+    send_pending_raid_lock(&mut session, 77, 0xA5, false, true);
 
     let sent = send_rx.try_recv().unwrap();
     assert_eq!(
@@ -476,7 +476,7 @@ fn send_pending_raid_lock_warning_only_does_not_set_pending_bind_like_cpp() {
 #[test]
 fn send_pending_raid_lock_without_resolvable_player_is_silent_like_cpp() {
     let (mut missing, missing_rx) = make_session();
-    missing.send_pending_raid_lock_like_cpp(77, 0xA5, true, false);
+    send_pending_raid_lock(&mut missing, 77, 0xA5, true, false);
     assert!(missing_rx.try_recv().is_err());
 
     let (mut stale, stale_rx) = make_session();
@@ -489,7 +489,7 @@ fn send_pending_raid_lock_without_resolvable_player_is_silent_like_cpp() {
         10,
     );
     stale.set_canonical_map_manager(Arc::new(Mutex::new(wow_map::MapManager::default())));
-    stale.send_pending_raid_lock_like_cpp(77, 0xA5, true, false);
+    send_pending_raid_lock(&mut stale, 77, 0xA5, true, false);
     assert!(stale_rx.try_recv().is_err());
 }
 
@@ -514,9 +514,7 @@ async fn instance_lock_response_accept_confirms_and_clears_pending_bind_like_cpp
     );
     assert_eq!(&prompt[2..], &[0x60, 0xea, 0, 0, 0xa5, 0, 0, 0, 0]);
 
-    session
-        .handle_instance_lock_response(WorldPacket::from_bytes(&[0x80]))
-        .await;
+    instance_lock_response(&mut session, WorldPacket::from_bytes(&[0x80])).await;
 
     assert!(canonical_player_pending_bind_for_test_like_cpp(&session).is_none());
     assert_eq!(
@@ -600,9 +598,7 @@ async fn pending_bind_commit_failure_leaves_member_unbound_and_publishes_nothing
         },
     ));
 
-    session
-        .handle_instance_lock_response(WorldPacket::from_bytes(&[0x80]))
-        .await;
+    instance_lock_response(&mut session, WorldPacket::from_bytes(&[0x80])).await;
 
     assert!(canonical_player_pending_bind_for_test_like_cpp(&session).is_none());
     assert!(
@@ -644,9 +640,7 @@ async fn instance_lock_response_accept_mismatched_instance_only_clears_pending_b
         },
     ));
 
-    session
-        .handle_instance_lock_response(WorldPacket::from_bytes(&[0x80]))
-        .await;
+    instance_lock_response(&mut session, WorldPacket::from_bytes(&[0x80])).await;
 
     assert!(canonical_player_pending_bind_for_test_like_cpp(&session).is_none());
     assert!(

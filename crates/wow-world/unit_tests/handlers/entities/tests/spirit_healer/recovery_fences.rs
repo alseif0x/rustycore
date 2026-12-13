@@ -92,9 +92,7 @@ async fn recovery_fences_healer_failed_delete_keeps_native_owner_and_skips_save_
     corpse_port.fail_next_delete();
     let save_port = install_applied_save(&mut session);
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
     assert_eq!(corpse_port.delete_requests(), vec![43_231]);
@@ -127,7 +125,7 @@ async fn recovery_fences_healer_cancelled_delete_is_held_and_never_reentered() {
     let _graveyards = install_distinct_recovery_graveyards(&mut session, corpse_guid);
     corpse_port.hold_delete();
     let save_port = install_applied_save(&mut session);
-    let mut activation = Box::pin(session.handle_spirit_healer_activate(healer_packet(healer)));
+    let mut activation = Box::pin(spirit_healer_activate(&mut session, healer_packet(healer)));
     tokio::select! {
         result = tokio::time::timeout(std::time::Duration::from_secs(5), corpse_port.wait_for_delete()) => {
             assert!(result.is_ok(), "spirit healer did not reach corpse deletion");
@@ -147,9 +145,7 @@ async fn recovery_fences_healer_cancelled_delete_is_held_and_never_reentered() {
         recovery_phase(&session),
         Some(wow_entities::PlayerResurrectionPhase::RecoveryCorpseBonesInFlight)
     );
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
     assert_eq!(item_durability(&session, item_guid), 75);
     assert_eq!(corpse_port.delete_requests(), vec![43_233]);
     assert_eq!(save_port.character_save_count(), 0);
@@ -176,7 +172,7 @@ async fn recovery_fences_healer_cancelled_save_keeps_durability_and_owner_once()
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
 
-    let mut activation = Box::pin(session.handle_spirit_healer_activate(healer_packet(healer)));
+    let mut activation = Box::pin(spirit_healer_activate(&mut session, healer_packet(healer)));
     tokio::select! {
         result = tokio::time::timeout(std::time::Duration::from_secs(5), save_port.wait_for_character_save()) => {
             assert!(result.is_ok(), "the healer did not reach its held save");
@@ -205,9 +201,7 @@ async fn recovery_fences_healer_cancelled_save_keeps_durability_and_owner_once()
     );
     assert_eq!(item_durability(&session, item_guid), 75);
     assert_eq!(save_port.character_save_count(), 1);
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
     assert_eq!(corpse_port.delete_requests(), vec![43_251]);
     assert_eq!(item_durability(&session, item_guid), 75);
     assert_eq!(save_port.character_save_count(), 1);
@@ -242,9 +236,7 @@ async fn recovery_fences_healer_save_failed_or_unknown_blocks_grave_teleport() {
         let save_port = crate::session::RecordingPlayerLifecyclePort::new(outcome);
         session.set_player_lifecycle_port_like_cpp(save_port.clone());
 
-        session
-            .handle_spirit_healer_activate(healer_packet(healer))
-            .await;
+        spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
         assert_eq!(corpse_port.delete_requests(), vec![43_235]);
         assert_eq!(
@@ -263,9 +255,7 @@ async fn recovery_fences_healer_save_failed_or_unknown_blocks_grave_teleport() {
             .map(|packet| packet_opcode(packet))
             .collect::<Vec<_>>();
         assert!(!opcodes.contains(&(ServerOpcodes::MoveTeleport as u16)));
-        session
-            .handle_spirit_healer_activate(healer_packet(healer))
-            .await;
+        spirit_healer_activate(&mut session, healer_packet(healer)).await;
         assert_eq!(item_durability(&session, item_guid), 75);
         assert_eq!(corpse_port.delete_requests(), vec![43_235]);
         assert_eq!(save_port.character_save_count(), 1);
@@ -294,9 +284,7 @@ async fn recovery_fences_healer_no_corpse_keeps_source_no_save_behavior() {
     let deletes_before = corpse_port.delete_requests();
     let save_port = install_applied_save(&mut session);
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert!(player_is_alive(&session));
     assert_eq!(corpse_port.delete_requests(), deletes_before);
@@ -316,9 +304,7 @@ async fn recovery_fences_healer_confirmed_save_allows_cached_distinct_grave_tele
     let _graveyards = install_distinct_recovery_graveyards(&mut session, corpse_guid);
     let save_port = install_applied_save(&mut session);
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert_eq!(corpse_port.delete_requests(), vec![43_245]);
     assert_eq!(save_port.character_save_count(), 1);
@@ -349,9 +335,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
     ));
     assert!(set_far_teleport_pending(&mut session, true));
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert_eq!(corpse_port.delete_requests(), vec![43_248]);
     assert_eq!(save_port.character_save_count(), 0);

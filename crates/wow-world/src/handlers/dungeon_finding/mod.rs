@@ -12,7 +12,5 @@ use wow_world_social::{
     LFG_LOCKSTATUS_QUEST_NOT_COMPLETED_LIKE_CPP,
 };
 
-mod test_shims;
-
 #[path = "../../../unit_tests/handlers/dungeon_finding/tests/mod.rs"]
 mod tests;

@@ -34,10 +34,6 @@ pub(crate) use wow_world_social::{
     LANG_ADDON_LIKE_CPP,
 };
 
-mod ops_2;
-#[allow(unused_imports)]
-pub use ops_2::*;
-
 #[path = "../../unit_tests/handlers/chat/tests/mod.rs"]
 mod tests;
 

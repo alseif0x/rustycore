@@ -7,8 +7,6 @@
 //! `wow_world_entities::handle_game_obj_use_with_catalogs_like_cpp`; the
 //! registration stays in the `ApplicationGameObject` area registrar.
 
-mod test_shims;
-
 impl crate::session::WorldSession {
     pub(crate) async fn handle_game_obj_use(&mut self, pkt: wow_packet::WorldPacket) {
         let catalogs = self

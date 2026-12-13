@@ -350,7 +350,7 @@ async fn full_loot_response_queue_rolls_back_open_without_blocking_authority_lik
     session.send_tx().send(sentinel.clone()).unwrap();
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let open_thread = std::thread::spawn(move || {
-        session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+        on_loot_opened(&mut session, owner_guid, player_guid, response);
         done_tx
             .send((
                 session.loot.cached_loot_contains_owner_like_cpp(owner_guid),
@@ -411,14 +411,15 @@ async fn successful_loot_open_queues_response_before_claim_removal_like_cpp() {
         player_guid,
     );
 
-    session.represented_on_loot_opened_like_cpp(owner_guid, player_guid, response);
+    on_loot_opened(&mut session, owner_guid, player_guid, response);
     let claim = authority
         .reserve_item_like_cpp(player_guid, 0)
         .await
         .unwrap();
     assert_eq!(claim.commit_like_cpp(), Ok(true));
     let committed = authority.snapshot_for_player_like_cpp(player_guid).unwrap();
-    session.represented_notify_loot_item_removed_from_snapshot_like_cpp(
+    notify_loot_item_removed_from_snapshot(
+        &mut session,
         owner_guid,
         Some(&authority),
         &committed,

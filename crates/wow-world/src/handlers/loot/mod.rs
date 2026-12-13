@@ -15,10 +15,8 @@ use wow_loot::ROLL_FLAG_TYPE_NEED_LIKE_CPP;
 
 mod authority;
 mod claims;
-mod fanout;
 mod loot_host;
 mod persistence;
-mod requests;
 mod sources;
 mod visibility_commands;
 

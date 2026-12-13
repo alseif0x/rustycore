@@ -31,6 +31,9 @@ use crate::battle_pet_account::{
     DurableBattlePetRowLikeCpp, DurableBattlePetSlotLikeCpp, LoadedBattlePetAccountLikeCpp,
     PersistBattlePetAddOutcomeLikeCpp,
 };
+use crate::handlers::test_support::session_helpers::{
+    exec_battle_pet_purchase, recover_battle_pet_purchases,
+};
 use crate::session::SessionPlayerController;
 
 // ── Handler-level fixtures (CMSG_TRAINER_BUY_SPELL end to end) ────

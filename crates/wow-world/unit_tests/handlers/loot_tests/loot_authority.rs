@@ -19,7 +19,7 @@ use super::{
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::loot::rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp;
 use crate::handlers::test_support::session_helpers::{
-    owned_loot_auth_outcome, reconcile_loot_cache, sync_creature_loot_canonical,
+    on_loot_opened, owned_loot_auth_outcome, reconcile_loot_cache, sync_creature_loot_canonical,
 };
 use crate::session::WorldSession;
 use wow_loot::OwnedLootAuthority;
@@ -142,7 +142,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
             .expect("loot cache entry should be seeded"),
         first_guid,
     );
-    first.represented_on_loot_opened_like_cpp(owner_guid, first_guid, first_response);
+    on_loot_opened(&mut first, owner_guid, first_guid, first_response);
     assert!(reconcile_loot_cache(&mut second, owner_guid, second_guid));
     second.set_active_loot_guid(owner_guid);
     let second_response = authoritative_test_loot_response_like_cpp(
@@ -153,7 +153,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
             .expect("loot cache entry should be seeded"),
         second_guid,
     );
-    second.represented_on_loot_opened_like_cpp(owner_guid, second_guid, second_response);
+    on_loot_opened(&mut second, owner_guid, second_guid, second_response);
 
     (
         first,

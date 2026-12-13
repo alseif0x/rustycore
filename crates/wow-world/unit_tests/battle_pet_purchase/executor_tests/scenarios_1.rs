@@ -92,9 +92,7 @@ async fn purchase_survives_reload_without_replaying_charge_pet_or_publication_li
     drop(fixture);
 
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(
@@ -182,9 +180,7 @@ async fn lost_charge_reply_after_character_commit_converges_to_paid_pet_like_cpp
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated, 0);
@@ -252,9 +248,7 @@ async fn lost_login_insert_reply_replays_receipt_without_a_second_pet_like_cpp()
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -287,9 +281,7 @@ async fn lost_login_insert_reply_replays_receipt_without_a_second_pet_like_cpp()
         LearnedSpells::single(SAGA_SPELL_ID as i32).to_bytes()
     );
     assert_no_packets(&restarted);
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated + summary.deferred, 0);
@@ -328,9 +320,7 @@ async fn publication_marker_failure_recovers_without_losing_delivery_like_cpp() 
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     // The receipt replay completes the command and re-sends because the
@@ -411,9 +401,7 @@ async fn closed_send_channel_preserves_recovery_publication_signal_like_cpp() {
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, 750).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -547,14 +535,14 @@ async fn journal_lock_held_elsewhere_is_structured_unavailable_and_wire_silent_l
         .begin_exclusive_player_money_persistence_like_cpp()
         .await
         .expect("money exclusivity");
-    let outcome = second_session
-        .execute_battle_pet_trainer_purchase_like_cpp(
-            guard,
-            saga_trainer_guid_like_cpp(),
-            TRAINER_ID,
-            saga_offer_like_cpp(SAGA_PRICE),
-        )
-        .await;
+    let outcome = exec_battle_pet_purchase(
+        &mut second_session,
+        guard,
+        saga_trainer_guid_like_cpp(),
+        TRAINER_ID,
+        saga_offer_like_cpp(SAGA_PRICE),
+    )
+    .await;
     assert_eq!(
         outcome,
         BattlePetPurchaseExecutionLikeCpp::Unavailable(
@@ -608,9 +596,7 @@ async fn lost_compensation_reply_refunds_once_and_stays_silent_after_reload_like
     let (store, persistence) = (fixture.store.clone(), fixture.persistence.clone());
     drop(fixture);
     let mut restarted = restart_saga_session_like_cpp(store, persistence, SAGA_MONEY).await;
-    let summary = restarted
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut restarted.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated + summary.deferred, 0);
@@ -635,9 +621,7 @@ async fn terminal_failure_when_character_row_is_missing_stops_retrying_like_cpp(
     fixture
         .store
         .remove_money_row_for_test_like_cpp(PLAYER_COUNTER as u64);
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.terminal_failures, 1);
@@ -682,9 +666,7 @@ async fn replayed_pending_command_from_recovery_never_duplicates_pet_or_publicat
     command.money_after = 750;
     fixture.store.seed_command(command);
 
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
@@ -716,9 +698,7 @@ async fn replayed_pending_command_from_recovery_never_duplicates_pet_or_publicat
 
     // A second recovery finds nothing unconverged and republishes
     // nothing: the durable marker proves publication already happened.
-    let summary = fixture
-        .session
-        .recover_battle_pet_trainer_purchases_like_cpp()
+    let summary = recover_battle_pet_purchases(&mut fixture.session)
         .await
         .expect("recovery runs");
     assert_eq!(summary.applied + summary.compensated + summary.deferred, 0);

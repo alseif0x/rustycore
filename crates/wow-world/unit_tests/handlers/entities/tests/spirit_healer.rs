@@ -139,12 +139,8 @@ async fn spirit_healer_gate_rejects_wrong_flag_and_distant_npc() {
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
-    session
-        .handle_spirit_healer_activate(healer_packet(wrong_flag))
-        .await;
-    session
-        .handle_spirit_healer_activate(healer_packet(far_healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(wrong_flag)).await;
+    spirit_healer_activate(&mut session, healer_packet(far_healer)).await;
 
     assert!(!player_is_alive(&session));
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
@@ -181,9 +177,7 @@ async fn spirit_healer_clears_canonical_self_res_and_out_of_bounds_state() {
     let position = session.player_position_like_cpp().expect("ghost position");
     let healer = insert_healer(&session, 43_602, position, NPCFlags1::SPIRIT_HEALER.bits());
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     let (is_alive, player_flags, self_res_spells, self_res_mask, active_changes) = session
         .core
@@ -435,9 +429,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     canonical.lock().unwrap().update(1);
     let _ = drain_packets(&send_rx);
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     assert_eq!(
         save_port.character_save_count(),
@@ -749,9 +741,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
 
     // C++ permits invoking the healer again while alive. The existing
     // same-caster/mask aura is refreshed in place and cannot multiply BASE_PCT.
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
     assert_eq!(
         save_port.character_save_count(),
         1,
@@ -830,9 +820,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     // charges. The preceding 3-to-1 recast changed effects/stack but retained
     // its old timer and charges, matching `Aura::ModStackAmount`'s pre-change
     // refresh predicate.
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
     let single_stack_refresh = visible_sickness_aura(&session, SICKNESS_SPELL);
     assert_eq!(single_stack_refresh.len(), 1);
     assert_eq!(single_stack_refresh[0].slot, original_slot);
@@ -918,9 +906,7 @@ async fn sickness_uses_configured_threshold_and_race_spell_even_without_visible_
         install_sickness_data(&mut session, CUSTOM_SICKNESS_SPELL, None);
         let _ = drain_packets(&send_rx);
 
-        session
-            .handle_spirit_healer_activate(healer_packet(healer))
-            .await;
+        spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
         let aura = visible_sickness_aura(&session, CUSTOM_SICKNESS_SPELL);
         let player_vitals = session
@@ -1120,9 +1106,7 @@ async fn healer_uses_cached_corpse_graveyard_without_corpse_object() {
     );
     let _ = drain_packets(&send_rx);
 
-    session
-        .handle_spirit_healer_activate(healer_packet(healer))
-        .await;
+    spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
     let teleport_state = crate::session::hub_ref(&session)
         .player_teleport_state_snapshot_like_cpp()
@@ -1228,9 +1212,7 @@ async fn healer_skips_teleport_when_graveyard_matches_or_corpse_location_is_miss
         );
         let _ = drain_packets(&send_rx);
 
-        session
-            .handle_spirit_healer_activate(healer_packet(healer))
-            .await;
+        spirit_healer_activate(&mut session, healer_packet(healer)).await;
 
         assert_eq!(pending_teleport(&session), None);
         let teleport_state = crate::session::hub_ref(&session)

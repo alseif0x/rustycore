@@ -21,19 +21,14 @@ use crate::session::WorldSession;
 
 pub(crate) mod loot_test_reexports {
     pub(crate) use rand::Rng;
-    pub(crate) use wow_entities::{
-        GameObjectLootSource, GatheringNodeUseSource, INVENTORY_SLOT_BAG_0,
-        INVENTORY_SLOT_ITEM_START,
-    };
+    pub(crate) use wow_entities::{INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START};
     pub(crate) use wow_loot::{
-        CreatureLoot, LootClaimLease, LootEntry, OwnedLootAuthority, ROLL_VOTE_GREED_LIKE_CPP,
-        ROLL_VOTE_NEED_LIKE_CPP, ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP,
-        ROLL_VOTE_PASS_LIKE_CPP, loot_is_looted_like_cpp,
-        mark_loot_item_looted_for_player_like_cpp,
+        CreatureLoot, ROLL_VOTE_GREED_LIKE_CPP, ROLL_VOTE_NEED_LIKE_CPP,
+        ROLL_VOTE_NOT_EMITTED_YET_LIKE_CPP, ROLL_VOTE_NOT_VALID_LIKE_CPP, ROLL_VOTE_PASS_LIKE_CPP,
+        loot_is_looted_like_cpp, mark_loot_item_looted_for_player_like_cpp,
         rebuild_represented_personal_loot_counts_like_cpp,
         rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp,
     };
-    pub(crate) use wow_packet::packets::loot::LootResponse;
     pub(crate) use wow_persistence::StoredItemMoneyReconciliationLikeCpp;
     pub(crate) use wow_world_core::session::mailbox::{
         SyncChestGameobjectStateAndRefreshLikeCppCommand,
@@ -50,11 +45,8 @@ pub(crate) mod loot_test_reexports {
     };
     pub(crate) use wow_world_loot_ops::{
         LOOT_MODE_DEFAULT_LIKE_CPP, LOOT_MODE_JUNK_FISH_LIKE_CPP, LootClaimPersistenceWorkerError,
-        RepresentedGameObjectLootInstallObservationLikeCpp,
-        generated_creature_loot_item_to_entry_like_cpp,
-        represented_gameobject_loot_install_observation_like_cpp,
-        represented_loot_object_guid_like_cpp, spawn_loot_claim_persistence_worker_like_cpp,
-        spawn_loot_item_persistence_worker_like_cpp,
+        generated_creature_loot_item_to_entry_like_cpp, represented_loot_object_guid_like_cpp,
+        spawn_loot_claim_persistence_worker_like_cpp, spawn_loot_item_persistence_worker_like_cpp,
     };
 }
 

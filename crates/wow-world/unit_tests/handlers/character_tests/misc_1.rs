@@ -107,9 +107,7 @@ fn stat_update_preserves_current_mana_like_cpp() {
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana(&mut session, player_guid, 777, 1320);
 
-    let (_, changes) = session
-        .player_stat_changes_like_cpp()
-        .expect("stat changes");
+    let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
     assert_eq!(changes.power0, 777);
     assert_eq!(changes.max_power0, 1320);
@@ -128,9 +126,7 @@ fn stat_update_clamps_current_mana_to_new_max_like_cpp() {
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana(&mut session, player_guid, 2_000, 2_500);
 
-    let (_, changes) = session
-        .player_stat_changes_like_cpp()
-        .expect("stat changes");
+    let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
     assert_eq!(changes.power0, 1320);
     assert_eq!(changes.max_power0, 1320);
@@ -149,9 +145,7 @@ fn stat_update_preserves_current_health_like_cpp() {
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 7, 500);
 
-    let (_, changes) = session
-        .player_stat_changes_like_cpp()
-        .expect("stat changes");
+    let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
     assert_eq!(changes.health, 7);
     assert_eq!(changes.max_health, 10);
@@ -170,9 +164,7 @@ fn stat_update_clamps_current_health_to_new_max_like_cpp() {
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 500, 500);
 
-    let (_, changes) = session
-        .player_stat_changes_like_cpp()
-        .expect("stat changes");
+    let (_, changes) = player_stat_changes(&mut session).expect("stat changes");
 
     assert_eq!(changes.health, 10);
     assert_eq!(changes.max_health, 10);
@@ -589,7 +581,7 @@ async fn spirit_healer_activate_without_interactable_healer_is_silent_like_cpp()
     let mut request = WorldPacket::new_empty();
     request.write_packed_guid(&healer);
 
-    session.handle_spirit_healer_activate(request).await;
+    spirit_healer_activate(&mut session, request).await;
 
     assert!(send_rx.try_recv().is_err());
 }

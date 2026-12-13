@@ -76,8 +76,7 @@ fn mana_regen_applies_canonical_aura_producers_like_cpp() {
             .expect("apply mana regeneration aura");
     }
 
-    let (_, changes) = session
-        .player_stat_changes_with_represented_item_bonuses_like_cpp(true)
+    let (_, changes) = player_stat_changes_with_item_bonuses(&mut session, true)
         .expect("stat changes with mana regeneration aura");
     let spirit_regen = 40.0_f32.sqrt() * 30.0 * 0.003345;
     let expected_mp5 = 10.0 / 5.0 + 40.0 * 25.0 / 500.0;

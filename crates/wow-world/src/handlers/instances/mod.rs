@@ -9,7 +9,3 @@ use wow_core::ObjectGuid;
 #[cfg(test)]
 #[path = "../../../unit_tests/handlers/instances/tests/mod.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/handlers/instances/mod/f3_shims.rs"]
-mod f3_shims;

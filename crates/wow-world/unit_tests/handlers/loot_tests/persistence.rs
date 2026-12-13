@@ -99,20 +99,20 @@ async fn local_disenchant_batch_commits_all_materials_and_original_claim_like_cp
     session.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
     assert!(
-        session
-            .store_direct_disenchant_batch_like_cpp(
-                &materials,
-                0,
-                Some(&claim),
-                Some(LootItemClaimCommitContextLikeCpp {
-                    owner_guid: owner,
-                    loot_obj: represented_loot_object_guid_like_cpp(owner),
-                    loot_list_id: 0,
-                    player_guid,
-                    free_for_all: false,
-                }),
-            )
-            .await
+        store_direct_disenchant_batch(
+            &mut session,
+            &materials,
+            0,
+            Some(&claim),
+            Some(LootItemClaimCommitContextLikeCpp {
+                owner_guid: owner,
+                loot_obj: represented_loot_object_guid_like_cpp(owner),
+                loot_list_id: 0,
+                player_guid,
+                free_for_all: false,
+            }),
+        )
+        .await
     );
     assert_eq!(grants.load(Ordering::SeqCst), 2);
     assert_eq!(

@@ -73,7 +73,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     session.set_player_position_like_cpp(position);
     set_priest_level80_stats(&mut session, 1000, 20);
-    assert!(session.player_stat_changes_like_cpp().is_some());
+    assert!(player_stat_changes(&mut session).is_some());
     if closure == OutputClosure::SelectedAuraUnavailable {
         session
             .core

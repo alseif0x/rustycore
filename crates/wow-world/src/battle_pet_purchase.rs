@@ -11,8 +11,6 @@
 use std::sync::Arc;
 
 #[cfg(test)]
-use wow_core::ObjectGuid;
-#[cfg(test)]
 use wow_data::battle_pet_selection::BattlePetTrainerSelectionLikeCpp;
 #[cfg(test)]
 use wow_packet::packets::trainer::{LearnedSpells, TrainerBuyFailed};
@@ -37,15 +35,11 @@ use wow_world_inventory::{
 #[cfg(test)]
 use crate::battle_pet_account::{BattlePetAccountOwnerLikeCpp, BattlePetAddRequestKeyLikeCpp};
 #[cfg(test)]
-use crate::session::{
-    ExclusivePlayerMoneyPersistenceLikeCpp, PlayerMoneyCommitCancellationFenceLikeCpp, WorldSession,
-};
+use crate::session::{PlayerMoneyCommitCancellationFenceLikeCpp, WorldSession};
 #[cfg(test)]
 use wow_world_application::PreparedBattlePetTrainerOfferLikeCpp;
 
 mod host;
-#[cfg(test)]
-mod ops_1;
 
 #[cfg(test)]
 #[path = "../unit_tests/battle_pet_purchase/executor_tests/mod.rs"]

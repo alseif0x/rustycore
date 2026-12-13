@@ -68,9 +68,7 @@ fn personal_fishing_hole_restock_accepts_second_lifecycle_and_rejects_old_observ
     attach_canonical_gameobject(&mut session, gameobject);
     session.set_player_guid(Some(second));
 
-    let stale_observation = session
-        .represented_gameobject_loot_install_observation_like_cpp(owner_guid)
-        .unwrap();
+    let stale_observation = go_loot_install_obs(&mut session, owner_guid).unwrap();
     mut_gameobject(&mut session, owner_guid, |gameobject| {
         gameobject.clear_loot_like_cpp();
         gameobject.set_loot_state(LootState::Ready, None);
@@ -96,10 +94,7 @@ fn personal_fishing_hole_restock_accepts_second_lifecycle_and_rejects_old_observ
     assert!(authority.is_retired_like_cpp());
 
     assert!(
-        session
-            .upsert_represented_personal_gameobject_loot_authority_like_cpp(
-                owner_guid, second, stale_pool, false,
-            )
+        upsert_personal_go_loot_auth(&mut session, owner_guid, second, stale_pool, false,)
             .is_some(),
         "a generator started after Ready must install the new fishing-hole lifetime"
     );

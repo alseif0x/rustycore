@@ -270,7 +270,7 @@ async fn request_stabled_pets_without_stable_master_is_silent_like_cpp() {
     let mut request = WorldPacket::new_empty();
     request.write_packed_guid(&stable_master);
 
-    session.handle_request_stabled_pets(request).await;
+    req_stabled_pets(&mut session, request).await;
 
     assert!(send_rx.try_recv().is_err());
 }

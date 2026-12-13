@@ -111,15 +111,14 @@ pub(crate) async fn execute_saga_purchase_like_cpp(
         .begin_exclusive_player_money_persistence_like_cpp()
         .await
         .expect("money exclusivity");
-    fixture
-        .session
-        .execute_battle_pet_trainer_purchase_like_cpp(
-            guard,
-            saga_trainer_guid_like_cpp(),
-            TRAINER_ID,
-            offer,
-        )
-        .await
+    exec_battle_pet_purchase(
+        &mut fixture.session,
+        guard,
+        saga_trainer_guid_like_cpp(),
+        TRAINER_ID,
+        offer,
+    )
+    .await
 }
 
 pub(crate) fn expected_pet_packet_like_cpp(

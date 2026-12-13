@@ -49,7 +49,7 @@ fn level_up_stat_update_refills_health_and_mana_like_cpp() {
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 3, 10);
 
-    session.send_level_up_stat_update_like_cpp();
+    send_level_up_stat_update(&mut session);
 
     assert_eq!(
         session.canonical_player_health_snapshot_like_cpp(),
