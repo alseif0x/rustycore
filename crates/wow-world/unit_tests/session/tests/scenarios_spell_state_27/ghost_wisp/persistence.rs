@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
-use crate::handlers::test_support::session_helpers::with_owned_player_mut;
+use crate::handlers::test_support::session_helpers::{
+    creature_spawn_catalogs, with_owned_player_mut,
+};
 
 pub(super) fn set_aura_authority(fixture: &mut GhostFixture, complete: bool) {
     with_owned_player_mut(&fixture.session, |player| {

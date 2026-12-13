@@ -2,8 +2,14 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
-use wow_constants::ItemUpdateState;
-use wow_persistence::{PlayerEquipmentInventoryLoadRowLikeCpp, PlayerInventoryItemLoadRowLikeCpp};
+use std::sync::Arc;
+use wow_constants::{InventoryType, ItemFieldFlags, ItemUpdateState};
+use wow_persistence::{
+    PersistenceOutcomeLikeCpp, PlayerEquipmentInventoryLoadRowLikeCpp,
+    PlayerInventoryItemLoadRowLikeCpp, PlayerLifecyclePortLikeCpp,
+    PlayerLoginAuxiliaryLoadOutcomeLikeCpp, PlayerLoginAuxiliaryLoadedLikeCpp,
+    PlayerLoginItemRepairActionLikeCpp, PlayerLoginItemRepairRequestLikeCpp,
+};
 
 #[tokio::test]
 async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_item_fields() {
@@ -313,4 +319,185 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
             );
         }
     }
+}
+
+#[tokio::test]
+async fn login_refund_repair_and_refundable_before_bop_precedence_apply_to_bag_children() {
+    let (mut session, _, _) = make_session();
+    let owner = install_canonical_player_owner_for_test(&mut session, 571, 0);
+    super::complete_item_save::install_catalogs(
+        &mut session,
+        &[
+            (43_001, InventoryType::NonEquip as i8, 0, 1, 40),
+            (43_002, InventoryType::Bag as i8, 4, 1, 40),
+            (43_003, InventoryType::NonEquip as i8, 0, 1, 40),
+        ],
+        true,
+    );
+    let refundable_trade_flags =
+        ItemFieldFlags::SOULBOUND | ItemFieldFlags::REFUNDABLE | ItemFieldFlags::BOP_TRADEABLE;
+    let mut valid_refund = super::complete_item_save::row(43_001, 73_001, 1);
+    valid_refund.flags = super::complete_item_save::item_flags(refundable_trade_flags);
+    valid_refund.played_time = 3;
+    valid_refund.paid_money = Some(700);
+    valid_refund.paid_extended_cost = Some(8);
+    let bag_item = super::complete_item_save::row(43_002, 73_002, 1);
+    let mut expired_child = super::complete_item_save::row(43_003, 73_003, 1);
+    expired_child.flags = super::complete_item_save::item_flags(refundable_trade_flags);
+    expired_child.played_time = 7_201;
+    expired_child
+        .complete_payload
+        .as_mut()
+        .unwrap()
+        .soulbound_trade_allowed_players = Some("80 81".to_owned());
+    let (snapshot, port) = super::complete_item_save::load_rows(
+        &mut session,
+        owner,
+        vec![
+            super::complete_item_save::equipment(35, valid_refund),
+            super::complete_item_save::equipment(wow_entities::INVENTORY_SLOT_BAG_START, bag_item),
+        ],
+        vec![super::complete_item_save::bag(
+            wow_entities::INVENTORY_SLOT_BAG_START,
+            1,
+            expired_child,
+        )],
+        PersistenceOutcomeLikeCpp::Applied { rows: 1 },
+    )
+    .await;
+    let refund_guid = wow_core::ObjectGuid::create_item(1, 73_001);
+    let child_guid = wow_core::ObjectGuid::create_item(1, 73_003);
+    session
+        .core
+        .with_owned_player_like_cpp(|player| {
+            let items = player.inventory_runtime_like_cpp().item_objects();
+            let valid = &items[&refund_guid];
+            assert!(valid.is_refundable());
+            assert_eq!(valid.refund_recipient(), owner);
+            assert_eq!((valid.paid_money(), valid.paid_extended_cost()), (700, 8));
+            assert!(valid.soulbound_trade_allowed_guids().is_empty());
+            assert!(!player.soulbound_tradeable_items().contains(&refund_guid));
+
+            let expired = &items[&child_guid];
+            assert!(!expired.has_item_flag(ItemFieldFlags::REFUNDABLE));
+            assert!(expired.has_item_flag(ItemFieldFlags::BOP_TRADEABLE));
+            assert!(expired.soulbound_trade_allowed_guids().is_empty());
+            assert!(!player.soulbound_tradeable_items().contains(&child_guid));
+            assert!(
+                player
+                    .inventory_runtime_like_cpp()
+                    .equipment_inventory_authority_complete_like_cpp()
+            );
+        })
+        .unwrap();
+    assert_eq!(
+        port.repair_requests(),
+        vec![PlayerLoginItemRepairRequestLikeCpp {
+            actions: vec![PlayerLoginItemRepairActionLikeCpp::ClearRefundable {
+                item_guid: 73_003,
+                new_flags: super::complete_item_save::item_flags(
+                    ItemFieldFlags::SOULBOUND | ItemFieldFlags::BOP_TRADEABLE
+                ),
+            }],
+        }]
+    );
+    assert!(
+        snapshot
+            .item_creates
+            .iter()
+            .any(|item| item.item_guid == child_guid
+                && item.dynamic_flags
+                    == super::complete_item_save::item_flags(
+                        ItemFieldFlags::SOULBOUND | ItemFieldFlags::BOP_TRADEABLE
+                    ))
+    );
+}
+
+#[tokio::test]
+async fn login_bop_allowlist_registers_only_with_known_template_and_complete_owner() {
+    let (mut session, _, _) = make_session();
+    let owner = install_canonical_player_owner_for_test(&mut session, 571, 0);
+    super::complete_item_save::install_catalogs(
+        &mut session,
+        &[(44_001, InventoryType::NonEquip as i8, 0, 1, 40)],
+        true,
+    );
+    let flags = super::complete_item_save::item_flags(
+        ItemFieldFlags::SOULBOUND | ItemFieldFlags::BOP_TRADEABLE,
+    );
+    let mut valid = super::complete_item_save::row(44_001, 74_001, 1);
+    valid.flags = flags;
+    valid
+        .complete_payload
+        .as_mut()
+        .unwrap()
+        .soulbound_trade_allowed_players = Some("5001 5002 5001".to_owned());
+    let mut unknown = super::complete_item_save::row(44_002, 74_002, 1);
+    unknown.flags = flags;
+    unknown
+        .complete_payload
+        .as_mut()
+        .unwrap()
+        .soulbound_trade_allowed_players = Some("6001 6002".to_owned());
+    let (snapshot, port) = super::complete_item_save::load_rows(
+        &mut session,
+        owner,
+        vec![
+            super::complete_item_save::equipment(35, valid),
+            super::complete_item_save::equipment(36, unknown),
+        ],
+        vec![],
+        PersistenceOutcomeLikeCpp::Applied { rows: 0 },
+    )
+    .await;
+    let valid_guid = wow_core::ObjectGuid::create_item(1, 74_001);
+    let unknown_guid = wow_core::ObjectGuid::create_item(1, 74_002);
+    session
+        .core
+        .with_owned_player_like_cpp(|player| {
+            let items = player.inventory_runtime_like_cpp().item_objects();
+            assert!(items[&valid_guid].is_bop_tradeable());
+            assert_eq!(
+                items[&valid_guid].soulbound_trade_allowed_guids(),
+                &std::collections::HashSet::from([
+                    wow_core::ObjectGuid::create_player(1, 5_001),
+                    wow_core::ObjectGuid::create_player(1, 5_002),
+                ])
+            );
+            assert!(player.soulbound_tradeable_items().contains(&valid_guid));
+            assert!(
+                items[&unknown_guid].is_bop_tradeable(),
+                "unknown template preserves the persisted flag"
+            );
+            assert!(
+                items[&unknown_guid]
+                    .soulbound_trade_allowed_guids()
+                    .is_empty()
+            );
+            assert!(!player.soulbound_tradeable_items().contains(&unknown_guid));
+            assert!(
+                player
+                    .inventory_runtime_like_cpp()
+                    .carried_inventory_loaded_like_cpp()
+            );
+            assert!(
+                !player
+                    .inventory_runtime_like_cpp()
+                    .equipment_inventory_authority_complete_like_cpp()
+            );
+        })
+        .unwrap();
+    assert!(
+        snapshot
+            .item_creates
+            .iter()
+            .any(|item| item.item_guid == valid_guid && item.dynamic_flags & flags == flags)
+    );
+    assert!(
+        snapshot
+            .item_creates
+            .iter()
+            .any(|item| item.item_guid == unknown_guid && item.dynamic_flags & flags == flags)
+    );
+    assert!(port.repair_requests().is_empty());
 }

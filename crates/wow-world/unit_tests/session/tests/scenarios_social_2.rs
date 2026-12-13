@@ -4,13 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::{
-    load_rep_glyph_row, mutate_canonical_player_by_guid, rep_is_resting, session_player_xp,
+    give_xp_runtime, load_rep_glyph_row, mutate_canonical_player_by_guid, rep_is_resting,
+    session_player_xp, set_canonical_creature_private_owner, set_player_faction_template,
     set_player_map_pos,
-};
-use crate::handlers::test_support::session_helpers::{
-    set_canonical_creature_private_owner, set_player_faction_template,
 };
 
 #[test]

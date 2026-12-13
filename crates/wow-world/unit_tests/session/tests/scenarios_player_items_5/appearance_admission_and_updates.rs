@@ -1,9 +1,8 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
-use crate::handlers::test_support::session_helpers::{acct_heirloom_rows, session_item_display_id};
 use crate::handlers::test_support::session_helpers::{
-    has_item_appearance, items_providing_temp_appearance, make_inv_item_obj,
-    rep_has_item_appearance, transmog_set_item_mod_apps, transmog_set_items,
+    acct_heirloom_rows, has_item_appearance, items_providing_temp_appearance, make_inv_item_obj,
+    mutate_canonical_player, rep_has_item_appearance, session_item_display_id,
+    transmog_set_item_mod_apps, transmog_set_items,
 };
 
 #[test]

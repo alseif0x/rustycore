@@ -5,12 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player, set_rep_primary_spec_id,
-    set_rep_shapeshift_form,
-};
-use crate::handlers::test_support::session_helpers::{
-    record_rep_update_item_set_auras, rep_item_set_aura_refresh_events, rep_item_set_effect,
-    rep_item_set_spell_events, update_inv_item_obj,
+    canonical_player_snapshot, mutate_canonical_player, record_rep_update_item_set_auras,
+    rep_item_set_aura_refresh_events, rep_item_set_effect, rep_item_set_spell_events,
+    set_rep_primary_spec_id, set_rep_shapeshift_form, update_inv_item_obj,
 };
 
 #[test]

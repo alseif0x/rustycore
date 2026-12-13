@@ -4,12 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::active_spell_cast_snapshot;
 use crate::handlers::test_support::session_helpers::{
-    current_player_map_difficulty_id, player_stand_state, rep_live_applications,
-    set_player_stand_state,
+    active_spell_cast_snapshot, current_player_map_difficulty_id, mutate_canonical_player,
+    player_stand_state, rep_live_applications, set_player_map_pos, set_player_stand_state,
 };
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp() {

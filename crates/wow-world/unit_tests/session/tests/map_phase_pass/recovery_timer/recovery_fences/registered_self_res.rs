@@ -1,8 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
-    session_player_pos, set_map_corpse_port, with_owned_player, with_owned_player_mut,
+    make_inv_item_obj, session_player_health, session_player_pos, set_map_corpse_port,
+    with_owned_player, with_owned_player_mut,
 };
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;

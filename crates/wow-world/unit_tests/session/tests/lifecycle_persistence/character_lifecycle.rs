@@ -4,10 +4,9 @@
 //! Character-save and logout lifecycle scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::session_buyback_items;
-use crate::handlers::test_support::session_helpers::set_session_realm_id;
 use crate::handlers::test_support::session_helpers::{
-    set_player_map_pos, with_owned_player, with_owned_player_mut,
+    session_buyback_items, set_player_map_pos, set_session_realm_id, with_owned_player,
+    with_owned_player_mut,
 };
 fn character_save_session_with_port(
     outcome: PersistenceOutcomeLikeCpp,

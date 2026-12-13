@@ -1,10 +1,9 @@
 //! Creature melee absorb and mana-shield scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player,
+    apply_session_aura, canonical_player_snapshot, install_session_realm_send_channel,
+    mutate_canonical_player,
 };
 
 /// C++ `Unit::CalculateMeleeDamage`'s school-absorb stage for a player victim

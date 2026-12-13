@@ -4,12 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
-    apply_rep_item_set_aura_refresh_events, make_inv_item_obj, rep_item_bonus_actions,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, set_rep_shapeshift_form,
+    apply_rep_item_set_aura_refresh_events, make_inv_item_obj, mutate_canonical_player,
+    rep_item_bonus_actions, resolved_player_visible_auras, set_rep_shapeshift_form,
 };
 
 #[test]

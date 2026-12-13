@@ -1,10 +1,8 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
-    active_spell_cast_snapshot, creature_spawn_catalogs,
+    active_spell_cast_snapshot, creature_spawn_catalogs, make_inv_item_obj, session_player_health,
+    with_owned_player, with_owned_player_mut,
 };
-use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;
 use wow_data::spell_db2::{

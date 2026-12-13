@@ -4,12 +4,11 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::{
-    apply_session_aura, rep_item_level, rep_using_pvp_item_levels, set_player_level,
-    set_rep_item_level_caps, update_rep_item_level_area_scaling,
+    apply_session_aura, make_inv_item_obj, mutate_canonical_player, rep_item_level,
+    rep_using_pvp_item_levels, set_player_level, set_player_map_pos, set_rep_item_level_caps,
+    update_rep_item_level_area_scaling,
 };
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {

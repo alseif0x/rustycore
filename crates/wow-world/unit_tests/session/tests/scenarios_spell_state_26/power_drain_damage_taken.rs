@@ -1,7 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    apply_creature_aura, mutate_canonical_creature, set_session_player_health,
+    apply_creature_aura, mutate_canonical_creature, mutate_canonical_player,
+    set_session_player_health,
 };
 
 /// `EffectPowerDrain` passes `SPELL_DIRECT_DAMAGE` to

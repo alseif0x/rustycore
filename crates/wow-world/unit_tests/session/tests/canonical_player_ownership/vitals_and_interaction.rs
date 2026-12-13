@@ -4,21 +4,16 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::{
-    add_rep_bg_queue_slot, current_player_save_snapshot, player_world_local_state,
-    rep_bg_status_is_wait_leave, rep_player_power_values, session_loot_spec_id, set_loot_spec_id,
-    set_player_bg_context, set_player_char_points, set_player_create_mode,
-    set_player_faction_template, set_rep_bg_status, sync_player_primary_power,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, remove_current_player_from_map, rep_primary_spec_id,
-    rep_shapeshift_form, resolved_player_char_points, resolved_player_next_level_xp,
-    set_rep_primary_spec_id, set_rep_shapeshift_form, with_owned_player_mut,
-};
-use crate::handlers::test_support::session_helpers::{
-    player_trainer_interaction_matches, rep_npc_can_interact_with,
-    resolved_player_interaction_trainer_id, set_player_trainer_interaction,
+    add_rep_bg_queue_slot, current_player_save_snapshot, give_xp_runtime, mutate_canonical_player,
+    player_trainer_interaction_matches, player_world_local_state, remove_current_player_from_map,
+    rep_bg_status_is_wait_leave, rep_npc_can_interact_with, rep_player_power_values,
+    rep_primary_spec_id, rep_shapeshift_form, resolved_player_char_points,
+    resolved_player_interaction_trainer_id, resolved_player_next_level_xp, session_loot_spec_id,
+    set_loot_spec_id, set_player_bg_context, set_player_char_points, set_player_create_mode,
+    set_player_faction_template, set_player_trainer_interaction, set_rep_bg_status,
+    set_rep_primary_spec_id, set_rep_shapeshift_form, sync_player_primary_power,
+    with_owned_player_mut,
 };
 
 #[test]

@@ -4,8 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::session_auto_reply_msg;
-use crate::handlers::test_support::session_helpers::{canonical_player_has_flag, rep_is_resting};
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, rep_is_resting, session_auto_reply_msg,
+};
 
 #[test]
 fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {

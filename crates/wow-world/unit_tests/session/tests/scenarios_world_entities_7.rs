@@ -4,9 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::record_go_display_model;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
-use crate::handlers::test_support::session_helpers::{reputation_mgr, set_rep_player_phase_shift};
+use crate::handlers::test_support::session_helpers::{
+    record_go_display_model, reputation_mgr, set_player_map_pos, set_rep_player_phase_shift,
+};
 
 #[test]
 fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {

@@ -1,11 +1,9 @@
 //! Session scenarios for CUF profiles, tutorials, and player attack guards (#1441 T4).
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_tutorial_action;
-use crate::handlers::test_support::session_helpers::rep_save_cuf_profiles;
 use crate::handlers::test_support::session_helpers::{
-    mark_rep_cuf_profiles_loaded, mutate_canonical_player, owned_player_cuf_profiles,
-    remove_current_player_from_map,
+    apply_tutorial_action, mark_rep_cuf_profiles_loaded, mutate_canonical_player,
+    owned_player_cuf_profiles, remove_current_player_from_map, rep_save_cuf_profiles,
 };
 
 #[test]

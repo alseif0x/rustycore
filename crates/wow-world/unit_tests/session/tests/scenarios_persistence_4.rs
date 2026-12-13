@@ -5,12 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, load_rep_glyph_row, load_rep_talent_row, mark_rep_glyphs_loaded,
-    mutate_canonical_player,
-};
-use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
-use crate::handlers::test_support::session_helpers::{
-    rep_has_title, rep_learn_title, rep_set_chosen_title,
+    canonical_player_snapshot, load_rep_glyph_row, load_rep_talent_row, make_inv_item_obj,
+    mark_rep_glyphs_loaded, mutate_canonical_player, rep_has_title, rep_learn_title,
+    rep_set_chosen_title, update_inv_item_obj,
 };
 
 #[test]

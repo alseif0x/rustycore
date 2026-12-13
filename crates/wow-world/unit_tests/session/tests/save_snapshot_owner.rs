@@ -2,10 +2,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    current_player_save_snapshot, fixture_player_save_snapshot,
-};
-use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, session_player_pos, with_owned_player, with_owned_player_mut,
+    current_player_save_snapshot, fixture_player_save_snapshot, remove_current_player_from_map,
+    session_player_pos, with_owned_player, with_owned_player_mut,
 };
 
 #[path = "save_snapshot_owner/sickness_support.rs"]

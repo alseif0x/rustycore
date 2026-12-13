@@ -1,8 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 use crate::handlers::test_support::session_helpers::{
-    session_player_health, set_session_player_health,
+    install_session_realm_send_channel, mutate_canonical_player, session_player_health,
+    set_player_map_pos, set_session_player_health,
 };
 
 /// Future global creature melee must deliver exactly one already-resolved

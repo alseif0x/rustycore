@@ -1,9 +1,8 @@
 //! Canonical Unit cast execution, including detached and stale Player lifetimes.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::handlers::test_support::session_helpers::{
-    active_spell_cast_snapshot, last_spell_cast_time,
+    active_spell_cast_snapshot, last_spell_cast_time, remove_current_player_from_map,
 };
 
 fn cast(guid: ObjectGuid) -> SpellCastState {

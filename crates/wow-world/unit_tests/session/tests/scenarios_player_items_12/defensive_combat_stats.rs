@@ -1,11 +1,9 @@
 //! Defensive combat-stat aura projection scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 use crate::handlers::test_support::session_helpers::{
-    canonical_effective_combat_stats, mutate_canonical_player,
+    apply_session_aura, canonical_effective_combat_stats, make_inv_item_obj,
+    mutate_canonical_player, visible_aura_slot_for_spell,
 };
 
 #[tokio::test]

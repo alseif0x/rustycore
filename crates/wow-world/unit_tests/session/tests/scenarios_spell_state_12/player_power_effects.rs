@@ -1,9 +1,8 @@
 //! Player energize, drain, burn, and power side-effect scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    session_player_health, set_session_player_health,
+    mutate_canonical_player, session_player_health, set_session_player_health,
 };
 
 #[tokio::test]

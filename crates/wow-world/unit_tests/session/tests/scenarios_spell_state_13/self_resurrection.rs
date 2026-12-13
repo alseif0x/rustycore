@@ -1,12 +1,9 @@
 //! Native SelfRes spell-effect scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
-    creature_spawn_catalogs, install_session_realm_send_channel,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, set_map_corpse_port, with_owned_player,
+    creature_spawn_catalogs, install_session_realm_send_channel, mutate_canonical_player,
+    session_player_health, set_map_corpse_port, with_owned_player,
 };
 
 #[derive(Default)]

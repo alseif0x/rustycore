@@ -1,12 +1,11 @@
 //! Player-item equipment, loading, and time-update scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
-use crate::handlers::test_support::session_helpers::send_item_time_update_plan;
 use crate::handlers::test_support::session_helpers::{
     canonical_effective_combat_stats, canonical_player_snapshot,
+    install_session_realm_send_channel, make_inv_item_obj, send_item_time_update_plan,
+    update_inv_item_obj,
 };
-use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 
 #[tokio::test]
 async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {

@@ -1,10 +1,9 @@
 //! Talent/glyph mutations stay inside one canonical Player access.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_level;
 use crate::handlers::test_support::session_helpers::{
     mark_rep_glyphs_loaded, remove_current_player_from_map, session_player_char_points,
-    with_owned_player_mut,
+    set_player_level, with_owned_player_mut,
 };
 
 #[test]

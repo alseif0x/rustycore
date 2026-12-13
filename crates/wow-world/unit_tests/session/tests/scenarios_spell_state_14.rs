@@ -4,11 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_pet_guid;
 use crate::handlers::test_support::session_helpers::{
-    active_spell_cast_snapshot, set_rep_pet_stable,
+    active_spell_cast_snapshot, mutate_canonical_player, rep_pet_guid, set_rep_pet_stable,
+    with_owned_player,
 };
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, with_owned_player};
 
 #[test]
 fn load_represented_pet_aura_rows_filters_unknown_spell_like_cpp() {

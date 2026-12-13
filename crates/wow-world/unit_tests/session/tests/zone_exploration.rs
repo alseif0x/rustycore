@@ -1,14 +1,10 @@
 //! Session scenarios for zone transitions and area exploration (#1441 T4).
 
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_reveal_world_map_overlay_criteria;
-use crate::handlers::test_support::session_helpers::set_exploration_base_xp_store;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_has_flag, mutate_canonical_player, session_player_xp, set_exploration_xp_rate,
-    set_min_discovered_scaled_xp_ratio,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_area_zone_criteria, rep_explored_zones_db_string,
+    canonical_player_has_flag, mutate_canonical_player, rep_area_zone_criteria,
+    rep_explored_zones_db_string, rep_reveal_world_map_overlay_criteria, session_player_xp,
+    set_exploration_base_xp_store, set_exploration_xp_rate, set_min_discovered_scaled_xp_ratio,
 };
 
 #[test]

@@ -1,10 +1,9 @@
 //! C++ Player.cpp:1494-1503: resurrection, then delayed save, then ACK completion.
 //! Controlled persistence exercises the registered thunk, not a real DB/client.
 use super::*;
-use crate::handlers::test_support::session_helpers::update_player_teleport_state;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, set_map_corpse_port, set_player_pos, with_owned_player,
-    with_owned_player_mut,
+    remove_current_player_from_map, set_map_corpse_port, set_player_pos,
+    update_player_teleport_state, with_owned_player, with_owned_player_mut,
 };
 use crate::session::PlayerSaveOutcomeLikeCpp;
 

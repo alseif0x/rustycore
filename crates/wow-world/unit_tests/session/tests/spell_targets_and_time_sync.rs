@@ -4,8 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_liquid_status;
-use crate::handlers::test_support::session_helpers::set_player_move_flags;
+use crate::handlers::test_support::session_helpers::{
+    set_player_liquid_status, set_player_move_flags,
+};
 
 #[path = "spell_targets_and_time_sync/spell_cast_hook.rs"]
 mod spell_cast_hook;

@@ -4,9 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::add_currency_quest_reward;
-use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
-use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
+use crate::handlers::test_support::session_helpers::{
+    add_currency_quest_reward, current_player_save_snapshot, remove_current_player_from_map,
+};
 
 #[tokio::test]
 async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_derivation() {
@@ -801,4 +801,4 @@ async fn loot_money_consumes_only_current_active_loot_like_cpp() {
 #[path = "f4_loot_money_quest_drain.rs"]
 mod f4_loot_money_quest_drain;
 #[path = "s2_quest_objective_owner_drain.rs"]
-mod s2_quest_objective_owner_drain;
+pub(super) mod s2_quest_objective_owner_drain;

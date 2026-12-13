@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::{creature_spawn_catalogs, player_move_speed};
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, creature_spawn_catalogs, player_move_speed,
+};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

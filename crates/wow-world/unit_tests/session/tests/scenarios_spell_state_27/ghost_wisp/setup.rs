@@ -1,6 +1,5 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{creature_spawn_catalogs, set_player_map_pos};
 use std::sync::Arc;
 
 pub(super) struct GhostFixture {

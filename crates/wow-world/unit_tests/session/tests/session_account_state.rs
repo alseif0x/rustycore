@@ -1,8 +1,9 @@
 //! Session-owned account state stays behind its typed persistence port.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_acct_data_persisted;
-use crate::handlers::test_support::session_helpers::set_session_acct_state_port;
+use crate::handlers::test_support::session_helpers::{
+    set_acct_data_persisted, set_session_acct_state_port,
+};
 
 use std::sync::Mutex;
 use wow_persistence::{

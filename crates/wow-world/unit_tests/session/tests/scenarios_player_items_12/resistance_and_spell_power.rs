@@ -1,9 +1,9 @@
 //! Resistance, attack-power, and spell-power scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::canonical_effective_combat_stats;
-use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, canonical_effective_combat_stats, visible_aura_slot_for_spell,
+};
 
 #[tokio::test]
 async fn school_resistances_follow_update_resistances_like_cpp() {

@@ -1,8 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    rep_melee_armor_mitigation, rep_melee_damage_bonus, rep_melee_outcome_facts,
+    apply_session_aura, mutate_canonical_player, rep_melee_armor_mitigation,
+    rep_melee_damage_bonus, rep_melee_outcome_facts,
 };
 
 #[test]

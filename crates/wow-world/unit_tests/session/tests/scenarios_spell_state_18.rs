@@ -4,9 +4,8 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    session_player_health, set_session_player_health,
+    mutate_canonical_player, session_player_health, set_session_player_health,
 };
 
 #[tokio::test]

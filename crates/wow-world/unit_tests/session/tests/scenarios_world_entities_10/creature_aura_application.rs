@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_creature, set_session_player_health,
+    canonical_player_snapshot, mutate_canonical_creature, set_session_player_health,
 };
 
 /// C++ `Spell::EffectApplyAura` applies to `unitTarget`: a debuff cast on a

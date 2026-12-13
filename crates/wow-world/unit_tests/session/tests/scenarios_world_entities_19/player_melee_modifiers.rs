@@ -1,8 +1,7 @@
 //! Map-owned player-melee modifier scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, mutate_canonical_player};
 
 /// The map-owned melee phase applies the victim's aurastate and aura-mechanic
 /// melee bonuses, not only the session path.

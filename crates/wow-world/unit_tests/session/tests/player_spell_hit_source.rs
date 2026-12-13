@@ -6,10 +6,10 @@
 //! its own bounded file. The scenarios and their registrations are unchanged.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
-use crate::handlers::test_support::session_helpers::complete_player_quest_status_auth_load;
-use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
-use crate::handlers::test_support::session_helpers::mark_rep_glyphs_loaded;
+use crate::handlers::test_support::session_helpers::{
+    complete_bpet_slot_load, complete_player_quest_status_auth_load, load_rep_pet_stable_rows,
+    mark_rep_glyphs_loaded,
+};
 
 fn player_target_aura_spell_info_fixture_like_cpp(spell_id: i32, aura_types: &[i32]) -> SpellInfo {
     SpellInfo {

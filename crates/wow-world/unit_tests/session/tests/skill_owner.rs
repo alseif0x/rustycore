@@ -1,8 +1,8 @@
 //! Skill authority transitions execute under the generation-checked Player owner.
 use super::*;
-use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, with_owned_player, with_owned_player_mut,
+    remove_current_player_from_map, replace_complete_spell_acq_runtime, with_owned_player,
+    with_owned_player_mut,
 };
 
 #[test]

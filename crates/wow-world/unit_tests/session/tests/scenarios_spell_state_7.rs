@@ -4,8 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
-use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_creature,
+};
 
 #[tokio::test]
 async fn summon_object_live_spell_requires_focus_waits_for_search_spell_focus_like_cpp() {

@@ -1,8 +1,7 @@
 //! Production spell execution coverage for resurrection offer effects.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_object_mgr_catalogs;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{set_object_mgr_catalogs, set_player_map_pos};
 
 #[path = "scenarios_spell_state_27/ghost_wisp.rs"]
 mod ghost_wisp;

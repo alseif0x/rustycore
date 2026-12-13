@@ -4,8 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_level;
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_player_level, set_player_map_pos,
+};
 
 #[test]
 fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_complete_like_cpp() {

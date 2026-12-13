@@ -1,8 +1,7 @@
 //! Map-owned player-melee outcome scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, mutate_canonical_player};
 
 /// The map-owned melee phase publishes the attack-table outcome, not only the
 /// damage.

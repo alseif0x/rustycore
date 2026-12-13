@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
-use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
+use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, update_inv_item_obj, with_owned_player, with_owned_player_mut,
+};
 
 const INEBRIATE_TEST_SPELL: i32 = 61_052;
 const CAST_ITEM: u32 = 846_728;

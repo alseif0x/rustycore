@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, canonical_player_snapshot,
+};
 
 #[tokio::test]
 async fn removing_one_of_two_form_applications_retains_form_until_last_removal() {

@@ -6,12 +6,9 @@
 //! direct map-generator check, not a second cast authority.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::{
-    active_spell_cast_snapshot, last_spell_cast_time,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, remove_current_player_from_map, set_player_map_pos,
+    active_spell_cast_snapshot, apply_session_aura, last_spell_cast_time, mutate_canonical_player,
+    remove_current_player_from_map,
 };
 use crate::session::mailbox::{
     DurableCreatureRuntimeCommandsLikeCpp, SendPlayerSpellIfVisibleLikeCppCommand,
@@ -37,6 +34,7 @@ mod dead_caster;
 
 #[path = "player_cast_lifecycle/publication.rs"]
 mod publication;
+use publication::{cast_flags_of, decode_spell_start_target_data_like_cpp};
 
 const TEST_SPELL_ID: i32 = 133;
 
@@ -832,202 +830,4 @@ fn hearthstone_start_clears_explicit_self_target_like_cpp() {
         wow_packet::packets::spell::SpellTargetData::default()
     );
     assert!(send_rx.try_recv().is_err());
-}
-
-#[test]
-fn server_normal_physical_item_publication_keeps_actor_in_caster_unit() {
-    let (mut session, _, send_rx) = make_session();
-    let canonical = shared_canonical_map_manager();
-    let actor = ObjectGuid::create_player(1, 58_933);
-    install_canonical_player(&mut session, &canonical, actor, 571, 0, Position::ZERO);
-    let item = ObjectGuid::create_item(1, 58_934);
-    let handle = session.core.player_handle_like_cpp.unwrap();
-    let revision = canonical
-        .lock()
-        .unwrap()
-        .player_active_residence_revision_like_cpp(handle)
-        .unwrap()
-        .1;
-    let spell = minimal_spell();
-    let metadata = SpellCastMetadata {
-        server_normal_cast_like_cpp: true,
-        prepared_residence_revision: Some(revision),
-        cast_item_entry: Some(9001),
-        cast_item_guid: Some(item),
-        cast_item_level: Some(123),
-        ..SpellCastMetadata::default()
-    };
-    let cast = SpellCastState {
-        spell_id: spell.spell_id,
-        target_guid: actor,
-        target_data: Default::default(),
-        cast_id: ObjectGuid::new(6, 0xCA57),
-        cast_start_time: std::time::Instant::now(),
-        cast_time_ms: 0,
-        spell_visual: Default::default(),
-        metadata,
-    };
-    <WorldSession as crate::player_cast::Runtime>::start(&mut session, &cast, &spell);
-    let start = send_rx.try_recv().expect("server-normal SpellStart");
-    let mut start_payload = WorldPacket::from_bytes(&start[2..]);
-    assert_eq!(start_payload.read_packed_guid().unwrap(), item);
-    assert_eq!(start_payload.read_packed_guid().unwrap(), actor);
-    assert!(
-        send_rx.try_recv().is_err(),
-        "normal StartCooldown has no unconditional CooldownEvent publication"
-    );
-
-    let (go_data, _) = player_cast_pub(
-        &session,
-        &spell,
-        &metadata,
-        crate::session::player_cast::wire::PlayerCastPublicationPhaseLikeCpp::Go,
-    );
-    let go = wow_packet::packets::spell::SpellGoPkt {
-        cast_data: go_data,
-        caster: item,
-        cast_id: ObjectGuid::new(6, 0xCA57),
-        original_cast_id: ObjectGuid::EMPTY,
-        spell_id: spell.spell_id,
-        visual: Default::default(),
-        cast_flags: 0,
-        cast_flags_ex: 0,
-        cast_time_ms: 0,
-        target: Default::default(),
-        hit_targets: Vec::new(),
-        miss_targets: Vec::new(),
-    }
-    .to_bytes();
-    let mut payload = WorldPacket::from_bytes(&go[2..]);
-    assert_eq!(payload.read_packed_guid().unwrap(), item);
-    assert_eq!(payload.read_packed_guid().unwrap(), actor);
-}
-
-fn decode_spell_start_target_data_like_cpp(
-    bytes: &[u8],
-    expected_spell_id: i32,
-) -> wow_packet::packets::spell::SpellTargetData {
-    let mut packet = WorldPacket::from_bytes(bytes);
-    assert_eq!(
-        packet.read_uint16().expect("SpellStart opcode"),
-        ServerOpcodes::SpellStart as u16
-    );
-    for field in ["caster", "caster unit", "cast id", "original cast id"] {
-        packet.read_packed_guid().expect(field);
-    }
-    assert_eq!(packet.read_int32().expect("spell id"), expected_spell_id);
-    wow_packet::packets::spell::SpellCastVisual::read(&mut packet).expect("spell visual");
-    packet.read_uint32().expect("cast flags");
-    packet.read_uint32().expect("cast flags ex");
-    packet.read_uint32().expect("cast time");
-    packet.read_int32().expect("missile travel time");
-    packet.read_float().expect("missile pitch");
-    packet.read_uint8().expect("destination cast index");
-    packet.read_uint32().expect("immunity school");
-    packet.read_uint32().expect("immunity value");
-    packet.read_uint32().expect("heal prediction points");
-    packet.read_uint8().expect("heal prediction type");
-    packet.read_packed_guid().expect("heal prediction beacon");
-    packet.read_bits(16).expect("hit target count");
-    packet.read_bits(16).expect("miss target count");
-    packet.read_bits(16).expect("miss status count");
-    packet.read_bits(9).expect("remaining power count");
-    packet.read_bit().expect("remaining runes presence");
-    packet.read_bits(16).expect("target point count");
-    packet.read_bit().expect("ammo display presence");
-    packet.read_bit().expect("ammo inventory presence");
-    wow_packet::packets::spell::SpellTargetData::read(&mut packet).expect("SpellStart target data")
-}
-
-/// Read `SpellCastData::CastFlags` out of a serialized Start/Go frame.
-fn cast_flags_of(bytes: &[u8]) -> u32 {
-    let mut pkt = wow_packet::WorldPacket::from_bytes(&bytes[2..]);
-    for field in ["CasterGUID", "CasterUnit", "CastID", "OriginalCastID"] {
-        pkt.read_packed_guid().unwrap_or_else(|_| panic!("{field}"));
-    }
-    pkt.read_int32().expect("SpellID");
-    wow_packet::packets::spell::SpellCastVisual::read(&mut pkt).expect("Visual");
-    pkt.read_uint32().expect("CastFlags")
-}
-
-/// The residence fence covers any prepared cast that carries a residence
-/// stamp, not only a normal client request: a server-triggered timed cast
-/// prepared before a transfer must not launch after reentry either.
-#[test]
-fn reentry_denies_a_residence_stamped_server_triggered_cast_like_cpp() {
-    let (mut session, _, _send_rx) = make_session();
-    let canonical = shared_canonical_map_manager();
-    let guid = ObjectGuid::create_player(1, 58_932);
-    install_canonical_player(&mut session, &canonical, guid, 571, 0, Position::ZERO);
-
-    let mut cast = prepared_cast(guid, 1);
-    // A toy or other server-triggered cast has no client request identity.
-    cast.metadata.client_cast_id = None;
-    cast.metadata.from_client = false;
-    cast.metadata.prepared_residence_revision = Some(0);
-    assert!(set_active_cast(&mut session, Some(cast)));
-
-    assert!(
-        wow_world_spell::take_ready_player_cast_like_cpp(&mut session).is_none(),
-        "a cast stamped with a previous residence cannot launch after reentry"
-    );
-    assert!(
-        active_spell_cast_snapshot(&session).is_none(),
-        "the stale prepared cast is dropped rather than retained"
-    );
-}
-
-#[test]
-fn player_power_update_fans_out_to_visible_observers_like_cpp() {
-    let canonical = shared_canonical_map_manager();
-    let source_guid = ObjectGuid::create_player(1, 58_920);
-    let observer_guid = ObjectGuid::create_player(1, 58_921);
-    let source_position = Position::ZERO;
-    let (mut source, _, source_rx) = make_session();
-    install_canonical_player(
-        &mut source,
-        &canonical,
-        source_guid,
-        571,
-        0,
-        source_position,
-    );
-    set_player_map_pos(&mut source, 571, source_position);
-    add_canonical_test_player_on_map(&canonical, observer_guid, source_position, 571, 0);
-    let registry = Arc::new(PlayerRegistry::new());
-    assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
-    source.set_player_registry(Arc::clone(&registry));
-
-    let (observer_send_tx, _observer_send_rx) = flume::unbounded();
-    let (observer_command_tx, observer_command_rx) = flume::unbounded();
-    let mut observer_info =
-        broadcast_info_with_command(observer_guid, observer_send_tx, observer_command_tx);
-    observer_info.placement.map_id = 571;
-    observer_info.placement.instance_id = 0;
-    observer_info.placement.position = source_position;
-    let observer_visibility = SharedClientVisibleGuidsLikeCpp::default();
-    observer_visibility.insert(source_guid);
-    observer_info.client_visible_guids_like_cpp = observer_visibility;
-    registry.register_or_replace(observer_guid, observer_info, Default::default());
-
-    send_power_update(&source, source_guid, wow_constants::PowerType::Mana, 42);
-
-    // C++ `Unit::SetPower` sends the owner its own packet first.
-    let own = source_rx.try_recv().expect("owner power update");
-    assert_eq!(
-        u16::from_le_bytes([own[0], own[1]]),
-        ServerOpcodes::PowerUpdate as u16
-    );
-    // ...and `SendMessageToSet(packet, true)` also queues it for observers that
-    // already have the source Player at client.
-    let command = observer_command_rx
-        .try_recv()
-        .expect("observer realm-visible power update");
-    let SessionCommand::SendRealmIfVisibleLikeCpp(command) = command else {
-        panic!("expected SendRealmIfVisibleLikeCpp, got {command:?}");
-    };
-    assert_eq!(command.source_guid, source_guid);
-    assert_eq!(command.map_id, 571);
-    assert_eq!(command.instance_id, 0);
-    assert_eq!(command.packet_bytes, own);
 }

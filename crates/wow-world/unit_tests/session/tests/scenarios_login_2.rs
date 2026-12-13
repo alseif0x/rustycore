@@ -6,11 +6,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{
     acct_heirloom_bonus, acct_heirloom_rows, acct_toy_packet_rows, acct_toy_rows,
-    acct_toy_save_rows, check_acct_heirloom_upgrades,
-};
-use crate::handlers::test_support::session_helpers::{
-    load_rep_acct_heirlooms, load_rep_acct_toys, mutate_canonical_player,
-    remove_current_player_from_map,
+    acct_toy_save_rows, check_acct_heirloom_upgrades, load_rep_acct_heirlooms, load_rep_acct_toys,
+    mutate_canonical_player, remove_current_player_from_map,
 };
 
 #[test]

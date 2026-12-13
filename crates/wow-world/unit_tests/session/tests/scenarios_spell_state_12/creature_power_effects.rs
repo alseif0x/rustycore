@@ -1,9 +1,8 @@
 //! Creature power-drain and power-burn scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_creature, set_session_player_health,
+    mutate_canonical_creature, mutate_canonical_player, set_session_player_health,
 };
 
 /// C++ `Spell::EffectPowerDrain` returns before touching the pool when the

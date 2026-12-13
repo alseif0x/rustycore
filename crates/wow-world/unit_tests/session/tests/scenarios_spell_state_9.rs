@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
-use crate::handlers::test_support::session_helpers::rep_seer_guid;
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, rep_seer_guid};
 
 #[test]
 fn cancel_mount_aura_removes_represented_mounted_aura_like_cpp() {

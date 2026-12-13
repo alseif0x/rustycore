@@ -1,9 +1,8 @@
 //! Creature melee hit-band and player-victim armor scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player,
+    apply_session_aura, canonical_player_snapshot, mutate_canonical_player,
 };
 
 /// C++ `Unit::RollMeleeOutcomeAgainst`'s miss, dodge, parry and crit bands for

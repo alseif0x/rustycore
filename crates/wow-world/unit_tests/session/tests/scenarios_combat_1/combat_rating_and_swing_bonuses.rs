@@ -1,9 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::combat_rating_multiplier;
-use crate::handlers::test_support::session_helpers::rep_melee_damage_bonus;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player,
+    apply_session_aura, canonical_player_snapshot, combat_rating_multiplier,
+    mutate_canonical_player, rep_melee_damage_bonus,
 };
 
 #[test]

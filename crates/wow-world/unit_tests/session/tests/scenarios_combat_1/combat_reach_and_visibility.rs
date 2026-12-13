@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
-use crate::handlers::test_support::session_helpers::set_player_faction_template;
+use crate::handlers::test_support::session_helpers::{
+    rep_npc_can_interact_with, set_player_faction_template,
+};
 
 #[test]
 fn npc_interaction_uses_combat_reach_like_cpp() {

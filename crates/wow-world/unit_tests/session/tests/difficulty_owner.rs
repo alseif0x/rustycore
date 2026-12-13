@@ -1,10 +1,9 @@
 //! One canonical mutation/read for the Player difficulty preference family.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
-use crate::handlers::test_support::session_helpers::player_difficulty_prefs_snapshot;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, with_owned_player_mut,
+    current_player_save_snapshot, player_difficulty_prefs_snapshot, remove_current_player_from_map,
+    with_owned_player_mut,
 };
 
 #[test]

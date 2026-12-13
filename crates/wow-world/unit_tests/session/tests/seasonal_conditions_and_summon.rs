@@ -4,13 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     player_interaction_trainer_id, player_trainer_interaction_matches,
+    record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions, set_player_map_pos,
     set_player_trainer_interaction,
-};
-use crate::handlers::test_support::session_helpers::{
-    record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions,
 };
 
 #[test]

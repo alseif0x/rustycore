@@ -4,8 +4,9 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_session_player_health;
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_player_map_pos, set_session_player_health,
+};
 
 pub(in crate::session::tests) fn send_new_item_plan(
     delivery: SendNewItemDelivery,

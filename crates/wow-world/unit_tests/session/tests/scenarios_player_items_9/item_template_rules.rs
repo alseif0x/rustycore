@@ -1,7 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::item_limit_category_template;
-use crate::handlers::test_support::session_helpers::set_import_price_stores;
-use crate::handlers::test_support::session_helpers::{item_buy_price, item_sell_price};
+use crate::handlers::test_support::session_helpers::{
+    item_buy_price, item_limit_category_template, item_sell_price, set_import_price_stores,
+};
 
 #[test]
 fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {

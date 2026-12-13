@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_has_delayed_teleport;
 use crate::handlers::test_support::session_helpers::{
-    set_player_pos, with_owned_player, with_owned_player_mut,
+    rep_has_delayed_teleport, set_player_pos, with_owned_player, with_owned_player_mut,
 };
 use crate::session::mailbox::{
     PlayerRecoveryAdmission, PlayerRecoveryReply, PlayerRecoveryStatus, RunPlayerRecoveryRequest,
