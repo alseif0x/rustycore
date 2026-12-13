@@ -1,7 +1,4 @@
-//! Scenarios for [`super`], part 7.
-//!
-//! Split out of main_tests.rs under #628; assertions and registrations are
-//! unchanged and shared fixtures stay in the parent module.
+//! Server scenarios (7) for [`super`] (split from main_tests.rs under #628).
 
 use super::*;
 

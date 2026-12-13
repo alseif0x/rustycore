@@ -624,7 +624,11 @@ fn the_canonical_map_loop_is_the_only_creature_runtime_like_cpp() {
 }
 #[test]
 fn startup_has_no_schema_mutation_and_validates_before_runtime_writes() {
-    let app = include_str!("../app.rs");
+    let app = concat!(
+        include_str!("../app.rs"),
+        "\n",
+        include_str!("../app/databases.rs")
+    );
     assert!(!app.contains(&["populate_typed_", "database_like_cpp"].concat()));
     assert!(!app.contains(&["update_typed_", "database_like_cpp"].concat()));
     assert!(!app.contains("Updates.SourcePath"));

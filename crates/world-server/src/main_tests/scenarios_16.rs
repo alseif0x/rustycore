@@ -1,7 +1,4 @@
-//! Scenarios for [`super`], part 16.
-//!
-//! #1263 F6-8D3b-1/D3b-2: the canonical map creature runtime, end to end
-//! (#1263 F6-8E: the only creature runtime).
+//! Server scenarios (16) for [`super`] (split from main_tests.rs under #628).
 //!
 //! The integration regression boots the real canonical map update loop
 //! (`spawn_canonical_map_update_loop`) with the canonical creature runtime on a

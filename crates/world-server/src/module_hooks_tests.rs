@@ -575,32 +575,37 @@ fn the_creature_event_dispatch_sits_after_the_guards_of_the_tick() {
 #[test]
 fn the_process_hooks_follow_the_cpp_startup_and_shutdown_order() {
     let app = include_str!("app.rs");
-    let at = |needle: &str| {
-        app.find(needle)
-            .unwrap_or_else(|| panic!("app.rs no longer contains {needle:?}"))
-    };
-    let once = |needle: &str| {
-        assert_eq!(app.matches(needle).count(), 1, "{needle:?} appears once");
-        at(needle)
+    let (pre_db, rest) = app
+        .split_once("databases::open_databases_and_realm_list_like_cpp(")
+        .unwrap();
+    let (mid, _) = rest
+        .split_once("shutdown::supervise_and_shutdown_like_cpp(")
+        .unwrap();
+    let src = format!(
+        "{pre_db}\n{}\n{mid}\n{}",
+        include_str!("app/databases.rs"),
+        include_str!("app/shutdown.rs")
+    );
+    let at = |n: &str| src.find(n).unwrap_or_else(|| panic!("missing {n:?}"));
+    let once = |n: &str| {
+        assert_eq!(src.matches(n).count(), 1, "{n:?} appears once");
+        at(n)
     };
     let config = once("module_hooks::WorldModuleHooksLikeCpp::after_config_load_like_cpp(");
     let startup = once("world_module_hooks.startup_like_cpp(");
     let shutdown = once("world_module_hooks.shutdown_like_cpp(");
-
     assert!(at("let world_configs = wow_config::load_world_config_values();") < config);
     assert!(at("clear_online_accounts_like_cpp(&login_db") < config);
     assert!(at("verify_world_db_version_like_cpp(") < config);
     assert!(at("set_realm_offline(&login_db, realm_id).await?;") < config);
     assert!(config < at("update_realm_list_once_like_cpp("));
-
     assert!(at("if let Err(error) = set_realm_online(&login_db, realm_id)") < startup);
-    assert!(at("let mut map_update_handle = spawn_canonical_map_update_loop(") < startup);
+    assert!(at("let map_update_handle = spawn_canonical_map_update_loop(") < startup);
     assert!(at("wow_script::lifecycle::on_startup_like_cpp()") < startup);
-
     assert!(at("update_sessions_shutdown_flush_once_like_cpp(") < shutdown);
     assert!(at("if !drain_respawn_db_writer_like_cpp(") < shutdown);
     assert!(at("wow_script::lifecycle::on_shutdown_like_cpp()") < shutdown);
-    assert!(shutdown < app.rfind("set_realm_offline(&login_db, realm_id)").unwrap());
+    assert!(shutdown < src.rfind("set_realm_offline(&login_db, realm_id)").unwrap());
 }
 
 /// #1444 acceptance: the tick cost of `world.update` with zero modules and
