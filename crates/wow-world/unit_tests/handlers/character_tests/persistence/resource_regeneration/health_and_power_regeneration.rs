@@ -216,11 +216,7 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
         }]),
     ));
     session.set_state(crate::session::SessionState::LoggedIn);
-    assert!(
-        session
-            .apply_aura_with_effect_mask_for_test_like_cpp(118, player_guid, 30_000, 0b11)
-            .is_ok()
-    );
+    assert!(s13::apply_aura_mask(&mut session, 118, player_guid, 30_000, 0b11).is_ok());
     assert_eq!(
         wow_world_spell::represented_player_is_polymorphed_like_cpp(&session),
         Some(true)

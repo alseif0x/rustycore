@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::{
     mutate_quest_gameplay, quest_gameplay_snap, set_at_login_flags, set_known_spells,
     set_player_gold, talents_loaded,
 };
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 
 #[tokio::test]
 async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
@@ -50,7 +51,7 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
         "C++ only calls RemoveAtLoginFlag when AT_LOGIN_RESET_TALENTS is present"
     );
     assert_eq!(
-        session.represented_confirm_respec_wipe_requests_like_cpp(),
+        s13::represented_confirm_respec_wipe_requests_like_cpp(&session),
         &[RepresentedConfirmRespecWipeLikeCpp {
             respec_master: trainer,
             respec_type: SPEC_RESET_TALENTS_LIKE_CPP,
@@ -123,7 +124,7 @@ async fn confirm_respec_wipe_respects_no_reset_talent_cost_config_like_cpp() {
         "C++ still updates respec criteria inside the final !noCost block with cost zero"
     );
     assert_eq!(
-        session.represented_confirm_respec_wipe_requests_like_cpp(),
+        s13::represented_confirm_respec_wipe_requests_like_cpp(&session),
         &[RepresentedConfirmRespecWipeLikeCpp {
             respec_master: trainer,
             respec_type: SPEC_RESET_TALENTS_LIKE_CPP,
@@ -182,7 +183,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         &[RepresentedTalentResetScriptHookLikeCpp { no_cost: true }]
     );
     assert_eq!(
-        session.represented_at_login_flags_like_cpp(),
+        s13::represented_at_login_flags_like_cpp(&session),
         AT_LOGIN_RENAME_LIKE_CPP,
         "C++ removes only AT_LOGIN_RESET_TALENTS"
     );
@@ -247,7 +248,7 @@ async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp(
         "C++ ResetSpells(false) removes every spell in the copied PlayerSpellMap before relearning defaults"
     );
     assert_eq!(
-        session.represented_at_login_flags_like_cpp(),
+        s13::represented_at_login_flags_like_cpp(&session),
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
         "C++ removes only AT_LOGIN_RESET_SPELLS"
     );

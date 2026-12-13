@@ -32,6 +32,7 @@ pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_10;
 pub(crate) mod session_shim_helpers_11;
 pub(crate) mod session_shim_helpers_12;
+pub(crate) mod session_shim_helpers_13;
 pub(crate) mod session_shim_helpers_2;
 pub(crate) mod session_shim_helpers_3;
 pub(crate) mod session_shim_helpers_4;
@@ -130,6 +131,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_shim_helpers_10::*;
     pub(crate) use super::session_shim_helpers_11 as s11;
     pub(crate) use super::session_shim_helpers_12 as s12;
+    pub(crate) use super::session_shim_helpers_13 as s13;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;

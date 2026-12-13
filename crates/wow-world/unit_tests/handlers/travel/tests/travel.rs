@@ -737,11 +737,7 @@ async fn activate_taxi_without_interactable_flight_master_replies_too_far_like_c
         u32::from(ERR_TAXITOOFARAWAY_LIKE_CPP)
     );
     assert_eq!(packet.remaining(), 0);
-    assert!(
-        session
-            .represented_activate_taxi_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_activate_taxi_requests_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]
@@ -778,7 +774,7 @@ async fn activate_taxi_records_represented_request_for_flight_master_like_cpp() 
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_activate_taxi_requests_like_cpp(),
+        s13::represented_activate_taxi_requests_like_cpp(&session),
         &[RepresentedActivateTaxiLikeCpp {
             vendor,
             node: 12,

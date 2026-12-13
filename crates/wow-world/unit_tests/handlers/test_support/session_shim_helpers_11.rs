@@ -4,6 +4,7 @@
 //! Scoped free helpers retired from 18 100%-`#[cfg(test)]` `WorldSession` files (Wave A).
 
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use wow_core::ObjectGuid;
@@ -222,7 +223,7 @@ pub(crate) fn set_represented_trade_spell_like_cpp_for_test(
     spell_id: u32,
     cast_item_guid: Option<ObjectGuid>,
 ) {
-    let _ = session.mutate_player_trade_state_like_cpp(|state| {
+    let _ = s13::mutate_player_trade_state_like_cpp(session, |state| {
         if let Some(state) = state {
             state.spell_id = spell_id;
             state.spell_cast_item_guid = cast_item_guid;

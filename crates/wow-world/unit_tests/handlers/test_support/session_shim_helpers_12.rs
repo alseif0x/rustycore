@@ -4,6 +4,7 @@
 //! Scoped free helpers retired from the 5 remaining handler `#[cfg(test)]` methods
 //! and `src/session/test_support/operations.rs` (Wave B).
 
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -531,7 +532,7 @@ pub(crate) fn set_represented_trade_item_like_cpp_for_test(
     slot: u8,
     item_guid: ObjectGuid,
 ) {
-    let _ = session.mutate_player_trade_state_like_cpp(|state| {
+    let _ = s13::mutate_player_trade_state_like_cpp(session, |state| {
         if slot < TRADE_SLOT_COUNT_LIKE_CPP
             && let Some(state) = state
         {

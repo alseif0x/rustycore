@@ -261,15 +261,15 @@ async fn area_trigger_visibility_tracks_phase_instance_and_expiry() {
             .client_visible_guids_like_cpp
             .contains(&trigger_guid)
     };
-    eligible.force_update_visibility_like_cpp().await;
-    wrong_phase.force_update_visibility_like_cpp().await;
-    wrong_instance.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut eligible).await;
+    s13::force_update_visibility_like_cpp(&mut wrong_phase).await;
+    s13::force_update_visibility_like_cpp(&mut wrong_instance).await;
     assert!(sees_trigger(&eligible));
     assert!(!sees_trigger(&wrong_phase));
     assert!(!sees_trigger(&wrong_instance));
 
     set_rep_player_phase_shift(&mut wrong_phase, PhaseShift::from_phases([PHASE]));
-    wrong_phase.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut wrong_phase).await;
     assert!(sees_trigger(&wrong_phase));
 
     assert!(manager.lock().unwrap().update(1000).is_some());
@@ -283,8 +283,8 @@ async fn area_trigger_visibility_tracks_phase_instance_and_expiry() {
             .with_area_trigger_like_cpp(trigger_guid, |_| ())
             .is_none()
     );
-    eligible.force_update_visibility_like_cpp().await;
-    wrong_phase.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut eligible).await;
+    s13::force_update_visibility_like_cpp(&mut wrong_phase).await;
     assert!(!sees_trigger(&eligible));
     assert!(!sees_trigger(&wrong_phase));
 }

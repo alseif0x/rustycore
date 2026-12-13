@@ -90,7 +90,7 @@ async fn money_changed_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.money_changed_like_cpp(100).await;
+    s13::money_changed_like_cpp(&mut session, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -167,7 +167,7 @@ async fn apply_player_money_change_sets_gold_and_drains_objective_queue_like_cpp
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.apply_player_money_change_like_cpp(90, 100).await;
+    s13::apply_player_money_change_like_cpp(&mut session, 90, 100).await;
 
     assert_eq!(player_gold(&session), 100);
     assert_canonical_quest_status_like_cpp(&session, quest_id, None, true);
@@ -231,7 +231,7 @@ async fn money_changed_loss_marks_complete_money_objective_incomplete_like_cpp()
         );
 
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
-    session.money_changed_like_cpp(50).await;
+    s13::money_changed_like_cpp(&mut session, 50).await;
 
     assert_canonical_quest_status_like_cpp(
         &session,
@@ -383,7 +383,7 @@ async fn currency_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.currency_changed_like_cpp(currency_id, 100).await;
+    s13::currency_changed_like_cpp(&mut session, currency_id, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -443,7 +443,7 @@ async fn have_currency_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.currency_changed_like_cpp(currency_id, 100).await;
+    s13::currency_changed_like_cpp(&mut session, currency_id, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1
@@ -503,7 +503,7 @@ async fn obtain_currency_tracking_event_objective_auto_rewards_like_cpp() {
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
-    session.currency_changed_like_cpp(currency_id, 100).await;
+    s13::currency_changed_like_cpp(&mut session, currency_id, 100).await;
     assert_eq!(
         publish_quest_log_values_after_map_tick_like_cpp(&mut session),
         1

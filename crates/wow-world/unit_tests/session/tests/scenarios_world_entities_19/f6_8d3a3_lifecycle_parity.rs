@@ -93,7 +93,7 @@ async fn d3a3_world_like_cpp(base: i64) -> D3a3WorldLikeCpp {
     ensure_world_map(&mut observer).expect("the observer enters the canonical map");
     wow_world_entities::apply_move_init_active_mover_complete_like_cpp(&mut observer, 0);
     observer.set_state(SessionState::LoggedIn);
-    observer.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut observer).await;
     assert!(
         observer
             .core

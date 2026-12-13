@@ -350,11 +350,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
     assert!(s12::adopt_player(&mut session));
 
-    assert!(
-        session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_001)
-            .await
-    );
+    assert!(s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_001).await);
     assert_eq!(
         rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
@@ -379,11 +375,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
         "C++ SetUpdateFieldFlagValue must be visible to the player through UpdateObject"
     );
 
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_001)
-            .await
-    );
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_001).await);
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
         rep_reveal_world_map_overlay_criteria(&session),
@@ -428,11 +420,7 @@ async fn check_area_explore_awards_exploration_xp_like_cpp() {
     set_exploration_xp_rate(&mut session, 1.5);
     set_min_discovered_scaled_xp_ratio(&mut session, 0);
 
-    assert!(
-        session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_004)
-            .await
-    );
+    assert!(s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_004).await);
     assert_eq!(session_player_xp(&session), 180);
 
     let packets = drain_server_packet_bytes(&send_rx);
@@ -487,11 +475,7 @@ async fn check_area_explore_max_level_sends_zero_exploration_xp_like_cpp() {
         ])),
     );
 
-    assert!(
-        session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_005)
-            .await
-    );
+    assert!(s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_005).await);
     assert_eq!(session_player_xp(&session), 0);
 
     let packets = drain_server_packet_bytes(&send_rx);
@@ -535,26 +519,10 @@ async fn check_area_explore_rejects_missing_and_invalid_area_bits_like_cpp() {
         },
     ])));
 
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(0)
-            .await
-    );
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(123_456)
-            .await
-    );
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_002)
-            .await
-    );
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(9_003)
-            .await
-    );
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 0).await);
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 123_456).await);
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_002).await);
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 9_003).await);
     assert!(
         rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
@@ -580,11 +548,7 @@ async fn check_area_explore_indoor_outdoor_removal_is_config_gated_like_cpp() {
         .insert(1, test_visible_aura(1, 9_201));
     set_is_outdoors(&mut session, true);
 
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(0)
-            .await
-    );
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 0).await);
     assert!(
         session.fixtures.auras.visible_auras.contains_key(&1),
         "C++ only calls RemoveAurasWithAttribute when CONFIG_VMAP_INDOOR_CHECK is enabled"

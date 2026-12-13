@@ -65,7 +65,10 @@ async fn mount_set_favorite_updates_known_mount_and_sends_partial_update_like_cp
 
     mount_set_favorite(&mut session, pkt).await;
 
-    assert_eq!(session.account_mounts_like_cpp().get(&1234), Some(&0x01));
+    assert_eq!(
+        s13::account_mounts_like_cpp(&session).get(&1234),
+        Some(&0x01)
+    );
     let bytes = send_rx.try_recv().expect("partial mount update");
     assert_eq!(
         u16::from_le_bytes([bytes[0], bytes[1]]),
@@ -95,7 +98,7 @@ async fn mount_set_favorite_ignores_unknown_mount_like_cpp() {
 
     mount_set_favorite(&mut session, pkt).await;
 
-    assert!(session.account_mounts_like_cpp().is_empty());
+    assert!(s13::account_mounts_like_cpp(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 

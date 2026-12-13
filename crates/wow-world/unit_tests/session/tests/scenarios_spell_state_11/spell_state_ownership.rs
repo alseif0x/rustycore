@@ -543,7 +543,7 @@ fn represented_vehicle_switch_cross_vehicle_records_spellclick_plan_like_cpp() {
 
     assert!(req_vehicle_switch_seat(&mut session, other_vehicle, 3));
     assert_eq!(
-        session.represented_vehicle_seat_spell_click_requests_like_cpp(),
+        s13::represented_vehicle_seat_spell_click_requests_like_cpp(&session),
         &[RepresentedVehicleSeatSpellClickRequestLikeCpp {
             vehicle_guid: other_vehicle,
             seat_id: 3,
@@ -552,11 +552,7 @@ fn represented_vehicle_switch_cross_vehicle_records_spellclick_plan_like_cpp() {
         }],
         "C++ cross-vehicle switch delegates to vehUnit->HandleSpellClick(player, seat)"
     );
-    assert!(
-        session
-            .represented_vehicle_seat_change_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_vehicle_seat_change_requests_like_cpp(&session).is_empty());
 }
 #[test]
 fn player_registry_publishes_party_member_pet_aura_flags_and_points_like_cpp() {

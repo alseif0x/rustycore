@@ -391,13 +391,13 @@ fn first_login_start_all_explored_sets_all_cpp_blocks_and_sends_update() {
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
 
     assert_eq!(
-        session.apply_represented_first_login_explored_zones_like_cpp(),
+        s13::apply_represented_first_login_explored_zones_like_cpp(&mut session),
         0
     );
     assert!(send_rx.try_recv().is_err());
 
     set_start_all_explored(&mut session, true);
-    let applied = session.apply_represented_first_login_explored_zones_like_cpp();
+    let applied = s13::apply_represented_first_login_explored_zones_like_cpp(&mut session);
 
     assert_eq!(
         applied,

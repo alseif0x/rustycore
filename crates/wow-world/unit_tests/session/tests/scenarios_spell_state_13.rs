@@ -101,8 +101,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
         vec![ServerOpcodes::DuelRequested]
     );
 
-    let request = session
-        .represented_duel_requests_like_cpp()
+    let request = s13::represented_duel_requests_like_cpp(&session)
         .first()
         .copied()
         .expect("represented duel request");
@@ -213,7 +212,7 @@ async fn spell_duel_effect_ignores_target_already_dueling_like_cpp() {
         .await
         .expect("represented EffectDuel target-with-duel should execute as C++ no-op");
 
-    assert!(session.represented_duel_requests_like_cpp().is_empty());
+    assert!(s13::represented_duel_requests_like_cpp(&session).is_empty());
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert_eq!(
         mutate_canonical_player_by_guid(&session, player_guid, |player| {
@@ -528,7 +527,7 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
         "C++ AT_LOGIN_RESET_PET_TALENTS does not delete pet_spell_charges rows in this block"
     );
     assert_eq!(
-        session.represented_at_login_flags_like_cpp(),
+        s13::represented_at_login_flags_like_cpp(&session),
         AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP,
         "C++ does not call RemoveAtLoginFlag for AT_LOGIN_RESET_PET_TALENTS in CharacterHandler"
     );

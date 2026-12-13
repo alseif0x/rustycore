@@ -294,7 +294,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
 
     assert!(req_vehicle_switch_seat(&mut session, base, 4));
     assert_eq!(
-        session.represented_vehicle_seat_change_requests_like_cpp(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session),
         &[RepresentedVehicleSeatChangeRequestLikeCpp {
             seat_id: 4,
             next: true,
@@ -320,9 +320,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         "C++ validates status before the GUID mismatch return, but does not copy movement"
     );
     assert_eq!(
-        session
-            .represented_vehicle_seat_change_requests_like_cpp()
-            .len(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session).len(),
         1,
         "C++ returns when moveChangeVehicleSeats.Status.guid does not match vehicle_base"
     );
@@ -351,7 +349,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         }]
     );
     assert_eq!(
-        session.represented_vehicle_seat_change_requests_like_cpp(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session),
         &[
             RepresentedVehicleSeatChangeRequestLikeCpp {
                 seat_id: 4,
@@ -406,7 +404,7 @@ async fn vehicle_switch_handlers_record_same_vehicle_change_seat_like_cpp() {
         }]
     );
     assert_eq!(
-        session.represented_vehicle_seat_change_requests_like_cpp(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session),
         &[
             RepresentedVehicleSeatChangeRequestLikeCpp {
                 seat_id: 2,
@@ -507,7 +505,7 @@ async fn ride_vehicle_interact_handler_records_enter_vehicle_plan_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_vehicle_enter_requests_like_cpp(),
+        s13::represented_vehicle_enter_requests_like_cpp(&session),
         &[RepresentedVehicleEnterRequestLikeCpp {
             vehicle_guid: target
         }],

@@ -55,7 +55,7 @@ async fn app_owner_drain_applies_reputation_then_currency_in_recorded_order_like
     let _ = drain_server_opcodes(&send_rx);
 
     reputation_changed(&mut session, 7, 30).await;
-    session.currency_changed_like_cpp(395, 40).await;
+    s13::currency_changed_like_cpp(&mut session, 395, 40).await;
 
     let state = quest_gameplay_snap(&session).unwrap();
     let progress = |id| {
@@ -899,11 +899,11 @@ async fn threshold_negative_outcome_like_cpp(
     );
 
     match objective_type {
-        QUEST_OBJECTIVE_MONEY_LIKE_CPP => session.money_changed_like_cpp(new_quantity as u64).await,
+        QUEST_OBJECTIVE_MONEY_LIKE_CPP => {
+            s13::money_changed_like_cpp(&mut session, new_quantity as u64).await
+        }
         QUEST_OBJECTIVE_CURRENCY_LIKE_CPP => {
-            session
-                .currency_changed_like_cpp(395, new_quantity - initial_quantity)
-                .await
+            s13::currency_changed_like_cpp(&mut session, 395, new_quantity - initial_quantity).await
         }
         QUEST_OBJECTIVE_MIN_REPUTATION_LIKE_CPP => {
             reputation_changed(&mut session, 7, new_quantity - initial_quantity).await

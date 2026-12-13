@@ -106,7 +106,7 @@ mod test_support;
 #[cfg(test)]
 pub(crate) use test_support::{
     area_trigger_script_dispatcher_for_test, build_initial_player_for_owner_for_test,
-    install_detached_canonical_player_from_session_for_test,
+    insert_taxi_node_map_id_for_test, install_detached_canonical_player_from_session_for_test,
 };
 mod trait_configs;
 mod visibility;
@@ -469,9 +469,8 @@ use wow_entities::{
     EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
     GameObject, INVENTORY_SLOT_BAG_0, ItemPosCount, MAX_MONEY_AMOUNT, MovementGeneratorKind,
     NULL_SLOT, PetSaveMode, PetStable, PetStableInfo, PetType, PlayerEnchantTimeUpdate,
-    PlayerItemTimeUpdate, PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery,
-    SendNewItemDisplayText, SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle,
-    VisibleItemValues,
+    PlayerItemTimeUpdate, ReactState, SendNewItemDelivery, SendNewItemDisplayText, SendNewItemPlan,
+    TitanGripPenaltyAction, Unit, Vehicle, VisibleItemValues,
 };
 use wow_entities::{
     ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,

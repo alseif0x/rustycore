@@ -45,15 +45,6 @@ impl WorldSession {
         let (state, mut hub) = crate::session::split_lifecycle_mut(self);
         state.expand_account_mount_faction_definitions_like_cpp(&mut hub)
     }
-    #[cfg(test)]
-    pub(crate) fn account_mounts_like_cpp(&self) -> &HashMap<i32, u8> {
-        &self.fixtures.collections.account_mounts_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_at_login_flags_like_cpp(&self) -> u16 {
-        wow_world_spell::resolved_represented_at_login_flags_like_cpp(self)
-            .expect("test Player persistent-capability owner must resolve")
-    }
     pub fn kick(&mut self, reason: &str) {
         self.core.kick(reason)
     }

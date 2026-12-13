@@ -589,7 +589,7 @@ async fn auction_replicate_items_records_request_after_auctioneer_gate_like_cpp(
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_replicate_requests_like_cpp(),
+        s13::represented_auction_replicate_requests_like_cpp(&session),
         &[RepresentedAuctionReplicateRequestLikeCpp {
             auctioneer,
             change_number_global: 11,
@@ -643,11 +643,7 @@ async fn auction_replicate_items_rejects_missing_auctioneer_like_cpp() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(
-        session
-            .represented_auction_replicate_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_auction_replicate_requests_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]

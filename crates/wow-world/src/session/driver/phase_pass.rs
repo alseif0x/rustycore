@@ -49,23 +49,6 @@ impl WorldSession {
         self.core.admission.map_phase_coordinated_like_cpp = true;
     }
 
-    /// Queue one packet as if it had been ingested, for regressions that must
-    /// control the queue head.
-    #[cfg(test)]
-    pub(crate) fn push_pending_packet_for_test_like_cpp(
-        &mut self,
-        packet: wow_packet::WorldPacket,
-    ) {
-        self.core.admission.pending_packets.push_back(packet);
-    }
-
-    /// How many packets are still queued for a later pass.
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn pending_packet_count_for_test_like_cpp(&self) -> usize {
-        self.core.admission.pending_packets.len()
-    }
-
     /// The Player's presence at the point of packet selection.
     ///
     /// C++ asks `player->IsInWorld()` inside the filter for every candidate

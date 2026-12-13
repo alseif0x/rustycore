@@ -61,7 +61,7 @@ async fn force_update_visibility_repopulates_client_guids_after_login_clear_like
         .set_last_visibility_pos_like_cpp(player_position);
     session.core.client_visible_guids_like_cpp.clear();
 
-    session.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut session).await;
 
     assert!(
         session
@@ -676,7 +676,7 @@ async fn player_visibility_diff_creates_then_removes_registry_player_like_cpp() 
         target_tx,
     );
 
-    session.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut session).await;
     assert!(
         session
             .core
@@ -690,7 +690,7 @@ async fn player_visibility_diff_creates_then_removes_registry_player_like_cpp() 
     );
 
     assert!(registry.fixture_remove(target_guid));
-    session.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut session).await;
 
     assert!(
         !session
