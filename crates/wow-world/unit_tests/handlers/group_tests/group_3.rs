@@ -36,9 +36,7 @@ async fn raid_target_party_index_instance_does_not_fall_back_to_home_like_cpp() 
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 2, Some(1)))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 2, Some(1))).await;
 
     assert_eq!(
         group_registry.get(&group_guid).unwrap().target_icons[2],
@@ -65,9 +63,7 @@ async fn party_join_updates_sends_target_list_and_raid_markers_like_cpp() {
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_request_party_join_updates(request_party_join_updates_packet(Some(0)))
-        .await;
+    req_party_join_updates(&mut session, request_party_join_updates_packet(Some(0))).await;
 
     let target_list = send_rx.try_recv().expect("target list");
     let mut pkt = WorldPacket::from_bytes(&target_list);
@@ -227,14 +223,10 @@ async fn set_role_without_group_sends_only_caller_and_idempotent_zero_returns_li
     let target = ObjectGuid::create_player(1, 43);
     session.set_player_guid(Some(sender));
 
-    session
-        .handle_set_role(set_role_packet(target, 0, None))
-        .await;
+    set_role(&mut session, set_role_packet(target, 0, None)).await;
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_set_role(set_role_packet(target, 4, Some(0)))
-        .await;
+    set_role(&mut session, set_role_packet(target, 4, Some(0))).await;
 
     let sent = send_rx.try_recv().expect("caller role changed inform");
     let mut pkt = WorldPacket::from_bytes(&sent);
@@ -275,9 +267,7 @@ async fn set_role_group_old_equal_returns_without_packet_or_mutation_like_cpp() 
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_role(set_role_packet(member, 2, None))
-        .await;
+    set_role(&mut session, set_role_packet(member, 2, None)).await;
 
     assert_eq!(
         group_registry
@@ -322,7 +312,7 @@ async fn convert_raid_sets_flag_and_queues_member_refresh_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session.handle_convert_raid(convert_raid_packet(true)).await;
+    convert_raid(&mut session, convert_raid_packet(true)).await;
 
     assert!(
         group_registry
@@ -390,7 +380,7 @@ async fn convert_raid_releases_group_guard_before_refresh_backpressure_like_cpp(
         Arc::new(PendingInvites::default()),
     );
 
-    let mut conversion = Box::pin(session.handle_convert_raid(convert_raid_packet(true)));
+    let mut conversion = Box::pin(convert_raid(&mut session, convert_raid_packet(true)));
     tokio::select! {
         () = &mut conversion => panic!("refresh should be waiting on the full command channel"),
         () = tokio::time::sleep(Duration::from_millis(20)) => {}
@@ -436,9 +426,7 @@ async fn convert_raid_to_group_rejects_over_five_members_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_convert_raid(convert_raid_packet(false))
-        .await;
+    convert_raid(&mut session, convert_raid_packet(false)).await;
 
     assert!(
         group_registry
@@ -479,9 +467,7 @@ async fn change_sub_group_leader_moves_member_and_fans_out_update_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_change_sub_group(change_sub_group_packet(member, 2, Some(0)))
-        .await;
+    change_sub_group(&mut session, change_sub_group_packet(member, 2, Some(0))).await;
 
     assert!(send_rx.try_recv().is_err());
     let group = group_registry.get(&group_guid).unwrap();
@@ -539,9 +525,7 @@ async fn change_sub_group_assistant_allowed_but_regular_member_rejected_like_cpp
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_change_sub_group(change_sub_group_packet(target, 2, None))
-        .await;
+    change_sub_group(&mut session, change_sub_group_packet(target, 2, None)).await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -560,9 +544,7 @@ async fn change_sub_group_assistant_allowed_but_regular_member_rejected_like_cpp
         )
         .unwrap();
 
-    session
-        .handle_change_sub_group(change_sub_group_packet(target, 2, None))
-        .await;
+    change_sub_group(&mut session, change_sub_group_packet(target, 2, None)).await;
 
     assert_eq!(
         group_registry
@@ -605,14 +587,16 @@ async fn set_party_assignment_leader_sets_main_tank_and_fans_out_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(
             wow_social::group::GROUP_ASSIGN_MAINTANK_LIKE_CPP,
             member,
             true,
             Some(0),
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -684,14 +668,16 @@ async fn set_party_assignment_assistant_sets_main_assist_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(
             wow_social::group::GROUP_ASSIGN_MAINASSIST_LIKE_CPP,
             target,
             true,
             None,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(
         group_registry
@@ -746,14 +732,16 @@ async fn set_party_assignment_rejects_regular_member_without_mutation_or_fanout_
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(
             wow_social::group::GROUP_ASSIGN_MAINTANK_LIKE_CPP,
             target,
             true,
             None,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(
         group_registry
@@ -802,14 +790,16 @@ async fn set_party_assignment_non_raid_or_missing_target_fans_out_and_missing_cl
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(
             wow_social::group::GROUP_ASSIGN_MAINTANK_LIKE_CPP,
             member,
             true,
             None,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -834,14 +824,16 @@ async fn set_party_assignment_non_raid_or_missing_target_fans_out_and_missing_cl
             wow_social::group::MEMBER_FLAG_MAINTANK_LIKE_CPP,
         )
         .unwrap();
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(
             wow_social::group::GROUP_ASSIGN_MAINTANK_LIKE_CPP,
             missing,
             true,
             None,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -889,9 +881,11 @@ async fn set_party_assignment_unknown_assignment_fans_out_without_mutation_like_
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_assignment(set_party_assignment_packet(99, member, true, None))
-        .await;
+    set_party_assignment(
+        &mut session,
+        set_party_assignment_packet(99, member, true, None),
+    )
+    .await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert_eq!(group.sequence_num, sequence_before);

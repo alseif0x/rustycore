@@ -9,9 +9,7 @@ use super::*;
 async fn minimap_ping_without_player_guid_returns_silently_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(10.0, 20.0, None))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(10.0, 20.0, None)).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -38,9 +36,7 @@ async fn minimap_ping_sender_not_in_registry_skips_sending_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(1.0, 2.0, None))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(1.0, 2.0, None)).await;
 
     // Other should still receive (sender is excluded by guid comparison, not by registry).
     let sent = other_rx

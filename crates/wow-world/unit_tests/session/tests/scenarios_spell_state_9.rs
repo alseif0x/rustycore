@@ -43,10 +43,7 @@ fn cancel_mount_aura_removes_represented_mounted_aura_like_cpp() {
             .any(|aura| { aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::Mounted) })
     );
 
-    assert_eq!(
-        session.remove_represented_mount_auras_cancelable_like_cpp(),
-        1
-    );
+    assert_eq!(remove_cancelable_mount_auras(&mut session), 1);
 
     assert!(!session.fixtures.vehicles.player_mounted_like_cpp);
     assert!(
@@ -64,10 +61,7 @@ fn cancel_mount_aura_removes_represented_mounted_aura_like_cpp() {
             .values()
             .any(|aura| { aura.represented_effect == Some(RepresentedAuraEffectLikeCpp::Mounted) })
     );
-    assert_eq!(
-        session.remove_represented_mount_auras_cancelable_like_cpp(),
-        0
-    );
+    assert_eq!(remove_cancelable_mount_auras(&mut session), 0);
 }
 #[test]
 fn represented_mount_source_spell_usable_matches_cpp_mount_condition_filter() {

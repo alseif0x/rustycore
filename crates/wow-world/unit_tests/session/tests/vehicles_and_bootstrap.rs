@@ -280,7 +280,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_SWITCH);
     session.set_player_moved_unit_guid_like_cpp(base);
 
-    assert!(session.represented_request_vehicle_switch_seat_like_cpp(base, 4));
+    assert!(req_vehicle_switch_seat(&mut session, base, 4));
     assert_eq!(
         session.represented_vehicle_seat_change_requests_like_cpp(),
         &[RepresentedVehicleSeatChangeRequestLikeCpp {
@@ -296,7 +296,8 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         position: Position::new(2.0, 3.0, 4.0, 0.5),
         ..wow_packet::packets::movement::MovementInfo::default()
     };
-    assert!(!session.represented_move_change_vehicle_seats_like_cpp(
+    assert!(!rep_move_change_vehicle_seats(
+        &mut session,
         &mut mismatched_status,
         ObjectGuid::EMPTY,
         0,
@@ -324,7 +325,8 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         position: move_position,
         ..wow_packet::packets::movement::MovementInfo::default()
     };
-    assert!(session.represented_move_change_vehicle_seats_like_cpp(
+    assert!(rep_move_change_vehicle_seats(
+        &mut session,
         &mut status,
         ObjectGuid::EMPTY,
         u8::MAX,
@@ -368,8 +370,9 @@ async fn vehicle_switch_handlers_record_same_vehicle_change_seat_like_cpp() {
         },
     )
     .await;
-    session
-        .handle_move_change_vehicle_seats(wow_packet::packets::vehicle::MoveChangeVehicleSeats {
+    move_change_vehicle_seats(
+        &mut session,
+        wow_packet::packets::vehicle::MoveChangeVehicleSeats {
             status: wow_packet::packets::movement::MovementInfo {
                 guid: base,
                 flags: MovementFlag::FORWARD,
@@ -379,8 +382,9 @@ async fn vehicle_switch_handlers_record_same_vehicle_change_seat_like_cpp() {
             },
             dst_vehicle: ObjectGuid::EMPTY,
             dst_seat_index: 1,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(
         session.represented_vehicle_base_movements_like_cpp(),
@@ -446,7 +450,7 @@ fn represented_ride_vehicle_interact_requires_cpp_gates() {
         true,
         wow_data::map::MAP_COMMON,
     );
-    assert!(!no_vehicle_kit.represented_ride_vehicle_interact_like_cpp(target));
+    assert!(!ride_vehicle_interact(&mut no_vehicle_kit, target));
 
     let mut not_raid_member = represented_vehicle_interact_session_like_cpp(
         target,
@@ -455,7 +459,7 @@ fn represented_ride_vehicle_interact_requires_cpp_gates() {
         false,
         wow_data::map::MAP_COMMON,
     );
-    assert!(!not_raid_member.represented_ride_vehicle_interact_like_cpp(target));
+    assert!(!ride_vehicle_interact(&mut not_raid_member, target));
 
     let mut too_far = represented_vehicle_interact_session_like_cpp(
         target,
@@ -464,7 +468,7 @@ fn represented_ride_vehicle_interact_requires_cpp_gates() {
         true,
         wow_data::map::MAP_COMMON,
     );
-    assert!(!too_far.represented_ride_vehicle_interact_like_cpp(target));
+    assert!(!ride_vehicle_interact(&mut too_far, target));
 
     let mut arena = represented_vehicle_interact_session_like_cpp(
         target,
@@ -473,7 +477,7 @@ fn represented_ride_vehicle_interact_requires_cpp_gates() {
         true,
         wow_data::map::MAP_ARENA,
     );
-    assert!(!arena.represented_ride_vehicle_interact_like_cpp(target));
+    assert!(!ride_vehicle_interact(&mut arena, target));
 }
 #[tokio::test]
 async fn ride_vehicle_interact_handler_records_enter_vehicle_plan_like_cpp() {

@@ -36,9 +36,11 @@ async fn party_invite_low_level_friend_port_preserves_ignore_then_friend_order_l
     );
     session.set_social_persistence_port_like_cpp(port.clone());
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(port.calls(), vec!["ignore:77:42:1", "friend:77:42"]);
     assert!(pending_invites.get(&target).is_some());
@@ -75,9 +77,11 @@ async fn party_invite_rejects_same_map_different_instances_like_cpp() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -136,9 +140,11 @@ async fn party_invite_rejects_instance_difficulty_mismatch_like_cpp() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -173,13 +179,15 @@ async fn party_invite_response_party_index_mismatch_keeps_invite_pending_like_cp
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite_response(party_invite_response_packet(
+    party_invite_response(
+        &mut session,
+        party_invite_response_packet(
             true,
             Some(wow_social::group::GROUP_CATEGORY_INSTANCE_LIKE_CPP),
             None,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(
         pending_invites.get(&target).is_some(),
@@ -222,9 +230,7 @@ async fn party_invite_response_reports_group_full_without_adding_member_like_cpp
     ));
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite_response(party_invite_response_packet(true, None, None))
-        .await;
+    party_invite_response(&mut session, party_invite_response_packet(true, None, None)).await;
 
     assert!(
         pending_invites.get(&target).is_none(),
@@ -272,9 +278,7 @@ async fn party_invite_response_add_member_failure_returns_silently_like_cpp() {
     ));
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite_response(party_invite_response_packet(true, None, None))
-        .await;
+    party_invite_response(&mut session, party_invite_response_packet(true, None, None)).await;
 
     assert!(pending_invites.get(&target).is_none());
     assert!(
@@ -308,11 +312,11 @@ async fn leave_group_party_index_instance_does_not_leave_home_group_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_leave_group(leave_group_packet(Some(
-            wow_social::group::GROUP_CATEGORY_INSTANCE_LIKE_CPP,
-        )))
-        .await;
+    leave_group(
+        &mut session,
+        leave_group_packet(Some(wow_social::group::GROUP_CATEGORY_INSTANCE_LIKE_CPP)),
+    )
+    .await;
 
     assert!(
         group_registry
@@ -341,9 +345,7 @@ async fn normal_group_uninvite_in_battleground_returns_invite_restricted_like_cp
         lfg_uninvite_session_like_cpp(group, leader);
     session.set_player_battleground_type_id_like_cpp(1);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "bye"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "bye")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("invite restricted result")),
@@ -392,9 +394,7 @@ async fn party_uninvite_disband_sends_destroyed_party_update_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "bye"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "bye")).await;
 
     // C++ `Group::RemoveMember` disbands a two-member group instead of
     // keeping it alive (`Group.cpp:660-663`).
@@ -473,9 +473,7 @@ async fn party_uninvite_non_leader_rejects_with_cpp_result() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "bye"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "bye")).await;
 
     let result = send_rx.try_recv().expect("party command result");
     assert_eq!(
@@ -522,9 +520,7 @@ async fn party_uninvite_removes_pending_group_invite_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "revoked"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "revoked")).await;
 
     assert!(
         pending_invites.get(&target).is_none(),
@@ -683,9 +679,7 @@ async fn raid_target_symbol_out_of_range_does_not_mutate_or_fanout_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 8, None))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 8, None)).await;
 
     assert_eq!(
         group_registry.get(&group_guid).unwrap().target_icons,
@@ -731,9 +725,7 @@ async fn raid_target_non_raid_regular_member_can_set_icon_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 3, None))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 3, None)).await;
 
     assert_eq!(
         group_registry.get(&group_guid).unwrap().target_icons[3],
@@ -791,9 +783,7 @@ async fn raid_target_raid_regular_member_rejected_but_assistant_allowed_like_cpp
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 4, None))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 4, None)).await;
     assert_eq!(
         group_registry.get(&group_guid).unwrap().target_icons[4],
         wow_social::group::EMPTY_TARGET_ICON_RAW_LIKE_CPP
@@ -810,9 +800,7 @@ async fn raid_target_raid_regular_member_rejected_but_assistant_allowed_like_cpp
             wow_social::group::MEMBER_FLAG_ASSISTANT_LIKE_CPP,
         )
         .unwrap();
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 4, None))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 4, None)).await;
     assert_eq!(
         group_registry.get(&group_guid).unwrap().target_icons[4],
         target.to_raw_bytes()
@@ -852,9 +840,7 @@ async fn raid_target_duplicate_target_clears_old_icon_before_final_update_like_c
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(target, 5, None))
-        .await;
+    update_raid_target(&mut session, update_raid_target_packet(target, 5, None)).await;
 
     let first = leader_rx.try_recv().expect("clear old icon update");
     let mut first_pkt = WorldPacket::from_bytes(&first);
@@ -954,9 +940,11 @@ async fn party_invite_pending_invitee_cannot_hijack_uncreated_or_created_group_l
     b_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     // 1. Leader invites A (uncreated pending group).
-    leader_session
-        .handle_party_invite(party_invite_packet(invitee_a, "Player102", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(invitee_a, "Player102", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("leader ok")),
         (0, party_result::OK, "Player102".to_owned())
@@ -967,17 +955,21 @@ async fn party_invite_pending_invitee_cannot_hijack_uncreated_or_created_group_l
     )));
 
     // 2. Pending invitee A cannot invite B into the uncreated group (C++ GroupHandler.cpp:140 silent return).
-    a_session
-        .handle_party_invite(party_invite_packet(invitee_b, "Player103", None, 0))
-        .await;
+    party_invite(
+        &mut a_session,
+        party_invite_packet(invitee_b, "Player103", None, 0),
+    )
+    .await;
     assert!(a_send_rx.try_recv().is_err());
     assert!(b_rx.try_recv().is_err());
     assert!(pending_invites.get(&invitee_b).is_none());
 
     // 3. Leader can invite B into the same pending group.
-    leader_session
-        .handle_party_invite(party_invite_packet(invitee_b, "Player103", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(invitee_b, "Player103", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("leader ok B")),
         (0, party_result::OK, "Player103".to_owned())
@@ -995,16 +987,20 @@ async fn party_invite_pending_invitee_cannot_hijack_uncreated_or_created_group_l
     );
 
     // 4. A accepts -> group is created and B's pending invite promotes to the created group.
-    a_session
-        .handle_party_invite_response(party_invite_response_packet(true, Some(0), None))
-        .await;
+    party_invite_response(
+        &mut a_session,
+        party_invite_response_packet(true, Some(0), None),
+    )
+    .await;
     let promoted = pending_invites.get(&invitee_b).expect("B promoted invite");
     assert!(promoted.group_guid.is_some());
 
     // 5. Pending invitee B of an already-created group trying to invite C gets ERR_NOT_LEADER with empty name.
-    b_session
-        .handle_party_invite(party_invite_packet(invitee_c, "Player104", None, 0))
-        .await;
+    party_invite(
+        &mut b_session,
+        party_invite_packet(invitee_c, "Player104", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&b_send_rx.try_recv().expect("B not leader")),
         (0, party_result::NOT_LEADER, String::new())
@@ -1047,9 +1043,11 @@ async fn party_invite_not_leader_and_group_full_send_empty_name_like_cpp() {
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     member_session.set_player_registry(Arc::clone(&player_registry));
     member_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
-    member_session
-        .handle_party_invite(party_invite_packet(target, "Player206", None, 0))
-        .await;
+    party_invite(
+        &mut member_session,
+        party_invite_packet(target, "Player206", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&member_send_rx.try_recv().expect("not leader")),
         (0, party_result::NOT_LEADER, String::new())
@@ -1071,9 +1069,11 @@ async fn party_invite_not_leader_and_group_full_send_empty_name_like_cpp() {
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     leader_session.set_player_registry(Arc::clone(&player_registry));
     leader_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
-    leader_session
-        .handle_party_invite(party_invite_packet(target, "Player206", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(target, "Player206", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("group full")),
         (0, party_result::GROUP_FULL, String::new())
@@ -1123,9 +1123,11 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
     a_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     // 1. Different casing in CMSG_PARTY_INVITE resolves to canonical target name in PartyCommandResult.
-    leader_session
-        .handle_party_invite(party_invite_packet(target_a, "pLaYeR302", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(target_a, "pLaYeR302", None, 0),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("canonical ok")),
         (0, party_result::OK, "Player302".to_owned())
@@ -1133,9 +1135,11 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
     let _ = recv_dispatched_packet(&a_rx, "target A invite");
 
     // 2. Decline sends SMSG_GROUP_DECLINE to leader and cleans up pending group (leader + target_a).
-    a_session
-        .handle_party_invite_response(party_invite_response_packet(false, Some(0), None))
-        .await;
+    party_invite_response(
+        &mut a_session,
+        party_invite_response_packet(false, Some(0), None),
+    )
+    .await;
     let decline_bytes = recv_dispatched_packet(&leader_rx, "SMSG_GROUP_DECLINE");
     let mut decline_pkt = WorldPacket::from_bytes(&decline_bytes);
     assert_eq!(
@@ -1148,20 +1152,26 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
     // 3. Re-invite A and B into uncreated pending group:
     //    - Uninvite before group creation returns ERR_NOT_IN_GROUP (Player::CanUninviteFromGroup, Player.cpp:25119)
     //    - Leader LeaveGroup cancels all pending invites and returns PARTY_OP_LEAVE OK (GroupHandler.cpp:355-359)
-    leader_session
-        .handle_party_invite(party_invite_packet(target_a, "Player302", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(target_a, "Player302", None, 0),
+    )
+    .await;
     let _ = leader_send_rx.try_recv().expect("ok A");
     let _ = recv_dispatched_packet(&a_rx, "invite A");
-    leader_session
-        .handle_party_invite(party_invite_packet(target_b, "Player303", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(target_b, "Player303", None, 0),
+    )
+    .await;
     let _ = leader_send_rx.try_recv().expect("ok B");
     let _ = recv_dispatched_packet(&b_rx, "invite B");
 
-    leader_session
-        .handle_party_uninvite(party_uninvite_packet(target_a, Some(0), ""))
-        .await;
+    party_uninvite(
+        &mut leader_session,
+        party_uninvite_packet(target_a, Some(0), ""),
+    )
+    .await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("uninvite not in group")),
         (1, party_result::NOT_IN_GROUP, String::new())
@@ -1169,9 +1179,7 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
     assert!(pending_invites.get(&target_a).is_some());
     assert!(pending_invites.get(&target_b).is_some());
 
-    leader_session
-        .handle_leave_group(leave_group_packet(Some(0)))
-        .await;
+    leave_group(&mut leader_session, leave_group_packet(Some(0))).await;
     assert_eq!(
         decode_party_command_result(&leader_send_rx.try_recv().expect("leave pending ok")),
         (2, party_result::OK, String::new())
@@ -1189,16 +1197,20 @@ async fn party_invite_canonical_name_decline_uninvite_and_pending_leader_leave_l
     leader_session
         .social
         .set_group_guid_for_test_like_cpp(Some(created_group_guid));
-    leader_session
-        .handle_party_invite(party_invite_packet(target_b, "Player303", None, 0))
-        .await;
+    party_invite(
+        &mut leader_session,
+        party_invite_packet(target_b, "Player303", None, 0),
+    )
+    .await;
     let _ = leader_send_rx.try_recv().expect("ok B existing group");
     let _ = recv_dispatched_packet(&b_rx, "invite B existing group");
     assert!(pending_invites.get(&target_b).is_some());
 
-    leader_session
-        .handle_party_uninvite(party_uninvite_packet(target_b, Some(0), ""))
-        .await;
+    party_uninvite(
+        &mut leader_session,
+        party_uninvite_packet(target_b, Some(0), ""),
+    )
+    .await;
     assert!(pending_invites.get(&target_b).is_none());
     assert!(leader_send_rx.try_recv().is_err());
     assert!(group_registry.get(&created_group_guid).is_some());
@@ -1229,9 +1241,11 @@ async fn party_invite_response_missing_leader_clears_all_pending_invites_like_cp
     a_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     // Leader is not online in player_registry -> GroupHandler.cpp:223 clears all pending invites.
-    a_session
-        .handle_party_invite_response(party_invite_response_packet(true, Some(0), None))
-        .await;
+    party_invite_response(
+        &mut a_session,
+        party_invite_response_packet(true, Some(0), None),
+    )
+    .await;
     assert!(pending_invites.get(&leader).is_none());
     assert!(pending_invites.get(&target_a).is_none());
     assert!(pending_invites.get(&target_b).is_none());
@@ -1274,23 +1288,19 @@ async fn party_invite_instance_category_mismatch_and_disband_category_preservati
     invitee_session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
     // 1. Mismatched party_index (HOME instead of INSTANCE) is ignored and keeps invite pending.
-    invitee_session
-        .handle_party_invite_response(party_invite_response_packet(
-            true,
-            Some(GROUP_CATEGORY_HOME_LIKE_CPP),
-            None,
-        ))
-        .await;
+    party_invite_response(
+        &mut invitee_session,
+        party_invite_response_packet(true, Some(GROUP_CATEGORY_HOME_LIKE_CPP), None),
+    )
+    .await;
     assert_eq!(pending_invites.get(&invitee), Some(invite));
 
     // 2. Matching party_index creates the group with GROUP_CATEGORY_INSTANCE.
-    invitee_session
-        .handle_party_invite_response(party_invite_response_packet(
-            true,
-            Some(instance_category),
-            None,
-        ))
-        .await;
+    party_invite_response(
+        &mut invitee_session,
+        party_invite_response_packet(true, Some(instance_category), None),
+    )
+    .await;
     let group_guid = group_registry
         .member_group_state_like_cpp(invitee)
         .expect("instance group created")
@@ -1312,9 +1322,11 @@ async fn party_invite_instance_category_mismatch_and_disband_category_preservati
     assert_eq!(join_cmd.category, instance_category);
 
     // 3. Invitee leaves the instance group -> disband propagates GROUP_CATEGORY_INSTANCE to leader.
-    invitee_session
-        .handle_leave_group(leave_group_packet(Some(instance_category)))
-        .await;
+    leave_group(
+        &mut invitee_session,
+        leave_group_packet(Some(instance_category)),
+    )
+    .await;
     let removal_cmd = std::iter::from_fn(|| leader_observed_rx.try_recv().ok())
         .find_map(|cmd| match cmd {
             SessionCommand::ApplyGroupRemovalLikeCpp(cmd) => Some(cmd),

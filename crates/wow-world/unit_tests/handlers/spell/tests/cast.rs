@@ -10,9 +10,7 @@ async fn cancel_cast_clears_matching_active_cast_like_cpp() {
     let cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 7);
     install_active_spell_cast(&mut session, 12_345, cast_id);
 
-    session
-        .handle_cancel_cast(cancel_cast_packet(cast_id, 12_345))
-        .await;
+    cancel_cast(&mut session, cancel_cast_packet(cast_id, 12_345)).await;
 
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
 }
@@ -24,9 +22,7 @@ async fn cancel_cast_also_cancels_pending_spell_request_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
     install_pending_spell_cast_request(&mut session, 67_890, pending_cast_id);
 
-    session
-        .handle_cancel_cast(cancel_cast_packet(active_cast_id, 12_345))
-        .await;
+    cancel_cast(&mut session, cancel_cast_packet(active_cast_id, 12_345)).await;
 
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
@@ -44,9 +40,7 @@ async fn cancel_cast_mismatched_spell_preserves_active_cast_like_cpp() {
     let cast_id = ObjectGuid::create_world_object(HighGuid::Cast, 0, 1, 0, 0, 1, 7);
     install_active_spell_cast(&mut session, 12_345, cast_id);
 
-    session
-        .handle_cancel_cast(cancel_cast_packet(cast_id, 67_890))
-        .await;
+    cancel_cast(&mut session, cancel_cast_packet(cast_id, 67_890)).await;
 
     assert_eq!(
         session
@@ -64,9 +58,7 @@ async fn cancel_cast_mismatch_cancels_pending_but_preserves_active_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
     install_pending_spell_cast_request(&mut session, 67_890, pending_cast_id);
 
-    session
-        .handle_cancel_cast(cancel_cast_packet(active_cast_id, 54_321))
-        .await;
+    cancel_cast(&mut session, cancel_cast_packet(active_cast_id, 54_321)).await;
 
     assert_eq!(
         session

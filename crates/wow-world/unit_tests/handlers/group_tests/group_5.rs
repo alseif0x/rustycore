@@ -33,9 +33,7 @@ async fn minimap_ping_party_index_instance_does_not_fanout_home_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(1.0, 2.0, Some(1)))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(1.0, 2.0, Some(1))).await;
 
     assert!(
         sender_rx.try_recv().is_err(),
@@ -79,9 +77,7 @@ async fn initiate_role_poll_uses_resolved_group_category_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_initiate_role_poll(initiate_role_poll_packet(Some(1)))
-        .await;
+    initiate_role_poll(&mut session, initiate_role_poll_packet(Some(1))).await;
 
     for sent in [
         leader_rx.try_recv().expect("leader role poll inform"),

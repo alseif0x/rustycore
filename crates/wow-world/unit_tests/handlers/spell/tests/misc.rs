@@ -15,9 +15,7 @@ async fn cancel_channelling_interrupts_matching_player_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_channelling(cancel_channelling_packet(12_345, 40))
-        .await;
+    cancel_channelling(&mut session, cancel_channelling_packet(12_345, 40)).await;
 
     assert_eq!(canonical_channeled_spell_id(&mut session), None);
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
@@ -34,9 +32,7 @@ async fn cancel_channelling_mismatched_spell_preserves_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_channelling(cancel_channelling_packet(67_890, 40))
-        .await;
+    cancel_channelling(&mut session, cancel_channelling_packet(67_890, 40)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -62,9 +58,7 @@ async fn cancel_channelling_zero_spell_preserves_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_channelling(cancel_channelling_packet(0, 40))
-        .await;
+    cancel_channelling(&mut session, cancel_channelling_packet(0, 40)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -90,9 +84,7 @@ async fn cancel_channelling_missing_spellinfo_preserves_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_channelling(cancel_channelling_packet(12_345, 40))
-        .await;
+    cancel_channelling(&mut session, cancel_channelling_packet(12_345, 40)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -115,9 +107,7 @@ async fn cancel_queued_spell_clears_only_pending_request_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, active_cast_id);
     install_pending_spell_cast_request(&mut session, 67_890, pending_cast_id);
 
-    session
-        .handle_cancel_queued_spell(WorldPacket::new_empty())
-        .await;
+    cancel_queued_spell(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(
         session
@@ -140,9 +130,7 @@ async fn cancel_queued_spell_clears_only_pending_request_like_cpp() {
 async fn cancel_queued_spell_without_pending_request_is_silent_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_cancel_queued_spell(WorldPacket::new_empty())
-        .await;
+    cancel_queued_spell(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.is_empty());
 }
@@ -150,15 +138,9 @@ async fn cancel_queued_spell_without_pending_request_is_silent_like_cpp() {
 async fn cancel_empty_spell_handlers_stay_silent_without_runtime_slots_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_cancel_auto_repeat_spell(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_cancel_growth_aura(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_cancel_mount_aura(WorldPacket::new_empty())
-        .await;
+    cancel_auto_repeat_spell(&mut session, WorldPacket::new_empty()).await;
+    cancel_growth_aura(&mut session, WorldPacket::new_empty()).await;
+    cancel_mount_aura(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.is_empty());
 }

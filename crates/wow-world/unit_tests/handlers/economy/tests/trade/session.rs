@@ -25,9 +25,7 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
     );
     source_session.set_player_registry(registry);
 
-    source_session
-        .handle_cancel_trade(WorldPacket::new_empty())
-        .await;
+    cancel_trade(&mut source_session, WorldPacket::new_empty()).await;
     partner_session
         .process_represented_session_commands_like_cpp()
         .await;
@@ -65,7 +63,7 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
 async fn accept_trade_without_active_trade_is_noop_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session.handle_accept_trade(accept_trade_packet(0)).await;
+    accept_trade(&mut session, accept_trade_packet(0)).await;
 
     assert!(!session.represented_trade_accepted_like_cpp());
     assert!(send_rx.try_recv().is_err());
@@ -91,9 +89,7 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
     );
     source_session.set_player_registry(registry);
 
-    source_session
-        .handle_busy_trade(WorldPacket::new_empty())
-        .await;
+    busy_trade(&mut source_session, WorldPacket::new_empty()).await;
     partner_session
         .process_represented_session_commands_like_cpp()
         .await;
@@ -147,9 +143,7 @@ async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
     );
     source_session.set_player_registry(registry);
 
-    source_session
-        .handle_begin_trade(WorldPacket::new_empty())
-        .await;
+    begin_trade(&mut source_session, WorldPacket::new_empty()).await;
     partner_session
         .process_represented_session_commands_like_cpp()
         .await;
@@ -202,9 +196,7 @@ async fn ignore_trade_cancels_partner_represented_trade_like_cpp() {
     );
     source_session.set_player_registry(registry);
 
-    source_session
-        .handle_ignore_trade(WorldPacket::new_empty())
-        .await;
+    ignore_trade(&mut source_session, WorldPacket::new_empty()).await;
     partner_session
         .process_represented_session_commands_like_cpp()
         .await;

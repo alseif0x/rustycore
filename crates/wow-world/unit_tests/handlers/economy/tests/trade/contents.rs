@@ -17,12 +17,12 @@ const TRADE_UPDATED: u16 = ServerOpcodes::TradeUpdated as u16;
 
 pub(super) async fn open_pair() -> TradePairLikeCpp {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 1, 10, false);
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -109,9 +109,7 @@ async fn set_trade_item_resets_both_acceptances_and_updates_trader_like_cpp() {
     insert_trade_item(&mut pair.source, pair.source_guid, 35, item_guid, 700);
     accept_both(&mut pair);
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(2, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(2, 255, 35)).await;
     let (source, partner) = drain(&mut pair).await;
 
     let state = trade(&pair.source);
@@ -142,12 +140,8 @@ async fn set_trade_item_refusals_cancel_without_client_state_like_cpp() {
 
     // Invalid trade slot and missing item: CANCELLED before
     // UpdateClientStateIndex.
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(7, 255, 35))
-        .await;
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(1, 255, 36))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(7, 255, 35)).await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(1, 255, 36)).await;
     let (source, partner) = drain(&mut pair).await;
     assert_eq!(source.len(), 2);
     assert!(
@@ -158,14 +152,10 @@ async fn set_trade_item_refusals_cancel_without_client_state_like_cpp() {
     assert!(partner.is_empty());
     assert_eq!(trade(&pair.source).client_state_index, 1);
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(1, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(1, 255, 35)).await;
     let _ = drain(&mut pair).await;
     // The same item in a second slot.
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(3, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(3, 255, 35)).await;
     let (source, _) = drain(&mut pair).await;
     assert_eq!(source.len(), 1);
     assert_eq!(status(&source[0]), TRADE_STATUS_CANCELLED_LIKE_CPP);
@@ -190,17 +180,13 @@ async fn set_trade_item_soulbound_item_is_cancelled_like_cpp() {
         })
         .unwrap();
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let (source, partner) = drain(&mut pair).await;
     assert_eq!(status(&source[0]), TRADE_STATUS_CANCELLED_LIKE_CPP);
     assert!(partner.is_empty());
 
     // The non-traded slot skips CanBeTraded and IsBindedNotWith.
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(6, 255, 35)).await;
     let (source, _) = drain(&mut pair).await;
     assert_eq!(status(&source[0]), TRADE_STATUS_UNACCEPTED_LIKE_CPP);
     assert_eq!(trade(&pair.source).items[6], Some(item_guid));
@@ -210,12 +196,8 @@ async fn set_trade_item_soulbound_item_is_cancelled_like_cpp() {
 async fn clear_trade_item_follows_cpp_like_cpp() {
     let mut pair = open_pair().await;
     // An invalid and an empty slot only advance the client state.
-    pair.source
-        .handle_clear_trade_item(clear_trade_item_packet(7))
-        .await;
-    pair.source
-        .handle_clear_trade_item(clear_trade_item_packet(2))
-        .await;
+    clear_trade_item(&mut pair.source, clear_trade_item_packet(7)).await;
+    clear_trade_item(&mut pair.source, clear_trade_item_packet(2)).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(source.is_empty() && partner.is_empty());
     assert_eq!(trade(&pair.source).client_state_index, 3);
@@ -223,14 +205,10 @@ async fn clear_trade_item_follows_cpp_like_cpp() {
 
     let item_guid = ObjectGuid::create_item(1, 1234);
     insert_trade_item(&mut pair.source, pair.source_guid, 35, item_guid, 700);
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(2, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(2, 255, 35)).await;
     let _ = drain(&mut pair).await;
     accept_both(&mut pair);
-    pair.source
-        .handle_clear_trade_item(clear_trade_item_packet(2))
-        .await;
+    clear_trade_item(&mut pair.source, clear_trade_item_packet(2)).await;
     let (source, partner) = drain(&mut pair).await;
     assert_eq!(trade(&pair.source).items[2], None);
     assert!(!trade(&pair.partner).accepted);
@@ -245,16 +223,12 @@ async fn set_trade_gold_follows_trade_data_set_money_like_cpp() {
     assert!(set_player_gold(&mut pair.source, 100));
 
     // The same amount (0): only the client state advances.
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(0))
-        .await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(0)).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(source.is_empty() && partner.is_empty());
 
     // Not enough money: FAILED / NOT_ENOUGH_MONEY to the owner only.
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(500))
-        .await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(500)).await;
     let (source, partner) = drain(&mut pair).await;
     assert_eq!(status(&source[0]), TRADE_STATUS_FAILED_LIKE_CPP);
     assert_eq!(
@@ -265,9 +239,7 @@ async fn set_trade_gold_follows_trade_data_set_money_like_cpp() {
     assert_eq!(trade(&pair.source).money, 0);
 
     accept_both(&mut pair);
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(60))
-        .await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(60)).await;
     let (source, partner) = drain(&mut pair).await;
     let state = trade(&pair.source);
     assert_eq!((state.money, state.client_state_index), (60, 4));
@@ -284,9 +256,7 @@ async fn set_trade_spell_updates_both_views_like_cpp() {
     let cast_item = ObjectGuid::create_item(1, 1234);
     insert_trade_item(&mut pair.source, pair.source_guid, 35, cast_item, 700);
 
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7418, 255, 35))
-        .await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7418, 255, 35)).await;
     let (source, partner) = drain(&mut pair).await;
     let state = trade(&pair.source);
     assert_eq!(
@@ -305,14 +275,10 @@ async fn set_trade_spell_updates_both_views_like_cpp() {
     assert_eq!(trade_updated_header(&partner[1]).0, 1);
 
     // The same spell and cast item is a no-op; an unknown spell clears it.
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7418, 255, 35))
-        .await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7418, 255, 35)).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(source.is_empty() && partner.is_empty());
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(9999, 255, 255))
-        .await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(9999, 255, 255)).await;
     let _ = drain(&mut pair).await;
     assert_eq!(trade(&pair.source).spell_id, 0);
 }
@@ -329,9 +295,7 @@ async fn non_traded_slot_change_clears_trader_spell_like_cpp() {
     let item_guid = ObjectGuid::create_item(1, 1234);
     insert_trade_item(&mut pair.source, pair.source_guid, 35, item_guid, 700);
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(6, 255, 35)).await;
     let (_, partner) = drain(&mut pair).await;
     assert_eq!(trade(&pair.partner).spell_id, 0);
     // Our SetItem (UNACCEPTED + our view), then the trader's SetSpell(0):
@@ -344,9 +308,7 @@ async fn non_traded_slot_change_clears_trader_spell_like_cpp() {
 async fn unaccept_trade_notifies_only_the_trader_like_cpp() {
     let mut pair = open_pair().await;
     accept_both(&mut pair);
-    pair.source
-        .handle_unaccept_trade(WorldPacket::new_empty())
-        .await;
+    unaccept_trade(&mut pair.source, WorldPacket::new_empty()).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(!trade(&pair.source).accepted);
     assert!(trade(&pair.partner).accepted);
@@ -359,18 +321,18 @@ async fn accept_trade_checks_the_traders_server_state_index_like_cpp() {
     let mut pair = open_pair().await;
     let partner_index = trade(&pair.partner).server_state_index;
 
-    pair.source
-        .handle_accept_trade(accept_trade_packet(partner_index.wrapping_add(1)))
-        .await;
+    accept_trade(
+        &mut pair.source,
+        accept_trade_packet(partner_index.wrapping_add(1)),
+    )
+    .await;
     let (source, partner) = drain(&mut pair).await;
     assert!(!trade(&pair.source).accepted);
     assert_eq!(status(&source[0]), TRADE_STATUS_STATE_CHANGED_LIKE_CPP);
     assert_eq!(status(&source[1]), TRADE_STATUS_UNACCEPTED_LIKE_CPP);
     assert!(partner.is_empty());
 
-    pair.source
-        .handle_accept_trade(accept_trade_packet(partner_index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(partner_index)).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(trade(&pair.source).accepted);
     assert!(source.is_empty());
@@ -404,9 +366,7 @@ async fn set_trade_item_bop_tradeable_not_for_trader_is_not_on_taplist_like_cpp(
         item.set_binding(true);
         item.set_soulbound_tradeable([stranger]);
     });
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(4, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(4, 255, 35)).await;
     let (source, partner) = drain(&mut pair).await;
     assert_eq!(
         &source[0][2..],
@@ -425,9 +385,7 @@ async fn set_trade_item_bop_tradeable_not_for_trader_is_not_on_taplist_like_cpp(
     with_item(&mut pair, item_guid, |item| {
         item.set_soulbound_tradeable([partner_guid])
     });
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(4, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(4, 255, 35)).await;
     let _ = drain(&mut pair).await;
     assert_eq!(trade(&pair.source).items[4], Some(item_guid));
 }
@@ -439,9 +397,7 @@ async fn set_trade_item_looted_items_are_cancelled_like_cpp() {
     let item_guid = ObjectGuid::create_item(1, 1234);
     insert_trade_item(&mut pair.source, pair.source_guid, 35, item_guid, 700);
     with_item(&mut pair, item_guid, |item| item.set_loot_generated(true));
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let (source, _) = drain(&mut pair).await;
     assert_eq!(status(&source[0]), TRADE_STATUS_CANCELLED_LIKE_CPP);
 
@@ -449,9 +405,7 @@ async fn set_trade_item_looted_items_are_cancelled_like_cpp() {
     let mut pair = open_pair().await;
     insert_trade_item(&mut pair.source, pair.source_guid, 35, item_guid, 700);
     pair.source.loot.set_active_loot_guid(item_guid);
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let (source, _) = drain(&mut pair).await;
     assert_eq!(status(&source[0]), TRADE_STATUS_CANCELLED_LIKE_CPP);
     assert_eq!(trade(&pair.source).items[0], None);
@@ -460,21 +414,17 @@ async fn set_trade_item_looted_items_are_cancelled_like_cpp() {
 #[tokio::test]
 async fn partner_statuses_carry_the_same_bnet_flag_like_cpp() {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 1, 10, true);
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     let _ = drain(&mut pair).await;
     accept_both(&mut pair);
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(0))
-        .await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(0)).await;
     assert!(set_player_gold(&mut pair.source, 100));
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(10))
-        .await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(10)).await;
     let (source, partner) = drain(&mut pair).await;
     // UNACCEPTED to ourselves and to the trader, both flagged.
     assert_eq!(source[0][2], 0x80 | (TRADE_STATUS_UNACCEPTED_LIKE_CPP << 2));
@@ -484,9 +434,7 @@ async fn partner_statuses_carry_the_same_bnet_flag_like_cpp() {
     );
 
     let index = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(index)).await;
     let (_, partner) = drain(&mut pair).await;
     assert_eq!(partner[0][2], 0x80 | (TRADE_STATUS_ACCEPTED_LIKE_CPP << 2));
 }

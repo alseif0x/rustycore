@@ -67,9 +67,11 @@ async fn party_invite_closed_command_channel_rolls_back_pending_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::new(GroupRegistry::default()), Arc::clone(&pending));
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("failed invite result")),
@@ -101,9 +103,7 @@ async fn lfg_uninvite_target_loot_rolls_returns_code_without_removal_like_cpp() 
     player_registry.register_or_replace(target, target_info, Default::default());
     session.set_player_registry(player_registry);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("loot rolls result")),
@@ -134,9 +134,11 @@ async fn set_loot_method_is_represented_noop_like_this_cpp_branch() {
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_loot_method(set_loot_method_packet(true, 0, requested_master, 4))
-        .await;
+    set_loot_method(
+        &mut session,
+        set_loot_method_packet(true, 0, requested_master, 4),
+    )
+    .await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert_eq!(group.loot_method, 2);
@@ -149,16 +151,12 @@ async fn opt_out_of_loot_sets_pass_on_group_loot_like_cpp() {
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     assert!(!session.loot.pass_on_group_loot_for_test_like_cpp());
 
-    session
-        .handle_opt_out_of_loot(opt_out_of_loot_packet(true))
-        .await;
+    opt_out_of_loot(&mut session, opt_out_of_loot_packet(true)).await;
 
     assert!(session.loot.pass_on_group_loot_for_test_like_cpp());
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_opt_out_of_loot(opt_out_of_loot_packet(false))
-        .await;
+    opt_out_of_loot(&mut session, opt_out_of_loot_packet(false)).await;
 
     assert!(!session.loot.pass_on_group_loot_for_test_like_cpp());
     assert!(send_rx.try_recv().is_err());
@@ -167,9 +165,7 @@ async fn opt_out_of_loot_sets_pass_on_group_loot_like_cpp() {
 async fn opt_out_of_loot_without_loaded_player_is_ignored_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();
 
-    session
-        .handle_opt_out_of_loot(opt_out_of_loot_packet(true))
-        .await;
+    opt_out_of_loot(&mut session, opt_out_of_loot_packet(true)).await;
 
     assert!(!session.loot.pass_on_group_loot_for_test_like_cpp());
     assert!(send_rx.try_recv().is_err());
@@ -180,9 +176,7 @@ async fn random_roll_without_group_sends_to_self_like_cpp() {
     let sender = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(sender));
 
-    session
-        .handle_random_roll(random_roll_packet(1, 100, None))
-        .await;
+    random_roll(&mut session, random_roll_packet(1, 100, None)).await;
 
     let sent = send_rx
         .try_recv()
@@ -217,9 +211,7 @@ async fn random_roll_ignores_party_index_for_home_group_lookup_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_random_roll(random_roll_packet(1, 2, Some(1)))
-        .await;
+    random_roll(&mut session, random_roll_packet(1, 2, Some(1))).await;
 
     assert!(
         sender_rx.try_recv().is_ok(),
@@ -235,12 +227,8 @@ async fn random_roll_rejects_invalid_bounds_like_cpp() {
     let (mut session, send_rx) = make_session_with_send();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
 
-    session
-        .handle_random_roll(random_roll_packet(100, 1, None))
-        .await;
-    session
-        .handle_random_roll(random_roll_packet(1, 1_000_001, None))
-        .await;
+    random_roll(&mut session, random_roll_packet(100, 1, None)).await;
+    random_roll(&mut session, random_roll_packet(1, 1_000_001, None)).await;
 
     assert!(send_rx.try_recv().is_err());
 }

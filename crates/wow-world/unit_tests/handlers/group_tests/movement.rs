@@ -48,9 +48,7 @@ async fn party_uninvite_leader_queues_remote_remove_member_cleanup_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "bye"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "bye")).await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert!(!group.members.contains(&target));

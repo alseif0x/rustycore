@@ -774,7 +774,7 @@ async fn accept_invite_to_raid_group_triggers_visible_gameobject_refresh_like_cp
     pkt.write_bit(false);
     pkt.flush_bits();
     pkt.reset_read();
-    session.handle_party_invite_response(pkt).await;
+    party_invite_response(&mut session, pkt).await;
 
     assert_eq!(
         session.social.group_guid_for_test_like_cpp(),

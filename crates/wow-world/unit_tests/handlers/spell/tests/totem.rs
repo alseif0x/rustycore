@@ -12,9 +12,7 @@ async fn totem_destroyed_despawns_matching_totem_like_cpp() {
     let (player_guid, totem_guid) =
         install_canonical_totem_for_session(&mut session, &canonical, slot, true);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(2, totem_guid))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(2, totem_guid)).await;
 
     assert!(!canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(
@@ -31,9 +29,7 @@ async fn totem_destroyed_empty_guid_matches_slot_totem_like_cpp() {
     let (player_guid, totem_guid) =
         install_canonical_totem_for_session(&mut session, &canonical, slot, true);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(1, ObjectGuid::EMPTY))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(1, ObjectGuid::EMPTY)).await;
 
     assert!(!canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(
@@ -51,9 +47,7 @@ async fn totem_destroyed_mismatched_guid_preserves_totem_like_cpp() {
         install_canonical_totem_for_session(&mut session, &canonical, slot, true);
     let other_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 901);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(0, other_guid))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(0, other_guid)).await;
 
     assert!(canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(
@@ -73,9 +67,7 @@ async fn totem_destroyed_remote_control_preserves_totem_like_cpp() {
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 902);
     session.set_player_moved_unit_guid_like_cpp(controlled_guid);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(0, totem_guid))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(0, totem_guid)).await;
 
     assert!(canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(
@@ -92,9 +84,7 @@ async fn totem_destroyed_out_of_range_slot_preserves_totem_like_cpp() {
     let (player_guid, totem_guid) =
         install_canonical_totem_for_session(&mut session, &canonical, slot, true);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(4, totem_guid))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(4, totem_guid)).await;
 
     assert!(canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(
@@ -111,9 +101,7 @@ async fn totem_destroyed_non_totem_creature_preserves_slot_like_cpp() {
     let (player_guid, totem_guid) =
         install_canonical_totem_for_session(&mut session, &canonical, slot, false);
 
-    session
-        .handle_totem_destroyed(totem_destroyed_packet(0, totem_guid))
-        .await;
+    totem_destroyed(&mut session, totem_destroyed_packet(0, totem_guid)).await;
 
     assert!(canonical_creature_exists(&canonical, totem_guid));
     assert_eq!(

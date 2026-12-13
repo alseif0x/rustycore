@@ -108,19 +108,13 @@ async fn trade_accept_executes_permanent_enchant_and_decrements_cast_item_like_c
         .unwrap();
 
     // Partner puts target item in TRADE_SLOT_NONTRADED (slot 6); source proposes enchant with cast item.
-    pair.partner
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7418, 255, 35))
-        .await;
+    set_trade_item(&mut pair.partner, set_trade_item_packet(6, 255, 35)).await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7418, 255, 35)).await;
     let _ = drain(&mut pair).await;
 
     // Partner accepts first, then source accepts as coordinator.
     let partner_idx = trade(&pair.source).server_state_index;
-    pair.partner
-        .handle_accept_trade(accept_trade_packet(partner_idx))
-        .await;
+    accept_trade(&mut pair.partner, accept_trade_packet(partner_idx)).await;
     let _ = drain(&mut pair).await;
 
     accept_as_coordinator(&mut pair).await;
@@ -232,18 +226,12 @@ async fn trade_accept_executes_temporary_enchant_and_removes_last_cast_item_like
     insert_trade_item(&mut pair.source, pair.source_guid, 35, cast_item, 700);
     insert_trade_item(&mut pair.partner, pair.partner_guid, 35, target_item, 701);
 
-    pair.partner
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7419, 255, 35))
-        .await;
+    set_trade_item(&mut pair.partner, set_trade_item_packet(6, 255, 35)).await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7419, 255, 35)).await;
     let _ = drain(&mut pair).await;
 
     let partner_idx = trade(&pair.source).server_state_index;
-    pair.partner
-        .handle_accept_trade(accept_trade_packet(partner_idx))
-        .await;
+    accept_trade(&mut pair.partner, accept_trade_packet(partner_idx)).await;
     let _ = drain(&mut pair).await;
 
     accept_as_coordinator(&mut pair).await;
@@ -284,19 +272,13 @@ async fn trade_accept_check_cast_failure_sends_cast_failed_and_keeps_trade_open_
     let target_item = ObjectGuid::create_item(1, 2201);
     insert_trade_item(&mut pair.partner, pair.partner_guid, 35, target_item, 701);
 
-    pair.partner
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7418, 255, 255))
-        .await;
+    set_trade_item(&mut pair.partner, set_trade_item_packet(6, 255, 35)).await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7418, 255, 255)).await;
     let _ = drain(&mut pair).await;
 
     // Partner accepts, then source becomes stunned before accepting.
     let partner_idx = trade(&pair.source).server_state_index;
-    pair.partner
-        .handle_accept_trade(accept_trade_packet(partner_idx))
-        .await;
+    accept_trade(&mut pair.partner, accept_trade_packet(partner_idx)).await;
     let _ = drain(&mut pair).await;
 
     pair.source
@@ -309,9 +291,7 @@ async fn trade_accept_check_cast_failure_sends_cast_failed_and_keeps_trade_open_
         .unwrap();
 
     let source_idx = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(source_idx))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(source_idx)).await;
     let (source_pkts, partner_pkts) = drain(&mut pair).await;
 
     // Trade stays open (not committed, not cancelled), accept process cleared, spell reset to 0.
@@ -362,21 +342,15 @@ async fn trade_accept_pre_check_failure_clears_spell_without_cast_failed_or_canc
     );
 
     // Partner has NO non-traded item; source proposes enchant spell anyway.
-    pair.source
-        .handle_set_trade_spell(set_trade_spell_packet(7418, 255, 255))
-        .await;
+    set_trade_spell(&mut pair.source, set_trade_spell_packet(7418, 255, 255)).await;
     let _ = drain(&mut pair).await;
 
     let partner_idx = trade(&pair.source).server_state_index;
-    pair.partner
-        .handle_accept_trade(accept_trade_packet(partner_idx))
-        .await;
+    accept_trade(&mut pair.partner, accept_trade_packet(partner_idx)).await;
     let _ = drain(&mut pair).await;
 
     let source_idx = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(source_idx))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(source_idx)).await;
     let (source_pkts, partner_pkts) = drain(&mut pair).await;
 
     assert!(port.requests.lock().unwrap().is_empty());
@@ -423,19 +397,13 @@ async fn trade_accept_executes_partner_side_prismatic_enchant_through_mirrored_c
         701,
     );
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(6, 255, 35))
-        .await;
-    pair.partner
-        .handle_set_trade_spell(set_trade_spell_packet(55628, 255, 255))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(6, 255, 35)).await;
+    set_trade_spell(&mut pair.partner, set_trade_spell_packet(55628, 255, 255)).await;
     let _ = drain(&mut pair).await;
 
     // Partner accepts first; source accepts second (coordinator -> mirrors snapshot to partner executor).
     let partner_idx = trade(&pair.source).server_state_index;
-    pair.partner
-        .handle_accept_trade(accept_trade_packet(partner_idx))
-        .await;
+    accept_trade(&mut pair.partner, accept_trade_packet(partner_idx)).await;
     let _ = drain(&mut pair).await;
 
     accept_as_coordinator(&mut pair).await;

@@ -162,8 +162,7 @@ pub(super) async fn accept_as_coordinator(pair: &mut TradePairLikeCpp) {
     let state_index = trade(&pair.partner).server_state_index;
     tokio::time::timeout(
         std::time::Duration::from_secs(1),
-        pair.source
-            .handle_accept_trade(accept_trade_packet(state_index)),
+        accept_trade(&mut pair.source, accept_trade_packet(state_index)),
     )
     .await
     .expect("the accept pass must not wait for the partner");
@@ -176,8 +175,7 @@ pub(super) async fn accept_as_coordinator(pair: &mut TradePairLikeCpp) {
         .expect("the executor waits only for its worker");
         tokio::time::timeout(
             std::time::Duration::from_secs(1),
-            pair.source
-                .continue_pending_trade_commit_for_test_like_cpp(),
+            continue_pending_trade_commit(&mut pair.source),
         )
         .await
         .expect("the coordinator never waits at the head of its pass");
@@ -216,9 +214,7 @@ async fn first_accept_only_informs_the_trader_like_cpp() {
     let mut pair = open_pair().await;
     let port = install_port(&mut pair, false);
     let index = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(index)).await;
     let (source, partner) = drain(&mut pair).await;
     assert!(trade(&pair.source).accepted);
     assert!(source.is_empty());
@@ -243,15 +239,9 @@ async fn second_accept_swaps_items_and_gold_in_one_commit_like_cpp() {
     assert!(set_player_gold(&mut pair.source, 100));
     assert!(set_player_gold(&mut pair.partner, 10));
 
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
-    pair.source
-        .handle_set_trade_gold(set_trade_gold_packet(60))
-        .await;
-    pair.partner
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
+    set_trade_gold(&mut pair.source, set_trade_gold_packet(60)).await;
+    set_trade_item(&mut pair.partner, set_trade_item_packet(0, 255, 35)).await;
     let _ = drain(&mut pair).await;
     // The partner accepted first.
     pair.partner
@@ -318,9 +308,7 @@ async fn rolled_back_commit_changes_nothing_and_unaccepts_like_cpp() {
         .core
         .with_owned_player_mut_like_cpp(|player| player.set_inventory_slot_count(16))
         .unwrap();
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let _ = drain(&mut pair).await;
     accept_both(&mut pair);
     pair.source
@@ -349,9 +337,7 @@ async fn missing_space_reports_failed_to_both_like_cpp() {
         .core
         .with_owned_player_mut_like_cpp(|player| player.set_inventory_slot_count(0))
         .unwrap();
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let _ = drain(&mut pair).await;
     pair.partner
         .core
@@ -381,9 +367,7 @@ fn tracker_indeterminate(session: &WorldSession) -> bool {
 /// accept makes it the coordinator.
 async fn offer_one_item(pair: &mut TradePairLikeCpp, given: ObjectGuid) {
     insert_trade_item(&mut pair.source, pair.source_guid, 35, given, 700);
-    pair.source
-        .handle_set_trade_item(set_trade_item_packet(0, 255, 35))
-        .await;
+    set_trade_item(&mut pair.source, set_trade_item_packet(0, 255, 35)).await;
     let _ = drain(pair).await;
     pair.partner
         .core
@@ -483,25 +467,19 @@ async fn unclaimed_handover_is_revoked_at_the_deadline_like_cpp() {
     let given = ObjectGuid::create_item(1, 1234);
     offer_one_item(&mut pair, given).await;
     let state_index = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(state_index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(state_index)).await;
     assert!(wow_world_social::trade_commit_pending_like_cpp(
         &pair.source.social
     ));
 
     // Before the deadline the coordinator keeps waiting, without blocking.
-    pair.source
-        .continue_pending_trade_commit_for_test_like_cpp()
-        .await;
+    continue_pending_trade_commit(&mut pair.source).await;
     assert!(wow_world_social::trade_commit_pending_like_cpp(
         &pair.source.social
     ));
 
     wow_world_social::expire_pending_trade_commit_for_test_like_cpp(&mut pair.source.social);
-    pair.source
-        .continue_pending_trade_commit_for_test_like_cpp()
-        .await;
+    continue_pending_trade_commit(&mut pair.source).await;
     assert!(!wow_world_social::trade_commit_pending_like_cpp(
         &pair.source.social
     ));
@@ -536,9 +514,7 @@ async fn claimed_handover_is_not_revoked_like_cpp() {
     let given = ObjectGuid::create_item(1, 1234);
     offer_one_item(&mut pair, given).await;
     let state_index = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(state_index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(state_index)).await;
 
     let TradePairLikeCpp {
         source, partner, ..
@@ -553,9 +529,7 @@ async fn claimed_handover_is_not_revoked_like_cpp() {
         }
         assert_eq!(port.requests.lock().unwrap().len(), 1, "executor claimed");
         wow_world_social::expire_pending_trade_commit_for_test_like_cpp(&mut source.social);
-        source
-            .continue_pending_trade_commit_for_test_like_cpp()
-            .await;
+        continue_pending_trade_commit(source).await;
         assert!(
             wow_world_social::trade_commit_pending_like_cpp(&source.social),
             "a claimed handover is never revoked"
@@ -569,9 +543,7 @@ async fn claimed_handover_is_not_revoked_like_cpp() {
     .expect("neither side waits on the other");
 
     for _ in 0..200 {
-        pair.source
-            .continue_pending_trade_commit_for_test_like_cpp()
-            .await;
+        continue_pending_trade_commit(&mut pair.source).await;
         if !wow_world_social::trade_commit_pending_like_cpp(&pair.source.social) {
             break;
         }
@@ -600,9 +572,7 @@ async fn coordinator_gone_mid_handover_still_commits_once_like_cpp() {
     let given = ObjectGuid::create_item(1, 1234);
     offer_one_item(&mut pair, given).await;
     let state_index = trade(&pair.partner).server_state_index;
-    pair.source
-        .handle_accept_trade(accept_trade_packet(state_index))
-        .await;
+    accept_trade(&mut pair.source, accept_trade_packet(state_index)).await;
     wow_world_social::drop_pending_trade_commit_for_test_like_cpp(&mut pair.source.social);
 
     pair.partner

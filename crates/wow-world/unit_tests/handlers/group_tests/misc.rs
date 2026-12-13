@@ -18,9 +18,7 @@ async fn lfg_uninvite_by_nonleader_passes_gate_but_kick_is_vote_owned_like_cpp()
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, sender);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert!(
         group_registry
@@ -45,9 +43,7 @@ async fn lfg_uninvite_boot_limit_returns_code_without_removal_like_cpp() {
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, sender);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("boot limit result")),
@@ -70,9 +66,7 @@ async fn lfg_uninvite_too_few_players_returns_code_without_removal_like_cpp() {
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, sender);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("too few players result")),
@@ -99,9 +93,7 @@ async fn lfg_uninvite_finished_dungeon_returns_code_without_removal_like_cpp() {
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, sender);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("dungeon complete result")),
@@ -126,9 +118,7 @@ async fn lfg_uninvite_against_leader_passes_gate_without_removal_like_cpp() {
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, sender);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(leader, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(leader, None, "boot")).await;
 
     let group = group_registry.get(&group_guid).expect("group");
     assert!(group.members.contains(&leader));
@@ -227,9 +217,7 @@ async fn initiate_role_poll_rejects_regular_member_without_fanout_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_initiate_role_poll(initiate_role_poll_packet(None))
-        .await;
+    initiate_role_poll(&mut session, initiate_role_poll_packet(None)).await;
 
     assert!(leader_rx.try_recv().is_err());
 }
@@ -270,9 +258,7 @@ async fn initiate_role_poll_allows_leader_and_assistant_and_sends_connected_memb
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_initiate_role_poll(initiate_role_poll_packet(Some(0)))
-        .await;
+    initiate_role_poll(&mut session, initiate_role_poll_packet(Some(0))).await;
 
     let leader_sent = leader_rx.try_recv().expect("leader fanout");
     let assistant_sent = assistant_rx.try_recv().expect("assistant fanout");
@@ -319,9 +305,11 @@ async fn set_everyone_is_assistant_leader_applies_to_all_members_and_fans_out_li
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_everyone_is_assistant(set_everyone_is_assistant_packet(true, Some(0)))
-        .await;
+    set_everyone_is_assistant(
+        &mut session,
+        set_everyone_is_assistant_packet(true, Some(0)),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     let group = group_registry.get(&group_guid).unwrap();
@@ -380,9 +368,7 @@ async fn set_everyone_is_assistant_leader_clears_all_members_and_fans_out_like_c
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_everyone_is_assistant(set_everyone_is_assistant_packet(false, None))
-        .await;
+    set_everyone_is_assistant(&mut session, set_everyone_is_assistant_packet(false, None)).await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert_eq!(
@@ -431,9 +417,7 @@ async fn set_everyone_is_assistant_rejects_non_leader_without_mutation_or_fanout
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_everyone_is_assistant(set_everyone_is_assistant_packet(true, None))
-        .await;
+    set_everyone_is_assistant(&mut session, set_everyone_is_assistant_packet(true, None)).await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert_eq!(
@@ -482,9 +466,7 @@ async fn set_everyone_is_assistant_idempotent_still_fans_out_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_everyone_is_assistant(set_everyone_is_assistant_packet(true, None))
-        .await;
+    set_everyone_is_assistant(&mut session, set_everyone_is_assistant_packet(true, None)).await;
 
     assert_eq!(
         group_registry.get(&group_guid).unwrap().sequence_num,
@@ -526,9 +508,11 @@ async fn set_assistant_leader_rejects_non_leader_even_if_assistant_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_assistant_leader(set_assistant_leader_packet(target, true, None))
-        .await;
+    set_assistant_leader(
+        &mut session,
+        set_assistant_leader_packet(target, true, None),
+    )
+    .await;
 
     assert_eq!(
         group_registry

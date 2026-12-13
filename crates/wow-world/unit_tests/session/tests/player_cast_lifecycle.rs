@@ -572,7 +572,7 @@ fn prepared_cancel_orders_interruption_before_result_and_clears_gcd_like_cpp() {
     mutate_cast_exec(&mut session, |state| {
         state.last_cast_time = Some(gcd_started)
     });
-    session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
+    cancel_client_cast_req(&mut session, Some(TEST_SPELL_ID));
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(session.last_spell_cast_time_like_cpp().flatten(), None);
     assert_eq!(
@@ -583,7 +583,7 @@ fn prepared_cancel_orders_interruption_before_result_and_clears_gcd_like_cpp() {
             ServerOpcodes::CastFailed,
         ]
     );
-    session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
+    cancel_client_cast_req(&mut session, Some(TEST_SPELL_ID));
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -607,7 +607,7 @@ fn server_normal_item_cast_cancel_uses_the_player_cast_interruption_route() {
     cast.metadata.server_normal_cast_like_cpp = true;
     assert!(set_active_cast(&mut session, Some(cast)));
 
-    session.cancel_client_cast_request_like_cpp(Some(TEST_SPELL_ID));
+    cancel_client_cast_req(&mut session, Some(TEST_SPELL_ID));
 
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
     assert_eq!(

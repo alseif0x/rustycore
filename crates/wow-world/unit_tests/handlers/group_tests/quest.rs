@@ -23,9 +23,11 @@ async fn raid_target_list_request_sends_all_icons_to_caller_without_mutation_lik
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_update_raid_target(update_raid_target_packet(ObjectGuid::EMPTY, -1, None))
-        .await;
+    update_raid_target(
+        &mut session,
+        update_raid_target_packet(ObjectGuid::EMPTY, -1, None),
+    )
+    .await;
 
     let sent = send_rx.try_recv().expect("target icon list to caller");
     let mut pkt = WorldPacket::from_bytes(&sent);
@@ -57,9 +59,11 @@ async fn request_party_member_stats_offline_replies_only_to_requester_like_cpp()
 
     session.set_player_registry(registry);
 
-    session
-        .handle_request_party_member_stats(request_party_member_stats_packet(target, Some(0)))
-        .await;
+    req_party_member_stats(
+        &mut session,
+        request_party_member_stats_packet(target, Some(0)),
+    )
+    .await;
 
     let sent = send_rx.try_recv().expect("requester full state");
     let mut target_guid_pkt = WorldPacket::new_empty();
@@ -112,9 +116,11 @@ async fn request_party_member_stats_routes_reply_through_realm_like_cpp() {
         PlayerRegistry::with_canonical_player_fixtures_like_cpp(),
     ));
 
-    session
-        .handle_request_party_member_stats(request_party_member_stats_packet(target, None))
-        .await;
+    req_party_member_stats(
+        &mut session,
+        request_party_member_stats_packet(target, None),
+    )
+    .await;
 
     let packet = realm_rx.try_recv().expect("realm PartyMemberFullState");
     assert_eq!(
@@ -223,9 +229,11 @@ async fn request_party_member_stats_online_replies_snapshot_without_fanout_like_
     session.set_canonical_map_manager(canonical);
     session.set_player_registry(registry);
 
-    session
-        .handle_request_party_member_stats(request_party_member_stats_packet(target, None))
-        .await;
+    req_party_member_stats(
+        &mut session,
+        request_party_member_stats_packet(target, None),
+    )
+    .await;
 
     let sent = send_rx.try_recv().expect("requester full state");
     let mut target_guid_pkt = WorldPacket::new_empty();
@@ -310,9 +318,7 @@ async fn silence_party_talker_leader_records_request_before_cpp_todo_boundary() 
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_silence_party_talker(silence_party_talker_packet(target, true))
-        .await;
+    silence_party_talker(&mut session, silence_party_talker_packet(target, true)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(session.represented_silence_party_talker_like_cpp().len(), 1);

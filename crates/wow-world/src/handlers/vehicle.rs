@@ -21,6 +21,3 @@ pub use wow_world_entities::{
     request_adjacent_vehicle_seat_action_like_cpp, request_vehicle_exit_action_like_cpp,
     request_vehicle_switch_seat_action_like_cpp, ride_vehicle_interact_action_like_cpp,
 };
-
-#[cfg(test)]
-mod test_shims;

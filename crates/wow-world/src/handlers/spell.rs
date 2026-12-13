@@ -21,8 +21,6 @@
 
 mod state;
 #[cfg(test)]
-mod test_shims;
-#[cfg(test)]
 #[allow(unused_imports)]
 pub use state::*;
 

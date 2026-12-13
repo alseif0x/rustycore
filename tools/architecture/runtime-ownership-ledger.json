@@ -776,8 +776,8 @@
         {
           "path": "crates/wow-world/src/session/mod.rs",
           "production_lines": 14827,
-          "test_lines": 168753,
-          "total_lines": 183580,
+          "test_lines": 168749,
+          "total_lines": 183576,
           "owner": "wow-world WorldSession/application monolith.",
           "latest_growth_review": "2026-12-10 #1441 T4 (reorganize scenarios_misc_1..12): replaced all 18 scenarios_misc_* files (204 tests, 10,837 lines) with responsibility-named modules/trees all <=1,000 lines (-1 cohesion review 122->121; -14 test / -14 total lines in session/mod.rs). Previous review: 2026-12-10 #1441 T2b (#1612).",
           "open_retirement_issues": [

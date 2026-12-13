@@ -149,12 +149,12 @@ fn trade_partner(session: &WorldSession) -> Option<ObjectGuid> {
 async fn initiate_trade_opens_both_trades_and_proposes_to_target_like_cpp() {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 1, 10, false);
 
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -178,12 +178,12 @@ async fn initiate_trade_opens_both_trades_and_proposes_to_target_like_cpp() {
 #[tokio::test]
 async fn initiate_trade_marks_same_bnet_account_like_cpp() {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 1, 10, true);
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -207,9 +207,7 @@ async fn initiate_trade_refusals_follow_cpp_order_like_cpp() {
         let mut pair = trade_pair_like_cpp(partner_position, partner_race, partner_level, false);
         prepare(&mut pair);
         let target = target.unwrap_or(pair.partner_guid);
-        pair.source
-            .handle_initiate_trade_with_policy(initiate_trade_packet(target), policy)
-            .await;
+        initiate_trade_with_policy(&mut pair.source, initiate_trade_packet(target), policy).await;
         let bytes: Vec<Vec<u8>> = pair.source_rx.try_iter().collect();
         let status = trade_status_of(bytes.last().expect("refusal status")).1;
         (status, bytes, trade_partner(&pair.partner).is_some())
@@ -318,15 +316,15 @@ async fn initiate_trade_refusals_follow_cpp_order_like_cpp() {
 #[tokio::test]
 async fn initiate_trade_allows_two_side_trade_by_config_like_cpp() {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 2, 10, false);
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp {
-                trade_level_req: 1,
-                allow_two_side_trade: true,
-            },
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp {
+            trade_level_req: 1,
+            allow_two_side_trade: true,
+        },
+    )
+    .await;
     assert_eq!(trade_partner(&pair.partner), Some(pair.source_guid));
 }
 
@@ -338,12 +336,12 @@ async fn initiate_trade_while_trading_is_silent_like_cpp() {
         .core
         .with_owned_player_mut_like_cpp(|player| player.open_trade_like_cpp(other))
         .unwrap();
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     assert!(pair.source_rx.try_recv().is_err());
     assert_eq!(trade_partner(&pair.source), Some(other));
     assert!(trade_partner(&pair.partner).is_none());
@@ -353,12 +351,12 @@ async fn initiate_trade_while_trading_is_silent_like_cpp() {
 #[tokio::test]
 async fn logout_cancel_clears_partner_trade_like_cpp() {
     let mut pair = trade_pair_like_cpp(Position::new(3.0, 1.0, 0.0, 0.0), 1, 10, false);
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(pair.partner_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(pair.partner_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
