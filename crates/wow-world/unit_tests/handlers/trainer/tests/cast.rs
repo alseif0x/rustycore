@@ -352,9 +352,7 @@ async fn active_difficulty_aura_restriction_fails_after_charge_like_cpp() {
         ]),
     ));
     assert_eq!(
-        fixture
-            .session
-            .resolved_player_aura_authority_complete_like_cpp(),
+        resolved_aura_authority_complete(&fixture.session),
         Some(true),
         "trainer fixture must accredit the canonical Player aura load"
     );

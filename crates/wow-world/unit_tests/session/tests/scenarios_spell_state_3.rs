@@ -608,7 +608,10 @@ fn spell_totem_model_queries_return_zero_without_store_like_cpp() {
 #[test]
 fn spell_totem_model_queries_match_spell_and_race_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_spell_totem_model_store(Arc::new(test_spell_totem_model_store_like_cpp()));
+    set_spell_totem_model_store(
+        &mut session,
+        Arc::new(test_spell_totem_model_store_like_cpp()),
+    );
 
     assert_eq!(
         session.model_for_totem_like_cpp(50, 2),
@@ -729,7 +732,10 @@ fn serverside_spell_lookup_returns_none_without_store_like_cpp() {
 #[test]
 fn serverside_spell_lookup_uses_exact_difficulty_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_serverside_spell_store(Arc::new(test_serverside_spell_store_like_cpp()));
+    set_serverside_spell_store(
+        &mut session,
+        Arc::new(test_serverside_spell_store_like_cpp()),
+    );
 
     assert_eq!(
         session

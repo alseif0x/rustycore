@@ -118,9 +118,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
     record_loaded_spell_cd(&mut session, 635, 6948, 9_000, 12, 8_000);
     mark_spell_charges_loaded(&mut session);
     record_loaded_spell_charge(&mut session, 42, 7_000, 8_000);
-    let owned_history = session
-        .player_spell_history_snapshot_like_cpp()
-        .expect("active canonical spell history");
+    let owned_history = spell_history_snapshot(&session).expect("active canonical spell history");
     assert!(owned_history.cooldowns_loaded);
     assert!(owned_history.charges_loaded);
     assert_eq!(owned_history.cooldowns[&635].item_id, 6948);
@@ -135,9 +133,9 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
             },
         ],
     );
-    assert!(session.replace_completed_achievement_ids_like_cpp([100, 200]));
+    assert!(replace_completed_achievements(&mut session, [100, 200]));
     assert_eq!(
-        session.completed_achievement_ids_snapshot_like_cpp(),
+        completed_achievements_snapshot(&session),
         Some(HashSet::from([100, 200]))
     );
 
@@ -154,12 +152,9 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         wow_world_spell::complete_represented_spell_trait_definition_ids_like_cpp(&session),
         Some(HashMap::from([(635, 7)]))
     );
+    assert_eq!(spell_history_snapshot(&session), Some(owned_history));
     assert_eq!(
-        session.player_spell_history_snapshot_like_cpp(),
-        Some(owned_history)
-    );
-    assert_eq!(
-        session.completed_achievement_ids_snapshot_like_cpp(),
+        completed_achievements_snapshot(&session),
         Some(HashSet::from([100, 200]))
     );
 
@@ -225,11 +220,11 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         wow_world_spell::complete_represented_override_spells_like_cpp(&session),
         None
     );
-    assert_eq!(session.player_spell_history_snapshot_like_cpp(), None);
-    assert_eq!(session.completed_achievement_ids_snapshot_like_cpp(), None);
+    assert_eq!(spell_history_snapshot(&session), None);
+    assert_eq!(completed_achievements_snapshot(&session), None);
     assert!(!set_complete_spell_rows(&mut session, [owned_row]));
-    assert_eq!(session.mutate_player_spell_history_like_cpp(|_| ()), None);
-    assert!(!session.replace_completed_achievement_ids_like_cpp([100]));
+    assert_eq!(mutate_spell_history(&mut session, |_| ()), None);
+    assert!(!replace_completed_achievements(&mut session, [100]));
     set_loaded_customizations(
         &mut session,
         vec![
@@ -343,10 +338,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.resolved_player_aura_authority_complete_like_cpp(),
-        Some(true)
-    );
+    assert_eq!(resolved_aura_authority_complete(&session), Some(true));
     assert_eq!(
         session
             .resolved_player_visible_auras_like_cpp()
@@ -366,9 +358,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         Some(21)
     );
     tombstone_spell_hit_aura(&mut session);
-    let detached = session
-        .player_aura_subsystem_snapshot_like_cpp()
-        .expect("detached canonical aura owner");
+    let detached = aura_subsystem_snapshot(&session).expect("detached canonical aura owner");
     assert!(detached.spell_hit_aura_authority_tombstoned_like_cpp());
     assert_eq!(
         detached
@@ -390,11 +380,8 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert!(session.player_aura_subsystem_snapshot_like_cpp().is_none());
-    assert_eq!(
-        session.resolved_player_aura_authority_complete_like_cpp(),
-        None
-    );
+    assert!(aura_subsystem_snapshot(&session).is_none());
+    assert_eq!(resolved_aura_authority_complete(&session), None);
     assert!(!wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     assert!(
         session

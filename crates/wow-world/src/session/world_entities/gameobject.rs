@@ -72,7 +72,3 @@ impl WorldSession {
         .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/world_entities/gameobject/f3_shims.rs"]
-mod f3_shims;

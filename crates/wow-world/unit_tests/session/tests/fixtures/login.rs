@@ -105,7 +105,10 @@ pub(in crate::session::tests) fn set_stuck_spell_store_like_cpp(
     let spell_store = crate::selected_spell_fixtures::canonical_spell_store(keys)
         .hydrate_effective_core_db2_like_cpp(effective);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_serverside_spell_store(Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()));
+    set_serverside_spell_store(
+        session,
+        Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()),
+    );
     session.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_entries([])));
 }
 

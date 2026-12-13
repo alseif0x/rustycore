@@ -524,7 +524,7 @@ async fn journal_lock_held_elsewhere_is_structured_unavailable_and_wire_silent_l
     );
     let (mut second_session, _second_rx) =
         make_saga_session_like_cpp(OTHER_PLAYER_COUNTER, SAGA_MONEY);
-    second_session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut second_session, store_handle_like_cpp(&store));
     second_session.set_battle_pet_account_attachment_like_cpp(
         registry
             .attach_like_cpp(ACCOUNT_ID)

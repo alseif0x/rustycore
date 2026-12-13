@@ -93,9 +93,9 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
 fn trait_create_projection_retains_full_rows_order_and_invalidation() {
     use wow_packet::packets::update::{TraitConfigCreateData, TraitEntryCreateData};
     let (mut session, _, _) = make_session();
-    assert!(session.owned_trait_configs_for_create_like_cpp().is_none());
+    assert!(owned_trait_configs_for_create(&session).is_none());
     install_canonical_player_owner_for_test(&mut session, 0, 0);
-    assert!(session.owned_trait_configs_for_create_like_cpp().is_none());
+    assert!(owned_trait_configs_for_create(&session).is_none());
     let first = TraitConfigCreateData {
         id: 900,
         config_type: 1,
@@ -127,37 +127,32 @@ fn trait_create_projection_retains_full_rows_order_and_invalidation() {
         false,
     ));
     assert!(
-        session.owned_trait_configs_for_create_like_cpp().is_none(),
+        owned_trait_configs_for_create(&session).is_none(),
         "headers are not full configurations"
     );
-    assert!(
-        !session.retain_loaded_trait_configs_like_cpp(&[configs[0].clone(), configs[0].clone()])
-    );
-    assert!(session.owned_trait_configs_for_create_like_cpp().is_none());
-    assert!(session.retain_loaded_trait_configs_like_cpp(&configs));
+    assert!(!retain_loaded_trait_configs(
+        &mut session,
+        &[configs[0].clone(), configs[0].clone()]
+    ));
+    assert!(owned_trait_configs_for_create(&session).is_none());
+    assert!(retain_loaded_trait_configs(&mut session, &configs));
     assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp(),
+        owned_trait_configs_for_create(&session),
         Some(configs.clone())
     );
     let mut mismatched = configs.clone();
     mismatched[1].config_type = 3;
-    assert!(!session.retain_loaded_trait_configs_like_cpp(&mismatched));
+    assert!(!retain_loaded_trait_configs(&mut session, &mismatched));
     assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp(),
+        owned_trait_configs_for_create(&session),
         Some(configs.clone())
     );
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
-    assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp(),
-        Some(configs)
-    );
+    assert_eq!(owned_trait_configs_for_create(&session), Some(configs));
     begin_trait_load(&mut session);
-    assert!(session.owned_trait_configs_for_create_like_cpp().is_none());
+    assert!(owned_trait_configs_for_create(&session).is_none());
     assert!(complete_trait_load(&mut session, [], true));
-    assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp(),
-        Some(vec![])
-    );
+    assert_eq!(owned_trait_configs_for_create(&session), Some(vec![]));
 }
 
 #[test]

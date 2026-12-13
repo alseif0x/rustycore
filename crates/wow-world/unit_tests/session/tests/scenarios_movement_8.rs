@@ -81,7 +81,7 @@ fn represented_faction_reaction_static_branch_uses_template_fallback_like_cpp() 
         target_ignores_reputation: false,
     };
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Hostile
     );
 
@@ -91,7 +91,7 @@ fn represented_faction_reaction_static_branch_uses_template_fallback_like_cpp() 
         wow_data::progression_rewards::FactionTemplateStore::from_entries([source, target]),
     ));
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Hostile
     );
 }

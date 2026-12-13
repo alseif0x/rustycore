@@ -287,8 +287,9 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         [(900, 1, 62, 4)],
         true
     ));
-    assert!(session.retain_loaded_trait_configs_like_cpp(&[
-        wow_packet::packets::update::TraitConfigCreateData {
+    assert!(retain_loaded_trait_configs(
+        &mut session,
+        &[wow_packet::packets::update::TraitConfigCreateData {
             id: 900,
             config_type: 1,
             chr_specialization_id: 62,
@@ -298,8 +299,8 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
             trait_system_id: 0,
             name: "RuntimeTraitsRetained".into(),
             entries: vec![],
-        }
-    ]));
+        }]
+    ));
     canonical
         .lock()
         .unwrap()
@@ -377,7 +378,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
             .any(|bytes| bytes == b"RuntimeTraitsRetained")
     );
     assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp().unwrap()[0].name,
+        owned_trait_configs_for_create(&session).unwrap()[0].name,
         "RuntimeTraitsRetained"
     );
     let choice_bytes = [0x1234ABCDu32.to_le_bytes(), 0x3456CDEFu32.to_le_bytes()].concat();

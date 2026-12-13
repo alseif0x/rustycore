@@ -32,10 +32,7 @@ async fn closed_instance_link_releases_character_login_claim_like_cpp() {
 fn represented_player_recent_instance_defaults_to_zero_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        0
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 0);
 }
 #[test]
 fn represented_player_recent_instance_tracks_id_by_map_like_cpp() {
@@ -45,14 +42,8 @@ fn represented_player_recent_instance_tracks_id_by_map_like_cpp() {
     set_recent_instance(&mut session, 533, 7001);
     set_recent_instance(&mut session, 631, 9002);
 
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        9002
-    );
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(533),
-        7001
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 9002);
+    assert_eq!(rep_recent_instance_id(&session, 533), 7001);
 }
 #[test]
 fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_like_cpp() {
@@ -108,7 +99,7 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
 
     assert_eq!(recent_instance_id(&session, 631), None);
     assert!(!set_recent_instance(&mut session, 631, 0));
-    assert!(!session.forget_represented_player_recent_instance_like_cpp(631));
+    assert!(!forget_recent_instance(&mut session, 631));
     assert_eq!(
         canonical
             .lock()
@@ -447,10 +438,7 @@ fn create_map_side_effects_set_player_recent_instance_like_cpp() {
             ..Default::default()
         }
     );
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        9001
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 9001);
 }
 #[test]
 fn create_map_side_effects_set_group_recent_instance_like_cpp() {
@@ -632,10 +620,7 @@ fn represented_player_reset_success_forgets_recent_instance_like_cpp() {
         GroupInstanceResetResultLikeCpp::Success,
         GroupInstanceResetMethodLikeCpp::Manual,
     ));
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        0
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 0);
 }
 #[test]
 fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp() {
@@ -648,10 +633,7 @@ fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp
         GroupInstanceResetResultLikeCpp::NotEmpty,
         GroupInstanceResetMethodLikeCpp::Manual,
     ));
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        9001
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 9001);
 
     assert!(apply_instance_reset_result(
         &mut session,
@@ -659,10 +641,7 @@ fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp
         GroupInstanceResetResultLikeCpp::NotEmpty,
         GroupInstanceResetMethodLikeCpp::OnChangeDifficulty,
     ));
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        0
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 0);
 }
 #[test]
 fn represented_player_reset_cannot_reset_keeps_recent_instance_like_cpp() {
@@ -676,10 +655,7 @@ fn represented_player_reset_cannot_reset_keeps_recent_instance_like_cpp() {
         GroupInstanceResetResultLikeCpp::CannotReset,
         GroupInstanceResetMethodLikeCpp::Manual,
     ));
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        9001
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 9001);
 }
 /// (3) Packet is NOT sent when `map_id` in command does not match session map.
 /// Mirrors C++ map-id check before HaveAtClient.

@@ -929,7 +929,7 @@ async fn spell_damage_kill_keeps_empty_creature_loot_non_lootable_like_cpp() {
             .contains(UnitFlags::SKINNABLE)
     );
     assert_eq!(
-        session.represented_creature_kill_events_like_cpp(),
+        creature_kill_events(&session),
         &[
             RepresentedCreatureKillEventLikeCpp::KillerProc {
                 attacker_guid: player,

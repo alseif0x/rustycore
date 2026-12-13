@@ -1,5 +1,6 @@
 //! Shared item-template fixtures for loot-handler tests.
 
+use crate::handlers::test_support::session_helpers::set_item_disenchant_loot_store;
 use crate::session::WorldSession;
 use std::sync::Arc;
 use wow_constants::{InventoryType, ItemBondingType, ItemClass, ItemQuality};
@@ -137,18 +138,21 @@ pub(super) fn install_disenchantable_test_item_template(session: &mut WorldSessi
             )],
         ),
     ));
-    session.set_item_disenchant_loot_store(Arc::new(ItemDisenchantLootStore::from_entries([
-        ItemDisenchantLootEntry {
-            id: 901,
-            subclass: 0,
-            quality: ItemQuality::Rare as u8,
-            min_level: 1,
-            max_level: 20,
-            skill_required: 175,
-            expansion_id: -2,
-            class_id: ItemClass::Armor as u32,
-        },
-    ])));
+    set_item_disenchant_loot_store(
+        session,
+        Arc::new(ItemDisenchantLootStore::from_entries([
+            ItemDisenchantLootEntry {
+                id: 901,
+                subclass: 0,
+                quality: ItemQuality::Rare as u8,
+                min_level: 1,
+                max_level: 20,
+                skill_required: 175,
+                expansion_id: -2,
+                class_id: ItemClass::Armor as u32,
+            },
+        ])),
+    );
 }
 
 pub(super) fn test_item_record(

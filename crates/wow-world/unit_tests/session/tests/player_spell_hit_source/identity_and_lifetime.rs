@@ -43,7 +43,7 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
     complete_equip_inv_load(&mut session);
     complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(&mut session);
-    assert!(session.player_aura_authority_complete_like_cpp());
+    assert!(aura_authority_complete(&session));
     assert!(equip_inv_auth_complete(&session));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
@@ -60,7 +60,7 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
         1,
         0,
     ));
-    assert!(session.player_aura_authority_complete_like_cpp());
+    assert!(aura_authority_complete(&session));
     assert!(equip_inv_auth_complete(&session));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
@@ -75,13 +75,13 @@ fn player_spell_hit_source_authority_requires_one_complete_identity_like_cpp() {
         0,
     ));
     assert!(
-        session.player_aura_authority_complete_like_cpp(),
+        aura_authority_complete(&session),
         "reattaching the same C++ Player identity must retain its aura-source proof"
     );
     assert!(equip_inv_auth_complete(&session));
 
     session.set_player_guid(Some(next_player_guid));
-    assert!(!session.player_aura_authority_complete_like_cpp());
+    assert!(!aura_authority_complete(&session));
     assert!(!equip_inv_auth_complete(&session));
     assert!(!session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 }

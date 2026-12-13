@@ -362,7 +362,7 @@ fn first_login_start_all_explored_sets_all_cpp_blocks_and_sends_update() {
     );
     assert!(send_rx.try_recv().is_err());
 
-    session.set_start_all_explored_like_cpp(true);
+    set_start_all_explored(&mut session, true);
     let applied = session.apply_represented_first_login_explored_zones_like_cpp();
 
     assert_eq!(
@@ -738,8 +738,7 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
 
     assert!(add_account_heirloom(&mut session, 44_000, 0x03));
     assert!(!add_account_heirloom(&mut session, 44_000, 0x04));
-    let update = session
-        .add_player_heirloom_dynamic_fields_like_cpp(44_000, 0x03)
+    let update = add_heirloom_dyn_fields(&mut session, 44_000, 0x03)
         .expect("canonical current player should receive Player::AddHeirloom dynamic fields");
 
     assert_eq!(
@@ -800,9 +799,7 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .add_player_heirloom_dynamic_fields_like_cpp(44_000, 0x01)
-        .unwrap();
+    add_heirloom_dyn_fields(&mut session, 44_000, 0x01).unwrap();
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
     let update = upgrade_account_heirloom(&mut session, 44_000, 90_002)

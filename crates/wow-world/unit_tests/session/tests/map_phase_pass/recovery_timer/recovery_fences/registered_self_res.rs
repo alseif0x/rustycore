@@ -207,7 +207,10 @@ fn install_exact_test_spell(
     assert!(!spells.contains_spell_info_exact_like_cpp(spell_id as u32, 0));
     assert!(spells.get(spell_id).is_none());
     session.set_spell_store(Arc::new(spells));
-    session.set_serverside_spell_store(Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()));
+    set_serverside_spell_store(
+        session,
+        Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()),
+    );
     session.set_item_effect_store(Arc::new(wow_data::ItemEffectStore::from_entries([])));
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(

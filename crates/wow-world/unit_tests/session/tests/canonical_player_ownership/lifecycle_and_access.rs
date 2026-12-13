@@ -434,8 +434,8 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
         .expect("canonical handle");
     session.set_represented_cinematic_like_cpp_for_test(Some(444));
     session.set_represented_movie_like_cpp_for_test(Some(177));
-    assert_eq!(session.represented_cinematic_like_cpp(), Some(444));
-    assert_eq!(session.represented_movie_like_cpp(), Some(177));
+    assert_eq!(rep_cinematic(&session), Some(444));
+    assert_eq!(rep_movie(&session), Some(177));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -445,8 +445,8 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.represented_cinematic_like_cpp(), Some(444));
-    assert_eq!(session.represented_movie_like_cpp(), Some(177));
+    assert_eq!(rep_cinematic(&session), Some(444));
+    assert_eq!(rep_movie(&session), Some(177));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -469,8 +469,8 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.represented_cinematic_like_cpp(), None);
-    assert_eq!(session.represented_movie_like_cpp(), None);
+    assert_eq!(rep_cinematic(&session), None);
+    assert_eq!(rep_movie(&session), None);
     session.set_represented_cinematic_like_cpp_for_test(Some(1));
     session.set_represented_movie_like_cpp_for_test(Some(2));
     crate::session::hub_mut(&mut session).complete_represented_cinematic_like_cpp();
@@ -622,9 +622,8 @@ fn canonical_player_collection_authority_follows_detached_and_stale_ownership_li
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    let detached = session
-        .player_collection_state_snapshot_like_cpp()
-        .expect("detached canonical collection owner");
+    let detached =
+        collection_state_snapshot(&session).expect("detached canonical collection owner");
     assert_eq!(detached.mounts_like_cpp().get(&100), Some(&1));
     assert_eq!(
         detached
@@ -659,11 +658,7 @@ fn canonical_player_collection_authority_follows_detached_and_stale_ownership_li
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert!(
-        session
-            .player_collection_state_snapshot_like_cpp()
-            .is_none()
-    );
+    assert!(collection_state_snapshot(&session).is_none());
     assert!(
         session
             .mutate_player_collection_state_like_cpp(|collections| {

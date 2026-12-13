@@ -13,7 +13,3 @@ impl WorldSession {
         self.inventory.represented_auction_place_bids_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/collections/operations/f3_shims.rs"]
-mod f3_shims;

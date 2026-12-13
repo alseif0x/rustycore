@@ -367,12 +367,9 @@ fn total_stat_percentage_uses_each_active_effect_amount_and_selector_like_cpp() 
     )
     .expect("apply multi-effect total-stat aura");
 
+    assert_eq!(total_stat_multipliers(&session), [1.1, 1.2, 1.0, 1.0, 1.0]);
     assert_eq!(
-        session.represented_total_stat_multipliers_like_cpp(),
-        [1.1, 1.2, 1.0, 1.0, 1.0]
-    );
-    assert_eq!(
-        session.represented_total_stat_buff_multipliers_like_cpp(),
+        total_stat_buff_multipliers(&session),
         [1.1, 1.2, 1.0, 1.0, 1.0]
     );
     let aura = session
@@ -850,15 +847,18 @@ fn represented_faction_reaction_static_branch_uses_forced_rank_like_cpp() {
         );
 
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(RepresentedFactionReactionInputLikeCpp {
-            source_faction_template_id: 1,
-            target_faction_template_id: 2,
-            target_has_player_owner: true,
-            target_player_owner_is_current_session: true,
-            target_player_contested_pvp: false,
-            target_is_unit: true,
-            target_ignores_reputation: false,
-        },),
+        faction_reaction_to(
+            &session,
+            RepresentedFactionReactionInputLikeCpp {
+                source_faction_template_id: 1,
+                target_faction_template_id: 2,
+                target_has_player_owner: true,
+                target_player_owner_is_current_session: true,
+                target_player_contested_pvp: false,
+                target_is_unit: true,
+                target_ignores_reputation: false,
+            },
+        ),
         wow_data::reputation::ReputationRankLikeCpp::Hostile
     );
 }
@@ -891,13 +891,13 @@ fn represented_faction_reaction_adapter_preserves_lower_rule_order() {
         target_ignores_reputation: false,
     };
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Hostile
     );
 
     input.target_faction_template_id = 99;
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Neutral
     );
 }

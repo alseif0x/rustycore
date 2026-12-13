@@ -110,7 +110,7 @@ fn gameobject_use_new_flag_drop_returns_owner_flag_on_defender_interact_like_cpp
         owner_guid,
     );
     session.set_player_faction_template_like_cpp(1);
-    session.record_represented_gameobject_faction_template_like_cpp(owner_guid, 2);
+    record_go_faction_template(&mut session, owner_guid, 2);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
             faction_template_entry(1, 10, 1, 0, 20),

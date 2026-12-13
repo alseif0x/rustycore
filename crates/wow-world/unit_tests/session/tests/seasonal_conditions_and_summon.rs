@@ -78,7 +78,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
             .map(|aura| aura.spell_id),
         Some(999)
     );
-    assert!(session.player_aura_authority_complete_like_cpp());
+    assert!(aura_authority_complete(&session));
     assert!(
         session
             .fixtures
@@ -104,7 +104,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
         "active auras cannot cross a C++ Player lifetime"
     );
     assert!(
-        !session.player_aura_authority_complete_like_cpp(),
+        !aura_authority_complete(&session),
         "the next Player must establish its own complete aura authority"
     );
     assert!(
@@ -132,7 +132,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
             .is_empty()
     );
     assert!(session.fixtures.auras.visible_auras.is_empty());
-    assert!(!session.player_aura_authority_complete_like_cpp());
+    assert!(!aura_authority_complete(&session));
 }
 #[test]
 fn reset_seasonal_removes_older_than_start_and_erases_emptied_bucket_like_cpp() {

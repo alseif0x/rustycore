@@ -127,10 +127,13 @@ async fn the_chat_hook_runs_after_the_cpp_checks() {
     let censor = Arc::new(Censor::default());
     let (mut session, sender_rx, _nearby_rx) = say_session(sender, nearby, Arc::clone(&censor));
     session.set_player_level_like_cpp(1);
-    session.set_chat_level_requirements_like_cpp(ChatLevelRequirementsLikeCpp {
-        say: 2,
-        ..ChatLevelRequirementsLikeCpp::default()
-    });
+    set_chat_level_reqs(
+        &mut session,
+        ChatLevelRequirementsLikeCpp {
+            say: 2,
+            ..ChatLevelRequirementsLikeCpp::default()
+        },
+    );
 
     chat_message(
         &mut session,

@@ -89,7 +89,10 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
     );
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     session.set_spell_store(self_res_spell_store(spell_id));
-    session.set_serverside_spell_store(Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()));
+    set_serverside_spell_store(
+        &mut session,
+        Arc::new(wow_data::ServersideSpellStoreLikeCpp::default()),
+    );
     session.set_spell_category_store(Arc::new(wow_data::SpellCategoryStore::from_entries([])));
     mark_spell_cooldowns_loaded(&mut session);
     session

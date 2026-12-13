@@ -250,8 +250,8 @@ mod movement_protocol;
 #[cfg(test)]
 pub(crate) use movement_protocol::{
     MoveSplineDoneTaxiActionLikeCpp, MoveSplineDoneTaxiEventLikeCpp, MoveTeleportAckEventLikeCpp,
-    MovementAckEventLikeCpp, MovementFallDamageEvent, MovementSpeedAckActionLikeCpp,
-    MovementSpeedAckEventLikeCpp, MovementUnderMapDamageEvent, RepresentedAreaZoneCriteriaLikeCpp,
+    MovementFallDamageEvent, MovementSpeedAckActionLikeCpp, MovementSpeedAckEventLikeCpp,
+    MovementUnderMapDamageEvent, RepresentedAreaZoneCriteriaLikeCpp,
     RepresentedTaxiFlightNodeLikeCpp, TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP, UnitMoveTypeLikeCpp,
 };
 mod npc_interaction;
@@ -398,8 +398,6 @@ use crate::session::directory::{PlayerRegistry, PlayerSessionRegistrationLikeCpp
 #[cfg(test)]
 use crate::session::mailbox::GameEventQuestCompleteClientOutcomeLikeCpp;
 use crate::session::mailbox::GameEventQuestCompleteCommandLikeCpp;
-#[cfg(test)]
-use crate::session_policy::ChatLevelRequirementsLikeCpp;
 use crate::session_policy::{
     LootDropRatesLikeCpp, PacketSpoofConfigLikeCpp, PlayerRegenerationRatesLikeCpp,
     ReputationRatesLikeCpp,
@@ -469,29 +467,26 @@ use wow_data::{
 use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
     BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, CinematicSequencesStore,
-    ExplorationBaseXpStoreLikeCpp, GlyphPropertiesStore, ImportPriceStores, ItemClassStore,
-    ItemDisenchantLootStore, ItemPriceBaseStore, PetDefaultSpellStoreLikeCpp,
-    PetDefaultSpellsEntryLikeCpp, PetFamilySpellStoreLikeCpp, PetLevelupSpellSetLikeCpp,
-    PetLevelupSpellStoreLikeCpp, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
-    PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
-    ServersideSpellInfoLikeCpp, ServersideSpellStoreLikeCpp, SpellEnchantProcEntryLikeCpp,
-    SpellEnchantProcStoreLikeCpp, SpellEquippedItemsEntry, SpellGroupStackRuleLikeCpp,
-    SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp, SpellTotemModelStoreLikeCpp,
+    ExplorationBaseXpStoreLikeCpp, GlyphPropertiesStore, ImportPriceStores,
+    PetDefaultSpellStoreLikeCpp, PetDefaultSpellsEntryLikeCpp, PetFamilySpellStoreLikeCpp,
+    PetLevelupSpellSetLikeCpp, PetLevelupSpellStoreLikeCpp, PlayerConditionCountLikeCpp,
+    PlayerConditionSkillLikeCpp, PlayerCreateInfoCastSpellStoreLikeCpp,
+    PlayerCreateInfoCustomSpellStoreLikeCpp, ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry,
+    SpellGroupStackRuleLikeCpp, SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp,
     SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
     spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
 #[cfg(test)]
 use wow_entities::{
     AccessorObjectKind, ActiveState, ApplyEnchantmentEffectAction, ApplyEnchantmentEffectRef,
-    ApplyEnchantmentTemplateRef, BUYBACK_SLOT_START, CreatureAddonLifecycleRecordLikeCpp,
-    EQUIPMENT_SLOT_FEET, EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND,
-    EQUIPMENT_SLOT_RANGED, GameObject, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END,
-    ItemLimitCategoryTemplate, ItemPosCount, ItemStorageTemplate, MAX_MONEY_AMOUNT,
-    MovementGeneratorKind, NULL_SLOT, PetAuraLikeCpp, PetSaveMode, PetStable, PetStableInfo,
-    PetType, PlayerEnchantTimeUpdate, PlayerInventoryRuntime, PlayerItemTimeUpdate,
-    PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery, SendNewItemDisplayText,
-    SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle, VisibleItemValues,
-    explored_zones_db_string_from_blocks_like_cpp,
+    BUYBACK_SLOT_START, CreatureAddonLifecycleRecordLikeCpp, EQUIPMENT_SLOT_FEET,
+    EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
+    GameObject, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, ItemLimitCategoryTemplate,
+    ItemPosCount, ItemStorageTemplate, MAX_MONEY_AMOUNT, MovementGeneratorKind, NULL_SLOT,
+    PetAuraLikeCpp, PetSaveMode, PetStable, PetStableInfo, PetType, PlayerEnchantTimeUpdate,
+    PlayerInventoryRuntime, PlayerItemTimeUpdate, PlayerResurrectionRequestLikeCpp, ReactState,
+    SendNewItemDelivery, SendNewItemDisplayText, SendNewItemPlan, TitanGripPenaltyAction, Unit,
+    Vehicle, VisibleItemValues, explored_zones_db_string_from_blocks_like_cpp,
 };
 use wow_entities::{
     ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,

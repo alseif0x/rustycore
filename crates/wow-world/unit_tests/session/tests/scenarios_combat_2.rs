@@ -907,7 +907,7 @@ fn runtime_damage_zero_health_marks_canonical_player_dead_like_cpp() {
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     let _ = crate::session::hub_mut(&mut session).sync_canonical_player_health_like_cpp(42, 120);
 
-    session.set_player_health_after_runtime_damage_like_cpp(0);
+    set_health_after_damage(&mut session, 0);
 
     assert_eq!(session.player_health_like_cpp(), 0);
     assert_eq!(

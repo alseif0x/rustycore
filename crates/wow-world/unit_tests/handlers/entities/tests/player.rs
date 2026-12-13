@@ -591,92 +591,95 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
     ));
     assert!(session.install_detached_canonical_player_for_test_like_cpp());
     let now = GameTime::now().as_secs() as i64;
-    assert!(session.replace_owned_player_mails_like_cpp(vec![
-        wow_entities::PlayerMailRecord {
-            mail_id: 1,
-            message_type: 0,
-            sender: 1,
-            receiver: 77,
-            deliver_time: (now - 10) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 1,
-            stationery_id: 41,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 2,
-            message_type: 0,
-            sender: 2,
-            receiver: 77,
-            deliver_time: (now + 3_600) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 42,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 3,
-            message_type: 0,
-            sender: 3,
-            receiver: 77,
-            deliver_time: (now - 9) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 43,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 4,
-            message_type: 1,
-            sender: 3,
-            receiver: 77,
-            deliver_time: (now - 8) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 44,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 5,
-            message_type: 1,
-            sender: 4,
-            receiver: 77,
-            deliver_time: (now - 7) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 45,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 6,
-            message_type: 1,
-            sender: 5,
-            receiver: 77,
-            deliver_time: (now - 6) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 46,
-            template_id: None,
-            ..Default::default()
-        },
-        wow_entities::PlayerMailRecord {
-            mail_id: 7,
-            message_type: 1,
-            sender: 6,
-            receiver: 77,
-            deliver_time: (now - 5) as u64,
-            expire_time: (now + 10_000) as u64,
-            checked_flags: 0,
-            stationery_id: 47,
-            template_id: None,
-            ..Default::default()
-        },
-    ]));
+    assert!(replace_owned_mails(
+        &session,
+        vec![
+            wow_entities::PlayerMailRecord {
+                mail_id: 1,
+                message_type: 0,
+                sender: 1,
+                receiver: 77,
+                deliver_time: (now - 10) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 1,
+                stationery_id: 41,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 2,
+                message_type: 0,
+                sender: 2,
+                receiver: 77,
+                deliver_time: (now + 3_600) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 42,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 3,
+                message_type: 0,
+                sender: 3,
+                receiver: 77,
+                deliver_time: (now - 9) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 43,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 4,
+                message_type: 1,
+                sender: 3,
+                receiver: 77,
+                deliver_time: (now - 8) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 44,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 5,
+                message_type: 1,
+                sender: 4,
+                receiver: 77,
+                deliver_time: (now - 7) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 45,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 6,
+                message_type: 1,
+                sender: 5,
+                receiver: 77,
+                deliver_time: (now - 6) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 46,
+                template_id: None,
+                ..Default::default()
+            },
+            wow_entities::PlayerMailRecord {
+                mail_id: 7,
+                message_type: 1,
+                sender: 6,
+                receiver: 77,
+                deliver_time: (now - 5) as u64,
+                expire_time: (now + 10_000) as u64,
+                checked_flags: 0,
+                stationery_id: 47,
+                template_id: None,
+                ..Default::default()
+            },
+        ]
+    ));
 
     query_next_mail_time(&mut session).await;
 

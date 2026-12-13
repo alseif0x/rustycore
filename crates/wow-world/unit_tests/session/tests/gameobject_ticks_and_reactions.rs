@@ -64,7 +64,7 @@ fn battleground_object_use_guard_matches_cpp_faction_and_player_state() {
     spell_store.insert(50_327, presence_info);
     session.set_spell_store(Arc::new(spell_store));
     session.set_player_faction_template_like_cpp(1);
-    session.record_represented_gameobject_faction_template_like_cpp(gameobject_guid, 2);
+    record_go_faction_template(&mut session, gameobject_guid, 2);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
             faction_template_entry(1, 10, 1, 0, 20),
@@ -94,7 +94,7 @@ fn battleground_object_use_guard_matches_cpp_faction_and_player_state() {
     session
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
-    session.record_represented_gameobject_faction_template_like_cpp(gameobject_guid, 0);
+    record_go_faction_template(&mut session, gameobject_guid, 0);
     session
         .fixtures
         .presentation

@@ -56,9 +56,7 @@ fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
         },
     ])));
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03)]);
-    session
-        .add_player_heirloom_dynamic_fields_like_cpp(44_000, 0x03)
-        .unwrap();
+    add_heirloom_dyn_fields(&mut session, 44_000, 0x03).unwrap();
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
     insert_open_item_top_level(
         &mut session,

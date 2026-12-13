@@ -711,7 +711,7 @@ fn creature_kill_reputation_mutates_and_sends_state_like_cpp() {
     let state = reputation.get_state(5).expect("faction state");
     assert_eq!(state.standing, 250);
     assert_eq!(
-        session.represented_creature_kill_events_like_cpp(),
+        creature_kill_events(&session),
         &[
             RepresentedCreatureKillEventLikeCpp::CreatureKillReputationAwarded {
                 creature_guid,
@@ -775,8 +775,7 @@ async fn creature_kill_reputation_applies_group_rate_outside_dungeon_like_cpp() 
         125
     );
     assert_eq!(
-        session
-            .represented_creature_kill_events_like_cpp()
+        creature_kill_events(&session)
             .iter()
             .filter(|event| matches!(
                 event,

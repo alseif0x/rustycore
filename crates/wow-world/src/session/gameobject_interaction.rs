@@ -4,14 +4,10 @@
 //! Gameobject interaction: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
+pub(crate) use wow_world_entities::RepresentedGameObjectUseState;
 #[cfg(test)]
 pub(crate) use wow_world_entities::{
     BattlegroundFlagDropClickTarget, RepresentedBattlegroundObjectUseRejection,
     RepresentedCapturePointStateLikeCpp, RepresentedGameObjectCriteriaEvent,
     RepresentedGameObjectUseEffect, RepresentedNewFlagStateRequest,
 };
-pub(crate) use wow_world_entities::RepresentedGameObjectUseState;
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/gameobject_interaction/f3_shims.rs"]
-mod f3_shims;

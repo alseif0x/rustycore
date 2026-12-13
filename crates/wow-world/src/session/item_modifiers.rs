@@ -76,7 +76,3 @@ impl WorldSession {
         self.catalogs.player_stats = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/item_modifiers/f3_shims.rs"]
-mod f3_shims;

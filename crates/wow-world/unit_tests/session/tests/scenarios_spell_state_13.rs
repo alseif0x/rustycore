@@ -100,7 +100,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
     assert_eq!(request.gameobject_entry, gameobject_entry as u32);
     assert!(!request.to_the_death);
     assert_eq!(
-        target_session.resolved_represented_duel_arbiter_guid_like_cpp(),
+        resolved_duel_arbiter_guid(&target_session),
         Some(Some(request.arbiter_guid))
     );
     assert_eq!(
@@ -586,9 +586,10 @@ async fn first_login_cast_spells_noop_without_store_or_player_like_cpp() {
 fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
-    session.set_player_create_custom_spell_store_like_cpp(Arc::new(
-        player_create_custom_spell_store_like_cpp(),
-    ));
+    set_player_create_custom_spell_store(
+        &mut session,
+        Arc::new(player_create_custom_spell_store_like_cpp()),
+    );
     let mut known_spells = vec![80_001];
 
     assert_eq!(
@@ -619,9 +620,10 @@ fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
 fn start_all_spells_uses_loaded_race_class_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     set_loaded_identity(&mut session, 0, 2, 1, 1, 0);
-    session.set_player_create_custom_spell_store_like_cpp(Arc::new(
-        player_create_custom_spell_store_like_cpp(),
-    ));
+    set_player_create_custom_spell_store(
+        &mut session,
+        Arc::new(player_create_custom_spell_store_like_cpp()),
+    );
     session.set_start_all_spells_like_cpp(true);
     let mut known_spells = Vec::new();
 

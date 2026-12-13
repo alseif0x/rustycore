@@ -129,7 +129,3 @@ impl WorldSession {
             .set_spell_learn_skill_store(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/spell_state/catalog/f3_shims.rs"]
-mod f3_shims;

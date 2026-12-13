@@ -111,11 +111,10 @@ fn session_wires_gameobject_template_lifecycle_store_for_spell_summons_like_cpp(
         ]),
     );
 
-    assert!(session.gameobject_template_lifecycle_store().is_none());
+    assert!(go_template_lifecycle_store(&session).is_none());
     session.set_gameobject_template_lifecycle_store(Arc::clone(&store));
 
-    let template = session
-        .gameobject_template_lifecycle_store()
+    let template = go_template_lifecycle_store(&session)
         .and_then(|store| store.get(7001))
         .expect("template store should be available to spell summon callers");
     let lifecycle_record = wow_data::gameobject_template_lifecycle_record_like_cpp(template);

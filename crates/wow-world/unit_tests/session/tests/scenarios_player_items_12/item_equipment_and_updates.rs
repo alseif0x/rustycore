@@ -85,7 +85,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         ),
         (1, 5, 80)
     );
-    assert!(session.player_stats().is_some());
+    assert!(player_stats_store(&session).is_some());
     let _ = session.send_stat_update();
     let equipped = session
         .canonical_player_effective_combat_stats_like_cpp()
@@ -344,7 +344,7 @@ fn send_item_enchant_time_update_plan_sends_cpp_packet() {
     }
     .to_bytes();
 
-    session.send_item_enchant_time_update_plan(owner_guid, &update);
+    send_enchant_time_update_plan(&session, owner_guid, &update);
 
     assert_eq!(send_rx.try_recv().unwrap(), expected);
 }

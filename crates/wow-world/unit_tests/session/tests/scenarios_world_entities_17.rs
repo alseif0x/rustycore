@@ -379,7 +379,7 @@ fn gameobject_use_camera_records_cinematic_and_event_like_cpp() {
     expected.extend_from_slice(&444_u32.to_le_bytes());
     expected.extend_from_slice(&ObjectGuid::EMPTY.to_raw_bytes());
     assert_eq!(send_rx.try_recv().unwrap(), expected);
-    assert_eq!(session.represented_cinematic_like_cpp(), None);
+    assert_eq!(rep_cinematic(&session), None);
 
     session.set_cinematic_sequences_store(Arc::new(
         wow_data::CinematicSequencesStore::from_entries([wow_data::CinematicSequencesEntry {
@@ -399,7 +399,7 @@ fn gameobject_use_camera_records_cinematic_and_event_like_cpp() {
             },
         )
     );
-    assert_eq!(session.represented_cinematic_like_cpp(), Some(444));
+    assert_eq!(rep_cinematic(&session), Some(444));
     let mut expected = (ServerOpcodes::TriggerCinematic as u16)
         .to_le_bytes()
         .to_vec();

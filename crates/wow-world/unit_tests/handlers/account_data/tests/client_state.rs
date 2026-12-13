@@ -106,11 +106,7 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
     let (mut session, send_rx) = make_session();
 
     next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
-    assert!(
-        session
-            .represented_cinematic_next_camera_events_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_cinematic_next_events(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 
     session.set_cinematic_sequences_store(Arc::new(
@@ -132,27 +128,21 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
         )
     );
     let _ = send_rx.try_recv().expect("TriggerCinematic sent");
-    assert_eq!(session.represented_cinematic_like_cpp(), Some(444));
-    assert_eq!(session.represented_cinematic_camera_index_like_cpp(), -1);
+    assert_eq!(rep_cinematic(&session), Some(444));
+    assert_eq!(rep_cinematic_camera_idx(&session), -1);
 
     next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
-    assert_eq!(
-        session.represented_cinematic_next_camera_events_like_cpp(),
-        &[11, 22, 33]
-    );
-    assert_eq!(session.represented_cinematic_camera_index_like_cpp(), 3);
+    assert_eq!(rep_cinematic_next_events(&session), &[11, 22, 33]);
+    assert_eq!(rep_cinematic_camera_idx(&session), 3);
     assert!(send_rx.try_recv().is_err());
 
     for _ in 0..8 {
         next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     }
-    assert_eq!(
-        session.represented_cinematic_next_camera_events_like_cpp(),
-        &[11, 22, 33]
-    );
+    assert_eq!(rep_cinematic_next_events(&session), &[11, 22, 33]);
 }
 
 #[tokio::test]

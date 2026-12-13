@@ -52,7 +52,3 @@ impl WorldSession {
             .set_loot_item_store_test_seam_like_cpp(grants, success);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/catalog/f3_shims.rs"]
-mod f3_shims;

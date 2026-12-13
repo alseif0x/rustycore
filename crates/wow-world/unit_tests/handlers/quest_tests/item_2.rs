@@ -248,7 +248,7 @@ async fn quest_confirm_accept_source_item_with_space_stores_and_pushes_item_like
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
+    cache_item_addon_quest_log_id(&mut session, source_item_id, quest_log_item_id);
     set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,
@@ -775,7 +775,7 @@ async fn quest_confirm_accept_source_item_bound_objective_updates_quest_without_
     });
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     install_source_item_template(&mut session, source_item_id, 20, 0);
-    session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
+    cache_item_addon_quest_log_id(&mut session, source_item_id, quest_log_item_id);
     set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (_sender_session, sender_rx) = install_confirm_accept_sender_snapshot(
         &mut session,

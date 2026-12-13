@@ -579,7 +579,7 @@ async fn check_area_explore_indoor_outdoor_removal_is_config_gated_like_cpp() {
         .auras
         .visible_auras
         .insert(1, test_visible_aura(1, 9_201));
-    session.set_represented_is_outdoors_like_cpp(true);
+    set_is_outdoors(&mut session, true);
 
     assert!(
         !session

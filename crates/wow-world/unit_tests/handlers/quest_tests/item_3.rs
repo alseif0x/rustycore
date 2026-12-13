@@ -39,7 +39,7 @@ async fn quest_confirm_accept_source_item_bound_objective_dont_report_flag_sends
         0,
         ItemFlags3::DontReportLootLogToParty as u32,
     );
-    session.cache_item_template_addon_quest_log_item_id_like_cpp(source_item_id, quest_log_item_id);
+    cache_item_addon_quest_log_id(&mut session, source_item_id, quest_log_item_id);
     set_pending_quest_share(&mut session, sender_guid, quest_id);
     let (mut sender_session, sender_rx) = make_session();
     sender_session.set_player_guid(Some(sender_guid));

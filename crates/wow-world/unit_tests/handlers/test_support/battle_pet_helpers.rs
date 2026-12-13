@@ -8,6 +8,7 @@ use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_packet::packets::misc::CageBattlePet;
 
+use crate::handlers::test_support::session_helpers::total_aura_multiplier;
 use crate::session::{
     BATTLE_PET_BREED_QUALITY_RARE_LIKE_CPP, BATTLE_PET_CAGE_ITEM_ID_LIKE_CPP,
     MAX_BATTLE_PET_LEVEL_LIKE_CPP, RepresentedAuraEffectLikeCpp,
@@ -523,9 +524,7 @@ pub(crate) fn bp_grant_xp_with_auras(
     xp_source: RepresentedBattlePetXpSourceLikeCpp,
 ) -> RepresentedBattlePetGrantExperienceOutcomeLikeCpp {
     let multiplier = if xp_source == RepresentedBattlePetXpSourceLikeCpp::PetBattle {
-        session.total_represented_aura_multiplier_like_cpp(
-            RepresentedAuraEffectLikeCpp::ModBattlePetXpPct,
-        )
+        total_aura_multiplier(&session, RepresentedAuraEffectLikeCpp::ModBattlePetXpPct)
     } else {
         1.0
     };

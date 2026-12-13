@@ -145,7 +145,7 @@ fn admission_candidate_like_cpp(guid: ObjectGuid) -> wow_entities::Creature {
 /// CreatureOnHealthDepletedAi, CreatureJustDiedAi, ScriptMgrOnCreatureKill]`.
 pub(super) fn lethal_event_counts_like_cpp(session: &WorldSession, guid: ObjectGuid) -> [usize; 6] {
     let mut counts = [0_usize; 6];
-    for event in session.represented_creature_kill_events_like_cpp() {
+    for event in creature_kill_events(&session) {
         match event {
             RepresentedCreatureKillEventLikeCpp::DeathStateJustDied { victim_guid }
                 if *victim_guid == guid =>

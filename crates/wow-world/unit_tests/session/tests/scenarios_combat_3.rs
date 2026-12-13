@@ -386,9 +386,11 @@ fn chat_away_ignored_while_in_combat_like_cpp() {
     let (mut session, _, guid) = session_with_canonical_player_for_away_like_cpp();
     session.fixtures.combat.in_combat = true;
 
-    assert!(
-        !session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Afk, "cannot".to_string())
-    );
+    assert!(!apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Afk,
+        "cannot".to_string()
+    ));
 
     assert_eq!(session.auto_reply_msg_like_cpp().as_deref(), Some(""));
     assert_eq!(

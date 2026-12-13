@@ -38,7 +38,3 @@ impl wow_world_application::LoadedItemModsHostLikeCpp for WorldSession {
             .apply_current_player_item_enchantment_plan_like_cpp(item_guid, slot, args)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/enchantment/f3_shims.rs"]
-mod f3_shims;

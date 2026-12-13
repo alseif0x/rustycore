@@ -122,7 +122,7 @@ async fn purchase_binds_the_battlenet_account_identity_like_cpp() {
     let registry = saga_registry_like_cpp(Arc::clone(&persistence));
     let (mut session, _send_rx) = make_saga_session_like_cpp(PLAYER_COUNTER, SAGA_MONEY);
     session.set_battlenet_account_id(5);
-    session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut session, store_handle_like_cpp(&store));
     session.set_battle_pet_account_attachment_like_cpp(
         registry
             .attach_like_cpp(5)

@@ -506,8 +506,7 @@ async fn add_player_toy_dynamic_field_sends_update_object_like_cpp() {
     );
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
-    let update = session
-        .add_player_toy_dynamic_field_like_cpp(toy_item_id)
+    let update = add_toy_dyn_field(&mut session, toy_item_id)
         .expect("canonical current player should receive Player::AddToy dynamic field");
     if let Some(packet) = player_values_update_to_update_object(
         player_guid,

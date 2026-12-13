@@ -65,7 +65,3 @@ impl WorldSession {
         let _ = self.set_represented_trade_accepted_like_cpp_for_command(accepted);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/social/trade/f3_shims.rs"]
-mod f3_shims;
