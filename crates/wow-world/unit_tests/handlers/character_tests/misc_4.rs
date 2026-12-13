@@ -17,7 +17,7 @@ async fn character_enumeration_uses_typed_rows_and_keeps_cleanup_best_effort_lik
     session.set_declined_names_used_like_cpp(true);
     session.set_character_enumeration_persistence_port_like_cpp(port.clone());
 
-    session.handle_enum_characters().await;
+    enum_characters(&mut session).await;
 
     assert_eq!(
         port.requests(),
@@ -40,7 +40,7 @@ async fn character_enumeration_query_failure_publishes_failure_and_no_legit_guid
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     session.set_character_enumeration_persistence_port_like_cpp(port);
 
-    session.handle_enum_characters().await;
+    enum_characters(&mut session).await;
 
     assert!(!session.is_legit_character(&ObjectGuid::create_player(1, 42)));
     assert!(send_rx.try_recv().is_ok());

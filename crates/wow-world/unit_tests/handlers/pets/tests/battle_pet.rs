@@ -10,9 +10,7 @@ use wow_core::GameTime;
 async fn battle_pet_request_journal_lock_sends_acquired_then_journal_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
 
     assert!(has_bp_journal_lock(&session));
     let bytes = send_rx
@@ -36,9 +34,7 @@ async fn battle_pet_request_journal_lock_sends_acquired_then_journal_like_cpp() 
 async fn battle_pet_request_journal_acquires_lock_then_sends_empty_journal_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_battle_pet_request_journal(battle_pet_request_journal_packet())
-        .await;
+    bp_request_journal(&mut session, battle_pet_request_journal_packet()).await;
 
     let lock_bytes = send_rx.try_recv().expect("journal lock acquired packet");
     assert_eq!(
@@ -75,9 +71,7 @@ async fn battle_pet_request_journal_with_lock_sends_only_journal_like_cpp() {
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = send_rx.try_recv().expect("initial lock packet");
 
-    session
-        .handle_battle_pet_request_journal(battle_pet_request_journal_packet())
-        .await;
+    bp_request_journal(&mut session, battle_pet_request_journal_packet()).await;
 
     let journal_bytes = send_rx.try_recv().expect("battle pet journal packet");
     assert_eq!(
@@ -121,9 +115,7 @@ async fn battle_pet_request_journal_sends_represented_pet_rows_like_cpp() {
     );
     assert!(session.battle_pet_set_battle_slot_like_cpp(pet_guid, 0));
 
-    session
-        .handle_battle_pet_request_journal(battle_pet_request_journal_packet())
-        .await;
+    bp_request_journal(&mut session, battle_pet_request_journal_packet()).await;
 
     let _ = send_rx.try_recv().expect("journal lock acquired packet");
     let journal_bytes = send_rx.try_recv().expect("battle pet journal packet");
@@ -179,9 +171,7 @@ async fn battle_pet_clear_fanfare_clears_known_pet_silently_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_clear_fanfare(battle_pet_clear_fanfare_packet(pet_guid))
-        .await;
+    bp_clear_fanfare(&mut session, battle_pet_clear_fanfare_packet(pet_guid)).await;
 
     assert_eq!(
         battle_pet(&session, pet_guid),
@@ -200,9 +190,7 @@ async fn battle_pet_clear_fanfare_ignores_unknown_pet_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x224);
 
-    session
-        .handle_battle_pet_clear_fanfare(battle_pet_clear_fanfare_packet(pet_guid))
-        .await;
+    bp_clear_fanfare(&mut session, battle_pet_clear_fanfare_packet(pet_guid)).await;
 
     assert!(battle_pet(&session, pet_guid).is_none());
     assert!(send_rx.try_recv().is_err());
@@ -230,9 +218,7 @@ async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
     );
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
@@ -251,9 +237,7 @@ async fn battle_pet_delete_pet_ignores_unknown_pet_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x2242);
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
@@ -342,9 +326,7 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
     );
     assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
@@ -414,9 +396,7 @@ async fn battle_pet_modify_name_handler_delegates_to_manager_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
     let before = i64::try_from(GameTime::now().as_secs()).unwrap_or(i64::MAX);
@@ -452,13 +432,15 @@ async fn battle_pet_set_flags_applies_known_pet_silently_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_set_flags(battle_pet_set_flags_packet(
+    bp_set_flags(
+        &mut session,
+        battle_pet_set_flags_packet(
             pet_guid,
             0x04,
             crate::session::BATTLE_PET_FLAGS_CONTROL_TYPE_APPLY_LIKE_CPP,
-        ))
-        .await;
+        ),
+    )
+    .await;
     assert_eq!(
         battle_pet(&session, pet_guid),
         Some(
@@ -470,19 +452,19 @@ async fn battle_pet_set_flags_applies_known_pet_silently_like_cpp() {
     );
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
     let _ = send_rx.try_recv().expect("battle pet journal packet");
 
-    session
-        .handle_battle_pet_set_flags(battle_pet_set_flags_packet(
+    bp_set_flags(
+        &mut session,
+        battle_pet_set_flags_packet(
             pet_guid,
             0x04,
             crate::session::BATTLE_PET_FLAGS_CONTROL_TYPE_APPLY_LIKE_CPP,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(
         battle_pet(&session, pet_guid),
@@ -507,17 +489,17 @@ async fn battle_pet_set_battle_slot_assigns_known_pet_silently_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_set_battle_slot(battle_pet_set_battle_slot_packet(pet_guid, 1))
-        .await;
+    bp_set_battle_slot(&mut session, battle_pet_set_battle_slot_packet(pet_guid, 1)).await;
     assert_eq!(
         session.represented_battle_pet_slot_like_cpp(1),
         Some(pet_guid)
     );
 
-    session
-        .handle_battle_pet_set_battle_slot(battle_pet_set_battle_slot_packet(unknown_guid, 2))
-        .await;
+    bp_set_battle_slot(
+        &mut session,
+        battle_pet_set_battle_slot_packet(unknown_guid, 2),
+    )
+    .await;
     assert_eq!(session.represented_battle_pet_slot_like_cpp(2), None);
     assert!(send_rx.try_recv().is_err());
 }
@@ -532,18 +514,14 @@ async fn battle_pet_summon_toggles_known_pet_silently_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_summon(battle_pet_summon_packet(pet_guid))
-        .await;
+    bp_summon(&mut session, battle_pet_summon_packet(pet_guid)).await;
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         Some(pet_guid)
     );
     assert!(send_rx.try_recv().is_err());
 
-    session
-        .handle_battle_pet_summon(battle_pet_summon_packet(pet_guid))
-        .await;
+    bp_summon(&mut session, battle_pet_summon_packet(pet_guid)).await;
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         None
@@ -556,9 +534,7 @@ async fn battle_pet_summon_ignores_unknown_pet_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x229);
 
-    session
-        .handle_battle_pet_summon(battle_pet_summon_packet(pet_guid))
-        .await;
+    bp_summon(&mut session, battle_pet_summon_packet(pet_guid)).await;
 
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
@@ -578,9 +554,7 @@ async fn battle_pet_update_notify_updates_known_active_pet_silently_like_cpp() {
     );
     assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
 
-    session
-        .handle_battle_pet_update_notify(battle_pet_update_notify_packet(pet_guid))
-        .await;
+    bp_update_notify(&mut session, battle_pet_update_notify_packet(pet_guid)).await;
 
     assert_eq!(
         session.represented_battle_pet_data_updates_like_cpp(),
@@ -600,12 +574,8 @@ async fn battle_pet_update_notify_ignores_inactive_or_unknown_pet_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    session
-        .handle_battle_pet_update_notify(battle_pet_update_notify_packet(pet_guid))
-        .await;
-    session
-        .handle_battle_pet_update_notify(battle_pet_update_notify_packet(unknown_guid))
-        .await;
+    bp_update_notify(&mut session, battle_pet_update_notify_packet(pet_guid)).await;
+    bp_update_notify(&mut session, battle_pet_update_notify_packet(unknown_guid)).await;
 
     assert_eq!(session.represented_battle_pet_data_updates_like_cpp(), &[]);
     assert!(send_rx.try_recv().is_err());
@@ -618,9 +588,7 @@ async fn dismiss_critter_clears_active_critter_silently_like_cpp() {
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 42);
     session.set_represented_critter_guid_like_cpp(Some(critter_guid));
 
-    session
-        .handle_dismiss_critter(dismiss_critter_packet(critter_guid))
-        .await;
+    dismiss_critter(&mut session, dismiss_critter_packet(critter_guid)).await;
 
     assert_eq!(session.represented_critter_guid_like_cpp(), None);
     assert_eq!(
@@ -639,9 +607,7 @@ async fn dismiss_critter_ignores_non_active_critter_like_cpp() {
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 44);
     session.set_represented_critter_guid_like_cpp(Some(active_guid));
 
-    session
-        .handle_dismiss_critter(dismiss_critter_packet(requested_guid))
-        .await;
+    dismiss_critter(&mut session, dismiss_critter_packet(requested_guid)).await;
 
     assert_eq!(
         session.represented_critter_guid_like_cpp(),
@@ -679,9 +645,7 @@ async fn dismiss_critter_clears_matching_battle_pet_data_compat_like_cpp() {
         },
     );
 
-    session
-        .handle_dismiss_critter(dismiss_critter_packet(critter_guid))
-        .await;
+    dismiss_critter(&mut session, dismiss_critter_packet(critter_guid)).await;
 
     assert_eq!(session.represented_critter_guid_like_cpp(), None);
     assert_eq!(
@@ -725,9 +689,11 @@ async fn query_battle_pet_name_sends_negative_response_like_cpp_until_runtime_ex
     let battle_pet_id = ObjectGuid::new(0, 0x22d);
     let unit_guid = ObjectGuid::new(0, 0x22e);
 
-    session
-        .handle_query_battle_pet_name(query_battle_pet_name_packet(battle_pet_id, unit_guid))
-        .await;
+    query_bp_name(
+        &mut session,
+        query_battle_pet_name_packet(battle_pet_id, unit_guid),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().expect("query battle pet name response");
     assert_eq!(
@@ -758,9 +724,11 @@ async fn query_battle_pet_name_non_summon_keeps_zero_response_like_cpp() {
         },
     );
 
-    session
-        .handle_query_battle_pet_name(query_battle_pet_name_packet(battle_pet_id, unit_guid))
-        .await;
+    query_bp_name(
+        &mut session,
+        query_battle_pet_name_packet(battle_pet_id, unit_guid),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().expect("query battle pet name response");
     let mut body = WorldPacket::from_bytes(&bytes[2..]);
@@ -787,9 +755,11 @@ async fn query_battle_pet_name_preserves_summon_identity_until_allow_gate_like_c
         },
     );
 
-    session
-        .handle_query_battle_pet_name(query_battle_pet_name_packet(battle_pet_id, unit_guid))
-        .await;
+    query_bp_name(
+        &mut session,
+        query_battle_pet_name_packet(battle_pet_id, unit_guid),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().expect("query battle pet name response");
     let mut body = WorldPacket::from_bytes(&bytes[2..]);
@@ -841,9 +811,11 @@ async fn query_battle_pet_name_allows_known_named_player_pet_like_cpp() {
         },
     );
 
-    session
-        .handle_query_battle_pet_name(query_battle_pet_name_packet(battle_pet_id, unit_guid))
-        .await;
+    query_bp_name(
+        &mut session,
+        query_battle_pet_name_packet(battle_pet_id, unit_guid),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().expect("query battle pet name response");
     let mut body = WorldPacket::from_bytes(&bytes[2..]);
