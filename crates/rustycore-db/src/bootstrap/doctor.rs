@@ -97,53 +97,6 @@ pub(super) async fn diagnose_one_database(
     }
 }
 
-async fn inspect_pool(
-    manifest: &MigrationManifest,
-    database: DatabaseKind,
-    info: &DatabaseInfo,
-) -> Result<wow_database::migration::DatabaseReport> {
-    let pool =
-        MySqlPool::connect_with(connect_options_without_db(info).database(&info.database)).await?;
-    let report = inspect_database_for_admin(&pool, manifest, database).await?;
-    pool.close().await;
-    Ok(report)
-}
-
-async fn diagnose_auth_endpoints() -> Option<Vec<RealmEndpointReport>> {
-    let info = database_info(DatabaseKind::Auth);
-    let pool = MySqlPool::connect_with(connect_options_without_db(&info).database(&info.database))
-        .await
-        .ok()?;
-    let rows: Vec<(u32, String, String, String, String, u16, u8)> = sqlx::query_as(
-        "SELECT id, name, address, localAddress, localSubnetMask, port, flag
-         FROM realmlist
-         ORDER BY id",
-    )
-    .fetch_all(&pool)
-    .await
-    .ok()?;
-    pool.close().await;
-    Some(
-        rows.into_iter()
-            .map(
-                |(id, name, address, local_address, local_subnet_mask, port, flag)| {
-                    diagnose_realm_endpoint(&RealmEndpointRow {
-                        id,
-                        name,
-                        address,
-                        local_address,
-                        local_subnet_mask,
-                        port,
-                        flag,
-                    })
-                },
-            )
-            .collect(),
-    )
-}
-
-/// Split simple SQL bootstrap statements (skipping line comments and semicolons inside quotes).
-
 /// Run `rustycore-db doctor`.
 pub(crate) async fn run_doctor(args: Vec<String>) -> Result<u8> {
     let mut json = false;
