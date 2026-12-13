@@ -24,24 +24,20 @@ use wow_data::spell::{attributes, aura_types, cast_prerequisites, spell_effect_t
 use wow_data::spell_db2::{
     SpellDurationEntry, SpellDurationStore, SpellRadiusEntry, SpellRadiusStore,
 };
-use wow_entities::{
-    Creature, CurrentSpellSlot, DynamicObjectType, SpellCastLocationLikeCpp,
-    SpellCastTargetsLikeCpp,
-};
+use wow_entities::{Creature, CurrentSpellSlot, SpellCastLocationLikeCpp, SpellCastTargetsLikeCpp};
 use wow_world_spell::{
     DamagePushbackOutcomeLikeCpp, apply_damage_pushback_and_interrupt_like_cpp,
     interrupt_active_player_cast_on_movement_like_cpp,
-    teardown_player_spells_on_death_or_transfer_like_cpp,
 };
 
 const CHANNEL_SPELL_ID: i32 = 15_407;
 const FOLLOWUP_SPELL_ID: i32 = 134;
 const MISSILE_SPELL_ID: i32 = 133;
-const AREA_SPELL_ID: i32 = 26_573;
+pub(super) const AREA_SPELL_ID: i32 = 26_573;
 const PUSHBACK_REDUCE_AURA_SPELL_ID: i32 = 90_149;
 const NO_PUSHBACK_SRC_SPELL_ID: i32 = 90_150;
 
-fn drain_frames(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
+pub(super) fn drain_frames(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
     std::iter::from_fn(|| send_rx.try_recv().ok()).collect()
 }
 
@@ -113,14 +109,14 @@ fn read_spell_go_trajectory_travel_time(bytes: &[u8]) -> (u32, u32) {
     (cast_flags, travel_time)
 }
 
-fn spell_with_id(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
+pub(super) fn spell_with_id(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
     let mut spell = minimal_spell();
     spell.spell_id = spell_id;
     spell.cast_time_ms = cast_time_ms;
     spell
 }
 
-async fn tick_active_cast(session: &mut WorldSession) {
+pub(super) async fn tick_active_cast(session: &mut WorldSession) {
     let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
@@ -131,7 +127,7 @@ async fn tick_active_cast(session: &mut WorldSession) {
     .await;
 }
 
-fn configure_cast_visuals(session: &mut WorldSession) {
+pub(super) fn configure_cast_visuals(session: &mut WorldSession) {
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
             [],
@@ -140,7 +136,7 @@ fn configure_cast_visuals(session: &mut WorldSession) {
     });
 }
 
-fn spawn_creature(
+pub(super) fn spawn_creature(
     canonical: &SharedCanonicalMapManager,
     guid: ObjectGuid,
     position: Position,
@@ -845,164 +841,4 @@ async fn missile_travel_time_defers_impact_and_publishes_nonzero_trajectory_time
         &dead_impact_frames,
         ServerOpcodes::SpellNonMeleeDamageLog
     ));
-}
-
-#[tokio::test]
-async fn persistent_area_aura_dynamic_object_tracks_entry_exit_and_tears_down() {
-    let (mut session, _, send_rx) = make_session();
-    let canonical = shared_canonical_map_manager();
-    let player_guid = ObjectGuid::create_player(1, 35_004);
-    let creature_a = test_creature_guid(35_401);
-    let creature_b = test_creature_guid(35_402);
-    install_canonical_player(
-        &mut session,
-        &canonical,
-        player_guid,
-        571,
-        0,
-        Position::new(0.0, 0.0, 0.0, 0.0),
-    );
-    // creature_a starts inside the 8yd area at (10, 0); creature_b starts outside at (30, 0).
-    spawn_creature(
-        &canonical,
-        creature_a,
-        Position::new(12.0, 0.0, 0.0, 0.0),
-        500,
-    );
-    spawn_creature(
-        &canonical,
-        creature_b,
-        Position::new(30.0, 0.0, 0.0, 0.0),
-        500,
-    );
-    configure_cast_visuals(&mut session);
-
-    let mut store = SpellStore::new();
-    let mut area_spell = spell_with_id(AREA_SPELL_ID, 0);
-    area_spell.effects = vec![wow_data::SpellEffectInfo {
-        effect_index: 0,
-        effect: spell_effect_types::SPELL_EFFECT_PERSISTENT_AREA_AURA,
-        effect_radius_index_1: 5,
-        ..Default::default()
-    }];
-    store.insert(AREA_SPELL_ID, area_spell);
-    store.insert_spell_duration_index_like_cpp(AREA_SPELL_ID, 0, 30);
-    session.set_spell_store(Arc::new(store));
-    session.set_spell_duration_store(Arc::new(SpellDurationStore::from_entries([
-        SpellDurationEntry {
-            id: 30,
-            duration: 6_000,
-            duration_per_level: 0,
-            max_duration: 6_000,
-        },
-    ])));
-    session.set_spell_radius_store(Arc::new(SpellRadiusStore::from_entries([
-        SpellRadiusEntry {
-            id: 5,
-            radius: 8.0,
-            radius_per_level: 0.0,
-            radius_min: 8.0,
-            radius_max: 8.0,
-        },
-    ])));
-    set_known_spells(&mut session, vec![AREA_SPELL_ID]);
-
-    // 1. Cast ground-AOE at (10, 0, 0) -> spawns DynamicObjectType::AreaSpell on Map.
-    let mut req = request(player_guid, 30);
-    req.spell_id = AREA_SPELL_ID;
-    req.target_guid = ObjectGuid::EMPTY;
-    req.target_data = SpellCastTargetsLikeCpp {
-        dst_location: Some(SpellCastLocationLikeCpp {
-            transport: ObjectGuid::EMPTY,
-            position: Position::new(10.0, 0.0, 0.0, 0.0),
-        }),
-        ..Default::default()
-    };
-    assert!(crate::player_cast::request(&mut session, req));
-    s14::tick_cast(&mut session).await;
-    let _ = drain_frames(&send_rx);
-
-    let (dyn_guid, initial_targets) = {
-        let manager = canonical.lock().unwrap();
-        let map = manager.find_map(571, 0).unwrap().map();
-        let player = map.get_typed_player(player_guid).unwrap();
-        let area = &player
-            .unit()
-            .subsystems()
-            .spells
-            .execution
-            .active_area_spells[0];
-        let dyn_obj = map
-            .get_typed_dynamic_object(area.dynamic_object_guid)
-            .expect("AreaSpell DynamicObject must exist on canonical Map");
-        assert_eq!(
-            dyn_obj.data().dynamic_object_type,
-            DynamicObjectType::AreaSpell as u8
-        );
-        assert_eq!(dyn_obj.data().spell_id, AREA_SPELL_ID);
-        assert!((dyn_obj.data().radius - 8.0).abs() < 0.01);
-        (area.dynamic_object_guid, area.inside_targets.clone())
-    };
-    assert!(initial_targets.contains(&creature_a));
-    assert!(!initial_targets.contains(&creature_b));
-
-    // 2. Relocate creature_a out of radius (35, 0) and creature_b into radius (11, 0), then tick!
-    {
-        let mut manager = canonical.lock().unwrap();
-        let map = manager.find_map_mut(571, 0).unwrap().map_mut();
-        map.get_typed_creature_mut(creature_a)
-            .unwrap()
-            .unit_mut()
-            .world_mut()
-            .relocate(Position::new(35.0, 0.0, 0.0, 0.0));
-        map.get_typed_creature_mut(creature_b)
-            .unwrap()
-            .unit_mut()
-            .world_mut()
-            .relocate(Position::new(11.0, 0.0, 0.0, 0.0));
-    }
-    tick_active_cast(&mut session).await;
-
-    let updated_targets = canonical
-        .lock()
-        .unwrap()
-        .find_map(571, 0)
-        .unwrap()
-        .map()
-        .get_typed_player(player_guid)
-        .unwrap()
-        .unit()
-        .subsystems()
-        .spells
-        .execution
-        .active_area_spells[0]
-        .inside_targets
-        .clone();
-    assert!(
-        !updated_targets.contains(&creature_a),
-        "creature_a exited radius"
-    );
-    assert!(
-        updated_targets.contains(&creature_b),
-        "creature_b entered radius"
-    );
-
-    // 3. Death / transfer teardown removes DynamicObject from Map and clears active area spells!
-    teardown_player_spells_on_death_or_transfer_like_cpp(&mut session);
-    let manager = canonical.lock().unwrap();
-    let map = manager.find_map(571, 0).unwrap().map();
-    assert!(
-        map.get_typed_dynamic_object(dyn_guid).is_none(),
-        "DynamicObject must be removed from map on teardown"
-    );
-    assert!(
-        map.get_typed_player(player_guid)
-            .unwrap()
-            .unit()
-            .subsystems()
-            .spells
-            .execution
-            .active_area_spells
-            .is_empty()
-    );
 }

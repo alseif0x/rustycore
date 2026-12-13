@@ -4,12 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::{add_rep_bpet_packet_info, rep_seer_guid};
 use crate::handlers::test_support::session_helpers::{
-    apply_far_sight, mutate_canonical_player_by_guid,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_bpet_level_criteria, set_rep_bpet_xp_per_level,
+    add_rep_bpet_packet_info, apply_far_sight, mutate_canonical_player_by_guid,
+    rep_bpet_level_criteria, rep_seer_guid, set_rep_bpet_xp_per_level,
 };
 
 #[test]

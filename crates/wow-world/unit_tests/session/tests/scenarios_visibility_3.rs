@@ -4,11 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
-use crate::handlers::test_support::session_helpers::rep_seer_guid;
 use crate::handlers::test_support::session_helpers::{
-    add_rep_xp_rest_bonus, apply_far_sight, mutate_canonical_player_by_guid, rep_xp_rest_state,
-    rep_xp_rest_threshold,
+    add_rep_xp_rest_bonus, apply_far_sight, mutate_canonical_creature,
+    mutate_canonical_player_by_guid, rep_seer_guid, rep_xp_rest_state, rep_xp_rest_threshold,
 };
 
 #[test]

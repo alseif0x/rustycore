@@ -4,9 +4,8 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, mutate_canonical_player_by_guid,
+    mutate_canonical_player, mutate_canonical_player_by_guid, replace_complete_spell_acq_runtime,
 };
 
 #[tokio::test]

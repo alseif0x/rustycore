@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
-use crate::handlers::test_support::session_helpers::{bpet_unlock_slot, complete_bpet_slot_load};
+use crate::handlers::test_support::session_helpers::{
+    bpet_unlock_slot, canonical_player_snapshot, complete_bpet_slot_load,
+};
 
 #[test]
 fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_like_cpp() {

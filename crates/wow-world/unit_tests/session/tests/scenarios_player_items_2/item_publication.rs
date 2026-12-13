@@ -2,9 +2,8 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
-use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, set_player_map_pos,
+    make_inv_item_obj, remove_current_player_from_map, set_player_map_pos, update_inv_item_obj,
 };
 
 #[test]

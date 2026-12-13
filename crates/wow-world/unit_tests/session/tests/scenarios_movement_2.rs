@@ -4,9 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_can_swim_to_fly;
-use crate::handlers::test_support::session_helpers::{forced_speed_changes, player_move_speed};
-use crate::handlers::test_support::session_helpers::{player_move_flags, set_player_map_pos};
+use crate::handlers::test_support::session_helpers::{
+    forced_speed_changes, player_move_flags, player_move_speed, rep_can_swim_to_fly,
+    set_player_map_pos,
+};
 
 #[tokio::test]
 async fn represented_mounted_flight_speed_sets_can_fly_flags_like_cpp() {

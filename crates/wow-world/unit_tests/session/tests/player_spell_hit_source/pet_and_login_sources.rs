@@ -1,9 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
-use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
-use crate::handlers::test_support::session_helpers::update_area_rep;
 use crate::handlers::test_support::session_helpers::{
-    complete_player_quest_status_auth_load, record_rep_rewarded_quest_row,
+    complete_bpet_slot_load, complete_player_quest_status_auth_load, load_rep_pet_stable_rows,
+    record_rep_rewarded_quest_row, update_area_rep,
 };
 
 #[test]

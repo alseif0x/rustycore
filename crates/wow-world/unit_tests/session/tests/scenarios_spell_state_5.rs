@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_item_guid_gen;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{set_item_guid_gen, set_player_map_pos};
 
 #[tokio::test]
 async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_like_cpp() {

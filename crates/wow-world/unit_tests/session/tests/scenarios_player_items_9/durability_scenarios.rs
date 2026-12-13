@@ -1,12 +1,9 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_item_mod_reapply_events;
 use crate::handlers::test_support::session_helpers::{
-    make_inv_item_obj, rep_item_bonus_actions, session_inv_item_objs,
+    make_inv_item_obj, rep_guild_repair_bank_withdraws, rep_item_bonus_actions,
+    rep_item_mod_reapply_events, session_inv_item_objs, set_rep_guild_repair_bank_state,
+    with_owned_player, with_owned_player_mut,
 };
-use crate::handlers::test_support::session_helpers::{
-    rep_guild_repair_bank_withdraws, set_rep_guild_repair_bank_state,
-};
-use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 #[test]
 fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {

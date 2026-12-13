@@ -4,13 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::give_xp_runtime;
-use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_creature, set_session_player_health,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, rep_xp_rest_bonus, session_player_xp,
+    give_xp_runtime, mutate_canonical_creature, mutate_canonical_player, rep_xp_rest_bonus,
+    session_player_xp, set_rep_player_phase_shift, set_session_player_health,
 };
 
 #[tokio::test]

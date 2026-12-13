@@ -5,14 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    apply_session_aura, rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels,
+    apply_session_aura, canonical_player_snapshot, mutate_canonical_player, rep_item_level,
+    rep_item_mod_reapply_events, rep_item_set_spell_events, rep_using_pvp_item_levels,
+    session_inv_item_objs, session_inv_items, set_player_map_pos, update_inv_item_obj,
     update_rep_item_level_area_scaling,
-};
-use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player, set_player_map_pos,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_item_set_spell_events, session_inv_item_objs, session_inv_items, update_inv_item_obj,
 };
 use crate::session::CR_ARMOR_PENETRATION_LIKE_CPP;
 

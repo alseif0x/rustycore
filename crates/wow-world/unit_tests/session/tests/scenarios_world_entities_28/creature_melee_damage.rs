@@ -1,8 +1,7 @@
 //! Legacy creature-melee damage and outcome scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, mutate_canonical_player};
 
 #[test]
 fn legacy_creature_melee_tick_once_preserves_compatibility_creature_damage_like_cpp() {

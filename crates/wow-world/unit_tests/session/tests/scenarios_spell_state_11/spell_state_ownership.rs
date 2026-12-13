@@ -1,10 +1,9 @@
 //! Player spell-state ownership, registry, and aura projection scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::remove_player_visible_aura;
-use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, set_player_map_pos,
+    remove_current_player_from_map, remove_player_visible_aura, resolved_player_visible_auras,
+    set_player_map_pos,
 };
 
 #[test]

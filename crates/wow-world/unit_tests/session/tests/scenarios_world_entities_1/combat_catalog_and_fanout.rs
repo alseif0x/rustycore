@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::creature_display_power_for_class;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{
+    creature_display_power_for_class, set_player_map_pos,
+};
 
 #[test]
 fn chr_classes_store_drives_creature_display_power_else_fallback_like_cpp() {

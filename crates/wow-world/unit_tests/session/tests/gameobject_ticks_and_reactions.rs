@@ -4,9 +4,8 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
-    apply_session_aura, set_player_faction_template,
+    apply_session_aura, set_player_faction_template, set_player_map_pos,
 };
 
 #[test]

@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_creature, set_session_player_health,
+    mutate_canonical_creature, mutate_canonical_player, set_session_player_health,
 };
 
 /// C++ `Spell::EffectPowerDrain` logs the drained power even when the pool is

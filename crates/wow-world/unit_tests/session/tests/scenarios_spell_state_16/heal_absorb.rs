@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::{apply_session_aura, session_player_health};
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player,
+    apply_session_aura, canonical_player_snapshot, mutate_canonical_player, session_player_health,
 };
 
 /// C++ `Unit::HealBySpell`'s heal-absorb stage (`Unit.cpp:2020-2084`,

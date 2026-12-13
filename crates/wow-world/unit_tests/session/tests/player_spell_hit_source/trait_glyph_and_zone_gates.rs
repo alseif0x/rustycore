@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::load_rep_glyph_row;
-use crate::handlers::test_support::session_helpers::player_world_local_state;
+use crate::handlers::test_support::session_helpers::{
+    load_rep_glyph_row, player_world_local_state,
+};
 
 #[test]
 fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_like_cpp() {

@@ -5,10 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    release_char_login_claim, session_connect_to_key, try_claim_char_login,
-};
-use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, set_player_map_pos,
+    release_char_login_claim, remove_current_player_from_map, session_connect_to_key,
+    set_player_map_pos, try_claim_char_login,
 };
 
 #[tokio::test]

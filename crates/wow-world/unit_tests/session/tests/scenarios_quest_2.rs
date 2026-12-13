@@ -3,8 +3,10 @@
 //! Split out of session_tests.rs under #626; assertions and registrations
 //! are unchanged and the shared fixtures stay in the parent module.
 
+use super::scenarios_money::s2_quest_objective_owner_drain::TRANSITION_QUEST_ID;
 use super::*;
 use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use wow_conditions::{QUEST_STATUS_COMPLETE_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP};
 
 #[tokio::test]
 async fn quest_giver_reward_daily_flag_is_not_auto_complete_like_cpp() {
@@ -443,5 +445,465 @@ async fn quest_giver_complete_invisible_quest_without_status_sends_nothing_like_
     assert!(
         send_rx.try_recv().is_err(),
         "an invisible, unheld quest must not publish a dialog"
+    );
+}
+
+async fn inline_completion_order_outcome_like_cpp(
+    storing_flag: bool,
+) -> (Vec<ServerOpcodes>, u8, u8, Vec<i32>) {
+    const FIRST_QUEST: u32 = 13_635;
+    const SECOND_QUEST: u32 = 13_636;
+    let (mut session, _, send_rx) = make_session();
+    let canonical = shared_canonical_map_manager();
+    let player_guid = ObjectGuid::create_player(1, 47);
+    let creature_guid = test_creature_guid(135);
+    let objective_type = if storing_flag {
+        wow_constants::quest::QUEST_OBJECTIVE_CRITERIA_TREE_LIKE_CPP
+    } else {
+        wow_constants::quest::QUEST_OBJECTIVE_MONSTER_LIKE_CPP
+    };
+    let objective =
+        |quest_id, objective_id, object_id, order, storage_index| wow_data::quest::QuestObjective {
+            id: objective_id,
+            quest_id,
+            obj_type: objective_type,
+            order,
+            storage_index,
+            object_id,
+            amount: 1,
+            flags: 0,
+            flags2: 0,
+            progress_bar_weight: 0.0,
+            completion_effect: None,
+            description: String::new(),
+        };
+    let mut first = test_quest_template(FIRST_QUEST);
+    first
+        .objectives
+        .push(objective(FIRST_QUEST, FIRST_QUEST * 10, 713, 0, 0));
+    let mut second = test_quest_template(SECOND_QUEST);
+    second
+        .objectives
+        .push(objective(SECOND_QUEST, SECOND_QUEST * 10, 713, 0, 0));
+    second
+        .objectives
+        .push(objective(SECOND_QUEST, SECOND_QUEST * 10 + 1, 714, 1, 1));
+    session.set_player_guid(Some(player_guid));
+    session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
+        [first, second],
+    )));
+    session.set_canonical_map_manager(Arc::clone(&canonical));
+    session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
+    session.attach_player_controller_like_cpp(SessionPlayerController::new(
+        player_guid,
+        "Tester".to_string(),
+        Position::new(10.0, 0.0, 0.0, 0.0),
+        571,
+        1,
+        1,
+        80,
+        0,
+    ));
+    ensure_world_map(&mut session).expect("canonical inline-completion map");
+    assert!(
+        mutate_quest_gameplay(&mut session, |state| {
+            for (quest_id, objective_counts) in [(FIRST_QUEST, vec![0]), (SECOND_QUEST, vec![0, 0])]
+            {
+                state.insert_status_like_cpp(
+                    quest_id,
+                    crate::handlers::quest::PlayerQuestStatus {
+                        quest_id,
+                        status: QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+                        explored: false,
+                        accept_time_secs: 0,
+                        end_time_secs: 0,
+                        objective_counts,
+                        slot: 0,
+                    },
+                );
+            }
+        })
+        .is_some(),
+        "inline-completion fixture must use the canonical Player owner"
+    );
+    session.set_condition_store(Arc::new(
+        ConditionEntriesByTypeStore::from_conditions_like_cpp([Condition {
+            source_type: ConditionSourceType::SpellClickEvent,
+            source_group: 713,
+            source_entry: 913,
+            source_id: 0,
+            condition_type: ConditionType::Aura,
+            condition_value1: 999_999,
+            ..Condition::default()
+        }]),
+    ));
+    session.set_npc_spell_click_store(Arc::new(NpcSpellClickStoreLikeCpp::from_rows_like_cpp(
+        [wow_data::NpcSpellClickRowLikeCpp {
+            npc_entry: 713,
+            spell_id: 913,
+            cast_flags: 0,
+            user_type: wow_data::SPELL_CLICK_USER_ANY_LIKE_CPP,
+        }],
+        |entry| entry == 713,
+        |spell| spell == 913,
+    )));
+    add_canonical_test_creature(
+        &canonical,
+        creature_guid,
+        713,
+        Position::new(12.0, 0.0, 0.0, 0.0),
+        UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP as u32,
+    );
+    session
+        .core
+        .client_visible_guids_like_cpp
+        .insert(creature_guid);
+    let _ = drain_server_opcodes(&send_rx);
+
+    let generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
+    let operation = if storing_flag {
+        crate::session::quest::QuestObjectiveOperationLikeCpp::StoringFlag {
+            objective_type,
+            object_id: 713,
+            add_count: 1,
+        }
+    } else {
+        crate::session::quest::QuestObjectiveOperationLikeCpp::StoringValue {
+            objective_type,
+            object_id: 713,
+            add_count: 1,
+            credit_guid: creature_guid,
+        }
+    };
+    session
+        .quest_objective_operation_like_cpp(&generator, operation)
+        .await;
+
+    let state = quest_gameplay_snap(&session).expect("inline-completion quest state");
+    (
+        drain_server_opcodes(&send_rx),
+        state.status_like_cpp(FIRST_QUEST).unwrap().status,
+        state.status_like_cpp(SECOND_QUEST).unwrap().status,
+        state
+            .status_like_cpp(SECOND_QUEST)
+            .unwrap()
+            .objective_counts
+            .clone(),
+    )
+}
+
+#[tokio::test]
+async fn quest_completion_runs_inline_before_the_next_quest_credit_like_cpp() {
+    for storing_flag in [false, true] {
+        let expected_credit = if storing_flag {
+            ServerOpcodes::QuestUpdateAddCreditSimple
+        } else {
+            ServerOpcodes::QuestUpdateAddCredit
+        };
+        let (opcodes, first_status, second_status, second_counts) =
+            inline_completion_order_outcome_like_cpp(storing_flag).await;
+        assert_eq!(
+            opcodes,
+            vec![
+                expected_credit,
+                ServerOpcodes::UpdateObject,
+                expected_credit,
+                ServerOpcodes::UpdateObject,
+            ]
+        );
+        assert_eq!(first_status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+        assert_eq!(second_status, QUEST_STATUS_INCOMPLETE_LIKE_CPP);
+        assert_eq!(second_counts, vec![1, 0]);
+    }
+}
+
+#[tokio::test]
+async fn negative_objective_marks_default_without_immediate_persistence_like_cpp() {
+    let fixture =
+        crate::player::quest_persistence_test_fixture::PlayerQuestPersistencePortFixtureLikeCpp::default();
+    let status_requests = Arc::clone(&fixture.status_requests);
+    let (status, opcodes, save_type) =
+        super::scenarios_money::s2_quest_objective_owner_drain::threshold_negative_outcome_like_cpp(
+            QUEST_OBJECTIVE_MONEY_LIKE_CPP,
+            0,
+            false,
+            Some(status_requests.clone()),
+            QUEST_STATUS_COMPLETE_LIKE_CPP,
+            100,
+            90,
+            None,
+        )
+        .await;
+
+    assert_eq!(status, QUEST_STATUS_INCOMPLETE_LIKE_CPP);
+    assert_eq!(
+        save_type,
+        Some(wow_entities::PlayerQuestStatusSaveTypeLikeCpp::Default)
+    );
+    assert!(
+        status_requests.lock().unwrap().is_empty(),
+        "objective progress must not write quest status immediately"
+    );
+    assert_eq!(
+        opcodes
+            .iter()
+            .filter(|opcode| **opcode == ServerOpcodes::UpdateObject)
+            .count(),
+        1,
+        "the state transition still refreshes interactions: {opcodes:?}"
+    );
+}
+
+#[tokio::test]
+async fn completion_updates_tracker_only_when_enabled_without_status_save_like_cpp() {
+    for enabled in [false, true] {
+        let fixture =
+            crate::player::quest_persistence_test_fixture::PlayerQuestPersistencePortFixtureLikeCpp::default();
+        let status_requests = Arc::clone(&fixture.status_requests);
+        let tracker_requests = Arc::clone(&fixture.tracker_completion_requests);
+        let (status, count, _) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+            false,
+            QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+            0,
+            1,
+            0,
+            0,
+            false,
+            None,
+            0,
+            false,
+            enabled,
+            Some(fixture),
+            None,
+            false,
+            false,
+        )
+        .await;
+
+        assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+        assert_eq!(count, 1);
+        assert!(status_requests.lock().unwrap().is_empty());
+        assert_eq!(
+            *tracker_requests.lock().unwrap(),
+            if enabled {
+                vec![(45, TRANSITION_QUEST_ID)]
+            } else {
+                Vec::new()
+            }
+        );
+    }
+}
+
+#[tokio::test]
+async fn completion_spell_runs_between_credit_and_quest_completion_like_cpp() {
+    let (status, count, opcodes) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+        false,
+        QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+        0,
+        1,
+        0,
+        0,
+        false,
+        None,
+        0,
+        false,
+        false,
+        None,
+        Some(50_101),
+        false,
+        false,
+    )
+    .await;
+
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(count, 1);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::QuestUpdateAddCredit,
+            ServerOpcodes::SpellGo,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn storing_flag_completion_spell_runs_before_quest_completion_like_cpp() {
+    let (status, count, opcodes) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+        true,
+        QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+        0,
+        1,
+        0,
+        0,
+        false,
+        None,
+        0,
+        false,
+        false,
+        None,
+        Some(50_101),
+        false,
+        false,
+    )
+    .await;
+
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(count, 1);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::QuestUpdateAddCreditSimple,
+            ServerOpcodes::SpellGo,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+        ]
+    );
+}
+
+async fn assert_threshold_completion_spell_like_cpp(objective_type: u8) {
+    let (status, opcodes, _) =
+        super::scenarios_money::s2_quest_objective_owner_drain::threshold_negative_outcome_like_cpp(
+            objective_type,
+            0,
+            false,
+            None,
+            QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+            0,
+            100,
+            Some(50_101),
+        )
+        .await;
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::SpellGo,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn money_completion_spell_runs_before_quest_completion_like_cpp() {
+    assert_threshold_completion_spell_like_cpp(QUEST_OBJECTIVE_MONEY_LIKE_CPP).await;
+}
+
+#[tokio::test]
+async fn currency_completion_spell_runs_before_quest_completion_like_cpp() {
+    assert_threshold_completion_spell_like_cpp(QUEST_OBJECTIVE_CURRENCY_LIKE_CPP).await;
+}
+
+#[tokio::test]
+async fn reputation_completion_spell_runs_before_quest_completion_like_cpp() {
+    assert_threshold_completion_spell_like_cpp(QUEST_OBJECTIVE_MIN_REPUTATION_LIKE_CPP).await;
+}
+
+#[tokio::test]
+async fn zone_and_area_aura_completion_effects_cast_after_final_refresh_like_cpp() {
+    let (status, count, opcodes) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+        false,
+        QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+        0,
+        1,
+        0,
+        0,
+        false,
+        None,
+        0,
+        false,
+        false,
+        None,
+        None,
+        true,
+        false,
+    )
+    .await;
+
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(count, 1);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::QuestUpdateAddCredit,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::SpellGo,
+            ServerOpcodes::SpellGo,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn completion_phase_shift_runs_after_final_interaction_refresh_like_cpp() {
+    let (status, count, opcodes) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+        false,
+        QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+        0,
+        1,
+        0,
+        0,
+        false,
+        None,
+        0,
+        false,
+        false,
+        None,
+        None,
+        false,
+        true,
+    )
+    .await;
+
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(count, 1);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::QuestUpdateAddCredit,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::PhaseShiftChange,
+            ServerOpcodes::UpdateObject,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn completion_phase_shift_precedes_zone_and_area_aura_casts_like_cpp() {
+    let (status, count, opcodes) = super::scenarios_money::s2_quest_objective_owner_drain::storing_objective_transition_outcome_with_persistence_like_cpp(
+        false,
+        QUEST_STATUS_INCOMPLETE_LIKE_CPP,
+        0,
+        1,
+        0,
+        0,
+        false,
+        None,
+        0,
+        false,
+        false,
+        None,
+        None,
+        true,
+        true,
+    )
+    .await;
+
+    assert_eq!(status, QUEST_STATUS_COMPLETE_LIKE_CPP);
+    assert_eq!(count, 1);
+    assert_eq!(
+        opcodes,
+        vec![
+            ServerOpcodes::QuestUpdateAddCredit,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::PhaseShiftChange,
+            ServerOpcodes::UpdateObject,
+            ServerOpcodes::SpellGo,
+            ServerOpcodes::SpellGo,
+        ]
     );
 }

@@ -4,13 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_rep_primary_spec_id;
 use crate::handlers::test_support::session_helpers::{
     make_inv_item_obj, record_destroyed_inv_item_mod_remove, rep_item_bonus_actions,
-    rep_item_bonus_state, rep_item_set_spell_events, session_inv_item_objs,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_item_mod_reapply_events, set_player_level,
+    rep_item_bonus_state, rep_item_mod_reapply_events, rep_item_set_spell_events,
+    session_inv_item_objs, set_player_level, set_rep_primary_spec_id,
 };
 
 #[tokio::test]

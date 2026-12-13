@@ -1,11 +1,9 @@
 //! C++ Player::_SaveSpells consumes only rows visited while preparing the save
 //! (Player.cpp:20399-20451). Rust's confirmed-COMMIT gate must not consume a later row.
 use super::*;
-use crate::handlers::test_support::session_helpers::begin_durable_item_loot_persistence;
-use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 use crate::handlers::test_support::session_helpers::{
-    mark_rep_glyphs_loaded, remove_current_player_from_map, with_owned_player,
-    with_owned_player_mut,
+    begin_durable_item_loot_persistence, current_player_save_snapshot, mark_rep_glyphs_loaded,
+    remove_current_player_from_map, with_owned_player, with_owned_player_mut,
 };
 
 fn new_spell(id: i32) -> wow_entities::PlayerKnownSpellRecord {

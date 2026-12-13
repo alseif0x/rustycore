@@ -4,9 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::player_skill_records_loaded;
 use crate::handlers::test_support::session_helpers::{
-    is_spell_requiring_spell, session_spell_proc_entry, spells_required_for_spell,
+    is_spell_requiring_spell, player_skill_records_loaded, session_spell_proc_entry,
+    spells_required_for_spell,
 };
 
 #[test]

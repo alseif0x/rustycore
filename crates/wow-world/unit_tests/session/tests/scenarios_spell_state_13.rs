@@ -4,15 +4,11 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_start_all_spells;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs, load_rep_pet_stable_rows,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, mutate_canonical_player_by_guid, set_player_map_pos, with_owned_player,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_at_login_flag_removals, set_player_create_mode, set_session_player_health,
+    mutate_canonical_player, mutate_canonical_player_by_guid, rep_at_login_flag_removals,
+    set_player_create_mode, set_player_map_pos, set_session_player_health, set_start_all_spells,
+    with_owned_player,
 };
 
 #[path = "scenarios_spell_state_13/self_resurrection.rs"]

@@ -4,8 +4,9 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_item_guid_gen;
-use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, reputation_mgr};
+use crate::handlers::test_support::session_helpers::{
+    mutate_reputation_mgr, reputation_mgr, set_item_guid_gen,
+};
 
 #[path = "quests/quest_log_fixtures.rs"]
 mod quest_log_fixtures;

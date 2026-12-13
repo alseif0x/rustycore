@@ -5,11 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player,
-};
-use crate::handlers::test_support::session_helpers::{
-    clear_all_inv_runtime, make_inv_item_obj, rep_item_bonus_actions, rep_item_bonus_state,
-    session_inv_item_objs,
+    canonical_player_snapshot, clear_all_inv_runtime, make_inv_item_obj, mutate_canonical_player,
+    rep_item_bonus_actions, rep_item_bonus_state, session_inv_item_objs,
 };
 
 #[test]

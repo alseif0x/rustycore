@@ -4,11 +4,9 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
-use crate::handlers::test_support::session_helpers::set_bpet_breed_quality_store;
 use crate::handlers::test_support::session_helpers::{
-    make_inv_item_obj, set_bpet_breed_state_store, set_bpet_species_state_store,
-    set_bpet_species_store,
+    make_inv_item_obj, mutate_canonical_player, set_bpet_breed_quality_store,
+    set_bpet_breed_state_store, set_bpet_species_state_store, set_bpet_species_store,
 };
 
 pub(in crate::session::tests) fn grant_learned_weapon_proficiency_like_cpp(

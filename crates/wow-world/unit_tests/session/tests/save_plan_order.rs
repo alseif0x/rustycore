@@ -8,8 +8,9 @@
 //! order in `player-save-plan-order.json`.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
-use crate::handlers::test_support::session_helpers::{mark_rep_glyphs_loaded, set_player_map_pos};
+use crate::handlers::test_support::session_helpers::{
+    current_player_save_snapshot, mark_rep_glyphs_loaded, set_player_map_pos,
+};
 
 fn populate(session: &mut WorldSession, counter: i64) {
     session.set_player_guid(Some(ObjectGuid::create_player(1, counter)));

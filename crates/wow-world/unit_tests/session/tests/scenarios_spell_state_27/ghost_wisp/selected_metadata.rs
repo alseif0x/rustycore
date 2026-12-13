@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::{session_player_pos, with_owned_player_mut};
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, session_player_pos, with_owned_player_mut,
+};
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]

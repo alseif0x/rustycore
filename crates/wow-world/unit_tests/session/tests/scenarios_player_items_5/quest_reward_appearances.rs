@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    rep_has_item_appearance, replay_rewarded_quest_direct_item_apps,
+    mutate_canonical_player, rep_has_item_appearance, replay_rewarded_quest_direct_item_apps,
     replay_rewarded_quest_item_apps,
 };
 

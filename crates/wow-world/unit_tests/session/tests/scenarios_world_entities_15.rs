@@ -4,9 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_level;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
-use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
+use crate::handlers::test_support::session_helpers::{
+    record_go_spell_id, record_go_zone_area, set_player_level, set_player_map_pos,
+};
 
 #[test]
 fn gameobject_post_use_spell_records_missing_spell_like_cpp() {

@@ -4,17 +4,12 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
-    make_inv_item_obj, record_rep_update_item_set_auras, rep_item_bonus_actions,
-    rep_item_set_aura_refresh_events, rep_item_set_effect, rep_item_set_spell_events,
-    session_inv_item_objs,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, set_rep_primary_spec_id,
-};
-use crate::handlers::test_support::session_helpers::{
-    rep_item_mod_reapply_events, set_loot_spec_id, set_player_faction_template, set_player_level,
+    make_inv_item_obj, mutate_canonical_player, record_rep_update_item_set_auras,
+    rep_item_bonus_actions, rep_item_mod_reapply_events, rep_item_set_aura_refresh_events,
+    rep_item_set_effect, rep_item_set_spell_events, resolved_player_visible_auras,
+    session_inv_item_objs, set_loot_spec_id, set_player_faction_template, set_player_level,
+    set_rep_primary_spec_id,
 };
 
 #[test]

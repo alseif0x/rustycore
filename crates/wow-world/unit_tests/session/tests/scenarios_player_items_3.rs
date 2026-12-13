@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, mutate_canonical_player};
 
 #[test]
 fn represented_condition_total_avg_item_level_rejects_twohand_candidate_with_offhand_like_cpp() {

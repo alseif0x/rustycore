@@ -8,22 +8,20 @@
 //! reagents, category cooldowns, spell charges, and GCD persistence guard.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    active_spell_cast_snapshot, creature_spawn_catalogs,
+    active_spell_cast_snapshot, creature_spawn_catalogs, mutate_canonical_player,
 };
 use wow_constants::{SpellCastResult, UnitFlags, movement::MovementFlag};
 use wow_data::spell::{attributes, aura_types, cast_prerequisites, spell_effect_types};
 use wow_data::spell_db2::{
-    SpellCategoriesEntry, SpellCategoriesStore, SpellCategoryEntry, SpellCategoryStore,
-    SpellCooldownsEntry, SpellCooldownsStore, SpellMiscStore, SpellRangeEntry, SpellRangeStore,
+    SpellCategoriesEntry, SpellCategoriesStore, SpellCategoryEntry, SpellCooldownsStore,
+    SpellMiscStore, SpellRangeEntry, SpellRangeStore,
 };
 use wow_entities::{Creature, SpellCastLocationLikeCpp, SpellCastTargetsLikeCpp};
 
-const PREREQ_SPELL_ID: i32 = 133;
-const SIBLING_SPELL_ID: i32 = 134;
-const REAGENT_ITEM_ENTRY: u32 = 17_031;
+pub(super) const PREREQ_SPELL_ID: i32 = 133;
+pub(super) const SIBLING_SPELL_ID: i32 = 134;
+pub(super) const REAGENT_ITEM_ENTRY: u32 = 17_031;
 
 fn range_entry(id: u32, flags: u8, range_min: [f32; 2], range_max: [f32; 2]) -> SpellRangeEntry {
     SpellRangeEntry {
@@ -36,7 +34,11 @@ fn range_entry(id: u32, flags: u8, range_min: [f32; 2], range_max: [f32; 2]) -> 
     }
 }
 
-fn category_entry(id: u32, max_charges: i8, charge_recovery_time: i32) -> SpellCategoryEntry {
+pub(super) fn category_entry(
+    id: u32,
+    max_charges: i8,
+    charge_recovery_time: i32,
+) -> SpellCategoryEntry {
     SpellCategoryEntry {
         id,
         name: String::new(),
@@ -48,7 +50,7 @@ fn category_entry(id: u32, max_charges: i8, charge_recovery_time: i32) -> SpellC
     }
 }
 
-async fn tick_active_cast(session: &mut WorldSession) {
+pub(super) async fn tick_active_cast(session: &mut WorldSession) {
     let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
@@ -59,7 +61,7 @@ async fn tick_active_cast(session: &mut WorldSession) {
     .await;
 }
 
-fn configure_cast_visuals(session: &mut WorldSession) {
+pub(super) fn configure_cast_visuals(session: &mut WorldSession) {
     session.set_creature_aggro_config_like_cpp(CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(
             [],
@@ -83,11 +85,11 @@ fn read_cast_failed(bytes: &[u8]) -> (i32, i32, i32) {
     (reason, arg1, arg2)
 }
 
-fn drain_frames(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
+pub(super) fn drain_frames(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>> {
     std::iter::from_fn(|| send_rx.try_recv().ok()).collect()
 }
 
-fn find_cast_failed(frames: &[Vec<u8>]) -> Option<(i32, i32, i32)> {
+pub(super) fn find_cast_failed(frames: &[Vec<u8>]) -> Option<(i32, i32, i32)> {
     frames
         .iter()
         .find(|f| {
@@ -96,13 +98,13 @@ fn find_cast_failed(frames: &[Vec<u8>]) -> Option<(i32, i32, i32)> {
         .map(|f| read_cast_failed(f))
 }
 
-fn has_opcode(frames: &[Vec<u8>], opcode: ServerOpcodes) -> bool {
+pub(super) fn has_opcode(frames: &[Vec<u8>], opcode: ServerOpcodes) -> bool {
     frames
         .iter()
         .any(|f| f.len() >= 2 && u16::from_le_bytes([f[0], f[1]]) == opcode as u16)
 }
 
-fn spawn_creature(
+pub(super) fn spawn_creature(
     canonical: &SharedCanonicalMapManager,
     guid: ObjectGuid,
     position: Position,
@@ -133,7 +135,7 @@ fn spawn_creature(
         .unwrap();
 }
 
-fn damage_spell(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
+pub(super) fn damage_spell(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
     let mut spell = minimal_spell();
     spell.spell_id = spell_id;
     spell.cast_time_ms = cast_time_ms;
@@ -149,7 +151,7 @@ fn damage_spell(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
     spell
 }
 
-fn cast_request(
+pub(super) fn cast_request(
     caster: ObjectGuid,
     target: ObjectGuid,
     spell_id: i32,
@@ -870,371 +872,4 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
     ));
     s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
-}
-
-#[tokio::test]
-async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reagent_aura_like_cpp()
-{
-    let (mut session, _, send_rx) = make_session();
-    let canonical = shared_canonical_map_manager();
-    let player_guid = ObjectGuid::create_player(1, 61_060);
-    let target_guid = test_creature_guid(61_062);
-    install_canonical_player(
-        &mut session,
-        &canonical,
-        player_guid,
-        571,
-        0,
-        Position::ZERO,
-    );
-    spawn_creature(
-        &canonical,
-        target_guid,
-        Position::new(5.0, 0.0, 0.0, 0.0),
-        true,
-    );
-    crate::native_death_test_fixtures::prepare(&mut session);
-    configure_cast_visuals(&mut session);
-    set_known_spells(&mut session, vec![PREREQ_SPELL_ID, SIBLING_SPELL_ID]);
-
-    let mut store = SpellStore::new();
-    store.insert(PREREQ_SPELL_ID, damage_spell(PREREQ_SPELL_ID, 0));
-    store.insert(SIBLING_SPELL_ID, damage_spell(SIBLING_SPELL_ID, 1_500));
-    store.install_effective_cast_costs_like_cpp(
-        wow_data::SpellCastCostStoreLikeCpp::from_effective_rows_like_cpp(
-            [
-                wow_data::SpellReagentsEntry {
-                    id: 1,
-                    spell_id: PREREQ_SPELL_ID,
-                    reagent: [REAGENT_ITEM_ENTRY as i32, 0, 0, 0, 0, 0, 0, 0],
-                    reagent_count: [2, 0, 0, 0, 0, 0, 0, 0],
-                },
-                wow_data::SpellReagentsEntry {
-                    id: 2,
-                    spell_id: SIBLING_SPELL_ID,
-                    reagent: [REAGENT_ITEM_ENTRY as i32, 0, 0, 0, 0, 0, 0, 0],
-                    reagent_count: [2, 0, 0, 0, 0, 0, 0, 0],
-                },
-            ],
-            [],
-        ),
-    );
-    session.set_spell_store(Arc::new(store));
-
-    // 1. Only 1 reagent in backpack (needs 2) -> prepare rejects with Reagents + fail_arg1 = item_id
-    let reagent_guid = ObjectGuid::create_item(1, 61_061);
-    insert_inv_item(
-        &mut session,
-        INVENTORY_SLOT_ITEM_START,
-        crate::session::InventoryItem {
-            guid: reagent_guid,
-            entry_id: REAGENT_ITEM_ENTRY,
-            db_guid: reagent_guid.counter() as u64,
-            inventory_type: Some(wow_constants::InventoryType::NonEquip as u8),
-        },
-    );
-    let stack_one = make_inv_item_obj(
-        &session,
-        reagent_guid,
-        REAGENT_ITEM_ENTRY,
-        player_guid,
-        1,
-        0,
-        ItemContext::None,
-        INVENTORY_SLOT_ITEM_START,
-    );
-    insert_inv_item_obj(&mut session, stack_one);
-    session
-        .core
-        .with_owned_player_mut_like_cpp(|p| {
-            p.set_inventory_slot_count(16);
-            p.store_top_level_item(INVENTORY_SLOT_ITEM_START, reagent_guid)
-                .unwrap();
-        })
-        .unwrap();
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 60, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert_eq!(
-        find_cast_failed(&drain_frames(&send_rx)),
-        Some((
-            SpellCastResult::Reagents as i32,
-            REAGENT_ITEM_ENTRY as i32,
-            0
-        ))
-    );
-
-    // 2. Give 3 reagents -> instant cast succeeds and debits 2, leaving 1!
-    session
-        .core
-        .with_owned_player_mut_like_cpp(|p| {
-            p.inventory_runtime_mut_like_cpp()
-                .item_objects_mut()
-                .get_mut(&reagent_guid)
-                .unwrap()
-                .set_count(3);
-        })
-        .unwrap();
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 61, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    let frames = drain_frames(&send_rx);
-    assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
-    let remaining = session
-        .core
-        .with_owned_player_like_cpp(|p| {
-            p.inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&reagent_guid)
-                .map(|i| i.count())
-        })
-        .flatten();
-    assert_eq!(
-        remaining,
-        Some(1),
-        "2 of 3 reagents must be debited on launch"
-    );
-
-    // 3. Timed cast: start with 2 reagents, drop to 1 mid-cast -> launch fails with Reagents and no SpellGo!
-    session
-        .core
-        .with_owned_player_mut_like_cpp(|p| {
-            p.inventory_runtime_mut_like_cpp()
-                .item_objects_mut()
-                .get_mut(&reagent_guid)
-                .unwrap()
-                .set_count(2);
-        })
-        .unwrap();
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 62, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert!(has_opcode(
-        &drain_frames(&send_rx),
-        ServerOpcodes::SpellStart
-    ));
-
-    session
-        .core
-        .with_owned_player_mut_like_cpp(|p| {
-            p.inventory_runtime_mut_like_cpp()
-                .item_objects_mut()
-                .get_mut(&reagent_guid)
-                .unwrap()
-                .set_count(1);
-        })
-        .unwrap();
-    mutate_cast_exec(&mut session, |exec| {
-        if let Some(active) = exec.active.as_mut() {
-            active.cast_time_ms = 0;
-        }
-    })
-    .unwrap();
-    tick_active_cast(&mut session).await;
-    let late_frames = drain_frames(&send_rx);
-    assert_eq!(
-        find_cast_failed(&late_frames),
-        Some((
-            SpellCastResult::Reagents as i32,
-            REAGENT_ITEM_ENTRY as i32,
-            0
-        ))
-    );
-    assert!(!has_opcode(&late_frames, ServerOpcodes::SpellGo));
-}
-
-#[tokio::test]
-async fn category_cooldown_charges_and_gcd_not_persisted_as_spell_cooldown_like_cpp() {
-    let (mut session, _, send_rx) = make_session();
-    let canonical = shared_canonical_map_manager();
-    let player_guid = ObjectGuid::create_player(1, 61_070);
-    let target_guid = test_creature_guid(61_071);
-    install_canonical_player(
-        &mut session,
-        &canonical,
-        player_guid,
-        571,
-        0,
-        Position::ZERO,
-    );
-    spawn_creature(
-        &canonical,
-        target_guid,
-        Position::new(5.0, 0.0, 0.0, 0.0),
-        true,
-    );
-    crate::native_death_test_fixtures::prepare(&mut session);
-    session
-        .core
-        .with_owned_player_mut_like_cpp(|p| {
-            let history = &mut p.unit_mut().subsystems_mut().spells.history;
-            history.cooldowns_loaded = true;
-            history.charges_loaded = true;
-        })
-        .unwrap();
-    configure_cast_visuals(&mut session);
-
-    let cat_spell_a = 20_001;
-    let cat_spell_b = 20_002;
-    let charge_spell = 20_003;
-    let gcd_only_spell = 20_004;
-    set_known_spells(
-        &mut session,
-        vec![cat_spell_a, cat_spell_b, charge_spell, gcd_only_spell],
-    );
-
-    let exact_keys = [
-        (cat_spell_a as u32, 0),
-        (cat_spell_b as u32, 0),
-        (charge_spell as u32, 0),
-        (gcd_only_spell as u32, 0),
-    ];
-    let mut store = crate::selected_spell_fixtures::canonical_spell_store(exact_keys)
-        .hydrate_effective_core_db2_like_cpp(wow_data::EffectiveCoreSpellDb2StoresLikeCpp::new(
-            SpellCategoriesStore::from_entries([
-                SpellCategoriesEntry {
-                    id: 1,
-                    spell_id: cat_spell_a as u32,
-                    difficulty_id: 0,
-                    category: 42,
-                    defense_type: 0,
-                    dispel_type: 0,
-                    mechanic: 0,
-                    prevention_type: 0,
-                    start_recovery_category: 0,
-                    charge_category: 0,
-                },
-                SpellCategoriesEntry {
-                    id: 2,
-                    spell_id: cat_spell_b as u32,
-                    difficulty_id: 0,
-                    category: 42,
-                    defense_type: 0,
-                    dispel_type: 0,
-                    mechanic: 0,
-                    prevention_type: 0,
-                    start_recovery_category: 0,
-                    charge_category: 0,
-                },
-                SpellCategoriesEntry {
-                    id: 3,
-                    spell_id: charge_spell as u32,
-                    difficulty_id: 0,
-                    category: 0,
-                    defense_type: 0,
-                    dispel_type: 0,
-                    mechanic: 0,
-                    prevention_type: 0,
-                    start_recovery_category: 0,
-                    charge_category: 77,
-                },
-            ]),
-            SpellMiscStore::from_entries([]),
-            wow_data::spell_db2::SpellEffectDb2Store::from_entries([]),
-            wow_data::spell_db2::SpellShapeshiftStore::from_entries([]),
-            wow_data::spell_db2::SpellInterruptsStore::from_entries([]),
-            wow_data::spell_db2::SpellCastTimesStore::from_entries([]),
-            SpellCooldownsStore::from_entries([
-                SpellCooldownsEntry {
-                    id: 1,
-                    spell_id: cat_spell_a as u32,
-                    difficulty_id: 0,
-                    category_recovery_time: 10_000,
-                    recovery_time: 0,
-                    start_recovery_time: 0,
-                },
-                SpellCooldownsEntry {
-                    id: 2,
-                    spell_id: gcd_only_spell as u32,
-                    difficulty_id: 0,
-                    category_recovery_time: 0,
-                    recovery_time: 0,
-                    start_recovery_time: 1_500,
-                },
-            ]),
-            wow_data::spell_db2::SpellCastingRequirementsStore::from_entries([]),
-            wow_data::spell_db2::SpellPowerStore::from_entries([]),
-            wow_data::spell_db2::SpellPowerDifficultyStore::from_entries([]),
-        ));
-    store.insert(cat_spell_a, damage_spell(cat_spell_a, 0));
-    store.insert(cat_spell_b, damage_spell(cat_spell_b, 0));
-    store.insert(charge_spell, damage_spell(charge_spell, 0));
-    let mut gcd_spell = damage_spell(gcd_only_spell, 0);
-    gcd_spell.cooldown_ms = 1_500;
-    gcd_spell.recovery_time_ms = 0;
-    store.insert(gcd_only_spell, gcd_spell);
-    session.set_spell_store(Arc::new(store));
-    session.catalogs.spell_catalogs.spell_category_store =
-        Some(Arc::new(SpellCategoryStore::from_entries([
-            category_entry(42, 0, 0),
-            category_entry(77, 2, 15_000),
-        ])));
-
-    // 1. Cast cat_spell_a -> succeeds and starts category 42 cooldown, blocking cat_spell_b!
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, cat_spell_a, 70, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
-
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, cat_spell_b, 71, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert_eq!(
-        find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
-        Some(SpellCastResult::NotReady as i32),
-        "sibling spell in active cooldown category must fail with NotReady"
-    );
-
-    // 2. Charge spell (max 2 charges): casts 1 and 2 succeed, cast 3 fails with NotReady!
-    for id in [72, 73] {
-        assert!(crate::player_cast::request(
-            &mut session,
-            cast_request(player_guid, target_guid, charge_spell, id, None)
-        ));
-        s14::tick_cast(&mut session).await;
-        assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
-    }
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, charge_spell, 74, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert_eq!(
-        find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
-        Some(SpellCastResult::NotReady as i32),
-        "3rd cast after consuming 2/2 charges must fail with NotReady"
-    );
-
-    // 3. GCD-only spell (recovery_time_ms=0, cooldown_ms=1500) must NOT persist a spell cooldown row!
-    assert!(crate::player_cast::request(
-        &mut session,
-        cast_request(player_guid, target_guid, gcd_only_spell, 75, None)
-    ));
-    s14::tick_cast(&mut session).await;
-    assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
-    let persisted_gcd = session
-        .core
-        .with_owned_player_like_cpp(|p| {
-            p.unit()
-                .subsystems()
-                .spells
-                .history
-                .cooldown(gcd_only_spell as u32)
-                .is_some()
-        })
-        .unwrap();
-    assert!(
-        !persisted_gcd,
-        "GCD-only spell must not persist a per-spell cooldown row in SpellHistory"
-    );
 }

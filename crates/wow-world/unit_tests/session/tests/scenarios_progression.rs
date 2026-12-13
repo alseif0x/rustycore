@@ -5,12 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, remove_current_player_from_map, resolved_championing_faction,
-    set_championing_faction, set_player_pos, set_rep_gray_level_override,
-};
-use crate::handlers::test_support::session_helpers::{
-    mutate_reputation_mgr, reputation_mgr, reputation_mgr_mut, set_start_all_reputation,
-    with_reputation_mgr,
+    mutate_canonical_player, mutate_reputation_mgr, remove_current_player_from_map, reputation_mgr,
+    reputation_mgr_mut, resolved_championing_faction, set_championing_faction, set_player_pos,
+    set_rep_gray_level_override, set_start_all_reputation, with_reputation_mgr,
 };
 
 #[tokio::test]

@@ -3,12 +3,12 @@
 //! Split out of session_tests.rs under #626; assertions and registrations
 //! are unchanged and the shared fixtures stay in the parent module.
 
+use super::scenarios_visibility_1::{install_owned_visibility_player, register_visibility_player};
 use super::*;
-use crate::handlers::test_support::session_helpers::record_go_display_model;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, set_player_pos,
+    record_go_display_model, remove_current_player_from_map, rep_seer_guid, set_player_pos,
+    set_rep_player_phase_shift,
 };
-use crate::handlers::test_support::session_helpers::{rep_seer_guid, set_rep_player_phase_shift};
 
 #[tokio::test]
 async fn force_update_visibility_repopulates_client_guids_after_login_clear_like_cpp() {
@@ -871,134 +871,3 @@ fn visible_other_players_rejects_registry_only_target_like_cpp() {
         "C++ VisibleNotifier cannot visit a registry-only player"
     );
 }
-#[test]
-fn visible_other_players_applies_canonical_phase_gate_like_cpp() {
-    let (mut session, _, _) = make_session();
-    let viewer_guid = ObjectGuid::create_player(1, 45);
-    let target_guid = ObjectGuid::create_player(1, 46);
-    let canonical = Arc::new(Mutex::new(wow_map::MapManager::new(60_000, 1)));
-    let registry = Arc::new(PlayerRegistry::default());
-    let (target_tx, _target_rx) = flume::bounded(1);
-
-    session.set_player_guid(Some(viewer_guid));
-    session.set_player_registry(Arc::clone(&registry));
-    session.set_canonical_map_manager(Arc::clone(&canonical));
-    set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
-    set_player_pos(&mut session, Position::ZERO);
-    add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
-    assert!(s12::adopt_player(&mut session));
-    let target_handle =
-        install_owned_visibility_player(&canonical, target_guid, Position::ZERO, 571, 0);
-    *canonical
-        .lock()
-        .unwrap()
-        .find_map_mut(571, 0)
-        .unwrap()
-        .map_mut()
-        .get_typed_player_mut(target_guid)
-        .unwrap()
-        .unit_mut()
-        .world_mut()
-        .phase_shift_mut() = PhaseShift::from_phases([20]);
-
-    register_visibility_player(
-        &registry,
-        target_guid,
-        target_handle,
-        Position::ZERO,
-        571,
-        0,
-        target_tx,
-    );
-
-    assert!(
-        visible_other_players(
-            &session,
-            571,
-            &Position::ZERO,
-            wow_entities::VISIBILITY_RADIUS_LIKE_CPP,
-        )
-        .is_empty(),
-        "C++ VisibleNotifier excludes players outside the viewer's phase"
-    );
-}
-
-fn install_owned_visibility_player(
-    canonical: &SharedCanonicalMapManager,
-    guid: ObjectGuid,
-    position: Position,
-    map_id: u32,
-    instance_id: u32,
-) -> wow_map::PlayerHandle {
-    let mut manager = canonical.lock().expect("canonical manager");
-    manager.create_world_map(map_id, instance_id);
-    let mut player = Box::new(wow_entities::Player::new(Some(1), false));
-    player.unit_mut().world_mut().object_mut().create(guid);
-    player.unit_mut().set_max_health(100);
-    player.unit_mut().set_health(100);
-    let handle = manager
-        .install_detached_player_like_cpp(player)
-        .expect("install owned visibility Player");
-    manager
-        .attach_player_like_cpp(handle, wow_map::MapKey::new(map_id, instance_id), position)
-        .expect("attach indexed visibility Player");
-    handle
-}
-
-fn register_visibility_player(
-    registry: &PlayerRegistry,
-    guid: ObjectGuid,
-    handle: wow_map::PlayerHandle,
-    position: Position,
-    map_id: u32,
-    instance_id: u32,
-    send_tx: flume::Sender<Vec<u8>>,
-) -> crate::session::directory::PlayerRegistration {
-    let mut registration = broadcast_info(guid, send_tx);
-    let identity = registration.identity;
-    registration.identity =
-        crate::session::directory::PlayerDirectoryIdentityLikeCpp::new_with_bnet(
-            identity.player_name,
-            identity.account_id,
-            identity.battlenet_account_id,
-            identity.recruiter_id,
-            identity.race,
-            identity.class,
-            identity.sex,
-            identity.active_expansion,
-            identity.locale,
-            Some(handle),
-        );
-    registration.placement.map_id = u16::try_from(map_id).expect("test map id");
-    registration.placement.instance_id = instance_id;
-    registration.placement.position = position;
-    registry.register_or_replace(guid, registration, Default::default())
-}
-
-#[test]
-fn init_transport_filter_excludes_own_transport_and_wrong_phase_like_cpp() {
-    let (mut session, _, _) = make_session();
-    let own_transport = ObjectGuid::create_transport(HighGuid::Transport, 7001);
-    let other_transport = ObjectGuid::create_transport(HighGuid::Transport, 7002);
-    session.set_player_transport_guid_like_cpp(Some(own_transport));
-    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
-
-    assert!(
-        !session
-            .should_send_init_transport_like_cpp(own_transport, &PhaseShift::from_phases([10]),)
-    );
-    assert!(
-        session
-            .should_send_init_transport_like_cpp(other_transport, &PhaseShift::from_phases([10]),)
-    );
-    assert!(
-        !session
-            .should_send_init_transport_like_cpp(other_transport, &PhaseShift::from_phases([20]),)
-    );
-}
-#[path = "visibility_live_unit_flags.rs"]
-mod visibility_live_unit_flags;
-
-#[path = "scenarios_visibility_2/group_visibility.rs"]
-mod group_visibility;

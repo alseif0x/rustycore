@@ -4,9 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::record_go_display_model;
-use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
-use crate::handlers::test_support::session_helpers::{set_player_map_pos, set_player_pos};
+use crate::handlers::test_support::session_helpers::{
+    record_go_display_model, set_player_map_pos, set_player_pos, set_rep_player_phase_shift,
+};
 
 #[path = "scenarios_world_entities_6/creature_visibility.rs"]
 mod creature_visibility;

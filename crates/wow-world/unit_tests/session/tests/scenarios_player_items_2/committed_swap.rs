@@ -3,10 +3,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
-    set_player_map_pos,
+    canonical_player_snapshot, make_inv_item_obj, mutate_canonical_player,
+    remove_current_player_from_map, session_inv_item_objs, set_player_map_pos,
 };
-use crate::handlers::test_support::session_helpers::{make_inv_item_obj, session_inv_item_objs};
 
 #[test]
 fn committed_swap_exchanges_top_level_items_and_object_containers_without_packets() {

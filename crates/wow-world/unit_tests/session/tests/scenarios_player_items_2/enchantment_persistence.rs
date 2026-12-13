@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, remove_current_player_from_map, set_player_map_pos,
+    mutate_canonical_player, remove_current_player_from_map, session_inv_item_objs,
+    set_player_map_pos, update_inv_item_obj,
 };
-use crate::handlers::test_support::session_helpers::{session_inv_item_objs, update_inv_item_obj};
 
 fn entry(
     id: u32,

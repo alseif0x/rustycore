@@ -4,8 +4,7 @@
 mod share_damage;
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, mutate_canonical_player};
 
 /// C++ `Unit::IsImmunedToDamage` (`Unit.cpp:7318-7336`) checks both the
 /// school-immunity and `IMMUNITY_DAMAGE` registries before the melee hit table.

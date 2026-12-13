@@ -6,16 +6,13 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{
     add_rep_xp_rest_bonus, apply_loaded_player_flags, canonical_player_has_flag,
-    canonical_player_snapshot, load_rep_talent_row, mutate_canonical_player,
-    player_skill_records_loaded, rep_is_resting, rep_xp_rest_bonus, rep_xp_rest_state,
-    rep_xp_rest_threshold, session_player_xp, set_player_next_level_xp,
+    canonical_player_health_snapshot, canonical_player_snapshot, current_player_save_snapshot,
+    insert_rep_equip_set, load_rep_talent_row, mutate_canonical_player,
+    player_skill_records_loaded, rep_equip_set, rep_explored_zones_db_string, rep_is_resting,
+    rep_xp_rest_bonus, rep_xp_rest_state, rep_xp_rest_threshold, reputation_mgr,
+    reputation_mgr_mut, session_player_health, session_player_xp, set_player_level,
+    set_player_next_level_xp, set_session_player_health,
 };
-use crate::handlers::test_support::session_helpers::{
-    canonical_player_health_snapshot, current_player_save_snapshot, insert_rep_equip_set,
-    rep_equip_set, rep_explored_zones_db_string, session_player_health, set_player_level,
-    set_session_player_health,
-};
-use crate::handlers::test_support::session_helpers::{reputation_mgr, reputation_mgr_mut};
 
 #[test]
 fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_cpp() {

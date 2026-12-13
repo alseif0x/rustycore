@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
-use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
+use crate::handlers::test_support::session_helpers::{
+    set_player_map_pos, set_rep_player_phase_shift,
+};
 
 #[tokio::test]
 async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_cpp() {

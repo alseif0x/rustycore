@@ -5,11 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_has_flag, mutate_canonical_player, mutate_canonical_player_by_guid,
-    remove_current_player_from_map,
-};
-use crate::handlers::test_support::session_helpers::{
-    install_session_realm_send_channel, rep_subgroup,
+    canonical_player_has_flag, install_session_realm_send_channel, mutate_canonical_player,
+    mutate_canonical_player_by_guid, remove_current_player_from_map, rep_subgroup,
 };
 
 #[tokio::test]

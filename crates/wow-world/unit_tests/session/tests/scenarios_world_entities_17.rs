@@ -5,9 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    record_go_anim_progress, set_cinematic_sequences_store,
+    record_go_anim_progress, set_cinematic_sequences_store, set_player_map_pos, set_player_pos,
 };
-use crate::handlers::test_support::session_helpers::{set_player_map_pos, set_player_pos};
 
 #[tokio::test]
 async fn gameobject_use_spellcaster_casts_and_ticks_charges_like_cpp() {

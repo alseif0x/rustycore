@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::can_destroy_direct_item;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
+use crate::handlers::test_support::session_helpers::{can_destroy_direct_item, make_inv_item_obj};
 
 async fn open_slot_23(session: &mut WorldSession) {
     let pkt = WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]);

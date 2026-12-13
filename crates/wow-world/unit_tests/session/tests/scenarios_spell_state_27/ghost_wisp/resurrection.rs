@@ -1,8 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::session_player_health;
-use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 use crate::handlers::test_support::session_helpers::{
-    creature_spawn_catalogs, install_session_realm_send_channel,
+    creature_spawn_catalogs, install_session_realm_send_channel, session_player_health,
+    with_owned_player_mut,
 };
 
 fn selected_slots(fixture: &GhostFixture) -> (Option<u8>, Option<u8>) {

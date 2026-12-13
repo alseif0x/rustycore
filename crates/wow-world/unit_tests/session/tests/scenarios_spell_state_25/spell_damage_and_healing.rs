@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
-    apply_session_aura, set_session_player_health,
+    apply_session_aura, mutate_canonical_player, set_session_player_health,
 };
 
 #[tokio::test]

@@ -1,9 +1,9 @@
 //! Ordinary spell-book writes operate on native canonical state.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_spell_trait_def_ids;
 use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, with_owned_player, with_owned_player_mut,
+    remove_current_player_from_map, rep_spell_trait_def_ids, with_owned_player,
+    with_owned_player_mut,
 };
 use wow_world_spell::canonical_player_spell_record_like_cpp;
 

@@ -1,6 +1,5 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, creature_spawn_catalogs};
 
 fn spell_go_cast_rows(packets: &[Vec<u8>]) -> Vec<(i32, ObjectGuid)> {
     packets

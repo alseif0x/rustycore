@@ -1,7 +1,6 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
-    session_player_health, set_session_player_health,
+    session_player_health, set_player_map_pos, set_session_player_health,
 };
 
 #[tokio::test]

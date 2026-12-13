@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::record_go_override;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{record_go_override, set_player_map_pos};
 
 #[test]
 fn gameobject_use_goober_multi_interact_matches_cpp_per_player_branch() {

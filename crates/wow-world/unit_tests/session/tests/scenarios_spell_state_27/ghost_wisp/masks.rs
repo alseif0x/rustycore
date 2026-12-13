@@ -1,6 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, with_owned_player, with_owned_player_mut,
+};
 
 fn aura_row(
     spell_id: i32,

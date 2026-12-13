@@ -1,14 +1,11 @@
 //! Map selection is not Player attachment. The compatibility entrypoint still
 //! composes both synchronously; a decision is not a durable/asynchronous permit.
 use super::*;
-use crate::handlers::test_support::session_helpers::current_player_map_key;
-use crate::handlers::test_support::session_helpers::set_session_player_health;
 use crate::handlers::test_support::session_helpers::{
-    install_session_realm_send_channel, install_session_realm_send_write_fence,
-    player_teleport_state_snapshot, set_rep_can_delay_teleport, update_player_teleport_state,
-};
-use crate::handlers::test_support::session_helpers::{
-    remove_current_player_from_map, session_player_pos, set_player_pos, with_owned_player,
+    current_player_map_key, install_session_realm_send_channel,
+    install_session_realm_send_write_fence, player_teleport_state_snapshot,
+    remove_current_player_from_map, session_player_pos, set_player_pos, set_rep_can_delay_teleport,
+    set_session_player_health, update_player_teleport_state, with_owned_player,
     with_owned_player_mut,
 };
 

@@ -5,11 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    adjust_client_move_time, canonical_player_snapshot, mutate_canonical_player,
-    remove_current_player_from_map, set_player_map_pos,
-};
-use crate::handlers::test_support::session_helpers::{
-    player_move_speed, rep_npc_can_interact_with,
+    adjust_client_move_time, canonical_player_snapshot, mutate_canonical_player, player_move_speed,
+    remove_current_player_from_map, rep_npc_can_interact_with, set_player_map_pos,
 };
 
 #[test]

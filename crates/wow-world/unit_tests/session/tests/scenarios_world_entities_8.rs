@@ -4,8 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::reputation_mgr;
-use crate::handlers::test_support::session_helpers::set_championing_faction;
+use crate::handlers::test_support::session_helpers::{reputation_mgr, set_championing_faction};
 
 #[path = "scenarios_world_entities_8/ghost_visibility.rs"]
 mod ghost_visibility;

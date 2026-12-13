@@ -5,10 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    canonical_player_health_snapshot, session_player_health,
-};
-use crate::handlers::test_support::session_helpers::{
-    canonical_player_snapshot, mutate_canonical_player, player_skill_records_loaded,
+    canonical_player_health_snapshot, canonical_player_snapshot, mutate_canonical_player,
+    player_skill_records_loaded, session_player_health,
 };
 
 #[test]

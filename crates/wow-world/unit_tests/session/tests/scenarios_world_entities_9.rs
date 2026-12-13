@@ -5,9 +5,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    db_spawn_phase_shift, set_rep_player_phase_shift,
+    db_spawn_phase_shift, mutate_canonical_player, set_player_map_pos, set_rep_player_phase_shift,
 };
-use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 use wow_constants::UnitFlags;
 use wow_core::ObjectGuid;
 use wow_world_core::phasing::init_db_phase_shift_like_cpp;

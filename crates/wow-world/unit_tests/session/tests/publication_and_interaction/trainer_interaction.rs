@@ -1,8 +1,7 @@
 use super::*;
-use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
-use crate::handlers::test_support::session_helpers::set_player_faction_template;
 use crate::handlers::test_support::session_helpers::{
-    mutate_canonical_player, replace_player_taxi_state, set_player_pos, set_taxi_flight_state,
+    mutate_canonical_player, rep_npc_can_interact_with, replace_player_taxi_state,
+    set_player_faction_template, set_player_pos, set_taxi_flight_state,
 };
 
 #[test]

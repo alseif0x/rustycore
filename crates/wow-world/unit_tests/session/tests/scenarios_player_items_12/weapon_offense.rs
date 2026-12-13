@@ -1,10 +1,10 @@
 //! Weapon-fit and weapon-driven offense scenarios.
 
 use super::*;
-use crate::handlers::test_support::session_helpers::apply_session_aura;
-use crate::handlers::test_support::session_helpers::canonical_effective_combat_stats;
-use crate::handlers::test_support::session_helpers::make_inv_item_obj;
-use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, canonical_effective_combat_stats, make_inv_item_obj,
+    visible_aura_slot_for_spell,
+};
 
 #[tokio::test]
 async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {

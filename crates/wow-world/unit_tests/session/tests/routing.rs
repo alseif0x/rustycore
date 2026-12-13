@@ -2,8 +2,9 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
-use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
-use crate::handlers::test_support::session_helpers::set_player_map_pos;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, set_player_map_pos,
+};
 
 fn borrowed_hotfix_catalog_fixture() -> Arc<wow_data::HotfixBlobCache> {
     let mut cache = wow_data::HotfixBlobCache::new();
