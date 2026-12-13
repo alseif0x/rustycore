@@ -47,8 +47,7 @@ async fn push_quest_to_party_receiver_positive_exclusive_group_active_peer_emits
         )
     );
     assert!(
-        session
-            .represented_push_quest_to_party_outcomes_like_cpp()
+        rep_push_quest_to_party_outcomes(&session)
             .iter()
             .any(|outcome| outcome.target_guid == Some(receiver_guid)
                 && matches!(
@@ -56,7 +55,7 @@ async fn push_quest_to_party_receiver_positive_exclusive_group_active_peer_emits
                     RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverCanTakeQuestInvalid
                 ))
     );
-    assert!(!session.represented_push_quest_to_party_outcomes_like_cpp().iter().any(|outcome| outcome.target_guid == Some(receiver_guid) && matches!(outcome.reason, RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSuccessQuestDetailsPrompted)));
+    assert!(!rep_push_quest_to_party_outcomes(&session).iter().any(|outcome| outcome.target_guid == Some(receiver_guid) && matches!(outcome.reason, RepresentedPushQuestToPartyOutcomeReasonLikeCpp::ReceiverSuccessQuestDetailsPrompted)));
 }
 #[tokio::test]
 async fn push_quest_to_party_prerequisite_precedes_expansion_gate_like_cpp() {
@@ -98,8 +97,7 @@ async fn push_quest_to_party_prerequisite_precedes_expansion_gate_like_cpp() {
         )
     );
     assert!(
-        session
-            .represented_push_quest_to_party_outcomes_like_cpp()
+        rep_push_quest_to_party_outcomes(&session)
             .iter()
             .any(|outcome| matches!(
                 outcome.reason,
@@ -107,8 +105,7 @@ async fn push_quest_to_party_prerequisite_precedes_expansion_gate_like_cpp() {
             ))
     );
     assert!(
-        !session
-            .represented_push_quest_to_party_outcomes_like_cpp()
+        !rep_push_quest_to_party_outcomes(&session)
             .iter()
             .any(|outcome| matches!(
                 outcome.reason,
@@ -261,7 +258,7 @@ async fn push_quest_to_party_missing_group_registry_keeps_explicit_blocker_like_
     run_push_quest_to_party(&mut session, 7115).await;
 
     assert_eq!(
-        session.represented_push_quest_to_party_outcomes_like_cpp(),
+        rep_push_quest_to_party_outcomes(&session),
         &[RepresentedPushQuestToPartyOutcomeLikeCpp {
             sender_guid,
             quest_id: 7115,

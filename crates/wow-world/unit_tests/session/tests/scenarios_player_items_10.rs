@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::can_destroy_direct_item;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 
 async fn open_slot_23(session: &mut WorldSession) {
     let pkt = WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]);
@@ -374,7 +375,8 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let chest_item = session.make_inventory_item_object(
+    let chest_item = make_inv_item_obj(
+        &session,
         chest_guid,
         100,
         player_guid,
@@ -410,7 +412,8 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag_item = session.make_inventory_item_object(
+    let bag_item = make_inv_item_obj(
+        &session,
         bag_guid,
         101,
         player_guid,
@@ -421,7 +424,8 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
     );
     insert_inv_item_obj(&mut session, bag_item);
     let child_guid = ObjectGuid::create_item(1, 1002);
-    let mut child = session.make_inventory_item_object(
+    let mut child = make_inv_item_obj(
+        &session,
         child_guid,
         100,
         player_guid,
@@ -534,7 +538,8 @@ fn inventory_item_object_uses_template_durability_and_runtime_fields() {
         },
     )])));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         owner_guid,
@@ -598,7 +603,8 @@ fn canonical_player_logout_cleanup_removes_player_before_session_inventory_like_
                 inventory_type: None,
             },
         );
-        let item = session.make_inventory_item_object(
+        let item = make_inv_item_obj(
+            &session,
             item_guid,
             700,
             player_guid,
@@ -701,7 +707,8 @@ fn direct_inventory_store_plan_uses_cpp_can_store_merge_then_empty_order() {
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -767,7 +774,8 @@ fn direct_inventory_store_plan_respects_cpp_explicit_stack_before_other_merge() 
                 inventory_type: None,
             },
         );
-        let item = session.make_inventory_item_object(
+        let item = make_inv_item_obj(
+            &session,
             item_guid,
             700,
             player_guid,

@@ -1,18 +1,22 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::spell_has_no_unrep_runtime_hooks;
 
 #[test]
 fn rejected_spell_linked_trigger_blocks_hookless_inert_candidate_like_cpp() {
     const CANDIDATE_SPELL_ID: u32 = 33_795;
 
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
-    assert!(session.spell_has_no_unrepresented_runtime_hooks_like_cpp(CANDIDATE_SPELL_ID));
+    assert!(spell_has_no_unrep_runtime_hooks(
+        &session,
+        CANDIDATE_SPELL_ID
+    ));
     assert!(target_spell_hit_inert(&session, CANDIDATE_SPELL_ID, 0));
 
     session
         .spell_state
         .clear_rejected_spell_linked_trigger_authority_for_test_like_cpp();
     assert!(
-        !session.spell_has_no_unrepresented_runtime_hooks_like_cpp(CANDIDATE_SPELL_ID),
+        !spell_has_no_unrep_runtime_hooks(&session, CANDIDATE_SPELL_ID),
         "missing rejected-row authority must fail closed"
     );
 
@@ -23,7 +27,7 @@ fn rejected_spell_linked_trigger_blocks_hookless_inert_candidate_like_cpp() {
         Arc::new(BTreeSet::from([CANDIDATE_SPELL_ID])),
     );
     assert!(
-        !session.spell_has_no_unrepresented_runtime_hooks_like_cpp(CANDIDATE_SPELL_ID),
+        !spell_has_no_unrep_runtime_hooks(&session, CANDIDATE_SPELL_ID),
         "a rejected spell_linked_spell row still represents a possible C++ hook"
     );
     assert!(!target_spell_hit_inert(&session, CANDIDATE_SPELL_ID, 0));

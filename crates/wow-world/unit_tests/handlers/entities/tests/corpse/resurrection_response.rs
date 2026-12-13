@@ -63,7 +63,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         mana: 120,
         aura: 0,
     };
-    session.set_represented_resurrection_request_like_cpp(request);
+    set_rep_res_request(&mut session, request);
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
@@ -234,7 +234,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
         mana: 120,
         aura: 0,
     };
-    session.set_represented_resurrection_request_like_cpp(request);
+    set_rep_res_request(&mut session, request);
     assert!(session.core.player_handle_like_cpp.is_none());
 
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
@@ -295,7 +295,8 @@ async fn resurrect_response_decline_clears_request_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 78);
     set_session_player_health(&mut session, 0, 1_000);
-    session.set_represented_resurrection_request_like_cpp(
+    set_rep_res_request(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
             map_id: 571,
@@ -322,7 +323,8 @@ async fn resurrect_response_ignores_mismatched_resurrecter_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 79);
     set_session_player_health(&mut session, 0, 1_000);
-    session.set_represented_resurrection_request_like_cpp(
+    set_rep_res_request(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
             map_id: 571,
@@ -353,7 +355,8 @@ async fn resurrect_response_ignores_alive_player_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 81);
     set_session_player_health(&mut session, 777, 1_000);
-    session.set_represented_resurrection_request_like_cpp(
+    set_rep_res_request(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
             map_id: 571,

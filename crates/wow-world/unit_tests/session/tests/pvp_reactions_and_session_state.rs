@@ -15,6 +15,9 @@ use crate::handlers::test_support::session_helpers::{
     wait_realm_send_before_instance_update,
 };
 use crate::handlers::test_support::session_helpers::{
+    rep_fav_item_appearance_state, set_appearance_is_fav,
+};
+use crate::handlers::test_support::session_helpers::{
     session_is_legit_character, set_session_realm_id,
 };
 
@@ -286,22 +289,19 @@ fn player_is_possessing_requires_possessed_charmed_unit_like_cpp() {
 fn appearance_favorite_state_transitions_match_collection_mgr_like_cpp() {
     let (mut session, _, send_rx) = make_session();
 
-    assert!(session.set_appearance_is_favorite_like_cpp(65, true));
+    assert!(set_appearance_is_fav(&mut session, 65, true));
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(65),
+        rep_fav_item_appearance_state(&session, 65),
         Some(FavoriteAppearanceStateLikeCpp::New)
     );
     assert!(send_rx.try_recv().is_err());
-    assert!(!session.set_appearance_is_favorite_like_cpp(65, true));
+    assert!(!set_appearance_is_fav(&mut session, 65, true));
     assert!(send_rx.try_recv().is_err());
 
-    assert!(session.set_appearance_is_favorite_like_cpp(65, false));
-    assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(65),
-        None
-    );
+    assert!(set_appearance_is_fav(&mut session, 65, false));
+    assert_eq!(rep_fav_item_appearance_state(&session, 65), None);
     assert!(send_rx.try_recv().is_err());
-    assert!(!session.set_appearance_is_favorite_like_cpp(65, false));
+    assert!(!set_appearance_is_fav(&mut session, 65, false));
     assert!(send_rx.try_recv().is_err());
 
     session
@@ -309,15 +309,15 @@ fn appearance_favorite_state_transitions_match_collection_mgr_like_cpp() {
         .collections
         .represented_favorite_item_appearances_like_cpp
         .insert(96, FavoriteAppearanceStateLikeCpp::Unchanged);
-    assert!(session.set_appearance_is_favorite_like_cpp(96, false));
+    assert!(set_appearance_is_fav(&mut session, 96, false));
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(96),
+        rep_fav_item_appearance_state(&session, 96),
         Some(FavoriteAppearanceStateLikeCpp::Removed)
     );
     assert!(send_rx.try_recv().is_err());
-    assert!(session.set_appearance_is_favorite_like_cpp(96, true));
+    assert!(set_appearance_is_fav(&mut session, 96, true));
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(96),
+        rep_fav_item_appearance_state(&session, 96),
         Some(FavoriteAppearanceStateLikeCpp::Unchanged)
     );
     assert!(send_rx.try_recv().is_err());

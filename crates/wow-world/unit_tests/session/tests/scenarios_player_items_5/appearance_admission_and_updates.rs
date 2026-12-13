@@ -1,6 +1,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{acct_heirloom_rows, session_item_display_id};
+use crate::handlers::test_support::session_helpers::{
+    has_item_appearance, items_providing_temp_appearance, make_inv_item_obj,
+    rep_has_item_appearance, transmog_set_item_mod_apps, transmog_set_items,
+};
 
 #[test]
 fn item_modified_appearance_helpers_use_cpp_lookup_shapes() {
@@ -74,9 +78,7 @@ fn transmog_set_items_helper_uses_cpp_lookup_shape() {
         },
     ])));
 
-    let items = session
-        .transmog_set_items_like_cpp(70)
-        .expect("transmog set should have indexed items");
+    let items = transmog_set_items(&session, 70).expect("transmog set should have indexed items");
     assert_eq!(
         items
             .iter()
@@ -84,7 +86,7 @@ fn transmog_set_items_helper_uses_cpp_lookup_shape() {
             .collect::<Vec<_>>(),
         vec![1000, 1001]
     );
-    assert!(session.transmog_set_items_like_cpp(99).is_none());
+    assert!(transmog_set_items(&session, 99).is_none());
 }
 #[test]
 fn transmog_set_item_modified_appearances_skip_missing_like_cpp() {
@@ -114,15 +116,11 @@ fn transmog_set_item_modified_appearances_skip_missing_like_cpp() {
         }]),
     ));
 
-    let appearances = session.transmog_set_item_modified_appearances_like_cpp(70);
+    let appearances = transmog_set_item_mod_apps(&session, 70);
     assert_eq!(appearances.len(), 1);
     assert_eq!(appearances[0].id, 1001);
     assert_eq!(appearances[0].item_id, 777);
-    assert!(
-        session
-            .transmog_set_item_modified_appearances_like_cpp(99)
-            .is_empty()
-    );
+    assert!(transmog_set_item_mod_apps(&session, 99).is_empty());
 }
 #[test]
 fn add_item_appearance_resizes_blocks_and_marks_flag_like_cpp() {
@@ -150,7 +148,7 @@ fn add_item_appearance_resizes_blocks_and_marks_flag_like_cpp() {
         .active_player_data
         .expect("transmog appearance should mark active player data");
 
-    assert!(session.represented_has_item_appearance_like_cpp(65));
+    assert!(rep_has_item_appearance(&session, 65));
     assert_eq!(active.values.transmog, vec![0, 0, 1 << 1]);
     assert_eq!(active.values.transmog_update_mask, Some(vec![0b111]));
     assert!(
@@ -215,7 +213,7 @@ fn add_item_appearance_for_item_resolves_modified_appearance_like_cpp() {
         .active_player_data
         .expect("resolved item appearance should mark active player data");
 
-    assert!(session.represented_has_item_appearance_like_cpp(65));
+    assert!(rep_has_item_appearance(&session, 65));
     assert_eq!(active.values.transmog, vec![0, 0, 1 << 1]);
     assert!(
         wow_world_inventory::add_item_appearance_for_item_like_cpp(&mut session, 777, 2).is_none()
@@ -272,7 +270,8 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
         0,
     );
     mutate_canonical_player(&session, |player| player.clear_data_changes());
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         44_000,
         player_guid,
@@ -287,7 +286,7 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
 
     assert_eq!(updates.len(), 2);
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0)]);
-    assert!(session.represented_has_item_appearance_like_cpp(65));
+    assert!(rep_has_item_appearance(&session, 65));
     let canonical_fields = mutate_canonical_player(&session, |player| {
         (
             player.heirlooms_like_cpp().to_vec(),
@@ -337,7 +336,8 @@ fn on_item_added_records_refundable_appearance_as_temporary_like_cpp() {
         0,
     );
     mutate_canonical_player(&session, |player| player.clear_data_changes());
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         44_100,
         player_guid,
@@ -351,10 +351,10 @@ fn on_item_added_records_refundable_appearance_as_temporary_like_cpp() {
     let updates = wow_world_inventory::on_item_added_to_collection_like_cpp(&mut session, &item);
 
     assert_eq!(updates.len(), 1);
-    assert_eq!(session.has_item_appearance_like_cpp(96), (true, true));
-    assert!(!session.represented_has_item_appearance_like_cpp(96));
+    assert_eq!(has_item_appearance(&session, 96), (true, true));
+    assert!(!rep_has_item_appearance(&session, 96));
     assert_eq!(
-        session.items_providing_temporary_appearance_like_cpp(96),
+        items_providing_temp_appearance(&session, 96),
         HashSet::from([item_guid])
     );
 }

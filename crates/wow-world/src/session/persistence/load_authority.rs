@@ -9,7 +9,9 @@ use super::*;
 impl WorldSession {
     #[cfg(test)]
     pub(in crate::session) fn fixture_begin_trait_config_authority_load_like_cpp(&mut self) {
-        let _ = self.begin_represented_trait_authority_load_like_cpp();
+        let _ = self.mutate_player_spell_runtime_like_cpp(|runtime| {
+            runtime.begin_trait_authority_load_like_cpp();
+        });
         self.core
             .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
     }
@@ -36,6 +38,9 @@ impl WorldSession {
             }
         }
 
-        self.install_represented_trait_authority_rows_like_cpp(exact_configs, entries_empty)
+        self.mutate_player_spell_runtime_like_cpp(|runtime| {
+            runtime.complete_trait_authority_load_like_cpp(exact_configs, entries_empty);
+        })
+        .is_some()
     }
 }

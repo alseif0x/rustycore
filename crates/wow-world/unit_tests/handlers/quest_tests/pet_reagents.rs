@@ -517,7 +517,7 @@ fn install_pet_reagent_fixture(session: &mut WorldSession, max_count: u32) -> Ob
         wow_entities::INVENTORY_DEFAULT_SIZE
     ));
     complete_equip_inv_load(session);
-    session.complete_player_quest_status_authority_load_like_cpp();
+    complete_player_quest_status_auth_load(session);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {

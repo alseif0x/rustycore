@@ -63,7 +63,8 @@ async fn native_quest_item_destroy_stops_after_player_retires_during_commit() {
         ),
         None
     );
-    let item_object = session.make_inventory_item_object(
+    let item_object = make_inv_item_obj(
+        &session,
         item_guid,
         item_entry,
         player_guid,

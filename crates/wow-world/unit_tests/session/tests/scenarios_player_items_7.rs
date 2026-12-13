@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::set_rep_primary_spec_id;
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, record_destroyed_inv_item_mod_remove, rep_item_bonus_actions,
+    rep_item_bonus_state, rep_item_set_spell_events, session_inv_item_objs,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_item_mod_reapply_events, set_player_level,
 };
 
@@ -92,7 +96,8 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         100,
         player_guid,
@@ -108,7 +113,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     assert!(repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 700);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         50
@@ -136,7 +141,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
     assert!(!repair_item_durability(&mut session, item_guid, true, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 10);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         40
@@ -180,7 +185,8 @@ fn represented_item_mods_records_weapon_damage_without_stat_entry_like_cpp() {
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         100,
         player_guid,
@@ -194,7 +200,7 @@ fn represented_item_mods_records_weapon_damage_without_stat_entry_like_cpp() {
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp(),
+        rep_item_bonus_actions(&session),
         &[
             RepresentedItemBonusActionLikeCpp {
                 item_guid,
@@ -309,7 +315,8 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         101,
         player_guid,
@@ -323,7 +330,7 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_MAINHAND, true);
 
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp(),
+        rep_item_bonus_actions(&session),
         &[
             RepresentedItemBonusActionLikeCpp {
                 item_guid,
@@ -362,26 +369,21 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
         "C++ clamps player level to ScalingStatDistribution range and replaces weapon min/max from ScalingStatValues::getDPSMod"
     );
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .weapon_damage[wow_constants::WeaponAttackType::BaseAttack as usize],
+        rep_item_bonus_state(&session).weapon_damage
+            [wow_constants::WeaponAttackType::BaseAttack as usize],
         [140.0, 260.0],
         "represented runtime state now applies the planned SetBaseWeaponDamage actions"
     );
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .base_attack_time[wow_constants::WeaponAttackType::BaseAttack as usize],
+        rep_item_bonus_state(&session).base_attack_time
+            [wow_constants::WeaponAttackType::BaseAttack as usize],
         2000
     );
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .damage_physical_updates,
+        rep_item_bonus_state(&session).damage_physical_updates,
         &[wow_constants::WeaponAttackType::BaseAttack]
     );
-    let stat_changes =
-        represented_player_stat_changes_like_cpp(&session.represented_item_bonus_state_like_cpp());
+    let stat_changes = represented_player_stat_changes_like_cpp(&rep_item_bonus_state(&session));
     assert_eq!(stat_changes.min_damage, 140.0);
     assert_eq!(stat_changes.max_damage, 260.0);
     assert_eq!(
@@ -426,7 +428,8 @@ fn destroyed_inventory_item_mod_remove_matches_cpp_destroy_item_equipment_branch
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         103,
         player_guid,
@@ -439,25 +442,24 @@ fn destroyed_inventory_item_mod_remove_matches_cpp_destroy_item_equipment_branch
 
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base
-            [wow_constants::Stats::Strength as usize],
+        rep_item_bonus_state(&session).stats_base[wow_constants::Stats::Strength as usize],
         12
     );
-    let actions_before_destroy = session.represented_item_bonus_actions_like_cpp().len();
+    let actions_before_destroy = rep_item_bonus_actions(&session).len();
 
-    assert!(session.record_destroyed_inventory_item_mod_remove_like_cpp(
+    assert!(record_destroyed_inv_item_mod_remove(
+        &mut session,
         INVENTORY_SLOT_BAG_0,
         EQUIPMENT_SLOT_CHEST,
         item_guid,
     ));
 
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base
-            [wow_constants::Stats::Strength as usize],
+        rep_item_bonus_state(&session).stats_base[wow_constants::Stats::Strength as usize],
         0,
         "C++ Player::DestroyItem calls _ApplyItemMods(pItem, slot, false) for bag 0 slots below INVENTORY_SLOT_BAG_END"
     );
-    assert!(session.represented_item_bonus_actions_like_cpp().len() > actions_before_destroy);
+    assert!(rep_item_bonus_actions(&session).len() > actions_before_destroy);
 }
 #[test]
 fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp() {
@@ -489,7 +491,8 @@ fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp(
         [],
     )));
 
-    let backpack_item = session.make_inventory_item_object(
+    let backpack_item = make_inv_item_obj(
+        &session,
         backpack_item_guid,
         104,
         player_guid,
@@ -500,7 +503,8 @@ fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp(
     );
     insert_inv_item_obj(&mut session, backpack_item);
 
-    let mut broken_item = session.make_inventory_item_object(
+    let mut broken_item = make_inv_item_obj(
+        &session,
         broken_item_guid,
         104,
         player_guid,
@@ -513,23 +517,21 @@ fn destroyed_inventory_item_mod_remove_skips_backpack_and_broken_items_like_cpp(
     broken_item.set_durability(0);
     insert_inv_item_obj(&mut session, broken_item);
 
-    let actions_before = session.represented_item_bonus_actions_like_cpp().len();
-    assert!(
-        !session.record_destroyed_inventory_item_mod_remove_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            backpack_item_guid,
-        )
-    );
-    assert!(
-        !session.record_destroyed_inventory_item_mod_remove_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            EQUIPMENT_SLOT_CHEST,
-            broken_item_guid,
-        )
-    );
+    let actions_before = rep_item_bonus_actions(&session).len();
+    assert!(!record_destroyed_inv_item_mod_remove(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        backpack_item_guid,
+    ));
+    assert!(!record_destroyed_inv_item_mod_remove(
+        &mut session,
+        INVENTORY_SLOT_BAG_0,
+        EQUIPMENT_SLOT_CHEST,
+        broken_item_guid,
+    ));
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp().len(),
+        rep_item_bonus_actions(&session).len(),
         actions_before,
         "C++ _ApplyItemMods skips non-applied inventory slots and broken equipped items"
     );
@@ -565,7 +567,8 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         },
     ])));
 
-    let mut broken_chest = session.make_inventory_item_object(
+    let mut broken_chest = make_inv_item_obj(
+        &session,
         chest_guid,
         106,
         player_guid,
@@ -605,7 +608,7 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 704,
             spell_entry_id: 20,
@@ -621,10 +624,7 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         INVENTORY_SLOT_ITEM_START,
         backpack_guid,
     ));
-    assert_eq!(
-        session.represented_item_set_spell_events_like_cpp().len(),
-        1
-    );
+    assert_eq!(rep_item_set_spell_events(&session).len(), 1);
 
     assert!(record_direct_inv_set_remove(
         &mut session,
@@ -633,7 +633,7 @@ fn destroyed_inventory_item_set_remove_matches_cpp_even_for_broken_equipped_item
         chest_guid,
     ));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp()[1],
+        rep_item_set_spell_events(&session)[1],
         RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 704,
             spell_entry_id: 20,
@@ -742,7 +742,8 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
         104,
         InventoryType::Chest,
     );
-    let mut broken_second = session.make_inventory_item_object(
+    let mut broken_second = make_inv_item_obj(
+        &session,
         second_spec_guid,
         105,
         player_guid,
@@ -768,15 +769,13 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
     assert!(!record_set_item(&mut session, first_spec_guid, true));
     assert!(record_set_item(&mut session, second_spec_guid, true));
     assert!(
-        !session
-            .represented_item_set_spell_events_like_cpp()
+        !rep_item_set_spell_events(&session)
             .iter()
             .any(|event| event.spell_id == 9012),
         "C++ AddItemsSetItem does not cast set spells for a non-primary ChrSpecID"
     );
     assert!(
-        session
-            .represented_item_set_spell_events_like_cpp()
+        rep_item_set_spell_events(&session)
             .iter()
             .any(|event| event.spell_id == 9013 && event.apply),
         "C++ item set bonuses are not dependent on item broken state"

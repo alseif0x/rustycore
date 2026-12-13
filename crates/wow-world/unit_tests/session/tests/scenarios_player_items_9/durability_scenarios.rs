@@ -1,6 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_item_mod_reapply_events;
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, rep_item_bonus_actions, session_inv_item_objs,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_guild_repair_bank_withdraws, set_rep_guild_repair_bank_state,
 };
 use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
@@ -268,7 +271,8 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let mut weapon = session.make_inventory_item_object(
+    let mut weapon = make_inv_item_obj(
+        &session,
         weapon_guid,
         100,
         player_guid,
@@ -280,7 +284,8 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     // Repair-cost rounding is tested against explicit per-instance maxima;
     // effective template derivation has separate catalog regressions.
     weapon.set_max_durability(50);
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         200,
         player_guid,
@@ -289,7 +294,8 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    let mut armor = session.make_inventory_item_object(
+    let mut armor = make_inv_item_obj(
+        &session,
         armor_guid,
         101,
         player_guid,
@@ -314,13 +320,13 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 500);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&armor_guid]
+        session_inv_item_objs(&session)[&armor_guid]
             .data()
             .durability,
         13
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         50
@@ -354,13 +360,13 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 500);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&armor_guid]
+        session_inv_item_objs(&session)[&armor_guid]
             .data()
             .durability,
         13
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         50
@@ -383,13 +389,12 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         "C++ guild-bank repair also calls DurabilityRepair for each selected item before the final guild withdrawal"
     );
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp().len(),
+        rep_item_bonus_actions(&session).len(),
         8,
         "represented guild-bank repair records the same static _ApplyItemBonuses action plan for the broken equipped item"
     );
     assert!(
-        session
-            .represented_item_bonus_actions_like_cpp()
+        rep_item_bonus_actions(&session)
             .iter()
             .any(|action| matches!(
                 action.action,
@@ -488,7 +493,8 @@ fn equip_durability_test_weapon_like_cpp(
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let weapon = session.make_inventory_item_object(
+    let weapon = make_inv_item_obj(
+        &session,
         weapon_guid,
         300,
         player_guid,
@@ -546,7 +552,7 @@ fn durability_points_loss_breaks_and_removes_equipped_item_mods_like_cpp() {
 
     assert_eq!(affected, 1);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         0
@@ -582,7 +588,7 @@ async fn durability_damage_spell_effect_reduces_equipped_items_like_cpp() {
         .expect("represented durability-damage spell should execute");
 
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         43,
@@ -618,7 +624,7 @@ async fn durability_damage_spell_effect_logs_the_item_entry_and_slot_like_cpp() 
         .expect("represented durability-damage spell should execute");
 
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         43
@@ -698,7 +704,7 @@ async fn durability_damage_pct_spell_effect_reduces_the_targeted_slot_like_cpp()
         .expect("represented durability-damage-pct spell should execute");
 
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         40,

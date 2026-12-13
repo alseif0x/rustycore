@@ -8,6 +8,10 @@ use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, set_rep_primary_spec_id,
     set_rep_shapeshift_form,
 };
+use crate::handlers::test_support::session_helpers::{
+    record_rep_update_item_set_auras, rep_item_set_aura_refresh_events, rep_item_set_effect,
+    rep_item_set_spell_events, update_inv_item_obj,
+};
 
 #[test]
 fn initial_equipped_item_equip_auras_apply_on_equip_effects_like_cpp() {
@@ -219,13 +223,13 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
         broken_item_id,
         InventoryType::Feet,
     );
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 908, 0, 0);
     });
-    session.update_inventory_item_object_like_cpp(second_item_guid, |item| {
+    update_inv_item_obj(&mut session, second_item_guid, |item| {
         item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 909, 0, 0);
     });
-    session.update_inventory_item_object_like_cpp(broken_item_guid, |item| {
+    update_inv_item_obj(&mut session, broken_item_guid, |item| {
         item.set_max_durability(100);
         item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 910, 0, 0);
     });
@@ -688,7 +692,7 @@ fn represented_item_set_skips_unknown_spell_info_like_cpp() {
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 710,
             spell_entry_id: 35,
@@ -699,8 +703,7 @@ fn represented_item_set_skips_unknown_spell_info_like_cpp() {
         "C++ AddItemsSetItem logs and continues before SetBonuses.insert when sSpellMgr has no SpellInfo"
     );
     assert_eq!(
-        session
-            .represented_item_set_effect_like_cpp(710)
+        rep_item_set_effect(&session, 710)
             .expect("known spell still creates represented set effect")
             .set_bonuses,
         BTreeSet::from([35])
@@ -761,7 +764,7 @@ fn represented_update_item_set_auras_replays_active_bonuses_like_cpp() {
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 707,
             spell_entry_id: 31,
@@ -772,20 +775,16 @@ fn represented_update_item_set_auras_replays_active_bonuses_like_cpp() {
         "C++ AddItemsSetItem stores all threshold-met set bonuses but only casts the current-spec spell"
     );
     assert_eq!(
-        session
-            .represented_item_set_effect_like_cpp(707)
+        rep_item_set_effect(&session, 707)
             .expect("set effect")
             .set_bonuses,
         BTreeSet::from([30, 31])
     );
 
     set_rep_primary_spec_id(&mut session, 65);
+    assert_eq!(record_rep_update_item_set_auras(&mut session, true), 2);
     assert_eq!(
-        session.record_represented_update_item_set_auras_like_cpp(true),
-        2
-    );
-    assert_eq!(
-        session.represented_item_set_aura_refresh_events_like_cpp(),
+        rep_item_set_aura_refresh_events(&session),
         &[
             RepresentedItemSetAuraRefreshEventLikeCpp {
                 item_set_id: 707,
@@ -842,12 +841,9 @@ fn represented_update_item_set_auras_skips_apply_when_shapeshift_rejected_like_c
     );
 
     assert!(record_set_item(&mut session, item_guid, true));
+    assert_eq!(record_rep_update_item_set_auras(&mut session, false), 1);
     assert_eq!(
-        session.record_represented_update_item_set_auras_like_cpp(false),
-        1
-    );
-    assert_eq!(
-        session.represented_item_set_aura_refresh_events_like_cpp(),
+        rep_item_set_aura_refresh_events(&session),
         &[RepresentedItemSetAuraRefreshEventLikeCpp {
             item_set_id: 711,
             spell_entry_id: 36,
@@ -896,12 +892,9 @@ fn represented_update_item_set_auras_form_change_skips_remove_when_form_still_fi
     );
 
     assert!(record_set_item(&mut session, item_guid, true));
+    assert_eq!(record_rep_update_item_set_auras(&mut session, true), 1);
     assert_eq!(
-        session.record_represented_update_item_set_auras_like_cpp(true),
-        1
-    );
-    assert_eq!(
-        session.represented_item_set_aura_refresh_events_like_cpp(),
+        rep_item_set_aura_refresh_events(&session),
         &[RepresentedItemSetAuraRefreshEventLikeCpp {
             item_set_id: 712,
             spell_entry_id: 37,

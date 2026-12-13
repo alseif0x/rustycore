@@ -1,6 +1,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    rep_melee_armor_mitigation, rep_melee_damage_bonus, rep_melee_damage_taken,
+    rep_melee_outcome_facts,
+};
 
 #[test]
 fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
@@ -115,10 +119,10 @@ fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-        let damage_taken = session.represented_melee_damage_taken_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
+        let outcome_facts = rep_melee_outcome_facts(&session);
+        let damage_taken = rep_melee_damage_taken(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()

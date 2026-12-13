@@ -266,7 +266,8 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
             inventory_type: Some(wow_constants::InventoryType::Bag as u8),
         },
     );
-    let bag_item = session.make_inventory_item_object(
+    let bag_item = make_inv_item_obj(
+        &session,
         bag_guid,
         101,
         player_guid,
@@ -276,7 +277,8 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
         bag_slot,
     );
     insert_inv_item_obj(&mut session, bag_item);
-    let mut toy_item = session.make_inventory_item_object(
+    let mut toy_item = make_inv_item_obj(
+        &session,
         toy_guid,
         toy_item_id,
         player_guid,
@@ -295,11 +297,7 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
     wow_world_inventory::handle_add_toy(&mut session, pkt).await;
 
     assert_eq!(acct_toy_rows(&session), vec![(toy_item_id, false, false)]);
-    assert!(
-        session
-            .inventory_item_objects_like_cpp()
-            .contains_key(&toy_guid)
-    );
+    assert!(session_inv_item_objs(&session).contains_key(&toy_guid));
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -338,7 +336,8 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
             inventory_type: Some(wow_constants::InventoryType::NonEquip as u8),
         },
     );
-    let toy_item = session.make_inventory_item_object(
+    let toy_item = make_inv_item_obj(
+        &session,
         toy_guid,
         toy_item_id,
         player_guid,
@@ -356,11 +355,7 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
     wow_world_inventory::handle_add_toy(&mut session, pkt).await;
 
     assert!(acct_toy_rows(&session).is_empty());
-    assert!(
-        session
-            .inventory_item_objects_like_cpp()
-            .contains_key(&toy_guid)
-    );
+    assert!(session_inv_item_objs(&session).contains_key(&toy_guid));
     assert_eq!(
         send_rx.try_recv().unwrap(),
         InventoryChangeFailure::new(InventoryResult::CantEquipEver, toy_guid, ObjectGuid::EMPTY)
@@ -421,7 +416,8 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
             inventory_type: Some(wow_constants::InventoryType::NonEquip as u8),
         },
     );
-    let toy_item = session.make_inventory_item_object(
+    let toy_item = make_inv_item_obj(
+        &session,
         toy_guid,
         toy_item_id,
         player_guid,
@@ -439,8 +435,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
             .catalogs
             .is_toy_item_like_cpp(preflight_item.entry_id)
     );
-    let runtime_item = session
-        .inventory_item_objects_like_cpp()
+    let runtime_item = session_inv_item_objs(&session)
         .get(&preflight_item.guid)
         .cloned();
     assert_eq!(
@@ -535,7 +530,7 @@ async fn collection_item_set_favorite_marks_permanent_appearance_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(65),
+        rep_fav_item_appearance_state(&session, 65),
         Some(crate::session::FavoriteAppearanceStateLikeCpp::New)
     );
     assert!(
@@ -593,16 +588,8 @@ async fn collection_item_set_favorite_ignores_temporary_or_unknown_appearance_li
     )
     .await;
 
-    assert!(
-        session
-            .represented_favorite_item_appearance_state_like_cpp(65)
-            .is_none()
-    );
-    assert!(
-        session
-            .represented_favorite_item_appearance_state_like_cpp(96)
-            .is_none()
-    );
+    assert!(rep_fav_item_appearance_state(&session, 65).is_none());
+    assert!(rep_fav_item_appearance_state(&session, 96).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 

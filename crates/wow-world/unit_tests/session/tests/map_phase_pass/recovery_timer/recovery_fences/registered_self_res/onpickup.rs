@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
@@ -327,7 +328,8 @@ fn install_onpickup_item(session: &mut WorldSession, guid_counter: i64) -> Objec
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         guid,
         ON_PICKUP_ITEM,
         owner,

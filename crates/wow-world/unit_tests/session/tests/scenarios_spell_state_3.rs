@@ -14,6 +14,11 @@ use crate::handlers::test_support::session_helpers::{
     spell_group_spell_map_bounds, spell_group_stack_rule, spell_spell_group_map_bounds,
 };
 use crate::handlers::test_support::session_helpers::{
+    session_inv_item_objs, session_inv_items, session_serverside_spell, session_spell_linked,
+    spell_area_for_area_bounds, spell_area_for_quest_bounds, spell_area_for_quest_end_bounds,
+    spell_area_map_bounds,
+};
+use crate::handlers::test_support::session_helpers::{
     set_pet_default_spell_store, set_pet_family_spell_store, set_pet_levelup_spell_store,
 };
 
@@ -113,13 +118,10 @@ fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
         "C++ AutoUnequipOffhandIfNeed falls back to MoveItemFromInventory + mail when CanStoreItem fails"
     );
     assert!(
-        !session
-            .inventory_items_like_cpp()
-            .contains_key(&EQUIPMENT_SLOT_OFFHAND),
+        !session_inv_items(&session).contains_key(&EQUIPMENT_SLOT_OFFHAND),
         "C++ MoveItemFromInventory removes the item from the offhand slot"
     );
-    let runtime_item = session
-        .inventory_item_objects_like_cpp()
+    let runtime_item = session_inv_item_objs(&session)
         .get(&offhand_guid)
         .expect("mail fallback keeps the standalone item object represented");
     assert_eq!(runtime_item.data().contained_in, ObjectGuid::EMPTY);
@@ -249,9 +251,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         "C++ StoreItem stores the offhand item inside an equipped bag when backpack slots are full"
     );
     assert!(
-        !session
-            .inventory_items_like_cpp()
-            .contains_key(&EQUIPMENT_SLOT_OFFHAND),
+        !session_inv_items(&session).contains_key(&EQUIPMENT_SLOT_OFFHAND),
         "C++ RemoveItem removes the direct offhand slot before Bag::StoreItem"
     );
     assert_eq!(
@@ -259,8 +259,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         Some(offhand_guid),
         "represented Bag::StoreItem lookup resolves the moved offhand item"
     );
-    let runtime_item = session
-        .inventory_item_objects_like_cpp()
+    let runtime_item = session_inv_item_objs(&session)
         .get(&offhand_guid)
         .expect("stored bag item remains a runtime item object");
     assert_eq!(runtime_item.data().contained_in, bag_guid);
@@ -568,11 +567,7 @@ fn spell_group_stack_rule_queries_match_store_like_cpp() {
 fn spell_linked_queries_return_empty_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(
-        session
-            .spell_linked_like_cpp(wow_data::SpellLinkedTypeLikeCpp::Cast, 10)
-            .is_empty()
-    );
+    assert!(session_spell_linked(&session, wow_data::SpellLinkedTypeLikeCpp::Cast, 10).is_empty());
 }
 #[test]
 fn spell_linked_queries_preserve_signed_effect_order_like_cpp() {
@@ -580,18 +575,14 @@ fn spell_linked_queries_preserve_signed_effect_order_like_cpp() {
     session.set_spell_linked_store(Arc::new(test_spell_linked_store_like_cpp()));
 
     assert_eq!(
-        session.spell_linked_like_cpp(wow_data::SpellLinkedTypeLikeCpp::Cast, 10),
+        session_spell_linked(&session, wow_data::SpellLinkedTypeLikeCpp::Cast, 10),
         &[20, -30]
     );
     assert_eq!(
-        session.spell_linked_like_cpp(wow_data::SpellLinkedTypeLikeCpp::Remove, 40),
+        session_spell_linked(&session, wow_data::SpellLinkedTypeLikeCpp::Remove, 40),
         &[50]
     );
-    assert!(
-        session
-            .spell_linked_like_cpp(wow_data::SpellLinkedTypeLikeCpp::Hit, 10)
-            .is_empty()
-    );
+    assert!(session_spell_linked(&session, wow_data::SpellLinkedTypeLikeCpp::Hit, 10).is_empty());
 }
 #[test]
 fn spell_totem_model_queries_return_zero_without_store_like_cpp() {
@@ -638,22 +629,10 @@ fn spell_pet_aura_query_matches_spell_effect_key_like_cpp() {
 fn spell_area_queries_return_empty_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.spell_area_map_bounds_like_cpp(100).is_empty());
-    assert!(
-        session
-            .spell_area_for_area_map_bounds_like_cpp(10)
-            .is_empty()
-    );
-    assert!(
-        session
-            .spell_area_for_quest_map_bounds_like_cpp(20)
-            .is_empty()
-    );
-    assert!(
-        session
-            .spell_area_for_quest_end_map_bounds_like_cpp(30)
-            .is_empty()
-    );
+    assert!(spell_area_map_bounds(&session, 100).is_empty());
+    assert!(spell_area_for_area_bounds(&session, 10).is_empty());
+    assert!(spell_area_for_quest_bounds(&session, 20).is_empty());
+    assert!(spell_area_for_quest_end_bounds(&session, 30).is_empty());
     assert!(spell_area_for_aura_bounds(&session, 40).is_empty());
 }
 #[test]
@@ -661,22 +640,11 @@ fn spell_area_queries_match_primary_and_secondary_indices_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_spell_area_store(Arc::new(test_spell_area_store_like_cpp()));
 
-    assert_eq!(session.spell_area_map_bounds_like_cpp(100).len(), 1);
-    assert_eq!(session.spell_area_for_area_map_bounds_like_cpp(10).len(), 1);
-    assert_eq!(
-        session.spell_area_for_quest_map_bounds_like_cpp(20).len(),
-        1
-    );
-    assert_eq!(
-        session.spell_area_for_quest_map_bounds_like_cpp(30).len(),
-        2
-    );
-    assert_eq!(
-        session
-            .spell_area_for_quest_end_map_bounds_like_cpp(30)
-            .len(),
-        2
-    );
+    assert_eq!(spell_area_map_bounds(&session, 100).len(), 1);
+    assert_eq!(spell_area_for_area_bounds(&session, 10).len(), 1);
+    assert_eq!(spell_area_for_quest_bounds(&session, 20).len(), 1);
+    assert_eq!(spell_area_for_quest_bounds(&session, 30).len(), 2);
+    assert_eq!(spell_area_for_quest_end_bounds(&session, 30).len(), 2);
     assert_eq!(spell_area_for_aura_bounds(&session, 40).len(), 1);
 }
 #[test]
@@ -721,7 +689,7 @@ fn spell_custom_attributes_lookup_exact_difficulty_like_cpp() {
 fn serverside_spell_lookup_returns_none_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.serverside_spell_like_cpp(100, 0).is_none());
+    assert!(session_serverside_spell(&session, 100, 0).is_none());
 }
 #[test]
 fn serverside_spell_lookup_uses_exact_difficulty_like_cpp() {
@@ -732,14 +700,13 @@ fn serverside_spell_lookup_uses_exact_difficulty_like_cpp() {
     );
 
     assert_eq!(
-        session
-            .serverside_spell_like_cpp(100, 0)
+        session_serverside_spell(&session, 100, 0)
             .unwrap()
             .row
             .spell_name,
         "server spell"
     );
-    assert!(session.serverside_spell_like_cpp(100, 1).is_none());
+    assert!(session_serverside_spell(&session, 100, 1).is_none());
 }
 #[test]
 fn spell_learn_skill_query_returns_none_without_store_like_cpp() {

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::temp_pet_unsummon_requests;
 use crate::handlers::test_support::session_helpers::{
     canonical_player_health_snapshot, current_player_save_snapshot, session_player_health,
     set_player_level, set_session_player_health,
@@ -77,7 +78,7 @@ async fn teleport_to_same_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         Some((571, destination, TELE_TO_NONE_LIKE_CPP))
     );
     assert_eq!(
-        session.temporary_pet_unsummon_requests_like_cpp(),
+        temp_pet_unsummon_requests(&session),
         0,
         "C++ returns before the same-map pet distance branch while delayed"
     );
@@ -584,7 +585,7 @@ async fn teleport_to_same_map_unsummons_pet_when_destination_out_of_visibility_l
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_unsummon_requests(&session), 1);
 }
 #[tokio::test]
 async fn teleport_to_same_map_keeps_pet_when_destination_within_visibility_like_cpp() {
@@ -631,7 +632,7 @@ async fn teleport_to_same_map_keeps_pet_when_destination_within_visibility_like_
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 0);
+    assert_eq!(temp_pet_unsummon_requests(&session), 0);
 }
 #[tokio::test]
 async fn teleport_to_same_map_not_unsummon_pet_option_preserves_pet_like_cpp() {
@@ -689,7 +690,7 @@ async fn teleport_to_same_map_not_unsummon_pet_option_preserves_pet_like_cpp() {
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 0);
+    assert_eq!(temp_pet_unsummon_requests(&session), 0);
 }
 #[tokio::test]
 async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_cpp() {

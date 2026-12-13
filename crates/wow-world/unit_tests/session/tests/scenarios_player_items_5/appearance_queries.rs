@@ -1,24 +1,25 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::has_item_appearance;
 
 #[test]
 fn has_item_appearance_reports_permanent_before_temporary_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    assert_eq!(session.has_item_appearance_like_cpp(65), (false, false));
+    assert_eq!(has_item_appearance(&session, 65), (false, false));
 
     session
         .fixtures
         .collections
         .represented_temporary_item_appearances_like_cpp
         .insert(65, HashSet::from([ObjectGuid::create_item(1, 900)]));
-    assert_eq!(session.has_item_appearance_like_cpp(65), (true, true));
+    assert_eq!(has_item_appearance(&session, 65), (true, true));
 
     session
         .fixtures
         .collections
         .represented_item_appearances_like_cpp
         .insert(65);
-    assert_eq!(session.has_item_appearance_like_cpp(65), (true, false));
+    assert_eq!(has_item_appearance(&session, 65), (true, false));
 }
 #[test]
 fn account_transmog_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {

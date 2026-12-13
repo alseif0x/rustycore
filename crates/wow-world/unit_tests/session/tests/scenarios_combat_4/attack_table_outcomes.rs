@@ -1,6 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    rep_melee_armor_mitigation, rep_melee_damage_bonus, rep_melee_outcome_facts,
+};
 
 #[test]
 fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
@@ -82,9 +85,9 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
     .unwrap();
 
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
+        let outcome_facts = rep_melee_outcome_facts(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -161,7 +164,7 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
     apply_session_aura(&mut session, spell_id, player, 30_000, 1).expect("apply hit-chance aura");
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert_eq!(facts.0.hit_chance_aura_pct, -200.0);
     let inputs = melee_outcome_inputs_like_cpp(&facts.0, &facts.1);
     assert!(inputs[0].miss_chance_pct >= 100.0);
@@ -240,9 +243,9 @@ fn white_swing_publishes_a_block_like_cpp() {
     })
     .unwrap();
 
-    let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-    let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-    let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
+    let melee_damage_bonus = rep_melee_damage_bonus(&session);
+    let armor_mitigation = rep_melee_armor_mitigation(&session);
+    let outcome_facts = rep_melee_outcome_facts(&session);
     let swings = mutate_canonical_player(&session, |player| {
         take_canonical_player_attack_swings_like_cpp(
             player,

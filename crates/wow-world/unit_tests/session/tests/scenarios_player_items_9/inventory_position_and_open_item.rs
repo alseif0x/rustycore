@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 
 #[test]
 fn open_item_get_inventory_item_by_pos_resolves_top_level_like_cpp() {
@@ -16,8 +17,16 @@ fn open_item_get_inventory_item_by_pos_resolves_top_level_like_cpp() {
             inventory_type: None,
         },
     );
-    let top_item =
-        session.make_inventory_item_object(top_guid, 700, player_guid, 1, 0, ItemContext::None, 23);
+    let top_item = make_inv_item_obj(
+        &session,
+        top_guid,
+        700,
+        player_guid,
+        1,
+        0,
+        ItemContext::None,
+        23,
+    );
     insert_inv_item_obj(&mut session, top_item);
 
     assert_eq!(

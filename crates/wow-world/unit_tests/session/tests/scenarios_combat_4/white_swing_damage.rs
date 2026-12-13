@@ -1,6 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    rep_melee_armor_mitigation, rep_melee_damage_bonus,
+};
 
 #[test]
 fn white_swing_damage_rolls_the_published_range_like_cpp() {
@@ -177,7 +180,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     .unwrap();
     assert_eq!(armor_before, 5_000, "fixture armour must persist");
 
-    let mitigation = session.represented_melee_armor_mitigation_like_cpp();
+    let mitigation = rep_melee_armor_mitigation(&session);
     assert_eq!(mitigation.attacker_level, 80);
     assert_eq!(mitigation.victim_level, 80);
     assert_eq!(mitigation.victim_armor, 5_000);
@@ -186,8 +189,8 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     assert_eq!(mitigation.ignore_target_resist_normal_pct, 0.0);
 
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -285,9 +288,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     apply_session_aura(&mut session, 91_122, player, 30_000, 1)
         .expect("apply non-normal ignore-resist aura");
     assert_eq!(
-        session
-            .represented_melee_armor_mitigation_like_cpp()
-            .ignore_target_resist_normal_pct,
+        rep_melee_armor_mitigation(&session).ignore_target_resist_normal_pct,
         0.0
     );
     assert_eq!(swing(&mut session), Some(vec![753]));
@@ -297,9 +298,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     apply_session_aura(&mut session, 91_123, player, 30_000, 1)
         .expect("apply normal ignore-resist aura");
     assert_eq!(
-        session
-            .represented_melee_armor_mitigation_like_cpp()
-            .ignore_target_resist_normal_pct,
+        rep_melee_armor_mitigation(&session).ignore_target_resist_normal_pct,
         50.0
     );
     assert_eq!(swing(&mut session), Some(vec![860]));

@@ -49,7 +49,3 @@ impl WorldSession {
             .represented_confirm_barbers_choice_requests_like_cpp
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/quest/rewards/f3_shims.rs"]
-mod f3_shims;

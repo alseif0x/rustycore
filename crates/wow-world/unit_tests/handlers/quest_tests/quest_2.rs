@@ -40,7 +40,7 @@ async fn quest_giver_choose_reward_records_reward_mail_quest_giver_sender_like_c
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_mails_like_cpp(),
+        rep_quest_reward_mails(&session),
         &[RepresentedQuestRewardMailLikeCpp {
             quest_id,
             mail_template_id: 56,
@@ -91,7 +91,7 @@ async fn quest_giver_choose_reward_records_reward_reputation_override_like_cpp()
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 2,
@@ -150,7 +150,7 @@ async fn quest_giver_choose_reward_records_reward_reputation_db2_lookup_gap_like
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 0,
@@ -218,7 +218,7 @@ async fn quest_giver_choose_reward_resolves_reward_reputation_db2_value_like_cpp
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 0,
@@ -301,11 +301,7 @@ async fn quest_giver_choose_reward_skips_missing_reward_reputation_faction_like_
     )
     .await;
 
-    assert!(
-        session
-            .represented_quest_reward_reputations_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_reward_reputations(&session).is_empty());
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_skips_reward_reputation_at_rank_cap_like_cpp() {
@@ -348,11 +344,7 @@ async fn quest_giver_choose_reward_skips_reward_reputation_at_rank_cap_like_cpp(
     )
     .await;
 
-    assert!(
-        session
-            .represented_quest_reward_reputations_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_reward_reputations(&session).is_empty());
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_records_reward_reputation_below_rank_cap_like_cpp() {
@@ -396,7 +388,7 @@ async fn quest_giver_choose_reward_records_reward_reputation_below_rank_cap_like
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 0,
@@ -476,7 +468,7 @@ async fn quest_giver_choose_reward_applies_reputation_reward_rate_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 0,
@@ -544,7 +536,7 @@ async fn quest_giver_choose_reward_applies_low_level_quest_reputation_rate_like_
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_reputations_like_cpp(),
+        rep_quest_reward_reputations(&session),
         &[RepresentedQuestRewardReputationLikeCpp {
             quest_id,
             slot: 0,
@@ -623,11 +615,7 @@ async fn quest_giver_choose_reward_skips_zero_reputation_reward_rate_like_cpp() 
     )
     .await;
 
-    assert!(
-        session
-            .represented_quest_reward_reputations_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_reward_reputations(&session).is_empty());
 }
 #[tokio::test]
 async fn quest_giver_choose_reward_sets_daily_lockout_status_like_cpp() {
@@ -845,14 +833,14 @@ async fn quest_giver_choose_reward_removes_currency_objective_before_rewards_lik
         currency_entry_like_cpp(currency_id),
     ])));
     assert!(
-        session
-            .add_currency_quest_reward_like_cpp(
-                currency_id,
-                10,
-                CurrencyGainSourceLikeCpp::QuestReward,
-            )
-            .unwrap()
-            .is_some()
+        add_currency_quest_reward(
+            &mut session,
+            currency_id,
+            10,
+            CurrencyGainSourceLikeCpp::QuestReward,
+        )
+        .unwrap()
+        .is_some()
     );
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     session

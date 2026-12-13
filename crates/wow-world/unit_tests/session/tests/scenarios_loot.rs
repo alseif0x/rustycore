@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 
 #[test]
 fn player_registry_publishes_loot_condition_state_like_cpp() {
@@ -52,8 +53,7 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
             inventory_type: Some(0),
         },
     );
-    let item_obj =
-        session.make_inventory_item_object(item_guid, 9001, guid, 4, 0, ItemContext::None, 0);
+    let item_obj = make_inv_item_obj(&session, item_guid, 9001, guid, 4, 0, ItemContext::None, 0);
     insert_inv_item_obj(&mut session, item_obj);
     let bag_guid = ObjectGuid::create_item(1, 501);
     insert_inv_item(
@@ -66,12 +66,11 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
             inventory_type: Some(18),
         },
     );
-    let bag_obj =
-        session.make_inventory_item_object(bag_guid, 8000, guid, 1, 0, ItemContext::None, 1);
+    let bag_obj = make_inv_item_obj(&session, bag_guid, 8000, guid, 1, 0, ItemContext::None, 1);
     insert_inv_item_obj(&mut session, bag_obj);
     let child_guid = ObjectGuid::create_item(1, 502);
     let mut child_item =
-        session.make_inventory_item_object(child_guid, 9001, guid, 2, 0, ItemContext::None, 0);
+        make_inv_item_obj(&session, child_guid, 9001, guid, 2, 0, ItemContext::None, 0);
     child_item.set_container_guid_and_slot(bag_guid, 0);
     insert_inv_item_obj(&mut session, child_item);
     session.set_player_registry(Arc::clone(&registry));
@@ -111,7 +110,7 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
         );
         state.set_rewarded_like_cpp(400, true);
     });
-    assert!(session.update_inventory_item_object_like_cpp(item_guid, |item| item.set_count(6)));
+    assert!(update_inv_item_obj(&mut session, item_guid, |item| item.set_count(6)));
     session.sync_player_registry_state_like_cpp();
 
     let info = registry.loot_player_context(guid).expect("synced player");

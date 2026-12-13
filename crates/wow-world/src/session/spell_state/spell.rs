@@ -59,7 +59,3 @@ impl WorldSession {
         state.mutate_player_spell_runtime_like_cpp(hub.shared(), cfg!(test), f)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/spell_state/spell/f3_shims.rs"]
-mod f3_shims;

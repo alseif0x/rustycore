@@ -1,5 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    rep_has_item_appearance, replay_rewarded_quest_direct_item_apps,
+    replay_rewarded_quest_item_apps,
+};
 
 #[test]
 fn replay_rewarded_quest_direct_item_appearances_adds_choice_and_fixed_like_cpp() {
@@ -73,21 +77,16 @@ fn replay_rewarded_quest_direct_item_appearances_adds_choice_and_fixed_like_cpp(
     quest.reward_items[1] = 999;
     mutate_canonical_player(&session, |player| player.clear_data_changes());
 
-    let update = session
-        .replay_rewarded_quest_direct_item_appearances_like_cpp(&quest)
+    let update = replay_rewarded_quest_direct_item_apps(&mut session, &quest)
         .expect("direct rewarded quest appearances should mark the player");
     let active = update
         .active_player_data
         .expect("rewarded quest replay should emit active player data");
 
-    assert!(session.represented_has_item_appearance_like_cpp(65));
-    assert!(session.represented_has_item_appearance_like_cpp(96));
+    assert!(rep_has_item_appearance(&session, 65));
+    assert!(rep_has_item_appearance(&session, 96));
     assert_eq!(active.values.transmog, vec![0, 0, 1 << 1, 1]);
-    assert!(
-        session
-            .replay_rewarded_quest_direct_item_appearances_like_cpp(&quest)
-            .is_none()
-    );
+    assert!(replay_rewarded_quest_direct_item_apps(&mut session, &quest).is_none());
 }
 #[test]
 fn item_spec_class_mask_from_overrides_uses_chr_specialization_like_cpp() {
@@ -303,13 +302,9 @@ fn replay_rewarded_quest_package_item_appearances_uses_item_spec_class_mask_like
     quest.quest_package_id = 44;
     mutate_canonical_player(&session, |player| player.clear_data_changes());
 
-    assert!(
-        session
-            .replay_rewarded_quest_item_appearances_like_cpp(&quest)
-            .is_some()
-    );
-    assert!(session.represented_has_item_appearance_like_cpp(65));
-    assert!(!session.represented_has_item_appearance_like_cpp(96));
-    assert!(!session.represented_has_item_appearance_like_cpp(97));
-    assert!(!session.represented_has_item_appearance_like_cpp(98));
+    assert!(replay_rewarded_quest_item_apps(&mut session, &quest).is_some());
+    assert!(rep_has_item_appearance(&session, 65));
+    assert!(!rep_has_item_appearance(&session, 96));
+    assert!(!rep_has_item_appearance(&session, 97));
+    assert!(!rep_has_item_appearance(&session, 98));
 }

@@ -251,7 +251,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
                     .expect("initial failure case captures its pre-native Player state"),
                 "failed initial Aura publication does not apply native resurrection health or death state"
             );
-            assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 0);
+            assert_eq!(temp_pet_resummon_requests(&session), 0);
             assert!(!rep_using_pvp_item_levels(&session));
             assert!(observed.load(std::sync::atomic::Ordering::SeqCst));
             return;
@@ -265,13 +265,10 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             }
         );
         assert!(delayed_res_after_teleport(&session).is_none());
-        let pet_resummons = session.temporary_pet_resummon_requests_like_cpp();
+        let pet_resummons = temp_pet_resummon_requests(&session);
         assert_eq!(pet_resummons, 1);
         assert!(finish_worldport_before_disconnect(&mut session).await);
-        assert_eq!(
-            session.temporary_pet_resummon_requests_like_cpp(),
-            pet_resummons
-        );
+        assert_eq!(temp_pet_resummon_requests(&session), pet_resummons);
     } else {
         let complete = send_init_pkts_after_add(&mut session, guid, &position, 571, false).await;
         if closure == OutputClosure::SelectedAuraUnavailable {

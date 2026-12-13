@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_bpet_level_criteria;
+use crate::handlers::test_support::session_helpers::{add_rep_bpet, bpet_heal_pct, bpet_set_flags};
 use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, bpet_send_error, send_bpet_updates,
 };
@@ -22,12 +23,14 @@ async fn battle_pet_modify_name_requires_lock_and_updates_name_state_like_cpp() 
         names: ["Alpha", "Betas", "Gamma", "Delta", "Epsil"].map(str::to_string),
     };
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x10,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         new_pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::New,
@@ -93,18 +96,21 @@ fn battle_pet_set_flags_applies_or_removes_known_pet_only_like_cpp() {
     let new_pet_guid = ObjectGuid::new(0, 0x12c);
     let unknown_guid = ObjectGuid::new(0, 0x12d);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x10,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         new_pet_guid,
         0x30,
         RepresentedBattlePetSaveInfoLikeCpp::New,
     );
 
-    assert!(session.battle_pet_set_flags_like_cpp(
+    assert!(bpet_set_flags(
+        &mut session,
         pet_guid,
         0x02,
         BATTLE_PET_FLAGS_CONTROL_TYPE_APPLY_LIKE_CPP
@@ -117,7 +123,7 @@ fn battle_pet_set_flags_applies_or_removes_known_pet_only_like_cpp() {
         ))
     );
 
-    assert!(session.battle_pet_set_flags_like_cpp(pet_guid, 0x10, 2));
+    assert!(bpet_set_flags(&mut session, pet_guid, 0x10, 2));
     assert_eq!(
         battle_pet(&session, pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
@@ -126,7 +132,7 @@ fn battle_pet_set_flags_applies_or_removes_known_pet_only_like_cpp() {
         ))
     );
 
-    assert!(session.battle_pet_set_flags_like_cpp(new_pet_guid, 0x10, 0));
+    assert!(bpet_set_flags(&mut session, new_pet_guid, 0x10, 0));
     assert_eq!(
         battle_pet(&session, new_pet_guid),
         Some(RepresentedBattlePetDataLikeCpp::minimal_like_cpp(
@@ -134,7 +140,8 @@ fn battle_pet_set_flags_applies_or_removes_known_pet_only_like_cpp() {
             RepresentedBattlePetSaveInfoLikeCpp::New,
         ))
     );
-    assert!(!session.battle_pet_set_flags_like_cpp(
+    assert!(!bpet_set_flags(
+        &mut session,
         unknown_guid,
         0x01,
         BATTLE_PET_FLAGS_CONTROL_TYPE_APPLY_LIKE_CPP
@@ -147,12 +154,14 @@ fn battle_pet_set_battle_slot_assigns_known_pet_to_valid_slot_like_cpp() {
     let other_guid = ObjectGuid::new(0, 0x12f);
     let unknown_guid = ObjectGuid::new(0, 0x130);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         other_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -175,7 +184,8 @@ fn battle_pet_unlock_slot_sends_slot_update_once_like_cpp() {
     assert_eq!(rep_bpet_slot_locked(&session, 1), Some(true));
     assert!(!bpet_unlock_slot(&mut session, 3));
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -231,7 +241,8 @@ fn send_battle_pet_updates_emits_known_non_removed_rows_like_cpp() {
             save_info: RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         removed_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Removed,
@@ -501,7 +512,7 @@ fn battle_pet_heal_battle_pets_pct_heals_damaged_pets_and_sends_updates_like_cpp
         },
     );
 
-    assert_eq!(session.battle_pet_heal_battle_pets_pct_like_cpp(50), 1);
+    assert_eq!(bpet_heal_pct(&mut session, 50), 1);
 
     let pet = battle_pet(&session, pet_guid).expect("healed pet");
     assert_eq!(pet.health, 90, "CalculatePct(101, 50) truncates to 50");
@@ -559,7 +570,7 @@ fn battle_pet_heal_battle_pets_pct_preserves_new_and_removed_rows() {
         },
     );
 
-    assert_eq!(session.battle_pet_heal_battle_pets_pct_like_cpp(50), 1);
+    assert_eq!(bpet_heal_pct(&mut session, 50), 1);
 
     let new_pet = battle_pet(&session, new_guid).expect("new pet");
     assert_eq!(new_pet.health, 60);

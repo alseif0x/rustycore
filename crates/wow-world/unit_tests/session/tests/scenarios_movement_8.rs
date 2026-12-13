@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_rep_bpet;
 use crate::handlers::test_support::session_helpers::bpet_set_battle_slot;
 use crate::handlers::test_support::session_helpers::rep_bpet_journal;
 
@@ -14,12 +15,14 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
     let new_pet_guid = ObjectGuid::new(0, 0x126);
     let unknown_guid = ObjectGuid::new(0, 0x127);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x10,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         new_pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::New,

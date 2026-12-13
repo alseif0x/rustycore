@@ -11,6 +11,9 @@ use crate::handlers::test_support::session_helpers::{
     loaded_action_buttons_snapshot, owned_player_cuf_profiles, rep_action_button_db_ctx,
     with_owned_player_mut,
 };
+use crate::handlers::test_support::session_helpers::{
+    mark_rep_spell_rows_saved, rebase_rep_spells_onto_saved_rows,
+};
 use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, with_reputation_mgr};
 use wow_entities::{
     PlayerEquipmentSetTypeLikeCpp as RepresentedEquipmentSetTypeLikeCpp,
@@ -549,7 +552,7 @@ impl WorldSession {
     }
 
     pub(in crate::session) fn mark_player_spells_saved_like_cpp(&mut self) {
-        if self.mark_represented_spell_rows_saved_like_cpp() == false {
+        if mark_rep_spell_rows_saved(self) == false {
             return;
         }
         self.sync_player_registry_state_like_cpp();
@@ -557,7 +560,7 @@ impl WorldSession {
 
     #[cfg(test)]
     pub(in crate::session) fn fixture_mark_player_spells_saved_like_cpp(&mut self) {
-        if self.rebase_represented_spells_onto_saved_rows_like_cpp() == false {
+        if rebase_rep_spells_onto_saved_rows(self) == false {
             return;
         }
         self.sync_player_registry_state_like_cpp();

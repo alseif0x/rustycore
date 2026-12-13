@@ -1,6 +1,7 @@
 //! Ordinary spell-book writes operate on native canonical state.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_spell_trait_def_ids;
 use crate::handlers::test_support::session_helpers::{
     remove_current_player_from_map, with_owned_player, with_owned_player_mut,
 };
@@ -171,7 +172,7 @@ fn narrow_spell_queries_match_full_snapshot_for_active_and_detached_owner() {
                 expected.override_spells
             );
             assert_eq!(
-                session.represented_spell_trait_definition_ids_like_cpp(),
+                rep_spell_trait_def_ids(&session),
                 expected.trait_definition_ids
             );
             assert_eq!(
@@ -248,11 +249,7 @@ fn narrow_spell_queries_reject_stale_and_missing_owner_without_fabricated_author
         assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).is_empty());
         assert!(favorite_known_spells(&session).is_empty());
         assert!(wow_world_spell::represented_override_spells_like_cpp(&session).is_empty());
-        assert!(
-            session
-                .represented_spell_trait_definition_ids_like_cpp()
-                .is_empty()
-        );
+        assert!(rep_spell_trait_def_ids(&session).is_empty());
         assert!(!spell_rows_loaded(&session));
     }
 }

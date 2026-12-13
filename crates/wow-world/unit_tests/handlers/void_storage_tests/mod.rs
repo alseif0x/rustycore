@@ -248,7 +248,8 @@ async fn run_one_void_deposit_with_outcome_like_cpp(
     install_void_test_item_template(&mut session, 19019);
     set_player_gold(&mut session, 500_000);
     let item_guid = ObjectGuid::create_item(1, 501);
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         19019,
         ObjectGuid::create_player(1, 42),

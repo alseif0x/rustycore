@@ -1078,7 +1078,8 @@ async fn failed_bones_delete_disconnects_and_fences_immediate_resurrection() {
 
     let resurrecter = ObjectGuid::create_player(1, 4_312);
     port.fail_next_delete();
-    assert!(session.set_represented_resurrection_request_like_cpp(
+    assert!(set_rep_res_request(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
             // TeleportTo rejects this map. C++ continues ResurrectUsingRequestData
@@ -1137,7 +1138,8 @@ async fn failed_bones_delete_disconnects_from_near_teleport_ack() {
 
     let resurrecter = ObjectGuid::create_player(1, 4_314);
     port.fail_next_delete();
-    assert!(session.set_represented_resurrection_request_like_cpp(
+    assert!(set_rep_res_request(
+        &mut session,
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
             map_id: 571,

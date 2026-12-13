@@ -111,12 +111,9 @@ async fn account_collection_loads_cross_the_typed_port_in_login_order_like_cpp()
 
     assert_eq!(acct_toy_rows(&session), vec![(42, true, false)]);
     assert_eq!(acct_heirloom_rows(&session), vec![(43, 2)]);
-    assert_eq!(
-        session.account_transmog_active_player_rows_like_cpp(),
-        vec![0, 2]
-    );
-    assert!(!session.set_appearance_is_favorite_like_cpp(9, true));
-    assert!(session.has_transmog_illusion_like_cpp(66));
+    assert_eq!(acct_transmog_active_player_rows(&session), vec![0, 2]);
+    assert!(!set_appearance_is_fav(&mut session, 9, true));
+    assert!(has_transmog_illusion(&session, 66));
     assert_eq!(
         account_mount_rows(&session),
         vec![AccountMount {
@@ -321,7 +318,8 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
             },
         ]),
     ));
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -336,17 +334,9 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
 
     let outcome = apply_loaded_equipped_enchants(&mut session, item_guid);
     assert!(outcome.send_stat_update);
-    assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base,
-        [2, 0, 3, 0, 0]
-    );
-    assert_eq!(session.represented_item_bonus_state_like_cpp().mana_base, 4);
-    assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .mana_regen_bonus,
-        25
-    );
+    assert_eq!(rep_item_bonus_state(&session).stats_base, [2, 0, 3, 0, 0]);
+    assert_eq!(rep_item_bonus_state(&session).mana_base, 4);
+    assert_eq!(rep_item_bonus_state(&session).mana_regen_bonus, 25);
     let (_, changes) = player_stat_changes_with_item_bonuses(&mut session, true)
         .expect("login stat changes with loaded enchantments");
 
@@ -431,7 +421,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
             inventory_type: Some(InventoryType::NonEquip as u8),
         },
     );
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         600,
         player_guid,
@@ -441,7 +432,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
         INVENTORY_SLOT_BAG_START,
     );
     insert_inv_item_obj(&mut session, bag);
-    let mut nested = session.make_inventory_item_object(
+    let mut nested = make_inv_item_obj(
+        &session,
         nested_guid,
         700,
         player_guid,
@@ -452,7 +444,8 @@ fn committed_swap_updates_top_level_and_nested_container_positions_like_cpp() {
     );
     nested.set_container_guid_and_slot(bag_guid, INVENTORY_SLOT_BAG_START);
     insert_inv_item_obj(&mut session, nested);
-    let backpack = session.make_inventory_item_object(
+    let backpack = make_inv_item_obj(
+        &session,
         backpack_guid,
         701,
         player_guid,

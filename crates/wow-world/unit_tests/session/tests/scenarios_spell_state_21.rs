@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 use crate::handlers::test_support::session_helpers::{
+    bpet_summon_toggle, rep_bpet_learned_new_criteria, rep_bpet_unique_owned_criteria,
+    set_bpet_species_store,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_bpet_active_level_criteria, rep_bpet_level_criteria,
 };
 use crate::handlers::test_support::session_helpers::{set_player_pos, with_owned_player};
@@ -368,14 +372,8 @@ async fn spell_effect_uncage_battle_pet_adds_pet_and_updates_criteria_like_cpp()
 
     let pet = battle_pet(&session, pet_guid).expect("added represented pet");
     assert_eq!(pet.save_info, RepresentedBattlePetSaveInfoLikeCpp::New);
-    assert_eq!(
-        session.represented_battle_pet_unique_owned_criteria_like_cpp(),
-        1
-    );
-    assert_eq!(
-        session.represented_battle_pet_learned_new_pet_criteria_like_cpp(),
-        &[11]
-    );
+    assert_eq!(rep_bpet_unique_owned_criteria(&session), 1);
+    assert_eq!(rep_bpet_learned_new_criteria(&session), &[11]);
 }
 #[tokio::test]
 async fn battle_pet_spell_check_cast_uses_cpp_error_order_like_cpp() {
@@ -399,7 +397,7 @@ async fn battle_pet_spell_check_cast_uses_cpp_error_order_like_cpp() {
             )
         },
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -517,24 +515,27 @@ async fn battle_pet_spell_check_cast_species_type_and_level_like_cpp() {
             )
         },
     );
-    session.set_battle_pet_species_store(Arc::new(wow_data::BattlePetSpeciesStore::from_entries(
-        [wow_data::BattlePetSpeciesEntry {
-            id: 11,
-            description: String::new(),
-            source_text: String::new(),
-            creature_id: 0,
-            summon_spell_id: 0,
-            icon_file_data_id: 0,
-            pet_type_enum: 2,
-            flags: 0,
-            source_type_enum: 0,
-            card_ui_model_scene_id: 0,
-            loadout_ui_model_scene_id: 0,
-        }],
-    )));
+    set_bpet_species_store(
+        &mut session,
+        Arc::new(wow_data::BattlePetSpeciesStore::from_entries([
+            wow_data::BattlePetSpeciesEntry {
+                id: 11,
+                description: String::new(),
+                source_text: String::new(),
+                creature_id: 0,
+                summon_spell_id: 0,
+                icon_file_data_id: 0,
+                pet_type_enum: 2,
+                flags: 0,
+                source_type_enum: 0,
+                card_ui_model_scene_id: 0,
+                loadout_ui_model_scene_id: 0,
+            },
+        ])),
+    );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -871,7 +872,7 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -966,7 +967,7 @@ async fn spell_effect_change_battle_pet_quality_is_empty_handler_like_cpp() {
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(

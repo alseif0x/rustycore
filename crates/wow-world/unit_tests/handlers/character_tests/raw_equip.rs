@@ -16,7 +16,7 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
         30_230,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_count(2);
         item.set_durability(73);
         item.set_create_played_time(123);

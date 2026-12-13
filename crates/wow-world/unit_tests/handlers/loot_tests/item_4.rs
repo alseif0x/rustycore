@@ -112,16 +112,7 @@ async fn master_loot_item_self_target_can_store_maps_unique_error_like_cpp() {
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
-        item_guid,
-        700,
-        master_guid,
-        1,
-        0,
-        ItemContext::None,
-        35,
-    );
-    insert_inv_item_obj(&mut session, item);
+    insert_new_inv_item(&mut session, item_guid, 700, master_guid, 1, 35);
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_owner,
         CreatureLoot {
@@ -323,16 +314,14 @@ async fn master_loot_item_remote_target_can_store_error_is_reported_by_target_se
             inventory_type: None,
         },
     );
-    let item = target_session.make_inventory_item_object(
+    insert_new_inv_item(
+        &mut target_session,
         existing_item_guid,
         701,
         target_guid,
         1,
-        0,
-        ItemContext::None,
         35,
     );
-    insert_inv_item_obj(&mut target_session, item);
 
     let master_future = master_loot_item(
         &mut master_session,

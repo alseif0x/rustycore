@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
+use crate::handlers::test_support::session_helpers::complete_player_quest_status_auth_load;
 use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
 use crate::handlers::test_support::session_helpers::mark_rep_glyphs_loaded;
 
@@ -67,7 +68,7 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
     assert!(session.set_complete_player_skill_records_like_cpp(HashMap::new(), 0));
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::default()));
     wow_world_quest::begin_player_quest_status_authority_load_like_cpp(session);
-    session.complete_player_quest_status_authority_load_like_cpp();
+    complete_player_quest_status_auth_load(session);
     set_guild_id(session, 0);
     reset_glyphs(session);
     mark_rep_glyphs_loaded(session);

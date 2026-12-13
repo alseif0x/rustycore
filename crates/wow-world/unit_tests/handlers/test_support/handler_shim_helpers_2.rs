@@ -7,6 +7,7 @@
 use super::session_helpers::{
     bpet_modify_name_durable, item_guid_gen_for_bridge, item_valuation_catalogs,
 };
+use super::session_helpers::{bpet_remove_pet_durable, bpet_selection_store};
 use std::sync::Arc;
 
 use tracing::warn;
@@ -37,10 +38,7 @@ pub(crate) async fn exec_battle_pet_purchase(
     offer: PreparedBattlePetTrainerOfferLikeCpp,
 ) -> BattlePetPurchaseExecutionLikeCpp {
     let generators = session.id_generators_for_test_like_cpp();
-    let battle_pet_selection_store = session
-        .battle_pet_selection_store_like_cpp()
-        .cloned()
-        .unwrap_or_default();
+    let battle_pet_selection_store = bpet_selection_store(session).cloned().unwrap_or_default();
     wow_world_inventory::execute_battle_pet_trainer_purchase_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -199,9 +197,7 @@ pub(crate) async fn handle_battle_pet_delete(session: &mut WorldSession, mut pkt
         }
     };
 
-    session
-        .battle_pet_remove_pet_durable_like_cpp(request.pet_guid)
-        .await;
+    bpet_remove_pet_durable(session, request.pet_guid).await;
 }
 
 pub(crate) async fn handle_battle_pet_modify_name(

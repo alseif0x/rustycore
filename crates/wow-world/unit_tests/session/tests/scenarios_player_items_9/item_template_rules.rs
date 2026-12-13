@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::item_limit_category_template;
 use crate::handlers::test_support::session_helpers::set_import_price_stores;
 use crate::handlers::test_support::session_helpers::{item_buy_price, item_sell_price};
 
@@ -128,9 +129,7 @@ fn item_limit_category_template_applies_conditions_like_cpp() {
         },
     ])));
 
-    let limit = session
-        .item_limit_category_template_like_cpp(44)
-        .expect("limit category should resolve");
+    let limit = item_limit_category_template(&session, 44).expect("limit category should resolve");
 
     assert_eq!(limit.id, 44);
     assert_eq!(limit.quantity, 2);

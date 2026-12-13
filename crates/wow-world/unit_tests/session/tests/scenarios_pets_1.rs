@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_bpet, bpet_clear_fanfare, rep_bpet_cage_items, temp_pet_resummon_requests,
+};
+use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, load_rep_pet_stable_rows, rep_temp_unsummoned_pet_number,
     set_rep_pet_stable,
 };
@@ -568,7 +571,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(rep_temp_unsummoned_pet_number(&session), 0);
     let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     assert_eq!(
@@ -857,7 +860,7 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_dead_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), None);
 }
@@ -876,7 +879,7 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_flying_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), None);
 }
@@ -909,7 +912,7 @@ fn resummon_pet_temporary_unsummoned_failed_load_clears_number_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(
         rep_temp_unsummoned_pet_number(&session),
         0,
@@ -933,7 +936,7 @@ fn resummon_pet_temporary_unsummoned_skips_when_pet_already_active_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), Some(pet_guid));
 }
@@ -944,20 +947,22 @@ fn battle_pet_clear_fanfare_clears_known_pet_only_like_cpp() {
     let new_pet_guid = ObjectGuid::new(0, 0x124);
     let unknown_guid = ObjectGuid::new(0, 0x125);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         BATTLE_PET_FLAG_FANFARE_NEEDED_LIKE_CPP | 0x10,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         new_pet_guid,
         BATTLE_PET_FLAG_FANFARE_NEEDED_LIKE_CPP,
         RepresentedBattlePetSaveInfoLikeCpp::New,
     );
 
-    assert!(session.battle_pet_clear_fanfare_like_cpp(pet_guid));
-    assert!(session.battle_pet_clear_fanfare_like_cpp(new_pet_guid));
-    assert!(!session.battle_pet_clear_fanfare_like_cpp(unknown_guid));
+    assert!(bpet_clear_fanfare(&mut session, pet_guid));
+    assert!(bpet_clear_fanfare(&mut session, new_pet_guid));
+    assert!(!bpet_clear_fanfare(&mut session, unknown_guid));
 
     assert_eq!(
         battle_pet(&session, pet_guid),
@@ -1071,11 +1076,7 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
         RepresentedBattlePetCageOutcomeLikeCpp::StoreFailed
     );
 
-    assert!(
-        session
-            .represented_battle_pet_cage_items_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_cage_items(&session).is_empty());
     assert_eq!(
         battle_pet(&session, pet_guid)
             .expect("pet still present")

@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_skill_records_loaded;
+use crate::handlers::test_support::session_helpers::{
+    is_spell_requiring_spell, session_spell_proc_entry, spells_required_for_spell,
+};
 
 #[test]
 fn spell_acquisition_catalog_arc_is_shared_with_session() {
@@ -64,9 +67,7 @@ fn spell_proc_entry_prefers_exact_difficulty_like_cpp() {
         },
     ])));
 
-    let entry = session
-        .spell_proc_entry_like_cpp(42, 2)
-        .expect("exact proc entry");
+    let entry = session_spell_proc_entry(&session, 42, 2).expect("exact proc entry");
 
     assert_eq!(entry.chance, 75.0);
 }
@@ -108,9 +109,7 @@ fn spell_proc_entry_walks_difficulty_fallback_like_cpp() {
         },
     ])));
 
-    let entry = session
-        .spell_proc_entry_like_cpp(42, 3)
-        .expect("fallback proc entry");
+    let entry = session_spell_proc_entry(&session, 42, 3).expect("fallback proc entry");
 
     assert_eq!(entry.chance, 25.0);
 }
@@ -244,27 +243,27 @@ fn remove_known_spell_preserves_talent_higher_rank_like_cpp() {
 fn spell_required_queries_return_empty_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.spells_required_for_spell_like_cpp(100).is_empty());
+    assert!(spells_required_for_spell(&session, 100).is_empty());
     assert!(
         session
             .catalogs
             .spells_requiring_spell_like_cpp(10)
             .is_empty()
     );
-    assert!(!session.is_spell_requiring_spell_like_cpp(100, 10));
+    assert!(!is_spell_requiring_spell(&session, 100, 10));
 }
 #[test]
 fn spell_required_queries_match_forward_reverse_maps_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_spell_required_store(Arc::new(test_spell_required_store_like_cpp()));
 
-    assert_eq!(session.spells_required_for_spell_like_cpp(100), &[10, 11]);
+    assert_eq!(spells_required_for_spell(&session, 100), &[10, 11]);
     assert_eq!(
         session.catalogs.spells_requiring_spell_like_cpp(10),
         &[100, 101]
     );
-    assert!(session.is_spell_requiring_spell_like_cpp(100, 10));
-    assert!(!session.is_spell_requiring_spell_like_cpp(11, 100));
+    assert!(is_spell_requiring_spell(&session, 100, 10));
+    assert!(!is_spell_requiring_spell(&session, 11, 100));
 }
 #[test]
 fn remove_known_spell_removes_spells_requiring_it_like_cpp() {

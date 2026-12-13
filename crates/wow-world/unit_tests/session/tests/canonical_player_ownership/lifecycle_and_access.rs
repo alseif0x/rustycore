@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_self_res_spell, rep_res_requested_by, set_rep_res_request,
+};
+use crate::handlers::test_support::session_helpers::{
     add_rep_xp_rest_bonus, mutate_player_collection_state, player_rest_state_snapshot,
     remove_current_player_from_map, replace_player_taxi_state, with_owned_player_mut,
 };
@@ -49,8 +52,8 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_represented_resurrection_request_like_cpp(request));
-    session.add_represented_self_res_spell_like_cpp(21169);
+    assert!(set_rep_res_request(&mut session, request));
+    add_rep_self_res_spell(&mut session, 21169);
     assert!(set_area_spirit_healer_guid(&mut session, healer_guid));
     assert!(
         with_owned_player_mut(&session, |player| {
@@ -87,7 +90,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(session.represented_resurrection_requested_by_like_cpp(resurrecter));
+    assert!(rep_res_requested_by(&session, resurrecter));
     assert!(has_self_res_spell(&session, 21169));
     assert_eq!(area_spirit_healer_guid(&session), Some(healer_guid));
 
@@ -119,8 +122,8 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         .expect("replacement owner");
 
     assert_eq!(player_res_snapshot(&session), None);
-    assert!(!session.set_represented_resurrection_request_like_cpp(request));
-    session.add_represented_self_res_spell_like_cpp(21169);
+    assert!(!set_rep_res_request(&mut session, request));
+    add_rep_self_res_spell(&mut session, 21169);
     assert!(!has_self_res_spell(&session, 21169));
     assert!(!set_area_spirit_healer_guid(&mut session, healer_guid));
     assert_eq!(

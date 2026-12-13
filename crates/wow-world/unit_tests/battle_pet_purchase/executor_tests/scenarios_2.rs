@@ -5,6 +5,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_learned_new_criteria, rep_bpet_unique_owned_criteria,
+    set_bpet_purchase_selection_override,
+};
 
 #[tokio::test]
 async fn lost_journal_authority_defers_then_handoff_recovers_exactly_once_like_cpp() {
@@ -390,17 +394,16 @@ async fn shutdown_drain_is_bounded_and_completes_inflight_purchase_like_cpp() {
 #[tokio::test]
 async fn deterministic_selection_flows_into_command_and_pet_like_cpp() {
     let mut fixture = saga_fixture_like_cpp(SAGA_MONEY, Vec::new()).await;
-    fixture
-        .session
-        .set_battle_pet_purchase_selection_override_like_cpp(Some(
-            BattlePetTrainerSelectionLikeCpp {
-                species: SAGA_SPECIES,
-                breed: 9,
-                quality: 2,
-                display_id: 456,
-                level: 1,
-            },
-        ));
+    set_bpet_purchase_selection_override(
+        &mut fixture.session,
+        Some(BattlePetTrainerSelectionLikeCpp {
+            species: SAGA_SPECIES,
+            breed: 9,
+            quality: 2,
+            display_id: 456,
+            level: 1,
+        }),
+    );
     let outcome =
         execute_saga_purchase_like_cpp(&mut fixture, saga_offer_like_cpp(SAGA_PRICE)).await;
     assert!(matches!(
@@ -771,16 +774,9 @@ async fn reconciled_lost_insert_reply_runs_new_pet_criteria_once_like_cpp() {
     let command = &fixture.store.commands_snapshot()[0];
     assert_eq!(command.status, BattlePetPurchaseStatusLikeCpp::Completed);
     assert!(command.published);
+    assert_eq!(rep_bpet_unique_owned_criteria(&fixture.session), 1);
     assert_eq!(
-        fixture
-            .session
-            .represented_battle_pet_unique_owned_criteria_like_cpp(),
-        1
-    );
-    assert_eq!(
-        fixture
-            .session
-            .represented_battle_pet_learned_new_pet_criteria_like_cpp(),
+        rep_bpet_learned_new_criteria(&fixture.session),
         &[SAGA_SPECIES]
     );
     assert_eq!(

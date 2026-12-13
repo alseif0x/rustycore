@@ -378,16 +378,14 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
             inventory_type: None,
         },
     );
-    let existing_item = first.make_inventory_item_object(
+    insert_new_inv_item(
+        &mut first,
         existing_guid,
         item_id,
         first_guid,
         1,
-        0,
-        ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    insert_inv_item_obj(&mut first, existing_item);
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 

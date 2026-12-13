@@ -379,10 +379,7 @@ async fn cancel_temp_enchantment_ignores_missing_enchant_like_cpp() {
 
     cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 15 }).await;
 
-    let item = session
-        .inventory_item_objects_like_cpp()
-        .get(&item_guid)
-        .unwrap();
+    let item = session_inv_item_objs(&session).get(&item_guid).unwrap();
     assert_eq!(
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].duration,
         12_000

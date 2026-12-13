@@ -7,6 +7,10 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player,
 };
+use crate::handlers::test_support::session_helpers::{
+    clear_all_inv_runtime, make_inv_item_obj, rep_item_bonus_actions, rep_item_bonus_state,
+    session_inv_item_objs,
+};
 
 #[test]
 fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_category_like_cpp() {
@@ -121,7 +125,8 @@ fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_categor
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         600,
         player_guid,
@@ -131,7 +136,8 @@ fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_categor
         INVENTORY_SLOT_BAG_START,
     );
     insert_inv_item_obj(&mut session, bag);
-    let mut child = session.make_inventory_item_object(
+    let mut child = make_inv_item_obj(
+        &session,
         child_guid,
         700,
         player_guid,
@@ -242,7 +248,8 @@ fn direct_inventory_store_plan_allocates_represented_bag_slot_like_cpp() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         600,
         player_guid,
@@ -266,7 +273,8 @@ fn direct_inventory_store_plan_allocates_represented_bag_slot_like_cpp() {
                 inventory_type: None,
             },
         );
-        let item = session.make_inventory_item_object(
+        let item = make_inv_item_obj(
+            &session,
             guid,
             701,
             player_guid,
@@ -334,7 +342,8 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -377,7 +386,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
         mutate_canonical_player(&session, |player| player.enchant_durations().is_empty()).unwrap()
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .enchantments[EnchantmentSlot::EnhancementTemporary as usize]
             .id,
@@ -431,7 +440,8 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
         },
     ])));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -586,7 +596,8 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -650,7 +661,8 @@ fn loaded_broken_equipped_item_skips_enchantment_replay_like_cpp() {
     let item_guid = ObjectGuid::create_item(1, 90_527);
     session.set_player_guid(Some(player_guid));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         703,
         player_guid,
@@ -682,7 +694,8 @@ fn loaded_top_level_bag_skips_enchantment_replay_like_cpp_item_is_equipped() {
     let item_guid = ObjectGuid::create_item(1, 90_533);
     session.set_player_guid(Some(player_guid));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -724,7 +737,8 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
     })
     .unwrap();
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         704,
         player_guid,
@@ -782,7 +796,8 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
         },
     ])));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         701,
         player_guid,
@@ -805,10 +820,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
             ..
         })
     ));
-    assert_eq!(
-        session.represented_item_bonus_state_like_cpp().health_base,
-        17
-    );
+    assert_eq!(rep_item_bonus_state(&session).health_base, 17);
     assert_eq!(outcome.effect_actions.len(), 1);
     assert!(matches!(
         outcome.effect_actions[0].action,
@@ -832,10 +844,10 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
         Some(ServerOpcodes::UpdateObject)
     );
 
-    session.clear_all_inventory_runtime_like_cpp();
-    assert!(session.represented_item_bonus_actions_like_cpp().is_empty());
+    clear_all_inv_runtime(&mut session);
+    assert!(rep_item_bonus_actions(&session).is_empty());
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().health_base,
+        rep_item_bonus_state(&session).health_base,
         0,
         "logout discards the old Player's item modifier state"
     );
@@ -844,7 +856,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
     let relogin = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     assert!(relogin.enchantments.send_stat_update);
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().health_base,
+        rep_item_bonus_state(&session).health_base,
         17,
         "relogin replays the new Player's enchantment once instead of carrying or doubling the previous bonus"
     );

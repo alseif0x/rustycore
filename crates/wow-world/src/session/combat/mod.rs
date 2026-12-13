@@ -6,8 +6,6 @@ use super::*;
 
 mod damage;
 mod host;
-#[cfg(test)]
-mod melee;
 mod regeneration;
 mod state;
 mod vitals;
