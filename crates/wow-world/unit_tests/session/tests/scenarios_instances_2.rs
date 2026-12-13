@@ -188,7 +188,7 @@ async fn dynamic_object_values_snapshot_visible_emits_once_after_map_clear_like_
         .client_visible_guids_like_cpp
         .insert(dynamic_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -258,7 +258,7 @@ async fn dynamic_object_values_snapshot_uses_canonical_map_not_legacy_session_ma
         .to_bytes()
     };
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_packet_bytes(&send_rx), vec![expected_packet]);
 }
@@ -291,7 +291,7 @@ async fn dynamic_object_values_snapshot_same_map_wrong_instance_not_consumed_lik
         .client_visible_guids_like_cpp
         .insert(dynamic_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }

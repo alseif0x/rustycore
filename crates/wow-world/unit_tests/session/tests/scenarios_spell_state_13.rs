@@ -83,9 +83,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
     exec_spell(&mut session, spell_id, target_guid)
         .await
         .expect("represented EffectDuel should execute");
-    target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut target_session).await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes: Vec<_> = packets

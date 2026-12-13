@@ -26,9 +26,7 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
     source_session.set_player_registry(registry);
 
     cancel_trade(&mut source_session, WorldPacket::new_empty()).await;
-    partner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut partner_session).await;
 
     assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
     assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());
@@ -82,9 +80,7 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
     source_session.set_player_registry(registry);
 
     busy_trade(&mut source_session, WorldPacket::new_empty()).await;
-    partner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut partner_session).await;
 
     assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
     assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());
@@ -128,9 +124,7 @@ async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
     source_session.set_player_registry(registry);
 
     begin_trade(&mut source_session, WorldPacket::new_empty()).await;
-    partner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut partner_session).await;
 
     assert_eq!(
         s13::represented_active_trade_partner_like_cpp(&source_session),
@@ -181,9 +175,7 @@ async fn ignore_trade_cancels_partner_represented_trade_like_cpp() {
     source_session.set_player_registry(registry);
 
     ignore_trade(&mut source_session, WorldPacket::new_empty()).await;
-    partner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut partner_session).await;
 
     assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
     assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());

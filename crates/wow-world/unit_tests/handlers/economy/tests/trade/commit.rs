@@ -169,7 +169,7 @@ pub(super) async fn accept_as_coordinator(pair: &mut TradePairLikeCpp) {
     for _ in 0..200 {
         tokio::time::timeout(
             std::time::Duration::from_secs(1),
-            pair.partner.process_represented_session_commands_like_cpp(),
+            s14::pump_cmds(&mut pair.partner),
         )
         .await
         .expect("the executor waits only for its worker");
@@ -486,9 +486,7 @@ async fn unclaimed_handover_is_revoked_at_the_deadline_like_cpp() {
     assert!(!trade(&pair.source).in_accept_process);
 
     // The partner drains the request late: nothing is claimed or persisted.
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     assert!(port.requests.lock().unwrap().is_empty());
     assert_eq!(item_count_at(&pair.source, given), Some(1));
     assert!(!tracker_indeterminate(&pair.source));
@@ -519,7 +517,7 @@ async fn claimed_handover_is_not_revoked_like_cpp() {
     let TradePairLikeCpp {
         source, partner, ..
     } = &mut pair;
-    let executor = partner.process_represented_session_commands_like_cpp();
+    let executor = s14::pump_cmds(partner);
     let coordinator = async {
         for _ in 0..400 {
             if !port.requests.lock().unwrap().is_empty() {
@@ -575,9 +573,7 @@ async fn coordinator_gone_mid_handover_still_commits_once_like_cpp() {
     accept_trade(&mut pair.source, accept_trade_packet(state_index)).await;
     wow_world_social::drop_pending_trade_commit_for_test_like_cpp(&mut pair.source.social);
 
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
 
     assert_eq!(port.requests.lock().unwrap().len(), 1);
     assert_eq!(item_count_at(&pair.source, given), None);

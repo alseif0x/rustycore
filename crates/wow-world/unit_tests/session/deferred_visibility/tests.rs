@@ -12,6 +12,7 @@ use crate::handlers::test_support::session_helpers::apply_deferred_vis_refresh;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::handlers::test_support::session_shim_helpers_13 as s13;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use crate::session::mailbox::{
     DestroyVisibleObjectLikeCppCommand, RefreshVisibleWorldCreaturesLikeCppCommand,
     SendIfVisibleLikeCppCommand, SendPlayerAuraUpdateCommand, SessionCommand,
@@ -184,9 +185,7 @@ impl Fixture {
     }
 
     async fn pump(&mut self) {
-        self.session
-            .process_represented_session_commands_like_cpp()
-            .await;
+        s14::pump_cmds(&mut self.session).await;
     }
 
     async fn establish_visible_creature(&mut self) {

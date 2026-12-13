@@ -210,9 +210,7 @@ async fn chest_state_sync_command_updates_receiver_before_refresh_like_cpp() {
         ))
         .expect("command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let state = session
         .world_entities
@@ -317,9 +315,7 @@ async fn goober_state_sync_command_updates_receiver_before_refresh_like_cpp() {
         ))
         .expect("command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let state = session
         .world_entities

@@ -30,9 +30,7 @@ async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp()
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(rep_subgroup(&session), Some(4));
 
@@ -45,9 +43,7 @@ async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp()
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(rep_subgroup(&session), Some(4));
 }
@@ -68,9 +64,7 @@ async fn apply_group_subgroup_command_ignores_non_logged_in_session_like_cpp() {
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(rep_subgroup(&session), None);
 }
@@ -170,9 +164,7 @@ async fn party_update_command_consumes_receiver_sequence_like_cpp() {
                 },
             ))
             .unwrap();
-        session
-            .process_represented_session_commands_like_cpp()
-            .await;
+        s14::pump_cmds(&mut session).await;
     }
 
     let first = send_rx.try_recv().unwrap();
@@ -244,9 +236,7 @@ async fn group_removal_command_clears_remote_party_type_like_cpp() {
         ))
         .unwrap();
     group_registry.unregister_group_like_cpp(&group_guid);
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(session.social.group_guid_for_test_like_cpp(), None);
     let after = canonical_party_type_for_test(&canonical, player_guid);
@@ -328,9 +318,7 @@ async fn group_removal_command_can_send_group_uninvite_like_cpp() {
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let packets = drain_server_packet_bytes(&instance_rx);
     assert!(packets.iter().any(|bytes| {

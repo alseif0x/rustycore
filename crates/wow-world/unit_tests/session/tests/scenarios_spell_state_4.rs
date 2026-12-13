@@ -318,7 +318,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                         },
                     ),
                 );
-                viewer.process_represented_session_commands_like_cpp().await;
+                s14::pump_cmds(&mut viewer).await;
 
                 assert_eq!(
                     outcome,

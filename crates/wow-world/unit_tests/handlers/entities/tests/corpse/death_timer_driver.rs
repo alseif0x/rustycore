@@ -129,7 +129,7 @@ async fn driver_kill_player_runs_once_after_regeneration_and_waits_for_timer() {
             .set_death_state(wow_constants::DeathState::JustDied);
     });
 
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert_eq!(
         session
@@ -159,11 +159,11 @@ async fn driver_kill_player_runs_once_after_regeneration_and_waits_for_timer() {
     );
     assert_local_flags_pending_for_map(&session, 0x8008);
 
-    session.update(25).await;
+    s14::update(&mut session, 25).await;
     assert_eq!(death_timer_from_driver(&session), 359_975);
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
 
-    session.update(50).await;
+    s14::update(&mut session, 50).await;
 
     assert_eq!(death_timer_from_driver(&session), 359_925);
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
@@ -204,14 +204,14 @@ async fn driver_death_timer_expires_at_the_exact_six_minute_boundary() {
     session.set_condition_store(conditions);
     set_death_timer_for_driver(&mut session, 360_000);
 
-    session.update(359_999).await;
+    s14::update(&mut session, 359_999).await;
 
     assert_eq!(death_timer_from_driver(&session), 1);
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert!(current_corpse_guid_like_cpp(&session, player_guid).is_none());
     assert!(port.saves.lock().unwrap().is_empty());
 
-    session.update(1).await;
+    s14::update(&mut session, 1).await;
 
     assert_eq!(death_timer_from_driver(&session), 0);
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
@@ -273,7 +273,7 @@ async fn driver_death_timer_ignores_oversized_diff_before_monotonic_deadline() {
                 .set_death_state(wow_constants::DeathState::JustDied);
         })
         .expect("canonical Player owner");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     assert!((359_000..=360_000).contains(&death_timer_from_driver(&session)));
 
     session
@@ -286,7 +286,7 @@ async fn driver_death_timer_ignores_oversized_diff_before_monotonic_deadline() {
         })
         .expect("canonical Player owner");
 
-    session.update(360_000).await;
+    s14::update(&mut session, 360_000).await;
 
     assert!((1..=30).contains(&death_timer_from_driver(&session)));
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
@@ -298,7 +298,7 @@ async fn driver_death_timer_ignores_oversized_diff_before_monotonic_deadline() {
     );
 
     tokio::time::sleep(std::time::Duration::from_millis(35)).await;
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert_eq!(death_timer_from_driver(&session), 0);
     assert!(
@@ -342,7 +342,7 @@ async fn driver_death_timer_freezes_in_instance_maps_and_with_prevent_resurrecti
                 .unit_mut()
                 .set_death_state(wow_constants::DeathState::JustDied);
         });
-    instance_session.update(500).await;
+    s14::update(&mut instance_session, 500).await;
     assert_eq!(death_timer_from_driver(&instance_session), 360_000);
     assert_eq!(
         crate::session::hub_ref(&instance_session).active_player_local_flags_like_cpp() & 0x8,
@@ -362,7 +362,7 @@ async fn driver_death_timer_freezes_in_instance_maps_and_with_prevent_resurrecti
             .unit_mut()
             .set_death_state(wow_constants::DeathState::JustDied);
     });
-    aura_session.update(500).await;
+    s14::update(&mut aura_session, 500).await;
     assert_eq!(death_timer_from_driver(&aura_session), 360_000);
     assert!(!crate::session::hub_ref(&aura_session).player_has_ghost_flag_like_cpp());
     assert_eq!(
@@ -391,7 +391,7 @@ async fn driver_does_not_kill_or_advance_death_timer_while_player_is_detached() 
     );
     assert!(!session.core.player_is_strictly_in_world_like_cpp());
 
-    session.update(500).await;
+    s14::update(&mut session, 500).await;
 
     assert_eq!(
         session

@@ -162,9 +162,7 @@ async fn duel_response_accepts_challenged_duel_and_sends_countdown_like_cpp() {
         duel_response_packet(arbiter_guid, true, false),
     )
     .await;
-    partner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut partner_session).await;
 
     assert_eq!(
         duel_accepts(&source_session),

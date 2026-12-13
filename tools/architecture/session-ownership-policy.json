@@ -8462,21 +8462,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "process_pending",
-          "visibility": "pub (crate)",
-          "signature": "async fn process_pending (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "process_pending_with_catalogs_like_cpp",
           "visibility": "pub",
           "signature": "async fn process_pending_with_catalogs_like_cpp (& mut self , catalogs : & SessionHandlerCatalogsLikeCpp ,)",
@@ -8495,21 +8480,6 @@
           "signature": "fn process_ready_character_rename_callbacks_like_cpp (& mut self)",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "process_represented_session_commands_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn process_represented_session_commands_like_cpp (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -12031,21 +12001,6 @@
           "cfg": [],
           "source_class": "production",
           "guards": []
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "update",
-          "visibility": "pub (crate)",
-          "signature": "async fn update (& mut self , diff_ms : u32) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
         },
         {
           "module": "crate::session",

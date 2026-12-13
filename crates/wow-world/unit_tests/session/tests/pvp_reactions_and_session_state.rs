@@ -156,7 +156,7 @@ async fn disconnected_channel_sets_disconnecting() {
     let (mut session, pkt_tx, _) = make_session();
     drop(pkt_tx); // Close the channel
 
-    session.update(100).await;
+    s14::update(&mut session, 100).await;
     assert!(session.is_disconnecting());
 }
 #[test]
@@ -709,7 +709,7 @@ async fn logged_in_update_consumes_expired_pvp_timer_like_cpp() {
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(now - 301);
 
     assert_eq!(session.state(), SessionState::LoggedIn);
-    let _ = session.update(50).await;
+    let _ = s14::update(&mut session, 50).await;
 
     assert_eq!(session.fixtures.combat.player_pvp_end_timer_like_cpp, None);
     let manager = canonical.lock().unwrap();

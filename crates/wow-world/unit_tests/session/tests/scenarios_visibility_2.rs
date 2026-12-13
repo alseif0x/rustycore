@@ -501,9 +501,7 @@ async fn player_visibility_refresh_survives_full_command_queue_like_cpp() {
         "the saturated queue remains untouched and the refresh is coalesced separately"
     );
 
-    receiver
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut receiver).await;
 
     assert!(
         !receiver

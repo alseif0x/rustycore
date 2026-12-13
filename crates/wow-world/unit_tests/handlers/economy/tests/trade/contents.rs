@@ -23,20 +23,14 @@ pub(super) async fn open_pair() -> TradePairLikeCpp {
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let _ = pair.partner_rx.try_iter().count();
     pair
 }
 
 pub(super) async fn drain(pair: &mut TradePairLikeCpp) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
-    pair.source
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
+    s14::pump_cmds(&mut pair.source).await;
     (
         pair.source_rx.try_iter().collect(),
         pair.partner_rx.try_iter().collect(),

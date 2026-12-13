@@ -667,9 +667,7 @@ async fn loot_roll_vote_command_updates_owner_session_roll_state_like_cpp() {
             roll_identity,
         }))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let local_roll = send_rx.try_recv().unwrap();
     let mut local_roll = WorldPacket::from_bytes(&local_roll);
@@ -827,9 +825,7 @@ async fn loot_roll_remote_session_routes_vote_to_owner_session_like_cpp() {
         roll_type: ROLL_VOTE_GREED_LIKE_CPP,
     };
     loot_roll(&mut remote_session, roll).await;
-    owner_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut owner_session).await;
 
     let local_roll = owner_rx.try_recv().unwrap();
     let mut local_roll = WorldPacket::from_bytes(&local_roll);

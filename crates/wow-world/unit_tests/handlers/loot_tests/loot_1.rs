@@ -655,7 +655,7 @@ async fn remote_group_money_is_one_atomic_durable_fanout_like_cpp() {
     let _ = drain_server_opcodes_like_cpp(&second_rx);
 
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
 
     // C++ divides integral copper and discards the remainder.
     assert_eq!(player_gold(&first), 4);

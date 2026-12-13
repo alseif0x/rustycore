@@ -46,9 +46,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "C++ MessageDistDeliverer rejects stale HaveAtClient entries outside source range"
@@ -95,9 +93,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "C++ MessageDistDeliverer rejects stale HaveAtClient entries outside source phase"
@@ -118,9 +114,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert_eq!(
         send_rx.try_recv().expect("same phase and range delivers"),
         packet_bytes
@@ -158,9 +152,7 @@ async fn creature_attack_start_command_sets_combat_and_sends_packet_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         session.fixtures.combat.combat_target, None,
@@ -196,9 +188,7 @@ async fn creature_attack_start_command_syncs_combat_when_attacker_is_no_longer_v
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         session.fixtures.combat.combat_target, None,
@@ -239,9 +229,7 @@ async fn creature_attack_start_command_rejects_dead_victim_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         crate::session::hub_ref(&session).resolved_combat_target_like_cpp(),

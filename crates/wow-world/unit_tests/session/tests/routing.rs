@@ -180,9 +180,7 @@ async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp(
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let update = realm_rx.try_recv().expect("realm PartyUpdate");
     assert_eq!(
@@ -202,9 +200,7 @@ async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp(
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(realm_rx.try_recv().unwrap(), invite);
     assert!(instance_rx.try_recv().is_err());
@@ -219,9 +215,7 @@ async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp(
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(realm_rx.try_recv().is_err());
 
     session
@@ -246,9 +240,7 @@ async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp(
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(realm_rx.try_recv().is_err());
 
     session.core.state = SessionState::Authed;
@@ -261,9 +253,7 @@ async fn realm_only_party_commands_never_use_instance_after_connect_to_like_cpp(
             },
         ))
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(realm_rx.try_recv().is_err());
     assert!(instance_rx.try_recv().is_err());
 }
@@ -327,9 +317,7 @@ async fn send_if_visible_command_rejected_on_wrong_instance_id_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "must not send when instance_id does not match"

@@ -109,7 +109,7 @@ async fn far_sight_process_pending_canonical_clear_resets_session_seer_like_cpp(
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(rep_seer_guid(&session), Some(player_guid));
     assert_eq!(
@@ -165,7 +165,7 @@ async fn far_sight_process_pending_non_logged_in_keeps_session_seer_like_cpp() {
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         rep_seer_guid(&session),
@@ -219,7 +219,7 @@ async fn far_sight_process_pending_non_empty_canonical_keeps_session_seer_like_c
         .visibility
         .set_last_visibility_pos_like_cpp(player_position);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         rep_seer_guid(&session),

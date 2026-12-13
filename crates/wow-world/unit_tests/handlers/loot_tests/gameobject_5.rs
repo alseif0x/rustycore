@@ -67,7 +67,7 @@ async fn process_pending_shared_chest_restock_syncs_state_to_same_map_viewers_li
         },
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let command = match same_command_rx.try_recv() {
         Ok(SessionCommand::SyncChestGameobjectStateAndRefreshLikeCpp(command)) => command,

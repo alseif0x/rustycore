@@ -599,12 +599,12 @@ async fn logout_timer_fires_after_twenty_seconds_into_character_selection_like_c
     assert!(!session.lifecycle.should_log_out_like_cpp(now + 1));
     assert!(session.lifecycle.should_log_out_like_cpp(now + 2));
 
-    session.update(100).await;
+    s14::update(&mut session, 100).await;
     assert_ne!(session.lifecycle.logout_time_for_test_like_cpp(), 0);
     assert!(session.finalization_report_like_cpp().is_none());
 
     session.lifecycle.set_logout_start_time_like_cpp(now - 20);
-    session.update(100).await;
+    s14::update(&mut session, 100).await;
     assert_eq!(session.lifecycle.logout_time_for_test_like_cpp(), 0);
     let report = session
         .finalization_report_like_cpp()

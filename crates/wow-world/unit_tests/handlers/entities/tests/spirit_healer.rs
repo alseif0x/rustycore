@@ -679,7 +679,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
                 .contains(&pending_slot))
             .expect("canonical sickness owner")
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let recovery_packets = drain_packets(&send_rx);
     let aura_updates = recovery_packets
         .iter()
@@ -771,7 +771,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
             .all(|aura| aura.spell_id != SICKNESS_SPELL),
         "the refreshed sickness remains pending until Recovery"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let refreshed_recovery_packets = drain_packets(&send_rx);
     let refreshed_updates = refreshed_recovery_packets
         .iter()
@@ -831,7 +831,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
             .all(|aura| aura.spell_id != SICKNESS_SPELL),
         "the final refresh also waits for Recovery"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let single_stack_recovery_packets = drain_packets(&send_rx);
     assert_eq!(
         single_stack_recovery_packets
@@ -936,7 +936,7 @@ async fn sickness_uses_configured_threshold_and_race_spell_even_without_visible_
             assert_eq!(aura[0].effect_mask, 0x7);
             assert_eq!(aura[0].duration_total, 600_000);
             assert_eq!(aura[0].duration_remaining, expected_remaining);
-            session.update(0).await;
+            s14::update(&mut session, 0).await;
             let recovery_packets = drain_packets(&send_rx);
             assert!(
                 recovery_packets

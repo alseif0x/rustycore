@@ -33,9 +33,7 @@ async fn addon_command_delivers_only_when_prefix_registered_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(send_rx.try_recv().is_err());
 
     let packet = ChatPkt {
@@ -51,9 +49,7 @@ async fn addon_command_delivers_only_when_prefix_registered_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     let delivered = send_rx.try_recv().expect("registered prefix delivered");
     assert_eq!(chat_slash_cmd(&delivered), ChatMsg::Raid as u8);
     assert_eq!(chat_language(&delivered), LANG_ADDON_LIKE_CPP);

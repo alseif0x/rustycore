@@ -671,7 +671,7 @@ async fn gameobject_visibility_on_destroy_summary_visible_sends_destroy_once_lik
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -684,7 +684,7 @@ async fn gameobject_visibility_on_destroy_summary_visible_sends_destroy_once_lik
             .contains(&gameobject_guid)
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert_eq!(
@@ -746,7 +746,7 @@ async fn gameobject_visibility_on_destroy_includes_dead_player_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

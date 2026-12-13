@@ -211,7 +211,7 @@ async fn process_pending_ticks_expired_door_or_button_like_cpp_update() {
         state.gameobject_flags = wow_entities::GO_FLAG_IN_USE;
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let door_state = session
         .world_entities
@@ -275,7 +275,7 @@ async fn process_pending_ticks_bomb_trap_update_like_cpp() {
         });
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -297,7 +297,7 @@ async fn process_pending_ticks_bomb_trap_update_like_cpp() {
         .represented_gameobject_use_state_mut_like_cpp(gameobject_guid)
         .unwrap()
         .cooldown_until = Some(Instant::now() - Duration::from_millis(1));
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -311,7 +311,7 @@ async fn process_pending_ticks_bomb_trap_update_like_cpp() {
             .is_empty()
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -355,7 +355,7 @@ async fn process_pending_ticks_non_bomb_trap_not_ready_start_delay_like_cpp() {
         });
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let combat_state = session
         .world_entities
@@ -423,7 +423,7 @@ async fn process_pending_ticks_non_bomb_trap_target_like_cpp() {
         });
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         session
@@ -465,7 +465,7 @@ async fn process_pending_ticks_non_bomb_trap_target_like_cpp() {
         ]
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let environmental_state = session
         .world_entities
@@ -544,7 +544,7 @@ async fn process_pending_ticks_fishing_bobber_ready_like_cpp() {
         state.fishing_bobber_ready_at = Some(ready_at);
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let ready_state = session
         .world_entities
@@ -593,7 +593,7 @@ async fn process_pending_ticks_capture_point_assault_timer_like_cpp_update() {
         state.capture_point_assault_until = Some(Instant::now() - Duration::from_secs(1));
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -640,7 +640,7 @@ async fn process_pending_ticks_guardpost_charges_like_cpp_get_charges() {
         state.max_charges = Some(2);
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -697,7 +697,7 @@ async fn process_pending_ticks_goober_autoclose_then_cleanup_like_cpp_update() {
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -728,7 +728,7 @@ async fn process_pending_ticks_goober_autoclose_then_cleanup_like_cpp_update() {
     set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities

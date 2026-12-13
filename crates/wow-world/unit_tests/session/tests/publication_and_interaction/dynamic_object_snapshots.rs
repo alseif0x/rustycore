@@ -225,8 +225,8 @@ async fn dynamic_object_values_snapshot_repeated_process_pending_does_not_resend
         .client_visible_guids_like_cpp
         .insert(dynamic_guid);
 
-    session.process_pending().await;
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -270,8 +270,8 @@ async fn dynamic_object_values_snapshot_later_same_bytes_resends_on_new_generati
         .unwrap()
         .update_calls()
         .len();
-    session.process_pending().await;
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
+    s14::process_pending(&mut session).await;
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::UpdateObject],
@@ -296,8 +296,8 @@ async fn dynamic_object_values_snapshot_later_same_bytes_resends_on_new_generati
         "test must exercise a later ManagedMap update generation"
     );
 
-    session.process_pending().await;
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

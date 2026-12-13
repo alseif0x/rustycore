@@ -26,9 +26,7 @@ async fn visible_object_values_update_command_sends_only_when_visible_like_cpp()
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(send_rx.try_recv().is_err());
 
     session
@@ -46,9 +44,7 @@ async fn visible_object_values_update_command_sends_only_when_visible_like_cpp()
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         send_rx.try_recv().expect("visible object update"),
@@ -78,9 +74,7 @@ async fn send_if_visible_command_not_sent_when_source_not_visible_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(send_rx.try_recv().is_err(), "must not send if not visible");
 }
 /// (2) Packet IS sent when source GUID IS in `client_visible_guids_like_cpp`.
@@ -129,9 +123,7 @@ async fn send_if_visible_command_sent_when_source_visible_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert_eq!(
         send_rx.try_recv().expect("must send when visible"),
         packet_bytes
@@ -163,9 +155,7 @@ async fn send_if_visible_command_rejected_when_not_logged_in_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "must not send when session is not LoggedIn"
@@ -700,7 +690,7 @@ async fn dynamic_object_values_snapshot_non_visible_emits_nothing_like_cpp() {
     );
     prepare_dynamic_object_values_snapshot_like_cpp(&canonical, 571, 7, dynamic_guid, 37.5);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }

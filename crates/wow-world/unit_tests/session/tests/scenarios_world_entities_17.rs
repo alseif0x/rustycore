@@ -83,7 +83,7 @@ async fn gameobject_use_spellcaster_casts_and_ticks_charges_like_cpp() {
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         session

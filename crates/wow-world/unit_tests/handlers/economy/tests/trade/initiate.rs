@@ -156,9 +156,7 @@ async fn initiate_trade_opens_both_trades_and_proposes_to_target_like_cpp() {
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
 
     assert_eq!(trade_partner(&pair.source), Some(pair.partner_guid));
     assert_eq!(trade_partner(&pair.partner), Some(pair.source_guid));
@@ -185,9 +183,7 @@ async fn initiate_trade_marks_same_bnet_account_like_cpp() {
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let bytes = pair.partner_rx.try_recv().expect("PROPOSED");
     assert_eq!(
         trade_status_of(&bytes),
@@ -358,17 +354,13 @@ async fn logout_cancel_clears_partner_trade_like_cpp() {
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let _ = pair.partner_rx.try_iter().count();
 
     wow_world_application::SessionLifecycleHostLikeCpp::cancel_trade_before_logout_like_cpp(
         &mut pair.source,
     );
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
 
     assert!(trade_partner(&pair.source).is_none());
     assert!(trade_partner(&pair.partner).is_none());
