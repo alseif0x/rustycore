@@ -173,9 +173,11 @@ async fn stand_state_update_uses_cpp_realm_connection_and_values_use_instance() 
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(canonical);
 
-    session
-        .handle_stand_state_change(stand_state_change_packet(UnitStandStateType::Sit as u32))
-        .await;
+    stand_state_change(
+        &mut session,
+        stand_state_change_packet(UnitStandStateType::Sit as u32),
+    )
+    .await;
 
     assert_eq!(
         WorldPacket::from_bytes(&realm_rx.try_recv().expect("realm stand packet")).server_opcode(),

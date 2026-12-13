@@ -64,7 +64,7 @@ async fn mount_set_favorite_updates_known_mount_and_sends_partial_update_like_cp
     pkt.write_bit(true);
     pkt.flush_bits();
 
-    session.handle_mount_set_favorite(pkt).await;
+    mount_set_favorite(&mut session, pkt).await;
 
     assert_eq!(session.account_mounts_like_cpp().get(&1234), Some(&0x01));
     let bytes = send_rx.try_recv().expect("partial mount update");
@@ -94,7 +94,7 @@ async fn mount_set_favorite_ignores_unknown_mount_like_cpp() {
     pkt.write_bit(true);
     pkt.flush_bits();
 
-    session.handle_mount_set_favorite(pkt).await;
+    mount_set_favorite(&mut session, pkt).await;
 
     assert!(session.account_mounts_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());
@@ -114,7 +114,7 @@ async fn mount_special_anim_does_not_send_to_source_player_like_cpp() {
     pkt.write_int32(111);
     pkt.write_int32(222);
 
-    session.handle_mount_special_anim(pkt).await;
+    mount_special_anim(&mut session, pkt).await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -155,7 +155,7 @@ async fn mount_special_anim_fanouts_to_visible_sessions_like_cpp() {
     pkt.write_int32(111);
     pkt.write_int32(222);
 
-    source_session.handle_mount_special_anim(pkt).await;
+    mount_special_anim(&mut source_session, pkt).await;
 
     assert!(
         source_send_rx.try_recv().is_err(),
@@ -201,9 +201,7 @@ async fn mount_special_anim_fanouts_to_visible_sessions_like_cpp() {
 async fn mount_clear_fanfare_stub_sends_no_response_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_mount_clear_fanfare(WorldPacket::new_empty())
-        .await;
+    mount_clear_fanfare(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -217,7 +215,7 @@ async fn toy_clear_fanfare_clears_known_toy_without_packet_like_cpp() {
     pkt.write_uint16(ClientOpcodes::ToyClearFanfare as u16);
     pkt.write_uint32(30_000);
 
-    session.handle_toy_clear_fanfare(pkt).await;
+    toy_clear_fanfare(&mut session, pkt).await;
 
     assert_eq!(
         session.account_toy_rows_like_cpp(),
@@ -234,7 +232,7 @@ async fn toy_clear_fanfare_ignores_unknown_toy_like_cpp() {
     pkt.write_uint16(ClientOpcodes::ToyClearFanfare as u16);
     pkt.write_uint32(40_000);
 
-    session.handle_toy_clear_fanfare(pkt).await;
+    toy_clear_fanfare(&mut session, pkt).await;
 
     assert!(session.account_toy_rows_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());
@@ -543,13 +541,11 @@ async fn collection_item_set_favorite_marks_permanent_appearance_like_cpp() {
         .represented_item_appearances_like_cpp
         .insert(65);
 
-    session
-        .handle_collection_item_set_favorite(collection_item_set_favorite_packet(
-            COLLECTION_TYPE_APPEARANCE_LIKE_CPP,
-            65,
-            true,
-        ))
-        .await;
+    collection_item_set_favorite(
+        &mut session,
+        collection_item_set_favorite_packet(COLLECTION_TYPE_APPEARANCE_LIKE_CPP, 65, true),
+    )
+    .await;
 
     assert_eq!(
         session.represented_favorite_item_appearance_state_like_cpp(65),
@@ -566,13 +562,11 @@ async fn collection_item_set_favorite_toggles_known_toy_like_cpp() {
     let (mut session, send_rx) = make_session();
     session.load_represented_account_toys_like_cpp([(30_000, false, true)]);
 
-    session
-        .handle_collection_item_set_favorite(collection_item_set_favorite_packet(
-            COLLECTION_TYPE_TOYBOX_LIKE_CPP,
-            30_000,
-            true,
-        ))
-        .await;
+    collection_item_set_favorite(
+        &mut session,
+        collection_item_set_favorite_packet(COLLECTION_TYPE_TOYBOX_LIKE_CPP, 30_000, true),
+    )
+    .await;
 
     assert_eq!(
         session.account_toy_rows_like_cpp(),
@@ -585,13 +579,11 @@ async fn collection_item_set_favorite_toggles_known_toy_like_cpp() {
 async fn collection_item_set_favorite_ignores_unknown_toy_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_collection_item_set_favorite(collection_item_set_favorite_packet(
-            COLLECTION_TYPE_TOYBOX_LIKE_CPP,
-            40_000,
-            true,
-        ))
-        .await;
+    collection_item_set_favorite(
+        &mut session,
+        collection_item_set_favorite_packet(COLLECTION_TYPE_TOYBOX_LIKE_CPP, 40_000, true),
+    )
+    .await;
 
     assert!(session.account_toy_rows_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());
@@ -606,20 +598,16 @@ async fn collection_item_set_favorite_ignores_temporary_or_unknown_appearance_li
         .represented_temporary_item_appearances_like_cpp
         .insert(65, HashSet::from([ObjectGuid::create_item(1, 900)]));
 
-    session
-        .handle_collection_item_set_favorite(collection_item_set_favorite_packet(
-            COLLECTION_TYPE_APPEARANCE_LIKE_CPP,
-            65,
-            true,
-        ))
-        .await;
-    session
-        .handle_collection_item_set_favorite(collection_item_set_favorite_packet(
-            COLLECTION_TYPE_APPEARANCE_LIKE_CPP,
-            96,
-            true,
-        ))
-        .await;
+    collection_item_set_favorite(
+        &mut session,
+        collection_item_set_favorite_packet(COLLECTION_TYPE_APPEARANCE_LIKE_CPP, 65, true),
+    )
+    .await;
+    collection_item_set_favorite(
+        &mut session,
+        collection_item_set_favorite_packet(COLLECTION_TYPE_APPEARANCE_LIKE_CPP, 96, true),
+    )
+    .await;
 
     assert!(
         session

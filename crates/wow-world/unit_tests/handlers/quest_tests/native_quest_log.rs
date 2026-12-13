@@ -74,7 +74,7 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
         }],
         ..Default::default()
     };
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_port(&mut session, Arc::new(fixture));
     wow_world_quest::load_player_quests(&mut session).await;
 
     let entries = session.quest_log_create_entries_like_cpp();
@@ -109,8 +109,9 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
         Some(0)
     );
 
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(
-        PlayerQuestPersistencePortFixtureLikeCpp {
+    set_player_quest_port(
+        &mut session,
+        Arc::new(PlayerQuestPersistencePortFixtureLikeCpp {
             active: vec![PlayerQuestActivePersistenceRowLikeCpp {
                 quest_id: Some(second_id),
                 status: Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP),
@@ -119,8 +120,8 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
                 end_time_secs: Some(0),
             }],
             ..Default::default()
-        },
-    ));
+        }),
+    );
     wow_world_quest::load_player_quests(&mut session).await;
     let fewer_entries = session.quest_log_create_entries_like_cpp();
     assert_eq!(fewer_entries[0].0, second_id);
@@ -130,9 +131,8 @@ async fn native_quest_log_load_filters_invalid_rows_and_clears_stale_tail_like_c
             .all(|entry| *entry == (0, 0, 0, [0; 24]))
     );
 
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(
-        PlayerQuestPersistencePortFixtureLikeCpp::default(),
-    ));
+    let empty = PlayerQuestPersistencePortFixtureLikeCpp::default();
+    set_player_quest_port(&mut session, Arc::new(empty));
     wow_world_quest::load_player_quests(&mut session).await;
     assert!(
         session
@@ -202,8 +202,9 @@ async fn native_quest_log_missing_catalog_preserves_existing_owner_state_like_cp
         assert_eq!(owner.set_quest_slot_like_cpp(0, quest_id), Some(true));
         assert_eq!(owner.set_quest_slot_counter_like_cpp(0, 0, 2), Some(true));
     }
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(
-        PlayerQuestPersistencePortFixtureLikeCpp {
+    set_player_quest_port(
+        &mut session,
+        Arc::new(PlayerQuestPersistencePortFixtureLikeCpp {
             active: vec![PlayerQuestActivePersistenceRowLikeCpp {
                 quest_id: Some(quest_id + 100),
                 status: Some(QUEST_STATUS_INCOMPLETE_LIKE_CPP),
@@ -212,8 +213,8 @@ async fn native_quest_log_missing_catalog_preserves_existing_owner_state_like_cp
                 end_time_secs: Some(0),
             }],
             ..Default::default()
-        },
-    ));
+        }),
+    );
 
     wow_world_quest::load_player_quests(&mut session).await;
 

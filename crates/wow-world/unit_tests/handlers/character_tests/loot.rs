@@ -61,7 +61,6 @@ fn committed_money_callers_publish_all_runtime_state_before_reopening_admission(
         include_str!("../../../../wow-world-character/src/gossip_session.rs"),
         include_str!("../../../src/handlers/character/items.rs"),
         include_str!("../../../src/handlers/character/items/handlers.rs"),
-        include_str!("../../../src/handlers/character/items/equipment_sets.rs"),
         include_str!("../../../src/handlers/character/items/host.rs"),
         include_str!("../../../../wow-world-character/src/login_session/inventory_load.rs"),
         // #1363 slice 8c: the item handler, inventory move and autobank bodies

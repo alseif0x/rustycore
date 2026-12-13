@@ -56,7 +56,7 @@ fn equip_session(
     session.set_player_guid(Some(ObjectGuid::create_player(1, 44_001)));
     install_equippable_item_fixture(&mut session, 44_001, InventoryType::Weapon, Some(3));
     let (port, _requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(outcome);
-    session.set_player_inventory_persistence_port_like_cpp(port);
+    set_player_inventory_port(&mut session, port);
     let probe = install_equip_probe(&mut session);
     (session, send_rx, probe)
 }

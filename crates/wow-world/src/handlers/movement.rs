@@ -37,8 +37,5 @@ pub use ops_1::*;
 pub use state::*;
 
 #[cfg(test)]
-mod test_shims;
-
-#[cfg(test)]
 #[path = "../../unit_tests/handlers/movement/tests/mod.rs"]
 mod tests;

@@ -22,7 +22,3 @@ impl WorldSession {
             .set_character_administration_persistence_port_like_cpp(port)
     }
 }
-
-#[cfg(test)]
-#[path = "../unit_tests/session_persistence_capabilities/test_only.rs"]
-mod test_only;

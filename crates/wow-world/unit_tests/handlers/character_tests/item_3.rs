@@ -95,7 +95,8 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
     );
     child.set_container_guid_and_slot(bag_guid, INVENTORY_SLOT_ITEM_START);
     insert_inv_item_obj(&mut session, child);
-    session.set_player_inventory_persistence_port_like_cpp(
+    set_player_inventory_port(
+        &mut session,
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
     let item = get_inv_item_by_pos(&session, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)
@@ -727,7 +728,8 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     banker_activate(&mut session, Hello { unit: banker }).await;
     assert!(send_rx.try_recv().is_ok(), "bank open should be sent");
 
-    session.set_player_inventory_persistence_port_like_cpp(
+    set_player_inventory_port(
+        &mut session,
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
     assert!(can_use_current_bank(&session));
@@ -805,7 +807,7 @@ async fn storage_move_unknown_preserves_runtime_and_refuses_publication() {
             reason: "unknown COMMIT outcome fixture".into(),
         },
     );
-    session.set_player_inventory_persistence_port_like_cpp(port);
+    set_player_inventory_port(&mut session, port);
     assert!(can_use_current_bank(&session));
 
     autobank_item(

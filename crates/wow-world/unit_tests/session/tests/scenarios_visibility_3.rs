@@ -609,7 +609,7 @@ async fn far_sight_empty_or_missing_viewpoint_keeps_seer_and_forces_visibility_l
     pkt.write_bit(true);
     pkt.flush_bits();
     pkt.reset_read();
-    session.handle_far_sight(pkt).await;
+    far_sight(&mut session, pkt).await;
 
     assert_eq!(
         session.represented_seer_guid_like_cpp(),

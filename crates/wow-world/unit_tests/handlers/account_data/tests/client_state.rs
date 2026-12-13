@@ -180,9 +180,7 @@ async fn additional_status_unhandled_null_family_is_silent_like_cpp_handle_null(
     session
         .handle_time_adjustment_response(WorldPacket::new_empty())
         .await;
-    session
-        .handle_update_area_trigger_visual(WorldPacket::new_empty())
-        .await;
+    update_area_trigger_visual(&mut session, WorldPacket::new_empty()).await;
     session
         .handle_update_spell_visual(WorldPacket::new_empty())
         .await;

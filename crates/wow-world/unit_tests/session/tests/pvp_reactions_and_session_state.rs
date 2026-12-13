@@ -496,7 +496,7 @@ fn toggle_pvp_sets_in_pvp_flag_and_enables_pvp_like_cpp() {
     session.fixtures.combat.player_pvp_enabled_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(123);
 
-    session.apply_toggle_pvp_like_cpp();
+    apply_toggle_pvp(&mut session);
 
     let manager = canonical.lock().unwrap();
     let player = manager
@@ -525,7 +525,7 @@ fn toggle_pvp_removes_in_pvp_and_starts_timer_when_not_hostile_like_cpp() {
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
 
-    session.apply_toggle_pvp_like_cpp();
+    apply_toggle_pvp(&mut session);
 
     let manager = canonical.lock().unwrap();
     let player = manager
@@ -560,7 +560,7 @@ fn toggle_pvp_does_not_toggle_off_with_war_mode_local_active_like_cpp() {
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.set_active_player_local_flags_like_cpp(PLAYER_LOCAL_FLAG_WAR_MODE_LIKE_CPP);
 
-    session.apply_toggle_pvp_like_cpp();
+    apply_toggle_pvp(&mut session);
 
     let manager = canonical.lock().unwrap();
     let player = manager
@@ -585,7 +585,7 @@ fn set_pvp_enable_sets_in_pvp_flag_like_cpp() {
     session.fixtures.combat.player_pvp_enabled_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(123);
 
-    session.apply_set_pvp_like_cpp(true);
+    apply_set_pvp(&mut session, true);
 
     let manager = canonical.lock().unwrap();
     let player = manager
@@ -614,7 +614,7 @@ fn set_pvp_disable_starts_timer_without_toggling_back_on_like_cpp() {
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
 
-    session.apply_set_pvp_like_cpp(false);
+    apply_set_pvp(&mut session, false);
 
     let manager = canonical.lock().unwrap();
     let player = manager

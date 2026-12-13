@@ -98,23 +98,23 @@ async fn handle_move_set_vehicle_rec_ack_does_not_record_generic_ack_like_cpp() 
     let guid = ObjectGuid::create_player(1, 78);
     session.set_player_guid(Some(guid));
 
-    session
-        .handle_move_set_vehicle_rec_id_ack(
-            ClientOpcodes::MoveSetVehicleRecIdAck,
-            wow_packet::packets::vehicle::MoveSetVehicleRecIdAck {
-                data: wow_packet::packets::movement::MovementAck {
-                    status: MovementInfo {
-                        guid: ObjectGuid::create_player(1, 79),
-                        flags: MovementFlag::HOVER | MovementFlag::WATER_WALK,
-                        position: wow_core::Position::new(f32::NAN, 20.0, 30.0, 1.5),
-                        ..MovementInfo::default()
-                    },
-                    ack_index: 79,
+    move_set_vehicle_rec_id_ack(
+        &mut session,
+        ClientOpcodes::MoveSetVehicleRecIdAck,
+        wow_packet::packets::vehicle::MoveSetVehicleRecIdAck {
+            data: wow_packet::packets::movement::MovementAck {
+                status: MovementInfo {
+                    guid: ObjectGuid::create_player(1, 79),
+                    flags: MovementFlag::HOVER | MovementFlag::WATER_WALK,
+                    position: wow_core::Position::new(f32::NAN, 20.0, 30.0, 1.5),
+                    ..MovementInfo::default()
                 },
-                vehicle_rec_id: 123,
+                ack_index: 79,
             },
-        )
-        .await;
+            vehicle_rec_id: 123,
+        },
+    )
+    .await;
 
     assert!(session.movement_ack_events_like_cpp().is_empty());
 }
@@ -145,12 +145,14 @@ async fn move_time_skipped_broadcasts_skip_time_to_other_players_like_cpp() {
         Default::default(),
     );
 
-    session
-        .handle_move_time_skipped(wow_packet::packets::movement::MoveTimeSkipped {
+    move_time_skipped(
+        &mut session,
+        wow_packet::packets::movement::MoveTimeSkipped {
             mover_guid: guid,
             time_skipped: 25,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(self_rx.try_recv().is_err());
     assert!(other_rx.try_recv().is_err());
@@ -220,12 +222,14 @@ async fn move_time_skipped_updates_and_routes_from_controlled_mover_like_cpp() {
     observer_info.placement.position = mover_position;
     registry.register_or_replace(observer_guid, observer_info, Default::default());
 
-    session
-        .handle_move_time_skipped(wow_packet::packets::movement::MoveTimeSkipped {
+    move_time_skipped(
+        &mut session,
+        wow_packet::packets::movement::MoveTimeSkipped {
             mover_guid,
             time_skipped: 25,
-        })
-        .await;
+        },
+    )
+    .await;
 
     let movement_time = manager
         .lock()
@@ -317,17 +321,17 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
         ..MovementInfo::default()
     };
 
-    session
-        .handle_move_apply_movement_force_ack(
-            wow_packet::packets::movement::MoveApplyMovementForceAck {
-                ack: wow_packet::packets::movement::MovementAck {
-                    status: status.clone(),
-                    ack_index: 46,
-                },
-                force: force.clone(),
+    move_apply_movement_force_ack(
+        &mut session,
+        wow_packet::packets::movement::MoveApplyMovementForceAck {
+            ack: wow_packet::packets::movement::MovementAck {
+                status: status.clone(),
+                ack_index: 46,
             },
-        )
-        .await;
+            force: force.clone(),
+        },
+    )
+    .await;
     let command = observer_command_rx
         .try_recv()
         .expect("observer near controlled mover receives apply force update");
@@ -340,17 +344,17 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
         Some(wow_constants::ServerOpcodes::MoveUpdateApplyMovementForce)
     );
 
-    session
-        .handle_move_remove_movement_force_ack(
-            wow_packet::packets::movement::MoveRemoveMovementForceAck {
-                ack: wow_packet::packets::movement::MovementAck {
-                    status: status.clone(),
-                    ack_index: 47,
-                },
-                id: force_guid,
+    move_remove_movement_force_ack(
+        &mut session,
+        wow_packet::packets::movement::MoveRemoveMovementForceAck {
+            ack: wow_packet::packets::movement::MovementAck {
+                status: status.clone(),
+                ack_index: 47,
             },
-        )
-        .await;
+            id: force_guid,
+        },
+    )
+    .await;
     let command = observer_command_rx
         .try_recv()
         .expect("observer near controlled mover receives remove force update");
@@ -388,8 +392,9 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
         Some(wow_constants::ServerOpcodes::MoveUpdateModMovementForceMagnitude)
     );
 
-    session
-        .handle_move_knock_back_ack(wow_packet::packets::movement::MoveKnockBackAck {
+    move_knock_back_ack(
+        &mut session,
+        wow_packet::packets::movement::MoveKnockBackAck {
             ack: wow_packet::packets::movement::MovementAck {
                 status: MovementInfo {
                     guid: mover_guid,
@@ -400,8 +405,9 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
                 ack_index: 49,
             },
             speeds: None,
-        })
-        .await;
+        },
+    )
+    .await;
     let command = observer_command_rx
         .try_recv()
         .expect("observer receives knockback update from the Player source");
@@ -414,22 +420,22 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
         Some(wow_constants::ServerOpcodes::MoveUpdateKnockBack)
     );
 
-    session
-        .handle_move_apply_movement_force_ack(
-            wow_packet::packets::movement::MoveApplyMovementForceAck {
-                ack: wow_packet::packets::movement::MovementAck {
-                    status: MovementInfo {
-                        guid: player_guid,
-                        time: 1_001,
-                        position: player_position,
-                        ..MovementInfo::default()
-                    },
-                    ack_index: 50,
+    move_apply_movement_force_ack(
+        &mut session,
+        wow_packet::packets::movement::MoveApplyMovementForceAck {
+            ack: wow_packet::packets::movement::MovementAck {
+                status: MovementInfo {
+                    guid: player_guid,
+                    time: 1_001,
+                    position: player_position,
+                    ..MovementInfo::default()
                 },
-                force,
+                ack_index: 50,
             },
-        )
-        .await;
+            force,
+        },
+    )
+    .await;
     assert!(
         observer_command_rx.try_recv().is_err(),
         "a force ACK for a non-active mover must not publish"

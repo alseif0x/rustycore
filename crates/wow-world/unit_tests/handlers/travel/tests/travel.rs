@@ -37,9 +37,7 @@ async fn suspend_token_response_sends_new_world_for_far_teleport_like_cpp() {
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_suspend_token_response(WorldPacket::new_empty())
-        .await;
+    suspend_token_response(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(
         std::iter::from_fn(|| send_rx.try_recv().ok())
@@ -60,9 +58,7 @@ async fn suspend_token_response_no_op_without_far_teleport_like_cpp() {
     ));
     // far-teleport semaphore deliberately not set.
 
-    session
-        .handle_suspend_token_response(WorldPacket::new_empty())
-        .await;
+    suspend_token_response(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(
         std::iter::from_fn(|| send_rx.try_recv().ok())
@@ -822,23 +818,21 @@ async fn set_taxi_benchmark_mode_sets_and_clears_player_flag_like_cpp() {
     enable.write_bit(true);
     enable.flush_bits();
     enable.reset_read();
-    session.handle_set_taxi_benchmark_mode(enable).await;
+    set_taxi_benchmark_mode(&mut session, enable).await;
     assert!(session.represented_taxi_benchmark_mode_like_cpp());
 
     let mut disable = WorldPacket::new_empty();
     disable.write_bit(false);
     disable.flush_bits();
     disable.reset_read();
-    session.handle_set_taxi_benchmark_mode(disable).await;
+    set_taxi_benchmark_mode(&mut session, disable).await;
     assert!(!session.represented_taxi_benchmark_mode_like_cpp());
 }
 
 #[tokio::test]
 async fn set_taxi_benchmark_mode_short_packet_does_not_change_flag_like_cpp() {
     let (mut session, _send_rx) = make_session();
-    session
-        .handle_set_taxi_benchmark_mode(WorldPacket::from_bytes(&[]))
-        .await;
+    set_taxi_benchmark_mode(&mut session, WorldPacket::from_bytes(&[])).await;
 
     assert!(!session.represented_taxi_benchmark_mode_like_cpp());
 }

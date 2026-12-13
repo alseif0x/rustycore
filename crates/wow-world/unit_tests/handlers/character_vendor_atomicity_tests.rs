@@ -106,7 +106,7 @@ async fn vendor_currency_purchase_definite_rollback_keeps_runtime_unchanged_like
 
     let (port, requests) =
         VendorTradePersistencePortFixtureLikeCpp::definitely_rolled_back_like_cpp();
-    session.set_vendor_trade_persistence_port_like_cpp(Arc::new(port));
+    set_vendor_trade_port(&mut session, Arc::new(port));
 
     buy_item(
         &mut session,

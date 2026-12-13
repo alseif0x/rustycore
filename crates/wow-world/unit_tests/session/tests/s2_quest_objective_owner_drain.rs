@@ -170,7 +170,7 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
     ));
     session.set_quest_enable_quest_tracker_like_cpp(quest_tracker_enabled);
     if let Some(persistence) = persistence {
-        session.set_player_quest_persistence_port_like_cpp(Arc::new(persistence));
+        set_player_quest_port(&mut session, Arc::new(persistence));
     }
     let canonical = shared_canonical_map_manager();
     let player_guid = ObjectGuid::create_player(1, 45);
@@ -744,7 +744,7 @@ async fn threshold_negative_outcome_like_cpp(
         session.creature_spawn_catalogs_for_test_like_cpp(),
     ));
     if let Some(status_requests) = status_requests {
-        session.set_player_quest_persistence_port_like_cpp(Arc::new(
+        set_player_quest_port(&mut session, Arc::new(
             crate::player::quest_persistence_test_fixture::PlayerQuestPersistencePortFixtureLikeCpp {
                 status_requests,
                 ..Default::default()

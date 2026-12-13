@@ -8,7 +8,6 @@
 //! adapter.
 
 use super::*;
-mod equipment_sets;
 mod handlers;
 mod host;
 

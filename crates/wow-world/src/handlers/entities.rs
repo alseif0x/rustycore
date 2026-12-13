@@ -11,11 +11,7 @@
 //! actually consume.
 
 mod corpse;
-#[cfg(test)]
-mod gameobject;
 mod host;
-#[cfg(test)]
-mod player;
 
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/entities/tests/mod.rs"]

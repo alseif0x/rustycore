@@ -30,7 +30,7 @@ async fn area_spirit_healer_query_sends_time_for_valid_healer_like_cpp() {
     let mut request = WorldPacket::new_empty();
     request.write_packed_guid(&healer);
 
-    session.handle_area_spirit_healer_query(request).await;
+    area_spirit_healer_query(&mut session, request).await;
 
     let bytes = send_rx.try_recv().expect("area spirit healer time");
     assert_eq!(
@@ -55,7 +55,7 @@ async fn area_spirit_healer_query_rejects_out_of_range_healer_like_cpp() {
     let mut request = WorldPacket::new_empty();
     request.write_packed_guid(&healer);
 
-    session.handle_area_spirit_healer_query(request).await;
+    area_spirit_healer_query(&mut session, request).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -73,7 +73,7 @@ async fn area_spirit_healer_queue_records_valid_healer_like_cpp() {
     let mut request = WorldPacket::new_empty();
     request.write_packed_guid(&healer);
 
-    session.handle_area_spirit_healer_queue(request).await;
+    area_spirit_healer_queue(&mut session, request).await;
 
     assert_eq!(session.area_spirit_healer_guid_like_cpp(), Some(healer));
     assert!(send_rx.try_recv().is_err());

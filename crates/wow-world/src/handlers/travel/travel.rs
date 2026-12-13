@@ -14,9 +14,6 @@
 //! to `wow_world_instances` with the taxi activation; their World adapters
 //! are `session/travel_handler_contexts.rs` and `handlers/leaf_session_hosts.rs`.
 
-#[cfg(test)]
-mod test_shims;
-
 impl crate::session::WorldSession {
     /// CMSG_WORLD_PORT_RESPONSE — client confirms it has loaded the new map.
     /// The body (C++ `WorldSession::HandleMoveWorldportAck`) moved to

@@ -15,7 +15,7 @@ async fn set_action_button_adds_packed_action_like_cpp() {
     pkt.write_uint8(7);
     pkt.reset_read();
 
-    session.handle_set_action_button(pkt).await;
+    set_action_button(&mut session, pkt).await;
 
     assert_eq!(
         session.represented_action_button_like_cpp(7),
@@ -31,7 +31,7 @@ async fn set_action_button_zero_removes_action_like_cpp() {
     add.write_uint32(1_337 | (0x40 << 24));
     add.write_uint8(9);
     add.reset_read();
-    session.handle_set_action_button(add).await;
+    set_action_button(&mut session, add).await;
     assert_eq!(
         session.represented_action_button_like_cpp(9),
         Some(1_337 | (0x40 << 24))
@@ -41,7 +41,7 @@ async fn set_action_button_zero_removes_action_like_cpp() {
     remove.write_uint32(0);
     remove.write_uint8(9);
     remove.reset_read();
-    session.handle_set_action_button(remove).await;
+    set_action_button(&mut session, remove).await;
 
     assert_eq!(session.represented_action_button_like_cpp(9), Some(0));
 }
@@ -49,9 +49,7 @@ async fn set_action_button_zero_removes_action_like_cpp() {
 #[tokio::test]
 async fn set_action_button_short_packet_does_not_mutate_like_cpp() {
     let (mut session, _send_rx) = make_session();
-    session
-        .handle_set_action_button(WorldPacket::from_bytes(&[0x01, 0x02]))
-        .await;
+    set_action_button(&mut session, WorldPacket::from_bytes(&[0x01, 0x02])).await;
 
     assert_eq!(session.represented_action_button_like_cpp(0), Some(0));
 }
@@ -60,9 +58,7 @@ async fn set_action_button_short_packet_does_not_mutate_like_cpp() {
 async fn set_difficulty_id_without_runtime_store_is_silent_like_cpp_missing_entry_branch() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(23))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(23)).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -80,9 +76,7 @@ async fn set_difficulty_id_updates_solo_dungeon_difficulty_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
 
     assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
     let sent = send_rx.try_recv().expect("dungeon difficulty packet");
@@ -107,9 +101,7 @@ async fn set_dungeon_difficulty_updates_solo_dungeon_difficulty_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_dungeon_difficulty(set_dungeon_difficulty_request(2))
-        .await;
+    set_dungeon_difficulty(&mut session, set_dungeon_difficulty_request(2)).await;
 
     assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
     let sent = send_rx.try_recv().expect("dungeon difficulty packet");
@@ -135,9 +127,7 @@ async fn toggle_difficulty_uses_raid_toggle_before_dungeon_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_toggle_difficulty(WorldPacket::new_empty())
-        .await;
+    toggle_difficulty(&mut session, WorldPacket::new_empty()).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
@@ -165,9 +155,7 @@ async fn toggle_difficulty_falls_back_to_dungeon_when_raid_has_no_toggle_like_cp
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_toggle_difficulty(WorldPacket::new_empty())
-        .await;
+    toggle_difficulty(&mut session, WorldPacket::new_empty()).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
@@ -189,9 +177,7 @@ async fn toggle_difficulty_without_available_toggle_is_silent_like_cpp() {
         difficulty_entry(1, 1, DifficultyFlags::CAN_SELECT),
     ])));
 
-    session
-        .handle_toggle_difficulty(WorldPacket::new_empty())
-        .await;
+    toggle_difficulty(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 1);
     assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 14);
@@ -211,13 +197,9 @@ async fn set_difficulty_id_same_dungeon_difficulty_is_silent_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
     send_rx.try_recv().expect("first dungeon difficulty packet");
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert!(send_rx.try_recv().is_err());
@@ -236,9 +218,7 @@ async fn set_difficulty_id_updates_solo_raid_difficulty_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(15))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(15)).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
@@ -265,9 +245,7 @@ async fn set_raid_difficulty_updates_solo_raid_difficulty_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_raid_difficulty(set_raid_difficulty_request(15, 0))
-        .await;
+    set_raid_difficulty(&mut session, set_raid_difficulty_request(15, 0)).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
@@ -294,9 +272,7 @@ async fn set_difficulty_id_updates_solo_legacy_raid_difficulty_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(4))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(4)).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
@@ -323,9 +299,7 @@ async fn set_raid_difficulty_legacy_flag_mismatch_is_silent_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_raid_difficulty(set_raid_difficulty_request(4, 0))
-        .await;
+    set_raid_difficulty(&mut session, set_raid_difficulty_request(4, 0)).await;
 
     assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 3);
     assert!(send_rx.try_recv().is_err());
@@ -340,9 +314,7 @@ async fn set_raid_difficulty_negative_id_is_silent_like_cpp() {
         DifficultyFlags::CAN_SELECT | DifficultyFlags::LEGACY,
     )])));
 
-    session
-        .handle_set_raid_difficulty(set_raid_difficulty_request(-1, 1))
-        .await;
+    set_raid_difficulty(&mut session, set_raid_difficulty_request(-1, 1)).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -382,9 +354,7 @@ async fn set_difficulty_id_group_leader_updates_group_dungeon_difficulty_like_cp
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
 
     assert!(instance_rx.try_recv().is_err());
     let group = group_registry.get(&group_guid).expect("group");
@@ -437,9 +407,7 @@ async fn set_difficulty_id_group_non_leader_is_silent_like_cpp() {
         wow_data::map::MAP_COMMON,
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
 
     assert_eq!(
         group_registry
@@ -498,9 +466,7 @@ async fn set_difficulty_id_unselectable_entry_is_silent_like_cpp() {
         DifficultyFlags::empty(),
     )])));
 
-    session
-        .handle_set_difficulty_id(set_difficulty_request(2))
-        .await;
+    set_difficulty_id(&mut session, set_difficulty_request(2)).await;
 
     assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 1);
     assert!(send_rx.try_recv().is_err());
@@ -510,9 +476,7 @@ async fn set_difficulty_id_unselectable_entry_is_silent_like_cpp() {
 async fn set_difficulty_id_short_packet_does_not_send_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_set_difficulty_id(WorldPacket::from_bytes(&[0x17, 0x00]))
-        .await;
+    set_difficulty_id(&mut session, WorldPacket::from_bytes(&[0x17, 0x00])).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -525,13 +489,13 @@ async fn set_title_requires_known_positive_title_like_cpp() {
     let mut known = WorldPacket::new_empty();
     known.write_int32(42);
     known.reset_read();
-    session.handle_set_title(known).await;
+    set_title(&mut session, known).await;
     assert_eq!(session.represented_chosen_title_like_cpp(), 42);
 
     let mut unknown = WorldPacket::new_empty();
     unknown.write_int32(77);
     unknown.reset_read();
-    session.handle_set_title(unknown).await;
+    set_title(&mut session, unknown).await;
     assert_eq!(
         session.represented_chosen_title_like_cpp(),
         42,
@@ -550,7 +514,7 @@ async fn set_title_non_positive_clears_to_zero_like_cpp() {
     let mut clear = WorldPacket::new_empty();
     clear.write_int32(-1);
     clear.reset_read();
-    session.handle_set_title(clear).await;
+    set_title(&mut session, clear).await;
 
     assert_eq!(session.represented_chosen_title_like_cpp(), 0);
     assert!(send_rx.try_recv().is_err());
@@ -579,7 +543,7 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
     let mut request = WorldPacket::new_empty();
     request.write_int32(42);
     request.reset_read();
-    session.handle_set_title(request).await;
+    set_title(&mut session, request).await;
 
     assert_eq!(session.represented_chosen_title_like_cpp(), 42);
     assert_eq!(
@@ -599,7 +563,7 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
 async fn query_next_mail_time_routes_result_to_realm_like_cpp() {
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send();
 
-    session.handle_query_next_mail_time().await;
+    query_next_mail_time(&mut session).await;
 
     assert!(instance_rx.try_recv().is_err());
     let bytes = realm_rx.try_recv().expect("mail query next time result");
@@ -714,7 +678,7 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
         },
     ]));
 
-    session.handle_query_next_mail_time().await;
+    query_next_mail_time(&mut session).await;
 
     assert!(instance_rx.try_recv().is_err());
     let bytes = realm_rx.try_recv().expect("mail query next time result");
@@ -732,7 +696,7 @@ async fn query_next_mail_time_missing_player_owner_is_realm_only_no_mail_like_cp
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 78)));
 
-    session.handle_query_next_mail_time().await;
+    query_next_mail_time(&mut session).await;
 
     assert!(instance_rx.try_recv().is_err());
     let bytes = realm_rx.try_recv().expect("mail query next time result");
@@ -762,9 +726,7 @@ async fn stand_state_change_bridge_applies_valid_states_and_rejects_others_like_
         UnitStandStateType::Kneel,
         UnitStandStateType::Stand,
     ] {
-        session
-            .handle_stand_state_change(stand_state_change_packet(state as u32))
-            .await;
+        stand_state_change(&mut session, stand_state_change_packet(state as u32)).await;
         assert_eq!(session.player_stand_state_like_cpp(), state);
 
         let stand_bytes = send_rx.try_recv().expect("SMSG_STAND_STATE_UPDATE");
@@ -796,11 +758,11 @@ async fn stand_state_change_bridge_applies_valid_states_and_rejects_others_like_
     }
 
     let applied_before_invalid = session.represented_live_applications_like_cpp().len();
-    session
-        .handle_stand_state_change(stand_state_change_packet(
-            UnitStandStateType::SitChair as u32,
-        ))
-        .await;
+    stand_state_change(
+        &mut session,
+        stand_state_change_packet(UnitStandStateType::SitChair as u32),
+    )
+    .await;
     assert_eq!(
         session.player_stand_state_like_cpp(),
         UnitStandStateType::Stand
@@ -818,9 +780,11 @@ async fn stand_state_change_missing_live_owner_records_no_false_success_like_cpp
     session.set_player_guid(Some(ObjectGuid::create_player(1, 9011)));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
 
-    session
-        .handle_stand_state_change(stand_state_change_packet(UnitStandStateType::Sit as u32))
-        .await;
+    stand_state_change(
+        &mut session,
+        stand_state_change_packet(UnitStandStateType::Sit as u32),
+    )
+    .await;
 
     assert_eq!(
         session.player_stand_state_like_cpp(),
@@ -841,9 +805,11 @@ async fn repeated_stand_state_still_sends_direct_cpp_packet_without_values_delta
     session.set_player_map_position_like_cpp(571, position);
     session.set_canonical_map_manager(canonical);
 
-    session
-        .handle_stand_state_change(stand_state_change_packet(UnitStandStateType::Stand as u32))
-        .await;
+    stand_state_change(
+        &mut session,
+        stand_state_change_packet(UnitStandStateType::Stand as u32),
+    )
+    .await;
 
     let bytes = send_rx.try_recv().expect("repeated StandStateUpdate");
     assert_eq!(
