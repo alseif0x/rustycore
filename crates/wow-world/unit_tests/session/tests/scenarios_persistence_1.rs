@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_dungeon_difficulty_id, rep_legacy_raid_difficulty_id, rep_raid_difficulty_id,
+};
 
 #[tokio::test]
 async fn save_first_durable_money_completion_preserves_and_drains_money_event() {
@@ -86,9 +89,9 @@ fn load_represented_player_difficulties_accepts_selectable_cpp_types() {
 
     wow_world_instances::load_represented_player_difficulties_like_cpp(&mut session, 2, 15, 4);
 
-    assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
-    assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
-    assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
+    assert_eq!(rep_dungeon_difficulty_id(&session), 2);
+    assert_eq!(rep_raid_difficulty_id(&session), 15);
+    assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
     assert_eq!(
         dungeon_difficulty_pkt(&session)
             .expect("test Player difficulty owner resolves")
@@ -112,15 +115,15 @@ fn load_represented_player_difficulties_normalizes_invalid_values_like_cpp() {
     wow_world_instances::load_represented_player_difficulties_like_cpp(&mut session, 2, 15, 4);
 
     assert_eq!(
-        session.represented_dungeon_difficulty_id_like_cpp(),
+        rep_dungeon_difficulty_id(&session),
         DIFFICULTY_NORMAL_LIKE_CPP
     );
     assert_eq!(
-        session.represented_raid_difficulty_id_like_cpp(),
+        rep_raid_difficulty_id(&session),
         DIFFICULTY_NORMAL_RAID_LIKE_CPP
     );
     assert_eq!(
-        session.represented_legacy_raid_difficulty_id_like_cpp(),
+        rep_legacy_raid_difficulty_id(&session),
         DIFFICULTY_10_N_LIKE_CPP
     );
 }
@@ -131,15 +134,15 @@ fn load_represented_player_difficulties_without_store_uses_cpp_defaults() {
     wow_world_instances::load_represented_player_difficulties_like_cpp(&mut session, 2, 15, 4);
 
     assert_eq!(
-        session.represented_dungeon_difficulty_id_like_cpp(),
+        rep_dungeon_difficulty_id(&session),
         DIFFICULTY_NORMAL_LIKE_CPP
     );
     assert_eq!(
-        session.represented_raid_difficulty_id_like_cpp(),
+        rep_raid_difficulty_id(&session),
         DIFFICULTY_NORMAL_RAID_LIKE_CPP
     );
     assert_eq!(
-        session.represented_legacy_raid_difficulty_id_like_cpp(),
+        rep_legacy_raid_difficulty_id(&session),
         DIFFICULTY_10_N_LIKE_CPP
     );
 }
@@ -172,9 +175,9 @@ fn load_represented_group_difficulties_overrides_player_values_like_cpp() {
 
     assert!(wow_world_character::load_represented_group_difficulties_like_cpp(&mut session));
 
-    assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
-    assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
-    assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
+    assert_eq!(rep_dungeon_difficulty_id(&session), 2);
+    assert_eq!(rep_raid_difficulty_id(&session), 15);
+    assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
 }
 #[test]
 fn load_represented_group_difficulties_without_group_preserves_player_values_like_cpp() {
@@ -192,9 +195,9 @@ fn load_represented_group_difficulties_without_group_preserves_player_values_lik
 
     assert!(!wow_world_character::load_represented_group_difficulties_like_cpp(&mut session));
 
-    assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
-    assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
-    assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
+    assert_eq!(rep_dungeon_difficulty_id(&session), 2);
+    assert_eq!(rep_raid_difficulty_id(&session), 15);
+    assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
 }
 #[test]
 fn load_represented_group_difficulties_missing_registry_entry_preserves_values_like_cpp() {
@@ -217,9 +220,9 @@ fn load_represented_group_difficulties_missing_registry_entry_preserves_values_l
 
     assert!(!wow_world_character::load_represented_group_difficulties_like_cpp(&mut session));
 
-    assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
-    assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
-    assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
+    assert_eq!(rep_dungeon_difficulty_id(&session), 2);
+    assert_eq!(rep_raid_difficulty_id(&session), 15);
+    assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
 }
 #[test]
 fn load_represented_group_by_db_store_id_sets_group_and_difficulties_like_cpp() {
@@ -256,9 +259,9 @@ fn load_represented_group_by_db_store_id_sets_group_and_difficulties_like_cpp() 
         Some(group_guid)
     );
     assert_eq!(session.represented_subgroup_like_cpp(), Some(3));
-    assert_eq!(session.represented_dungeon_difficulty_id_like_cpp(), 2);
-    assert_eq!(session.represented_raid_difficulty_id_like_cpp(), 15);
-    assert_eq!(session.represented_legacy_raid_difficulty_id_like_cpp(), 4);
+    assert_eq!(rep_dungeon_difficulty_id(&session), 2);
+    assert_eq!(rep_raid_difficulty_id(&session), 15);
+    assert_eq!(rep_legacy_raid_difficulty_id(&session), 4);
 }
 #[test]
 fn load_represented_group_by_db_store_id_clears_missing_group_like_cpp() {

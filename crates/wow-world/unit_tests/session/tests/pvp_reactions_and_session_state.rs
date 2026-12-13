@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_is_legit_character, set_session_realm_id,
+};
 
 #[test]
 fn stop_player_attack_canonical_no_victim_ignores_stale_session_target_like_cpp() {
@@ -779,13 +782,16 @@ fn legit_characters_management() {
     let guid3 = ObjectGuid::create_player(1, 3);
 
     session.set_legit_characters(vec![guid1, guid2, guid3]);
-    assert!(session.is_legit_character(&guid1));
-    assert!(session.is_legit_character(&guid2));
-    assert!(!session.is_legit_character(&ObjectGuid::create_player(1, 99)));
+    assert!(session_is_legit_character(&session, &guid1));
+    assert!(session_is_legit_character(&session, &guid2));
+    assert!(!session_is_legit_character(
+        &session,
+        &ObjectGuid::create_player(1, 99)
+    ));
 
     session.remove_legit_character(&guid2);
-    assert!(!session.is_legit_character(&guid2));
-    assert!(session.is_legit_character(&guid1));
+    assert!(!session_is_legit_character(&session, &guid2));
+    assert!(session_is_legit_character(&session, &guid1));
 }
 #[test]
 fn realm_id_and_virtual_address_defaults() {
@@ -794,7 +800,7 @@ fn realm_id_and_virtual_address_defaults() {
     assert_eq!(session.core.realm_id(), 1);
     assert_eq!(session.core.virtual_realm_address(), 0x0101_0001);
 
-    session.set_realm_id(5);
+    set_session_realm_id(&mut session, 5);
     assert_eq!(session.core.realm_id(), 5);
     assert_eq!(session.core.virtual_realm_address(), 0x0101_0005);
 }

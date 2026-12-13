@@ -392,7 +392,7 @@ fn chat_away_ignored_while_in_combat_like_cpp() {
         "cannot".to_string()
     ));
 
-    assert_eq!(session.auto_reply_msg_like_cpp().as_deref(), Some(""));
+    assert_eq!(session_auto_reply_msg(&session).as_deref(), Some(""));
     assert_eq!(
         session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(false)

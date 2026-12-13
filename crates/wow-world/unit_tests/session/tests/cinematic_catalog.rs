@@ -1,5 +1,6 @@
 //! Characterization before the #578 cinematic catalog ownership cut.
 use super::*;
+use crate::handlers::test_support::session_helpers::set_cinematic_sequences_store;
 
 #[test]
 fn cinematic_catalog_wiring_changes_camera_state_not_trigger_admission() {
@@ -9,15 +10,16 @@ fn cinematic_catalog_wiring_changes_camera_state_not_trigger_admission() {
         let (mut session, _, send_rx) = make_session();
         install_canonical_player_owner_for_test(&mut session, 571, 0);
         if present {
-            session.set_cinematic_sequences_store(Arc::new(
-                wow_data::CinematicSequencesStore::from_entries([
+            set_cinematic_sequences_store(
+                &mut session,
+                Arc::new(wow_data::CinematicSequencesStore::from_entries([
                     wow_data::CinematicSequencesEntry {
                         id: 444,
                         sound_id: 0,
                         camera: [11, 22, 0, 0, 0, 0, 0, 0],
                     },
-                ]),
-            ));
+                ])),
+            );
         }
         send_cinematic_start(&mut session, 444);
         assert!(send_rx.try_recv().is_ok());

@@ -18,7 +18,7 @@ async fn cancelled_world_owner_claim_after_commit_reconciles_cache_and_forces_re
         .unwrap();
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (commit_tx, commit_rx) = tokio::sync::oneshot::channel();
-    let guard = session.begin_durable_item_loot_persistence_like_cpp();
+    let guard = begin_durable_item_loot_persistence(&session);
     let worker = super::super::spawn_loot_claim_persistence_worker_like_cpp(
         async move {
             let _ = started_tx.send(());

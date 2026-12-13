@@ -1,40 +1,33 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
 
 #[test]
 fn player_spell_hit_source_authority_requires_locked_complete_battle_pet_slots_like_cpp() {
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 
-    assert!(
-        !session.complete_represented_battle_pet_slot_authority_load_like_cpp([
-            (0, None, true),
-            (1, None, true),
-        ])
-    );
+    assert!(!complete_bpet_slot_load(
+        &mut session,
+        [(0, None, true), (1, None, true),]
+    ));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "an incomplete battle_pet_slots query cannot exclude C++ login spell 125610"
     );
 
-    assert!(
-        session.complete_represented_battle_pet_slot_authority_load_like_cpp([
-            (0, None, false),
-            (1, None, true),
-            (2, None, true),
-        ])
-    );
+    assert!(complete_bpet_slot_load(
+        &mut session,
+        [(0, None, false), (1, None, true), (2, None, true),]
+    ));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "C++ learns spell 125610 when battle-pet slot zero is unlocked"
     );
 
-    assert!(
-        session.complete_represented_battle_pet_slot_authority_load_like_cpp([
-            (0, None, true),
-            (1, None, true),
-            (2, None, true),
-        ])
-    );
+    assert!(complete_bpet_slot_load(
+        &mut session,
+        [(0, None, true), (1, None, true), (2, None, true),]
+    ));
     assert!(session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
 }
 

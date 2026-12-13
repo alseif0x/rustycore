@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::give_xp_runtime;
 
 #[tokio::test]
 async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
@@ -361,7 +362,7 @@ fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     install_xp_victim_like_cpp(&mut session, victim, false);
 
-    assert!(!session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(!give_xp_runtime(&mut session, 50, victim, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 0);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
@@ -371,7 +372,7 @@ fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
         creature.set_tapped_by_player(player_guid, &[]);
     })
     .expect("test victim");
-    assert!(session.give_xp_runtime_like_cpp(50, victim, 1.0));
+    assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 100);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 20.0);
 }

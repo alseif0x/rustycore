@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_pet_speed_propagations;
 
 #[test]
 fn removing_flight_flags_retains_disabled_gravity_without_starting_fall_like_cpp() {
@@ -689,7 +690,7 @@ fn canonical_pet_owns_live_mode_spell_and_speed_state_like_cpp() {
     );
     drop(manager);
 
-    assert_eq!(session.represented_pet_speed_propagations_like_cpp(), 1);
+    assert_eq!(rep_pet_speed_propagations(&session), 1);
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::MoveSplineSetRunSpeed),
         "C++ Pet::SetSpeedRate publishes the canonical Pet speed after mutation"

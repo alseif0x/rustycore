@@ -85,7 +85,10 @@ impl WorldSession {
             debug!("CMSG_FAR_SIGHT enable requested with no current viewpoint");
             return;
         };
-        if self.canonical_map_has_seer_like_object_like_cpp(target) {
+        if {
+            let (state, hub) = crate::session::split_instances_ref(self);
+            state.canonical_map_has_seer_like_object_like_cpp(hub, target)
+        } {
             #[cfg(test)]
             {
                 self.visibility

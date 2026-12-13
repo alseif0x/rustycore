@@ -1,6 +1,7 @@
 //! Map selection is not Player attachment. The compatibility entrypoint still
 //! composes both synchronously; a decision is not a durable/asynchronous permit.
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_map_key;
 
 #[tokio::test]
 async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failure() {
@@ -361,13 +362,13 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
                 .near_pending
         );
         assert_eq!(pending_teleport(&session), Some((0, destination)));
-        assert_eq!(session.current_canonical_player_map_key_like_cpp(), None);
+        assert_eq!(current_player_map_key(&session), None);
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         // Exercise attachment separately from packet publication. This is not
         // full ACK/client acceptance; preparing a map must not count as entry.
         assert!(try_attach_worldport(&mut session, 0, destination));
         assert_eq!(
-            session.current_canonical_player_map_key_like_cpp(),
+            current_player_map_key(&session),
             Some(wow_map::MapKey::new(0, 0))
         );
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));

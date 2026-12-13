@@ -19,8 +19,5 @@ mod spell_click;
 #[path = "../../../unit_tests/session/world_entities/creature/f3_shims.rs"]
 mod creature_f3_shims;
 #[cfg(test)]
-#[path = "../../../unit_tests/session/world_entities/gameobject_overrides/f3_shims.rs"]
-mod gameobject_overrides_f3_shims;
-#[cfg(test)]
 #[path = "../../../unit_tests/session/world_entities/spawn/f3_shims.rs"]
 mod spawn_f3_shims;

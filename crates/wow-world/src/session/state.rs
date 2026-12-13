@@ -28,8 +28,6 @@ pub(crate) use hub::{
     split_spell_state_mut, split_spell_state_ref, split_trade_mut, split_visibility_mut,
     split_visibility_ref, split_world_entities_mut, split_world_entities_ref,
 };
-#[cfg(test)]
-pub(crate) use hub::{InventoryCx, cx_inventory};
 mod session_core;
 pub(crate) use session_core::SessionCore;
 mod driver_phase;

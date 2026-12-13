@@ -657,9 +657,7 @@ async fn reconciliation_converges_group_difficulty_like_cpp() {
         &mut fixture.target_session
     ));
     assert_eq!(
-        fixture
-            .target_session
-            .resolved_dungeon_difficulty_id_like_cpp(),
+        resolved_dungeon_difficulty_id(&fixture.target_session),
         Some(2)
     );
     let opcodes = drain_opcodes(&fixture.target_send_rx);

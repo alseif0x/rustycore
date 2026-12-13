@@ -26,7 +26,10 @@ async fn character_enumeration_uses_typed_rows_and_keeps_cleanup_best_effort_lik
             declined_names_used: true,
         }]
     );
-    assert!(session.is_legit_character(&ObjectGuid::create_player(1, 42)));
+    assert!(session_is_legit_character(
+        &session,
+        &ObjectGuid::create_player(1, 42)
+    ));
     assert!(send_rx.try_recv().is_ok());
 }
 #[tokio::test]
@@ -42,6 +45,9 @@ async fn character_enumeration_query_failure_publishes_failure_and_no_legit_guid
 
     enum_characters(&mut session).await;
 
-    assert!(!session.is_legit_character(&ObjectGuid::create_player(1, 42)));
+    assert!(!session_is_legit_character(
+        &session,
+        &ObjectGuid::create_player(1, 42)
+    ));
     assert!(send_rx.try_recv().is_ok());
 }

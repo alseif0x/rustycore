@@ -144,7 +144,7 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
 #[tokio::test]
 async fn movement_stands_sitting_player_and_records_flying_pet_unsummon() {
     let mut session = make_session();
-    session.set_player_stand_state_like_cpp(UnitStandStateType::SitChair);
+    set_player_stand_state(&mut session, UnitStandStateType::SitChair);
     let mut info = MovementInfo::default();
     info.flags = MovementFlag::FORWARD;
 
@@ -156,10 +156,7 @@ async fn movement_stands_sitting_player_and_records_flying_pet_unsummon() {
     )
     .await;
 
-    assert_eq!(
-        session.player_stand_state_like_cpp(),
-        UnitStandStateType::Stand
-    );
+    assert_eq!(player_stand_state(&session), UnitStandStateType::Stand);
     assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
 }
 
@@ -766,7 +763,7 @@ fn move_init_active_mover_complete_sets_cpp_transport_state() {
     let after = crate::session::game_time_ms_like_cpp();
 
     assert!(
-        session.active_player_local_flags_like_cpp()
+        active_player_local_flags(&session)
             & crate::session::PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP
             != 0
     );
@@ -1114,7 +1111,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
     session.set_player_map_position_like_cpp(0, wow_core::Position::new(1.0, 2.0, 3.0, 0.5));
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 11);
-    session.set_player_pvp_state_like_cpp(true, false, false);
+    set_player_pvp_state(&mut session, true, false, false);
     session.set_near_teleport_pending_like_cpp(true, Some((0, destination)), Some((20, 21)));
 
     let action =

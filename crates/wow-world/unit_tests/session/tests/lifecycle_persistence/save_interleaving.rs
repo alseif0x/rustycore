@@ -1,6 +1,7 @@
 //! C++ Player::_SaveSpells consumes only rows visited while preparing the save
 //! (Player.cpp:20399-20451). Rust's confirmed-COMMIT gate must not consume a later row.
 use super::*;
+use crate::handlers::test_support::session_helpers::begin_durable_item_loot_persistence;
 
 fn new_spell(id: i32) -> wow_entities::PlayerKnownSpellRecord {
     wow_entities::PlayerKnownSpellRecord {
@@ -394,7 +395,7 @@ async fn full_save_publishes_pending_durable_item_loot_completion_before_capture
         .with_owned_player_mut_like_cpp(|player| player.set_money(100))
         .unwrap();
     let balance_applied = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let mut guard = session.begin_durable_item_loot_persistence_like_cpp();
+    let mut guard = begin_durable_item_loot_persistence(&session);
     guard.mark_committed_like_cpp(wow_world_lifecycle::DurableItemLootCompletionLikeCpp {
         owner_guid: ObjectGuid::create_item(1, 61_848),
         loot_list_id: 0,

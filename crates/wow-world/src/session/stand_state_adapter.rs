@@ -4,9 +4,9 @@
 //! Stand state adapter: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
-use super::WorldSession;
 #[cfg(test)]
-use super::{TitanGripPenaltyAction, UnitStandStateType};
+use super::TitanGripPenaltyAction;
+use super::WorldSession;
 
 #[cfg(test)]
 pub(crate) use wow_world_core::session::{
@@ -24,7 +24,3 @@ impl WorldSession {
             .represented_titan_grip_penalty_actions_for_test_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/stand_state_adapter/f3_shims.rs"]
-mod f3_shims;

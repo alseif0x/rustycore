@@ -6,8 +6,6 @@
 
 use super::WorldSession;
 use super::{Arc, ObjectGuid, SessionManager};
-#[cfg(test)]
-use wow_core::ObjectGuidGenerator;
 pub use wow_world_core::session::SessionState;
 pub(crate) use wow_world_lifecycle::GLOBAL_CACHE_MASK_LIKE_CPP;
 
@@ -85,7 +83,3 @@ impl WorldSession {
         self.core.state == SessionState::Disconnecting
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/connection_identity/f3_shims.rs"]
-mod f3_shims;

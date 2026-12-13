@@ -17,18 +17,21 @@ pub(super) fn install_world_query_catalogs_like_cpp(
         |_| true,
     )
     .store;
-    session.set_object_mgr_catalogs_like_cpp(Arc::new(crate::session::ObjectMgrCatalogsLikeCpp {
-        creature: Arc::new(CreatureQueryCatalogLikeCpp::from_rows_like_cpp(
-            creatures,
-            [],
-        )),
-        gameobject: Arc::new(GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
-            gameobjects,
-            [],
-        )),
-        gameobject_quest_items: Arc::new(quest_items),
-        page_text: Arc::new(PageTextCatalogLikeCpp::from_rows_like_cpp(pages, [])),
-    }));
+    set_object_mgr_catalogs(
+        session,
+        Arc::new(crate::session::ObjectMgrCatalogsLikeCpp {
+            creature: Arc::new(CreatureQueryCatalogLikeCpp::from_rows_like_cpp(
+                creatures,
+                [],
+            )),
+            gameobject: Arc::new(GameObjectQueryCatalogLikeCpp::from_rows_like_cpp(
+                gameobjects,
+                [],
+            )),
+            gameobject_quest_items: Arc::new(quest_items),
+            page_text: Arc::new(PageTextCatalogLikeCpp::from_rows_like_cpp(pages, [])),
+        }),
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

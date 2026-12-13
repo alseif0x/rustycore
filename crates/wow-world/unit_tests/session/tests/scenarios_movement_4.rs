@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_map_key;
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
 #[test]
@@ -511,7 +512,7 @@ fn loot_lookup_does_not_answer_from_a_previous_instance_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 7);
     add_canonical_test_creature_on_map(&canonical, creature_guid, 9_105, position, 0, 571, 7);
     assert_eq!(
-        session.current_canonical_player_map_key_like_cpp(),
+        current_player_map_key(&session),
         Some(wow_map::MapKey::new(571, 7))
     );
     assert!(
@@ -536,7 +537,7 @@ fn loot_lookup_does_not_answer_from_a_previous_instance_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 8);
 
     assert_eq!(
-        session.current_canonical_player_map_key_like_cpp(),
+        current_player_map_key(&session),
         Some(wow_map::MapKey::new(571, 8))
     );
     assert!(
@@ -572,7 +573,7 @@ fn logged_in_loot_lookup_does_not_fallback_when_canonical_player_is_absent_like_
     ));
     add_canonical_test_creature_on_map(&canonical, creature_guid, 9_108, position, 0, 571, 7);
 
-    assert_eq!(session.current_canonical_player_map_key_like_cpp(), None);
+    assert_eq!(current_player_map_key(&session), None);
     assert_eq!(
         session.core.canonical_object_lookup_map_key_like_cpp(571),
         None

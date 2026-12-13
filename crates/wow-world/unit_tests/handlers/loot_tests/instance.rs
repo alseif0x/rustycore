@@ -55,7 +55,7 @@ async fn cancelled_after_runtime_apply_retains_multiviewer_fanout_and_corpse_lif
     let runtime_inventory_applied = Arc::new(AtomicBool::new(true));
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (commit_tx, commit_rx) = tokio::sync::oneshot::channel();
-    let guard = first.begin_durable_item_loot_persistence_like_cpp();
+    let guard = begin_durable_item_loot_persistence(&first);
     let worker = super::super::spawn_loot_claim_persistence_worker_like_cpp(
         async move {
             let _ = started_tx.send(());

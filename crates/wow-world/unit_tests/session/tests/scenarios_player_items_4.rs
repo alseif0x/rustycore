@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_bank_bag_slot_flag, set_rep_bank_bag_slot_flag,
+};
 
 #[test]
 fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_ownership_like_cpp() {
@@ -216,13 +219,10 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
 
     assert!(set_inventory_slot_count(&mut session, 24));
     assert!(set_bank_bag_slots(&mut session, 3));
-    assert!(session.set_represented_bank_bag_slot_flag_like_cpp(2, 0x40));
+    assert!(set_rep_bank_bag_slot_flag(&mut session, 2, 0x40));
     assert_eq!(inv_slot_count(&session), Some(24));
     assert_eq!(bank_bag_slot_count(&session), Some(3));
-    assert_eq!(
-        session.represented_bank_bag_slot_flag_like_cpp(2),
-        Some(0x40)
-    );
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0x40));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -234,10 +234,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
     );
     assert_eq!(inv_slot_count(&session), Some(24));
     assert_eq!(bank_bag_slot_count(&session), Some(3));
-    assert_eq!(
-        session.represented_bank_bag_slot_flag_like_cpp(2),
-        Some(0x40)
-    );
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0x40));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -256,10 +253,10 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
 
     assert_eq!(inv_slot_count(&session), None);
     assert_eq!(bank_bag_slot_count(&session), None);
-    assert_eq!(session.represented_bank_bag_slot_flag_like_cpp(2), None);
+    assert_eq!(rep_bank_bag_slot_flag(&session, 2), None);
     assert!(!set_inventory_slot_count(&mut session, 16));
     assert!(!set_bank_bag_slots(&mut session, 1));
-    assert!(!session.set_represented_bank_bag_slot_flag_like_cpp(2, 0));
+    assert!(!set_rep_bank_bag_slot_flag(&mut session, 2, 0));
     assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
     assert_eq!(
         canonical

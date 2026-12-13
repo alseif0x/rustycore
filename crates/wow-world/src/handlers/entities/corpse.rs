@@ -18,6 +18,7 @@ impl crate::session::WorldSession {
     #[cfg(test)]
     pub(crate) async fn handle_request_cemetery_list(&mut self, pkt: wow_packet::WorldPacket) {
         let store = self
+            .catalogs
             .graveyard_store()
             .cloned()
             .unwrap_or_else(|| std::sync::Arc::new(wow_data::GraveyardStore::default()));

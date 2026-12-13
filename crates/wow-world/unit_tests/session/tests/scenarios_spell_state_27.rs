@@ -1,6 +1,7 @@
 //! Production spell execution coverage for resurrection offer effects.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_object_mgr_catalogs;
 
 #[path = "scenarios_spell_state_27/ghost_wisp.rs"]
 mod ghost_wisp;
@@ -180,9 +181,7 @@ fn install_creature_catalog(fixture: &mut OfferFixture, localized_name: Option<&
     );
     let mut object_mgr = wow_world_core::session::ObjectMgrCatalogsLikeCpp::default();
     object_mgr.creature = Arc::new(catalog);
-    fixture
-        .session
-        .set_object_mgr_catalogs_like_cpp(Arc::new(object_mgr));
+    set_object_mgr_catalogs(&mut fixture.session, Arc::new(object_mgr));
 }
 
 fn spell_info(

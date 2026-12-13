@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::record_go_phase_shift;
 
 #[tokio::test]
 async fn gameobject_visibility_on_destroy_uses_combat_reach_range_like_cpp() {
@@ -126,10 +127,7 @@ async fn gameobject_visibility_on_destroy_same_phase_sends_destroy_like_cpp() {
             .world_mut()
             .phase_shift_mut() = PhaseShift::from_phases([10]);
     }
-    session.record_represented_gameobject_phase_shift_like_cpp(
-        gameobject_guid,
-        PhaseShift::from_phases([10]),
-    );
+    record_go_phase_shift(&mut session, gameobject_guid, PhaseShift::from_phases([10]));
     assert_eq!(canonical.lock().unwrap().update(60_000), Some(60_000));
     session
         .core
@@ -187,10 +185,7 @@ async fn gameobject_visibility_on_destroy_incompatible_phase_keeps_client_visibl
             .world_mut()
             .phase_shift_mut() = PhaseShift::from_phases([10]);
     }
-    session.record_represented_gameobject_phase_shift_like_cpp(
-        gameobject_guid,
-        PhaseShift::from_phases([20]),
-    );
+    record_go_phase_shift(&mut session, gameobject_guid, PhaseShift::from_phases([20]));
     assert_eq!(canonical.lock().unwrap().update(60_000), Some(60_000));
     session
         .core
@@ -207,10 +202,7 @@ async fn gameobject_visibility_on_destroy_incompatible_phase_keeps_client_visibl
             .contains(&gameobject_guid)
     );
 
-    session.record_represented_gameobject_phase_shift_like_cpp(
-        gameobject_guid,
-        PhaseShift::from_phases([10]),
-    );
+    record_go_phase_shift(&mut session, gameobject_guid, PhaseShift::from_phases([10]));
     assert_eq!(
         session.send_represented_gameobject_visibility_on_destroy_from_last_update_like_cpp(),
         1

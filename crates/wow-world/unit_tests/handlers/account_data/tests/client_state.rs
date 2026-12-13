@@ -109,13 +109,16 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
     assert!(rep_cinematic_next_events(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 
-    session.set_cinematic_sequences_store(Arc::new(
-        wow_data::CinematicSequencesStore::from_entries([wow_data::CinematicSequencesEntry {
-            id: 444,
-            sound_id: 0,
-            camera: [11, 22, 0, 33, 0, 0, 0, 0],
-        }]),
-    ));
+    set_cinematic_sequences_store(
+        &mut session,
+        Arc::new(wow_data::CinematicSequencesStore::from_entries([
+            wow_data::CinematicSequencesEntry {
+                id: 444,
+                sound_id: 0,
+                camera: [11, 22, 0, 33, 0, 0, 0, 0],
+            },
+        ])),
+    );
     assert!(
         wow_world_entities::use_represented_gameobject_camera_like_cpp(
             &mut session,

@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_pet_move_speed_rate, rep_pet_speed_propagations,
+};
 
 #[test]
 fn movement_counter_post_increments_and_resets_like_cpp() {
@@ -749,10 +752,10 @@ fn represented_player_speed_change_propagates_to_active_pet_like_cpp() {
     session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
-        session.represented_pet_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run),
+        rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         2.0
     );
-    assert_eq!(session.represented_pet_speed_propagations_like_cpp(), 1);
+    assert_eq!(rep_pet_speed_propagations(&session), 1);
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         opcodes.contains(&ServerOpcodes::MoveSplineSetRunSpeed),
@@ -765,7 +768,7 @@ fn represented_player_speed_change_propagates_to_active_pet_like_cpp() {
 
     session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
     assert_eq!(
-        session.represented_pet_speed_propagations_like_cpp(),
+        rep_pet_speed_propagations(&session),
         1,
         "C++ Pet::SetSpeedRate returns early when the rate is unchanged"
     );
@@ -785,10 +788,10 @@ fn represented_player_speed_change_does_not_propagate_to_pet_in_combat_like_cpp(
     session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
-        session.represented_pet_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run),
+        rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         1.0
     );
-    assert_eq!(session.represented_pet_speed_propagations_like_cpp(), 0);
+    assert_eq!(rep_pet_speed_propagations(&session), 0);
 }
 #[test]
 fn represented_player_speed_change_does_not_send_pet_spline_when_pet_not_visible_like_cpp() {
@@ -804,7 +807,7 @@ fn represented_player_speed_change_does_not_send_pet_spline_when_pet_not_visible
     session.set_player_movement_speed_rate_and_notify_like_cpp(UnitMoveTypeLikeCpp::Run, 2.0);
 
     assert_eq!(
-        session.represented_pet_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run),
+        rep_pet_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         2.0
     );
     let opcodes = drain_server_opcodes(&send_rx);

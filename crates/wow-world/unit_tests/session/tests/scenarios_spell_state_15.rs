@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::begin_canonical_player_combat_ref;
 
 #[tokio::test]
 async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp() {
@@ -903,7 +904,8 @@ async fn spell_sanctuary_outside_dungeon_stops_player_pve_combat_like_cpp() {
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
     session.fixtures.combat.combat_target = Some(creature_guid);
     session.fixtures.combat.in_combat = true;
-    assert!(session.begin_canonical_player_combat_ref_like_cpp(
+    assert!(begin_canonical_player_combat_ref(
+        &mut session,
         player_guid,
         creature_guid,
         false,

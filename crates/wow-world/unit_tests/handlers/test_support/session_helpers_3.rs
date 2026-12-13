@@ -294,6 +294,7 @@ pub(crate) async fn buy_bank_slot(
     buy: wow_packet::packets::misc::BuyBankSlot,
 ) {
     let prices = session
+        .catalogs
         .bank_bag_slot_prices_store_for_test_like_cpp()
         .cloned()
         .unwrap_or_else(|| Arc::new(wow_data::BankBagSlotPricesStore::from_entries([])));

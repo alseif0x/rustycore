@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_guild_repair_bank_withdraws, set_rep_guild_repair_bank_state,
+};
 
 #[test]
 fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
@@ -301,12 +304,13 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
     insert_inv_item_obj(&mut session, bag);
     insert_inv_item_obj(&mut session, armor);
 
-    session.set_represented_guild_repair_bank_state_like_cpp(Some(
-        RepresentedGuildRepairBankStateLikeCpp {
+    set_rep_guild_repair_bank_state(
+        &mut session,
+        Some(RepresentedGuildRepairBankStateLikeCpp {
             available_repair_money: 290,
             withdraw_repair_money_allowed: true,
-        },
-    ));
+        }),
+    );
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 500);
     assert_eq!(
@@ -322,7 +326,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         50
     );
     assert_eq!(
-        session.represented_guild_repair_bank_withdraws_like_cpp(),
+        rep_guild_repair_bank_withdraws(&session),
         &[RepresentedGuildRepairBankWithdrawLikeCpp {
             amount: 290,
             repair: true,
@@ -340,12 +344,13 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         .inventory_item_object_mut_for_test_like_cpp(&armor_guid)
         .unwrap()
         .set_durability(10);
-    session.set_represented_guild_repair_bank_state_like_cpp(Some(
-        RepresentedGuildRepairBankStateLikeCpp {
+    set_rep_guild_repair_bank_state(
+        &mut session,
+        Some(RepresentedGuildRepairBankStateLikeCpp {
             available_repair_money: 2_000,
             withdraw_repair_money_allowed: false,
-        },
-    ));
+        }),
+    );
     assert!(repair_all_guild_bank(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 500);
     assert_eq!(
@@ -361,9 +366,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         50
     );
     assert_eq!(
-        session
-            .represented_guild_repair_bank_withdraws_like_cpp()
-            .last(),
+        rep_guild_repair_bank_withdraws(&session).last(),
         Some(&RepresentedGuildRepairBankWithdrawLikeCpp {
             amount: 1330,
             repair: true,

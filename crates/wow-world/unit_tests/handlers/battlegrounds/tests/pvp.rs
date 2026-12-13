@@ -87,13 +87,16 @@ async fn battlemaster_join_skirmish_missing_disabled_or_in_bg_gates_are_silent_l
     );
     assert_eq!(report.loaded_count, 1);
     let (mut disabled_session, disabled_rx) = make_session();
-    disabled_session.set_battlemaster_list_store(Arc::new(
-        wow_data::BattlemasterListStore::from_entries([battlemaster_entry_like_cpp(
-            wow_data::BATTLEGROUND_AA_LIKE_CPP,
-            wow_data::MAP_ARENA_LIKE_CPP,
-            0,
-        )]),
-    ));
+    set_battlemaster_list_store(
+        &mut disabled_session,
+        Arc::new(wow_data::BattlemasterListStore::from_entries([
+            battlemaster_entry_like_cpp(
+                wow_data::BATTLEGROUND_AA_LIKE_CPP,
+                wow_data::MAP_ARENA_LIKE_CPP,
+                0,
+            ),
+        ])),
+    );
     disabled_session.set_disable_mgr(Arc::new(disable_mgr));
     join_skirmish(
         &mut disabled_session,
@@ -108,13 +111,16 @@ async fn battlemaster_join_skirmish_missing_disabled_or_in_bg_gates_are_silent_l
     assert!(disabled_rx.try_recv().is_err());
 
     let (mut in_bg_session, in_bg_rx) = make_session();
-    in_bg_session.set_battlemaster_list_store(Arc::new(
-        wow_data::BattlemasterListStore::from_entries([battlemaster_entry_like_cpp(
-            wow_data::BATTLEGROUND_AA_LIKE_CPP,
-            wow_data::MAP_ARENA_LIKE_CPP,
-            0,
-        )]),
-    ));
+    set_battlemaster_list_store(
+        &mut in_bg_session,
+        Arc::new(wow_data::BattlemasterListStore::from_entries([
+            battlemaster_entry_like_cpp(
+                wow_data::BATTLEGROUND_AA_LIKE_CPP,
+                wow_data::MAP_ARENA_LIKE_CPP,
+                0,
+            ),
+        ])),
+    );
     in_bg_session.set_player_battleground_type_id_like_cpp(wow_data::BATTLEGROUND_AA_LIKE_CPP);
     join_skirmish(
         &mut in_bg_session,
@@ -145,13 +151,16 @@ async fn battlemaster_join_skirmish_group_request_requires_group_leader_like_cpp
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    session.set_battlemaster_list_store(Arc::new(wow_data::BattlemasterListStore::from_entries([
-        battlemaster_entry_like_cpp(
-            wow_data::BATTLEGROUND_AA_LIKE_CPP,
-            wow_data::MAP_ARENA_LIKE_CPP,
-            0,
-        ),
-    ])));
+    set_battlemaster_list_store(
+        &mut session,
+        Arc::new(wow_data::BattlemasterListStore::from_entries([
+            battlemaster_entry_like_cpp(
+                wow_data::BATTLEGROUND_AA_LIKE_CPP,
+                wow_data::MAP_ARENA_LIKE_CPP,
+                0,
+            ),
+        ])),
+    );
 
     join_skirmish(&mut session, battlemaster_join_skirmish_packet(5, 0, 1, 0)).await;
 
@@ -177,13 +186,16 @@ async fn battlemaster_join_skirmish_records_solo_and_group_intents_like_cpp() {
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
-    session.set_battlemaster_list_store(Arc::new(wow_data::BattlemasterListStore::from_entries([
-        battlemaster_entry_like_cpp(
-            wow_data::BATTLEGROUND_AA_LIKE_CPP,
-            wow_data::MAP_ARENA_LIKE_CPP,
-            0,
-        ),
-    ])));
+    set_battlemaster_list_store(
+        &mut session,
+        Arc::new(wow_data::BattlemasterListStore::from_entries([
+            battlemaster_entry_like_cpp(
+                wow_data::BATTLEGROUND_AA_LIKE_CPP,
+                wow_data::MAP_ARENA_LIKE_CPP,
+                0,
+            ),
+        ])),
+    );
 
     join_skirmish(&mut session, battlemaster_join_skirmish_packet(0, 0, 0, 1)).await;
     join_skirmish(&mut session, battlemaster_join_skirmish_packet(0, 3, 1, 0)).await;

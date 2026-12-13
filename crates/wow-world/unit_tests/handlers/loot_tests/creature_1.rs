@@ -241,7 +241,7 @@ fn stale_player_map_key_does_not_rebind_creature_loot_authorities_like_cpp() {
         .read_canonical_creature_loot_authority_on_map_like_cpp(owner_guid, map_key)
         .expect("the canonical creature owns a separate pristine authority");
     assert!(!legacy_before.shares_storage_like_cpp(&canonical_before));
-    assert_eq!(session.current_canonical_player_map_key_like_cpp(), None);
+    assert_eq!(current_player_map_key(&session), None);
 
     assert!(
         matches!(
@@ -290,7 +290,7 @@ async fn durable_item_completion_never_auto_releases_creature_or_gameobject_owne
                 looted_by_player: false,
             },
         );
-        let guard = session.begin_durable_item_loot_persistence_like_cpp();
+        let guard = begin_durable_item_loot_persistence(&session);
         super::super::spawn_loot_claim_persistence_worker_like_cpp(
             async { Ok::<(), ()>(()) },
             None,

@@ -45,6 +45,7 @@ pub(crate) async fn use_equipment_set(session: &mut WorldSession, pkt: WorldPack
 
 pub(crate) async fn game_obj_use(session: &mut WorldSession, pkt: WorldPacket) {
     let catalogs = session
+        .catalogs
         .world_query_catalogs_like_cpp()
         .cloned()
         .unwrap_or_default();

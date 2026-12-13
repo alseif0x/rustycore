@@ -100,6 +100,7 @@ pub(crate) async fn attack_stop(session: &mut WorldSession, pkt: WorldPacket) {
 
 pub(crate) async fn df_get_system_info(session: &mut WorldSession, pkt: WorldPacket) {
     let store = session
+        .catalogs
         .lfg_dungeon_store_like_cpp()
         .cloned()
         .unwrap_or_default();

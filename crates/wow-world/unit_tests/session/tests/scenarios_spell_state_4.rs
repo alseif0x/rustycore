@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    current_player_map_difficulty_id, player_stand_state, rep_live_applications,
+    set_player_stand_state,
+};
 
 #[test]
 fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp() {
@@ -109,7 +113,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                 source.set_canonical_map_manager(Arc::clone(&canonical));
                 source.set_spell_store(Arc::new(spell_store));
                 source.set_difficulty_store(Arc::new(difficulty_store));
-                source.set_player_stand_state_like_cpp(UnitStandStateType::Sit);
+                set_player_stand_state(&mut source, UnitStandStateType::Sit);
                 add_canonical_test_player_on_map_with_difficulty(
                     &canonical,
                     source_guid,
@@ -119,7 +123,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     2,
                 );
                 assert_eq!(
-                    source.current_canonical_player_map_difficulty_id_like_cpp(),
+                    current_player_map_difficulty_id(&source),
                     Some(2)
                 );
                 source
@@ -427,7 +431,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     })
                     .unwrap();
                 assert_eq!(
-                    source.represented_live_applications_like_cpp(),
+                    rep_live_applications(&source),
                     &[RepresentedLiveApplicationLikeCpp {
                         intent: RepresentedLiveIntentLikeCpp::StandStateChanged(
                             RepresentedStandStateChangedLikeCpp {
@@ -501,7 +505,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 toggle_difficulty_id: 0,
             },
         ])));
-        session.set_player_stand_state_like_cpp(UnitStandStateType::Sit);
+        set_player_stand_state(&mut session, UnitStandStateType::Sit);
         add_canonical_test_player_on_map_with_difficulty(
             &canonical,
             player_guid,
@@ -606,10 +610,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 },
             )
         );
-        assert_eq!(
-            session.player_stand_state_like_cpp(),
-            UnitStandStateType::Stand
-        );
+        assert_eq!(player_stand_state(&session), UnitStandStateType::Stand);
         assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
         assert!(
             !session
@@ -619,7 +620,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 .contains_key(&standing_aura_slot)
         );
         assert_eq!(
-            session.represented_live_applications_like_cpp(),
+            rep_live_applications(&session),
             &[RepresentedLiveApplicationLikeCpp {
                 intent: RepresentedLiveIntentLikeCpp::StandStateChanged(
                     RepresentedStandStateChangedLikeCpp {
@@ -781,7 +782,7 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
     let channel_spell_id = 73_001;
     session.set_player_guid(Some(player_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_stand_state_like_cpp(UnitStandStateType::Sit);
+    set_player_stand_state(&mut session, UnitStandStateType::Sit);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     add_canonical_test_player_on_map(&canonical, player_guid, Position::ZERO, 571, 0);
@@ -824,12 +825,9 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
             },
         )
     );
+    assert_eq!(player_stand_state(&session), UnitStandStateType::Stand);
     assert_eq!(
-        session.player_stand_state_like_cpp(),
-        UnitStandStateType::Stand
-    );
-    assert_eq!(
-        session.represented_live_applications_like_cpp(),
+        rep_live_applications(&session),
         &[RepresentedLiveApplicationLikeCpp {
             intent: RepresentedLiveIntentLikeCpp::StandStateChanged(
                 RepresentedStandStateChangedLikeCpp {

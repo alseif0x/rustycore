@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::session_auto_reply_msg;
 
 #[test]
 fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
@@ -91,7 +92,7 @@ fn chat_afk_sets_player_flag_and_auto_reply_like_cpp() {
         "back soon".to_string()
     ));
 
-    let reply = session.auto_reply_msg_like_cpp();
+    let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("back soon"));
     assert_eq!(
         session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
@@ -112,7 +113,7 @@ fn chat_afk_empty_text_uses_cpp_default_auto_reply_like_cpp() {
         String::new()
     ));
 
-    let reply = session.auto_reply_msg_like_cpp();
+    let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("Away from Keyboard"));
     assert_eq!(
         session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
@@ -138,7 +139,7 @@ fn chat_dnd_clears_afk_like_cpp() {
         "busy".to_string()
     ));
 
-    assert_eq!(session.auto_reply_msg_like_cpp().as_deref(), Some("busy"));
+    assert_eq!(session_auto_reply_msg(&session).as_deref(), Some("busy"));
     assert_eq!(
         session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(false)
@@ -158,7 +159,7 @@ fn chat_dnd_empty_text_uses_cpp_default_auto_reply_like_cpp() {
         String::new()
     ));
 
-    let reply = session.auto_reply_msg_like_cpp();
+    let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("Do not Disturb"));
     assert_eq!(
         session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),

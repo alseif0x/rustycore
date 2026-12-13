@@ -166,7 +166,8 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             session.set_represented_player_phase_shift_like_cpp(
                 wow_entities::PhaseShift::from_phases([10]),
             );
-            session.record_represented_gameobject_phase_shift_like_cpp(
+            record_go_phase_shift(
+                &mut session,
                 gameobject,
                 wow_entities::PhaseShift::from_phases([20]),
             );

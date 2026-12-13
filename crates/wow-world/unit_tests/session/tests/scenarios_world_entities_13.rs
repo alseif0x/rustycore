@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_stand_state;
 
 #[tokio::test]
 async fn process_pending_ticks_default_not_ready_gameobject_to_ready_like_cpp() {
@@ -127,7 +128,7 @@ fn gameobject_use_chair_picks_nearest_free_slot_like_cpp() {
     assert!((session_position.z - 0.0).abs() < 0.001);
     assert!((session_position.orientation - 0.0).abs() < 0.001);
     assert_eq!(
-        session.player_stand_state_like_cpp(),
+        player_stand_state(&session),
         UnitStandStateType::SitHighChair
     );
 }
@@ -212,7 +213,7 @@ fn gameobject_use_barber_chair_records_ui_teleport_and_stand_state_like_cpp() {
         Some(gameobject_position)
     );
     assert_eq!(
-        session.player_stand_state_like_cpp(),
+        player_stand_state(&session),
         UnitStandStateType::SitHighChair
     );
 }

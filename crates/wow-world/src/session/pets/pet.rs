@@ -22,7 +22,3 @@ impl WorldSession {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/pets/pet/f3_shims.rs"]
-mod f3_shims;

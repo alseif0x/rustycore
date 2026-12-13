@@ -133,7 +133,7 @@ async fn party_invite_rejects_instance_difficulty_mismatch_like_cpp() {
 
     session.set_player_guid(Some(inviter));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_represented_dungeon_difficulty_id_for_test_like_cpp(1);
+    set_rep_dungeon_difficulty_id(&mut session, 1);
     session.set_player_registry(player_registry);
     session.set_group_registry(
         Arc::new(GroupRegistry::default()),

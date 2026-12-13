@@ -1,6 +1,7 @@
 //! Session scenarios for CUF profiles, tutorials, and player attack guards (#1441 T4).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_tutorial_action;
 
 #[test]
 fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownership_like_cpp() {
@@ -132,7 +133,8 @@ fn tutorial_clear_and_reset_match_cpp_actions() {
         .lifecycle
         .load_tutorials_data_values_like_cpp(Some([1, 2, 3, 4, 5, 6, 7, 8]));
 
-    assert!(session.apply_tutorial_action_like_cpp(
+    assert!(apply_tutorial_action(
+        &mut session,
         wow_packet::packets::misc::TUTORIAL_ACTION_CLEAR_LIKE_CPP,
         None
     ));
@@ -144,7 +146,8 @@ fn tutorial_clear_and_reset_match_cpp_actions() {
         [u32::MAX; 8]
     );
 
-    assert!(session.apply_tutorial_action_like_cpp(
+    assert!(apply_tutorial_action(
+        &mut session,
         wow_packet::packets::misc::TUTORIAL_ACTION_RESET_LIKE_CPP,
         None
     ));

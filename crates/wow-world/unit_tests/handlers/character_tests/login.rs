@@ -40,7 +40,7 @@ async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_co
     });
 
     assert_eq!(
-        session.current_canonical_player_map_key_like_cpp(),
+        current_player_map_key(&session),
         Some(wow_map::MapKey::new(631, 9_001)),
         "the earlier login stage already attached this Player to the intended instance"
     );
@@ -885,11 +885,7 @@ fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {
             ensure_world_map(&mut session),
             Some(wow_map::CreateMapDecision::Reject { .. })
         ));
-        assert!(
-            session
-                .current_canonical_player_map_key_like_cpp()
-                .is_none()
-        );
+        assert!(current_player_map_key(&session).is_none());
 
         let mut map_id = 33;
         let mut zone_id = 999;
@@ -914,7 +910,7 @@ fn rejected_instance_login_retries_valid_homebind_before_disconnect_like_cpp() {
         );
         assert_eq!(position, homebind_position);
         assert_eq!(
-            session.current_canonical_player_map_key_like_cpp(),
+            current_player_map_key(&session),
             Some(wow_map::MapKey::new(1, 0))
         );
     });
@@ -958,7 +954,7 @@ fn garrison_login_uses_create_map_world_branch_like_cpp() {
             }) if key == wow_map::MapKey::new(1_151, 0)
         ));
         assert_eq!(
-            session.current_canonical_player_map_key_like_cpp(),
+            current_player_map_key(&session),
             Some(wow_map::MapKey::new(1_151, 0))
         );
     });
@@ -1006,11 +1002,7 @@ fn garrison_login_rejects_unsupported_expansion_and_retries_homebind_like_cpp() 
             ensure_world_map(&mut session),
             Some(wow_map::CreateMapDecision::Reject { .. })
         ));
-        assert!(
-            session
-                .current_canonical_player_map_key_like_cpp()
-                .is_none()
-        );
+        assert!(current_player_map_key(&session).is_none());
         assert!(canonical.lock().unwrap().find_map(1_151, 0).is_none());
 
         let mut map_id = 1_151;
@@ -1036,7 +1028,7 @@ fn garrison_login_rejects_unsupported_expansion_and_retries_homebind_like_cpp() 
         );
         assert_eq!(position, homebind_position);
         assert_eq!(
-            session.current_canonical_player_map_key_like_cpp(),
+            current_player_map_key(&session),
             Some(wow_map::MapKey::new(1, 0))
         );
     });
@@ -1074,11 +1066,7 @@ fn unavailable_login_grid_cleans_partial_player_and_kicks_without_failure_packet
         ));
         let _ = ensure_world_map(&mut session);
         session.register_in_player_registry();
-        assert!(
-            session
-                .current_canonical_player_map_key_like_cpp()
-                .is_some()
-        );
+        assert!(current_player_map_key(&session).is_some());
         assert!(registry.runtime_recipient(guid).is_some());
 
         assert!(!continue_login_after_grid(

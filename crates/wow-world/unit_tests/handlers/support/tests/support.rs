@@ -34,34 +34,34 @@ async fn support_status_dispatch_borrows_process_policy_like_cpp() {
 #[test]
 fn bug_report_support_config_flag_is_session_wired_like_cpp() {
     let (mut session, _send_rx) = make_session();
-    assert!(session.represented_support_enabled_like_cpp());
-    assert!(!session.represented_support_bugs_enabled_like_cpp());
-    assert!(!session.represented_bug_system_status_like_cpp());
+    assert!(rep_support_enabled(&session));
+    assert!(!rep_support_bugs_enabled(&session));
+    assert!(!rep_bug_system_status(&session));
 
-    session.set_represented_support_enabled_like_cpp(false);
-    session.set_represented_support_bugs_enabled_like_cpp(true);
-    assert!(!session.represented_bug_system_status_like_cpp());
+    set_rep_support_enabled(&mut session, false);
+    set_rep_support_bugs_enabled(&mut session, true);
+    assert!(!rep_bug_system_status(&session));
 
-    session.set_represented_support_enabled_like_cpp(true);
-    session.set_represented_support_bugs_enabled_like_cpp(true);
-    assert!(session.represented_support_bugs_enabled_like_cpp());
-    assert!(session.represented_bug_system_status_like_cpp());
+    set_rep_support_enabled(&mut session, true);
+    set_rep_support_bugs_enabled(&mut session, true);
+    assert!(rep_support_bugs_enabled(&session));
+    assert!(rep_bug_system_status(&session));
 
-    session.set_represented_support_complaints_enabled_like_cpp(true);
-    assert!(session.represented_support_complaints_enabled_like_cpp());
-    assert!(session.represented_complaint_system_status_like_cpp());
+    set_rep_support_complaints_enabled(&mut session, true);
+    assert!(rep_support_complaints_enabled(&session));
+    assert!(rep_complaint_system_status(&session));
 
-    session.set_represented_support_suggestions_enabled_like_cpp(true);
-    assert!(session.represented_support_suggestions_enabled_like_cpp());
-    assert!(session.represented_suggestion_system_status_like_cpp());
+    set_rep_support_suggestions_enabled(&mut session, true);
+    assert!(rep_support_suggestions_enabled(&session));
+    assert!(rep_suggestion_system_status(&session));
 
-    session.set_represented_support_enabled_like_cpp(false);
-    assert!(!session.represented_suggestion_system_status_like_cpp());
+    set_rep_support_enabled(&mut session, false);
+    assert!(!rep_suggestion_system_status(&session));
 
-    session.set_represented_support_enabled_like_cpp(true);
-    session.set_represented_support_bugs_enabled_like_cpp(false);
-    assert!(!session.represented_support_bugs_enabled_like_cpp());
-    assert!(!session.represented_bug_system_status_like_cpp());
+    set_rep_support_enabled(&mut session, true);
+    set_rep_support_bugs_enabled(&mut session, false);
+    assert!(!rep_support_bugs_enabled(&session));
+    assert!(!rep_bug_system_status(&session));
 }
 
 #[test]

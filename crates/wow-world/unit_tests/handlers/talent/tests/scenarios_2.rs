@@ -158,7 +158,7 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         .expect("C++ sends SendTalentsInfoData after successful ResetTalents");
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_pet_guid_like_cpp(),
+        rep_pet_guid(&session),
         None,
         "C++ ResetTalents calls RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true)"
     );
@@ -275,7 +275,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ checks money before RemoveTalent"
     );
     assert_eq!(
-        session.represented_pet_guid_like_cpp(),
+        rep_pet_guid(&session),
         Some(pet_guid),
         "C++ returns before RemovePet when ResetTalents fails the money gate"
     );
@@ -342,7 +342,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
             rank: 0,
         }]
     );
-    assert_eq!(session.represented_pet_guid_like_cpp(), Some(pet_guid));
+    assert_eq!(rep_pet_guid(&session), Some(pet_guid));
     assert_eq!(
         session.represented_pet_stable_current_index_like_cpp(),
         Some(0)

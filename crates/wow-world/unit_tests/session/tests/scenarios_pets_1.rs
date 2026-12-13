@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    bpet_set_battle_slot, player_pet_lifecycle_snapshot, rep_pet_guid, update_player_pet_lifecycle,
+};
 
 #[test]
 fn dismount_without_pet_still_clears_temporary_react_like_cpp() {
@@ -21,10 +24,7 @@ fn dismount_without_pet_still_clears_temporary_react_like_cpp() {
     crate::session::hub_mut(&mut session).enable_pet_controls_on_dismount_like_cpp();
     let mut expected = state;
     expected.temporary_mount_react_state = None;
-    assert_eq!(
-        session.player_pet_lifecycle_state_snapshot_like_cpp(),
-        Some(expected)
-    );
+    assert_eq!(player_pet_lifecycle_snapshot(&session), Some(expected));
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -58,11 +58,8 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.update_player_pet_lifecycle_state_like_cpp(|state| *state = owned.clone()));
-    assert_eq!(
-        session.player_pet_lifecycle_state_snapshot_like_cpp(),
-        Some(owned.clone())
-    );
+    assert!(update_player_pet_lifecycle(&mut session, |state| *state = owned.clone()));
+    assert_eq!(player_pet_lifecycle_snapshot(&session), Some(owned.clone()));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -72,10 +69,7 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.player_pet_lifecycle_state_snapshot_like_cpp(),
-        Some(owned)
-    );
+    assert_eq!(player_pet_lifecycle_snapshot(&session), Some(owned));
 
     let replacement_state = wow_entities::PlayerPetLifecycleStateLikeCpp {
         temporary_unsummoned_pet_number: 99,
@@ -96,7 +90,7 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_pet_lifecycle_state_snapshot_like_cpp(), None);
+    assert_eq!(player_pet_lifecycle_snapshot(&session), None);
     session.fixtures.movement.movement_counter_like_cpp = 17;
     {
         let mut hub = crate::session::hub_mut(&mut session);
@@ -108,11 +102,9 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
         control.send_movement_set_collision_height_like_cpp(&presentation, 0);
     }
     assert_eq!(session.fixtures.movement.movement_counter_like_cpp, 17);
-    assert!(
-        !session.update_player_pet_lifecycle_state_like_cpp(|state| {
-            state.temporary_unsummoned_pet_number = 7;
-        })
-    );
+    assert!(!update_player_pet_lifecycle(&mut session, |state| {
+        state.temporary_unsummoned_pet_number = 7;
+    }));
     assert_eq!(
         canonical
             .lock()
@@ -454,7 +446,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
             player.unit_mut().set_health(100);
         })
         .expect("living canonical pet owner");
-    assert!(session.update_player_pet_lifecycle_state_like_cpp(|state| {
+    assert!(update_player_pet_lifecycle(&mut session, |state| {
         state.temporary_unsummoned_pet_number = 42;
     }));
     let mut xp_table = vec![0; 81];
@@ -580,9 +572,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
         session.represented_temporary_unsummoned_pet_number_like_cpp(),
         0
     );
-    let pet_guid = session
-        .represented_pet_guid_like_cpp()
-        .expect("represented active pet guid");
+    let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| (
             player.gameplay_state().pet_guid,
@@ -793,9 +783,7 @@ fn resummon_pet_zero_health_hunter_pet_loads_just_died_like_cpp() {
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    let pet_guid = session
-        .represented_pet_guid_like_cpp()
-        .expect("represented active pet guid");
+    let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     let manager = canonical.lock().unwrap();
     let pet = manager
         .find_map(571, 0)
@@ -845,9 +833,7 @@ fn resummon_pet_temporary_unsummoned_skips_declined_names_for_non_hunter_pet_lik
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
-    let pet_guid = session
-        .represented_pet_guid_like_cpp()
-        .expect("represented active pet guid");
+    let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     let manager = canonical.lock().unwrap();
     let pet = manager
         .find_map(571, 0)
@@ -875,7 +861,7 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_dead_like_cpp() {
         session.represented_temporary_unsummoned_pet_number_like_cpp(),
         42
     );
-    assert_eq!(session.represented_pet_guid_like_cpp(), None);
+    assert_eq!(rep_pet_guid(&session), None);
 }
 #[test]
 fn resummon_pet_temporary_unsummoned_waits_while_player_flying_like_cpp() {
@@ -894,7 +880,7 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_flying_like_cpp() {
         session.represented_temporary_unsummoned_pet_number_like_cpp(),
         42
     );
-    assert_eq!(session.represented_pet_guid_like_cpp(), None);
+    assert_eq!(rep_pet_guid(&session), None);
 }
 #[test]
 fn resummon_pet_temporary_unsummoned_failed_load_clears_number_like_cpp() {
@@ -928,7 +914,7 @@ fn resummon_pet_temporary_unsummoned_failed_load_clears_number_like_cpp() {
         0,
         "C++ clears m_temporaryUnsummonedPetNumber after a failed LoadPetFromDB attempt"
     );
-    assert_eq!(session.represented_pet_guid_like_cpp(), None);
+    assert_eq!(rep_pet_guid(&session), None);
 }
 #[test]
 fn resummon_pet_temporary_unsummoned_skips_when_pet_already_active_like_cpp() {
@@ -951,7 +937,7 @@ fn resummon_pet_temporary_unsummoned_skips_when_pet_already_active_like_cpp() {
         session.represented_temporary_unsummoned_pet_number_like_cpp(),
         42
     );
-    assert_eq!(session.represented_pet_guid_like_cpp(), Some(pet_guid));
+    assert_eq!(rep_pet_guid(&session), Some(pet_guid));
 }
 #[test]
 fn battle_pet_clear_fanfare_clears_known_pet_only_like_cpp() {
@@ -1044,7 +1030,7 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
             )
         },
     );
-    assert!(session.battle_pet_set_battle_slot_like_cpp(slotted_guid, 1));
+    assert!(bpet_set_battle_slot(&mut session, slotted_guid, 1));
 
     assert_eq!(
         bp_cage_represented(&mut session, pet_guid, true, true),

@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_has_title, rep_learn_title, rep_set_chosen_title,
+};
 
 #[test]
 fn update_talent_data_includes_loaded_talents_and_glyphs_like_cpp() {
@@ -267,16 +270,16 @@ fn vendor_currency_purchase_publishes_only_committed_plan_like_cpp() {
 #[test]
 fn load_character_titles_parses_known_title_words_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.represented_learn_title_like_cpp(999);
-    session.represented_set_chosen_title_like_cpp(999);
+    rep_learn_title(&mut session, 999);
+    rep_set_chosen_title(&mut session, 999);
 
     load_character_titles(&mut session, "1 2 invalid 8", 33);
 
-    assert!(session.represented_has_title_like_cpp(0));
-    assert!(session.represented_has_title_like_cpp(33));
-    assert!(session.represented_has_title_like_cpp(99));
-    assert!(!session.represented_has_title_like_cpp(65));
-    assert!(!session.represented_has_title_like_cpp(999));
+    assert!(rep_has_title(&session, 0));
+    assert!(rep_has_title(&session, 33));
+    assert!(rep_has_title(&session, 99));
+    assert!(!rep_has_title(&session, 65));
+    assert!(!rep_has_title(&session, 999));
     assert_eq!(session.represented_chosen_title_like_cpp(), 33);
 }
 #[test]
@@ -285,8 +288,8 @@ fn load_character_titles_clears_unknown_chosen_title_like_cpp() {
 
     load_character_titles(&mut session, "1 0", 33);
 
-    assert!(session.represented_has_title_like_cpp(0));
-    assert!(!session.represented_has_title_like_cpp(33));
+    assert!(rep_has_title(&session, 0));
+    assert!(!rep_has_title(&session, 33));
     assert_eq!(session.represented_chosen_title_like_cpp(), 0);
 }
 #[test]
