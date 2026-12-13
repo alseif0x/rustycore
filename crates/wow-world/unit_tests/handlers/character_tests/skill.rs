@@ -73,15 +73,11 @@ async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {
         1, 222,
     )])));
 
-    session
-        .handle_opening_cinematic(WorldPacket::new_empty())
-        .await;
+    opening_cinematic(&mut session, WorldPacket::new_empty()).await;
     assert!(send_rx.try_recv().is_err());
 
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(0);
-    session
-        .handle_opening_cinematic(WorldPacket::new_empty())
-        .await;
+    opening_cinematic(&mut session, WorldPacket::new_empty()).await;
     assert_eq!(send_rx.try_recv().unwrap(), expected_trigger_cinematic(111));
 
     let (mut fallback, fallback_rx) = make_session_with_send_capacity(4);
@@ -94,9 +90,7 @@ async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {
         1, 222,
     )])));
 
-    fallback
-        .handle_opening_cinematic(WorldPacket::new_empty())
-        .await;
+    opening_cinematic(&mut fallback, WorldPacket::new_empty()).await;
     assert_eq!(
         fallback_rx.try_recv().unwrap(),
         expected_trigger_cinematic(222)

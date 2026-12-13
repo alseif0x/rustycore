@@ -19,7 +19,7 @@ async fn commerce_token_get_log_echoes_request_and_empty_success_like_cpp_todo_h
     let mut request = WorldPacket::new_empty();
     request.write_uint32(0x1122_3344);
 
-    session.handle_commerce_token_get_log(request).await;
+    commerce_token_get_log(&mut session, request).await;
 
     let bytes = send_rx.try_recv().expect("commerce token get log response");
     assert_eq!(
@@ -40,9 +40,7 @@ async fn commerce_token_get_log_echoes_request_and_empty_success_like_cpp_todo_h
 async fn auctionable_token_sell_is_silent_wotlk_stub_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_auctionable_token_sell(WorldPacket::new_empty())
-        .await;
+    auctionable_token_sell(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -51,9 +49,7 @@ async fn auctionable_token_sell_is_silent_wotlk_stub_like_cpp() {
 async fn auction_list_items_is_silent_legacy_stub_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_auction_list_items(wow_packet::packets::misc::AuctionListItems)
-        .await;
+    auction_list_items(&mut session, wow_packet::packets::misc::AuctionListItems).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -176,8 +172,9 @@ async fn auction_place_bid_records_request_after_auctioneer_gate_like_cpp() {
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_place_bid(AuctionPlaceBid {
+    auction_place_bid(
+        &mut session,
+        AuctionPlaceBid {
             auctioneer,
             auction_id: 1234,
             bid_amount: 12_300,
@@ -187,8 +184,9 @@ async fn auction_place_bid_records_request_after_auctioneer_gate_like_cpp() {
                 loaded: true,
                 disabled: false,
             }),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -231,14 +229,16 @@ async fn auction_place_bid_rejects_missing_auctioneer_like_cpp() {
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
 
-    session
-        .handle_auction_place_bid(AuctionPlaceBid {
+    auction_place_bid(
+        &mut session,
+        AuctionPlaceBid {
             auctioneer: missing_auctioneer,
             auction_id: 1234,
             bid_amount: 12_300,
             tainted_by: None,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(session.represented_auction_place_bids_like_cpp().is_empty());
@@ -277,8 +277,9 @@ async fn auction_remove_item_records_request_after_auctioneer_gate_like_cpp() {
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_remove_item(AuctionRemoveItem {
+    auction_remove_item(
+        &mut session,
+        AuctionRemoveItem {
             auctioneer,
             auction_id: 1234,
             tainted_by: Some(wow_packet::packets::misc::AuctionAddonInfo {
@@ -287,8 +288,9 @@ async fn auction_remove_item_records_request_after_auctioneer_gate_like_cpp() {
                 loaded: true,
                 disabled: false,
             }),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -329,13 +331,15 @@ async fn auction_remove_item_rejects_missing_auctioneer_like_cpp() {
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
 
-    session
-        .handle_auction_remove_item(AuctionRemoveItem {
+    auction_remove_item(
+        &mut session,
+        AuctionRemoveItem {
             auctioneer: missing_auctioneer,
             auction_id: 1234,
             tainted_by: None,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -379,8 +383,9 @@ async fn auction_sell_item_records_request_after_available_gates_like_cpp() {
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_sell_item(AuctionSellItem {
+    auction_sell_item(
+        &mut session,
+        AuctionSellItem {
             auctioneer,
             min_bid: 10_000,
             buyout_price: 25_000,
@@ -395,8 +400,9 @@ async fn auction_sell_item_records_request_after_available_gates_like_cpp() {
                 guid: item_guid,
                 use_count: 1,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -426,16 +432,18 @@ async fn auction_sell_item_records_pre_auctioneer_packet_rejections_like_cpp() {
     let missing_auctioneer =
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 90_002, 85);
 
-    session
-        .handle_auction_sell_item(AuctionSellItem {
+    auction_sell_item(
+        &mut session,
+        AuctionSellItem {
             auctioneer: missing_auctioneer,
             min_bid: 10_001,
             buyout_price: 0,
             runtime: 720,
             tainted_by: None,
             items: vec![],
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -493,8 +501,9 @@ async fn auction_sell_item_marks_invalid_runtime_after_auctioneer_gate_like_cpp(
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_sell_item(AuctionSellItem {
+    auction_sell_item(
+        &mut session,
+        AuctionSellItem {
             auctioneer,
             min_bid: 10_000,
             buyout_price: 0,
@@ -504,8 +513,9 @@ async fn auction_sell_item_marks_invalid_runtime_after_auctioneer_gate_like_cpp(
                 guid: item_guid,
                 use_count: 1,
             }],
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -562,8 +572,9 @@ async fn auction_replicate_items_records_request_after_auctioneer_gate_like_cpp(
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_replicate_items(AuctionReplicateItems {
+    auction_replicate_items(
+        &mut session,
+        AuctionReplicateItems {
             auctioneer,
             change_number_global: 11,
             change_number_cursor: 22,
@@ -575,8 +586,9 @@ async fn auction_replicate_items_records_request_after_auctioneer_gate_like_cpp(
                 loaded: true,
                 disabled: false,
             }),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -620,16 +632,18 @@ async fn auction_replicate_items_rejects_missing_auctioneer_like_cpp() {
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
 
-    session
-        .handle_auction_replicate_items(AuctionReplicateItems {
+    auction_replicate_items(
+        &mut session,
+        AuctionReplicateItems {
             auctioneer: missing_auctioneer,
             change_number_global: 11,
             change_number_cursor: 22,
             change_number_tombstone: 33,
             count: 44,
             tainted_by: None,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -643,9 +657,7 @@ async fn auction_replicate_items_rejects_missing_auctioneer_like_cpp() {
 async fn auctionable_token_sell_at_market_price_is_silent_wotlk_stub_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_auctionable_token_sell_at_market_price(WorldPacket::new_empty())
-        .await;
+    auctionable_token_sell_market(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.try_recv().is_err());
 }

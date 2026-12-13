@@ -655,14 +655,16 @@ async fn auction_place_bid_marks_copper_amount_rejected_like_cpp() {
         NPCFlags1::AUCTIONEER.bits(),
     );
 
-    session
-        .handle_auction_place_bid(AuctionPlaceBid {
+    auction_place_bid(
+        &mut session,
+        AuctionPlaceBid {
             auctioneer,
             auction_id: 1234,
             bid_amount: 12_301,
             tainted_by: None,
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(

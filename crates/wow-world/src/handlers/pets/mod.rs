@@ -14,8 +14,6 @@
 //! that used to claim otherwise.
 
 mod battle_pet_host;
-#[cfg(test)]
-mod test_shims;
 
 #[cfg(test)]
 #[path = "../../../unit_tests/handlers/pets/tests/mod.rs"]

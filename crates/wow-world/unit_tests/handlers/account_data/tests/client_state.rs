@@ -105,9 +105,7 @@ async fn set_currency_flags_short_packet_does_not_send_like_cpp() {
 async fn next_cinematic_camera_advances_active_camera_like_cpp() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_next_cinematic_camera(WorldPacket::new_empty())
-        .await;
+    next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     assert!(
         session
             .represented_cinematic_next_camera_events_like_cpp()
@@ -137,18 +135,10 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
     assert_eq!(session.represented_cinematic_like_cpp(), Some(444));
     assert_eq!(session.represented_cinematic_camera_index_like_cpp(), -1);
 
-    session
-        .handle_next_cinematic_camera(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_next_cinematic_camera(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_next_cinematic_camera(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_next_cinematic_camera(WorldPacket::new_empty())
-        .await;
+    next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
+    next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
+    next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
+    next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     assert_eq!(
         session.represented_cinematic_next_camera_events_like_cpp(),
         &[11, 22, 33]
@@ -157,9 +147,7 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
     assert!(send_rx.try_recv().is_err());
 
     for _ in 0..8 {
-        session
-            .handle_next_cinematic_camera(WorldPacket::new_empty())
-            .await;
+        next_cinematic_camera(&mut session, WorldPacket::new_empty()).await;
     }
     assert_eq!(
         session.represented_cinematic_next_camera_events_like_cpp(),
@@ -171,20 +159,12 @@ async fn next_cinematic_camera_advances_active_camera_like_cpp() {
 async fn additional_status_unhandled_null_family_is_silent_like_cpp_handle_null() {
     let (mut session, send_rx) = make_session();
 
-    session
-        .handle_logout_instant(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_spawn_tracking_update(WorldPacket::new_empty())
-        .await;
-    session
-        .handle_time_adjustment_response(WorldPacket::new_empty())
-        .await;
+    logout_instant(&mut session, WorldPacket::new_empty()).await;
+    spawn_tracking_update(&mut session, WorldPacket::new_empty()).await;
+    time_adjustment_response(&mut session, WorldPacket::new_empty()).await;
     update_area_trigger_visual(&mut session, WorldPacket::new_empty()).await;
-    session
-        .handle_update_spell_visual(WorldPacket::new_empty())
-        .await;
-    session.handle_used_follow(WorldPacket::new_empty()).await;
+    update_spell_visual(&mut session, WorldPacket::new_empty()).await;
+    used_follow(&mut session, WorldPacket::new_empty()).await;
 
     assert!(send_rx.try_recv().is_err());
 }

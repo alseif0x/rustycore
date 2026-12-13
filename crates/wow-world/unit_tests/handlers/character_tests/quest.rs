@@ -210,9 +210,11 @@ async fn alter_appearance_on_represented_barber_chair_records_request_like_cpp()
     ));
     let _enable_barber_shop = send_rx.try_recv().unwrap();
 
-    session
-        .handle_alter_appearance(alter_appearance_packet(1, 7, 11, &[(20, 200), (10, 100)]))
-        .await;
+    alter_appearance(
+        &mut session,
+        alter_appearance_packet(1, 7, 11, &[(20, 200), (10, 100)]),
+    )
+    .await;
 
     assert_eq!(
         read_barber_shop_result(send_rx.try_recv().unwrap()),
@@ -242,9 +244,11 @@ async fn alter_appearance_on_represented_barber_chair_records_request_like_cpp()
 async fn confirm_barbers_choice_records_request_without_success_packet_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
-    session
-        .handle_confirm_barbers_choice(confirm_barbers_choice_packet(&[(20, 200), (10, 100)]))
-        .await;
+    confirm_barbers_choice(
+        &mut session,
+        confirm_barbers_choice_packet(&[(20, 200), (10, 100)]),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(

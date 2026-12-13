@@ -5,7 +5,6 @@
 
 //! Auction and trade packet handlers.
 
-mod auction;
 mod trade;
 
 #[cfg(test)]

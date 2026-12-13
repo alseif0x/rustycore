@@ -270,14 +270,16 @@ async fn char_customize_without_character_db_sends_cpp_failure() {
     let guid = ObjectGuid::create_player(1, 42);
     session.set_legit_characters(vec![guid]);
 
-    session
-        .handle_char_customize(CharCustomize {
+    char_customize(
+        &mut session,
+        CharCustomize {
             guid,
             sex_id: 1,
             customizations: vec![],
             name: "Newname".to_string(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     let sent = send_rx.try_recv().expect("customize failure");
     let mut pkt = WorldPacket::from_bytes(&sent);
@@ -294,14 +296,16 @@ async fn char_customize_without_character_db_sends_cpp_failure() {
 async fn char_customize_non_owned_guid_kicks_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
-    session
-        .handle_char_customize(CharCustomize {
+    char_customize(
+        &mut session,
+        CharCustomize {
             guid: ObjectGuid::create_player(1, 42),
             sex_id: 1,
             customizations: vec![],
             name: "Newname".to_string(),
-        })
-        .await;
+        },
+    )
+    .await;
 
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
     assert!(send_rx.try_recv().is_err());
@@ -312,9 +316,7 @@ async fn alter_appearance_without_barber_chair_sends_not_on_chair_like_cpp() {
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
 
-    session
-        .handle_alter_appearance(alter_appearance_packet(1, 1, 0, &[(20, 200)]))
-        .await;
+    alter_appearance(&mut session, alter_appearance_packet(1, 1, 0, &[(20, 200)])).await;
 
     assert_eq!(
         read_barber_shop_result(send_rx.try_recv().unwrap()),
@@ -331,12 +333,11 @@ async fn set_player_declined_names_without_runtime_sends_error_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let player = ObjectGuid::create_player(1, 42);
 
-    session
-        .handle_set_player_declined_names(declined_names_packet(
-            player,
-            ["Gen", "Dat", "Acc", "Inst", "Prep"],
-        ))
-        .await;
+    set_player_declined_names(
+        &mut session,
+        declined_names_packet(player, ["Gen", "Dat", "Acc", "Inst", "Prep"]),
+    )
+    .await;
 
     assert_eq!(
         read_declined_names_result(send_rx.try_recv().unwrap()),
@@ -347,9 +348,7 @@ async fn set_player_declined_names_without_runtime_sends_error_like_cpp() {
 async fn set_player_declined_names_short_packet_does_not_send_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
-    session
-        .handle_set_player_declined_names(WorldPacket::from_bytes(&[0x2a, 0x00]))
-        .await;
+    set_player_declined_names(&mut session, WorldPacket::from_bytes(&[0x2a, 0x00])).await;
 
     assert!(send_rx.try_recv().is_err());
 }

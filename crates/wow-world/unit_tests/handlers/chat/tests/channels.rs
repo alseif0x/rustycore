@@ -6,8 +6,8 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
-    cal_get_num_pending, gm_ticket_get_case_status, lfg_list_get_status, req_lfg_list_blacklist,
-    req_raid_info,
+    bp_request_journal_lock, cal_get_num_pending, gm_ticket_get_case_status, lfg_list_get_status,
+    req_lfg_list_blacklist, req_raid_info,
 };
 
 #[tokio::test]
@@ -19,9 +19,7 @@ async fn realm_connection_responses_route_to_realm_channel_like_cpp_after_connec
     cal_get_num_pending(&mut session, WorldPacket::new_empty()).await;
     gm_ticket_get_case_status(&mut session, WorldPacket::new_empty()).await;
     req_raid_info(&mut session, WorldPacket::new_empty()).await;
-    session
-        .handle_battle_pet_request_journal_lock(battle_pet_request_journal_lock_packet())
-        .await;
+    bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
 
     let expected = [
         ServerOpcodes::LfgListUpdateBlacklist,
