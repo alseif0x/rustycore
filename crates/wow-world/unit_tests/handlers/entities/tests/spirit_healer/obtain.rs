@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 use wow_constants::{InventoryType, ItemBondingType, ItemClass, ItemQuality, ItemSpelltriggerType};
 use wow_data::{
@@ -113,7 +114,7 @@ async fn known_no_pickup_and_legacy_items_do_not_require_item_level_facts() {
         846_731,
         INVENTORY_SLOT_ITEM_START + 1,
     );
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     assert_eq!(
@@ -390,7 +391,7 @@ async fn obtain_scan_casts_a_live_bag_child_with_its_physical_item() {
         0,
         ItemUpdateState::Unchanged,
     );
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     wow_world_entities::resurrect_player_like_cpp(
@@ -449,7 +450,7 @@ async fn reclaim_holds_after_an_obtain_item_authority_error_without_replaying_pr
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let catalogs = || wow_world_entities::CorpseLifecycleCatalogsLikeCpp {

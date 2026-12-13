@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 const IGNORE_CASTER_MODIFIERS: u32 = 0x2000_0000;
@@ -243,7 +244,7 @@ pub(super) async fn cast_full_selected_spell(
     target_guid: ObjectGuid,
     original_caster_guid: Option<ObjectGuid>,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,

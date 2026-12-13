@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::live_player;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::WorldSession;
 use std::sync::Arc;
 use std::time::Instant;
@@ -184,7 +185,7 @@ async fn native_death_auras_remove_ordinary_references_and_keep_protected_auras(
     let passive_ref = add_owned_typed_aura(&mut session, PASSIVE_AURA, guid, 12);
     let death_persistent_ref = add_owned_typed_aura(&mut session, DEATH_PERSISTENT_AURA, guid, 13);
 
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let outcome = PlayerMovementHostLikeCpp::apply_native_player_damage_like_cpp(
         &mut session,
         1_000,
@@ -241,7 +242,7 @@ async fn native_death_auras_reject_duplicate_spell_without_order_before_claim() 
     add_runtime_aura(&mut session, ORDINARY_AURA, guid, 21);
     add_runtime_aura(&mut session, ORDINARY_AURA, guid, 22);
 
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let outcome = PlayerMovementHostLikeCpp::apply_native_player_damage_like_cpp(
         &mut session,
         1_000,

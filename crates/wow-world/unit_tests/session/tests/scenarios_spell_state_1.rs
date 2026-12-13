@@ -8,7 +8,6 @@ use crate::handlers::test_support::session_helpers::player_skill_records_loaded;
 use crate::handlers::test_support::session_helpers::{
     is_spell_requiring_spell, session_spell_proc_entry, spells_required_for_spell,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn spell_acquisition_catalog_arc_is_shared_with_session() {

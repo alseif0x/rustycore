@@ -10,7 +10,6 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     install_session_realm_packet_channel, set_session_packet_rx,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 use crate::session::driver::MAX_PACKETS_PER_UPDATE;
 use crate::session::driver::phases::SessionDriverPhaseLikeCpp as Phase;

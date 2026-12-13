@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn before_add_spell_packets_keep_cpp_order_without_name_query_injection() {
@@ -404,7 +405,7 @@ async fn binder_activate_fans_spell_go_to_visible_nearby_observers_like_cpp() {
     // handle, HandleBinderActivateOpcode returns early for a caster that is not
     // alive, and the interaction reaction check fails closed without a faction
     // template, so this fixture installs all three like production does.
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(
         crate::canonical_player_access::configure_canonical_player_vitals_for_test(
             &canonical,

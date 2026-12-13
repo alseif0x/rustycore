@@ -177,7 +177,7 @@ fn make_session_with_send_capacity(capacity: usize) -> (WorldSession, flume::Rec
         send_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     (session, send_rx)
 }
 

@@ -104,7 +104,7 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
     second_info.command_tx = second.session_command_tx();
     player_registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(player_registry);
-    first.set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut first, false);
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
     handle_loot_money(&mut first, loot_money_packet()).await;
@@ -120,7 +120,7 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
         9
     );
 
-    first.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut first, true);
     handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!(player_gold(&first), 4);
@@ -153,7 +153,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
     second_info.command_tx = second.session_command_tx();
     registry.register_or_replace(second_guid, second_info, Default::default());
     first.set_player_registry(registry);
-    first.clear_loot_money_persistence_test_result_like_cpp();
+    s12::clear_loot_money_persistence_test_result_like_cpp(&mut first);
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
     handle_loot_money(&mut first, loot_money_packet()).await;
@@ -196,7 +196,7 @@ async fn cancelled_money_waiter_cannot_reopen_a_durable_claim_like_cpp() {
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             9, false,
         ));
-    first.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut first, true);
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     let claim = authority.reserve_money_like_cpp(first_guid).await.unwrap();
     let authority_generation = claim.generation_like_cpp();
@@ -290,7 +290,7 @@ async fn money_viewer_opened_during_persistence_receives_coin_removed_like_cpp()
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             9, false,
         ));
-    first.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut first, true);
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
     assert!(authority.remove_viewer_like_cpp(second_guid));
     let _ = drain_server_opcodes_like_cpp(&first_rx);

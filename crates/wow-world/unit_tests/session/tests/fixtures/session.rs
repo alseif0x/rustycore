@@ -7,7 +7,6 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     session_player_pos, set_give_player_xp_dispatcher,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 pub(in crate::session::tests) const BATTLEGROUND_AB_LIKE_CPP: u32 = 3;
 pub(in crate::session::tests) const XP_HOOK_DOUBLE_PLAYER_COUNTER: i64 = 0xE1D0;

@@ -116,7 +116,7 @@ fn make_session() -> (WorldSession, flume::Receiver<Vec<u8>>) {
     // Reward tests model successful persistence. Production composition
     // installs the typed ports; these narrow unit fixtures retain the
     // explicit no-I/O success seam for unrelated reward assertions.
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     (session, send_rx)
 }
 

@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::{EnchantmentSlot, InventoryResult};
 use wow_core::ObjectGuid;
 use wow_entities::ItemPosCount;
@@ -176,7 +177,7 @@ pub(crate) async fn repair_item_durability(
     discount: f32,
     repair_cost_rate: f32,
 ) -> bool {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::repair_inventory_item_durability_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -193,7 +194,7 @@ pub(crate) async fn repair_all_player_money(
     discount: f32,
     repair_cost_rate: f32,
 ) -> bool {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::repair_all_inventory_item_durability_with_player_money_and_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -208,7 +209,7 @@ pub(crate) async fn repair_all_guild_bank(
     discount: f32,
     repair_cost_rate: f32,
 ) -> bool {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::repair_all_inventory_item_durability_with_guild_bank_and_generator_like_cpp(
         session,
         generators.item.as_ref(),

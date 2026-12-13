@@ -110,7 +110,7 @@ fn canonical_player_logout_cleanup_preserves_other_map_objects_like_cpp() {
         other_session.core.current_map_id = 571;
 
         insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-        assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+        assert!(s12::adopt_player(&mut session));
         insert_session_player_into_canonical_map_like_cpp(&other_session, &canonical, 571, 0);
         add_canonical_test_creature(
             &canonical,
@@ -169,7 +169,7 @@ fn canonical_player_logout_disconnect_cleanup_removes_player_from_map_like_cpp()
                 session.core.current_map_id = 571;
 
                 insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-                assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+                assert!(s12::adopt_player(&mut session));
 
                 cleanup_shared_on_disconnect(&mut session).await;
 

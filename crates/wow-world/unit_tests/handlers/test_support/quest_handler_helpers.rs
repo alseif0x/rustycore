@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_shim_helpers_4::session_adventure_map_poi_store;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::ClientOpcodes;
 use wow_packet::WorldPacket;
 use wow_world_quest::{QuestQueryHandlerCxLikeCpp, RepresentedPendingQuestSharingLikeCpp};
@@ -73,7 +74,7 @@ pub(crate) async fn qg_status_query(session: &mut WorldSession, pkt: WorldPacket
 }
 
 pub(crate) async fn qg_accept_quest(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_quest::handle_quest_giver_accept_quest_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -83,7 +84,7 @@ pub(crate) async fn qg_accept_quest(session: &mut WorldSession, pkt: WorldPacket
 }
 
 pub(crate) async fn quest_confirm_accept(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_quest::handle_quest_confirm_accept_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -93,7 +94,7 @@ pub(crate) async fn quest_confirm_accept(session: &mut WorldSession, pkt: WorldP
 }
 
 pub(crate) async fn qg_request_reward(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_quest::handle_quest_giver_request_reward_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -103,7 +104,7 @@ pub(crate) async fn qg_request_reward(session: &mut WorldSession, pkt: WorldPack
 }
 
 pub(crate) async fn qg_choose_reward(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_quest::handle_quest_giver_choose_reward_with_generator_like_cpp(
         session,
         generators.item.as_ref(),

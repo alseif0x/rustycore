@@ -492,7 +492,7 @@ async fn selected_resurrection_ghost_cast_rejects_external_original_caster() {
         observer,
         Position::new(1.0, 1.0, 0.0, 0.0),
     );
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let spawns = creature_spawn_catalogs(&fixture.session);
 
     let result = wow_world_spell::execute_server_triggered_spell_like_cpp(

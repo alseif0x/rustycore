@@ -572,7 +572,7 @@ async fn implicit_destination_selection_uses_cpp_effect_order_before_spell_go() 
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let _ = wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
         RepresentedHomebindLikeCpp {

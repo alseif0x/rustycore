@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::set_player_gold;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn active_difficulty_channeled_wrapper_fails_closed_before_charge() {
@@ -116,9 +117,7 @@ async fn trainer_wrapper_consumes_active_difficulty_effect_rows_like_cpp() {
         ));
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
 
     trainer_buy_spell(
         &mut fixture.session,
@@ -360,9 +359,7 @@ async fn active_difficulty_aura_restriction_fails_after_charge_like_cpp() {
     );
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
 
     trainer_buy_spell(
         &mut fixture.session,

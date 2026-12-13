@@ -10,7 +10,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, player_skill_records_loaded,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {

@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_shim_helpers_4::group_invite_policy;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
 use wow_packet::packets::movement::MovementInfo;
@@ -201,12 +202,12 @@ pub(crate) async fn accept_trade(session: &mut WorldSession, mut pkt: WorldPacke
     let Ok(packet) = wow_packet::packets::misc::AcceptTrade::read(&mut pkt) else {
         return;
     };
-    let generator = session.id_generators_for_test_like_cpp().item;
+    let generator = s12::id_gens(&session).item;
     wow_world_social::accept_trade_like_cpp(session, packet.state_index, generator).await;
 }
 
 pub(crate) async fn continue_pending_trade_commit(session: &mut WorldSession) {
-    let generator = session.id_generators_for_test_like_cpp().item;
+    let generator = s12::id_gens(&session).item;
     wow_world_social::continue_pending_trade_commit_like_cpp(session, generator).await;
 }
 

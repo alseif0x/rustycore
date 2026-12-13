@@ -87,7 +87,7 @@ async fn selected_full_ghost_wisp_go_preserves_native_flags_original_and_target_
                         },
                     ])));
                 fixture.session.set_creature_aggro_config_like_cpp(config);
-                let generators = fixture.session.id_generators_for_test_like_cpp();
+                let generators = s12::id_gens(&fixture.session);
                 let creatures = creature_spawn_catalogs(&fixture.session);
                 let target = fixture.player;
                 wow_world_spell::execute_server_triggered_spell_like_cpp(
@@ -145,7 +145,7 @@ async fn ordinary_server_full_cast_keeps_caller_go_metadata() {
     spell.effect_type = 0; // Source's NULL effect is inert, with no Aura application.
     spell.aura_type = None;
     install_spell_catalog(&mut fixture.session, [spell]);
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let creatures = creature_spawn_catalogs(&fixture.session);
     let target = fixture.player;
     let original_cast_id = ObjectGuid::new(6, 0xA22);

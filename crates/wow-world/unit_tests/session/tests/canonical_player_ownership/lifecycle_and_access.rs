@@ -17,7 +17,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_like_cpp() {
@@ -438,8 +437,8 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    session.set_represented_cinematic_like_cpp_for_test(Some(444));
-    session.set_represented_movie_like_cpp_for_test(Some(177));
+    s12::set_represented_cinematic_like_cpp_for_test(&mut session, Some(444));
+    s12::set_represented_movie_like_cpp_for_test(&mut session, Some(177));
     assert_eq!(rep_cinematic(&session), Some(444));
     assert_eq!(rep_movie(&session), Some(177));
 
@@ -477,8 +476,8 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
 
     assert_eq!(rep_cinematic(&session), None);
     assert_eq!(rep_movie(&session), None);
-    session.set_represented_cinematic_like_cpp_for_test(Some(1));
-    session.set_represented_movie_like_cpp_for_test(Some(2));
+    s12::set_represented_cinematic_like_cpp_for_test(&mut session, Some(1));
+    s12::set_represented_movie_like_cpp_for_test(&mut session, Some(2));
     crate::session::hub_mut(&mut session).complete_represented_cinematic_like_cpp();
     crate::session::hub_mut(&mut session).complete_represented_movie_like_cpp();
     assert_eq!(

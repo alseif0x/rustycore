@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 const AT_LOGIN_RESURRECT: u16 = 0x0100;
 
@@ -84,7 +85,7 @@ async fn native_resurrection_failure_returns_error_and_keeps_player_dead() {
         .expect("canonical Player with released-ghost aura");
     assert!(has_ghost);
     remove_ghost_spell_metadata(&mut session);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     let result = wow_world_entities::resurrect_player_like_cpp(
@@ -163,7 +164,7 @@ async fn native_resurrection_success_returns_ok_for_canonical_player() {
                 }
             })
             .unwrap();
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let creature_spawns = creature_spawn_catalogs(&session);
         let result = wow_world_entities::resurrect_player_like_cpp(
             &mut session,
@@ -236,7 +237,7 @@ async fn reclaim_resurrection_failure_keeps_corpse_and_dead_state() {
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
     set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     remove_ghost_spell_metadata(&mut session);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 
@@ -280,7 +281,7 @@ async fn reclaim_resurrection_success_still_converts_corpse() {
     let _corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
     set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 
@@ -348,7 +349,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
         Some(wow_data::ALLIANCE_GRAVEYARD_SAFE_LOC_ID_LIKE_CPP)
     );
     remove_ghost_spell_metadata(&mut session);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     wow_world_entities::send_spirit_resurrect(
@@ -406,7 +407,7 @@ async fn healer_resurrection_success_still_applies_durability_and_bones() {
         100,
         ItemUpdateState::Unchanged,
     );
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
 

@@ -502,7 +502,7 @@ async fn loot_money_coin_removed_uses_loot_object_like_cpp() {
 #[tokio::test]
 async fn loot_money_consumes_all_active_loot_views_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(4);
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     let player_guid = ObjectGuid::create_player(1, 42);
     let owner_one = test_creature_guid(19_025);
     let owner_two = test_creature_guid(19_026);
@@ -606,7 +606,7 @@ async fn loot_money_consumes_all_active_loot_views_like_cpp() {
 #[tokio::test]
 async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(5);
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_029);
     let quest_id = 12_530;
@@ -714,7 +714,7 @@ async fn loot_money_gain_completes_money_tracking_event_objective_like_cpp() {
 #[tokio::test]
 async fn loot_money_splits_corpse_gold_to_near_group_members_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(2);
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     let player_guid = ObjectGuid::create_player(1, 42);
     let other_guid = ObjectGuid::create_player(1, 43);
     let loot_guid = test_creature_guid(19_027);

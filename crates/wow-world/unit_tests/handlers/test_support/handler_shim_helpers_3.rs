@@ -4,8 +4,9 @@
 
 #![cfg(test)]
 
-use super::session_shim_helpers_4::creature_spawn_catalogs;
 use super::session_helpers::{item_guid_gen_for_bridge, item_valuation_catalogs};
+use super::session_shim_helpers_4::creature_spawn_catalogs;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -368,7 +369,7 @@ pub(crate) async fn under_map_damage(
     session: &mut WorldSession,
     movement_info: &MovementInfo,
 ) -> Option<MovementUnderMapDamageEvent> {
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     wow_world_entities::handle_under_map_like_cpp(
         session,
         movement_info,

@@ -18,7 +18,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     fall_information, release_char_login_claim, try_claim_char_login,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn character_login_claim_allows_only_one_live_session_like_cpp() {

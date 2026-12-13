@@ -192,7 +192,7 @@ async fn failed_exclusive_money_persistence_never_publishes_runtime_and_reopens_
     let player_guid = ObjectGuid::create_player(1, 5_012);
     session.set_player_guid(Some(player_guid));
     set_player_gold(&mut session, 100);
-    session.set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut session, false);
     let tracker = loot_money_tracker(&session);
 
     assert_eq!(
@@ -763,7 +763,7 @@ fn represented_explored_zones_load_preserves_canonical_snapshot_like_cpp() {
         0,
     );
 
-    let player = session.initial_player_fixture_like_cpp().unwrap();
+    let player = s12::initial_player_fixture_like_cpp(&session).unwrap();
     assert_eq!(
         player.explored_zones_block_like_cpp(0),
         Some(0x0000_0002_0000_0001)

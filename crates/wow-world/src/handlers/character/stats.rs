@@ -21,19 +21,4 @@ impl WorldSession {
         let (inventory, hub) = crate::session::split_inventory_mut(self);
         wow_world_inventory::stats_application_cx_from_hub_like_cpp(hub, inventory)
     }
-
-    /// C++ `Player::Create` -> `InitStatsForLevel`/`UpdateMaxHealth`: the
-    /// creation body moved to the `wow-world-character` owner
-    /// (#1263 F5); the character scenarios still call this entry point.
-    #[cfg(test)]
-    pub(super) fn player_stat_system_projection_like_cpp(
-        &mut self,
-        race: u8,
-        class: u8,
-        level: u8,
-        gear: &RepresentedPlayerGearStatsLikeCpp,
-    ) -> Option<PlayerStatSystemProjectionLikeCpp> {
-        self.stats_application_cx_like_cpp()
-            .player_stat_system_projection_like_cpp(race, class, level, gear)
-    }
 }

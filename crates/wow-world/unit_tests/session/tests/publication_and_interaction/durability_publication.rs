@@ -16,7 +16,7 @@ fn native_durability_values_are_owner_only_batched_before_player_and_consumed_on
             configure_dynamic_object_values_snapshot_session_like_cpp(
                 session, &canonical, guid, 571, 0,
             );
-            assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+            assert!(s12::adopt_player(&mut *session));
         }
         peer.core.client_visible_guids_like_cpp.insert(owner_guid);
         owner
@@ -174,7 +174,7 @@ fn native_durability_delivery_rechecks_current_item_and_owner_handle() {
             571,
             0,
         );
-        assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+        assert!(s12::adopt_player(&mut session));
         with_owned_player_mut(&session, |player| {
             let mut item = wow_entities::Item::default();
             item.object_mut().create(item_guid);

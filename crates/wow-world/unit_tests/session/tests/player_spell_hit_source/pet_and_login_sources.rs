@@ -5,7 +5,6 @@ use crate::handlers::test_support::session_helpers::update_area_rep;
 use crate::handlers::test_support::session_helpers::{
     complete_player_quest_status_auth_load, record_rep_rewarded_quest_row,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_spell_hit_source_authority_requires_locked_complete_battle_pet_slots_like_cpp() {

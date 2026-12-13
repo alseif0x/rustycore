@@ -78,7 +78,7 @@ async fn stored_item_money_worker_requires_and_uses_the_typed_persistence_port_l
     let player_guid = ObjectGuid::create_player(1, 501);
     let item_guid = ObjectGuid::create_item(1, 502);
     session.set_player_guid(Some(player_guid));
-    session.clear_loot_money_persistence_test_result_like_cpp();
+    s12::clear_loot_money_persistence_test_result_like_cpp(&mut session);
 
     assert!(
         session
@@ -747,10 +747,10 @@ async fn production_registered_loot_money_consumer_routes_through_the_applicatio
     install_active_item_loot_completion_fixture_like_cpp(&mut session, player_guid, owner_guid, 7);
     // The application-owned stored-Item worker is the only implementation of
     // the durable half of this path; this hook is the one it reads.
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
 
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-    catalogs.id_generators = Arc::new(session.id_generators_for_test_like_cpp());
+    catalogs.id_generators = Arc::new(s12::id_gens(&session));
     (entry.handler)(&mut session, &catalogs, loot_money_packet()).await;
 
     assert_eq!(

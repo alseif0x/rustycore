@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::DeathState;
 use wow_entities::PlayerDeathOperationContext;
 use wow_world_entities::PlayerMovementHostLikeCpp;
@@ -114,7 +115,7 @@ async fn native_damage_runs_death_body_before_health_publication_and_can_release
     };
     let _ = sent_opcodes(&send);
     let _ = sent_opcodes(&realm);
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let event = wow_world_entities::handle_fall_like_cpp(
         &mut session,
         &movement,
@@ -307,7 +308,7 @@ async fn native_damage_creature_kill_wear_uses_realm_and_skips_battleground() {
                 })
                 .expect("canonical Player exists");
         }
-        let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+        let item_guid_generator = s12::id_gens(&session).item;
         let result = PlayerMovementHostLikeCpp::apply_native_player_damage_like_cpp(
             &mut session,
             1_000,
@@ -357,7 +358,7 @@ async fn native_damage_preserves_native_width_and_does_not_require_death_catalog
  {
     let (mut session, send, realm, guid) = live_player(94_002);
     session.core.item_guid_generator_like_cpp = None;
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let before = u64::from(u32::MAX) + 100;
     session
         .core
@@ -403,7 +404,7 @@ async fn native_damage_preserves_native_width_and_does_not_require_death_catalog
 async fn native_damage_failure_retains_operation_and_defers_save_without_publishing_damage_success()
 {
     let (mut session, send, realm, guid) = live_player(94_003);
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {

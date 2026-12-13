@@ -55,7 +55,7 @@ use wow_core::ObjectGuid;
 use wow_data::{PlayerCreateInfoLikeCpp, PlayerCreatePositionLikeCpp};
 // Test-only: its production caller moved to `wow-world-character` (#1263 F5, #1363 A5).
 #[cfg(test)]
-use wow_data::{CurrencyTypesStore, ItemExtendedCostStore, PlayerStatSystemProjectionLikeCpp};
+use wow_data::{CurrencyTypesStore, ItemExtendedCostStore};
 pub(crate) use wow_world_inventory::ExtendedCostItemTurninChange;
 // Test-only types whose production users moved to `wow-world-inventory`.
 #[cfg(test)]

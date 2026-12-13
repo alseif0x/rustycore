@@ -6,6 +6,7 @@
 //! C++ `OnPlayerSpellCast` is not raised for it.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[derive(Default)]
 struct CastProbe {
@@ -26,7 +27,7 @@ impl wow_module_api::PlayerModule for CastProbe {
 async fn the_innkeeper_bind_cast_raises_no_spell_cast() {
     let (mut session, instance_rx, canonical) = make_bank_slot_session(16);
     insert_bank_test_player_in_world(&session, &canonical);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(
         crate::canonical_player_access::configure_canonical_player_vitals_for_test(
             &canonical,

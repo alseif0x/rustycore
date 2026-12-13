@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 fn alliance_faction_templates_for_auction_like_cpp()
 -> Arc<wow_data::progression_rewards::FactionTemplateStore> {
@@ -144,7 +145,7 @@ async fn binder_activate_sets_current_homebind_and_sends_bind_packets_like_cpp()
     // handle, HandleBinderActivateOpcode returns early for a caster that is not
     // alive, and the interaction reaction check fails closed without a faction
     // template, so this fixture installs all three like production does.
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(
         crate::canonical_player_access::configure_canonical_player_vitals_for_test(
             &canonical,
@@ -775,7 +776,7 @@ async fn gossip_select_trainer_only_source_opens_resolved_trainer_without_close_
     const FEIGN_SLOT: u8 = 21;
     let (mut session, send_rx, canonical) = make_bank_slot_session(4);
     insert_bank_test_player_in_world(&session, &canonical);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let guid = creature_guid(2_456, 513);
     insert_banker_creature(&canonical, guid, NPCFlags1::TRAINER.bits());
     session.set_trainer_store_like_cpp(Arc::new(

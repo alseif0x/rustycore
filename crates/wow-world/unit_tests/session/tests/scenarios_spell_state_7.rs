@@ -416,7 +416,7 @@ async fn creature_apply_aura_retains_cast_provenance_on_the_canonical_unit_like_
     session.core.player_guid = Some(player_guid);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
         creature_guid,

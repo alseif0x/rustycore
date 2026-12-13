@@ -94,7 +94,7 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, source_position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     for (slot, spell_id, flags) in [
         (
@@ -279,7 +279,7 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_session_player_health(&mut session, 100, 100);
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     crate::native_death_test_fixtures::prepare(&mut session);
@@ -364,7 +364,7 @@ async fn spell_stuck_kills_from_category_only_cooldown_at_native_u64_health_like
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 7);
     crate::native_death_test_fixtures::prepare(&mut session);
     mark_spell_cooldowns_loaded(&mut session);
@@ -449,7 +449,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_session_player_health(&mut session, 0, 100);
     mutate_canonical_player(&session, |player| {
         player
@@ -507,7 +507,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_session_player_health(&mut session, 100, 100);
     let _ = wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
@@ -563,7 +563,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&disabled_canonical, player_guid, position, 571, 0);
-    assert!(disabled_session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut disabled_session));
     set_session_player_health(&mut disabled_session, 100, 100);
     let _ = wow_world_spell::set_represented_homebind_like_cpp(
         &mut disabled_session,

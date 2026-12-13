@@ -10,7 +10,6 @@ use crate::handlers::test_support::session_helpers::{
     add_rep_xp_rest_bonus, apply_far_sight, mutate_canonical_player_by_guid, rep_xp_rest_state,
     rep_xp_rest_threshold,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_attack_uses_canonical_invisibility_detection_like_cpp() {

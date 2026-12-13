@@ -694,7 +694,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, source_position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let cast = SpellCastState {
         spell_id: 61_810,
         target_guid: player_guid,

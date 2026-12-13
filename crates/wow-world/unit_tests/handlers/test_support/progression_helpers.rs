@@ -6,6 +6,7 @@
 
 use super::session_helpers::item_guid_gen_for_bridge;
 use super::session_helpers::{kill_credit_criteria_tree_with_gen, killed_player_credit_with_gen};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -65,7 +66,7 @@ pub(crate) fn replace_rest_state(
 
 pub(crate) fn set_xp_rest_bonus(session: &mut WorldSession, rest_bonus: f32) -> u8 {
     if session.core.player_handle_like_cpp.is_none() {
-        return session.fixture_set_xp_rest_bonus_like_cpp(rest_bonus);
+        return s12::fixture_set_xp_rest_bonus_like_cpp(session, rest_bonus);
     }
     let at_max = crate::session::hub_ref(session).player_is_at_configured_max_level_like_cpp();
     let raf = session.represented_recruit_a_friend_xp_rest_state_applies_like_cpp();
@@ -83,7 +84,7 @@ pub(crate) fn apply_offline_rest_bonus(
     now_secs: u64,
     was_logout_resting: bool,
 ) -> f32 {
-    let policy = session.player_rest_rate_policy_for_test_like_cpp();
+    let policy = s12::player_rest_rate_policy_for_test_like_cpp(&session);
     session.apply_offline_xp_rest_bonus_with_policy_like_cpp(
         &policy,
         logout_time_secs,
@@ -93,7 +94,7 @@ pub(crate) fn apply_offline_rest_bonus(
 }
 
 pub(crate) fn update_online_rest_bonus(session: &mut WorldSession, now_secs: u64) -> (f32, u8) {
-    let policy = session.player_rest_rate_policy_for_test_like_cpp();
+    let policy = s12::player_rest_rate_policy_for_test_like_cpp(&session);
     session.update_represented_online_xp_rest_bonus_with_policy_like_cpp(&policy, now_secs)
 }
 
@@ -102,7 +103,7 @@ pub(crate) fn tick_online_rest_bonus_roll(
     now_secs: u64,
     update_roll_passed: bool,
 ) {
-    let policy = session.player_rest_rate_policy_for_test_like_cpp();
+    let policy = s12::player_rest_rate_policy_for_test_like_cpp(&session);
     session.tick_represented_online_xp_rest_bonus_with_roll_and_policy_like_cpp(
         &policy,
         now_secs,
@@ -152,7 +153,7 @@ pub(crate) async fn kill_credit_criteria_tree(session: &mut WorldSession, criter
 
 pub(crate) fn set_xp_table(session: &mut WorldSession, table: Arc<Vec<u32>>) {
     session.catalogs.player_xp_table = Some(table);
-    let catalogs = session.progression_catalogs_for_test_like_cpp();
+    let catalogs = s12::progression_catalogs_for_test_like_cpp(&session);
     crate::session::hub_mut(session).refresh_next_level_xp_with_catalogs_like_cpp(&catalogs);
 }
 
@@ -191,7 +192,7 @@ pub(crate) fn clear_skill_tombstones(session: &mut WorldSession) {
 }
 
 pub(crate) fn apply_first_login_reputation(session: &mut WorldSession) -> usize {
-    let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
+    let player_bootstrap = s12::player_bootstrap_catalogs_for_test_like_cpp(&session);
     crate::session::hub_mut(session)
         .apply_represented_first_login_reputation_with_catalogs_like_cpp(&player_bootstrap)
 }

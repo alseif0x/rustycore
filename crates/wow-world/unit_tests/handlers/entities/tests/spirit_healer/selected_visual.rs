@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 use wow_core::guid::HighGuid;
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
@@ -115,7 +116,7 @@ async fn cast_server_triggered_sickness(
     session: &mut WorldSession,
     metadata: wow_entities::SpellCastMetadata,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     let player_guid = session.player_guid().expect("canonical Player GUID");
     wow_world_spell::execute_server_triggered_spell_like_cpp(

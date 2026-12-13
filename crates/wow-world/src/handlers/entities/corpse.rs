@@ -15,21 +15,6 @@ use wow_constants::ConditionType;
 mod host;
 
 impl crate::session::WorldSession {
-    #[cfg(test)]
-    pub(crate) async fn handle_request_cemetery_list(&mut self, pkt: wow_packet::WorldPacket) {
-        let store = self
-            .catalogs
-            .graveyard_store()
-            .cloned()
-            .unwrap_or_else(|| std::sync::Arc::new(wow_data::GraveyardStore::default()));
-        wow_world_entities::handle_request_cemetery_list_with_catalog_like_cpp(
-            self,
-            store.as_ref(),
-            pkt,
-        )
-        .await;
-    }
-
     pub(super) fn graveyard_conditions_meet_like_cpp(
         &mut self,
         conditions_ref: &wow_data::ConditionsReference,

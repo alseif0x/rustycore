@@ -4,12 +4,13 @@
 
 use super::*;
 use crate::canonical_creature_fixtures::{self as fixtures, CanonicalCreatureFixtureLikeCpp as _};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 pub(super) fn seed_represented_feign_death_like_cpp(session: &mut WorldSession, slot: u8) {
     let player_guid = session.player_guid().expect("player guid");
     // Callers may already own the Player before preparing a gossip menu.
     if session.core.player_handle_like_cpp.is_none() {
-        assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+        assert!(s12::adopt_player(session));
     }
     assert!(
         mutate_canonical_player(&session, |player| {

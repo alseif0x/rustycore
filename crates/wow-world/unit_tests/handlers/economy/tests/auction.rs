@@ -4,6 +4,7 @@
 //! auction capability handler tests.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::{
     RepresentedAuctionPlaceBidLikeCpp, RepresentedAuctionRemoveItemLikeCpp,
     RepresentedAuctionReplicateRequestLikeCpp, RepresentedAuctionSellItemLikeCpp,
@@ -79,7 +80,7 @@ async fn auction_hello_request_uses_auctioneer_faction_and_rejects_invalid_reque
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_player_faction_template(&mut session, 1);
     let alliance = FactionMasks::ALLIANCE.bits();
     session.set_faction_template_store(Arc::new(
@@ -164,7 +165,7 @@ async fn auction_place_bid_records_request_after_auctioneer_gate_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,
@@ -227,7 +228,7 @@ async fn auction_place_bid_rejects_missing_auctioneer_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     auction_place_bid(
         &mut session,
@@ -269,7 +270,7 @@ async fn auction_remove_item_records_request_after_auctioneer_gate_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,
@@ -329,7 +330,7 @@ async fn auction_remove_item_rejects_missing_auctioneer_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     auction_remove_item(
         &mut session,
@@ -371,7 +372,7 @@ async fn auction_sell_item_records_request_after_available_gates_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,
@@ -489,7 +490,7 @@ async fn auction_sell_item_marks_invalid_runtime_after_auctioneer_gate_like_cpp(
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,
@@ -560,7 +561,7 @@ async fn auction_replicate_items_records_request_after_auctioneer_gate_like_cpp(
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,
@@ -626,7 +627,7 @@ async fn auction_replicate_items_rejects_missing_auctioneer_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     auction_replicate_items(
         &mut session,

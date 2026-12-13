@@ -23,7 +23,7 @@ fn fixture(counter: i64, body_position: Position) -> Fixture {
         0,
     ));
     add_canonical_test_player_on_map(&manager, player_guid, body_position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let mut fixture = Fixture {
         session,
         manager,

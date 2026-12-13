@@ -20,7 +20,7 @@ impl WorldSession {
 
     #[cfg(test)]
     pub(crate) async fn tick_pending_spell_cast_request_like_cpp(&mut self) {
-        let generators = self.id_generators_for_test_like_cpp();
+        let generators = crate::handlers::test_support::session_shim_helpers_12::id_gens(self);
         let creature_spawn_catalogs =
             crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         self.tick_pending_spell_cast_request_with_generator_like_cpp(

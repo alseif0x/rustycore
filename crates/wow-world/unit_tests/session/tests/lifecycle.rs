@@ -9,7 +9,6 @@ use crate::handlers::test_support::session_helpers::{
     release_char_login_claim, try_claim_char_login,
 };
 use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 /// One character, one live login: a second session cannot claim it while the
 /// first still holds it, and the claim returns after an explicit release.

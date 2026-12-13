@@ -734,7 +734,7 @@ async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_c
     fall_land.position.z = 100.0;
     fall_land.jump.fall_time = 1_500;
 
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let fall = wow_world_entities::handle_fall_like_cpp(
         &mut session,
         &fall_land,
@@ -802,7 +802,7 @@ async fn fall_death_applies_item_durability_loss_message_like_cpp() {
     fall_land.position.z = 100.0;
     fall_land.jump.fall_time = 1_500;
 
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(&session).item;
     let fall = wow_world_entities::handle_fall_like_cpp(
         &mut session,
         &fall_land,

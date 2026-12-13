@@ -65,7 +65,7 @@ async fn quest_giver_status_multiple_visible_gameobject_starter_uses_go_relation
     attach_map_manager(&mut session, manager);
     mark_visible_gameobject_questgiver(&mut session, guid);
 
-    session.handle_quest_giver_status_multiple_query().await;
+    s12::handle_quest_giver_status_multiple_query(&mut session).await;
 
     assert_eq!(
         recv_status_multiple(&send_rx),

@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::{
     get_inv_item_by_guid, insert_inv_item, insert_inv_item_obj, set_account_mounts,
     set_loaded_identity, set_player_mounted,
 };
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::RepresentedAuctionPlaceBidLikeCpp;
 use wow_constants::InventoryResult;
 use wow_constants::unit::NPCFlags1;
@@ -618,7 +619,7 @@ async fn auction_place_bid_marks_copper_amount_rejected_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_auctioneer_for_misc_test(
         &canonical,
         auctioneer,

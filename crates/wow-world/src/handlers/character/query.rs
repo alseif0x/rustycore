@@ -75,25 +75,6 @@ impl WorldSession {
     /// stores implemented here may answer Valid; missing typed storage follows
     /// the C++ Invalid branch and lets the client use its local DB2 cache.
 
-    #[cfg(test)]
-    pub(crate) async fn handle_quest_giver_status_multiple_query(&mut self) {
-        let catalogs = self.session_handler_catalogs_for_test_like_cpp();
-        self.handle_quest_giver_status_multiple_query_with_catalog_like_cpp(
-            catalogs.quest_info.as_ref(),
-        )
-        .await;
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn handle_quest_giver_status_tracked_query(&mut self, pkt: WorldPacket) {
-        let catalogs = self.session_handler_catalogs_for_test_like_cpp();
-        self.handle_quest_giver_status_tracked_query_with_catalog_like_cpp(
-            catalogs.quest_info.as_ref(),
-            pkt,
-        )
-        .await;
-    }
-
     /// Handle CMSG_QUEST_GIVER_STATUS_MULTIPLE_QUERY — client asks quest status for visible questgivers.
     ///
     /// C++ anchors:

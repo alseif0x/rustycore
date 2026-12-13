@@ -59,7 +59,7 @@ async fn loot_money_criteria_gate_and_base_share_belong_to_each_recipient() {
             .with_owned_player_mut_like_cpp(|p| p.set_game_master_like_cpp(restricted_local))
             .unwrap();
         install_group_loot_group(&mut first, first_guid, second_guid);
-        first.clear_loot_money_persistence_test_result_like_cpp();
+        s12::clear_loot_money_persistence_test_result_like_cpp(&mut first);
         set_group_loot_money_port(
             &mut first,
             Arc::new(GroupLootMoneyPortFixtureLikeCpp {

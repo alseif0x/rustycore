@@ -616,7 +616,7 @@ fn canonical_player_logout_cleanup_removes_player_before_session_inventory_like_
         insert_inv_item_obj(&mut session, item);
 
         insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-        assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+        assert!(s12::adopt_player(&mut session));
 
         assert!(
             canonical

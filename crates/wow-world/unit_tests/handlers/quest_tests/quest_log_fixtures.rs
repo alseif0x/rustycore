@@ -45,8 +45,7 @@ fn ensure_native_quest_log_player_owner_like_cpp(session: &mut WorldSession, map
         {
             set_loaded_player_name(session, "QuestLogFixture".to_owned());
         }
-        let player = session
-            .initial_player_fixture_like_cpp()
+        let player = s12::initial_player_fixture_like_cpp(&session)
             .expect("quest fixture Player identity and position");
         manager
             .lock()
@@ -56,7 +55,7 @@ fn ensure_native_quest_log_player_owner_like_cpp(session: &mut WorldSession, map
             .insert_map_object_record(wow_entities::MapObjectRecord::new_player(player).unwrap())
             .unwrap();
     }
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
 }
 
 pub(super) fn install_native_quest_log_player_like_cpp(session: &mut WorldSession) {
@@ -193,7 +192,7 @@ fn attach_map_manager_like_cpp(session: &mut WorldSession, mut manager: wow_map:
             .unwrap();
     }
     session.set_canonical_map_manager(std::sync::Arc::new(std::sync::Mutex::new(manager)));
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
 }
 
 fn ensure_quest_log_map_player_like_cpp(session: &mut WorldSession) {
@@ -222,7 +221,7 @@ fn ensure_quest_log_map_player_like_cpp(session: &mut WorldSession) {
         .map_mut()
         .insert_map_object_record(wow_entities::MapObjectRecord::new_player(player).unwrap())
         .unwrap();
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
 }
 
 pub(super) fn insert_player_quest_status_fixture_like_cpp(

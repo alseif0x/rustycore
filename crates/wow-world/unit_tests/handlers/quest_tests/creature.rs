@@ -131,7 +131,7 @@ async fn quest_giver_status_multiple_visible_canonical_creature_starter_sends_av
     attach_map_manager(&mut session, manager);
     mark_visible(&mut session, guid);
 
-    session.handle_quest_giver_status_multiple_query().await;
+    s12::handle_quest_giver_status_multiple_query(&mut session).await;
 
     assert_eq!(
         recv_status_multiple(&send_rx),

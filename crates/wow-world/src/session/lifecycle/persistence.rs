@@ -67,7 +67,7 @@ impl WorldSession {
     /// the same entry point as the production callers.
     #[cfg(test)]
     pub(crate) async fn save_current_player_to_db_like_cpp(&mut self) -> PlayerSaveOutcomeLikeCpp {
-        let generators = self.id_generators_for_test_like_cpp();
+        let generators = crate::handlers::test_support::session_shim_helpers_12::id_gens(self);
         wow_world_lifecycle::save_current_player_to_db_with_generator_like_cpp(
             self,
             generators.item.as_ref(),

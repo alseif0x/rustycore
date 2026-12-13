@@ -6,6 +6,7 @@ use super::{
 use crate::handlers::test_support::session_helpers::{
     session_player_pos, set_loaded_identity, set_loaded_player_name, set_player_pos,
 };
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::WorldSession;
 use crate::session::directory::PlayerRegistry;
 use std::sync::Arc;
@@ -150,7 +151,7 @@ pub(crate) fn install_represented_party(
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
     receiver_session.register_in_player_registry();
-    assert!(receiver_session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut receiver_session));
     // Production `Player::LoadFromDB` builds the canonical Player with the
     // character's identity, and later registry movement publications read
     // `player_level_like_cpp`. Apply the session's loaded identity after

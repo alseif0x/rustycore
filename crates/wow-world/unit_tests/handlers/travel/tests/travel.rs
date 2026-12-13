@@ -6,6 +6,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::pending_teleport;
 use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_pending_teleport};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_packet::packets::misc::ERR_TAXITOOFARAWAY_LIKE_CPP;
 use wow_world_core::session::RepresentedActivateTaxiLikeCpp;
 
@@ -16,9 +17,7 @@ async fn world_port_response_ignores_ack_without_far_teleport_semaphore_like_cpp
     assert!(set_pending_teleport(&mut session, Some((0, destination))));
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_world_port_response(WorldPacket::new_empty())
-        .await;
+    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert_eq!(session.state(), crate::session::SessionState::Transfer);
@@ -91,7 +90,7 @@ async fn far_teleport_self_create_projects_native_quest_log_and_live_self_res_sp
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -271,7 +270,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
@@ -328,9 +327,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_world_port_response(WorldPacket::new_empty())
-        .await;
+    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(pending_teleport(&session), None);
     assert!(!crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
@@ -491,7 +488,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
         0,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(crate::handlers::test_support::complete_trait_load(
         &mut session,
         [],
@@ -509,9 +506,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_world_port_response(WorldPacket::new_empty())
-        .await;
+    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
@@ -652,7 +647,7 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(crate::handlers::test_support::complete_trait_load(
         &mut session,
         [],
@@ -662,9 +657,7 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_world_port_response(WorldPacket::new_empty())
-        .await;
+    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
 
     assert!(
         rep_using_pvp_item_levels(&session),
@@ -702,7 +695,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
         30,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(crate::handlers::test_support::complete_trait_load(
         &mut session,
         [],
@@ -713,9 +706,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
 
-    session
-        .handle_world_port_response(WorldPacket::new_empty())
-        .await;
+    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
 
     assert!(
         !rep_using_pvp_item_levels(&session),

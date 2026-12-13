@@ -852,7 +852,7 @@ async fn quest_giver_status_multiple_skips_missing_player_item_and_non_questgive
         .world_entities
         .insert_represented_gameobject_use_state_for_test_like_cpp(non_questgiver_go, state);
 
-    session.handle_quest_giver_status_multiple_query().await;
+    s12::handle_quest_giver_status_multiple_query(&mut session).await;
 
     assert_eq!(
         recv_status_multiple(&send_rx),

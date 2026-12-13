@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 use wow_core::guid::HighGuid;
 use wow_data::spell::aura_types::{
@@ -444,7 +445,7 @@ async fn selected_full_server_sickness_publishes_implicit_caster_unit_target() {
     .await;
     let _packet_peer = keep_recovery_input_open(&mut session);
     super::prepare_recovered_player_for_selected_cast_like_cpp(&mut session);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
 
     wow_world_spell::execute_server_triggered_spell_like_cpp(

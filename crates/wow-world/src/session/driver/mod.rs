@@ -366,25 +366,25 @@ impl WorldSession {
             .unwrap_or_default();
         let catalogs = SessionHandlerCatalogsLikeCpp {
             object_mgr: catalogs,
-            area_triggers: Arc::new(self.area_trigger_catalogs_for_test_like_cpp()),
+            area_triggers: Arc::new(crate::handlers::test_support::session_shim_helpers_12::area_trigger_catalogs_for_test_like_cpp(self)),
             player_grid_loader: empty_catalogs.player_grid_loader,
             item_valuation: Arc::new(self.catalogs.item_valuation_catalogs_for_test_like_cpp()),
-            player_bootstrap: Arc::new(self.player_bootstrap_catalogs_for_test_like_cpp()),
-            player_rest_rates: Arc::new(self.player_rest_rate_policy_for_test_like_cpp()),
+            player_bootstrap: Arc::new(crate::handlers::test_support::session_shim_helpers_12::player_bootstrap_catalogs_for_test_like_cpp(self)),
+            player_rest_rates: Arc::new(crate::handlers::test_support::session_shim_helpers_12::player_rest_rate_policy_for_test_like_cpp(self)),
             creature_spawns: Arc::new(
                 crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self),
             ),
-            progression: Arc::new(self.progression_catalogs_for_test_like_cpp()),
+            progression: Arc::new(crate::handlers::test_support::session_shim_helpers_12::progression_catalogs_for_test_like_cpp(self)),
             battle_pet_trainer_selection: self
                 .fixtures
                 .pets
                 .battle_pet_selection_store_like_cpp()
                 .cloned()
                 .unwrap_or(empty_catalogs.battle_pet_trainer_selection),
-            chat_policy: Arc::new(self.chat_policy_catalogs_for_test_like_cpp()),
+            chat_policy: Arc::new(crate::handlers::test_support::session_shim_helpers_12::chat_policy_catalogs_for_test_like_cpp(self)),
             group_invite_policy: Arc::new(self.config.group_invite_policy_for_test_like_cpp()),
             trade_policy: empty_catalogs.trade_policy,
-            support_feature_policy: Arc::new(self.support_feature_policy_for_test_like_cpp()),
+            support_feature_policy: Arc::new(crate::handlers::test_support::session_shim_helpers_12::support_feature_policy_for_test_like_cpp(self)),
             player_regeneration_rates: empty_catalogs.player_regeneration_rates,
             bank_bag_slot_prices: self
                 .catalogs
@@ -434,7 +434,7 @@ impl WorldSession {
                 .unwrap_or(empty_catalogs.tact_keys),
             hotfixes: empty_catalogs.hotfixes,
             modules: Arc::clone(self.module_hooks.registry_like_cpp()),
-            id_generators: Arc::new(self.id_generators_for_test_like_cpp()),
+            id_generators: Arc::new(crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(self)),
         };
         catalogs
     }

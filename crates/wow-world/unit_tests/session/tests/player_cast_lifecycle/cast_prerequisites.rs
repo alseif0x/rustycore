@@ -49,7 +49,7 @@ fn category_entry(id: u32, max_charges: i8, charge_recovery_time: i32) -> SpellC
 }
 
 async fn tick_active_cast(session: &mut WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,

@@ -348,7 +348,7 @@ async fn creature_cast_target_dest_home_keeps_creature_destination_like_cpp() {
             .unwrap();
     }
     session.set_canonical_map_manager(canonical);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let explicit_transport_offset = Position::new(5.0, -3.0, 2.0, 0.25);
     assert_eq!(
         transport_dest_world_pos(&session, transport_guid, explicit_transport_offset,),
@@ -437,7 +437,7 @@ async fn creature_cast_db_destination_without_row_keeps_effective_caster_like_cp
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     exec_spell_vtm(
         &mut session,

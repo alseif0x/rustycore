@@ -295,7 +295,7 @@ async fn map_send_object_updates_exposes_quest_log_to_current_group_members_like
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     let mut group = GroupInfo::new(viewer_guid);
     assert!(group.add_member(source_guid));

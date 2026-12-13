@@ -93,12 +93,10 @@ fn rest_accrual_matches_previous_online_and_offline_routes_on_active_and_detache
                     };
                     with_owned_player_mut(&session, prepare).unwrap();
                     let expected_return = if online {
-                        session.fixture_update_online_xp_rest_bonus_like_cpp(&policy, now)
+                        s12::update_online_rest(&mut session, &policy, now)
                     } else {
                         (
-                            session.fixture_apply_offline_xp_rest_bonus_like_cpp(
-                                &policy, start, now, resting,
-                            ),
+                            s12::apply_offline_rest(&mut session, &policy, start, now, resting),
                             0,
                         )
                     };
@@ -196,11 +194,10 @@ fn native_rest_bonus_set_and_add_match_previous_projection_for_active_and_detach
                         )
                     };
                     with_owned_player_mut(&session, prepare).unwrap();
-                    let expected_mask = session.fixture_set_xp_rest_bonus_like_cpp(if add {
-                        0.5 + bonus
-                    } else {
-                        bonus
-                    });
+                    let expected_mask = s12::fixture_set_xp_rest_bonus_like_cpp(
+                        &mut session,
+                        if add { 0.5 + bonus } else { bonus },
+                    );
                     let expected = with_owned_player(&session, projection).unwrap();
                     with_owned_player_mut(&session, prepare).unwrap();
                     let mask = if add {

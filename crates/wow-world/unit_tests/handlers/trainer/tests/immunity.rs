@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::set_player_gold;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn wrapper_with_missing_live_aura_metadata_fails_before_charge_or_publication() {
@@ -293,9 +294,7 @@ async fn wrapper_immunity_aura_preserves_its_creation_difficulty_like_cpp() {
         .set_spell_acquisition_static_authority_like_cpp([wrapper_id], []);
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
     seed_unclassified_active_aura(&mut fixture.session, 2);
 
     trainer_buy_spell(

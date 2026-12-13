@@ -3,6 +3,7 @@
 //! Split out of the inline test module under #624; behaviour unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 pub(super) fn make_session() -> (crate::session::WorldSession, flume::Receiver<Vec<u8>>) {
     let (_pkt_tx, pkt_rx) = flume::bounded(100);
@@ -72,7 +73,7 @@ pub(super) fn install_canonical_player(
         0,
     ));
     add_canonical_test_player_on_map(canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
     session.set_player_moved_unit_guid_like_cpp(player_guid);
     session.set_creature_aggro_config_like_cpp(crate::session::CreatureAggroConfigLikeCpp {
         spell_x_spell_visual_store: Some(Arc::new(wow_data::SpellXSpellVisualStore::from_entries(

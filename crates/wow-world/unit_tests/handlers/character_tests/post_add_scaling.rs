@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn worldport_scales_items_only_after_post_add_initialization() {
@@ -199,7 +200,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             assert!(
                 tokio::time::timeout(
                     std::time::Duration::from_millis(50),
-                    session.handle_world_port_response(WorldPacket::new_empty()),
+                    s12::handle_world_port_response(&mut session, WorldPacket::new_empty()),
                 )
                 .await
                 .is_err()
@@ -211,9 +212,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             session.kick("controlled worldport cancellation before disconnect save");
             crate::handlers::test_support::session_shim_helpers_11::save_disconnect_player_to_db_like_cpp(&mut session).await;
         } else {
-            session
-                .handle_world_port_response(WorldPacket::new_empty())
-                .await;
+            s12::handle_world_port_response(&mut session, WorldPacket::new_empty()).await;
         }
         if closure == OutputClosure::SelectedAuraUnavailable {
             assert_eq!(session.state(), crate::session::SessionState::Disconnecting);

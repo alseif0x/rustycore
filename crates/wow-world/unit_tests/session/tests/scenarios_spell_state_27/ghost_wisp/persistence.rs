@@ -645,7 +645,7 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
             .set_death_state(wow_constants::DeathState::Dead);
     })
     .expect("canonical Player");
-    let generators = resurrected.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&resurrected.session);
     let creature_spawns = creature_spawn_catalogs(&resurrected.session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut resurrected.session,

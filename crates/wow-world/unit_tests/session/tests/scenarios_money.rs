@@ -244,7 +244,7 @@ async fn money_changed_loss_marks_complete_money_objective_incomplete_like_cpp()
 #[tokio::test]
 async fn tracking_event_reward_money_drains_money_objective_queue_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     let player_guid = ObjectGuid::create_player(1, 42);
     let reward_quest_id = 12_508;
     let money_objective_quest_id = 12_509;
@@ -571,7 +571,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
 
     assert_eq!(resolved_money(&session), None);
     assert!(!set_player_gold(&mut session, 1));
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     assert_eq!(
         session
             .mutate_and_persist_player_gold_exclusive_like_cpp(|money| money + 10)
@@ -699,7 +699,7 @@ fn player_currency_vendor_add_caps_and_marks_state_like_cpp() {
 #[tokio::test]
 async fn loot_money_consumes_only_current_active_loot_like_cpp() {
     let (mut session, _, send_rx) = make_session();
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     let player_guid = ObjectGuid::create_player(1, 42);
     let active_guid = test_creature_guid(19_001);
     let inactive_guid = test_creature_guid(19_002);

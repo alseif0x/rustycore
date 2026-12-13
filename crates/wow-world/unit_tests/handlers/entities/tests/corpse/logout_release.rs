@@ -1,6 +1,7 @@
 //! Native death release belongs to LogoutPlayer, before its single final save.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::future::Future;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -47,7 +48,7 @@ async fn finalize_with_writer(
     output: &flume::Receiver<Vec<u8>>,
     graveyards: &wow_data::GraveyardStore,
 ) -> (wow_world_lifecycle::FinalizationReport, Vec<Vec<u8>>, usize) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let fence = wow_network::SocketWriteFenceLikeCpp::default();
     session
@@ -252,7 +253,7 @@ async fn death_release_requires_catalogs_only_when_the_native_timer_is_running()
                 }
             })
             .unwrap();
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let report = wow_world_application::finalize_session_with_generator_like_cpp(
             &mut session,
             Mode::Disconnect,
@@ -281,7 +282,7 @@ async fn not_yet_due_logout_timer_does_not_release_or_start_finalization() {
     session
         .lifecycle
         .set_logout_start_time_like_cpp(wow_entities::game_time_secs_like_cpp() + 3_600);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     wow_world_application::run_logout_timer_with_catalogs(
@@ -327,7 +328,7 @@ async fn disconnected_full_self_queues_still_apply_ghost_wisp_and_publish_the_pe
     while session.core.send_tx().try_send(vec![0xFF]).is_ok() {}
     while session.core.realm_route_tx().try_send(vec![0xFE]).is_ok() {}
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     assert_eq!(
@@ -410,7 +411,7 @@ async fn logout_completes_graveyard_far_transfer_natively_without_waiting_for_a_
         &maps,
     );
     session.set_world_safe_loc_store_like_cpp(Arc::new(safe_locs));
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let report = wow_world_application::finalize_session_with_resurrection_catalogs(
@@ -447,7 +448,7 @@ async fn logout_completes_graveyard_far_transfer_natively_without_waiting_for_a_
 #[tokio::test]
 async fn already_released_ghost_has_no_death_release_work_and_needs_no_catalogs() {
     let (mut session, instance, realm, guid, corpse, save) = pending_death(9_416);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     assert!(
@@ -500,7 +501,7 @@ async fn already_released_ghost_has_no_death_release_work_and_needs_no_catalogs(
 #[tokio::test]
 async fn running_death_timer_requires_the_graveyard_capability_inside_supplied_catalogs() {
     let (mut session, _instance, _realm, guid, corpse, save) = pending_death(9_417);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let report = wow_world_application::finalize_session_with_resurrection_catalogs(
         &mut session,
@@ -544,7 +545,7 @@ async fn corpse_save_failure_unknown_or_cancellation_holds_logout_without_replay
         set_map_corpse_port(&mut session, gated.clone());
         let handle = session.core.player_handle_like_cpp.unwrap();
         let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let creatures = creature_spawn_catalogs(&session);
         let graveyards = wow_data::GraveyardStore::default();
         let catalogs = wow_world_entities::ResurrectionOperationCatalogs {

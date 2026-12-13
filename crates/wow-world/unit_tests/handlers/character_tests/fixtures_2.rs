@@ -3,6 +3,7 @@
 //! Separated from the character_tests root under #662; every fixture is unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 impl PlayerLifecyclePortLikeCpp for HomebindPortFixtureLikeCpp {
     fn mark_offline_like_cpp<'a>(
@@ -513,7 +514,7 @@ pub(super) fn attach_stat_update_player_with_mana_and_health(
         .unwrap();
     attach_map_manager(session, manager);
     assert!(
-        session.adopt_registered_canonical_player_fixture_like_cpp(),
+        s12::adopt_player(session),
         "stat fixture must register the same map-owned Player identity as production"
     );
     if identity.1 != 0 && identity.2 != 0 && identity.3 != 0 {
@@ -772,8 +773,7 @@ pub(super) fn insert_bank_test_player_in_world(
     canonical: &Arc<std::sync::Mutex<wow_map::MapManager>>,
 ) {
     let player_guid = session.player_guid().expect("player guid");
-    let player = session
-        .initial_player_fixture_like_cpp()
+    let player = s12::initial_player_fixture_like_cpp(&session)
         .expect("bank fixture preserves the loaded Player vitals, faction, and gold");
     assert_eq!(player.guid(), player_guid);
     assert_eq!(player.unit().world().map_id(), 571);

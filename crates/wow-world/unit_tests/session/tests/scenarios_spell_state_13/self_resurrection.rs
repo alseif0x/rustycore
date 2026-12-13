@@ -373,7 +373,7 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
         Some(None),
         "the completed native operation clears its same-owner continuation"
     );
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     assert!(
         wow_world_entities::continue_player_resurrection_after_teleport(
@@ -567,7 +567,7 @@ async fn native_self_resurrect_missing_owner_fails_stopped_without_bones_or_save
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     assert!(

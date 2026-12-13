@@ -261,7 +261,7 @@ async fn represented_spellclick_executes_clicker_cast_to_clickee_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session
         .core
         .client_visible_guids_like_cpp
@@ -454,7 +454,7 @@ async fn represented_spellclick_executes_clickee_caster_self_damage_like_cpp() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session
         .core
         .client_visible_guids_like_cpp
@@ -776,7 +776,7 @@ async fn represented_spellclick_executes_owner_original_caster_when_owner_is_cli
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session
         .core
         .client_visible_guids_like_cpp

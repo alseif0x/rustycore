@@ -209,7 +209,7 @@ async fn a_creature_caster_override_raises_no_spell_cast() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let probe = install_cast_probe(&mut session, &canonical);
 
     exec_spell_vtm(

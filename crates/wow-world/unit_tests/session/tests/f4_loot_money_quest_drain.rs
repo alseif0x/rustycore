@@ -129,7 +129,7 @@ fn loot_money_quest_session_like_cpp(
             looted_by_player: false,
         },
     );
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     (session, send_rx)
 }
 
@@ -144,7 +144,7 @@ async fn dispatch_registered_loot_money_like_cpp(session: &mut WorldSession) {
         "exactly one production LootMoney registration"
     );
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-    catalogs.id_generators = Arc::new(session.id_generators_for_test_like_cpp());
+    catalogs.id_generators = Arc::new(s12::id_gens(&session));
     let mut pkt = wow_packet::WorldPacket::new_empty();
     pkt.write_bit(false);
     pkt.flush_bits();

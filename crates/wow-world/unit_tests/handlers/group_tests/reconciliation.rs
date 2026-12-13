@@ -13,6 +13,7 @@
 //! `GroupRegistry` instead of keeping a revoked membership.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 use crate::handlers::test_support::session_helpers::set_loaded_identity;
 use crate::session::SessionState;
@@ -133,7 +134,7 @@ fn group_reconciliation_fixture_like_cpp(
     );
     target_session.set_state(SessionState::LoggedIn);
     assert!(
-        target_session.adopt_registered_canonical_player_fixture_like_cpp(),
+        s12::adopt_player(&mut target_session),
         "target session must own its canonical Player"
     );
     assert!(

@@ -11,6 +11,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     set_bpet_purchase_selection_override, set_bpet_species_store,
 };
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 pub(crate) struct SagaFixtureLikeCpp {
     pub(crate) session: WorldSession,
@@ -261,7 +262,7 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
     session.set_spell_learn_skill_store(Arc::new(learn_skills));
     if wrapper_learned_spell.is_some() {
         session.set_spell_acquisition_static_authority_like_cpp([SAGA_SPELL_ID], []);
-        session.set_loot_money_persistence_test_result_like_cpp(true);
+        s12::set_loot_money_res(&mut session, true);
     }
     session.set_spell_learn_spell_store(Arc::new(wow_data::SpellLearnSpellStoreLikeCpp::default()));
     session.set_spell_required_store(Arc::new(wow_data::SpellRequiredStoreLikeCpp::default()));

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn resurrect_response_accepts_matching_request_like_cpp() {
@@ -191,7 +192,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
             .to_bytes()
         );
     }
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     assert!(
         wow_world_entities::continue_player_resurrection_after_teleport(

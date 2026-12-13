@@ -12,7 +12,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     rep_item_mod_reapply_events, set_player_level,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[tokio::test]
 async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {

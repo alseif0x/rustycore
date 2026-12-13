@@ -1,6 +1,7 @@
 //! Corpse birth discovery, failure fences and ordinary rediscovery.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_entities::{
     PlayerResurrectionContinuation, PlayerResurrectionOperation, PlayerResurrectionPhase,
 };
@@ -10,7 +11,7 @@ async fn corpse_birth_full_queue_stale_handle_and_wrong_instance_never_discover_
     for (index, mode) in ["full", "stale", "instance"].into_iter().enumerate() {
         let (mut session, output, _realm, owner, _) =
             dead_player_session_with_graveyard_like_cpp(9_280 + index as i64);
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let corpse =
             wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref())
                 .await
@@ -88,7 +89,7 @@ async fn corpse_birth_full_queue_stale_handle_and_wrong_instance_never_discover_
 #[tokio::test]
 async fn ordinary_corpse_scan_uses_birth_only_while_its_owner_is_publishing() {
     let (mut session, output, _realm, _, _) = dead_player_session_with_graveyard_like_cpp(9_282);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let corpse = wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref())
         .await
         .unwrap();

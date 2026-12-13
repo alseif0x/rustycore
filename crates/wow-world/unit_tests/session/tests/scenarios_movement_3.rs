@@ -11,7 +11,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     player_move_speed, rep_npc_can_interact_with,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn represented_run_speed_minimum_speed_floor_applies_after_slow_like_cpp() {

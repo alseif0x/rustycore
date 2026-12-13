@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 use wow_constants::DeathState;
 use wow_core::Position;
@@ -664,7 +665,7 @@ async fn sickness_original_same_map_player_caster_level_is_captured() {
             .expect("same-map foreign Player");
     }
 
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         &mut session,

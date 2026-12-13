@@ -45,7 +45,7 @@ async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
         player.unit_mut().set_health(100);
     }
     attach_map_manager(&mut session, manager);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     record_go_questgiver(
         &mut session,
         571,
@@ -922,7 +922,7 @@ fn quest_giver_session(
         player.unit_mut().set_health(100);
     }
     attach_map_manager(&mut session, manager);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     record_go_questgiver(
         &mut session,
         571,

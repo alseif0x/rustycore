@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_shim_helpers_4::creature_spawn_catalogs;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_core::{ObjectGuid, Position};
 use wow_entities::SpellCastMetadata;
 use wow_packet::packets::spell::{SpellCastVisual, SpellTargetData};
@@ -81,7 +82,7 @@ pub(crate) async fn exec_spell_vt(
     spell_visual: SpellCastVisual,
     target_data: SpellTargetData,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_spell_with_visual_and_target_data_and_generator_like_cpp(
         session,
@@ -105,7 +106,7 @@ pub(crate) async fn exec_spell_vtm(
     target_data: SpellTargetData,
     metadata: SpellCastMetadata,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_spell_with_visual_and_target_data_with_metadata_and_generator_like_cpp(
         session,

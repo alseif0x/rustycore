@@ -6,6 +6,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     player_is_alive, set_player_cheat_god, set_player_gm,
 };
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_world_entities::{
     apply_knock_back_ack_like_cpp,
     apply_movement_side_effects_like_cpp as apply_movement_side_effects_with_generator_like_cpp,
@@ -21,7 +22,7 @@ async fn apply_movement_side_effects_like_cpp(
     info: &MovementInfo,
     creature_spawns: &wow_world_entities::CreatureSpawnCatalogsLikeCpp,
 ) {
-    let item_guid_generator = host.id_generators_for_test_like_cpp().item;
+    let item_guid_generator = s12::id_gens(host).item;
     apply_movement_side_effects_with_generator_like_cpp(
         host,
         opcode,
@@ -44,7 +45,7 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
         player_guid,
         Position::new(0.0, 0.0, 0.0, 0.0),
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     let mut spell_store =
         crate::selected_spell_fixtures::canonical_spell_store([(1_001, 0), (1_002, 0), (1_003, 0)]);
@@ -223,8 +224,7 @@ async fn rejected_transport_movement_clears_player_emote_state_like_cpp() {
         ..MovementInfo::default()
     };
 
-    session
-        .handle_movement_info_like_cpp(Some(ClientOpcodes::MoveHeartbeat), info)
+    s12::handle_movement_info_like_cpp(&mut session, Some(ClientOpcodes::MoveHeartbeat), info)
         .await;
 
     assert_eq!(player_emote_state(&session), 0);
@@ -248,18 +248,18 @@ async fn vehicle_passenger_turning_updates_facing_without_relocating_or_broadcas
         Some(wow_data::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
     drain_server_opcodes(&send_rx);
 
-    session
-        .handle_movement_info_like_cpp(
-            Some(ClientOpcodes::MoveHeartbeat),
-            MovementInfo {
-                guid,
-                time: 42,
-                flags: MovementFlag::FORWARD,
-                position: Position::new(100.0, 100.0, 100.0, 1.25),
-                ..MovementInfo::default()
-            },
-        )
-        .await;
+    s12::handle_movement_info_like_cpp(
+        &mut session,
+        Some(ClientOpcodes::MoveHeartbeat),
+        MovementInfo {
+            guid,
+            time: 42,
+            flags: MovementFlag::FORWARD,
+            position: Position::new(100.0, 100.0, 100.0, 1.25),
+            ..MovementInfo::default()
+        },
+    )
+    .await;
 
     assert_eq!(
         session_player_pos(&session),
@@ -287,16 +287,16 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
     set_near_teleport_pending(&mut session, true, Some((0, destination)), Some((20, 21)));
     drain_server_opcodes(&send_rx);
 
-    session
-        .handle_movement_info_like_cpp(
-            Some(ClientOpcodes::MoveHeartbeat),
-            MovementInfo {
-                guid,
-                position: Position::new(10.0, 20.0, 30.0, 1.0),
-                ..MovementInfo::default()
-            },
-        )
-        .await;
+    s12::handle_movement_info_like_cpp(
+        &mut session,
+        Some(ClientOpcodes::MoveHeartbeat),
+        MovementInfo {
+            guid,
+            position: Position::new(10.0, 20.0, 30.0, 1.0),
+            ..MovementInfo::default()
+        },
+    )
+    .await;
 
     assert_eq!(session_player_pos(&session), Some(original));
     assert_eq!(player_emote_state(&session), 10);
@@ -323,9 +323,7 @@ async fn accepted_movement_updates_represented_jump_info_like_cpp() {
     info.jump.cos_angle = 0.9;
     info.jump.xy_speed = 7.5;
 
-    session
-        .handle_movement_info_like_cpp(Some(ClientOpcodes::MoveJump), info)
-        .await;
+    s12::handle_movement_info_like_cpp(&mut session, Some(ClientOpcodes::MoveJump), info).await;
 
     let jump = player_movement_jump(&session);
     assert_eq!(jump.fall_time, 1_234);
@@ -412,10 +410,10 @@ async fn player_movement_loads_active_grid_before_visibility_like_cpp() {
                 ..PlayerGridLoadOutcomeLikeCpp::default()
             }
         });
-    let area_triggers = session.area_trigger_catalogs_for_test_like_cpp();
+    let area_triggers = s12::area_trigger_catalogs_for_test_like_cpp(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
-    let progression = session.progression_catalogs_for_test_like_cpp();
-    let item_guid_generator = session.id_generators_for_test_like_cpp().item;
+    let progression = s12::progression_catalogs_for_test_like_cpp(&session);
+    let item_guid_generator = s12::id_gens(&session).item;
 
     let same_grid = MovementInfo {
         guid,

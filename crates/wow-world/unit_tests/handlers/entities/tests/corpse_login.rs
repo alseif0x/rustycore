@@ -1,6 +1,7 @@
 //! Player corpse restoration during login.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_persistence::PlayerCorpseLocationLoadRow;
 
 #[path = "corpse_login/recovery_fences.rs"]
@@ -71,7 +72,7 @@ pub(super) async fn restore_corpse(
     session: &mut crate::session::WorldSession,
     row: Option<PlayerCorpseLocationLoadRow>,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_entities::restore_player_corpse_after_login(
         session,

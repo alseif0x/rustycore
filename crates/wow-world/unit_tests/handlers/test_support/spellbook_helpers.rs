@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_helpers::rep_spell_trait_def_ids;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use wow_data::TalentTabStore;
@@ -163,7 +164,7 @@ pub(crate) fn apply_start_all_spells(
     session: &mut WorldSession,
     known_spells: &mut Vec<i32>,
 ) -> usize {
-    let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
+    let player_bootstrap = s12::player_bootstrap_catalogs_for_test_like_cpp(&session);
     super::continue_login_helpers::apply_start_all_spells_with_catalogs(
         session,
         &player_bootstrap,

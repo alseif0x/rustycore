@@ -776,7 +776,7 @@ fn visible_creatures_skip_not_in_world_canonical_objects_like_cpp() {
     ));
     set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
         in_world_guid,
