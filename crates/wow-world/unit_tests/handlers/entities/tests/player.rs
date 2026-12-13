@@ -532,7 +532,7 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
         571,
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let mut request = WorldPacket::new_empty();
     request.write_int32(42);
@@ -541,9 +541,7 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
 
     assert_eq!(session.represented_chosen_title_like_cpp(), 42);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.data().player_title)
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.data().player_title).unwrap(),
         42
     );
     let update_packet = send_rx.try_recv().expect("PlayerTitle values update");
@@ -714,7 +712,7 @@ async fn stand_state_change_bridge_applies_valid_states_and_rejects_others_like_
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     add_canonical_test_player_on_map_for_misc_test(&canonical, player_guid, position, 571, 0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
     for state in [
@@ -772,7 +770,7 @@ async fn stand_state_change_bridge_applies_valid_states_and_rejects_others_like_
 async fn stand_state_change_missing_live_owner_records_no_false_success_like_cpp() {
     let (mut session, send_rx) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 9011)));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     stand_state_change(
         &mut session,
@@ -793,7 +791,7 @@ async fn repeated_stand_state_still_sends_direct_cpp_packet_without_values_delta
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     add_canonical_test_player_on_map_for_misc_test(&canonical, player_guid, position, 571, 0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(canonical);
 
     stand_state_change(

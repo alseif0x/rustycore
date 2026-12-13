@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::creature_display_power_for_class;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[test]
 fn chr_classes_store_drives_creature_display_power_else_fallback_like_cpp() {
@@ -97,7 +98,7 @@ fn creature_realm_fanout_uses_validated_position_without_canonical_mirror() {
     registry.register_or_replace(observer, observer_info, Default::default());
 
     source.set_player_guid(Some(source_player));
-    source.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut source, 571, Position::ZERO);
     source.set_player_registry(registry);
     broadcast_creature_pkt_vis(&source, creature, source_position, packet_bytes.clone());
 

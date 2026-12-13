@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, mutate_canonical_player_by_guid,
+};
 
 #[tokio::test]
 async fn spell_parry_and_block_primary_fields_set_caster_flags_like_cpp() {
@@ -84,7 +87,7 @@ async fn spell_parry_and_block_primary_fields_set_caster_flags_like_cpp() {
         .expect("represented primary block spell should set caster flag");
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| {
+        mutate_canonical_player(&session, |player| {
             (
                 player.unit().can_parry_like_cpp(),
                 player.unit().can_block_like_cpp(),
@@ -260,17 +263,16 @@ fn combat_tick_base_attack_casts_current_melee_spell_instead_of_damage_like_cpp(
     ));
     let _ = ensure_world_map(&mut session);
     let melee_spell = wow_entities::CurrentSpellRef::new(12_345, Some(player), None);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-            unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Melee, melee_spell);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+        unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Melee, melee_spell);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -348,20 +350,19 @@ fn combat_tick_removes_attacking_interrupt_auras_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     let aura = wow_entities::AppliedAuraRef::new(405, player, 0, 0x1);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.subsystems_mut().auras.register_applied_aura(
-                aura,
-                None,
-                wow_entities::SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP,
-                0,
-            );
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.subsystems_mut().auras.register_applied_aura(
+            aura,
+            None,
+            wow_entities::SPELL_AURA_INTERRUPT_FLAG_ATTACKING_LIKE_CPP,
+            0,
+        );
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -422,17 +423,16 @@ fn combat_tick_casting_player_skips_melee_update_without_reset_like_cpp() {
     let _ = ensure_world_map(&mut session);
     let generic_cast =
         wow_entities::CurrentSpellRef::new(12_346, Some(player), None).with_cast_time_ms(1_500);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-            unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_cast);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+        unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_cast);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -508,17 +508,16 @@ fn combat_tick_spell_delay_combat_timer_pauses_attack_timer_like_cpp() {
     let generic_cast = wow_entities::CurrentSpellRef::new(12_347, Some(player), None)
         .with_cast_time_ms(1_500)
         .with_delay_combat_timer_during_cast(true);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 250);
-            unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_cast);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 250);
+        unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_cast);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -614,18 +613,17 @@ fn player_attack_uses_stalked_aura_as_always_detectable_like_cpp() {
         PlayerAttackStartLikeCppResult::Rejected
     );
 
-    session
-        .mutate_canonical_player_by_guid_like_cpp(victim, |player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .register_applied_aura_type_like_cpp(
-                    wow_entities::AppliedAuraRef::new(53338, attacker, 0, 0x1),
-                    wow_entities::SPELL_AURA_MOD_STALKED_LIKE_CPP,
-                );
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, victim, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .register_applied_aura_type_like_cpp(
+                wow_entities::AppliedAuraRef::new(53338, attacker, 0, 0x1),
+                wow_entities::SPELL_AURA_MOD_STALKED_LIKE_CPP,
+            );
+    })
+    .unwrap();
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Accepted {

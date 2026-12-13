@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::send_item_time_update_plan;
+use crate::handlers::test_support::session_helpers::{
+    canonical_effective_combat_stats, canonical_player_snapshot,
+};
 
 #[tokio::test]
 async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
@@ -89,9 +92,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     );
     assert!(player_stats_store(&session).is_some());
     let _ = session.send_stat_update();
-    let equipped = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("equipped stat projection");
+    let equipped = canonical_effective_combat_stats(&session).expect("equipped stat projection");
     assert_eq!(
         equipped.stats[wow_constants::Stats::Strength as usize],
         20,
@@ -112,9 +113,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         }
     ));
     let _ = session.send_stat_update();
-    let equipped = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("equipped expertise projection");
+    let equipped =
+        canonical_effective_combat_stats(&session).expect("equipped expertise projection");
     assert_eq!(equipped.mainhand_expertise, 46.0);
     assert_eq!(equipped.offhand_expertise, 46.0);
     assert_eq!(equipped.ranged_expertise, 0.0);
@@ -128,9 +128,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         &[],
     );
     let _ = session.send_stat_update();
-    let unequipped = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("unequipped stat projection");
+    let unequipped =
+        canonical_effective_combat_stats(&session).expect("unequipped stat projection");
     assert_eq!(
         unequipped.stats[wow_constants::Stats::Strength as usize],
         10
@@ -154,9 +153,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     );
     let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
-    let broken = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("broken-item stat projection");
+    let broken = canonical_effective_combat_stats(&session).expect("broken-item stat projection");
     assert_eq!(
         broken.stats[wow_constants::Stats::Strength as usize],
         10,
@@ -172,9 +169,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     );
     let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
-    let loaded = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("loaded stat projection");
+    let loaded = canonical_effective_combat_stats(&session).expect("loaded stat projection");
     assert_eq!(
         loaded.stats[wow_constants::Stats::Strength as usize],
         equipped.stats[wow_constants::Stats::Strength as usize]
@@ -195,16 +190,14 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
     );
     let _ = session.send_stat_update();
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .expect("broken stat projection")
             .stats[wow_constants::Stats::Strength as usize],
         10
     );
     assert!(repair_item_durability(&mut session, item_guid, false, 1.0, 1.0).await);
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .expect("repaired stat projection")
             .stats[wow_constants::Stats::Strength as usize],
         20
@@ -313,11 +306,11 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
         }]
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.item_durations().to_vec()),
+        canonical_player_snapshot(&session, |player| player.item_durations().to_vec()),
         Some(vec![equipped_guid, backpack_guid])
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.enchant_durations().to_vec()),
+        canonical_player_snapshot(&session, |player| player.enchant_durations().to_vec()),
         Some(vec![PlayerEnchantDuration {
             item_guid: backpack_guid,
             slot: EnchantmentSlot::EnhancementTemporary,

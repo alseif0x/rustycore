@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 /// C++ `Unit::MeleeDamageBonusTaken` for a creature attacker against a player
 /// victim, through the production ownership path.
@@ -48,17 +51,16 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.armor = 5_000;
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.armor = 5_000;
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -182,19 +184,18 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
         outcome.commands.last().expect("one swing command").clone()
     };
     let aura_slot = |session: &WorldSession, spell_id: i32| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .runtime_applications_like_cpp()
-                    .iter()
-                    .find(|(_, aura)| aura.spell_id == spell_id)
-                    .map(|(slot, _)| *slot)
-            })
-            .flatten()
-            .expect("applied aura slot")
+        canonical_player_snapshot(&session, |player| {
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .iter()
+                .find(|(_, aura)| aura.spell_id == spell_id)
+                .map(|(slot, _)| *slot)
+        })
+        .flatten()
+        .expect("applied aura slot")
     };
 
     // The `+5` victim aura zeroes the flat 5.0 miss band.
@@ -278,19 +279,18 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100_000);
-            player.unit_mut().set_health(100_000);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.armor = 0;
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 100.0;
-            stats.shield_block = 2_000;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100_000);
+        player.unit_mut().set_health(100_000);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.armor = 0;
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 100.0;
+        stats.shield_block = 2_000;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager

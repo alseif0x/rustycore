@@ -6,6 +6,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_display_model;
 use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
+use crate::handlers::test_support::session_helpers::{set_player_map_pos, set_player_pos};
 
 #[path = "scenarios_world_entities_6/creature_visibility.rs"]
 mod creature_visibility;
@@ -504,7 +505,7 @@ fn gameobject_interaction_resolves_canonical_map_object_like_cpp() {
         })
     );
 
-    session.set_player_position_like_cpp(Position::new(20.1, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(20.1, 0.0, 0.0, 0.0));
     assert_eq!(
         wow_world_entities::represented_gameobject_can_interact_with_like_cpp(
             &session,
@@ -681,7 +682,7 @@ fn creature_message_to_set_gate_requires_have_at_client_phase_map_and_range_like
     let visible_position = Position::new(20.0, 20.0, 0.0, 0.0);
     let far_position = Position::new(5000.0, 5000.0, 0.0, 0.0);
 
-    session.set_player_map_position_like_cpp(571, player_position);
+    set_player_map_pos(&mut session, 571, player_position);
     set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
 
     let mut creature = crate::creature_projection::new_runtime_creature_like_cpp(

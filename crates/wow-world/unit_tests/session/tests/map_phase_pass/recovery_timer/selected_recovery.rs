@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 use crate::session::tests::lifecycle_persistence::RecordingPortLikeCpp;
 use wow_persistence::PersistenceOutcomeLikeCpp;
 
@@ -6,12 +7,11 @@ pub(super) fn install_selected_sickness_snapshot(session: &mut WorldSession) -> 
     const SPELL_ID: i32 = 74_321;
     let player_guid = session.player_guid().expect("canonical Player GUID");
     set_loaded_identity(session, 571, 2, 5, 80, 0);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .expect("canonical Player owner");
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .expect("canonical Player owner");
     session.set_chr_races_store(Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([
             wow_data::character_progression::ChrRacesEntry {
@@ -150,31 +150,30 @@ pub(super) fn install_selected_sickness_snapshot(session: &mut WorldSession) -> 
         represented_multiplier: 1.0,
         applied_at: std::time::Instant::now() - std::time::Duration::from_secs(3_600),
     };
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.apply_player_threat_aura_like_cpp(
-                SPELL_ID as u32,
-                player_guid,
-                slot,
-                snapshot.clone(),
-            );
-            player.install_player_threat_aura_like_cpp(slot, snapshot, application);
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            assert!(auras.set_aura_persistence_metadata(
-                slot,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid: ObjectGuid::EMPTY,
-                    cast_item_id: 0,
-                    cast_item_level: -1,
-                    recalculate_mask: 0,
-                    charges: 0,
-                    base_amounts: vec![(0, 6), (1, -75), (2, 0)],
-                },
-            ));
-            auras.set_aura_cast_provenance_like_cpp(slot, provenance);
-            auras.visible_auras_to_update.insert(slot);
-        })
-        .expect("canonical selected sickness application");
+    with_owned_player_mut(&session, |player| {
+        player.apply_player_threat_aura_like_cpp(
+            SPELL_ID as u32,
+            player_guid,
+            slot,
+            snapshot.clone(),
+        );
+        player.install_player_threat_aura_like_cpp(slot, snapshot, application);
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        assert!(auras.set_aura_persistence_metadata(
+            slot,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid: ObjectGuid::EMPTY,
+                cast_item_id: 0,
+                cast_item_level: -1,
+                recalculate_mask: 0,
+                charges: 0,
+                base_amounts: vec![(0, 6), (1, -75), (2, 0)],
+            },
+        ));
+        auras.set_aura_cast_provenance_like_cpp(slot, provenance);
+        auras.visible_auras_to_update.insert(slot);
+    })
+    .expect("canonical selected sickness application");
     SPELL_ID
 }
 

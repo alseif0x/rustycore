@@ -149,7 +149,7 @@ async fn represented_chest_use_syncs_state_to_same_map_viewers_like_cpp() {
     };
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     session
         .core
@@ -186,7 +186,7 @@ async fn chest_state_sync_command_updates_receiver_before_refresh_like_cpp() {
     let gameobject_guid = test_gameobject_guid(91_011);
     session.set_state(SessionState::LoggedIn);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()
@@ -256,7 +256,7 @@ fn represented_goober_use_syncs_shared_state_to_same_map_viewers_like_cpp() {
     player_registry.register_or_replace(other_map_guid, other_info, Default::default());
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     session
         .world_entities
@@ -296,7 +296,7 @@ async fn goober_state_sync_command_updates_receiver_before_refresh_like_cpp() {
     let gameobject_guid = test_gameobject_guid(91_013);
     session.set_state(SessionState::LoggedIn);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()
@@ -361,7 +361,7 @@ async fn represented_gathering_node_use_refreshes_same_map_gameobject_viewers_li
     player_registry.register_or_replace(other_map_guid, other_info, Default::default());
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     session
         .core
@@ -453,13 +453,13 @@ fn gameobject_loot_distance_uses_display_box_when_db2_exists_like_cpp() {
         ]),
     ));
 
-    session.set_player_position_like_cpp(Position::xyz(6.9, 0.0, 0.0));
+    set_player_pos(&mut session, Position::xyz(6.9, 0.0, 0.0));
     assert!(
         session
             .represented_gameobject_can_autostore_loot_item_like_cpp(gameobject_guid, player_guid)
     );
 
-    session.set_player_position_like_cpp(Position::xyz(7.1, 0.0, 0.0));
+    set_player_pos(&mut session, Position::xyz(7.1, 0.0, 0.0));
     assert!(
         !session
             .represented_gameobject_can_autostore_loot_item_like_cpp(gameobject_guid, player_guid)
@@ -471,7 +471,7 @@ fn gameobject_loot_distance_uses_spell_lock_range_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let gameobject_guid = test_gameobject_guid(19_042);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::xyz(11.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::xyz(11.0, 0.0, 0.0));
     record_go(
         &mut session,
         0,
@@ -541,7 +541,7 @@ fn gameobject_loot_distance_uses_spell_lock_range_like_cpp() {
             .represented_gameobject_can_autostore_loot_item_like_cpp(gameobject_guid, player_guid)
     );
 
-    session.set_player_position_like_cpp(Position::xyz(12.1, 0.0, 0.0));
+    set_player_pos(&mut session, Position::xyz(12.1, 0.0, 0.0));
     assert!(
         !session
             .represented_gameobject_can_autostore_loot_item_like_cpp(gameobject_guid, player_guid)
@@ -553,7 +553,7 @@ fn gameobject_loot_distance_uses_known_open_lock_skill_spell_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let gameobject_guid = test_gameobject_guid(19_043);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::xyz(8.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::xyz(8.0, 0.0, 0.0));
     set_known_spells(&mut session, vec![8001]);
     record_go(
         &mut session,
@@ -701,7 +701,7 @@ async fn loot_item_gameobject_too_far_uses_cpp_release() {
     let loot_guid = test_gameobject_guid(19_029);
     let go_position = Position::new(6.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     attach_canonical_map_object(
         &mut session,

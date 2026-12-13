@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_stand_state;
+use crate::handlers::test_support::session_helpers::session_player_pos;
 use crate::handlers::test_support::session_helpers::{apply_session_aura, set_player_bg_type_id};
 
 #[tokio::test]
@@ -123,7 +124,7 @@ fn gameobject_use_chair_picks_nearest_free_slot_like_cpp() {
             .chair_slots[2],
         Some(player_guid)
     );
-    let session_position = session.player_position_like_cpp().unwrap();
+    let session_position = session_player_pos(&session).unwrap();
     assert!((session_position.x - 0.0).abs() < 0.001);
     assert!((session_position.y - 2.0).abs() < 0.001);
     assert!((session_position.z - 0.0).abs() < 0.001);
@@ -209,10 +210,7 @@ fn gameobject_use_barber_chair_records_ui_teleport_and_stand_state_like_cpp() {
         .to_vec();
     expected.push(7);
     assert_eq!(send_rx.try_recv().unwrap(), expected);
-    assert_eq!(
-        session.player_position_like_cpp(),
-        Some(gameobject_position)
-    );
+    assert_eq!(session_player_pos(&session), Some(gameobject_position));
     assert_eq!(
         player_stand_state(&session),
         UnitStandStateType::SitHighChair

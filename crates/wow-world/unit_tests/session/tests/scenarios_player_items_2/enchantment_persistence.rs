@@ -2,6 +2,9 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_current_player_from_map, set_player_map_pos,
+};
 
 fn entry(
     id: u32,
@@ -76,7 +79,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
         571,
     );
     session.set_player_guid(Some(owner));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let guid = ObjectGuid::create_item(1, 30_222);
     equip_represented_test_item_like_cpp(
         &mut session,
@@ -103,15 +106,10 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
         item.set_enchantment(EnchantmentSlot::Property1, 943, 1_000, 4);
     });
     let mut timed = resolved_inv_item_obj(&session, guid).unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.add_enchantment_duration(
-                &mut timed,
-                EnchantmentSlot::EnhancementTemporary,
-                1_500,
-            )
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.add_enchantment_duration(&mut timed, EnchantmentSlot::EnhancementTemporary, 1_500)
+    })
+    .unwrap();
     let before = resolved_inv_item_obj(&session, guid)
         .unwrap()
         .data()
@@ -174,7 +172,7 @@ fn enchantment_persistence_stale_same_guid_owner_does_not_read_available_fixture
         30_223,
         InventoryType::NonEquip,
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
         .unit_mut()

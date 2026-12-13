@@ -2,6 +2,10 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
+    set_player_map_pos,
+};
 
 #[test]
 fn committed_relocation_same_position_and_occupied_destination_preserve_both_items() {
@@ -97,7 +101,7 @@ fn committed_relocation_stale_same_guid_owner_rejects_available_fixture_source()
             .guid,
         source
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
         .unit_mut()
@@ -195,7 +199,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
         571,
     );
     session.set_player_guid(Some(owner));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
         &[(30_211, InventoryType::Bag, 0, ItemClass::Container, 0)],
@@ -213,7 +217,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
         session.make_inventory_item_object(child, 30_212, owner, 1, 0, ItemContext::None, 2);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
     insert_inv_item_obj(&mut session, item);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player
             .register_bag_storage(INVENTORY_SLOT_BAG_START, bag, 4)
             .unwrap();
@@ -231,7 +235,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
         1
     ));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             let bag = player.inventory().bags[INVENTORY_SLOT_BAG_START as usize + 1]
                 .as_ref()
                 .unwrap();

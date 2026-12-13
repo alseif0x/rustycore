@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 use crate::handlers::test_support::session_helpers::player_difficulty_prefs_snapshot;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, with_owned_player_mut,
+};
 
 #[test]
 fn difficulty_mutation_runs_once_on_active_and_detached_owner_before_save_projection() {
@@ -11,12 +14,12 @@ fn difficulty_mutation_runs_once_on_active_and_detached_owner_before_save_projec
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         assert!(replace_difficulty_prefs(&mut session, 2, 15, 4));
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.with_owned_player_mut_like_cpp(|player| {
+            with_owned_player_mut(&session, |player| {
                 calls.set(calls.get() + 1);
                 assert!(matches!(
                     manager.try_lock(),
@@ -55,7 +58,7 @@ fn difficulty_mutation_does_not_run_for_stale_or_missing_owner() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_difficulty_preferences_like_cpp(9, 8, 7);
@@ -65,12 +68,12 @@ fn difficulty_mutation_does_not_run_for_stale_or_missing_owner() {
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     assert_eq!(
-        session.with_owned_player_mut_like_cpp(|_| panic!("stale owner")),
+        with_owned_player_mut(&session, |_| panic!("stale owner")),
         None::<()>
     );
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.with_owned_player_mut_like_cpp(|_| panic!("missing owner")),
+        with_owned_player_mut(&session, |_| panic!("missing owner")),
         None::<()>
     );
     assert_eq!(

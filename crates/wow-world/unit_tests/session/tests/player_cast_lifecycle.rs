@@ -10,6 +10,9 @@ use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, last_spell_cast_time,
 };
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_current_player_from_map, set_player_map_pos,
+};
 use crate::session::mailbox::{
     DurableCreatureRuntimeCommandsLikeCpp, SendPlayerSpellIfVisibleLikeCppCommand,
     SharedClientVisibleGuidsLikeCpp,
@@ -195,7 +198,7 @@ fn detached_or_stale_player_handles_consume_no_cast_ids_like_cpp() {
     let guid = ObjectGuid::create_player(1, 58_904);
     install_canonical_player(&mut session, &canonical, guid, 571, 0, Position::ZERO);
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert!(
         wow_world_spell::next_represented_spell_cast_guid_like_cpp(&session, TEST_SPELL_ID)
             .is_none(),
@@ -248,7 +251,7 @@ fn reentry_changes_residence_revision_and_denies_prepared_cast_like_cpp() {
         Some(prepared_cast(guid, first_revision))
     ));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     {
         let mut manager = canonical.lock().unwrap();
         manager
@@ -519,7 +522,7 @@ async fn prepared_late_power_failure_keeps_gcd_and_orders_interruption_like_cpp(
     spells.insert(TEST_SPELL_ID, spell);
     session.set_spell_store(Arc::new(spells));
     let mut cast = prepared_cast(guid, revision);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.set_power_index(PowerType::Mana, Some(0));
         player.unit_mut().set_max_power(PowerType::Mana, 100);
         player.unit_mut().set_power(PowerType::Mana, 49);
@@ -989,7 +992,7 @@ fn player_power_update_fans_out_to_visible_observers_like_cpp() {
         0,
         source_position,
     );
-    source.set_player_map_position_like_cpp(571, source_position);
+    set_player_map_pos(&mut source, 571, source_position);
     add_canonical_test_player_on_map(&canonical, observer_guid, source_position, 571, 0);
     let registry = Arc::new(PlayerRegistry::new());
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));

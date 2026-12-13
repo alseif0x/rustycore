@@ -905,7 +905,7 @@ fn dead_player_session_on_map_with_optional_port(
     );
     install_release_cast_spell_fixture(&mut session);
     set_loaded_identity(&mut session, map_id as u16, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     set_session_player_health(&mut session, 0, 1_000);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     session.set_chr_races_store(Arc::new(
@@ -927,7 +927,7 @@ fn dead_player_session_on_map_with_optional_port(
     session.set_world_safe_loc_store_like_cpp(Arc::new(safe_locs));
     let port = install_port.then(|| Arc::new(RecordingCorpsePortLikeCpp::default()));
     if let Some(port) = &port {
-        session.set_map_corpse_persistence_port_like_cpp(port.clone());
+        set_map_corpse_port(&mut session, port.clone());
     }
     while send_rx.try_recv().is_ok() {}
     while realm_rx.try_recv().is_ok() {}
@@ -1549,7 +1549,7 @@ async fn reclaim_corpse_in_range_resurrects_half_and_spawns_bones_like_cpp() {
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
     // The ghost walks back to its corpse.
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -1617,7 +1617,7 @@ async fn reclaim_corpse_out_of_range_is_ignored_like_cpp() {
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
     // CORPSE_RECLAIM_RADIUS 39 plus the combat reaches: 60 yards is too far.
-    session.set_player_position_like_cpp(Position::new(61.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(61.0, 2.0, 3.0, 0.0));
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 
@@ -1637,7 +1637,7 @@ async fn reclaim_corpse_before_reclaim_delay_is_ignored_like_cpp() {
     handle_repop_request(&mut session, repop_request_packet(true)).await;
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
 
     handle_reclaim_corpse(&mut session, reclaim_corpse_packet(corpse_guid)).await;
 

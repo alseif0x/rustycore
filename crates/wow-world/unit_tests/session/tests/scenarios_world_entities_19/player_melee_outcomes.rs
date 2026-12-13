@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 /// The map-owned melee phase publishes the attack-table outcome, not only the
 /// damage.
@@ -45,17 +46,16 @@ async fn map_owned_player_melee_publishes_the_attack_table_outcome_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(creature_guid));
-            unit.set_target(creature_guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 1_000.0, 1_000.0);
-            unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(creature_guid));
+        unit.set_target(creature_guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 1_000.0, 1_000.0);
+        unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
+    })
+    .unwrap();
     session.set_canonical_map_manager(Arc::clone(&manager));
     let manager = session
         .core
@@ -193,17 +193,16 @@ async fn map_owned_player_melee_publishes_a_block_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(creature_guid));
-            unit.set_target(creature_guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
-            unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(creature_guid));
+        unit.set_target(creature_guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
+        unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
+    })
+    .unwrap();
     session.set_canonical_map_manager(Arc::clone(&manager));
     let manager = session
         .core
@@ -320,17 +319,16 @@ async fn map_owned_player_melee_applies_victim_avoidance_auras_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(creature_guid));
-            unit.set_target(creature_guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-            unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(creature_guid));
+        unit.set_target(creature_guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+        unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
+    })
+    .unwrap();
     session.set_canonical_map_manager(Arc::clone(&manager));
     let manager = session
         .core
@@ -468,17 +466,16 @@ async fn map_owned_player_melee_applies_victim_critical_chance_auras_like_cpp() 
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(creature_guid));
-            unit.set_target(creature_guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-            unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(creature_guid));
+        unit.set_target(creature_guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+        unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
+    })
+    .unwrap();
     session.set_canonical_map_manager(Arc::clone(&manager));
     let manager = session
         .core

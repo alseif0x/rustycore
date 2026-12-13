@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn replay_rewarded_quest_direct_item_appearances_adds_choice_and_fixed_like_cpp() {
@@ -70,7 +71,7 @@ fn replay_rewarded_quest_direct_item_appearances_adds_choice_and_fixed_like_cpp(
     quest.reward_choice_items[1] = (0, 1);
     quest.reward_items[0] = 778;
     quest.reward_items[1] = 999;
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = session
         .replay_rewarded_quest_direct_item_appearances_like_cpp(&quest)
@@ -300,7 +301,7 @@ fn replay_rewarded_quest_package_item_appearances_uses_item_spec_class_mask_like
     ])));
     let mut quest = test_quest_template(7_778);
     quest.quest_package_id = 44;
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     assert!(
         session

@@ -1,6 +1,7 @@
 //! Production AuraUpdate observer selection and committed delivery.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::session::PlayerRegistry;
 use crate::session::mailbox::SendPlayerAuraUpdateCommand;
 use std::sync::Arc;
@@ -29,7 +30,7 @@ pub(super) fn add_observer(
     let (mut session, _input, output) = make_session();
     let guid = ObjectGuid::create_player(1, counter);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&fixture.canonical));
     session.set_player_registry(Arc::clone(registry));

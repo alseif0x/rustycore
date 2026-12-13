@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_display_model;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{reputation_mgr, set_rep_player_phase_shift};
 
 #[test]
@@ -750,7 +751,7 @@ async fn creature_kill_reputation_applies_group_rate_outside_dungeon_like_cpp() 
     let creature_guid = test_creature_guid(69_401);
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
-    session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
             id: 0,
@@ -796,7 +797,7 @@ async fn creature_kill_reputation_forces_full_rate_in_dungeon_like_cpp() {
     let creature_guid = test_creature_guid(69_402);
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 0, 1, 1, 80, 0);
-    session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
             id: 0,

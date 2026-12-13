@@ -22,7 +22,7 @@ fn transport_membership_reconciles_map_owner_on_attach_switch_and_detach_like_cp
     session.set_player_guid(Some(player_guid));
 
     assert_eq!(
-        session.reconcile_player_transport_membership_like_cpp(player_guid, Some(first_transport),),
+        reconcile_player_transport_membership(&session, player_guid, Some(first_transport),),
         wow_world_core::session::MovementTransportMembershipLikeCpp::Attached(first_transport)
     );
     {
@@ -37,8 +37,7 @@ fn transport_membership_reconciles_map_owner_on_attach_switch_and_detach_like_cp
     }
 
     assert_eq!(
-        session
-            .reconcile_player_transport_membership_like_cpp(player_guid, Some(second_transport),),
+        reconcile_player_transport_membership(&session, player_guid, Some(second_transport),),
         wow_world_core::session::MovementTransportMembershipLikeCpp::Attached(second_transport)
     );
     let manager = canonical.lock().unwrap();
@@ -58,7 +57,7 @@ fn transport_membership_reconciles_map_owner_on_attach_switch_and_detach_like_cp
     drop(manager);
 
     assert_eq!(
-        session.reconcile_player_transport_membership_like_cpp(player_guid, None),
+        reconcile_player_transport_membership(&session, player_guid, None),
         wow_world_core::session::MovementTransportMembershipLikeCpp::Detached
     );
     let manager = canonical.lock().unwrap();
@@ -82,8 +81,7 @@ fn transport_membership_resets_when_requested_transport_is_not_canonical_like_cp
     session.set_player_guid(Some(player_guid));
 
     assert_eq!(
-        session
-            .reconcile_player_transport_membership_like_cpp(player_guid, Some(missing_transport),),
+        reconcile_player_transport_membership(&session, player_guid, Some(missing_transport),),
         wow_world_core::session::MovementTransportMembershipLikeCpp::Detached
     );
     assert_eq!(
@@ -132,7 +130,7 @@ async fn move_time_skipped_broadcasts_skip_time_to_other_players_like_cpp() {
 
     session.set_player_guid(Some(guid));
     session.set_player_registry(std::sync::Arc::clone(&registry));
-    session.set_player_position_like_cpp(wow_core::Position::ZERO);
+    set_player_pos(&mut session, wow_core::Position::ZERO);
     crate::session::hub_mut(&mut session).set_player_movement_time_like_cpp(100);
     registry.register_or_replace(
         guid,
@@ -170,7 +168,7 @@ async fn move_time_skipped_broadcasts_skip_time_to_other_players_like_cpp() {
         pkt.server_opcode(),
         Some(wow_constants::ServerOpcodes::MoveSkipTime)
     );
-    assert_eq!(session.player_movement_time_like_cpp(), 125);
+    assert_eq!(player_move_time(&session), 125);
 }
 
 #[tokio::test]
@@ -190,7 +188,7 @@ async fn move_time_skipped_updates_and_routes_from_controlled_mover_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(mover_guid);
-    session.set_player_position_like_cpp(player_position);
+    set_player_pos(&mut session, player_position);
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&manager));
 
@@ -272,7 +270,7 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
 
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(mover_guid);
-    session.set_player_position_like_cpp(player_position);
+    set_player_pos(&mut session, player_position);
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&manager));
 
@@ -367,7 +365,7 @@ async fn movement_force_acks_validate_and_route_from_controlled_mover_like_cpp()
         Some(wow_constants::ServerOpcodes::MoveUpdateRemoveMovementForce)
     );
 
-    session.set_movement_force_mod_magnitude_changes_like_cpp(1);
+    set_move_force_mod_mag_changes(&mut session, 1);
     session
         .handle_movement_speed_ack(
             ClientOpcodes::MoveSetModMovementForceMagnitudeAck,

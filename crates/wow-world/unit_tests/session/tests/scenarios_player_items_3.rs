@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn represented_condition_total_avg_item_level_rejects_twohand_candidate_with_offhand_like_cpp() {
@@ -29,7 +30,7 @@ fn represented_condition_total_avg_item_level_rejects_twohand_candidate_with_off
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
     });

@@ -18,7 +18,7 @@ async fn chest_open_publishes_recovered_money_and_allows_the_interrupted_release
     ] {
         let (mut session, rx) = make_session_with_send_capacity(12);
         session.set_player_guid(Some(player));
-        session.set_player_position_like_cpp(Position::ZERO);
+        set_player_pos(&mut session, Position::ZERO);
         let mut chest =
             make_canonical_gameobject_for_session(&session, guid, GAMEOBJECT_TYPE_CHEST as u8);
         chest.set_spawn_id(9_106_001);
@@ -140,7 +140,7 @@ async fn authoritative_partial_gameobject_release_drops_cache_and_reopen_rehydra
     let authority = gameobject.loot_authority_like_cpp().clone();
     attach_canonical_gameobject(&mut session, gameobject);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     record_go(
         &mut session,
         0,
@@ -255,7 +255,7 @@ async fn personal_gameobject_release_deactivates_only_after_every_pool_is_looted
     );
     let authority = gameobject.loot_authority_like_cpp().clone();
     attach_canonical_gameobject(&mut session, gameobject);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     record_go(
         &mut session,
         0,
@@ -510,7 +510,7 @@ async fn loot_release_fishing_gameobjects_follow_cpp_state_branches() {
     let fishing_node = test_gameobject_guid(19_033);
     let fishing_hole = test_gameobject_guid(19_034);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(fishing_node);
     session
         .loot
@@ -596,7 +596,7 @@ async fn gameobject_loot_release_fishing_hole_uses_canonical_use_count_when_repr
     game_object.add_use_like_cpp();
     attach_canonical_gameobject(&mut session, game_object);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(fishing_hole);
     record_go(
         &mut session,
@@ -659,7 +659,7 @@ async fn loot_release_personal_chest_records_per_player_despawn_like_cpp() {
     let restocked_chest = test_gameobject_guid(19_039);
     let fallback_chest = test_gameobject_guid(19_040);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(restocked_chest);
     session
         .loot
@@ -764,7 +764,7 @@ async fn loot_release_personal_chest_without_have_at_client_sends_no_out_of_rang
     let player_guid = ObjectGuid::create_player(1, 42);
     let chest_guid = test_gameobject_guid(19_137);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(chest_guid);
     record_go(
         &mut session,

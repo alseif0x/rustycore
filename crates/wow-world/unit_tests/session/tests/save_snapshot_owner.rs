@@ -4,6 +4,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     current_player_save_snapshot, fixture_player_save_snapshot,
 };
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, session_player_pos, with_owned_player, with_owned_player_mut,
+};
 
 #[path = "save_snapshot_owner/sickness_support.rs"]
 mod sickness_support;
@@ -18,22 +21,20 @@ fn save_request_consumes_frozen_header_without_replaying_or_rereading_runtime() 
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     session.core.current_map_id = 571;
     session.fixtures.identity.player_level = 17;
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_level(17);
-            player.set_xp(10);
-            player.set_money(20);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_level(17);
+        player.set_xp(10);
+        player.set_money(20);
+    })
+    .unwrap();
     let snapshot = current_player_save_snapshot(&session).unwrap();
     session.fixtures.identity.player_level = 70;
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.set_xp(30);
-            player.set_money(40);
-            player.unit_mut().set_level(60);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.set_xp(30);
+        player.set_money(40);
+        player.unit_mut().set_level(60);
+    })
+    .unwrap();
     let request = session
         .current_player_character_save_request_like_cpp(&snapshot, 123)
         .unwrap();
@@ -45,13 +46,12 @@ fn save_request_consumes_frozen_header_without_replaying_or_rereading_runtime() 
         ),
         (17, 10, 20)
     );
-    session
-        .with_owned_player_like_cpp(|player| {
-            assert_eq!(player.active_data().xp, 30);
-            assert_eq!(player.money(), 40);
-            assert_eq!(player.unit().data().level, 60);
-        })
-        .unwrap();
+    with_owned_player(&session, |player| {
+        assert_eq!(player.active_data().xp, 30);
+        assert_eq!(player.money(), 40);
+        assert_eq!(player.unit().data().level, 60);
+    })
+    .unwrap();
 }
 
 #[test]
@@ -62,21 +62,20 @@ fn save_snapshot_reads_active_and_detached_owner_without_changing_state() {
     session.fixtures.identity.player_level = 17;
     set_loaded_player_powers(&mut session, [111, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
     let position = Position::new(1.0, 2.0, 3.0, 0.5);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().world_mut().relocate(position);
-            player.unit_mut().set_level(60);
-            player.unit_mut().set_max_health(900);
-            player.unit_mut().set_health(456);
-            player.set_xp(1234);
-            player.set_money(5678);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().world_mut().relocate(position);
+        player.unit_mut().set_level(60);
+        player.unit_mut().set_max_health(900);
+        player.unit_mut().set_health(456);
+        player.set_xp(1234);
+        player.set_money(5678);
+        player.clear_data_changes();
+    })
+    .unwrap();
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let snapshot = current_player_save_snapshot(&session).unwrap();
         assert_eq!(
@@ -99,13 +98,12 @@ fn save_snapshot_reads_active_and_detached_owner_without_changing_state() {
         // The old fixture header uses Session level and clears detached instance;
         // it is deliberately not an oracle for these corrected owner reads.
         assert!(manager.try_lock().is_ok());
-        session
-            .with_owned_player_like_cpp(|player| {
-                assert_eq!(player.unit().world().position(), position);
-                assert_eq!(player.unit().data().level, 60);
-                assert!(!player.active_player_data_changes_mask().is_any_set());
-            })
-            .unwrap();
+        with_owned_player(&session, |player| {
+            assert_eq!(player.unit().world().position(), position);
+            assert_eq!(player.unit().data().level, 60);
+            assert!(!player.active_player_data_changes_mask().is_any_set());
+        })
+        .unwrap();
         assert!(send_rx.is_empty());
     }
 }
@@ -115,19 +113,18 @@ fn save_snapshot_keeps_pending_destination_precedence_without_relocating_player(
     let (mut session, _, _) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 7);
     session.core.current_map_id = 571;
-    let original = session.player_position_like_cpp().unwrap();
+    let original = session_player_pos(&session).unwrap();
     let near = Position::new(11.0, 22.0, 33.0, 0.5);
     let far = Position::new(44.0, 55.0, 66.0, 1.5);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let teleport = &mut player.gameplay_state_mut().teleport;
-            teleport.near_pending = true;
-            teleport.near_destination = Some((1, near));
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        let teleport = &mut player.gameplay_state_mut().teleport;
+        teleport.near_pending = true;
+        teleport.near_destination = Some((1, near));
+    })
+    .unwrap();
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for pending in [None, Some((u32::MAX, far))] {
             assert!(set_pending_teleport(&mut session, pending));
@@ -145,7 +142,7 @@ fn save_snapshot_keeps_pending_destination_precedence_without_relocating_player(
                 (snapshot.map_id, snapshot.instance_id, snapshot.position),
                 (legacy.map_id, legacy.instance_id, legacy.position)
             );
-            assert_eq!(session.player_position_like_cpp(), Some(original));
+            assert_eq!(session_player_pos(&session), Some(original));
         }
     }
 }
@@ -154,18 +151,17 @@ fn save_snapshot_keeps_pending_destination_precedence_without_relocating_player(
 fn save_snapshot_preserves_canonical_dead_health_for_active_and_detached_players() {
     let (mut session, _, _) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(900);
-            player.unit_mut().set_health(456);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Corpse);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(900);
+        player.unit_mut().set_health(456);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Corpse);
+    })
+    .unwrap();
     for (detached, expected) in [(false, 456), (true, 456)] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let snapshot = current_player_save_snapshot(&session).unwrap();
         assert_eq!(snapshot.health, expected);
@@ -180,17 +176,16 @@ fn save_snapshot_preserves_canonical_dead_health_for_active_and_detached_players
 fn save_snapshot_keeps_ghost_health_and_captures_player_death_metadata() {
     let (mut session, _, _) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(1);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-            player.set_at_login_flags_like_cpp(0x104);
-            player.resurrection_state_mut_like_cpp().death_expire_time = 1_700_000_123;
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(1);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+        player.set_at_login_flags_like_cpp(0x104);
+        player.resurrection_state_mut_like_cpp().death_expire_time = 1_700_000_123;
+    })
+    .unwrap();
 
     let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.health, 1, "a C++ ghost saves GetHealth() == 1");
@@ -198,14 +193,13 @@ fn save_snapshot_keeps_ghost_health_and_captures_player_death_metadata() {
     assert_eq!(request.character.at_login_flags, 0x104);
     assert_eq!(request.character.death_expire_time, 1_700_000_123);
 
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Corpse);
-            player.unit_mut().set_health(0);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Corpse);
+        player.unit_mut().set_health(0);
+    })
+    .unwrap();
     assert_eq!(
         current_player_save_snapshot(&session).unwrap().health,
         0,
@@ -225,37 +219,35 @@ fn canonical_full_save_capture_waits_for_resurrection_ready_phase() {
         mana: 120,
         aura: 1234,
     };
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .resurrection_state_mut_like_cpp()
-                .delayed_after_teleport = Some(wow_entities::PlayerResurrectionContinuation {
-                operation: wow_entities::PlayerResurrectionOperation::RequestData(request),
-                phase: wow_entities::PlayerResurrectionPhase::BonesInFlight,
-            });
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player
+            .resurrection_state_mut_like_cpp()
+            .delayed_after_teleport = Some(wow_entities::PlayerResurrectionContinuation {
+            operation: wow_entities::PlayerResurrectionOperation::RequestData(request),
+            phase: wow_entities::PlayerResurrectionPhase::BonesInFlight,
+        });
+    })
+    .unwrap();
 
     assert!(
         session.prepare_player_save_like_cpp(123).is_none(),
         "the canonical owner cannot capture while corpse conversion is unresolved"
     );
 
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .resurrection_state_mut_like_cpp()
-                .delayed_after_teleport
-                .as_mut()
-                .unwrap()
-                .phase = wow_entities::PlayerResurrectionPhase::ReadyToSavePlayer;
-            assert_eq!(
-                player.defer_save_if_transfer_pending_like_cpp(),
-                Some(false),
-                "canonical Player admission claims SavingPlayer after the bones step"
-            );
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player
+            .resurrection_state_mut_like_cpp()
+            .delayed_after_teleport
+            .as_mut()
+            .unwrap()
+            .phase = wow_entities::PlayerResurrectionPhase::ReadyToSavePlayer;
+        assert_eq!(
+            player.defer_save_if_transfer_pending_like_cpp(),
+            Some(false),
+            "canonical Player admission claims SavingPlayer after the bones step"
+        );
+    })
+    .unwrap();
 
     assert!(
         session.prepare_player_save_like_cpp(124).is_some(),
@@ -294,90 +286,89 @@ fn save_snapshot_captures_only_dirty_owned_non_buyback_durability_in_guid_order(
     let (mut session, _, _) = make_session();
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let foreign_owner = wow_core::ObjectGuid::create_player(1, 999);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let runtime = player.inventory_runtime_mut_like_cpp();
-            let carried = dirty_item(
-                30,
-                player_guid,
-                100,
-                70,
-                wow_constants::ItemUpdateState::Changed,
-            );
-            let carried_guid = carried.object().guid();
-            runtime.store_item_object_like_cpp(carried);
-            runtime.store_item_in_slot_like_cpp(0, inventory_item(carried_guid, 30));
+    with_owned_player_mut(&session, |player| {
+        let runtime = player.inventory_runtime_mut_like_cpp();
+        let carried = dirty_item(
+            30,
+            player_guid,
+            100,
+            70,
+            wow_constants::ItemUpdateState::Changed,
+        );
+        let carried_guid = carried.object().guid();
+        runtime.store_item_object_like_cpp(carried);
+        runtime.store_item_in_slot_like_cpp(0, inventory_item(carried_guid, 30));
 
-            let bag = dirty_item(
-                40,
-                player_guid,
-                0,
-                0,
-                wow_constants::ItemUpdateState::Unchanged,
-            );
-            let bag_guid = bag.object().guid();
-            runtime.store_item_object_like_cpp(bag);
-            runtime.store_item_in_slot_like_cpp(1, inventory_item(bag_guid, 40));
-            let mut bag_child = dirty_item(
-                50,
-                player_guid,
-                80,
-                45,
-                wow_constants::ItemUpdateState::Changed,
-            );
-            bag_child.set_container_guid(bag_guid);
-            runtime.store_item_object_like_cpp(bag_child);
+        let bag = dirty_item(
+            40,
+            player_guid,
+            0,
+            0,
+            wow_constants::ItemUpdateState::Unchanged,
+        );
+        let bag_guid = bag.object().guid();
+        runtime.store_item_object_like_cpp(bag);
+        runtime.store_item_in_slot_like_cpp(1, inventory_item(bag_guid, 40));
+        let mut bag_child = dirty_item(
+            50,
+            player_guid,
+            80,
+            45,
+            wow_constants::ItemUpdateState::Changed,
+        );
+        bag_child.set_container_guid(bag_guid);
+        runtime.store_item_object_like_cpp(bag_child);
 
-            let new_item = dirty_item(20, player_guid, 50, 37, wow_constants::ItemUpdateState::New);
-            let new_item_guid = new_item.object().guid();
-            runtime.store_item_object_like_cpp(new_item);
-            runtime.store_item_in_slot_like_cpp(2, inventory_item(new_item_guid, 20));
+        let new_item = dirty_item(20, player_guid, 50, 37, wow_constants::ItemUpdateState::New);
+        let new_item_guid = new_item.object().guid();
+        runtime.store_item_object_like_cpp(new_item);
+        runtime.store_item_in_slot_like_cpp(2, inventory_item(new_item_guid, 20));
 
-            let bank = dirty_item(
-                60,
-                player_guid,
-                70,
-                31,
-                wow_constants::ItemUpdateState::Changed,
-            );
-            let bank_guid = bank.object().guid();
-            runtime.store_item_object_like_cpp(bank);
-            runtime.store_item_in_slot_like_cpp(100, inventory_item(bank_guid, 60));
+        let bank = dirty_item(
+            60,
+            player_guid,
+            70,
+            31,
+            wow_constants::ItemUpdateState::Changed,
+        );
+        let bank_guid = bank.object().guid();
+        runtime.store_item_object_like_cpp(bank);
+        runtime.store_item_in_slot_like_cpp(100, inventory_item(bank_guid, 60));
 
-            let buyback = dirty_item(
-                10,
-                player_guid,
-                100,
-                8,
-                wow_constants::ItemUpdateState::Changed,
-            );
-            let buyback_guid = buyback.object().guid();
-            runtime.store_item_object_like_cpp(buyback);
-            runtime.store_buyback_item_in_slot_like_cpp(94, inventory_item(buyback_guid, 10));
+        let buyback = dirty_item(
+            10,
+            player_guid,
+            100,
+            8,
+            wow_constants::ItemUpdateState::Changed,
+        );
+        let buyback_guid = buyback.object().guid();
+        runtime.store_item_object_like_cpp(buyback);
+        runtime.store_buyback_item_in_slot_like_cpp(94, inventory_item(buyback_guid, 10));
 
-            runtime.store_item_object_like_cpp(dirty_item(
-                70,
-                foreign_owner,
-                100,
-                7,
-                wow_constants::ItemUpdateState::Changed,
-            ));
-            runtime.store_item_object_like_cpp(dirty_item(
-                80,
-                player_guid,
-                100,
-                6,
-                wow_constants::ItemUpdateState::Removed,
-            ));
-            runtime.store_item_object_like_cpp(dirty_item(
-                90,
-                player_guid,
-                0,
-                0,
-                wow_constants::ItemUpdateState::Changed,
-            ));
-        })
-        .unwrap();
+        runtime.store_item_object_like_cpp(dirty_item(
+            70,
+            foreign_owner,
+            100,
+            7,
+            wow_constants::ItemUpdateState::Changed,
+        ));
+        runtime.store_item_object_like_cpp(dirty_item(
+            80,
+            player_guid,
+            100,
+            6,
+            wow_constants::ItemUpdateState::Removed,
+        ));
+        runtime.store_item_object_like_cpp(dirty_item(
+            90,
+            player_guid,
+            0,
+            0,
+            wow_constants::ItemUpdateState::Changed,
+        ));
+    })
+    .unwrap();
 
     let incomplete = session.prepare_player_save_like_cpp(123).unwrap().request;
     assert_eq!(
@@ -400,13 +391,12 @@ fn save_snapshot_captures_only_dirty_owned_non_buyback_durability_in_guid_order(
     assert_eq!(incomplete.inventory_items, None);
     session.set_item_effect_store(Arc::new(wow_data::ItemEffectStore::from_entries([])));
 
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .inventory_runtime_mut_like_cpp()
-                .set_equipment_inventory_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player
+            .inventory_runtime_mut_like_cpp()
+            .set_equipment_inventory_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     let request = session.prepare_player_save_like_cpp(123).unwrap().request;
     assert_eq!(
         request
@@ -452,26 +442,25 @@ fn save_snapshot_captures_only_dirty_owned_non_buyback_durability_in_guid_order(
         "the full owner snapshot is sorted and includes owned New, Changed, Removed and bag-child rows, while excluding unchanged, foreign and buyback items"
     );
     assert_eq!(request.item_durability, Some(Vec::new()));
-    session
-        .with_owned_player_like_cpp(|player| {
-            let objects = player.inventory_runtime_like_cpp().item_objects();
-            for (item_id, expected) in [
-                (20, wow_constants::ItemUpdateState::New),
-                (30, wow_constants::ItemUpdateState::Changed),
-                (40, wow_constants::ItemUpdateState::Unchanged),
-                (50, wow_constants::ItemUpdateState::Changed),
-                (60, wow_constants::ItemUpdateState::Changed),
-                (80, wow_constants::ItemUpdateState::Removed),
-                (90, wow_constants::ItemUpdateState::Changed),
-            ] {
-                assert_eq!(
-                    objects[&wow_core::ObjectGuid::create_item(1, item_id)].update_state(),
-                    expected,
-                    "full-save capture must preserve each item's update state"
-                );
-            }
-        })
-        .unwrap();
+    with_owned_player(&session, |player| {
+        let objects = player.inventory_runtime_like_cpp().item_objects();
+        for (item_id, expected) in [
+            (20, wow_constants::ItemUpdateState::New),
+            (30, wow_constants::ItemUpdateState::Changed),
+            (40, wow_constants::ItemUpdateState::Unchanged),
+            (50, wow_constants::ItemUpdateState::Changed),
+            (60, wow_constants::ItemUpdateState::Changed),
+            (80, wow_constants::ItemUpdateState::Removed),
+            (90, wow_constants::ItemUpdateState::Changed),
+        ] {
+            assert_eq!(
+                objects[&wow_core::ObjectGuid::create_item(1, item_id)].update_state(),
+                expected,
+                "full-save capture must preserve each item's update state"
+            );
+        }
+    })
+    .unwrap();
 }
 
 #[test]
@@ -479,7 +468,7 @@ fn save_snapshot_cannot_read_replacement_or_fallback_after_owner_loss() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.set_money(999);
@@ -506,11 +495,10 @@ fn sickness_capture_uses_race_spell_all_keys_effect_amounts_and_exact_durations(
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut session, spell_id, &[(0, 80, 50), (2, 159, -60)]);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+    })
+    .unwrap();
 
     insert_sickness_application(
         &mut session,
@@ -564,23 +552,22 @@ fn sickness_capture_uses_race_spell_all_keys_effect_amounts_and_exact_durations(
         ),
         Some(vec![(1, 80, 11, 0)]),
     );
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            assert!(auras.set_aura_persistence_metadata(
-                9,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid: wow_core::ObjectGuid::create_item(1, 88),
-                    cast_item_id: 123,
-                    cast_item_level: 60,
-                    recalculate_mask: 1,
-                    charges: 2,
-                    base_amounts: vec![(0, 999)],
-                },
-            ));
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        assert!(auras.set_aura_persistence_metadata(
+            9,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid: wow_core::ObjectGuid::create_item(1, 88),
+                cast_item_id: 123,
+                cast_item_level: 60,
+                recalculate_mask: 1,
+                charges: 2,
+                base_amounts: vec![(0, 999)],
+            },
+        ));
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
 
     let saved = capture_sickness(&mut session).expect("complete aura authority saves the spell");
     assert_eq!(saved.spell_id, spell_id as u32);
@@ -653,9 +640,7 @@ fn loaded_sickness_metadata_keeps_database_base_amounts_and_cast_fields() {
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut session, spell_id, &[(0, 80, 10)]);
-    session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_race(2))
-        .unwrap();
+    with_owned_player_mut(&session, |player| player.unit_mut().set_race(2)).unwrap();
     insert_sickness_application(
         &mut session,
         sickness_application(
@@ -669,23 +654,22 @@ fn loaded_sickness_metadata_keeps_database_base_amounts_and_cast_fields() {
         ),
         Some(vec![(1, 80, 400, 0)]),
     );
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            assert!(auras.set_aura_persistence_metadata(
-                3,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid: wow_core::ObjectGuid::EMPTY,
-                    cast_item_id: 7,
-                    cast_item_level: 42,
-                    recalculate_mask: 1,
-                    charges: 5,
-                    base_amounts: vec![(0, 777)],
-                },
-            ));
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        assert!(auras.set_aura_persistence_metadata(
+            3,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid: wow_core::ObjectGuid::EMPTY,
+                cast_item_id: 7,
+                cast_item_level: 42,
+                recalculate_mask: 1,
+                charges: 5,
+                base_amounts: vec![(0, 777)],
+            },
+        ));
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
 
     let saved = capture_sickness(&mut session).unwrap();
     let aura = &saved.families[0].auras[0];
@@ -704,9 +688,7 @@ fn incomplete_aura_authority_preserves_rows_with_or_without_a_runtime_aura() {
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut session, spell_id, &[(0, 80, 10)]);
-    session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_race(2))
-        .unwrap();
+    with_owned_player_mut(&session, |player| player.unit_mut().set_race(2)).unwrap();
     assert_eq!(capture_sickness(&mut session), None);
 
     insert_sickness_application(
@@ -731,12 +713,11 @@ fn partial_mask_and_unknown_effect_fail_closed_while_zero_duration_is_saved_exac
     let player_guid = install_canonical_player_owner_for_test(&mut partial, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut partial, spell_id, &[(0, 80, 10), (2, 159, 20)]);
-    partial
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&partial, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut partial,
         sickness_application(
@@ -755,12 +736,11 @@ fn partial_mask_and_unknown_effect_fail_closed_while_zero_duration_is_saved_exac
     let (mut unknown, _, _) = make_session();
     let player_guid = install_canonical_player_owner_for_test(&mut unknown, 571, 0);
     install_sickness_catalogs(&mut unknown, spell_id, &[(0, 17, 10)]);
-    unknown
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&unknown, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut unknown,
         sickness_application(
@@ -779,12 +759,11 @@ fn partial_mask_and_unknown_effect_fail_closed_while_zero_duration_is_saved_exac
     let (mut no_duration, _, _) = make_session();
     let player_guid = install_canonical_player_owner_for_test(&mut no_duration, 571, 0);
     install_sickness_catalogs(&mut no_duration, spell_id, &[(0, 80, 10)]);
-    no_duration
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&no_duration, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut no_duration,
         sickness_application(player_guid, spell_id, 2, 1, 0, 0, std::time::Instant::now()),
@@ -808,12 +787,11 @@ fn stale_timestamp_keeps_the_present_finite_sickness_snapshot() {
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut session, spell_id, &[(0, 80, 10)]);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut session,
         sickness_application(
@@ -844,12 +822,11 @@ fn selected_spell_missing_from_catalog_cannot_authorize_an_empty_delete() {
     let (mut session, _, _) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     assert_eq!(
         capture_sickness(&mut session),
         None,
@@ -885,12 +862,11 @@ fn zero_effect_mask_and_loaded_recalculate_bits_outside_the_mask_fail_closed() {
     let player_guid = install_canonical_player_owner_for_test(&mut zero_mask, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut zero_mask, spell_id, &[(0, 80, 10)]);
-    zero_mask
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&zero_mask, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut zero_mask,
         sickness_application(
@@ -909,11 +885,10 @@ fn zero_effect_mask_and_loaded_recalculate_bits_outside_the_mask_fail_closed() {
     let (mut invalid_recalc, _, _) = make_session();
     let player_guid = install_canonical_player_owner_for_test(&mut invalid_recalc, 571, 0);
     install_sickness_catalogs(&mut invalid_recalc, spell_id, &[(0, 80, 10)]);
-    invalid_recalc
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-        })
-        .unwrap();
+    with_owned_player_mut(&invalid_recalc, |player| {
+        player.unit_mut().set_race(2);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut invalid_recalc,
         sickness_application(
@@ -927,23 +902,22 @@ fn zero_effect_mask_and_loaded_recalculate_bits_outside_the_mask_fail_closed() {
         ),
         Some(vec![(1, 80, 10, 0)]),
     );
-    invalid_recalc
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            assert!(auras.set_aura_persistence_metadata(
-                5,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid: wow_core::ObjectGuid::EMPTY,
-                    cast_item_id: 0,
-                    cast_item_level: -1,
-                    recalculate_mask: 2,
-                    charges: 0,
-                    base_amounts: vec![(0, 10)],
-                },
-            ));
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&invalid_recalc, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        assert!(auras.set_aura_persistence_metadata(
+            5,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid: wow_core::ObjectGuid::EMPTY,
+                cast_item_id: 0,
+                cast_item_level: -1,
+                recalculate_mask: 2,
+                charges: 0,
+                base_amounts: vec![(0, 10)],
+            },
+        ));
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     assert_eq!(capture_sickness(&mut invalid_recalc), None);
 }
 
@@ -953,11 +927,10 @@ fn duplicate_sickness_effect_masks_do_not_create_duplicate_database_keys() {
     let player_guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let spell_id = 54_321;
     install_sickness_catalogs(&mut session, spell_id, &[(0, 80, 10)]);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+    })
+    .unwrap();
     for slot in [1, 2] {
         insert_sickness_application(
             &mut session,
@@ -973,10 +946,9 @@ fn duplicate_sickness_effect_masks_do_not_create_duplicate_database_keys() {
             Some(vec![(1, 80, i32::from(slot), 0)]),
         );
     }
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     assert_eq!(capture_sickness(&mut session), None);
 }

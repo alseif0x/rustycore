@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::set_bpet_breed_quality_store;
 
 pub(in crate::session::tests) fn grant_learned_weapon_proficiency_like_cpp(
@@ -11,11 +12,10 @@ pub(in crate::session::tests) fn grant_learned_weapon_proficiency_like_cpp(
     subclass_mask: u32,
 ) {
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.add_weapon_proficiency_like_cpp(subclass_mask);
-            })
-            .is_some(),
+        mutate_canonical_player(&session, |player| {
+            player.add_weapon_proficiency_like_cpp(subclass_mask);
+        })
+        .is_some(),
         "the canonical Player must own the learned weapon proficiency"
     );
 }

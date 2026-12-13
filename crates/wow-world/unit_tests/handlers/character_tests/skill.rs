@@ -79,7 +79,7 @@ async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {
 
     let (mut fallback, fallback_rx) = make_session_with_send_capacity(4);
     set_loaded_identity(&mut fallback, 571, 1, 8, 1, 0);
-    fallback.set_player_xp_like_cpp(0);
+    set_session_player_xp(&mut fallback, 0);
     fallback.set_chr_classes_store(Arc::new(ChrClassesStore::from_entries([chr_class_entry(
         8, 0,
     )])));

@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 fn aura_row(
     spell_id: i32,
@@ -56,12 +57,10 @@ fn load(
 }
 
 fn set_authority(fixture: &mut GhostFixture, complete: bool) {
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.set_player_aura_authority_complete_like_cpp(complete);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player.set_player_aura_authority_complete_like_cpp(complete);
+    })
+    .expect("canonical Player");
 }
 
 fn applications(fixture: &GhostFixture) -> Vec<wow_entities::AuraApplicationLikeCpp> {
@@ -161,21 +160,19 @@ async fn active_ghost_flag_clears_only_after_the_last_ghost_effect_application()
     );
 
     let other_caster = ObjectGuid::create_player(1, 96_120);
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &player.unit().subsystems().auras;
-            let mut second = primary.clone();
-            second.slot = 7;
-            second.caster_guid = other_caster;
-            let snapshot = auras
-                .threat_snapshot_like_cpp(primary.slot)
-                .expect("primary Ghost effect snapshot")
-                .clone();
-            player.install_player_threat_aura_like_cpp(7, snapshot.clone(), second);
-            player.apply_player_threat_aura_like_cpp(GHOST as u32, other_caster, 7, snapshot);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        let auras = &player.unit().subsystems().auras;
+        let mut second = primary.clone();
+        second.slot = 7;
+        second.caster_guid = other_caster;
+        let snapshot = auras
+            .threat_snapshot_like_cpp(primary.slot)
+            .expect("primary Ghost effect snapshot")
+            .clone();
+        player.install_player_threat_aura_like_cpp(7, snapshot.clone(), second);
+        player.apply_player_threat_aura_like_cpp(GHOST as u32, other_caster, 7, snapshot);
+    })
+    .expect("canonical Player");
 
     remove_aura(&mut fixture.session, primary.slot).expect("remove first source");
     assert!(
@@ -222,10 +219,10 @@ async fn loaded_wisp_speed_subset_preserves_another_transform() {
         0x0010,
     )
     .expect("apply existing negative transform");
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_display_id(1_826, true))
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player.unit_mut().set_display_id(1_826, true)
+    })
+    .expect("canonical Player");
     assert_eq!(player_display(&fixture), 1_826);
     let other_transform_slot = applications(&fixture)
         .into_iter()
@@ -342,18 +339,16 @@ async fn loaded_wisp_transform_with_recalculation_uses_base_and_clears_runtime_b
         .expect("Wisp transform subset");
     assert_eq!(wisp.effect_mask, 0b100);
     assert_eq!(wisp.represented_effect_amounts[0].amount, 0);
-    let metadata = fixture
-        .session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .aura_persistence_metadata(wisp.slot)
-                .cloned()
-                .expect("selected persistence metadata")
-        })
-        .expect("canonical Player");
+    let metadata = with_owned_player(&fixture.session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .aura_persistence_metadata(wisp.slot)
+            .cloned()
+            .expect("selected persistence metadata")
+    })
+    .expect("canonical Player");
     assert_eq!(metadata.recalculate_mask, 0);
     assert_eq!(metadata.base_amounts, [(2, -1)]);
     let saved_wisp = fixture
@@ -399,23 +394,21 @@ async fn selected_loader_normalizes_raw_mask_and_recaptures_the_normalized_key()
     assert_eq!(ghost.represented_effect_amounts.len(), 1);
     assert_eq!(ghost.represented_effect_amounts[0].amount, -13);
     assert!(aura_authority(&fixture));
-    let (loaded_metadata, loaded_effects) = fixture
-        .session
-        .with_owned_player_like_cpp(|player| {
-            let auras = &player.unit().subsystems().auras;
-            (
-                auras
-                    .aura_persistence_metadata(ghost.slot)
-                    .cloned()
-                    .expect("selected persistence metadata"),
-                auras
-                    .threat_snapshot_like_cpp(ghost.slot)
-                    .expect("selected threat snapshot")
-                    .effects()
-                    .to_vec(),
-            )
-        })
-        .expect("canonical Player");
+    let (loaded_metadata, loaded_effects) = with_owned_player(&fixture.session, |player| {
+        let auras = &player.unit().subsystems().auras;
+        (
+            auras
+                .aura_persistence_metadata(ghost.slot)
+                .cloned()
+                .expect("selected persistence metadata"),
+            auras
+                .threat_snapshot_like_cpp(ghost.slot)
+                .expect("selected threat snapshot")
+                .effects()
+                .to_vec(),
+        )
+    })
+    .expect("canonical Player");
     assert_eq!(loaded_metadata.recalculate_mask, 0);
     assert_eq!(loaded_metadata.base_amounts, [(0, -21)]);
     assert_eq!(loaded_effects.len(), 1);
@@ -477,17 +470,15 @@ async fn known_zero_and_unknown_only_masks_consume_cast_ids_then_skip() {
         .into_iter()
         .find(|aura| aura.spell_id == GHOST)
         .expect("valid mask after skipped rows");
-    let cast_id = fixture
-        .session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .aura_cast_provenance_like_cpp(ghost.slot)
-                .cast_id
-        })
-        .expect("canonical Player");
+    let cast_id = with_owned_player(&fixture.session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .aura_cast_provenance_like_cpp(ghost.slot)
+            .cast_id
+    })
+    .expect("canonical Player");
     assert_eq!(cast_id, expected_ids[2]);
     assert!(aura_authority(&fixture));
 }
@@ -746,18 +737,16 @@ async fn direct_removal_rejects_unknown_bits_without_partial_effects() {
             .auras;
         auras.removed_auras_count
     };
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .runtime_application_mut_like_cpp(application.slot)
-                .expect("Ghost application")
-                .effect_mask = 0b1001;
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .runtime_application_mut_like_cpp(application.slot)
+            .expect("Ghost application")
+            .effect_mask = 0b1001;
+    })
+    .expect("canonical Player");
 
     assert!(remove_aura(&mut fixture.session, application.slot).is_err());
     assert!(is_ghost_flag_set(&fixture));

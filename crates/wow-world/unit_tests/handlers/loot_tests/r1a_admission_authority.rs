@@ -33,8 +33,8 @@ use std::sync::{Arc, Mutex};
 
 use super::{
     authoritative_test_loot_like_cpp, make_session_with_send_capacity,
-    register_test_creature_like_cpp, represented_loot_object_guid_like_cpp, test_creature,
-    test_creature_guid,
+    register_test_creature_like_cpp, represented_loot_object_guid_like_cpp, set_player_map_pos,
+    test_creature, test_creature_guid,
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
@@ -58,7 +58,7 @@ fn canonical_admission_session_like_cpp(
     let (mut session, _send_rx) = make_session_with_send_capacity(4);
     let canonical: SharedCanonicalMapManager = Arc::new(Mutex::new(MapManager::default()));
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_player_map_position_like_cpp(TEST_MAP_ID, Position::ZERO);
+    set_player_map_pos(&mut session, TEST_MAP_ID, Position::ZERO);
     if create_map {
         canonical
             .lock()

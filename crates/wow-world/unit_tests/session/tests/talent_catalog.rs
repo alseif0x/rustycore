@@ -1,6 +1,9 @@
 //! Talent-row loading borrows a catalog and mutates only the canonical owner.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    load_rep_talent_row, remove_current_player_from_map,
+};
 
 #[test]
 fn talent_tab_validation_uses_the_supplied_catalog_for_active_and_detached_player() {
@@ -16,14 +19,14 @@ fn talent_tab_validation_uses_the_supplied_catalog_for_active_and_detached_playe
     session.set_spell_store(Arc::new(spells));
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
-        assert!(!session.load_represented_talent_row_like_cpp(&absent, 101, 2, 0));
-        assert!(session.load_represented_talent_row_like_cpp(&tabs, 101, 2, 0));
+        assert!(!load_rep_talent_row(&mut session, &absent, 101, 2, 0));
+        assert!(load_rep_talent_row(&mut session, &tabs, 101, 2, 0));
         let before = talent_runtime_snapshot(&session)
             .unwrap()
             .talent_groups_snapshot_like_cpp();
-        assert!(!session.load_represented_talent_row_like_cpp(&absent, 101, 2, 1));
+        assert!(!load_rep_talent_row(&mut session, &absent, 101, 2, 1));
         let after = talent_runtime_snapshot(&session)
             .unwrap()
             .talent_groups_snapshot_like_cpp();
@@ -32,5 +35,5 @@ fn talent_tab_validation_uses_the_supplied_catalog_for_active_and_detached_playe
         assert!(!after[1].contains_key(&101));
     }
     session.core.canonical_map_manager = None;
-    assert!(!session.load_represented_talent_row_like_cpp(&tabs, 101, 2, 0));
+    assert!(!load_rep_talent_row(&mut session, &tabs, 101, 2, 0));
 }

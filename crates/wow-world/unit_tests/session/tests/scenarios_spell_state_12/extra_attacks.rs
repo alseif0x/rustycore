@@ -1,6 +1,7 @@
 //! Spell-granted extra-attack target scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[tokio::test]
 async fn spell_add_extra_attacks_effect_records_selected_target_like_cpp() {
@@ -9,11 +10,10 @@ async fn spell_add_extra_attacks_effect_records_selected_target_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 799);
     let selected_target = test_creature_guid(18_799);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_target(selected_target);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_target(selected_target);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -44,11 +44,10 @@ async fn spell_add_extra_attacks_effect_records_selected_target_like_cpp() {
         .await
         .expect("represented EffectAddExtraAttacks should execute");
 
-    let extra_attacks = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit().extra_attacks_for_like_cpp(selected_target)
-        })
-        .unwrap();
+    let extra_attacks = mutate_canonical_player(&session, |player| {
+        player.unit().extra_attacks_for_like_cpp(selected_target)
+    })
+    .unwrap();
     assert_eq!(extra_attacks, 2);
 
     // C++ `ExecuteLogEffectExtraAttacks` (`Spell.cpp:5088-5095`) writes the
@@ -101,14 +100,13 @@ async fn spell_add_extra_attacks_prefers_last_damaged_target_like_cpp() {
     let selected_target = test_creature_guid(18_800);
     let last_damaged_target = test_creature_guid(18_801);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_target(selected_target);
-            player
-                .unit_mut()
-                .set_last_damaged_target_like_cpp(Some(last_damaged_target));
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_target(selected_target);
+        player
+            .unit_mut()
+            .set_last_damaged_target_like_cpp(Some(last_damaged_target));
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -134,16 +132,15 @@ async fn spell_add_extra_attacks_prefers_last_damaged_target_like_cpp() {
         .await
         .expect("represented primary EffectAddExtraAttacks should execute");
 
-    let (selected_extra, last_damaged_extra) = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().extra_attacks_for_like_cpp(selected_target),
-                player
-                    .unit()
-                    .extra_attacks_for_like_cpp(last_damaged_target),
-            )
-        })
-        .unwrap();
+    let (selected_extra, last_damaged_extra) = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().extra_attacks_for_like_cpp(selected_target),
+            player
+                .unit()
+                .extra_attacks_for_like_cpp(last_damaged_target),
+        )
+    })
+    .unwrap();
     assert_eq!(selected_extra, 0);
     assert_eq!(last_damaged_extra, 3);
     assert_eq!(
@@ -183,11 +180,10 @@ async fn spell_add_extra_attacks_without_target_is_noop_like_cpp() {
         .await
         .expect("target-less represented EffectAddExtraAttacks should execute as C++ no-op");
 
-    let extra_attacks = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit().extra_attacks_for_like_cpp(selected_target)
-        })
-        .unwrap();
+    let extra_attacks = mutate_canonical_player(&session, |player| {
+        player.unit().extra_attacks_for_like_cpp(selected_target)
+    })
+    .unwrap();
     assert_eq!(extra_attacks, 0);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }

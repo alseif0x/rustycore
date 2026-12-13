@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     player_interaction_trainer_id, player_trainer_interaction_matches,
     set_player_trainer_interaction,
@@ -639,7 +640,7 @@ fn summon_object_wild_session_resolver_creates_go_with_explicit_destination_like
         player_position,
     );
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, player_position);
+    set_player_map_pos(&mut session, 571, player_position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session
         .set_gameobject_template_lifecycle_store(summon_go_template_store_like_cpp(template_entry));

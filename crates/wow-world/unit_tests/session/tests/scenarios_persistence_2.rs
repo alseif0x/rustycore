@@ -13,6 +13,13 @@ use crate::handlers::test_support::session_helpers::{
     current_player_save_snapshot, player_world_local_state, rep_at_login_flag_removals,
     session_player_health, set_session_player_health,
 };
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, mutate_canonical_player_by_guid, mutate_mount_vehicle_kit,
+    mutate_player_unit_pres, player_mount_vehicle_kit_snapshot, player_moved_unit_guid,
+    player_transport_state, player_unit_pres_snapshot, remove_current_player_from_map,
+    session_player_pos, session_player_xp, set_player_map_pos, set_player_pos,
+    set_player_transport_info, set_player_vehicle_seat_state,
+};
 
 #[test]
 fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_like_cpp() {
@@ -67,7 +74,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(set_loaded_quest_bit(&mut session, 42));
     assert_eq!(load_explored_zones(&mut session, "1 0"), 1);
     set_pending_quest_share(&mut session, share_sender, 400);
-    session.set_player_transport_info_like_cpp(Some(transport_info.clone()));
+    set_player_transport_info(&mut session, Some(transport_info.clone()));
     assert!(set_player_currencies(
         &mut session,
         HashMap::from([(
@@ -84,7 +91,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         )])
     ));
     assert!(crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(Some(pet_guid)));
-    assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x10), Some(1001)));
+    assert!(set_player_vehicle_seat_state(
+        &mut session,
+        Some(0x10),
+        Some(1001)
+    ));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(100, 101);
     set_zone_area_auth_complete(&mut session, true);
     set_player_pvp_state(&mut session, true, true, true);
@@ -100,22 +111,20 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     );
     session.set_player_moved_unit_guid_like_cpp(pet_guid);
     assert!(
-        session
-            .mutate_player_unit_presentation_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().set_scale(1.25);
-            })
-            .is_some()
+        mutate_player_unit_pres(&mut session, |player| {
+            player.unit_mut().world_mut().object_mut().set_scale(1.25);
+        })
+        .is_some()
     );
     assert!(
-        session
-            .mutate_player_mount_vehicle_kit_like_cpp(|kit| {
-                *kit = Some(represented_vehicle_kit_with_passenger_like_cpp(
-                    player_guid,
-                    test_creature_guid(5_570),
-                    true,
-                ));
-            })
-            .is_some()
+        mutate_mount_vehicle_kit(&mut session, |kit| {
+            *kit = Some(represented_vehicle_kit_with_passenger_like_cpp(
+                player_guid,
+                test_creature_guid(5_570),
+                true,
+            ));
+        })
+        .is_some()
     );
     assert!(
         mutate_quest_gameplay(&mut session, |state| {
@@ -148,14 +157,14 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         Some(true)
     );
     assert_eq!(
-        session.player_unit_presentation_snapshot_like_cpp(),
+        player_unit_pres_snapshot(&session),
         Some((UnitFlags::PLAYER_CONTROLLED | UnitFlags::MOUNT, 1, 1.25))
     );
     assert_eq!(
         active_player_update_state(&session),
         Some((0x11, 111, 0x1f))
     );
-    assert_eq!(session.player_moved_unit_guid_like_cpp(), Some(pet_guid));
+    assert_eq!(player_moved_unit_guid(&session), Some(pet_guid));
     assert_eq!(
         quest_gameplay_snap(&session).map(|state| (
             state.daily_quest_ids_like_cpp().clone(),
@@ -165,7 +174,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         Some((BTreeSet::from([100]), 10, Some((share_sender, 400))))
     );
     assert_eq!(
-        session.player_transport_state_like_cpp(),
+        player_transport_state(&session),
         Some(Some(wow_entities::PlayerTransportState {
             guid: transport_guid,
             x: 1.0,
@@ -179,7 +188,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         }))
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -210,7 +219,11 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         )])
     ));
     assert!(crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(None));
-    assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0x20), Some(1002)));
+    assert!(set_player_vehicle_seat_state(
+        &mut session,
+        Some(0x20),
+        Some(1002)
+    ));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(200, 201);
     set_zone_area_auth_complete(&mut session, true);
     set_player_pvp_state(&mut session, false, false, false);
@@ -226,11 +239,10 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     );
     session.set_player_moved_unit_guid_like_cpp(player_guid);
     assert!(
-        session
-            .mutate_player_unit_presentation_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().set_scale(1.75);
-            })
-            .is_some()
+        mutate_player_unit_pres(&mut session, |player| {
+            player.unit_mut().world_mut().object_mut().set_scale(1.75);
+        })
+        .is_some()
     );
     assert!(
         mutate_quest_gameplay(&mut session, |state| {
@@ -263,14 +275,14 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         Some(false)
     );
     assert_eq!(
-        session.player_unit_presentation_snapshot_like_cpp(),
+        player_unit_pres_snapshot(&session),
         Some((UnitFlags::PLAYER_CONTROLLED, 0, 1.75))
     );
     assert_eq!(
         active_player_update_state(&session),
         Some((0x22, 222, 0x2f))
     );
-    assert_eq!(session.player_moved_unit_guid_like_cpp(), Some(player_guid));
+    assert_eq!(player_moved_unit_guid(&session), Some(player_guid));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -377,7 +389,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(explored_zones(&session), None);
     assert_eq!(resolved_watched_faction_idx(&session), None);
     assert_eq!(quest_gameplay_snap(&session), None);
-    assert_eq!(session.player_transport_state_like_cpp(), None);
+    assert_eq!(player_transport_state(&session), None);
     assert_eq!(player_currencies(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).player_pet_guid_state_like_cpp(),
@@ -387,7 +399,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         crate::session::hub_ref(&session).player_vehicle_seat_state_like_cpp(),
         None
     );
-    assert_eq!(session.player_mount_vehicle_kit_snapshot_like_cpp(), None);
+    assert_eq!(player_mount_vehicle_kit_snapshot(&session), None);
     assert_eq!(player_world_local_state(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
@@ -402,9 +414,9 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         crate::session::hub_ref(&session).player_is_game_master_like_cpp(),
         None
     );
-    assert_eq!(session.player_unit_presentation_snapshot_like_cpp(), None);
+    assert_eq!(player_unit_pres_snapshot(&session), None);
     assert_eq!(active_player_update_state(&session), None);
-    assert_eq!(session.player_moved_unit_guid_like_cpp(), None);
+    assert_eq!(player_moved_unit_guid(&session), None);
     assert!(!set_near_teleport_pending(
         &mut session,
         true,
@@ -422,10 +434,10 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert!(!set_loaded_quest_bit(&mut session, 42));
     assert_eq!(load_explored_zones(&mut session, "4 0"), 0);
     set_pending_quest_share(&mut session, share_sender, 0xdead);
-    session.set_player_transport_info_like_cpp(None);
+    set_player_transport_info(&mut session, None);
     assert!(!set_player_currencies(&mut session, HashMap::new()));
     assert!(!crate::session::hub_mut(&mut session).set_player_pet_guid_like_cpp(None));
-    assert!(!session.set_player_vehicle_seat_state_like_cpp(None, None));
+    assert!(!set_player_vehicle_seat_state(&mut session, None, None));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(0xdead, 0xbeef);
     set_zone_area_auth_complete(&mut session, false);
     set_player_pvp_state(&mut session, false, false, true);
@@ -441,17 +453,12 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     );
     session.set_player_moved_unit_guid_like_cpp(ObjectGuid::EMPTY);
     assert!(
-        session
-            .mutate_player_unit_presentation_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().set_scale(9.0);
-            })
-            .is_none()
+        mutate_player_unit_pres(&mut session, |player| {
+            player.unit_mut().world_mut().object_mut().set_scale(9.0);
+        })
+        .is_none()
     );
-    assert!(
-        session
-            .mutate_player_mount_vehicle_kit_like_cpp(|kit| *kit = None)
-            .is_none()
-    );
+    assert!(mutate_mount_vehicle_kit(&mut session, |kit| *kit = None).is_none());
     assert!(
         mutate_quest_gameplay(&mut session, |state| {
             state.set_daily_like_cpp(0xdead, true);
@@ -718,7 +725,7 @@ fn loaded_customizations_update_canonical_player_like_cpp() {
     let (mut session, _, _) = make_session();
     let guid = ObjectGuid::create_player(1, 52);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let canonical = shared_canonical_map_manager();
     add_canonical_test_player_on_map(&canonical, guid, Position::ZERO, 571, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
@@ -800,11 +807,10 @@ fn player_attack_rejects_player_loading_visibility_like_cpp() {
     ));
     let _ = ensure_world_map(&mut attacker_session);
     let _ = ensure_world_map(&mut victim_session);
-    victim_session
-        .mutate_canonical_player_by_guid_like_cpp(victim, |player| {
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&victim_session, victim, |player| {
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
 
     victim_session.set_player_loading(Some(victim));
     assert_eq!(
@@ -869,23 +875,22 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1);
     set_player_gold(&mut session, 2);
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .world_mut()
-                .relocate(stale_canonical_position);
-            player.unit_mut().set_level(42);
-            player.set_xp(1234);
-            player.set_money(5678);
-            player.unit_mut().set_max_health(900);
-            player.unit_mut().set_health(456);
-            player.unit_mut().set_max_power(PowerType::Mana, 1000);
-            player.unit_mut().set_power(PowerType::Mana, 321);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(stale_canonical_position);
+        player.unit_mut().set_level(42);
+        player.set_xp(1234);
+        player.set_money(5678);
+        player.unit_mut().set_max_health(900);
+        player.unit_mut().set_health(456);
+        player.unit_mut().set_max_power(PowerType::Mana, 1000);
+        player.unit_mut().set_power(PowerType::Mana, 321);
+    })
+    .unwrap();
     set_session_player_health(&mut session, 456, 900);
-    session.set_player_position_like_cpp(latest_session_position);
+    set_player_pos(&mut session, latest_session_position);
 
     let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(
@@ -903,15 +908,12 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
             powers: loaded_character_power_snapshot_like_cpp([321, 222, 0, 0, 0, 0, 0, 0, 0, 0,]),
         }
     );
-    assert_eq!(
-        session.player_position_like_cpp(),
-        Some(latest_session_position)
-    );
+    assert_eq!(session_player_pos(&session), Some(latest_session_position));
     assert_eq!(
         crate::session::hub_ref(&session).player_level_like_cpp(),
         42
     );
-    assert_eq!(session.player_xp_like_cpp(), 1234);
+    assert_eq!(session_player_xp(&session), 1234);
     assert_eq!(player_gold(&session), 5678);
     assert_eq!(session_player_health(&session), 456);
 }

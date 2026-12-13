@@ -215,7 +215,7 @@ fn make_visible_creature_spell_session_like_cpp()
     );
     session.set_state(SessionState::LoggedIn);
     session.set_canonical_map_manager(manager);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -857,7 +857,7 @@ async fn open_test_ae_pair_like_cpp(
 ) -> OwnedLootAuthority {
     session.set_player_guid(Some(player_guid));
     session.set_enable_ae_loot_like_cpp(true);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(session, Position::ZERO);
     register_test_creature_like_cpp(session, test_creature(primary_guid, false));
     register_test_creature_like_cpp(session, test_creature(secondary_guid, false));
     insert_allowed_coin_loot_like_cpp(session, primary_guid, player_guid, 7);

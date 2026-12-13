@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
@@ -15,7 +16,7 @@ async fn apply_creature_melee_damage_command_updates_victim_and_sends_hit_like_c
     let victim_guid = ObjectGuid::create_player(1, 7001);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     session
         .core
@@ -77,7 +78,7 @@ async fn apply_creature_melee_damage_command_syncs_health_without_visible_attack
     let victim_guid = ObjectGuid::create_player(1, 7002);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
@@ -132,7 +133,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
     let victim_guid = ObjectGuid::create_player(1, 7008);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 83, 100);
     session
         .core
@@ -164,19 +165,17 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
         self_share_health_updates: Vec::new(),
     };
 
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(95))
+    mutate_canonical_player(&session, |player| player.unit_mut().set_health(95))
         .expect("canonical player remains present for delayed delivery");
     set_session_player_health(&mut session, 95, 100);
-    let canonical_before = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.unit().death_state(),
-                player.unit().health_state_revision_like_cpp(),
-            )
-        })
-        .unwrap();
+    let canonical_before = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.unit().death_state(),
+            player.unit().health_state_revision_like_cpp(),
+        )
+    })
+    .unwrap();
     session
         .session_command_tx()
         .try_send(SessionCommand::ApplyCreatureMeleeDamageLikeCpp(command))
@@ -186,15 +185,14 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
         .process_represented_session_commands_like_cpp()
         .await;
 
-    let canonical_after = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.unit().death_state(),
-                player.unit().health_state_revision_like_cpp(),
-            )
-        })
-        .unwrap();
+    let canonical_after = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.unit().death_state(),
+            player.unit().health_state_revision_like_cpp(),
+        )
+    })
+    .unwrap();
     assert_eq!(canonical_after, canonical_before);
     assert_eq!(session_player_health(&session), 95);
     assert!(player_is_alive(&session));
@@ -229,7 +227,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
     let victim_guid = ObjectGuid::create_player(1, 7009);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     session
         .core
@@ -281,24 +279,22 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
         "the presentation adds no health or durability packet"
     );
 
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-            player.unit_mut().set_health(40);
-        })
-        .expect("canonical player resurrected");
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+        player.unit_mut().set_health(40);
+    })
+    .expect("canonical player resurrected");
     set_session_player_health(&mut session, 40, 100);
-    let canonical_before = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.unit().death_state(),
-                player.unit().health_state_revision_like_cpp(),
-            )
-        })
-        .unwrap();
+    let canonical_before = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.unit().death_state(),
+            player.unit().health_state_revision_like_cpp(),
+        )
+    })
+    .unwrap();
     let presented_before = session
         .view
         .last_presented_creature_melee_health_state_revision_like_cpp;
@@ -311,15 +307,14 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
         .process_represented_session_commands_like_cpp()
         .await;
 
-    let canonical_after = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.unit().death_state(),
-                player.unit().health_state_revision_like_cpp(),
-            )
-        })
-        .unwrap();
+    let canonical_after = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.unit().death_state(),
+            player.unit().health_state_revision_like_cpp(),
+        )
+    })
+    .unwrap();
     assert_eq!(canonical_after, canonical_before);
     assert_eq!(session_player_health(&session), 40);
     assert!(player_is_alive(&session));
@@ -342,7 +337,7 @@ async fn apply_creature_melee_damage_command_defers_lethal_durability_to_native_
     let victim_guid = ObjectGuid::create_player(1, 7010);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
@@ -398,7 +393,7 @@ async fn apply_creature_melee_damage_command_battleground_skips_durability_like_
     let victim_guid = ObjectGuid::create_player(1, 7011);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
@@ -410,11 +405,10 @@ async fn apply_creature_melee_damage_command_battleground_skips_durability_like_
         session.adopt_registered_canonical_player_fixture_like_cpp(),
         "battleground fixture adopts the map-owned Player handle"
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_battleground_type_id_like_cpp(1);
-        })
-        .expect("canonical player carries the battleground state");
+    mutate_canonical_player(&session, |player| {
+        player.set_battleground_type_id_like_cpp(1);
+    })
+    .expect("canonical player carries the battleground state");
     session
         .session_command_tx()
         .try_send(SessionCommand::ApplyCreatureMeleeDamageLikeCpp(

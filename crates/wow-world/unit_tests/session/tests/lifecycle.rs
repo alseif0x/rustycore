@@ -8,6 +8,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     release_char_login_claim, try_claim_char_login,
 };
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 /// One character, one live login: a second session cannot claim it while the
 /// first still holds it, and the claim returns after an explicit release.
@@ -656,16 +657,15 @@ fn recovery_fences_application_and_lower_retirement_keep_the_canonical_incarnati
         .as_ref()
         .expect("canonical MapManager")
         .clone();
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            assert!(player.begin_resurrection_operation(
-                wow_entities::PlayerResurrectionOperation::ReclaimCorpse {
-                    restore_percent: 0.5,
-                },
-                wow_entities::PlayerResurrectionPhase::RecoveryCorpseBonesInFlight,
-            ));
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        assert!(player.begin_resurrection_operation(
+            wow_entities::PlayerResurrectionOperation::ReclaimCorpse {
+                restore_percent: 0.5,
+            },
+            wow_entities::PlayerResurrectionPhase::RecoveryCorpseBonesInFlight,
+        ));
+    })
+    .unwrap();
 
     let lower_outcome = {
         let (state, mut hub) = crate::session::split_lifecycle_mut(&mut session);
@@ -707,28 +707,26 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
     assert!(try_claim_char_login(&mut session, guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     let handle = session.core.player_handle_like_cpp.unwrap();
-    let operation = session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            player
-                .begin_native_death_operation(PlayerDeathOperationContext::new(
-                    ObjectGuid::EMPTY,
-                    false,
-                ))
-                .unwrap()
-        })
-        .unwrap();
+    let operation = with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        player
+            .begin_native_death_operation(PlayerDeathOperationContext::new(
+                ObjectGuid::EMPTY,
+                false,
+            ))
+            .unwrap()
+    })
+    .unwrap();
     let item_generator = wow_core::ObjectGuidGenerator::new(wow_core::guid::HighGuid::Item, 1);
     let (mut replacement, _, _) = make_session();
 
     for in_flight in [false, true] {
         if in_flight {
-            session
-                .with_owned_player_mut_like_cpp(|player| {
-                    assert!(player.claim_native_death_operation(operation).is_some());
-                })
-                .unwrap();
+            with_owned_player_mut(&session, |player| {
+                assert!(player.claim_native_death_operation(operation).is_some());
+            })
+            .unwrap();
         }
         assert_eq!(
             wow_world_lifecycle::save_current_player_to_db_with_generator_like_cpp(
@@ -739,7 +737,8 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
             wow_world_lifecycle::PlayerSaveOutcomeLikeCpp::Deferred,
         );
         assert_eq!(
-            session.with_owned_player_like_cpp(|player| player.has_deferred_player_save_like_cpp()),
+            with_owned_player(&session, |player| player
+                .has_deferred_player_save_like_cpp()),
             Some(true),
             "the save request must remain owned until a later confirmed save"
         );
@@ -779,11 +778,10 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
         );
     }
 
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            assert!(player.complete_native_death_operation(operation));
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        assert!(player.complete_native_death_operation(operation));
+    })
+    .unwrap();
     assert_eq!(
         session.cleanup_shared_runtime_state(),
         FinalizationOutcome::Applied

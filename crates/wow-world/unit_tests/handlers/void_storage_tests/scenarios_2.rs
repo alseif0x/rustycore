@@ -361,7 +361,7 @@ async fn swap_definite_rollback_keeps_void_slots_unchanged() {
             reason: "write failed".to_string(),
         },
     ));
-    session.set_void_storage_persistence_port_like_cpp(port.clone());
+    set_void_storage_port(&mut session, port.clone());
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
@@ -409,7 +409,7 @@ async fn swap_unknown_commit_with_unchanged_money_quarantines_session() {
             observed_money: Some(0),
         },
     ));
-    session.set_void_storage_persistence_port_like_cpp(port);
+    set_void_storage_port(&mut session, port);
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
@@ -462,7 +462,7 @@ async fn deposit_definite_rollback_keeps_money_inventory_and_void_state_unchange
             reason: "write failed".to_string(),
         },
     ));
-    session.set_void_storage_persistence_port_like_cpp(port.clone());
+    set_void_storage_port(&mut session, port.clone());
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
@@ -640,7 +640,7 @@ async fn deposit_definite_rollback_retains_active_item_loot_view_atomically() {
             reason: "write failed".to_string(),
         },
     ));
-    session.set_void_storage_persistence_port_like_cpp(port);
+    set_void_storage_port(&mut session, port);
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
@@ -768,7 +768,7 @@ async fn mixed_transfer_validation_failure_publishes_no_partial_deposit() {
     let port = Arc::new(RecordingVoidStoragePersistencePortLikeCpp::new(
         wow_persistence::PlayerMoneyTransactionOutcomeLikeCpp::Committed,
     ));
-    session.set_void_storage_persistence_port_like_cpp(port.clone());
+    set_void_storage_port(&mut session, port.clone());
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);

@@ -1,13 +1,17 @@
 //! Rest visibility/save queries borrow one generation-checked Player.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    add_rep_xp_rest_bonus, player_rest_state_snapshot, remove_current_player_from_map,
+    take_rep_xp_rest_bonus, with_owned_player, with_owned_player_mut,
+};
 
 #[test]
 fn rest_accrual_rejects_stale_and_missing_owner_without_touching_replacement() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.set_next_level_xp(72_000);
@@ -60,7 +64,7 @@ fn rest_accrual_matches_previous_online_and_offline_routes_on_active_and_detache
     };
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for resting in [false, true] {
             for (start, now) in [
@@ -87,7 +91,7 @@ fn rest_accrual_matches_previous_online_and_offline_routes_on_active_and_detache
                             player.active_player_data_changes_mask().blocks().to_vec(),
                         )
                     };
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    with_owned_player_mut(&session, prepare).unwrap();
                     let expected_return = if online {
                         session.fixture_update_online_xp_rest_bonus_like_cpp(&policy, now)
                     } else {
@@ -98,8 +102,8 @@ fn rest_accrual_matches_previous_online_and_offline_routes_on_active_and_detache
                             0,
                         )
                     };
-                    let expected = session.with_owned_player_like_cpp(projection);
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    let expected = with_owned_player(&session, projection);
+                    with_owned_player_mut(&session, prepare).unwrap();
                     let result = if online {
                         session.update_represented_online_xp_rest_bonus_with_policy_like_cpp(
                             &policy, now,
@@ -113,7 +117,7 @@ fn rest_accrual_matches_previous_online_and_offline_routes_on_active_and_detache
                         )
                     };
                     assert_eq!(result, expected_return);
-                    assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+                    assert_eq!(with_owned_player(&session, projection), expected);
                     assert!(send_rx.is_empty());
                 }
             }
@@ -128,7 +132,7 @@ fn rest_consumption_matches_previous_route_and_empty_victim_does_not_normalize()
     let victim = test_creature_guid(79);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for bonus in [0.5, 70.0] {
             let prepare = |player: &mut Player| {
@@ -142,21 +146,26 @@ fn rest_consumption_matches_previous_route_and_empty_victim_does_not_normalize()
                     player.active_player_data_changes_mask().blocks().to_vec(),
                 )
             };
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
-            let before = session.with_owned_player_like_cpp(projection);
+            with_owned_player_mut(&session, prepare).unwrap();
+            let before = with_owned_player(&session, projection);
             assert_eq!(
-                session.take_represented_xp_rest_bonus_for_gain_like_cpp(40, ObjectGuid::EMPTY),
+                take_rep_xp_rest_bonus(&mut session, 40, ObjectGuid::EMPTY),
                 (0, 0)
             );
-            assert_eq!(session.with_owned_player_like_cpp(projection), before);
-            let expected_award = session.fixture_take_xp_rest_bonus_like_cpp(40, victim);
-            let expected = session.with_owned_player_like_cpp(projection);
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
+            assert_eq!(with_owned_player(&session, projection), before);
+            let expected_award =
+                crate::handlers::test_support::session_helpers::fixture_take_xp_rest_bonus(
+                    &mut session,
+                    40,
+                    victim,
+                );
+            let expected = with_owned_player(&session, projection);
+            with_owned_player_mut(&session, prepare).unwrap();
             assert_eq!(
-                session.take_represented_xp_rest_bonus_for_gain_like_cpp(40, victim),
+                take_rep_xp_rest_bonus(&mut session, 40, victim),
                 expected_award
             );
-            assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+            assert_eq!(with_owned_player(&session, projection), expected);
             assert!(send_rx.is_empty());
         }
     }
@@ -168,7 +177,7 @@ fn native_rest_bonus_set_and_add_match_previous_projection_for_active_and_detach
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for next_xp in [0, 100] {
             for bonus in [-1.0, 0.5, 42.5, 1e9, f32::INFINITY, f32::NAN] {
@@ -186,24 +195,21 @@ fn native_rest_bonus_set_and_add_match_previous_projection_for_active_and_detach
                             player.active_player_data_changes_mask().blocks().to_vec(),
                         )
                     };
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    with_owned_player_mut(&session, prepare).unwrap();
                     let expected_mask = session.fixture_set_xp_rest_bonus_like_cpp(if add {
                         0.5 + bonus
                     } else {
                         bonus
                     });
-                    let expected = session.with_owned_player_like_cpp(projection).unwrap();
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    let expected = with_owned_player(&session, projection).unwrap();
+                    with_owned_player_mut(&session, prepare).unwrap();
                     let mask = if add {
-                        session.add_represented_xp_rest_bonus_like_cpp(bonus)
+                        add_rep_xp_rest_bonus(&mut session, bonus)
                     } else {
                         set_xp_rest_bonus(&mut session, bonus)
                     };
                     assert_eq!(mask, expected_mask);
-                    assert_eq!(
-                        session.with_owned_player_like_cpp(projection),
-                        Some(expected)
-                    );
+                    assert_eq!(with_owned_player(&session, projection), Some(expected));
                     assert!(send_rx.is_empty());
                 }
             }
@@ -217,7 +223,7 @@ fn rest_load_resets_transient_location_but_preserves_loaded_flags_and_unrelated_
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for loaded_resting in [false, true] {
             for state_id in [
@@ -250,13 +256,12 @@ fn rest_load_resets_transient_location_but_preserves_loaded_flags_and_unrelated_
                     state.set_resting_now_like_cpp(true);
                     state
                 };
-                session
-                    .with_owned_player_mut_like_cpp(|player| {
-                        player.replace_rest_state_like_cpp(original.clone());
-                        player.replace_all_player_flags(flags);
-                        player.clear_data_changes();
-                    })
-                    .unwrap();
+                with_owned_player_mut(&session, |player| {
+                    player.replace_rest_state_like_cpp(original.clone());
+                    player.replace_all_player_flags(flags);
+                    player.clear_data_changes();
+                })
+                .unwrap();
                 load_xp_rest_bonus(&mut session, state_id, 42.5);
                 let normalized = if wow_entities::valid_player_rest_state_like_cpp(state_id) {
                     state_id
@@ -269,14 +274,13 @@ fn rest_load_resets_transient_location_but_preserves_loaded_flags_and_unrelated_
                     state.reset_location_tracking_like_cpp();
                     state
                 };
-                session
-                    .with_owned_player_like_cpp(|player| {
-                        assert_eq!(player.rest_state_like_cpp(), &expected);
-                        assert_eq!(player.data().player_flags, flags);
-                        assert_eq!(player.active_data().rest_info[0].threshold, 42);
-                        assert_eq!(player.active_data().rest_info[0].state_id, normalized);
-                    })
-                    .unwrap();
+                with_owned_player(&session, |player| {
+                    assert_eq!(player.rest_state_like_cpp(), &expected);
+                    assert_eq!(player.data().player_flags, flags);
+                    assert_eq!(player.active_data().rest_info[0].threshold, 42);
+                    assert_eq!(player.active_data().rest_info[0].state_id, normalized);
+                })
+                .unwrap();
                 assert!(send_rx.is_empty());
             }
         }
@@ -290,7 +294,7 @@ fn rest_mutation_runs_once_under_active_and_detached_owner_and_matches_old_proje
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for initialized in [false, true] {
             for mask in [0, REST_FLAG_IN_CITY_LIKE_CPP] {
@@ -319,10 +323,10 @@ fn rest_mutation_runs_once_under_active_and_detached_owner_and_matches_old_proje
                         player.active_player_data_changes_mask().blocks().to_vec(),
                     )
                 };
-                session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                with_owned_player_mut(&session, prepare).unwrap();
                 assert!(replace_rest_state(&mut session, state.clone()));
-                let expected = session.with_owned_player_like_cpp(projection).unwrap();
-                session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                let expected = with_owned_player(&session, projection).unwrap();
+                with_owned_player_mut(&session, prepare).unwrap();
                 let calls = std::cell::Cell::new(0);
                 assert_eq!(
                     session.mutate_player_rest_state_like_cpp(|rest| {
@@ -337,10 +341,7 @@ fn rest_mutation_runs_once_under_active_and_detached_owner_and_matches_old_proje
                     Some(123)
                 );
                 assert_eq!(calls.get(), 1);
-                assert_eq!(
-                    session.with_owned_player_like_cpp(projection),
-                    Some(expected)
-                );
+                assert_eq!(with_owned_player(&session, projection), Some(expected));
                 assert!(manager.try_lock().is_ok());
                 assert!(send_rx.is_empty());
             }
@@ -354,7 +355,7 @@ fn rest_queries_preserve_loaded_flags_and_initialized_masks_on_active_and_detach
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for initialized in [false, true] {
             for mask in [0, REST_FLAG_IN_CITY_LIKE_CPP, REST_FLAG_IN_TAVERN_LIKE_CPP] {
@@ -375,16 +376,15 @@ fn rest_queries_preserve_loaded_flags_and_initialized_masks_on_active_and_detach
                         0,
                         0,
                     );
-                    session
-                        .with_owned_player_mut_like_cpp(|player| {
-                            player.set_player_flag(flags);
-                            if !loaded {
-                                player.remove_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
-                            }
-                            player.replace_rest_state_like_cpp(state.clone());
-                            player.clear_data_changes();
-                        })
-                        .unwrap();
+                    with_owned_player_mut(&session, |player| {
+                        player.set_player_flag(flags);
+                        if !loaded {
+                            player.remove_player_flag(PLAYER_FLAGS_RESTING_LIKE_CPP);
+                        }
+                        player.replace_rest_state_like_cpp(state.clone());
+                        player.clear_data_changes();
+                    })
+                    .unwrap();
                     let resting = if initialized { mask != 0 } else { loaded };
                     assert_eq!(visible_resting(&session), Some(resting));
                     assert_eq!(
@@ -398,13 +398,12 @@ fn rest_queries_preserve_loaded_flags_and_initialized_masks_on_active_and_detach
                                 }
                         )
                     );
-                    session
-                        .with_owned_player_like_cpp(|player| {
-                            assert_eq!(player.rest_state_like_cpp(), &state);
-                            assert_eq!(player.data().player_flags, flags);
-                            assert!(!player.active_player_data_changes_mask().is_any_set());
-                        })
-                        .unwrap();
+                    with_owned_player(&session, |player| {
+                        assert_eq!(player.rest_state_like_cpp(), &state);
+                        assert_eq!(player.data().player_flags, flags);
+                        assert!(!player.active_player_data_changes_mask().is_any_set());
+                    })
+                    .unwrap();
                     assert!(send_rx.is_empty());
                 }
             }
@@ -417,7 +416,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     manager
@@ -440,7 +439,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
         .represented_rest_flag_mask_like_cpp = REST_FLAG_IN_CITY_LIKE_CPP;
     assert_eq!(visible_resting(&session), None);
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 99.0);
-    assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
+    assert_eq!(player_rest_state_snapshot(&session), None);
     assert_eq!(
         session.mutate_player_rest_state_like_cpp(|_| panic!("stale owner")),
         None::<()>

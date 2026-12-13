@@ -8,6 +8,10 @@ use crate::handlers::test_support::session_helpers::{
     acct_heirloom_bonus, acct_heirloom_rows, acct_toy_packet_rows, acct_toy_rows,
     acct_toy_save_rows, check_acct_heirloom_upgrades,
 };
+use crate::handlers::test_support::session_helpers::{
+    load_rep_acct_heirlooms, load_rep_acct_toys, mutate_canonical_player,
+    remove_current_player_from_map,
+};
 
 #[test]
 fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
@@ -59,9 +63,9 @@ fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
             upgrade_item_bonus_list_id: [0; 6],
         },
     ])));
-    session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03)]);
+    load_rep_acct_heirlooms(&mut session, [(44_000, 0x03)]);
     add_heirloom_dyn_fields(&mut session, 44_000, 0x03).unwrap();
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     insert_open_item_top_level(
         &mut session,
         player_guid,
@@ -78,14 +82,13 @@ fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
     assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);
     assert_eq!(acct_heirloom_bonus(&session, 44_002), 0);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                (
-                    player.heirlooms_like_cpp().to_vec(),
-                    player.heirloom_flags_like_cpp().to_vec(),
-                )
-            })
-            .unwrap(),
+        mutate_canonical_player(&session, |player| {
+            (
+                player.heirlooms_like_cpp().to_vec(),
+                player.heirloom_flags_like_cpp().to_vec(),
+            )
+        })
+        .unwrap(),
         (vec![44_002], vec![0])
     );
     let active_update = update.active_player_data.as_ref().unwrap();
@@ -105,7 +108,7 @@ fn account_toy_rows_preserve_cpp_flags_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_battlenet_account_id(77);
 
-    session.load_represented_account_toys_like_cpp([(30_001, false, true), (30_000, true, false)]);
+    load_rep_acct_toys(&mut session, [(30_001, false, true), (30_000, true, false)]);
 
     assert_eq!(
         acct_toy_rows(&session),
@@ -179,7 +182,7 @@ fn canonical_player_logout_retires_detached_handle_like_cpp() {
             .core
             .player_handle_like_cpp
             .expect("canonical handle");
-        assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+        assert!(remove_current_player_from_map(&mut session));
 
         session.cleanup_shared_runtime_state();
 

@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::remove_player_visible_aura;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_player_map_pos,
+};
 
 #[test]
 fn represented_unit_values_update_preserves_unrepresented_spellclick_delta_like_cpp() {
@@ -141,7 +144,7 @@ fn canonical_player_spells_and_metadata_follow_active_detached_and_stale_ownersh
         Some(HashSet::from([100, 200]))
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -332,7 +335,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
             .is_some()
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -420,7 +423,7 @@ fn player_registry_publishes_multieffect_scalable_aura_points_like_cpp() {
         571,
     );
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("MultiEffectAuraTester".to_string());
     session.set_player_registry(Arc::clone(&registry));
     let mut scalable_aura =
@@ -568,7 +571,7 @@ fn player_registry_publishes_party_member_pet_aura_flags_and_points_like_cpp() {
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("PetAuraOwnerTester".to_string());
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));

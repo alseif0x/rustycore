@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::reputation_mgr;
+use crate::handlers::test_support::session_helpers::set_championing_faction;
 
 #[path = "scenarios_world_entities_8/ghost_visibility.rs"]
 mod ghost_visibility;
@@ -62,7 +63,7 @@ fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_l
     let (mut session, _pkt_tx, _send_rx) = make_session();
     let creature_guid = test_creature_guid(69301);
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_championing_faction_like_cpp(99);
+    set_championing_faction(&mut session, 99);
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
             id: 571,

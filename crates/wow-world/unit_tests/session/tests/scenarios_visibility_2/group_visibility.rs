@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_pos;
 
 const MAP_ID: u32 = 571;
 const INSTANCE_ID: u32 = 0;
@@ -106,7 +107,7 @@ fn fixture() -> Fixture {
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&manager));
     set_loaded_identity(&mut session, MAP_ID as u16, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&manager, viewer, Position::ZERO, MAP_ID, INSTANCE_ID);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     set_player_state(

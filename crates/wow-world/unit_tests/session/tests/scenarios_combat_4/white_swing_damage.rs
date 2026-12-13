@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn white_swing_damage_rolls_the_published_range_like_cpp() {
@@ -33,17 +34,16 @@ fn white_swing_damage_rolls_the_published_range_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 5.0, 9.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 5.0, 9.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -60,30 +60,29 @@ fn white_swing_damage_rolls_the_published_range_like_cpp() {
     .unwrap();
 
     let swing = |session: &mut WorldSession| {
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    [RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
-                    crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                    Default::default(),
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| {
-                swings
-                    .into_iter()
-                    .map(|swing| swing.damage)
-                    .collect::<Vec<_>>()
-            })
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                [RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
+                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+                Default::default(),
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| {
+            swings
+                .into_iter()
+                .map(|swing| swing.damage)
+                .collect::<Vec<_>>()
+        })
     };
 
     // Every landed white swing rolls the published `UnitData` range. The range
@@ -140,17 +139,16 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 1_000.0, 1_000.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 1_000.0, 1_000.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -190,30 +188,29 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     let swing = |session: &mut WorldSession| {
         let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
         let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    armor_mitigation,
-                    Default::default(),
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| {
-                swings
-                    .into_iter()
-                    .map(|swing| swing.damage)
-                    .collect::<Vec<_>>()
-            })
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                armor_mitigation,
+                Default::default(),
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| {
+            swings
+                .into_iter()
+                .map(|swing| swing.damage)
+                .collect::<Vec<_>>()
+        })
     };
 
     assert_eq!(

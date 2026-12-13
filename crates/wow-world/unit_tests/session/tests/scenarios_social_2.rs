@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::{
+    load_rep_glyph_row, mutate_canonical_player_by_guid, rep_is_resting, session_player_xp,
+    set_player_map_pos,
+};
+use crate::handlers::test_support::session_helpers::{
     set_canonical_creature_private_owner, set_player_faction_template,
 };
 
@@ -151,7 +155,7 @@ fn party_member_reads_canonical_power_without_registry_republish_like_cpp() {
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("Tester".to_string());
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
@@ -185,7 +189,7 @@ fn player_registry_publishes_home_group_party_type_like_cpp() {
     let group_guid = group.group_guid;
     group_registry.register_group_like_cpp(group_guid, group);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("PartyTypeTester".to_string());
     session
         .social
@@ -212,7 +216,7 @@ fn player_registry_publishes_party_member_vehicle_seat_id_like_cpp() {
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     bind_canonical_test_player_to_registry_like_cpp(&mut session, &registry, guid, position, 571);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("VehicleSeatTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
@@ -232,7 +236,7 @@ fn represented_request_vehicle_exit_clears_party_vehicle_state_like_cpp() {
     let registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("VehicleExitTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ENTER_OR_EXIT);
@@ -365,7 +369,7 @@ fn give_xp_runtime_preserves_cpp_group_rate_in_log_packet() {
 
     let group_rate = 1.166;
     assert!(give_xp_runtime(&mut session, 50, victim, group_rate));
-    assert_eq!(session.player_xp_like_cpp(), 50);
+    assert_eq!(session_player_xp(&session), 50);
 
     let packets = drain_server_packet_bytes(&send_rx);
     let mut packet = WorldPacket::from_bytes(
@@ -440,13 +444,13 @@ fn update_zone_enemies_pvp_flagged_uses_faction_group_mask_like_cpp() {
     session.set_area_table_store(Arc::new(areas));
 
     assert!(update_zone(&mut session, 60, 60));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert!(!session.fixtures.combat.player_pvp_hostile_like_cpp);
 
     assert!(update_zone(&mut session, 70, 70));
     assert!(session.fixtures.combat.player_pvp_hostile_like_cpp);
     assert!(
-        session.represented_is_resting_like_cpp(),
+        rep_is_resting(&session),
         "C++ hostile LinkedChat branch leaves an existing city-rest flag untouched"
     );
 }
@@ -455,7 +459,13 @@ fn update_talent_data_uses_bonus_talent_group_count_like_cpp() {
     let (mut session, _, _) = make_session();
     crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(1);
     crate::session::hub_mut(&mut session).set_represented_bonus_talent_groups_like_cpp(1);
-    assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(321), 1, 2, 321));
+    assert!(load_rep_glyph_row(
+        &mut session,
+        &glyph_catalog::catalog(321),
+        1,
+        2,
+        321
+    ));
 
     let packet = update_talent_data_pkt(&session);
 
@@ -494,14 +504,13 @@ fn player_attack_accepts_in_progress_duel_before_sanctuary_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_by_guid_like_cpp(attacker, |player| {
-            player.set_duel_opponent_in_progress_like_cpp(victim);
-            player
-                .unit_mut()
-                .set_pvp_flag_like_cpp(UnitPvpFlags::SANCTUARY);
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, attacker, |player| {
+        player.set_duel_opponent_in_progress_like_cpp(victim);
+        player
+            .unit_mut()
+            .set_pvp_flag_like_cpp(UnitPvpFlags::SANCTUARY);
+    })
+    .unwrap();
 
     let mut victim_player = Player::new(Some(8), false);
     victim_player

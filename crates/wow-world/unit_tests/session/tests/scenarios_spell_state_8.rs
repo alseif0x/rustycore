@@ -10,6 +10,9 @@ use crate::handlers::test_support::session_helpers::{
     fall_information, forced_speed_changes, player_mount_vehicle_despawn_delay_ms,
     player_move_speed, resolved_player_visible_auras, set_player_move_speed_and_notify,
 };
+use crate::handlers::test_support::session_helpers::{
+    player_move_flags, set_player_map_pos, set_player_move_flags, set_player_pos,
+};
 
 #[test]
 fn removing_flight_flags_retains_disabled_gravity_without_starting_fall_like_cpp() {
@@ -40,7 +43,7 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
     let (other_command_tx, other_command_rx) = flume::bounded(8);
     session.set_player_guid(Some(player_guid));
     session.set_player_registry(Arc::clone(&registry));
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.5));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.5));
     session
         .core
         .client_visible_guids_like_cpp
@@ -695,7 +698,7 @@ async fn represented_fly_aura_sets_can_fly_flags_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 30.0, 0.0));
     let spell_id = 20_033;
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -737,11 +740,7 @@ async fn represented_fly_aura_sets_can_fly_flags_like_cpp() {
     .await
     .expect("fly apply-aura row should execute");
 
-    assert!(
-        session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::CAN_FLY)
-    );
+    assert!(player_move_flags(&session).contains(MovementFlag::CAN_FLY));
     assert!(rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
@@ -757,7 +756,7 @@ async fn represented_fly_aura_sets_can_fly_flags_like_cpp() {
 fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 44.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 44.0, 0.0));
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
     let caster = ObjectGuid::create_player(1, 42);
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(20_034, 0)]);
@@ -796,15 +795,9 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
 
     remove_aura(&mut session, slot).unwrap();
 
+    assert!(!player_move_flags(&session).contains(MovementFlag::CAN_FLY));
     assert!(
-        !session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::CAN_FLY)
-    );
-    assert!(
-        session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::FALLING),
+        player_move_flags(&session).contains(MovementFlag::FALLING),
         "C++ HandleAuraAllowFlight calls MotionMaster::MoveFall after the last flight source is removed"
     );
     assert!(!rep_can_swim_to_fly(&session));
@@ -823,8 +816,8 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
 fn represented_fly_aura_removal_skips_move_fall_when_gravity_disabled_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 44.0, 0.0));
-    session.set_player_movement_flags_like_cpp(MovementFlag::DISABLE_GRAVITY);
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 44.0, 0.0));
+    set_player_move_flags(&mut session, MovementFlag::DISABLE_GRAVITY);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
     let caster = ObjectGuid::create_player(1, 42);
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(20_037, 0)]);
@@ -863,15 +856,9 @@ fn represented_fly_aura_removal_skips_move_fall_when_gravity_disabled_like_cpp()
 
     remove_aura(&mut session, slot).unwrap();
 
+    assert!(player_move_flags(&session).contains(MovementFlag::DISABLE_GRAVITY));
     assert!(
-        session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::DISABLE_GRAVITY)
-    );
-    assert!(
-        !session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::FALLING),
+        !player_move_flags(&session).contains(MovementFlag::FALLING),
         "C++ HandleAuraAllowFlight skips MotionMaster::MoveFall while IsGravityDisabled"
     );
     assert_eq!(
@@ -942,9 +929,7 @@ fn represented_fly_aura_removal_preserves_flags_when_mounted_flight_remains_like
     remove_aura(&mut session, fly_slot).unwrap();
 
     assert!(
-        session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::CAN_FLY),
+        player_move_flags(&session).contains(MovementFlag::CAN_FLY),
         "C++ keeps CanFly while a mounted-flight aura is still present"
     );
     assert!(rep_can_swim_to_fly(&session));

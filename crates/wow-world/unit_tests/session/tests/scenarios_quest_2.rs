@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[tokio::test]
 async fn quest_giver_reward_daily_flag_is_not_auto_complete_like_cpp() {
@@ -144,7 +145,7 @@ fn quest_giver_query_rewarded_nonrepeatable_complete_ender_is_not_completable_li
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 778, 25);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);

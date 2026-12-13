@@ -7,8 +7,6 @@
 //! rest entry points to `handlers/progression_test_shims.rs` (#1363 slice 7c).
 
 use super::PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP;
-#[cfg(test)]
-use super::RepresentedAuraEffectLikeCpp;
 use super::WorldSession;
 
 impl WorldSession {
@@ -37,7 +35,3 @@ impl WorldSession {
         Some((player_flags, player_flags_ex))
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/rest_progression/f3_shims.rs"]
-mod f3_shims;

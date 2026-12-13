@@ -1,20 +1,22 @@
 //! Ordinary spell-book writes operate on native canonical state.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, with_owned_player, with_owned_player_mut,
+};
 use wow_world_spell::canonical_player_spell_record_like_cpp;
 
 #[test]
 fn known_spell_commands_match_previous_active_and_detached_owner() {
     let (mut session, _, _) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session
-        .with_owned_player_mut_like_cpp(|p| {
-            p.gameplay_state_mut().collections.add_mount_like_cpp(40, 0);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |p| {
+        p.gameplay_state_mut().collections.add_mount_like_cpp(40, 0);
+    })
+    .unwrap();
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for complete in [false, true] {
             for spells in [vec![], vec![10], vec![20, 10, 20, -1, 0]] {
@@ -34,11 +36,10 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                     );
                     initial.set_row_authority_like_cpp(true, complete);
                     initial.set_acquisition_snapshot_completeness_like_cpp(complete, complete);
-                    session
-                        .with_owned_player_mut_like_cpp(|p| {
-                            p.replace_spell_runtime_like_cpp(initial.clone())
-                        })
-                        .unwrap();
+                    with_owned_player_mut(&session, |p| {
+                        p.replace_spell_runtime_like_cpp(initial.clone())
+                    })
+                    .unwrap();
                     match operation {
                         0 => fixture_set_known_spells(&mut session, spells.clone()),
                         1 => {
@@ -53,11 +54,8 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                         }
                     }
                     let expected =
-                        session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
-                    session
-                        .with_owned_player_mut_like_cpp(|p| {
-                            p.replace_spell_runtime_like_cpp(initial)
-                        })
+                        with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
+                    with_owned_player_mut(&session, |p| p.replace_spell_runtime_like_cpp(initial))
                         .unwrap();
                     match operation {
                         0 => set_known_spells(&mut session, spells.clone()),
@@ -73,7 +71,7 @@ fn known_spell_commands_match_previous_active_and_detached_owner() {
                         }
                     }
                     assert_eq!(
-                        session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone()),
+                        with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone()),
                         expected
                     );
                 }
@@ -87,7 +85,7 @@ fn known_spell_commands_leave_replacement_untouched_for_stale_and_missing_owner(
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let mut expected = wow_entities::PlayerSpellRuntimeState::default();
@@ -123,39 +121,36 @@ fn narrow_spell_queries_match_full_snapshot_for_active_and_detached_owner() {
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for flags in 0..16 {
-            session
-                .with_owned_player_mut_like_cpp(|player| {
-                    let mut runtime = wow_entities::PlayerSpellRuntimeState::default();
-                    runtime.replace_known_spells_like_cpp(vec![20, -1, 10, 20]);
-                    runtime.replace_dependent_known_spells_like_cpp(BTreeSet::from([-1, 20]));
-                    runtime.replace_favorite_known_spells_like_cpp(BTreeSet::from([10, 30]));
-                    runtime.replace_override_spells_like_cpp(
-                        std::collections::BTreeMap::from([(10, BTreeSet::from([-1, 20]))]),
-                        false,
-                    );
-                    runtime.set_trait_definition_id_like_cpp(20, Some(200));
-                    runtime.set_row_authority_like_cpp(flags & 1 != 0, flags & 2 != 0);
-                    runtime.set_acquisition_snapshot_completeness_like_cpp(
-                        flags & 4 != 0,
-                        flags & 8 != 0,
-                    );
-                    runtime.insert_row_like_cpp(
-                        10,
-                        wow_entities::PlayerKnownSpellRecord {
-                            spell_id: 10,
-                            state: wow_entities::PlayerSpellLoadState::Removed,
-                            active: true,
-                            disabled: true,
-                            favorite: true,
-                            dependent: true,
-                        },
-                    );
-                    player.replace_spell_runtime_like_cpp(runtime);
-                })
-                .unwrap();
+            with_owned_player_mut(&session, |player| {
+                let mut runtime = wow_entities::PlayerSpellRuntimeState::default();
+                runtime.replace_known_spells_like_cpp(vec![20, -1, 10, 20]);
+                runtime.replace_dependent_known_spells_like_cpp(BTreeSet::from([-1, 20]));
+                runtime.replace_favorite_known_spells_like_cpp(BTreeSet::from([10, 30]));
+                runtime.replace_override_spells_like_cpp(
+                    std::collections::BTreeMap::from([(10, BTreeSet::from([-1, 20]))]),
+                    false,
+                );
+                runtime.set_trait_definition_id_like_cpp(20, Some(200));
+                runtime.set_row_authority_like_cpp(flags & 1 != 0, flags & 2 != 0);
+                runtime
+                    .set_acquisition_snapshot_completeness_like_cpp(flags & 4 != 0, flags & 8 != 0);
+                runtime.insert_row_like_cpp(
+                    10,
+                    wow_entities::PlayerKnownSpellRecord {
+                        spell_id: 10,
+                        state: wow_entities::PlayerSpellLoadState::Removed,
+                        active: true,
+                        disabled: true,
+                        favorite: true,
+                        dependent: true,
+                    },
+                );
+                player.replace_spell_runtime_like_cpp(runtime);
+            })
+            .unwrap();
             let expected =
                 wow_world_spell::player_spell_runtime_snapshot_like_cpp(&session).unwrap();
             assert_eq!(
@@ -216,7 +211,7 @@ fn narrow_spell_queries_reject_stale_and_missing_owner_without_fabricated_author
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement
@@ -268,7 +263,7 @@ fn spell_save_finalization_matches_previous_active_and_detached_owner() {
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for flags in 0..8 {
             for complete in [false, true] {
@@ -307,20 +302,16 @@ fn spell_save_finalization_matches_previous_active_and_detached_owner() {
                         std::collections::BTreeMap::from([(10, BTreeSet::from([20]))]),
                         false,
                     );
-                    session
-                        .with_owned_player_mut_like_cpp(|p| {
-                            p.replace_spell_runtime_like_cpp(initial.clone())
-                        })
-                        .unwrap();
+                    with_owned_player_mut(&session, |p| {
+                        p.replace_spell_runtime_like_cpp(initial.clone())
+                    })
+                    .unwrap();
                     if committed {
                         session.fixture_mark_player_spells_saved_like_cpp();
                     }
                     let expected =
-                        session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
-                    session
-                        .with_owned_player_mut_like_cpp(|p| {
-                            p.replace_spell_runtime_like_cpp(initial)
-                        })
+                        with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
+                    with_owned_player_mut(&session, |p| p.replace_spell_runtime_like_cpp(initial))
                         .unwrap();
                     session.mark_current_player_save_to_db_committed_like_cpp(
                         &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
@@ -329,7 +320,7 @@ fn spell_save_finalization_matches_previous_active_and_detached_owner() {
                         },
                     );
                     assert_eq!(
-                        session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone()),
+                        with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone()),
                         expected
                     );
                 }
@@ -343,7 +334,7 @@ fn spell_save_finalization_cannot_touch_a_replacement_or_missing_owner() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let mut initial = wow_entities::PlayerSpellRuntimeState::default();
@@ -382,7 +373,7 @@ fn loaded_spell_reconciliation_matches_previous_active_and_detached_owner() {
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for complete in [false, true] {
             for state in [
@@ -427,20 +418,18 @@ fn loaded_spell_reconciliation_matches_previous_active_and_detached_owner() {
                                     ..row
                                 },
                             ];
-                            session
-                                .with_owned_player_mut_like_cpp(|p| {
-                                    p.replace_spell_runtime_like_cpp(initial.clone())
-                                })
-                                .unwrap();
+                            with_owned_player_mut(&session, |p| {
+                                p.replace_spell_runtime_like_cpp(initial.clone())
+                            })
+                            .unwrap();
                             let expected_result =
                                 fixture_replace_loaded_spells(&mut session, rows.clone(), complete);
-                            let expected = session
-                                .with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
-                            session
-                                .with_owned_player_mut_like_cpp(|p| {
-                                    p.replace_spell_runtime_like_cpp(initial)
-                                })
-                                .unwrap();
+                            let expected =
+                                with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
+                            with_owned_player_mut(&session, |p| {
+                                p.replace_spell_runtime_like_cpp(initial)
+                            })
+                            .unwrap();
                             assert_eq!(
                                 replace_loaded_spell_rows(
                                     &mut session,
@@ -451,9 +440,7 @@ fn loaded_spell_reconciliation_matches_previous_active_and_detached_owner() {
                                 expected_result
                             );
                             assert_eq!(
-                                session.with_owned_player_like_cpp(|p| p
-                                    .spell_runtime_like_cpp()
-                                    .clone()),
+                                with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone()),
                                 expected
                             );
                         }
@@ -491,22 +478,24 @@ fn loaded_spell_reconciliation_rejects_invalid_rows_and_stale_owner() {
             ..row
         }],
     ] {
-        session
-            .with_owned_player_mut_like_cpp(|p| p.replace_spell_runtime_like_cpp(initial.clone()))
-            .unwrap();
+        with_owned_player_mut(&session, |p| {
+            p.replace_spell_runtime_like_cpp(initial.clone())
+        })
+        .unwrap();
         let result = fixture_replace_loaded_spells(&mut session, rows.clone(), true);
-        let expected = session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
-        session
-            .with_owned_player_mut_like_cpp(|p| p.replace_spell_runtime_like_cpp(initial.clone()))
-            .unwrap();
+        let expected = with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
+        with_owned_player_mut(&session, |p| {
+            p.replace_spell_runtime_like_cpp(initial.clone())
+        })
+        .unwrap();
         assert_eq!(replace_loaded_spell_rows(&mut session, rows, true), result);
         assert_eq!(
-            session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone()),
+            with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone()),
             expected
         );
     }
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_spell_runtime_like_cpp(initial.clone());
@@ -537,7 +526,7 @@ fn trait_config_lifecycle_matches_previous_route_for_active_and_detached_owner()
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for begin in [false, true] {
             for empty in [false, true] {
@@ -563,25 +552,22 @@ fn trait_config_lifecycle_matches_previous_route_for_active_and_detached_owner()
                         player.replace_spell_runtime_like_cpp(runtime);
                     };
                     let projection = |player: &Player| player.spell_runtime_like_cpp().clone();
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    with_owned_player_mut(&session, prepare).unwrap();
                     if begin {
                         session.fixture_begin_trait_config_authority_load_like_cpp();
                     }
-                    let expected_begin = session.with_owned_player_like_cpp(projection);
+                    let expected_begin = with_owned_player(&session, projection);
                     let expected_return = session
                         .fixture_complete_trait_config_authority_load_like_cpp(
                             configs.clone(),
                             empty,
                         );
-                    let expected = session.with_owned_player_like_cpp(projection);
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    let expected = with_owned_player(&session, projection);
+                    with_owned_player_mut(&session, prepare).unwrap();
                     if begin {
                         begin_trait_load(&mut session);
                     }
-                    assert_eq!(
-                        session.with_owned_player_like_cpp(projection),
-                        expected_begin
-                    );
+                    assert_eq!(with_owned_player(&session, projection), expected_begin);
                     assert_eq!(
                         complete_trait_load(
                             &mut session,
@@ -592,7 +578,7 @@ fn trait_config_lifecycle_matches_previous_route_for_active_and_detached_owner()
                         ),
                         expected_return
                     );
-                    assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+                    assert_eq!(with_owned_player(&session, projection), expected);
                 }
             }
         }
@@ -604,7 +590,7 @@ fn trait_config_lifecycle_does_not_reset_replacement_through_stale_or_missing_ow
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let mut expected = wow_entities::PlayerSpellRuntimeState::default();
@@ -642,7 +628,7 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for traits in [
             vec![],
@@ -667,11 +653,10 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
                 runtime.insert_trait_config_row_like_cpp(777, (1, 62, 4).into());
                 player.replace_spell_runtime_like_cpp(runtime);
             };
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
+            with_owned_player_mut(&session, prepare).unwrap();
             let expected_return = fixture_set_complete_spell_traits(&mut session, traits.clone());
-            let expected =
-                session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone());
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
+            let expected = with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
+            with_owned_player_mut(&session, prepare).unwrap();
             // Iterator code must run before acquiring the Player owner.
             let observed = std::cell::Cell::new(0);
             let len = traits.len();
@@ -687,7 +672,7 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
             );
             assert_eq!(observed.get(), len);
             assert_eq!(
-                session.with_owned_player_like_cpp(|p| p.spell_runtime_like_cpp().clone()),
+                with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone()),
                 expected
             );
             wow_world_spell::add_represented_override_spell_like_cpp(&mut session, 50, 70);
@@ -702,11 +687,10 @@ fn spell_metadata_transitions_preserve_active_and_detached_owner_contracts() {
             wow_world_spell::remove_represented_override_spell_like_cpp(&mut session, 50, 70);
             assert!(wow_world_spell::represented_override_spells_like_cpp(&session).is_empty());
             assert!(
-                session
-                    .with_owned_player_like_cpp(|p| p
-                        .spell_runtime_like_cpp()
-                        .override_spells_complete_like_cpp())
-                    .unwrap()
+                with_owned_player(&session, |p| p
+                    .spell_runtime_like_cpp()
+                    .override_spells_complete_like_cpp())
+                .unwrap()
             );
         }
     }
@@ -717,7 +701,7 @@ fn spell_metadata_rejects_stale_and_missing_owner_without_mutating_replacement()
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let mut expected = wow_entities::PlayerSpellRuntimeState::default();
@@ -756,7 +740,7 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(

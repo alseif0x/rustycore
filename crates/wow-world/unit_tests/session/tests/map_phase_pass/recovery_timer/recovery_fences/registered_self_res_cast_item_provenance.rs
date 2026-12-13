@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 const INEBRIATE_TEST_SPELL: i32 = 61_052;
 const CAST_ITEM: u32 = 846_728;
@@ -29,13 +30,12 @@ fn install_cast_item(session: &mut WorldSession, guid_counter: i64, count: u32) 
     );
     item.set_spell_charges(0, -1);
     insert_inv_item_obj(session, item);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .store_top_level_item(CAST_ITEM_SLOT, guid)
-                .expect("cast item backpack slot");
-        })
-        .expect("canonical Player owns the cast item");
+    with_owned_player_mut(&session, |player| {
+        player
+            .store_top_level_item(CAST_ITEM_SLOT, guid)
+            .expect("cast item backpack slot");
+    })
+    .expect("canonical Player owns the cast item");
     guid
 }
 
@@ -141,15 +141,14 @@ fn setup_inebriate_cast(
     );
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
     let player_guid = session.player_guid().expect("recovery Player GUID");
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-            player.unit_mut().set_health(100);
-            player.set_inebriation_like_cpp(15);
-        })
-        .expect("canonical Player remains installed");
+    with_owned_player_mut(&session, |player| {
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+        player.unit_mut().set_health(100);
+        player.set_inebriation_like_cpp(15);
+    })
+    .expect("canonical Player remains installed");
 
     let reagent_guid = install_reagent_item(&mut session, guid_counter);
     let cast_item_guid = install_cast_item(&mut session, guid_counter + 1, 2);
@@ -252,44 +251,41 @@ async fn execute_inebriate_cast(
 }
 
 fn cast_item_count(session: &WorldSession, guid: ObjectGuid) -> u32 {
-    session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&guid)
-                .map(wow_entities::Item::count)
-        })
-        .expect("canonical Player remains installed")
-        .expect("cast item remains in its stack")
+    with_owned_player(&session, |player| {
+        player
+            .inventory_runtime_like_cpp()
+            .item_objects()
+            .get(&guid)
+            .map(wow_entities::Item::count)
+    })
+    .expect("canonical Player remains installed")
+    .expect("cast item remains in its stack")
 }
 
 fn cast_item_charge(session: &WorldSession, guid: ObjectGuid) -> i32 {
-    session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&guid)
-                .map(|item| item.data().spell_charges[0])
-        })
-        .expect("canonical Player remains installed")
-        .expect("cast item remains in its stack")
+    with_owned_player(&session, |player| {
+        player
+            .inventory_runtime_like_cpp()
+            .item_objects()
+            .get(&guid)
+            .map(|item| item.data().spell_charges[0])
+    })
+    .expect("canonical Player remains installed")
+    .expect("cast item remains in its stack")
 }
 
 fn reagent_state(
     session: &WorldSession,
     guid: ObjectGuid,
 ) -> Option<wow_constants::ItemUpdateState> {
-    session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .inventory_runtime_like_cpp()
-                .item_objects()
-                .get(&guid)
-                .map(wow_entities::Item::update_state)
-        })
-        .expect("canonical Player remains installed")
+    with_owned_player(&session, |player| {
+        player
+            .inventory_runtime_like_cpp()
+            .item_objects()
+            .get(&guid)
+            .map(wow_entities::Item::update_state)
+    })
+    .expect("canonical Player remains installed")
 }
 
 fn set_cast_item_effect_charges(session: &mut WorldSession, charges: i16) {
@@ -429,14 +425,13 @@ fn application_take_cast_item_preserves_only_live_provenance_and_reports_unavail
 
     let missing_physical_guid = ObjectGuid::create_item(1, 61_072);
     assert!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                !player
-                    .inventory_runtime_like_cpp()
-                    .item_objects()
-                    .contains_key(&missing_physical_guid)
-            })
-            .expect("canonical Player remains installed")
+        with_owned_player(&session, |player| {
+            !player
+                .inventory_runtime_like_cpp()
+                .item_objects()
+                .contains_key(&missing_physical_guid)
+        })
+        .expect("canonical Player remains installed")
     );
     let missing_physical = SpellCastMetadata {
         cast_item_guid: Some(missing_physical_guid),

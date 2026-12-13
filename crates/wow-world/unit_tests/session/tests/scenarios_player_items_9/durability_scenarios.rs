@@ -3,6 +3,7 @@ use crate::handlers::test_support::session_helpers::rep_item_mod_reapply_events;
 use crate::handlers::test_support::session_helpers::{
     rep_guild_repair_bank_withdraws, set_rep_guild_repair_bank_state,
 };
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 #[test]
 fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
@@ -21,46 +22,44 @@ fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
         .expect("canonical durability fixture Aura owner");
     session.set_item_effect_store(Arc::new(wow_data::ItemEffectStore::from_entries([])));
     let item_guid = ObjectGuid::create_item(1, 9121);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let mut item = wow_entities::Item::new(0);
-            item.object_mut().create(item_guid);
-            item.object_mut().set_entry(2121);
-            item.set_owner_guid(player_guid);
-            item.set_contained_in(player_guid);
-            item.set_count(1);
-            item.set_slot(wow_entities::EQUIPMENT_SLOT_CHEST);
-            item.set_max_durability(60);
-            item.set_durability(40);
-            item.force_state(wow_constants::ItemUpdateState::Unchanged);
-            player
-                .store_top_level_item(wow_entities::EQUIPMENT_SLOT_CHEST, item_guid)
-                .unwrap();
-            let runtime = player.inventory_runtime_mut_like_cpp();
-            runtime.store_item_in_slot_like_cpp(
-                wow_entities::EQUIPMENT_SLOT_CHEST,
-                wow_entities::PlayerInventoryItem {
-                    guid: item_guid,
-                    entry_id: 2121,
-                    db_guid: item_guid.counter() as u64,
-                    inventory_type: Some(InventoryType::Chest as u8),
-                },
-            );
-            runtime.store_item_object_like_cpp(item);
-            runtime.set_equipment_inventory_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        let mut item = wow_entities::Item::new(0);
+        item.object_mut().create(item_guid);
+        item.object_mut().set_entry(2121);
+        item.set_owner_guid(player_guid);
+        item.set_contained_in(player_guid);
+        item.set_count(1);
+        item.set_slot(wow_entities::EQUIPMENT_SLOT_CHEST);
+        item.set_max_durability(60);
+        item.set_durability(40);
+        item.force_state(wow_constants::ItemUpdateState::Unchanged);
+        player
+            .store_top_level_item(wow_entities::EQUIPMENT_SLOT_CHEST, item_guid)
+            .unwrap();
+        let runtime = player.inventory_runtime_mut_like_cpp();
+        runtime.store_item_in_slot_like_cpp(
+            wow_entities::EQUIPMENT_SLOT_CHEST,
+            wow_entities::PlayerInventoryItem {
+                guid: item_guid,
+                entry_id: 2121,
+                db_guid: item_guid.counter() as u64,
+                inventory_type: Some(InventoryType::Chest as u8),
+            },
+        );
+        runtime.store_item_object_like_cpp(item);
+        runtime.set_equipment_inventory_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     let baseline = session.prepare_player_save_like_cpp(123).unwrap().request;
     assert!(baseline.inventory_items.unwrap().is_empty());
 
     assert_eq!(apply_durability_loss_all(&mut session, 0.1, false), 1);
-    session
-        .with_owned_player_like_cpp(|player| {
-            let item = &player.inventory_runtime_like_cpp().item_objects()[&item_guid];
-            assert_eq!(item.data().durability, 34);
-            assert_eq!(item.update_state(), wow_constants::ItemUpdateState::Changed);
-        })
-        .unwrap();
+    with_owned_player(&session, |player| {
+        let item = &player.inventory_runtime_like_cpp().item_objects()[&item_guid];
+        assert_eq!(item.data().durability, 34);
+        assert_eq!(item.update_state(), wow_constants::ItemUpdateState::Changed);
+    })
+    .unwrap();
     let saved = session.prepare_player_save_like_cpp(124).unwrap().request;
     let rows = saved.inventory_items.unwrap();
     assert_eq!(rows.len(), 1);

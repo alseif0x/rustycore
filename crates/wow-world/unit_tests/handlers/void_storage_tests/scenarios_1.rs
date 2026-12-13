@@ -266,7 +266,7 @@ async fn unlock_submits_one_semantic_write_before_runtime_publication_like_cpp()
     let port = Arc::new(RecordingVoidStoragePersistencePortLikeCpp::new(
         wow_persistence::PlayerMoneyTransactionOutcomeLikeCpp::Committed,
     ));
-    session.set_void_storage_persistence_port_like_cpp(port.clone());
+    set_void_storage_port(&mut session, port.clone());
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);
@@ -609,11 +609,10 @@ fn committed_withdrawn_bag_registers_canonical_storage_before_child_like_cpp() {
     ));
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.get_item_by_pos(INVENTORY_SLOT_BAG_START, 0)
-            })
-            .flatten(),
+        mutate_canonical_player(&session, |player| {
+            player.get_item_by_pos(INVENTORY_SLOT_BAG_START, 0)
+        })
+        .flatten(),
         Some(child_guid)
     );
 }

@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use std::sync::Arc;
 
 pub(super) struct GhostFixture {
@@ -212,7 +213,7 @@ pub(super) fn fixture() -> GhostFixture {
     let (mut session, input, send_rx) = make_session();
     let player = ObjectGuid::create_player(1, 96_110);
     session.set_player_guid(Some(player));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let canonical = shared_canonical_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     let handle = {

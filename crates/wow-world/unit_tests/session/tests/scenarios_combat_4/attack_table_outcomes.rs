@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
@@ -39,17 +40,16 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -74,37 +74,35 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
         });
     })
     .unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.melee_hit_chance_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.melee_hit_chance_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
 
     let swing = |session: &mut WorldSession| {
         let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
         let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
         let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    armor_mitigation,
-                    outcome_facts,
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| swings)
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                armor_mitigation,
+                outcome_facts,
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| swings)
     };
 
     // The creature is a normal level-2 victim facing the attacker, so the
@@ -210,17 +208,16 @@ fn white_swing_publishes_a_block_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 100.0, 100.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -246,23 +243,22 @@ fn white_swing_publishes_a_block_like_cpp() {
     let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
     let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
     let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-    let swings = session
-        .mutate_canonical_player_like_cpp(|player| {
-            take_canonical_player_attack_swings_like_cpp(
-                player,
-                0,
-                true,
-                true,
-                true,
-                melee_damage_bonus,
-                armor_mitigation,
-                outcome_facts,
-                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-            )
-        })
-        .flatten()
-        .expect("white swing resolves")
-        .0;
+    let swings = mutate_canonical_player(&session, |player| {
+        take_canonical_player_attack_swings_like_cpp(
+            player,
+            0,
+            true,
+            true,
+            true,
+            melee_damage_bonus,
+            armor_mitigation,
+            outcome_facts,
+            crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+        )
+    })
+    .flatten()
+    .expect("white swing resolves")
+    .0;
     assert_eq!(swings.len(), 1);
     // C++ `CalculatePct(100, GetBlockPercent)`: a flat 30% block.
     assert_eq!(swings[0].blocked, 30);

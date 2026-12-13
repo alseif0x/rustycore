@@ -1,6 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
 use crate::handlers::test_support::session_helpers::set_player_faction_template;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, replace_player_taxi_state, set_player_pos, set_taxi_flight_state,
+};
 
 #[test]
 fn npc_interaction_resolves_canonical_trainer_like_cpp() {
@@ -151,15 +154,14 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
             trainer_class: 0,
         })
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .world_mut()
-                .object_mut()
-                .remove_from_world();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .remove_from_world();
+    })
+    .unwrap();
     assert_eq!(
         rep_npc_can_interact_with(
             &session,
@@ -169,11 +171,10 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         ),
         None
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().world_mut().object_mut().add_to_world();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().world_mut().object_mut().add_to_world();
+    })
+    .unwrap();
     assert_eq!(
         rep_npc_can_interact_with(
             &session,
@@ -200,7 +201,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
     );
 
-    session.set_taxi_flight_state_like_cpp(
+    set_taxi_flight_state(
+        &mut session,
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 571,
             position: Position::new(10.0, 0.0, 0.0, 0.0),
@@ -217,7 +219,7 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         ),
         None
     );
-    assert!(session.replace_player_taxi_state_like_cpp(Default::default()));
+    assert!(replace_player_taxi_state(&mut session, Default::default()));
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     assert_eq!(
@@ -319,15 +321,14 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
     );
 
-    session.set_player_position_like_cpp(Position::new(40.0, 0.0, 0.0, 0.0));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .world_mut()
-                .relocate(Position::new(40.0, 0.0, 0.0, 0.0));
-        })
-        .unwrap();
+    set_player_pos(&mut session, Position::new(40.0, 0.0, 0.0, 0.0));
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .world_mut()
+            .relocate(Position::new(40.0, 0.0, 0.0, 0.0));
+    })
+    .unwrap();
     assert_eq!(
         rep_npc_can_interact_with(
             &session,

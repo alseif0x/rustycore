@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
@@ -35,17 +36,16 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -98,25 +98,24 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
         let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
         let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
         let damage_taken = session.represented_melee_damage_taken_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    armor_mitigation,
-                    outcome_facts,
-                    damage_taken,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| swings)
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                armor_mitigation,
+                outcome_facts,
+                damage_taken,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| swings)
     };
     // The +100% dodge aura makes the band absolute while the victim is free.
     assert_eq!(
@@ -175,17 +174,16 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -302,25 +300,24 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
         let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
         let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
         let damage_taken = session.represented_melee_damage_taken_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    armor_mitigation,
-                    outcome_facts,
-                    damage_taken,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| swings)
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                armor_mitigation,
+                outcome_facts,
+                damage_taken,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| swings)
     };
 
     // A foreign caster's `MOD_CRIT_CHANCE_FOR_CASTER` is ignored.
@@ -398,14 +395,13 @@ fn melee_attack_table_reads_the_dual_wield_penalty_aura_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -414,13 +410,12 @@ fn melee_attack_table_reads_the_dual_wield_penalty_aura_like_cpp() {
     register_test_creature(&mut session, manager.clone(), guid, 40);
     // The fixture trains the attacker past the dual-wield penalty; this scenario
     // needs the plain `7.5` `m_modMeleeHitChance`.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.melee_hit_chance_pct = 7.5;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.melee_hit_chance_pct = 7.5;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(91_170, 0)]);
     spell_store.insert(
         91_170,
@@ -507,17 +502,16 @@ fn white_swing_publishes_an_evade_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -531,25 +525,24 @@ fn white_swing_publishes_an_evade_like_cpp() {
         let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
         let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
         let damage_taken = session.represented_melee_damage_taken_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    armor_mitigation,
-                    outcome_facts,
-                    damage_taken,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| swings)
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                armor_mitigation,
+                outcome_facts,
+                damage_taken,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| swings)
     };
 
     // A free victim lands a normal hit.

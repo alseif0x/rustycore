@@ -324,7 +324,7 @@ async fn full_loot_response_queue_rolls_back_open_without_blocking_authority_lik
     let player_guid = ObjectGuid::create_player(1, 61_900);
     let owner_guid = test_creature_guid(61_901);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     let mut loot = authoritative_test_loot_like_cpp(0, true);
@@ -389,7 +389,7 @@ async fn successful_loot_open_queues_response_before_claim_removal_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 61_910);
     let owner_guid = test_creature_guid(61_911);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     let mut loot = authoritative_test_loot_like_cpp(0, true);
@@ -690,7 +690,7 @@ fn pickpocket_money_is_not_shared_with_the_group_like_cpp() {
     let member_guid = ObjectGuid::create_player(1, 43);
     let owner = test_creature_guid(19_501);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     install_group_loot_group(&mut session, player_guid, member_guid);
     let registry = Arc::new(PlayerRegistry::default());
     let (member_tx, _member_rx) = flume::bounded(1);
@@ -719,7 +719,7 @@ fn vehicle_corpse_money_shares_and_pool_allowed_looters_control_membership_like_
     let member_guid = ObjectGuid::create_player(1, 43);
     let owner = ObjectGuid::create_vehicle_like_cpp(1, 0, 1, 19_502);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     install_group_loot_group(&mut session, player_guid, member_guid);
     let registry = Arc::new(PlayerRegistry::default());
     let (player_tx, _player_rx) = flume::bounded(1);

@@ -129,10 +129,10 @@ async fn wrapper_effect_immunity_removes_only_its_matching_effect_like_cpp() {
         "C++ preserves the non-immunized learn effect bit"
     );
     assert!(
-        !fixture
-            .session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() })
-            .expect("canonical player"),
+        !mutate_canonical_player(&fixture.session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        })
+        .expect("canonical player"),
         "the immunized dual-wield effect bit must not execute"
     );
 }

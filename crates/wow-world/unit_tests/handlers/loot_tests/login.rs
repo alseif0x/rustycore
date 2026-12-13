@@ -42,8 +42,8 @@ async fn represented_personal_encounter_late_session_without_canonical_tap_list_
 
     first.set_player_guid(Some(first_player));
     second.set_player_guid(Some(second_player));
-    first.set_player_position_like_cpp(Position::ZERO);
-    second.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut first, Position::ZERO);
+    set_player_pos(&mut second, Position::ZERO);
     let gameobject =
         make_canonical_gameobject_for_session(&first, gameobject_guid, GAMEOBJECT_TYPE_CHEST as u8);
     attach_canonical_gameobject(&mut first, gameobject);

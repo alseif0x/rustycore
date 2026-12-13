@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, session_player_health, set_session_player_health,
 };
@@ -609,7 +610,7 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         wow_map::MapKey::new(571, 0),
         Position::new(10.0, 0.0, 0.0, 0.0),
     ));
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(50);
     });
@@ -693,9 +694,7 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
     );
     assert_eq!(session_player_health(&session), 41);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.unit().data().health)
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.unit().data().health).unwrap(),
         41
     );
     assert_eq!(
@@ -725,11 +724,11 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
 
     // Source Unit::Kill must not skip the Player update's KillPlayer phase.
     crate::native_death_test_fixtures::prepare(&mut session);
-    session.mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(5));
+    mutate_canonical_player(&session, |player| player.unit_mut().set_health(5));
     let outcome = exec_spell_click_plan(&mut session, creature_guid, &plan).await;
     assert_eq!(outcome.executed_casts, 1);
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| (
+        mutate_canonical_player(&session, |player| (
             player.unit().data().health,
             player.unit().death_state(),
         )),

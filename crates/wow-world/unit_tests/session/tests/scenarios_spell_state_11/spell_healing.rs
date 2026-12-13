@@ -1,6 +1,7 @@
 //! Direct and missing-health spell-healing scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 use crate::handlers::test_support::session_helpers::{
     apply_session_aura, session_player_health, set_session_player_health,
@@ -39,21 +40,20 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
     let _ = ensure_world_map(&mut session);
     // `SpellBaseHealingBonusDone`: 100 base spell power, no mana slot, and
     // `ModHealingDonePercent = 1.5`.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    spell_power: 100,
-                    base_mana: 0,
-                    stats: [10, 10, 10, 40, 30],
-                    mod_healing_done_percent: 1.5,
-                    ..Default::default()
-                },
-            );
-            player.unit_mut().set_max_health(1_000);
-            player.unit_mut().set_health(100);
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                spell_power: 100,
+                base_mana: 0,
+                stats: [10, 10, 10, 40, 30],
+                mod_healing_done_percent: 1.5,
+                ..Default::default()
+            },
+        );
+        player.unit_mut().set_max_health(1_000);
+        player.unit_mut().set_health(100);
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {
@@ -334,9 +334,8 @@ async fn spell_self_heal_syncs_player_health_like_cpp() {
     apply_healing(&mut session, None, guid, 20).await.unwrap();
 
     assert_eq!(session_player_health(&session), 70);
-    let canonical_health = session
-        .mutate_canonical_player_like_cpp(|player| player.unit().data().health)
-        .unwrap();
+    let canonical_health =
+        mutate_canonical_player(&session, |player| player.unit().data().health).unwrap();
     assert_eq!(canonical_health, 70);
     let sent = send_rx.try_recv().unwrap();
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);

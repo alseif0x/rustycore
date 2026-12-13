@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_helpers::item_guid_gen_for_bridge;
+use super::session_helpers::{kill_credit_criteria_tree_with_gen, killed_player_credit_with_gen};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -139,21 +140,14 @@ pub(crate) async fn killed_player_credit(session: &mut WorldSession, victim_guid
     let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
-    session
-        .killed_player_credit_with_generator_like_cpp(generator.as_ref(), victim_guid)
-        .await;
+    killed_player_credit_with_gen(session, generator.as_ref(), victim_guid).await;
 }
 
 pub(crate) async fn kill_credit_criteria_tree(session: &mut WorldSession, criteria_tree_id: u32) {
     let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
-    session
-        .kill_credit_criteria_tree_objective_with_generator_like_cpp(
-            generator.as_ref(),
-            criteria_tree_id,
-        )
-        .await;
+    kill_credit_criteria_tree_with_gen(session, generator.as_ref(), criteria_tree_id).await;
 }
 
 pub(crate) fn set_xp_table(session: &mut WorldSession, table: Arc<Vec<u32>>) {

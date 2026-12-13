@@ -3,6 +3,9 @@ use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, update_player_teleport_state,
 };
+use crate::handlers::test_support::session_helpers::{
+    set_map_corpse_port, with_owned_player, with_owned_player_mut,
+};
 use std::future::Future;
 use std::sync::Arc;
 use tokio::sync::{Notify, Semaphore};
@@ -209,7 +212,7 @@ async fn recovery_fences_real_save_ack_survives_objective_drain_cancellation_and
     assert_eq!(reply.status, Some(PlayerRecoveryStatus::Completed));
     assert_eq!(port.character_save_count(), 1, "resume must not save again");
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None),
@@ -235,7 +238,7 @@ async fn recovery_fences_near_transfer_does_not_defer_a_confirmed_recovery_save(
     );
     assert_eq!(port.character_save_count(), 1);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport
             .map(|continuation| continuation.phase)),
@@ -250,55 +253,52 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
     let (mut session, _admission, _packet_tx, _send_rx) = logged_in_recovery_session();
     install_recovery_save_snapshot_inputs(&mut session);
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
-    let player_guid = session
-        .with_owned_player_like_cpp(|player| player.guid())
-        .expect("Player GUID");
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Mana, Some(0));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Rage, Some(1));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Energy, Some(3));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Focus, Some(4));
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Mana, 200);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Mana, 25);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Rage, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Rage, 50);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Energy, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Energy, 30);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Focus, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Focus, 40);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-            player.add_self_res_spell(21_169);
-        })
-        .expect("canonical Player remains the recovery owner");
+    let player_guid = with_owned_player(&session, |player| player.guid()).expect("Player GUID");
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Mana, Some(0));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Rage, Some(1));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Energy, Some(3));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Focus, Some(4));
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Mana, 200);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Mana, 25);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Rage, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Rage, 50);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Energy, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Energy, 30);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Focus, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Focus, 40);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+        player.add_self_res_spell(21_169);
+    })
+    .expect("canonical Player remains the recovery owner");
 
     let corpse_guid = ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, 571, 0, 0, 88_331);
     let mut corpse = wow_entities::Corpse::new_at(wow_entities::CorpseType::ResurrectablePve, 0);
@@ -323,7 +323,7 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
         .expect("corpse inserted on the Player's active map");
 
     let corpse_port = std::sync::Arc::new(SelfResCorpsePersistence::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port =
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
@@ -357,7 +357,7 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
         "the full Player save captures the restored native SelfRes health"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None),
@@ -370,56 +370,53 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
     let (mut session, admission, _packet_tx, _send_rx) = logged_in_recovery_session();
     install_recovery_save_snapshot_inputs(&mut session);
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
-    let player_guid = session
-        .with_owned_player_like_cpp(|player| player.guid())
-        .expect("Player GUID");
+    let player_guid = with_owned_player(&session, |player| player.guid()).expect("Player GUID");
     let player_handle = session.core.player_handle_like_cpp.expect("Player handle");
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Mana, Some(0));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Rage, Some(1));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Energy, Some(3));
-            player
-                .unit_mut()
-                .set_power_index(wow_constants::PowerType::Focus, Some(4));
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Mana, 200);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Mana, 25);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Rage, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Rage, 50);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Energy, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Energy, 30);
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Focus, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Focus, 40);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-            player.add_self_res_spell(21_169);
-        })
-        .expect("canonical Player remains the recovery owner");
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Mana, Some(0));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Rage, Some(1));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Energy, Some(3));
+        player
+            .unit_mut()
+            .set_power_index(wow_constants::PowerType::Focus, Some(4));
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Mana, 200);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Mana, 25);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Rage, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Rage, 50);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Energy, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Energy, 30);
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Focus, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Focus, 40);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+        player.add_self_res_spell(21_169);
+    })
+    .expect("canonical Player remains the recovery owner");
 
     let corpse_guid = ObjectGuid::create_world_object(HighGuid::Corpse, 0, 1, 571, 0, 0, 88_332);
     let mut corpse = wow_entities::Corpse::new_at(wow_entities::CorpseType::ResurrectablePve, 0);
@@ -445,7 +442,7 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
 
     let corpse_port = Arc::new(SelfResCorpsePersistence::default());
     let (delete_entered, _delete_release) = corpse_port.install_delete_gate();
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port =
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
@@ -475,12 +472,11 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
     }
     drop(resurrection);
 
-    let continuation = session
-        .with_owned_player_like_cpp(|player| {
-            player.resurrection_state_like_cpp().delayed_after_teleport
-        })
-        .flatten()
-        .expect("the cancelled delete retains the exact Player continuation");
+    let continuation = with_owned_player(&session, |player| {
+        player.resurrection_state_like_cpp().delayed_after_teleport
+    })
+    .flatten()
+    .expect("the cancelled delete retains the exact Player continuation");
     assert_eq!(
         continuation.operation,
         wow_entities::PlayerResurrectionOperation::SelfRes {
@@ -492,11 +488,10 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
         continuation.phase,
         wow_entities::PlayerResurrectionPhase::RecoveryCorpseBonesInFlight
     );
-    let player_after_cancel = session
-        .with_owned_player_like_cpp(|player| {
-            (player.unit().death_state(), player.unit().data().health)
-        })
-        .expect("cancelled native SelfRes keeps its canonical Player");
+    let player_after_cancel = with_owned_player(&session, |player| {
+        (player.unit().death_state(), player.unit().data().health)
+    })
+    .expect("cancelled native SelfRes keeps its canonical Player");
     assert_eq!(
         player_after_cancel,
         (wow_constants::DeathState::Alive, 35),
@@ -517,14 +512,13 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
     assert_eq!(reply.status, Some(PlayerRecoveryStatus::Unavailable));
     assert_eq!(session.core.player_handle_like_cpp, Some(player_handle));
     assert_eq!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                player
-                    .resurrection_state_like_cpp()
-                    .delayed_after_teleport
-                    .map(|continuation| (continuation.operation, continuation.phase))
-            })
-            .flatten(),
+        with_owned_player(&session, |player| {
+            player
+                .resurrection_state_like_cpp()
+                .delayed_after_teleport
+                .map(|continuation| (continuation.operation, continuation.phase))
+        })
+        .flatten(),
         Some((
             wow_entities::PlayerResurrectionOperation::SelfRes {
                 health: 35,

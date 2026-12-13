@@ -4,6 +4,9 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, session_player_pos, set_player_map_pos,
+};
 
 pub(in crate::session::tests) fn canonical_player_transfer_test_map_store_like_cpp()
 -> Arc<wow_data::MapStore> {
@@ -61,8 +64,8 @@ pub(in crate::session::tests) fn register_test_creature(
         session.set_canonical_map_manager(manager);
     }
     session.core.current_map_id = 0;
-    if session.player_position_like_cpp().is_none() {
-        session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    if session_player_pos(&session).is_none() {
+        set_player_map_pos(session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     }
     ensure_canonical_test_map_for_session_like_cpp(session);
     reg_creature(
@@ -188,7 +191,7 @@ pub(in crate::session::tests) fn disable_represented_melee_attack_table_for_test
     session: &mut WorldSession,
     _creature_guid: ObjectGuid,
 ) {
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         let mut stats = *player.effective_combat_stats_like_cpp();
         // `7.5` is C++'s base, plus the `19` dual-wield penalty
         // `MeleeSpellMissChance` adds, so both hands stay table-inert.

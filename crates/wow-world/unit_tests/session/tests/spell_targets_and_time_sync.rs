@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_player_liquid_status;
+use crate::handlers::test_support::session_helpers::set_player_move_flags;
 
 #[path = "spell_targets_and_time_sync/spell_cast_hook.rs"]
 mod spell_cast_hook;
@@ -782,7 +783,7 @@ fn represented_mount_liquid_state_uses_cpp_liquid_bits_and_swimming_flag() {
     );
 
     set_player_liquid_status(&mut session, 0);
-    session.set_player_movement_flags_like_cpp(MovementFlag::SWIMMING);
+    set_player_move_flags(&mut session, MovementFlag::SWIMMING);
     assert_eq!(
         crate::session::hub_ref(&session).represented_player_mount_liquid_state_like_cpp(),
         Some((true, false))

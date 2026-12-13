@@ -162,7 +162,7 @@ async fn movement_clears_player_emote_state_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_rx();
     let guid = ObjectGuid::create_player(1, 46);
     session.set_player_guid(Some(guid));
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     set_player_emote_state(&mut session, 10).expect("emote state update packet");
     assert_eq!(player_emote_state(&session), 10);
 
@@ -203,7 +203,7 @@ async fn rejected_transport_movement_clears_player_emote_state_like_cpp() {
     let guid = ObjectGuid::create_player(1, 47);
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     set_player_emote_state(&mut session, 10).expect("emote state update packet");
 
     let info = MovementInfo {
@@ -242,7 +242,7 @@ async fn vehicle_passenger_turning_updates_facing_without_relocating_or_broadcas
     let initial = Position::new(1.0, 2.0, 3.0, 0.25);
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
-    session.set_player_position_like_cpp(initial);
+    set_player_pos(&mut session, initial);
     set_time_sync_clock_delta(&mut session, 1);
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
@@ -262,15 +262,12 @@ async fn vehicle_passenger_turning_updates_facing_without_relocating_or_broadcas
         .await;
 
     assert_eq!(
-        session.player_position_like_cpp(),
+        session_player_pos(&session),
         Some(Position::new(1.0, 2.0, 3.0, 1.25)),
         "C++ vehicle passenger branch changes only orientation"
     );
-    assert_eq!(session.player_movement_time_like_cpp(), 43);
-    assert_eq!(
-        session.player_movement_flags_like_cpp(),
-        MovementFlag::FORWARD
-    );
+    assert_eq!(player_move_time(&session), 43);
+    assert_eq!(player_move_flags(&session), MovementFlag::FORWARD);
     assert!(
         drain_server_opcodes(&send_rx).is_empty(),
         "C++ returns before mover UpdatePosition or MoveUpdate publication"
@@ -285,7 +282,7 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
     let destination = Position::new(20.0, 30.0, 40.0, 1.0);
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
-    session.set_player_position_like_cpp(original);
+    set_player_pos(&mut session, original);
     set_player_emote_state(&mut session, 10).expect("emote state update packet");
     set_near_teleport_pending(&mut session, true, Some((0, destination)), Some((20, 21)));
     drain_server_opcodes(&send_rx);
@@ -301,7 +298,7 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
         )
         .await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(original));
+    assert_eq!(session_player_pos(&session), Some(original));
     assert_eq!(player_emote_state(&session), 10);
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
@@ -311,7 +308,7 @@ async fn accepted_movement_updates_represented_jump_info_like_cpp() {
     let mut session = make_session();
     let guid = ObjectGuid::create_player(1, 44);
     session.set_player_guid(Some(guid));
-    session.set_player_position_like_cpp(wow_core::Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, wow_core::Position::new(1.0, 2.0, 3.0, 0.0));
 
     let mut info = MovementInfo {
         guid,
@@ -761,7 +758,7 @@ fn move_init_active_mover_complete_sets_cpp_transport_state() {
             & crate::session::PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP
             != 0
     );
-    let actual = session.active_player_transport_server_time_like_cpp();
+    let actual = active_transport_server_time(&session);
     let expected_min = before.wrapping_sub(25) as i32;
     let expected_max = after.wrapping_sub(25) as i32;
     assert!(
@@ -793,18 +790,18 @@ fn movement_ack_helpers_validate_and_apply_cpp_side_effects() {
         ClientOpcodes::MoveKnockBackAck,
         &mut ack
     ));
-    assert_eq!(session.player_position_like_cpp(), Some(status.position));
+    assert_eq!(session_player_pos(&session), Some(status.position));
     assert_eq!(movement_ack_events(&session).len(), 1);
     assert!(movement_ack_events(&session)[0].accepted);
     assert_eq!(movement_ack_events(&session)[0].ack_index, Some(7));
     assert_eq!(
         movement_ack_events(&session)[0].adjusted_time,
-        Some(session.player_movement_time_like_cpp())
+        Some(player_move_time(&session))
     );
 
     crate::session::hub_mut(&mut session).set_player_movement_time_like_cpp(100);
     assert!(apply_move_time_skipped(&mut session, guid, 25));
-    assert_eq!(session.player_movement_time_like_cpp(), 125);
+    assert_eq!(player_move_time(&session), 125);
     assert_eq!(movement_ack_events(&session).len(), 2);
     assert_eq!(
         movement_ack_events(&session)[1].opcode,
@@ -814,7 +811,7 @@ fn movement_ack_helpers_validate_and_apply_cpp_side_effects() {
 
     let wrong_guid = ObjectGuid::create_player(1, 43);
     assert!(!apply_move_time_skipped(&mut session, wrong_guid, 25));
-    assert_eq!(session.player_movement_time_like_cpp(), 125);
+    assert_eq!(player_move_time(&session), 125);
     assert!(!movement_ack_events(&session)[2].accepted);
 }
 
@@ -919,7 +916,7 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
     assert_eq!(corrected.action, MovementSpeedAckActionLikeCpp::Corrected);
     assert!(!session.is_disconnecting());
 
-    session.set_player_on_transport_like_cpp(true);
+    set_player_on_transport(&mut session, true);
     assert!(handle_force_speed_change_ack_like_cpp(
         &mut session,
         ClientOpcodes::MoveForceRunSpeedChangeAck,
@@ -930,7 +927,7 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
     assert_eq!(transport.action, MovementSpeedAckActionLikeCpp::Accepted);
     assert!(!session.is_disconnecting());
 
-    session.set_player_on_transport_like_cpp(false);
+    set_player_on_transport(&mut session, false);
     assert!(!handle_force_speed_change_ack_like_cpp(
         &mut session,
         ClientOpcodes::MoveForceRunSpeedChangeAck,
@@ -981,8 +978,8 @@ fn movement_force_magnitude_ack_matches_cpp_counter_validation() {
     let mut session = make_session();
     let guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(guid));
-    session.set_movement_force_mod_magnitude_changes_like_cpp(1);
-    session.set_movement_force_mod_magnitude_like_cpp(1.25);
+    set_move_force_mod_mag_changes(&mut session, 1);
+    set_move_force_mod_mag(&mut session, 1.25);
     let mut ack = wow_packet::packets::movement::MovementAck {
         status: MovementInfo {
             guid,
@@ -1003,7 +1000,7 @@ fn movement_force_magnitude_ack_matches_cpp_counter_validation() {
     assert_eq!(accepted.action, MovementSpeedAckActionLikeCpp::Accepted);
     assert_eq!(accepted.remaining_forced_changes, Some(0));
 
-    session.set_movement_force_mod_magnitude_changes_like_cpp(1);
+    set_move_force_mod_mag_changes(&mut session, 1);
     assert!(!handle_movement_force_mod_magnitude_ack_like_cpp(
         &mut session,
         ClientOpcodes::MoveSetModMovementForceMagnitudeAck,
@@ -1020,10 +1017,11 @@ fn move_spline_done_taxi_final_cleanup_matches_cpp_represented_side_effects() {
     let mut session = make_session();
     let guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(guid));
-    session.set_player_position_like_cpp(wow_core::Position::new(1.0, 2.0, 30.0, 0.5));
+    set_player_pos(&mut session, wow_core::Position::new(1.0, 2.0, 30.0, 0.5));
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 120.0);
-    session.set_taxi_destinations_like_cpp(vec![100]);
-    session.set_taxi_cleanup_state_like_cpp(
+    set_taxi_destinations(&mut session, vec![100]);
+    set_taxi_cleanup_state(
+        &mut session,
         UnitFlags::REMOVE_CLIENT_CONTROL | UnitFlags::ON_TAXI,
         true,
     );
@@ -1038,9 +1036,9 @@ fn move_spline_done_taxi_final_cleanup_matches_cpp_represented_side_effects() {
 
     let action = handle_move_spline_done_taxi_like_cpp(&mut session, &mut status, 55);
     assert_eq!(action, MoveSplineDoneTaxiActionLikeCpp::FinalCleanup);
-    assert!(session.taxi_destinations_like_cpp().is_empty());
-    assert!(!session.taxi_mounted_like_cpp());
-    assert_eq!(session.taxi_unit_flags_like_cpp(), UnitFlags::empty());
+    assert!(session_taxi_destinations(&session).is_empty());
+    assert!(!taxi_mounted(&session));
+    assert_eq!(taxi_unit_flags(&session), UnitFlags::empty());
     assert_eq!(fall_information(&session), (0, 30.0));
     let event = session
         .move_spline_done_taxi_events_like_cpp()
@@ -1054,10 +1052,11 @@ fn move_spline_done_taxi_far_teleport_matches_cpp_represented_branch() {
     let mut session = make_session();
     let guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(0, wow_core::Position::new(1.0, 2.0, 3.0, 1.0));
-    session.set_taxi_destinations_like_cpp(vec![10, 20]);
+    set_player_map_pos(&mut session, 0, wow_core::Position::new(1.0, 2.0, 3.0, 1.0));
+    set_taxi_destinations(&mut session, vec![10, 20]);
     session.set_taxi_node_map_id_like_cpp(20, 1);
-    session.set_taxi_flight_state_like_cpp(
+    set_taxi_flight_state(
+        &mut session,
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 0,
             position: wow_core::Position::new(5.0, 6.0, 7.0, 1.0),
@@ -1081,7 +1080,7 @@ fn move_spline_done_taxi_far_teleport_matches_cpp_represented_branch() {
     assert_eq!(action, MoveSplineDoneTaxiActionLikeCpp::TeleportRequested);
     assert_eq!(session.core.player_map_id_like_cpp(), 1);
     assert_eq!(
-        session.player_position_like_cpp().unwrap(),
+        session_player_pos(&session).unwrap(),
         wow_core::Position::new(50.0, 60.0, 70.0, 1.0)
     );
     let event = session
@@ -1102,7 +1101,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
     let guid = ObjectGuid::create_player(1, 42);
     let destination = wow_core::Position::new(12.0, 13.0, 14.0, 1.5);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(0, wow_core::Position::new(1.0, 2.0, 3.0, 0.5));
+    set_player_map_pos(&mut session, 0, wow_core::Position::new(1.0, 2.0, 3.0, 0.5));
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 11);
     set_player_pvp_state(&mut session, true, false, false);
@@ -1112,7 +1111,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
         wow_world_entities::handle_move_teleport_ack_like_cpp(&mut session, guid, 77, 1_234);
     assert_eq!(action, MoveTeleportAckActionLikeCpp::Accepted);
     assert!(!crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    assert_eq!(session.player_position_like_cpp(), Some(destination));
+    assert_eq!(session_player_pos(&session), Some(destination));
     assert_eq!(fall_information(&session), (0, 14.0));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
@@ -1138,11 +1137,11 @@ fn move_teleport_ack_ignores_wrong_or_missing_near_teleport_like_cpp() {
     let other_guid = ObjectGuid::create_player(1, 43);
     let original_position = wow_core::Position::new(1.0, 2.0, 3.0, 0.5);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(0, original_position);
+    set_player_map_pos(&mut session, 0, original_position);
 
     let action = wow_world_entities::handle_move_teleport_ack_like_cpp(&mut session, guid, 1, 2);
     assert_eq!(action, MoveTeleportAckActionLikeCpp::NotBeingTeleportedNear);
-    assert_eq!(session.player_position_like_cpp(), Some(original_position));
+    assert_eq!(session_player_pos(&session), Some(original_position));
 
     set_near_teleport_pending(
         &mut session,
@@ -1154,7 +1153,7 @@ fn move_teleport_ack_ignores_wrong_or_missing_near_teleport_like_cpp() {
         wow_world_entities::handle_move_teleport_ack_like_cpp(&mut session, other_guid, 3, 4);
     assert_eq!(action, MoveTeleportAckActionLikeCpp::WrongMover);
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    assert_eq!(session.player_position_like_cpp(), Some(original_position));
+    assert_eq!(session_player_pos(&session), Some(original_position));
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 0);
     assert_eq!(session.delayed_operations_processed_like_cpp(), 0);
 }

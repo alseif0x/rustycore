@@ -102,7 +102,7 @@ async fn selected_creation_sickness_uses_source_base_flags_and_finite_wire_flags
     });
     set_race_sickness_spell(&mut session, SICKNESS_SPELL);
     install_sickness_data(&mut session, SICKNESS_SPELL, Some(245_039));
-    let position = session.player_position_like_cpp().expect("ghost position");
+    let position = session_player_pos(&session).expect("ghost position");
     let healer = insert_healer(
         &session,
         43_802,
@@ -252,8 +252,7 @@ async fn selected_creation_failure_preserves_existing_foreign_caster_sickness() 
                 .aura_cast_provenance_like_cpp(old.slot)
         })
         .expect("foreign-caster sickness provenance");
-    let before_damage = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let before_damage = canonical_effective_combat_stats(&session)
         .expect("canonical sickness combat stats")
         .mod_damage_done_percent;
 
@@ -289,8 +288,7 @@ async fn selected_creation_failure_preserves_existing_foreign_caster_sickness() 
         before_provenance.caster_level
     );
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .expect("canonical sickness combat stats")
             .mod_damage_done_percent,
         before_damage

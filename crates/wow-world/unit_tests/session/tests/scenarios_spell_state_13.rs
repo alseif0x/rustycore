@@ -8,6 +8,9 @@ use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs, load_rep_pet_stable_rows,
 };
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, mutate_canonical_player_by_guid, set_player_map_pos, with_owned_player,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_at_login_flag_removals, set_player_create_mode, set_session_player_health,
 };
 
@@ -39,7 +42,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
     );
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(10.0, 10.0, 0.0, 0.0));
     target_session.set_player_guid(Some(target_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
@@ -110,7 +113,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
         Some(Some(request.arbiter_guid))
     );
     assert_eq!(
-        session.mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
+        mutate_canonical_player_by_guid(&session, player_guid, |player| {
             player.duel_info_like_cpp()
         }),
         Some(Some(wow_entities::PlayerDuelInfoLikeCpp {
@@ -119,7 +122,7 @@ async fn spell_duel_effect_requests_duel_and_sets_challenged_state_like_cpp() {
         }))
     );
     assert_eq!(
-        session.mutate_canonical_player_by_guid_like_cpp(target_guid, |player| {
+        mutate_canonical_player_by_guid(&session, target_guid, |player| {
             player.duel_info_like_cpp()
         }),
         Some(Some(wow_entities::PlayerDuelInfoLikeCpp {
@@ -178,7 +181,7 @@ async fn spell_duel_effect_ignores_target_already_dueling_like_cpp() {
     }
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -212,7 +215,7 @@ async fn spell_duel_effect_ignores_target_already_dueling_like_cpp() {
     assert!(session.represented_duel_requests_like_cpp().is_empty());
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert_eq!(
-        session.mutate_canonical_player_by_guid_like_cpp(player_guid, |player| {
+        mutate_canonical_player_by_guid(&session, player_guid, |player| {
             player.duel_info_like_cpp()
         }),
         Some(None)
@@ -226,16 +229,15 @@ async fn spell_modify_cooldown_effect_adjusts_trigger_spell_history_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 790);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
     let now_ms = u64::from(crate::session::game_time_ms_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .spells
-                .history
-                .start_cooldown(now_ms, trigger_spell, 0, 30_000, 0, 0, false);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .history
+            .start_cooldown(now_ms, trigger_spell, 0, 30_000, 0, 0, false);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -254,17 +256,16 @@ async fn spell_modify_cooldown_effect_adjusts_trigger_spell_history_like_cpp() {
         .await
         .expect("represented EffectModifyCooldown should execute");
 
-    let cooldown = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .spells
-                .history
-                .cooldown(trigger_spell)
-        })
-        .flatten()
-        .expect("trigger spell cooldown should remain after a -2s delta");
+    let cooldown = mutate_canonical_player(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .spells
+            .history
+            .cooldown(trigger_spell)
+    })
+    .flatten()
+    .expect("trigger spell cooldown should remain after a -2s delta");
     assert_eq!(cooldown.cooldown_end_ms, now_ms + 28_000);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
@@ -276,13 +277,12 @@ async fn spell_modify_charges_effect_restores_consumed_charges_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 792);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
     let now_ms = u64::from(crate::session::game_time_ms_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let history = &mut player.unit_mut().subsystems_mut().spells.history;
-            assert!(history.consume_charge(charge_category, now_ms, 10_000, 2));
-            assert!(history.consume_charge(charge_category, now_ms + 1, 10_000, 2));
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let history = &mut player.unit_mut().subsystems_mut().spells.history;
+        assert!(history.consume_charge(charge_category, now_ms, 10_000, 2));
+        assert!(history.consume_charge(charge_category, now_ms + 1, 10_000, 2));
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -301,16 +301,15 @@ async fn spell_modify_charges_effect_restores_consumed_charges_like_cpp() {
         .await
         .expect("represented EffectModifySpellCharges should execute");
 
-    let consumed = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .spells
-                .history
-                .consumed_charges(charge_category)
-        })
-        .unwrap();
+    let consumed = mutate_canonical_player(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .spells
+            .history
+            .consumed_charges(charge_category)
+    })
+    .unwrap();
     assert_eq!(consumed, 1);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
@@ -362,17 +361,16 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         metadata: wow_entities::SpellCastMetadata::default(),
     };
     set_active_cast(&mut session, Some(cast));
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, current_cast);
     });
     crate::native_death_test_fixtures::prepare(&mut session);
-    let hearthstone_cooldown_before = session
-        .with_owned_player_like_cpp(|player| {
-            player.unit().subsystems().spells.history.cooldown(8690)
-        })
-        .expect("canonical Player history");
+    let hearthstone_cooldown_before = with_owned_player(&session, |player| {
+        player.unit().subsystems().spells.history.cooldown(8690)
+    })
+    .expect("canonical Player history");
 
     exec_spell(&mut session, spell_id, player_guid)
         .await
@@ -380,11 +378,10 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
 
     assert_eq!(pending_teleport(&session), Some((0, home)));
     assert_eq!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                player.unit().subsystems().spells.history.cooldown(8690)
-            })
-            .expect("canonical Player history"),
+        with_owned_player(&session, |player| {
+            player.unit().subsystems().spells.history.cooldown(8690)
+        })
+        .expect("canonical Player history"),
         hearthstone_cooldown_before,
         "C++ EffectStuck's FULLMASK Hearthstone cast does not mutate SpellHistory"
     );
@@ -394,7 +391,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         "C++ TELE_TO_SPELL preserves an in-progress non-melee cast"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player
                 .unit()
                 .current_spell(wow_entities::CurrentSpellSlot::Generic)

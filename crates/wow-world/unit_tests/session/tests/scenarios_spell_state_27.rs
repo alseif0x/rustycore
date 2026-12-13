@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_object_mgr_catalogs;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[path = "scenarios_spell_state_27/ghost_wisp.rs"]
 mod ghost_wisp;
@@ -39,7 +40,7 @@ fn offer_fixture(target_map_id: u32, locale: &str) -> OfferFixture {
     let (mut session, _, send_rx) = make_session();
     let session_player = ObjectGuid::create_player(1, 96_100);
     session.set_player_guid(Some(session_player));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     let canonical = session
         .core

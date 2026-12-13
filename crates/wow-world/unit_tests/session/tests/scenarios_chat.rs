@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::session_auto_reply_msg;
+use crate::handlers::test_support::session_helpers::{canonical_player_has_flag, rep_is_resting};
 
 #[test]
 fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
@@ -62,7 +63,7 @@ fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
 
     crate::session::hub_mut(&mut session).set_player_pvp_hostile_like_cpp(true);
     assert!(update_zone(&mut session, 20, 101));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert!(
         !session.fixtures.combat.player_pvp_hostile_like_cpp,
         "C++ Player::UpdateZone recalculates pvpInfo.IsHostile before city rest"
@@ -70,17 +71,17 @@ fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
 
     assert!(update_zone(&mut session, 40, 102));
     assert!(
-        session.represented_is_resting_like_cpp(),
+        rep_is_resting(&session),
         "C++ leaves an existing city-rest flag untouched in hostile LinkedChat zones"
     );
     assert!(session.fixtures.combat.player_pvp_hostile_like_cpp);
 
     assert!(update_zone(&mut session, 50, 103));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
 
     crate::session::hub_mut(&mut session).set_player_pvp_hostile_like_cpp(false);
     assert!(update_zone(&mut session, 30, 104));
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[test]
 fn chat_afk_sets_player_flag_and_auto_reply_like_cpp() {
@@ -95,11 +96,11 @@ fn chat_afk_sets_player_flag_and_auto_reply_like_cpp() {
     let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("back soon"));
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(true)
     );
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_DND_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_DND_LIKE_CPP),
         Some(false)
     );
 }
@@ -116,11 +117,11 @@ fn chat_afk_empty_text_uses_cpp_default_auto_reply_like_cpp() {
     let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("Away from Keyboard"));
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(true)
     );
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_DND_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_DND_LIKE_CPP),
         Some(false)
     );
 }
@@ -141,11 +142,11 @@ fn chat_dnd_clears_afk_like_cpp() {
 
     assert_eq!(session_auto_reply_msg(&session).as_deref(), Some("busy"));
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(false)
     );
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_DND_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_DND_LIKE_CPP),
         Some(true)
     );
 }
@@ -162,11 +163,11 @@ fn chat_dnd_empty_text_uses_cpp_default_auto_reply_like_cpp() {
     let reply = session_auto_reply_msg(&session);
     assert_eq!(reply.as_deref(), Some("Do not Disturb"));
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(false)
     );
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_DND_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_DND_LIKE_CPP),
         Some(true)
     );
 }

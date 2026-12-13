@@ -15,7 +15,7 @@ async fn character_enumeration_uses_typed_rows_and_keeps_cleanup_best_effort_lik
     ]);
     let (mut session, send_rx) = make_session_with_send_capacity(2);
     set_declined_names_used(&mut session, true);
-    session.set_character_enumeration_persistence_port_like_cpp(port.clone());
+    set_char_enum_port(&mut session, port.clone());
 
     enum_characters(&mut session).await;
 
@@ -41,7 +41,7 @@ async fn character_enumeration_query_failure_publishes_failure_and_no_legit_guid
         },
     ]);
     let (mut session, send_rx) = make_session_with_send_capacity(2);
-    session.set_character_enumeration_persistence_port_like_cpp(port);
+    set_char_enum_port(&mut session, port);
 
     enum_characters(&mut session).await;
 

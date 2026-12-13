@@ -142,7 +142,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
     session.set_player_guid(Some(guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(position);
+    set_player_pos(&mut session, position);
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
         wow_data::AreaTableEntry {
             id: 20,
@@ -155,7 +155,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
         },
     ])));
     assert!(update_zone(&mut session, 20, 20));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     drain_server_opcodes(&send_rx);
 
     let port = CollectionLoadPortLikeCpp::for_initial_world_states([]);
@@ -185,10 +185,9 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
         assert!(reached.load(std::sync::atomic::Ordering::SeqCst));
         // Drop exactly at the controlled world-state read, without a timeout or abandoned task.
     }
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert!(
-        session
-            .player_rest_state_snapshot_like_cpp()
+        player_rest_state_snapshot(&session)
             .unwrap()
             .deferred_flag_update_dirty_like_cpp()
     );
@@ -221,8 +220,7 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
     drop(send_rx);
     assert!(!update_zone(&mut session, 20, 20));
     assert!(
-        session
-            .player_rest_state_snapshot_like_cpp()
+        player_rest_state_snapshot(&session)
             .unwrap()
             .deferred_flag_update_dirty_like_cpp()
     );

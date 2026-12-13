@@ -15,6 +15,7 @@
 //! corpse lifecycle) rather than a test double.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 /// The canonical creature for `guid`, if any.
 pub(super) fn canonical_creature_like_cpp(
@@ -401,7 +402,7 @@ fn missing_manager_map_or_object_refuses_before_invocation_like_cpp() {
 fn session_without_a_canonical_store_publishes_and_mutates_nothing_like_cpp() {
     let guid = test_creature_guid(91_607);
     let (mut session, _, _) = make_session();
-    session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     reg_creature(
         &mut session,
         0,

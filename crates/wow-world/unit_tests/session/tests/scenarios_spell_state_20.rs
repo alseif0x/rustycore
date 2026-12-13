@@ -9,6 +9,9 @@ use crate::handlers::test_support::session_helpers::{
     acct_heirloom_bonus, acct_heirloom_rows, rep_bpet_active_level_criteria,
     rep_bpet_level_criteria, set_player_level, set_rep_bpet_xp_per_level,
 };
+use crate::handlers::test_support::session_helpers::{
+    load_rep_acct_heirlooms, mutate_canonical_player,
+};
 
 #[test]
 fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
@@ -478,9 +481,9 @@ async fn spell_upgrade_heirloom_effect_uses_metadata_like_cpp() {
         upgrade_item_id: [90_001, 90_002, 0, 0, 0, 0],
         upgrade_item_bonus_list_id: [101, 202, 0, 0, 0, 0],
     }])));
-    session.load_represented_account_heirlooms_like_cpp([(44_000, 0x01)]);
+    load_rep_acct_heirlooms(&mut session, [(44_000, 0x01)]);
     add_heirloom_dyn_fields(&mut session, 44_000, 0x01).unwrap();
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -534,8 +537,7 @@ async fn spell_upgrade_heirloom_effect_uses_metadata_like_cpp() {
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(acct_heirloom_bonus(&session, 44_000), 202);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.heirloom_flags_like_cpp().to_vec())
+        mutate_canonical_player(&session, |player| player.heirloom_flags_like_cpp().to_vec())
             .unwrap(),
         vec![0x03]
     );

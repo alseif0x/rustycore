@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_session_player_health;
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 pub(in crate::session::tests) fn send_new_item_plan(
     delivery: SendNewItemDelivery,
@@ -154,7 +155,7 @@ pub(in crate::session::tests) fn represented_vehicle_interact_session_like_cpp(
 
     session.set_player_guid(Some(player_guid));
     set_loaded_player_name(&mut session, "RideVehicleInteractTester".to_string());
-    session.set_player_map_position_like_cpp(571, Position::new(0.0, 0.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(0.0, 0.0, 0.0, 0.0));
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session
@@ -240,23 +241,22 @@ pub(in crate::session::tests) fn configure_self_resurrect_canonical_player_like_
     ));
     set_session_player_health(session, health, max_health);
     let _ = ensure_world_map(session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_power_index(PowerType::Rage, Some(1));
-            player
-                .unit_mut()
-                .set_power_index(PowerType::Energy, Some(3));
-            player.unit_mut().set_power_index(PowerType::Focus, Some(4));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.unit_mut().set_max_power(PowerType::Rage, 100);
-            player.unit_mut().set_power(PowerType::Rage, 50);
-            player.unit_mut().set_max_power(PowerType::Energy, 100);
-            player.unit_mut().set_power(PowerType::Energy, 30);
-            player.unit_mut().set_max_power(PowerType::Focus, 100);
-            player.unit_mut().set_power(PowerType::Focus, 40);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_power_index(PowerType::Rage, Some(1));
+        player
+            .unit_mut()
+            .set_power_index(PowerType::Energy, Some(3));
+        player.unit_mut().set_power_index(PowerType::Focus, Some(4));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.unit_mut().set_max_power(PowerType::Rage, 100);
+        player.unit_mut().set_power(PowerType::Rage, 50);
+        player.unit_mut().set_max_power(PowerType::Energy, 100);
+        player.unit_mut().set_power(PowerType::Energy, 30);
+        player.unit_mut().set_max_power(PowerType::Focus, 100);
+        player.unit_mut().set_power(PowerType::Focus, 40);
+        player.clear_data_changes();
+    })
+    .unwrap();
 }

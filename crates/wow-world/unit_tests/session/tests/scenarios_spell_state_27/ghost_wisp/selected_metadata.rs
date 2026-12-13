@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::{session_player_pos, with_owned_player_mut};
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -274,10 +275,7 @@ pub(super) fn move_player_to_difficulty(fixture: &mut GhostFixture, difficulty: 
         .core
         .player_handle_like_cpp
         .expect("canonical Player owner");
-    let position = fixture
-        .session
-        .player_position_like_cpp()
-        .expect("Player position");
+    let position = session_player_pos(&fixture.session).expect("Player position");
     let manager = fixture
         .session
         .core
@@ -636,10 +634,10 @@ async fn wisp_polarity_uses_its_cast_difficulty_for_current_transform() {
         0
     );
     assert_eq!(current_transform(&restored), CURRENT_POLARITY_TRANSFORM);
-    restored
-        .session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_display_id(1_826, true))
-        .expect("canonical Player owner");
+    with_owned_player_mut(&restored.session, |player| {
+        player.unit_mut().set_display_id(1_826, true)
+    })
+    .expect("canonical Player owner");
     let spell_store = restored.session.catalogs.spell_store().expect("SpellStore");
     assert!(spell_store.contains_spell_info_exact_like_cpp(CURRENT_POLARITY_TRANSFORM as u32, 0));
     assert!(spell_store.contains_spell_info_exact_like_cpp(CURRENT_POLARITY_TRANSFORM as u32, 3));
@@ -701,10 +699,10 @@ async fn wisp_polarity_uses_its_cast_difficulty_for_current_transform() {
         1
     );
     set_current_transform(&mut malformed, CURRENT_POLARITY_TRANSFORM);
-    malformed
-        .session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_display_id(1_826, true))
-        .expect("canonical Player owner");
+    with_owned_player_mut(&malformed.session, |player| {
+        player.unit_mut().set_display_id(1_826, true)
+    })
+    .expect("canonical Player owner");
     malformed
         .session
         .set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_entries([

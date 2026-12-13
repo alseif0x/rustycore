@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{apply_session_aura, session_player_health};
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 /// C++ `Unit::HealBySpell`'s heal-absorb stage (`Unit.cpp:2020-2084`,
 /// `6557-6564`) for the session's own player.
@@ -39,12 +42,11 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(40);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(40);
+    })
+    .unwrap();
 
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(91_621, 0)]);
     for (spell_id, aura_type, amount, is_heal) in [
@@ -93,23 +95,22 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
     apply_session_aura(&mut session, 91_621, player, 30_000, 1).expect("apply heal-absorb shield");
 
     let shield_amount = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .runtime_applications_like_cpp()
-                    .values()
-                    .find(|aura| aura.spell_id == 91_621)
-                    .map(|aura| {
-                        aura.represented_effect_amounts
-                            .iter()
-                            .find(|represented| represented.effect_index == 0)
-                            .map(|represented| represented.amount)
-                    })
-            })
-            .flatten()
+        canonical_player_snapshot(&session, |player| {
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|aura| aura.spell_id == 91_621)
+                .map(|aura| {
+                    aura.represented_effect_amounts
+                        .iter()
+                        .find(|represented| represented.effect_index == 0)
+                        .map(|represented| represented.amount)
+                })
+        })
+        .flatten()
     };
 
     // The 30-point shield absorbs the whole 20-point heal, publishes the absorb

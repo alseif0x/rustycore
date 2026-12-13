@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 /// C++ `Unit::RollMeleeOutcomeAgainst`'s miss, dodge, parry and crit bands for
 /// a creature attacker against a player victim, through the production
@@ -54,12 +57,11 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -178,15 +180,14 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     // The fixture player's published parry is non-zero, so every stage sets the
     // avoidance it wants explicitly through the canonical victim's stats.
     let set_victim_avoidance = |session: &mut WorldSession, dodge: f32, parry: f32| {
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                let mut stats = *player.effective_combat_stats_like_cpp();
-                stats.dodge_pct = dodge;
-                stats.parry_pct = parry;
-                stats.block_pct = 0.0;
-                player.replace_effective_combat_stats_like_cpp(stats);
-            })
-            .expect("canonical victim");
+        mutate_canonical_player(&session, |player| {
+            let mut stats = *player.effective_combat_stats_like_cpp();
+            stats.dodge_pct = dodge;
+            stats.parry_pct = parry;
+            stats.block_pct = 0.0;
+            player.replace_effective_combat_stats_like_cpp(stats);
+        })
+        .expect("canonical victim");
     };
     set_victim_avoidance(&mut session, 0.0, 0.0);
 
@@ -240,36 +241,34 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     );
     assert_eq!(victim_health(&canonical), 90);
     // The later avoidance stages need the immunity gone again.
-    let immunity_slot = session
-        .canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find(|(_, aura)| aura.spell_id == 91_153)
-                .map(|(slot, _)| *slot)
-        })
-        .flatten()
-        .expect("immunity aura slot");
+    let immunity_slot = canonical_player_snapshot(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find(|(_, aura)| aura.spell_id == 91_153)
+            .map(|(slot, _)| *slot)
+    })
+    .flatten()
+    .expect("immunity aura slot");
     remove_aura(&mut session, immunity_slot).expect("remove immunity aura");
 
     // The miss aura is removed again: the `+5` victim aura keeps the flat 5.0
     // band at zero, so only the avoidance/crit bands decide the later stages.
-    let miss_slot = session
-        .canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find(|(_, aura)| aura.spell_id == 91_151)
-                .map(|(slot, _)| *slot)
-        })
-        .flatten()
-        .expect("miss aura slot");
+    let miss_slot = canonical_player_snapshot(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find(|(_, aura)| aura.spell_id == 91_151)
+            .map(|(slot, _)| *slot)
+    })
+    .flatten()
+    .expect("miss aura slot");
     remove_aura(&mut session, miss_slot).expect("remove miss aura");
     let last_command = |outcome: &crate::session::CreatureMeleeTickOutcomeLikeCpp| {
         outcome.commands.last().expect("one swing command").clone()
@@ -303,16 +302,15 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     // `CalculatePct(damage, Player::GetBlockPercent(attackerLevel))` — a
     // fraction over 100, so 8 damage over a 0.85 fraction truncates to 0 while
     // the swing still reports `HITINFO_BLOCK`.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 100.0;
-            stats.shield_block = 2_000;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 100.0;
+        stats.shield_block = 2_000;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = last_command(&outcome);
@@ -332,13 +330,12 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         creature.set_flags_extra_runtime_like_cpp(0);
     })
     .unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_stand_state_like_cpp(wow_constants::UnitStandStateType::Sit);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_stand_state_like_cpp(wow_constants::UnitStandStateType::Sit);
+    })
+    .unwrap();
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = last_command(&outcome);
@@ -356,13 +353,12 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     // Standing again, the victim's
     // `SPELL_AURA_MOD_CRIT_CHANCE_VERSUS_TARGET_HEALTH` aura over the whole
     // health range makes the critical band certain.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_stand_state_like_cpp(wow_constants::UnitStandStateType::Stand);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_stand_state_like_cpp(wow_constants::UnitStandStateType::Stand);
+    })
+    .unwrap();
     // With the avoidance bands empty the critical band decides.
     set_victim_avoidance(&mut session, 0.0, 0.0);
     apply_session_aura(&mut session, 91_152, player, 30_000, 1).expect("apply crit-vs-health aura");
@@ -424,17 +420,16 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.armor = 5_000;
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.armor = 5_000;
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -553,20 +548,19 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
     assert_eq!(victim_health(&canonical), 75);
 
     // Both bypass effects sum, removing the armour: the full 10 lands.
-    let second_bypass = session
-        .canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .filter(|(_, aura)| aura.spell_id == 91_171 && aura.caster_guid == foreign_caster)
-                .map(|(slot, _)| *slot)
-                .next()
-        })
-        .flatten()
-        .expect("foreign bypass slot");
+    let second_bypass = canonical_player_snapshot(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .filter(|(_, aura)| aura.spell_id == 91_171 && aura.caster_guid == foreign_caster)
+            .map(|(slot, _)| *slot)
+            .next()
+    })
+    .flatten()
+    .expect("foreign bypass slot");
     remove_aura(&mut session, second_bypass).expect("remove foreign bypass aura");
     apply_session_aura(&mut session, 91_172, creature_guid, 30_000, 1)
         .expect("apply second attacker bypass aura");

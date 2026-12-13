@@ -7,17 +7,13 @@ fn publish_health_regen_snapshot_like_cpp(
     spirit: i32,
     health_regen: i32,
 ) {
-    let mut stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .unwrap_or_default();
+    let mut stats = canonical_effective_combat_stats(&session).unwrap_or_default();
     stats.stats[4] = spirit;
     stats.health_regen = health_regen;
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(
-                |player| player.replace_effective_combat_stats_like_cpp(stats)
-            )
-            .is_some()
+        mutate_canonical_player(&session, |player| player
+            .replace_effective_combat_stats_like_cpp(stats))
+        .is_some()
     );
 }
 
@@ -59,11 +55,10 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+        })
+        .is_some()
     );
     // `OCTRegenHPPerSpirit` = Spirit(20) * 0.1 + 0 * 0.2 = 2.0.
     publish_health_regen_snapshot_like_cpp(&mut session, 20, 0);
@@ -97,12 +92,11 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
         Some((102, 1_000))
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player
-                .unit()
-                .unit_data_changes_mask()
-                .is_set(wow_entities::UNIT_DATA_HEALTH_BIT))
-            .unwrap_or(false),
+        mutate_canonical_player(&session, |player| player
+            .unit()
+            .unit_data_changes_mask()
+            .is_set(wow_entities::UNIT_DATA_HEALTH_BIT))
+        .unwrap_or(false),
         "the health write marks the UnitData field for the next VALUES update"
     );
 }
@@ -122,14 +116,13 @@ fn health_regeneration_tick_suppresses_in_combat_without_modifiers_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                let mut flags = player.unit().unit_flags_like_cpp();
-                flags.insert(wow_constants::unit::UnitFlags::IN_COMBAT);
-                player.unit_mut().set_unit_flags_like_cpp(flags);
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            let mut flags = player.unit().unit_flags_like_cpp();
+            flags.insert(wow_constants::unit::UnitFlags::IN_COMBAT);
+            player.unit_mut().set_unit_flags_like_cpp(flags);
+        })
+        .is_some()
     );
     publish_health_regen_snapshot_like_cpp(&mut session, 20, 0);
     let tables = health_regen_game_tables_like_cpp(0.1, 0.2);
@@ -165,14 +158,13 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                let mut flags = player.unit().unit_flags_like_cpp();
-                flags.insert(wow_constants::unit::UnitFlags::IN_COMBAT);
-                player.unit_mut().set_unit_flags_like_cpp(flags);
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            let mut flags = player.unit().unit_flags_like_cpp();
+            flags.insert(wow_constants::unit::UnitFlags::IN_COMBAT);
+            player.unit_mut().set_unit_flags_like_cpp(flags);
+        })
+        .is_some()
     );
     publish_health_regen_snapshot_like_cpp(&mut session, 20, 0);
     let tables = health_regen_game_tables_like_cpp(0.1, 0.2);
@@ -300,19 +292,17 @@ fn set_represented_primary_power_like_cpp(
     max: i32,
 ) {
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                for raw in 0..wow_entities::MAX_POWERS as i8 {
-                    if let Some(candidate) = <PowerType as num_traits::FromPrimitive>::from_i8(raw)
-                    {
-                        player.unit_mut().set_power_index(candidate, None);
-                    }
+        mutate_canonical_player(&session, |player| {
+            for raw in 0..wow_entities::MAX_POWERS as i8 {
+                if let Some(candidate) = <PowerType as num_traits::FromPrimitive>::from_i8(raw) {
+                    player.unit_mut().set_power_index(candidate, None);
                 }
-                player.unit_mut().set_power_index(power, Some(0));
-                player.unit_mut().set_max_power(power, max);
-                player.unit_mut().set_power(power, current);
-            })
-            .is_some()
+            }
+            player.unit_mut().set_power_index(power, Some(0));
+            player.unit_mut().set_max_power(power, max);
+            player.unit_mut().set_power(power, current);
+        })
+        .is_some()
     );
 }
 
@@ -331,11 +321,10 @@ fn non_mana_power_regeneration_tick_decays_rage_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+        })
+        .is_some()
     );
     set_represented_primary_power_like_cpp(&mut session, PowerType::Rage, 50, 100);
     publish_health_regen_snapshot_like_cpp(&mut session, 0, 0);
@@ -376,11 +365,10 @@ fn non_mana_power_regeneration_tick_throttles_energy_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+        })
+        .is_some()
     );
     set_represented_primary_power_like_cpp(&mut session, PowerType::Energy, 50, 100);
     publish_health_regen_snapshot_like_cpp(&mut session, 0, 0);
@@ -411,19 +399,15 @@ fn publish_regen_snapshot_like_cpp(
     mana_regen: f32,
     mana_regen_combat: f32,
 ) {
-    let mut stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .unwrap_or_default();
+    let mut stats = canonical_effective_combat_stats(&session).unwrap_or_default();
     stats.stats[4] = spirit;
     stats.health_regen = health_regen;
     stats.mana_regen = mana_regen;
     stats.mana_regen_combat = mana_regen_combat;
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(
-                |player| player.replace_effective_combat_stats_like_cpp(stats)
-            )
-            .is_some()
+        mutate_canonical_player(&session, |player| player
+            .replace_effective_combat_stats_like_cpp(stats))
+        .is_some()
     );
 }
 
@@ -442,17 +426,16 @@ fn regeneration_rates_scale_mana_and_health_like_cpp() {
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                // Keep the five-second rule inactive regardless of process uptime.
-                player
-                    .unit_mut()
-                    .set_mp5_regeneration_interrupt_start_like_cpp(
-                        crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
-                    );
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            // Keep the five-second rule inactive regardless of process uptime.
+            player
+                .unit_mut()
+                .set_mp5_regeneration_interrupt_start_like_cpp(
+                    crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
+                );
+        })
+        .is_some()
     );
     // `OCTRegenHPPerSpirit` = 20 * 0.1 = 2.0; `Rate.Health = 2` doubles it and
     // `Rate.Mana = 2` doubles the published flat mana regeneration.

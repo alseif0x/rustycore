@@ -1,6 +1,9 @@
 //! Skill authority transitions execute under the generation-checked Player owner.
 use super::*;
 use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, with_owned_player, with_owned_player_mut,
+};
 
 #[test]
 fn acquisition_install_matches_previous_validation_and_owner_state() {
@@ -8,7 +11,7 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for variant in 0..20 {
             let spell = |id, state| RepresentedPlayerSpellLikeCpp {
@@ -114,7 +117,7 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
                     player.active_player_data_changes_mask().blocks().to_vec(),
                 )
             };
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
+            with_owned_player_mut(&session, prepare).unwrap();
             let expected_return = fixture_replace_spell_acq_runtime(
                 &mut session,
                 spells.clone(),
@@ -124,8 +127,8 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
                 occupied,
                 tombstones.clone(),
             );
-            let expected = session.with_owned_player_like_cpp(projection);
-            session.with_owned_player_mut_like_cpp(prepare).unwrap();
+            let expected = with_owned_player(&session, projection);
+            with_owned_player_mut(&session, prepare).unwrap();
             assert_eq!(
                 replace_complete_spell_acq_runtime(
                     &mut session,
@@ -140,7 +143,7 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
                 "variant {variant}"
             );
             assert_eq!(
-                session.with_owned_player_like_cpp(projection),
+                with_owned_player(&session, projection),
                 expected,
                 "variant {variant}"
             );
@@ -153,7 +156,7 @@ fn acquisition_install_rejects_stale_and_missing_owner_without_partial_replaceme
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_skill_records_like_cpp(
@@ -209,7 +212,7 @@ fn skill_replacement_matches_previous_route_with_malformed_keys_and_tombstones()
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for loaded in [false, true] {
             for complete in [false, true] {
@@ -271,19 +274,19 @@ fn skill_replacement_matches_previous_route_with_malformed_keys_and_tombstones()
                             player.active_player_data_changes_mask().blocks().to_vec(),
                         )
                     };
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    with_owned_player_mut(&session, prepare).unwrap();
                     let expected_return = session.fixture_replace_player_skill_records_like_cpp(
                         records.clone(),
                         loaded,
                         complete,
                     );
-                    let expected = session.with_owned_player_like_cpp(projection);
-                    session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                    let expected = with_owned_player(&session, projection);
+                    with_owned_player_mut(&session, prepare).unwrap();
                     assert_eq!(
                         replace_skill_records(&mut session, records, loaded, complete),
                         expected_return
                     );
-                    assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+                    assert_eq!(with_owned_player(&session, projection), expected);
                 }
             }
         }
@@ -295,7 +298,7 @@ fn skill_replacement_rejects_stale_and_missing_owner_without_replacing_tombstone
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_skill_records_like_cpp(
@@ -340,7 +343,7 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for loaded in [false, true] {
             for complete in [false, true] {
@@ -385,21 +388,21 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
                                 player.active_player_data_changes_mask().blocks().to_vec(),
                             )
                         };
-                        session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                        with_owned_player_mut(&session, prepare).unwrap();
                         if saved {
                             session.fixture_mark_player_skills_saved_like_cpp();
                         } else {
                             clear_skill_tombstones(&mut session);
                         }
-                        let expected = session.with_owned_player_like_cpp(projection);
-                        session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                        let expected = with_owned_player(&session, projection);
+                        with_owned_player_mut(&session, prepare).unwrap();
                         if saved {
                             // An unrelated/absent committed group must not consume skill state.
-                            let before = session.with_owned_player_like_cpp(projection);
+                            let before = with_owned_player(&session, projection);
                             session.mark_current_player_save_to_db_committed_like_cpp(
                                 &Default::default(),
                             );
-                            assert_eq!(session.with_owned_player_like_cpp(projection), before);
+                            assert_eq!(with_owned_player(&session, projection), before);
                             session.mark_current_player_save_to_db_committed_like_cpp(
                                 &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
                                     player_skills: true,
@@ -409,7 +412,7 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
                         } else {
                             session.clear_player_skill_tombstones_like_cpp();
                         }
-                        assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+                        assert_eq!(with_owned_player(&session, projection), expected);
                     }
                 }
             }
@@ -422,7 +425,7 @@ fn skill_lifecycle_finalization_rejects_stale_and_missing_owner() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_skill_records_like_cpp(
@@ -468,7 +471,7 @@ fn occupied_skill_slot_authority_matches_previous_route_for_active_and_detached_
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         for loaded in [false, true] {
             for complete in [false, true] {
@@ -507,16 +510,16 @@ fn occupied_skill_slot_authority_matches_previous_route_for_active_and_detached_
                                 player.non_durable_skill_tombstones_like_cpp().clone(),
                             )
                         };
-                        session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                        with_owned_player_mut(&session, prepare).unwrap();
                         let expected_return =
                             session.fixture_set_player_skill_occupied_slots_like_cpp(slots);
-                        let expected = session.with_owned_player_like_cpp(projection);
-                        session.with_owned_player_mut_like_cpp(prepare).unwrap();
+                        let expected = with_owned_player(&session, projection);
+                        with_owned_player_mut(&session, prepare).unwrap();
                         assert_eq!(
                             session.set_player_skill_occupied_slots_like_cpp(slots),
                             expected_return
                         );
-                        assert_eq!(session.with_owned_player_like_cpp(projection), expected);
+                        assert_eq!(with_owned_player(&session, projection), expected);
                     }
                 }
             }
@@ -529,7 +532,7 @@ fn occupied_skill_slot_authority_rejects_stale_and_missing_owner() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.replace_skill_records_like_cpp(vec![], true, true, Some(7), BTreeSet::from([333]));

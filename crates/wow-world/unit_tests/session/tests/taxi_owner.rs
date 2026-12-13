@@ -1,6 +1,9 @@
 //! Taxi mutation must not overwrite a read snapshot after releasing the owner.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_player_taxi_state, remove_current_player_from_map, set_taxi_destinations,
+};
 
 #[test]
 fn taxi_mutation_runs_once_on_active_and_detached_owner_and_rejects_stale_handle() {
@@ -9,11 +12,11 @@ fn taxi_mutation_runs_once_on_active_and_detached_owner_and_rejects_stale_handle
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.mutate_player_taxi_state_like_cpp(|taxi| {
+            mutate_player_taxi_state(&mut session, |taxi| {
                 calls.set(calls.get() + 1);
                 assert!(matches!(
                     manager.try_lock(),
@@ -27,7 +30,7 @@ fn taxi_mutation_runs_once_on_active_and_detached_owner_and_rejects_stale_handle
         );
         assert_eq!(calls.get(), 1);
         assert!(manager.try_lock().is_ok());
-        session.set_taxi_destinations_like_cpp(vec![30, 20]);
+        set_taxi_destinations(&mut session, vec![30, 20]);
         let taxi = crate::session::hub_ref(&session)
             .player_taxi_state_snapshot_like_cpp()
             .unwrap();
@@ -47,7 +50,7 @@ fn taxi_mutation_runs_once_on_active_and_detached_owner_and_rejects_stale_handle
         .install_detached_player_like_cpp(replacement)
         .unwrap();
     assert_eq!(
-        session.mutate_player_taxi_state_like_cpp(|_| panic!("stale owner")),
+        mutate_player_taxi_state(&mut session, |_| panic!("stale owner")),
         None::<()>
     );
     assert_eq!(
@@ -64,7 +67,7 @@ fn taxi_mutation_runs_once_on_active_and_detached_owner_and_rejects_stale_handle
     );
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.mutate_player_taxi_state_like_cpp(|_| panic!("missing owner")),
+        mutate_player_taxi_state(&mut session, |_| panic!("missing owner")),
         None::<()>
     );
 }

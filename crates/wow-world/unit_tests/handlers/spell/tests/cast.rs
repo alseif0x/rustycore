@@ -126,7 +126,7 @@ async fn cast_spell_applies_embedded_move_update_like_cpp() {
     };
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(10.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(10.0, 20.0, 30.0, 0.0));
     set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(basic_spell_store([spell_id]));
 
@@ -136,7 +136,7 @@ async fn cast_spell_applies_embedded_move_update_like_cpp() {
     )
     .await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(moved_position));
+    assert_eq!(session_player_pos(&session), Some(moved_position));
 }
 #[tokio::test]
 async fn cast_spell_uses_represented_override_spell_info_like_cpp() {

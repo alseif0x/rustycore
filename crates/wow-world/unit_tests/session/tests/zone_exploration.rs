@@ -4,6 +4,10 @@ use super::*;
 use crate::handlers::test_support::session_helpers::rep_reveal_world_map_overlay_criteria;
 use crate::handlers::test_support::session_helpers::set_exploration_base_xp_store;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, mutate_canonical_player, session_player_xp, set_exploration_xp_rate,
+    set_min_discovered_scaled_xp_ratio,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_area_zone_criteria, rep_explored_zones_db_string,
 };
 
@@ -74,8 +78,7 @@ fn update_zone_coalesces_faction_to_city_zero_crossings_into_one_final_update_li
         REST_FLAG_IN_CITY_LIKE_CPP
     );
     assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(player_guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
+        canonical_player_has_flag(&session, player_guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
             .unwrap_or(false)
     );
 }
@@ -238,59 +241,57 @@ fn update_zone_recovers_disabled_war_mode_only_for_known_zone_like_cpp() {
             Vec::new()
         };
         session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries(rows)));
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.set_player_flag(WAR_MODE_ACTIVE | OTHER_PLAYER_FLAG);
-                if desired {
-                    player.set_player_flag(WAR_MODE_DESIRED);
-                }
-                if in_pvp {
-                    player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
-                }
-                player.set_player_local_flags_like_cpp(LOCAL_WAR_MODE | LOCAL_FLAGS_PRESERVED);
-                player.unit_mut().replace_all_pvp_flags_like_cpp(
-                    UnitPvpFlags::PVP | UnitPvpFlags::FFA_PVP | UnitPvpFlags::UNK1,
-                );
+        mutate_canonical_player(&session, |player| {
+            player.set_player_flag(WAR_MODE_ACTIVE | OTHER_PLAYER_FLAG);
+            if desired {
+                player.set_player_flag(WAR_MODE_DESIRED);
+            }
+            if in_pvp {
+                player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
+            }
+            player.set_player_local_flags_like_cpp(LOCAL_WAR_MODE | LOCAL_FLAGS_PRESERVED);
+            player.unit_mut().replace_all_pvp_flags_like_cpp(
+                UnitPvpFlags::PVP | UnitPvpFlags::FFA_PVP | UnitPvpFlags::UNK1,
+            );
 
-                let outside = test_visible_aura(1, 269_083);
-                let inside = test_visible_aura(2, 282_559);
-                let mut interrupted = test_visible_aura(3, 90_003);
-                interrupted.aura_interrupt_flags2 = 0x0002_0000;
-                let unrelated = test_visible_aura(4, 90_004);
-                let auras = &mut player.unit_mut().subsystems_mut().auras;
-                auras.insert_runtime_application_like_cpp(outside);
-                auras.insert_runtime_application_like_cpp(inside);
-                auras.insert_runtime_application_like_cpp(interrupted);
-                auras.insert_runtime_application_like_cpp(unrelated);
-                player.clear_data_changes();
-            })
-            .expect("canonical Player fixture");
+            let outside = test_visible_aura(1, 269_083);
+            let inside = test_visible_aura(2, 282_559);
+            let mut interrupted = test_visible_aura(3, 90_003);
+            interrupted.aura_interrupt_flags2 = 0x0002_0000;
+            let unrelated = test_visible_aura(4, 90_004);
+            let auras = &mut player.unit_mut().subsystems_mut().auras;
+            auras.insert_runtime_application_like_cpp(outside);
+            auras.insert_runtime_application_like_cpp(inside);
+            auras.insert_runtime_application_like_cpp(interrupted);
+            auras.insert_runtime_application_like_cpp(unrelated);
+            player.clear_data_changes();
+        })
+        .expect("canonical Player fixture");
 
         assert!(update_zone(&mut session, 20, 102));
 
         let recover = known_zone && !desired;
-        let state = session
-            .mutate_canonical_player_like_cpp(|player| {
-                (
-                    player.gameplay_state().active_local_flags,
-                    player.has_player_flag(WAR_MODE_DESIRED),
-                    player.has_player_flag(WAR_MODE_ACTIVE),
-                    player.has_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP),
-                    player.has_player_flag(OTHER_PLAYER_FLAG),
-                    player.unit().pvp_flags_like_cpp(),
-                    player.active_player_data_changes_mask().is_set(69),
-                    player.player_data_changes_mask().is_set(7),
-                    player
-                        .unit()
-                        .subsystems()
-                        .auras
-                        .runtime_applications_like_cpp()
-                        .keys()
-                        .copied()
-                        .collect::<Vec<_>>(),
-                )
-            })
-            .expect("canonical Player fixture");
+        let state = mutate_canonical_player(&session, |player| {
+            (
+                player.gameplay_state().active_local_flags,
+                player.has_player_flag(WAR_MODE_DESIRED),
+                player.has_player_flag(WAR_MODE_ACTIVE),
+                player.has_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP),
+                player.has_player_flag(OTHER_PLAYER_FLAG),
+                player.unit().pvp_flags_like_cpp(),
+                player.active_player_data_changes_mask().is_set(69),
+                player.player_data_changes_mask().is_set(7),
+                player
+                    .unit()
+                    .subsystems()
+                    .auras
+                    .runtime_applications_like_cpp()
+                    .keys()
+                    .copied()
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .expect("canonical Player fixture");
         assert_eq!(
             state.0,
             LOCAL_FLAGS_PRESERVED | if recover { 0 } else { LOCAL_WAR_MODE },
@@ -424,15 +425,15 @@ async fn check_area_explore_awards_exploration_xp_like_cpp() {
             },
         ])),
     );
-    session.set_exploration_xp_rate_like_cpp(1.5);
-    session.set_min_discovered_scaled_xp_ratio_like_cpp(0);
+    set_exploration_xp_rate(&mut session, 1.5);
+    set_min_discovered_scaled_xp_ratio(&mut session, 0);
 
     assert!(
         session
             .check_area_explore_and_outdoor_represented_like_cpp(9_004)
             .await
     );
-    assert_eq!(session.player_xp_like_cpp(), 180);
+    assert_eq!(session_player_xp(&session), 180);
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert!(packets.iter().any(|bytes| {
@@ -491,7 +492,7 @@ async fn check_area_explore_max_level_sends_zero_exploration_xp_like_cpp() {
             .check_area_explore_and_outdoor_represented_like_cpp(9_005)
             .await
     );
-    assert_eq!(session.player_xp_like_cpp(), 0);
+    assert_eq!(session_player_xp(&session), 0);
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert!(!packets.iter().any(|bytes| {

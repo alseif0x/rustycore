@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_map_key;
 use crate::handlers::test_support::session_helpers::{
+    load_instance_time_restriction_rows, set_player_map_pos, with_owned_player,
+};
+use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, read_creature_loot_auth, read_go_loot_auth,
 };
 
@@ -16,7 +19,7 @@ fn instance_time_restriction_load_rows_match_cpp_insert_semantics() {
         .instances
         .insert_represented_instance_reset_time_for_test_like_cpp(99, 9_999);
 
-    session.load_instance_time_restriction_rows_like_cpp([(10, 1_000), (20, 2_000), (10, 3_000)]);
+    load_instance_time_restriction_rows(&mut session, [(10, 1_000), (20, 2_000), (10, 3_000)]);
 
     assert_eq!(
         session
@@ -70,7 +73,7 @@ fn canonical_instance_reset_times_are_owned_by_player_like_cpp() {
     add_instance_enter_time(&mut session, 9001, 1_000);
 
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.instance_reset_times_like_cpp().get(&9001).copied()
         }),
         Some(Some(4_600))
@@ -345,7 +348,7 @@ fn canonical_instance_entry_records_enter_time_like_cpp() {
         Some(wow_map::CreateMapDecision::Create { key, .. }) if key.instance_id != 0
     ));
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.instance_reset_times_like_cpp().contains_key(&1)
         }),
         Some(true)
@@ -1313,7 +1316,7 @@ fn player_registry_publishes_instance_group_party_type_like_cpp() {
     group_registry.register_group_like_cpp(instance_group_guid, instance_group);
 
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("InstancePartyTypeTester".to_string());
     session
         .social

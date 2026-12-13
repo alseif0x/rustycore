@@ -6,6 +6,8 @@
 
 #[cfg(test)]
 use super::canonical_player_spell_runtime_like_cpp;
+#[cfg(test)]
+use super::hub_ref;
 #[cfg(not(test))]
 use super::{
     INVENTORY_DEFAULT_SIZE, PhaseShift, UnitFlags, WRATH_OF_THE_LICH_KING_MAX_LEVEL_LIKE_CPP,
@@ -19,6 +21,8 @@ use super::{
 use super::{Player, Position, WeaponAttackType, WorldSession};
 #[cfg(test)]
 use crate::handlers::test_support::session_helpers::apply_player_powers_to_canonical;
+#[cfg(test)]
+use crate::handlers::test_support::session_helpers::player_scaling_level_delta;
 use wow_world_application::{ContinueLoginHostLikeCpp, gender_from_u8};
 
 impl WorldSession {
@@ -116,9 +120,9 @@ impl WorldSession {
         }
         #[cfg(test)]
         {
-            player.set_xp(self.player_xp_like_cpp() as i32);
-            player.set_next_level_xp(self.player_next_level_xp_like_cpp() as i32);
-            player.set_character_points_like_cpp(self.player_character_points_like_cpp());
+            player.set_xp(hub_ref(self).player_xp_like_cpp() as i32);
+            player.set_next_level_xp(hub_ref(self).player_next_level_xp_like_cpp() as i32);
+            player.set_character_points_like_cpp(hub_ref(self).player_character_points_like_cpp());
         }
         #[cfg(not(test))]
         player.set_scaling_player_level_delta_like_cpp(
@@ -131,7 +135,7 @@ impl WorldSession {
             },
         );
         #[cfg(test)]
-        player.set_scaling_player_level_delta_like_cpp(self.player_scaling_level_delta_like_cpp());
+        player.set_scaling_player_level_delta_like_cpp(player_scaling_level_delta(self));
         #[cfg(not(test))]
         player.set_money(0);
         #[cfg(test)]

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
+use crate::handlers::test_support::session_helpers::{load_rep_acct_toys, set_player_map_pos};
 use crate::handlers::test_support::session_helpers::{
     rep_bpet_active_level_criteria, rep_bpet_level_criteria, set_player_level,
     set_rep_bpet_xp_per_level,
@@ -184,9 +185,9 @@ fn handle_use_toy_sends_prepare_and_toy_cast_flags_like_cpp() {
             let spell_id = 12_345;
 
             session.set_player_guid(Some(player_guid));
-            session.set_player_map_position_like_cpp(571, Position::new(10.0, 10.0, 0.0, 0.0));
+            set_player_map_pos(&mut session, 571, Position::new(10.0, 10.0, 0.0, 0.0));
             install_stackable_test_item_template(&mut session, item_id, 1);
-            session.load_represented_account_toys_like_cpp([(item_id, false, false)]);
+            load_rep_acct_toys(&mut session, [(item_id, false, false)]);
             session.set_item_effect_store(Arc::new(ItemEffectStore::from_entries([
                 ItemEffectEntry {
                     id: 1,
@@ -256,9 +257,9 @@ fn handle_use_toy_rejects_second_cast_on_item_effect_cooldown_like_cpp() {
             let spell_id = 12_345;
 
             session.set_player_guid(Some(player_guid));
-            session.set_player_map_position_like_cpp(571, Position::new(10.0, 10.0, 0.0, 0.0));
+            set_player_map_pos(&mut session, 571, Position::new(10.0, 10.0, 0.0, 0.0));
             install_stackable_test_item_template(&mut session, item_id, 1);
-            session.load_represented_account_toys_like_cpp([(item_id, false, false)]);
+            load_rep_acct_toys(&mut session, [(item_id, false, false)]);
             session.set_item_effect_store(Arc::new(ItemEffectStore::from_entries([
                 ItemEffectEntry {
                     id: 1,

@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
+use crate::handlers::test_support::session_helpers::{
+    canonical_effective_combat_stats, mutate_canonical_player,
+};
 
 #[tokio::test]
 async fn armor_aura_producers_follow_update_armor_like_cpp() {
@@ -77,8 +80,7 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let armor = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .expect("armor projection")
             .armor
     };
@@ -150,12 +152,11 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().set_can_parry_like_cpp(true);
-                player.unit_mut().set_can_block_like_cpp(true);
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().set_can_parry_like_cpp(true);
+            player.unit_mut().set_can_block_like_cpp(true);
+        })
+        .is_some()
     );
 
     // C++ `SPELL_AURA_MOD_PARRY_PERCENT`/`MOD_DODGE_PERCENT`/`MOD_BLOCK_PERCENT`
@@ -195,9 +196,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let stats = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("avoidance projection")
+        canonical_effective_combat_stats(&session).expect("avoidance projection")
     };
 
     let _ = session.send_stat_update();
@@ -330,9 +329,7 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
     }
 
     let stats = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("crit projection")
+        canonical_effective_combat_stats(&session).expect("crit projection")
     };
 
     // Without a weapon the item-dependent aura is rejected, so only the

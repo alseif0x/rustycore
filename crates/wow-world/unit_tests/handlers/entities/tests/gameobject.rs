@@ -153,7 +153,7 @@ async fn game_obj_use_missing_catalog_capability_is_noop_before_template_read_li
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 9);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 0.0, 0.0, 0.0));
     record_go_runtime(
         &mut session,
         571,
@@ -187,7 +187,7 @@ async fn game_obj_report_use_records_use_criteria_from_canonical_go_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
         &mut session,
@@ -245,7 +245,7 @@ async fn game_obj_report_use_ignores_remote_control_like_cpp() {
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(controlled_guid);
     set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
         &mut session,
@@ -296,7 +296,7 @@ async fn game_obj_report_use_ai_can_consume_criteria_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 10, 0);
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 0.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     record_go_runtime(
         &mut session,

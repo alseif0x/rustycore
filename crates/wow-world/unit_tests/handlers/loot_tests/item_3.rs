@@ -398,7 +398,7 @@ async fn loot_item_releases_blocked_item_like_cpp() {
     let loot_guid = test_creature_guid(19_003);
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
@@ -461,7 +461,7 @@ async fn loot_item_releases_when_player_is_not_allowed_looter_like_cpp() {
     let loot_guid = test_creature_guid(19_004);
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,
@@ -521,7 +521,7 @@ async fn loot_item_releases_when_roll_winner_is_different_like_cpp() {
     let loot_guid = test_creature_guid(19_005);
     session.set_player_guid(Some(player_guid));
     session.loot.set_active_loot_guid(loot_guid);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(loot_guid, false));
     session.loot.insert_cached_loot_for_owner_like_cpp(
         loot_guid,

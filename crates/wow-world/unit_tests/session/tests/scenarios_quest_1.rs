@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::set_player_level;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_current_player_from_map, rep_xp_rest_bonus,
+    rep_xp_rest_info_changed_since, rep_xp_rest_state, set_player_map_pos,
+};
 
 #[tokio::test]
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
@@ -229,7 +233,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
         Some(2)
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -401,7 +405,7 @@ fn represented_request_vehicle_exit_accepts_control_seat_like_cpp() {
     let registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("VehicleControlExitTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_CONTROL);
@@ -484,7 +488,7 @@ fn represented_request_vehicle_exit_rejects_non_exit_seat_like_cpp() {
     let registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("VehicleExitRejectTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
@@ -575,14 +579,14 @@ fn xp_and_zero_award_rest_state_normalization_share_semantic_request_like_cpp() 
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 0.5);
-    let old_rest_bonus = session.represented_xp_rest_bonus_like_cpp();
-    let old_rest_state = session.represented_xp_rest_state_like_cpp();
+    let old_rest_bonus = rep_xp_rest_bonus(&session);
+    let old_rest_state = rep_xp_rest_state(&session);
     let victim = test_creature_guid(0xE1C5);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
     let rest_info_changed =
-        session.represented_xp_rest_info_changed_since_like_cpp(old_rest_bonus, old_rest_state);
+        rep_xp_rest_info_changed_since(&session, old_rest_bonus, old_rest_state);
     let request = session.current_player_xp_persistence_request_like_cpp(
         false,
         rest_info_changed,
@@ -605,19 +609,16 @@ fn xp_and_sanitized_negative_rest_bonus_share_semantic_request_like_cpp() {
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, -0.5);
-    let old_rest_bonus = session.represented_xp_rest_bonus_like_cpp();
-    let old_rest_state = session.represented_xp_rest_state_like_cpp();
+    let old_rest_bonus = rep_xp_rest_bonus(&session);
+    let old_rest_state = rep_xp_rest_state(&session);
     let victim = test_creature_guid(0xE1C7);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
     let rest_info_changed =
-        session.represented_xp_rest_info_changed_since_like_cpp(old_rest_bonus, old_rest_state);
+        rep_xp_rest_info_changed_since(&session, old_rest_bonus, old_rest_state);
     let request = session.current_player_xp_persistence_request_like_cpp(
         false,
         rest_info_changed,
@@ -736,18 +737,17 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 792, 40);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     let canonical = shared_canonical_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            player.unit_mut().set_faction(1);
-        })
-        .expect("live canonical Player fixture");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        player.unit_mut().set_faction(1);
+    })
+    .expect("live canonical Player fixture");
     add_canonical_test_creature(
         &canonical,
         source_guid,

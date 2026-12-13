@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
@@ -495,8 +496,9 @@ async fn spell_dual_wield_effect_row_sets_canonical_player_flag_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() }),
+        mutate_canonical_player(&session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        }),
         Some(false)
     );
 
@@ -529,8 +531,9 @@ async fn spell_dual_wield_effect_row_sets_canonical_player_flag_like_cpp() {
         .expect("represented dual-wield spell row should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() }),
+        mutate_canonical_player(&session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        }),
         Some(true)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -567,7 +570,7 @@ async fn spell_titan_grip_effect_row_sets_canonical_player_flag_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| {
+        mutate_canonical_player(&session, |player| {
             (
                 player.can_titan_grip(),
                 player.titan_grip_penalty_spell_id(),
@@ -606,7 +609,7 @@ async fn spell_titan_grip_effect_row_sets_canonical_player_flag_like_cpp() {
         .expect("represented titan-grip spell row should execute");
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| {
+        mutate_canonical_player(&session, |player| {
             (
                 player.can_titan_grip(),
                 player.titan_grip_penalty_spell_id(),
@@ -678,8 +681,9 @@ async fn spell_dual_wield_effect_row_ignores_non_current_player_target_like_cpp(
         .expect("represented dual-wield non-current target should no-op");
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() }),
+        mutate_canonical_player(&session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        }),
         Some(false)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -716,7 +720,7 @@ async fn spell_parry_effect_row_sets_canonical_caster_flag_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| { player.unit().can_parry_like_cpp() }),
+        mutate_canonical_player(&session, |player| { player.unit().can_parry_like_cpp() }),
         Some(false)
     );
 
@@ -749,7 +753,7 @@ async fn spell_parry_effect_row_sets_canonical_caster_flag_like_cpp() {
         .expect("represented parry spell row should set caster flag");
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| { player.unit().can_parry_like_cpp() }),
+        mutate_canonical_player(&session, |player| { player.unit().can_parry_like_cpp() }),
         Some(true)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -786,7 +790,7 @@ async fn spell_block_effect_row_sets_canonical_caster_flag_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| { player.unit().can_block_like_cpp() }),
+        mutate_canonical_player(&session, |player| { player.unit().can_block_like_cpp() }),
         Some(false)
     );
 
@@ -819,7 +823,7 @@ async fn spell_block_effect_row_sets_canonical_caster_flag_like_cpp() {
         .expect("represented block spell row should set caster flag");
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| { player.unit().can_block_like_cpp() }),
+        mutate_canonical_player(&session, |player| { player.unit().can_block_like_cpp() }),
         Some(true)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);

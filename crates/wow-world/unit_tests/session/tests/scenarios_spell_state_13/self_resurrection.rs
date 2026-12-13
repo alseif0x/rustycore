@@ -5,6 +5,9 @@ use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, install_session_realm_send_channel,
 };
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_map_corpse_port, with_owned_player,
+};
 
 #[derive(Default)]
 struct SelfResFailureCorpsePersistence {
@@ -56,12 +59,11 @@ fn configure_native_self_resurrect_player_like_cpp(
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(session);
     crate::player_inventory_test_fixture::complete_known_empty_player_currencies_like_cpp(session);
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(session, true));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.add_self_res_spell(21_169);
-            player.clear_data_changes();
-        })
-        .expect("canonical Player owns the SelfRes field");
+    mutate_canonical_player(&session, |player| {
+        player.add_self_res_spell(21_169);
+        player.clear_data_changes();
+    })
+    .expect("canonical Player owns the SelfRes field");
     assert_eq!(session.visibility.last_visibility_pos_like_cpp(), None);
 }
 
@@ -172,8 +174,7 @@ fn configure_self_resurrect_without_inventory_authority_like_cpp(
 ) {
     configure_self_resurrect_canonical_player_like_cpp(session, guid, 0, 100);
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(session, true));
-    session
-        .mutate_canonical_player_like_cpp(|player| player.add_self_res_spell(21_169))
+    mutate_canonical_player(&session, |player| player.add_self_res_spell(21_169))
         .expect("canonical Player owns the SelfRes field");
 }
 
@@ -287,18 +288,17 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
 
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 35);
-    let powers = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.get_power(PowerType::Mana),
-                player.get_power(PowerType::Rage),
-                player.get_power(PowerType::Energy),
-                player.get_power(PowerType::Focus),
-                player.self_res_spells().to_vec(),
-            )
-        })
-        .unwrap();
+    let powers = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.get_power(PowerType::Mana),
+            player.get_power(PowerType::Rage),
+            player.get_power(PowerType::Energy),
+            player.get_power(PowerType::Focus),
+            player.self_res_spells().to_vec(),
+        )
+    })
+    .unwrap();
     assert_eq!(powers, (35, 77, 0, 100, 0, Vec::<i32>::new()));
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes = packets
@@ -367,7 +367,7 @@ async fn spell_self_resurrect_flat_case_sets_health_and_powers_like_cpp() {
         "NoCorpse skips SaveToDB"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None),
@@ -408,18 +408,17 @@ async fn spell_self_resurrect_percent_case_uses_max_health_and_mana_like_cpp() {
 
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 100);
-    let powers = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.get_power(PowerType::Mana),
-                player.get_power(PowerType::Rage),
-                player.get_power(PowerType::Energy),
-                player.get_power(PowerType::Focus),
-                player.self_res_spells().to_vec(),
-            )
-        })
-        .unwrap();
+    let powers = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.get_power(PowerType::Mana),
+            player.get_power(PowerType::Rage),
+            player.get_power(PowerType::Energy),
+            player.get_power(PowerType::Focus),
+            player.self_res_spells().to_vec(),
+        )
+    })
+    .unwrap();
     assert_eq!(powers, (100, 50, 0, 100, 0, Vec::<i32>::new()));
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -474,21 +473,20 @@ async fn spell_self_resurrect_skips_alive_player_like_cpp() {
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 40);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player.self_res_spells().to_vec()),
+        with_owned_player(&session, |player| player.self_res_spells().to_vec()),
         Some(vec![21_169]),
         "an alive no-op does not enter ResurrectPlayer or clear SelfRes values"
     );
-    let powers = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.get_power(PowerType::Mana),
-                player.get_power(PowerType::Rage),
-                player.get_power(PowerType::Energy),
-                player.get_power(PowerType::Focus),
-            )
-        })
-        .unwrap();
+    let powers = mutate_canonical_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.get_power(PowerType::Mana),
+            player.get_power(PowerType::Rage),
+            player.get_power(PowerType::Energy),
+            player.get_power(PowerType::Focus),
+        )
+    })
+    .unwrap();
     assert_eq!(powers, (40, 25, 50, 30, 40));
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
@@ -518,7 +516,7 @@ async fn native_self_resurrect_actual_creature_caster_is_a_noop() {
     assert!(!player_is_alive(&session));
     assert_eq!(session_player_health(&session), 0);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None)
@@ -531,11 +529,10 @@ async fn native_self_resurrect_player_out_of_world_is_a_noop() {
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 7832);
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let _ = player.unit_mut().remove_from_world_like_cpp();
-        })
-        .expect("out-of-world Player remains the exact canonical owner");
+    mutate_canonical_player(&session, |player| {
+        let _ = player.unit_mut().remove_from_world_like_cpp();
+    })
+    .expect("out-of-world Player remains the exact canonical owner");
     let _ = drain_server_opcodes(&send_rx);
 
     apply_native_self_resurrect_with_caster(&mut session, player_guid)
@@ -545,20 +542,19 @@ async fn native_self_resurrect_player_out_of_world_is_a_noop() {
     assert!(!player_is_alive(&session));
     assert_eq!(session_player_health(&session), 0);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None)
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert!(
-        !session
-            .with_owned_player_like_cpp(|player| player
-                .unit()
-                .world()
-                .object()
-                .is_need_notify(wow_entities::ObjectNotifyFlags::VISIBILITY_CHANGED))
-            .unwrap()
+        !with_owned_player(&session, |player| player
+            .unit()
+            .world()
+            .object()
+            .is_need_notify(wow_entities::ObjectNotifyFlags::VISIBILITY_CHANGED))
+        .unwrap()
     );
 }
 
@@ -566,7 +562,7 @@ async fn native_self_resurrect_player_out_of_world_is_a_noop() {
 async fn native_self_resurrect_missing_owner_fails_stopped_without_bones_or_save() {
     let (mut session, _, send_rx) = make_session();
     let corpse_port = std::sync::Arc::new(SelfResFailureCorpsePersistence::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -590,7 +586,7 @@ async fn native_self_resurrect_missing_owner_fails_stopped_without_bones_or_save
     );
 
     assert_eq!(session.core.state, SessionState::Disconnecting);
-    assert!(session.with_owned_player_like_cpp(|_| ()).is_none());
+    assert!(with_owned_player(&session, |_| ()).is_none());
     assert!(corpse_port.deletes.lock().unwrap().is_empty());
     assert_eq!(save_port.character_save_count(), 0);
     assert!(send_rx.is_empty());
@@ -625,7 +621,7 @@ async fn native_self_resurrect_obtain_failure_kicks_and_retains_before_bones_or_
         )
         .expect("corpse inserted on the Player's active map");
     let corpse_port = std::sync::Arc::new(SelfResFailureCorpsePersistence::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -653,26 +649,24 @@ async fn native_self_resurrect_obtain_failure_kicks_and_retains_before_bones_or_
     tick_active_cast(&mut session).await;
 
     assert_eq!(session.core.state, SessionState::Disconnecting);
-    let native_player_state = session
-        .with_owned_player_like_cpp(|player| {
-            (
-                player.unit().death_state(),
-                player.unit().is_alive(),
-                player.unit().data().health,
-            )
-        })
-        .expect("native resurrection retains the canonical Player");
+    let native_player_state = with_owned_player(&session, |player| {
+        (
+            player.unit().death_state(),
+            player.unit().is_alive(),
+            player.unit().data().health,
+        )
+    })
+    .expect("native resurrection retains the canonical Player");
     assert_eq!(
         native_player_state,
         (wow_constants::DeathState::Alive, true, 0),
         "ResurrectPlayer(0.0) establishes Source Alive while deferred restoration keeps health zero"
     );
-    let continuation = session
-        .with_owned_player_like_cpp(|player| {
-            player.resurrection_state_like_cpp().delayed_after_teleport
-        })
-        .flatten()
-        .expect("the failed native operation retains its exact Player owner");
+    let continuation = with_owned_player(&session, |player| {
+        player.resurrection_state_like_cpp().delayed_after_teleport
+    })
+    .flatten()
+    .expect("the failed native operation retains its exact Player owner");
     assert_eq!(
         continuation.operation,
         wow_entities::PlayerResurrectionOperation::SelfRes {
@@ -701,25 +695,23 @@ async fn native_self_resurrect_current_native_setters_cap_flat_values() {
     let spell_id = 78_335_i32;
     let player_guid = ObjectGuid::create_player(1, 7835);
     configure_native_self_resurrect_player_like_cpp(&mut session, player_guid, 0, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_power(PowerType::Mana, 60);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_power(PowerType::Mana, 60);
+    })
+    .unwrap();
     install_self_resurrect_spell_like_cpp(&mut session, spell_id, -200, 150);
 
     exec_spell(&mut session, spell_id, player_guid)
         .await
         .expect("flat values are applied by the current native setters");
 
-    let (health, mana) = session
-        .with_owned_player_like_cpp(|player| {
-            (
-                player.unit().data().health,
-                player.get_power(PowerType::Mana),
-            )
-        })
-        .unwrap();
+    let (health, mana) = with_owned_player(&session, |player| {
+        (
+            player.unit().data().health,
+            player.get_power(PowerType::Mana),
+        )
+    })
+    .unwrap();
     assert_eq!((health, mana), (100, 60));
 }
 
@@ -740,7 +732,7 @@ async fn native_self_resurrect_int_min_stops_before_resurrection_mutation() {
     assert!(!player_is_alive(&session));
     assert_eq!(session_player_health(&session), 0);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player
+        with_owned_player(&session, |player| player
             .resurrection_state_like_cpp()
             .delayed_after_teleport),
         Some(None),

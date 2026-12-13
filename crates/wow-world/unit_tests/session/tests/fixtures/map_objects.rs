@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 pub(in crate::session::tests) fn configure_player_shape_mount_collision_stores_like_cpp(
     session: &mut WorldSession,
@@ -72,13 +73,12 @@ pub(in crate::session::tests) fn adopt_live_canonical_test_player_for_interactio
     session: &mut WorldSession,
 ) {
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            player.unit_mut().set_faction(1);
-        })
-        .expect("live canonical Player interaction fixture");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        player.unit_mut().set_faction(1);
+    })
+    .expect("live canonical Player interaction fixture");
 }
 
 pub(in crate::session::tests) fn bind_canonical_test_player_to_registry_like_cpp(

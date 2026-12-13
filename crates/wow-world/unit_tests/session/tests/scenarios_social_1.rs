@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, mutate_canonical_player, mutate_canonical_player_by_guid,
+    remove_current_player_from_map,
+};
+use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, rep_subgroup,
 };
 
@@ -355,11 +359,10 @@ async fn group_removal_command_can_send_group_uninvite_like_cpp() {
 #[test]
 fn represented_group_leader_flag_is_removed_for_non_leader_like_cpp() {
     let (mut session, _, player_guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP);
+    })
+    .unwrap();
     let leader_guid = ObjectGuid::create_player(1, 99);
     let group_registry = Arc::new(GroupRegistry::default());
     let mut group = GroupInfo::new(leader_guid);
@@ -374,10 +377,7 @@ fn represented_group_leader_flag_is_removed_for_non_leader_like_cpp() {
     assert!(wow_world_application::apply_represented_group_leader_flag_like_cpp(&mut session));
 
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(
-            player_guid,
-            PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP
-        ),
+        canonical_player_has_flag(&session, player_guid, PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP),
         Some(false)
     );
 }
@@ -408,7 +408,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
     assert!(set_guild_id(&mut session, 12));
     assert!(set_guild_id_invited(&mut session, 13));
     assert_eq!(session.resolved_represented_guild_id_like_cpp(), Some(12));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -481,7 +481,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
     session.set_represented_trade_spell_like_cpp_for_test(7418, Some(item_guid));
     session.set_represented_trade_accepted_like_cpp_for_test(true);
     assert_eq!(active_trade_partner(&session), Some(Some(partner_guid)));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -567,7 +567,7 @@ fn canonical_player_group_reference_follows_detached_and_stale_ownership_like_cp
     assert!(wow_world_instances::reset_group_update_sequence_if_needed_like_cpp(&mut session));
     assert_eq!(resolved_group_guid(&session), Some(group_guid));
     assert_eq!(next_group_seq_for_test(&mut session, 0), Some(1));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -747,17 +747,16 @@ fn canonical_access_requirement_connected_group_leader_achievement_matches_cpp()
     );
     assert!(member_send_rx.try_recv().is_err());
 
-    member_session
-        .mutate_canonical_player_by_guid_like_cpp(leader_guid, |leader| {
-            leader
-                .gameplay_state_mut()
-                .achievements
-                .push(wow_entities::PlayerAchievementRecord {
-                    achievement_id: 9001,
-                    completed_at: None,
-                });
-        })
-        .expect("canonical group leader");
+    mutate_canonical_player_by_guid(&member_session, leader_guid, |leader| {
+        leader
+            .gameplay_state_mut()
+            .achievements
+            .push(wow_entities::PlayerAchievementRecord {
+                achievement_id: 9001,
+                completed_at: None,
+            });
+    })
+    .expect("canonical group leader");
     assert!(matches!(
         ensure_world_map(&mut member_session),
         Some(wow_map::CreateMapDecision::Create { .. })

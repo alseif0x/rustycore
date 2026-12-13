@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 /// Future global creature CREATE/DESTROY work must not use
 /// `SendIfVisibleLikeCpp`: a not-yet-visible creature needs the session's
@@ -83,7 +84,7 @@ async fn refresh_visible_world_creatures_command_forces_creature_visibility_like
 async fn refresh_visible_world_creatures_command_rejects_wrong_map_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .visibility
         .set_last_visibility_pos_like_cpp(Position::ZERO);

@@ -202,7 +202,7 @@ async fn query_player_names_uses_typed_port_and_preserves_exact_mixed_packet_lik
         },
     ]);
     let (mut session, instance_rx, realm_rx) = make_session_with_realm_send_capacity(1);
-    session.set_player_name_query_persistence_port_like_cpp(port.clone());
+    set_player_name_query_port(&mut session, port.clone());
 
     query_cx(&mut session)
         .handle_query_player_names(QueryPlayerNames {
@@ -291,7 +291,7 @@ async fn query_player_names_connected_target_overlays_live_identity_like_cpp() {
         0,
     ));
     session.set_battlenet_account_id(88);
-    session.set_player_name_query_persistence_port_like_cpp(port);
+    set_player_name_query_port(&mut session, port);
 
     query_cx(&mut session)
         .handle_query_player_names(QueryPlayerNames {

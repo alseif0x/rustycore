@@ -7,6 +7,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     record_go_anim_progress, set_cinematic_sequences_store,
 };
+use crate::handlers::test_support::session_helpers::{set_player_map_pos, set_player_pos};
 
 #[tokio::test]
 async fn gameobject_use_spellcaster_casts_and_ticks_charges_like_cpp() {
@@ -442,7 +443,7 @@ async fn gameobject_use_goober_records_player_preamble_hooks_like_cpp() {
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 9);
     let position = Position::new(10.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(position);
+    set_player_pos(&mut session, position);
 
     assert!(
         use_go_goober_preamble(
@@ -547,7 +548,7 @@ async fn gameobject_use_goober_tracking_event_objective_auto_rewards_like_cpp() 
         description: String::new(),
     });
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [quest],
     )));
@@ -728,7 +729,7 @@ async fn gameobject_use_goober_kill_credit_filters_group_reward_distance_like_cp
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 11);
     let gameobject_position = Position::new(10.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(gameobject_position);
+    set_player_pos(&mut session, gameobject_position);
 
     let player_registry = Arc::new(PlayerRegistry::default());
     let (near_tx, _near_rx) = flume::bounded(1);
@@ -868,7 +869,7 @@ fn gameobject_use_goober_state_branch_matches_cpp_custom_anim_and_go_cast() {
     other_info.command_tx = other_command_tx;
     player_registry.register_or_replace(other_map_guid, other_info, Default::default());
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     record_go_anim_progress(&mut session, gameobject_guid, 123);
 

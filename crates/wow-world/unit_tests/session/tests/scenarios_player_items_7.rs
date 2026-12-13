@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_rep_primary_spec_id;
 use crate::handlers::test_support::session_helpers::{
     rep_item_mod_reapply_events, set_player_level,
 };
@@ -650,7 +651,7 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
     let chest_guid = ObjectGuid::create_item(1, 908);
     let hands_guid = ObjectGuid::create_item(1, 909);
     session.set_player_guid(Some(player_guid));
-    session.set_represented_primary_specialization_id_like_cpp(66);
+    set_rep_primary_spec_id(&mut session, 66);
     session.set_item_set_store(Arc::new(ItemSetStore::from_entries([
         ItemSetEntry {
             id: 701,

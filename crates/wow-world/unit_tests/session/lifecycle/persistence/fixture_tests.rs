@@ -7,6 +7,10 @@ use crate::handlers::test_support::session_helpers::{
     has_complete_skill_save_auth, mark_equip_sets_saved, rep_explored_zones_db_string,
     with_owned_equip_sets,
 };
+use crate::handlers::test_support::session_helpers::{
+    loaded_action_buttons_snapshot, owned_player_cuf_profiles, rep_action_button_db_ctx,
+    with_owned_player_mut,
+};
 use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, with_reputation_mgr};
 use wow_entities::{
     PlayerEquipmentSetTypeLikeCpp as RepresentedEquipmentSetTypeLikeCpp,
@@ -313,10 +317,8 @@ impl WorldSession {
             None
         };
 
-        let action_buttons = if let Some(action_buttons) =
-            self.loaded_action_buttons_snapshot_like_cpp()
-        {
-            let (spec, trait_config_id) = self.represented_action_button_db_context_like_cpp()?;
+        let action_buttons = if let Some(action_buttons) = loaded_action_buttons_snapshot(self) {
+            let (spec, trait_config_id) = rep_action_button_db_ctx(self)?;
             Some(PlayerActionButtonsSaveLikeCpp {
                 spec,
                 trait_config_id,
@@ -482,7 +484,7 @@ impl WorldSession {
             )
             .collect();
 
-        let cuf_profiles = match self.owned_player_cuf_profiles_like_cpp() {
+        let cuf_profiles = match owned_player_cuf_profiles(self) {
             Some((profiles, true)) => Some(
                 (0..wow_packet::packets::misc::MAX_CUF_PROFILES_LIKE_CPP)
                     .map(|id| PlayerCufProfileSlotSaveLikeCpp {
@@ -567,9 +569,11 @@ impl WorldSession {
             self.fixture_mark_player_skills_saved_like_cpp();
             return;
         }
-        if self
-            .with_owned_player_mut_like_cpp(wow_entities::Player::mark_skill_records_saved_like_cpp)
-            .is_none()
+        if with_owned_player_mut(
+            self,
+            wow_entities::Player::mark_skill_records_saved_like_cpp,
+        )
+        .is_none()
         {
             return;
         }

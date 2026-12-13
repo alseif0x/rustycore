@@ -168,14 +168,20 @@ mod tests {
         let with_talent_points = session
             .plan_primary_profession_capacity_like_cpp([300])
             .unwrap();
-        assert_eq!(session.player_character_points_like_cpp(), 99);
+        assert_eq!(
+            crate::session::hub_ref(&session).player_character_points_like_cpp(),
+            99
+        );
 
         crate::session::hub_mut(&mut session).set_player_character_points_like_cpp(0);
         let without_talent_points = session
             .plan_primary_profession_capacity_like_cpp([300])
             .unwrap();
         assert_eq!(with_talent_points, without_talent_points);
-        assert_eq!(session.player_character_points_like_cpp(), 0);
+        assert_eq!(
+            crate::session::hub_ref(&session).player_character_points_like_cpp(),
+            0
+        );
 
         session.set_max_primary_trade_skills_like_cpp(12);
         assert_eq!(session.config.max_primary_trade_skills_like_cpp(), 2);

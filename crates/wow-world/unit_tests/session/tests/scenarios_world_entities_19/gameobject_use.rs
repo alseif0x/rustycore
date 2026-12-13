@@ -1,6 +1,7 @@
 //! GameObject-use session scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[test]
 fn gameobject_goober_just_deactivated_consumable_stays_not_ready_like_cpp() {
@@ -19,7 +20,7 @@ fn gameobject_goober_just_deactivated_consumable_stays_not_ready_like_cpp() {
     same_info.command_tx = same_command_tx;
     player_registry.register_or_replace(same_map_guid, same_info, Default::default());
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     session
         .world_entities

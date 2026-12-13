@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 use wow_constants::ItemUpdateState;
 use wow_entities::{EQUIPMENT_SLOT_CHEST, ItemObjectUpdateLikeCpp};
 
@@ -24,47 +25,43 @@ fn native_durability_values_are_owner_only_batched_before_player_and_consumed_on
                 player.set_player_aura_authority_complete_like_cpp(true);
             })
             .expect("canonical durability publication Aura owner");
-        owner
-            .with_owned_player_mut_like_cpp(|player| {
-                player.unit_mut().set_max_health(100);
-                player.unit_mut().set_health(100);
-                let mut item = wow_entities::Item::new(0);
-                item.object_mut().create(item_guid);
-                item.object_mut().set_entry(2121);
-                item.set_owner_guid(owner_guid);
-                item.set_contained_in(owner_guid);
-                item.set_count(7);
-                item.set_slot(EQUIPMENT_SLOT_CHEST);
-                item.set_max_durability(60);
-                item.set_durability(40);
-                item.force_state(ItemUpdateState::Unchanged);
-                player
-                    .store_top_level_item(EQUIPMENT_SLOT_CHEST, item_guid)
-                    .unwrap();
-                let runtime = player.inventory_runtime_mut_like_cpp();
-                runtime.store_item_in_slot_like_cpp(
-                    EQUIPMENT_SLOT_CHEST,
-                    wow_entities::PlayerInventoryItem {
-                        guid: item_guid,
-                        entry_id: 2121,
-                        db_guid: item_guid.counter() as u64,
-                        inventory_type: Some(InventoryType::Chest as u8),
-                    },
-                );
-                runtime.store_item_object_like_cpp(item);
-                runtime.set_equipment_inventory_authority_complete_like_cpp(true);
-                player.clear_data_changes();
-            })
-            .unwrap();
-        peer.with_owned_player_mut_like_cpp(|player| player.clear_data_changes())
-            .unwrap();
+        with_owned_player_mut(&owner, |player| {
+            player.unit_mut().set_max_health(100);
+            player.unit_mut().set_health(100);
+            let mut item = wow_entities::Item::new(0);
+            item.object_mut().create(item_guid);
+            item.object_mut().set_entry(2121);
+            item.set_owner_guid(owner_guid);
+            item.set_contained_in(owner_guid);
+            item.set_count(7);
+            item.set_slot(EQUIPMENT_SLOT_CHEST);
+            item.set_max_durability(60);
+            item.set_durability(40);
+            item.force_state(ItemUpdateState::Unchanged);
+            player
+                .store_top_level_item(EQUIPMENT_SLOT_CHEST, item_guid)
+                .unwrap();
+            let runtime = player.inventory_runtime_mut_like_cpp();
+            runtime.store_item_in_slot_like_cpp(
+                EQUIPMENT_SLOT_CHEST,
+                wow_entities::PlayerInventoryItem {
+                    guid: item_guid,
+                    entry_id: 2121,
+                    db_guid: item_guid.counter() as u64,
+                    inventory_type: Some(InventoryType::Chest as u8),
+                },
+            );
+            runtime.store_item_object_like_cpp(item);
+            runtime.set_equipment_inventory_authority_complete_like_cpp(true);
+            player.clear_data_changes();
+        })
+        .unwrap();
+        with_owned_player_mut(&peer, |player| player.clear_data_changes()).unwrap();
 
         assert_eq!(apply_durability_loss_all(&mut owner, 0.1, false), 1);
         assert_eq!(apply_durability_loss_all(&mut owner, 0.25, false), 1);
         if include_player_delta {
-            owner
-                .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_health(77))
-                .unwrap();
+            with_owned_player_mut(&owner, |player| player.unit_mut().set_health(77)).unwrap();
         }
         assert!(
             drain_server_packet_bytes(&owner_output).is_empty(),
@@ -149,16 +146,15 @@ fn native_durability_values_are_owner_only_batched_before_player_and_consumed_on
             "no Item block can reach the peer"
         );
         assert_eq!(owner.send_represented_player_unit_values_updates_from_last_map_send_object_updates_like_cpp(), 0);
-        owner
-            .with_owned_player_like_cpp(|player| {
-                let item = &player.inventory_runtime_like_cpp().item_objects()[&item_guid];
-                assert_eq!(item.update_state(), ItemUpdateState::Changed);
-                assert!(
-                    item.item_data_changes_mask()
-                        .is_set(wow_entities::ITEM_DATA_STACK_COUNT_BIT)
-                );
-            })
-            .unwrap();
+        with_owned_player(&owner, |player| {
+            let item = &player.inventory_runtime_like_cpp().item_objects()[&item_guid];
+            assert_eq!(item.update_state(), ItemUpdateState::Changed);
+            assert!(
+                item.item_data_changes_mask()
+                    .is_set(wow_entities::ITEM_DATA_STACK_COUNT_BIT)
+            );
+        })
+        .unwrap();
         canonical.lock().unwrap().update(1);
         assert_eq!(owner.send_represented_player_unit_values_updates_from_last_map_send_object_updates_like_cpp(), 0);
     }
@@ -179,19 +175,18 @@ fn native_durability_delivery_rechecks_current_item_and_owner_handle() {
             0,
         );
         assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                let mut item = wow_entities::Item::default();
-                item.object_mut().create(item_guid);
-                item.set_owner_guid(owner_guid);
-                item.set_max_durability(60);
-                item.set_durability(34);
-                player
-                    .inventory_runtime_mut_like_cpp()
-                    .store_item_object_like_cpp(item);
-                player.clear_data_changes();
-            })
-            .unwrap();
+        with_owned_player_mut(&session, |player| {
+            let mut item = wow_entities::Item::default();
+            item.object_mut().create(item_guid);
+            item.set_owner_guid(owner_guid);
+            item.set_max_durability(60);
+            item.set_durability(34);
+            player
+                .inventory_runtime_mut_like_cpp()
+                .store_item_object_like_cpp(item);
+            player.clear_data_changes();
+        })
+        .unwrap();
         session
             .core
             .owned_inventory_access_like_cpp()

@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
 };
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, with_owned_player};
 
 const DEAD_CAST_ID: i32 = 133;
 
@@ -61,18 +62,17 @@ fn spell_for_dead_gate(cast_time_ms: u32) -> wow_data::SpellInfo {
 }
 
 fn configure_dead_player(session: &mut WorldSession, state: wow_constants::DeathState) {
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Mana, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Mana, 100);
-            player.unit_mut().set_health(0);
-            player.unit_mut().set_death_state(state);
-        })
-        .expect("dead-caster tests retain the canonical Player owner");
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Mana, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Mana, 100);
+        player.unit_mut().set_health(0);
+        player.unit_mut().set_death_state(state);
+    })
+    .expect("dead-caster tests retain the canonical Player owner");
 }
 
 fn configure_cast_visuals(session: &mut WorldSession) {
@@ -158,7 +158,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         );
         assert!(active_spell_cast_snapshot(&session).is_none());
         assert_eq!(
-            session.with_owned_player_like_cpp(|player| {
+            with_owned_player(&session, |player| {
                 (
                     player.unit().death_state(),
                     player.unit().data().health,
@@ -210,7 +210,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         );
         assert!(active_spell_cast_snapshot(&server_session).is_none());
         assert_eq!(
-            server_session.with_owned_player_like_cpp(|player| {
+            with_owned_player(&server_session, |player| {
                 (player.unit().death_state(), player.unit().data().health)
             }),
             Some((death_state, 0))
@@ -267,11 +267,7 @@ async fn world_dead_caster_allow_dead_self_res_uses_actual_map_spellinfo_key() {
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::SpellPrepare, ServerOpcodes::SpellStart]
     );
-    assert!(
-        session
-            .with_owned_player_like_cpp(|player| !player.unit().is_alive())
-            .unwrap()
-    );
+    assert!(with_owned_player(&session, |player| !player.unit().is_alive()).unwrap());
 }
 
 #[tokio::test]
@@ -306,7 +302,7 @@ async fn world_dead_caster_late_checkcast_rejects_direct_spell_before_go() {
         "late CheckCast runs before SpellGo"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             (player.unit().death_state(), player.unit().data().health)
         }),
         Some((wow_constants::DeathState::Dead, 0))
@@ -482,14 +478,13 @@ fn dead_caster_gate_uses_source_words_full_mask_and_actual_typed_caster() {
         .unwrap()
         .unit_mut()
         .set_death_state(wow_constants::DeathState::Dead);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_health(100);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_health(100);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+    })
+    .unwrap();
     install_dead_gate_spell(&mut session, spell.clone(), &[0], &[], true);
     assert_eq!(
         wow_world_spell::check_represented_caster_death_like_cpp(
@@ -511,14 +506,13 @@ fn dead_caster_gate_uses_source_words_full_mask_and_actual_typed_caster() {
 
     let vehicle_guid = ObjectGuid::create_vehicle_like_cpp(1, 571, 59_520, 59_521);
     add_canonical_test_creature_on_map(&canonical, vehicle_guid, 59_520, Position::ZERO, 0, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+    })
+    .unwrap();
     let mut actual_vehicle = wow_entities::SpellCastMetadata {
         caster_guid_override: Some(vehicle_guid),
         ..Default::default()
@@ -544,14 +538,13 @@ fn dead_caster_gate_uses_source_words_full_mask_and_actual_typed_caster() {
         .unwrap()
         .unit_mut()
         .set_death_state(wow_constants::DeathState::Dead);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_health(100);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_health(100);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+    })
+    .unwrap();
     assert_eq!(
         wow_world_spell::check_represented_caster_death_like_cpp(
             &mut session,
@@ -595,14 +588,13 @@ fn dead_caster_gate_uses_source_words_full_mask_and_actual_typed_caster() {
         "a known non-Unit caster is outside this Source condition"
     );
 
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+    })
+    .unwrap();
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     let mut no_attributes_needed = wow_entities::SpellCastMetadata::default();
     assert_eq!(

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     apply_session_aura, set_player_faction_template,
 };
@@ -387,7 +388,7 @@ async fn process_pending_ticks_non_bomb_trap_target_like_cpp() {
     let owned_trap_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 84);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(3.0, 0.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(3.0, 0.0, 0.0, 0.0));
     {
         let state = session
             .world_entities
@@ -724,7 +725,7 @@ async fn process_pending_ticks_goober_autoclose_then_cleanup_like_cpp_update() {
     same_info.command_tx = same_command_tx;
     player_registry.register_or_replace(same_map_guid, same_info, Default::default());
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
 
     session.process_pending().await;

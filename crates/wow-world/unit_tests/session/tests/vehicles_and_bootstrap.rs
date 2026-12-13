@@ -5,6 +5,11 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    rep_eject_passenger, rep_vehicle_base_moves, rep_vehicle_seat_can_switch_from,
+    session_player_next_level_xp, session_player_pos, session_player_xp, set_player_map_pos,
+    set_rep_gray_level_override,
+};
+use crate::handlers::test_support::session_helpers::{
     session_player_health, set_player_level, set_session_player_health,
 };
 use crate::handlers::test_support::session_helpers::{
@@ -122,7 +127,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         crate::session::hub_ref(&session).player_name_like_cpp(),
         Some("Jaina".to_string())
     );
-    assert_eq!(session.player_position_like_cpp(), Some(start));
+    assert_eq!(session_player_pos(&session), Some(start));
     assert_eq!(session.core.player_map_id_like_cpp(), 571);
     assert_eq!(crate::session::hub_ref(&session).player_race_like_cpp(), 1);
     assert_eq!(crate::session::hub_ref(&session).player_class_like_cpp(), 8);
@@ -135,8 +140,8 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         0
     );
     assert_eq!(player_gold(&session), 1234);
-    assert_eq!(session.player_xp_like_cpp(), 55);
-    assert_eq!(session.player_next_level_xp_like_cpp(), 4000);
+    assert_eq!(session_player_xp(&session), 55);
+    assert_eq!(session_player_next_level_xp(&session), 4000);
     assert_eq!(
         crate::session::hub_ref(&session).selection_guid_like_cpp(),
         Some(test_creature_guid(77))
@@ -157,21 +162,21 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     assert_eq!(session.core.current_map_id, 571);
 
     let moved = Position::new(5.0, 6.0, 7.0, 8.0);
-    session.set_player_map_position_like_cpp(1, moved);
+    set_player_map_pos(&mut session, 1, moved);
     set_player_level(&mut session, 71);
     set_player_gold(&mut session, 2000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(66);
     wow_world_spell::learn_known_spell_like_cpp(&mut session, 116);
     remove_inv_item(&mut session, 23);
 
-    assert_eq!(session.player_position_like_cpp(), Some(moved));
+    assert_eq!(session_player_pos(&session), Some(moved));
     assert_eq!(session.core.player_map_id_like_cpp(), 1);
     assert_eq!(
         crate::session::hub_ref(&session).player_level_like_cpp(),
         71
     );
     assert_eq!(player_gold(&session), 2000);
-    assert_eq!(session.player_xp_like_cpp(), 66);
+    assert_eq!(session_player_xp(&session), 66);
     assert!(known_spells(&session).contains(&116));
     assert!(!session.inventory_items_like_cpp().contains_key(&23));
     assert_eq!(session.fixtures.movement.player_position, Some(moved));
@@ -251,7 +256,7 @@ fn gray_level_matches_cpp_formula_and_script_override_like_cpp() {
     assert_eq!(crate::session::hub_ref(&session).gray_level(60), 50);
     assert_eq!(crate::session::hub_ref(&session).gray_level(80), 70);
 
-    session.set_represented_gray_level_script_override_like_cpp(80, 79);
+    set_rep_gray_level_override(&mut session, 80, 79);
     assert_eq!(crate::session::hub_ref(&session).gray_level(80), 79);
 }
 /// The three shared handles are registration input beside the private registry
@@ -264,18 +269,18 @@ fn gray_level_matches_cpp_formula_and_script_override_like_cpp() {
 fn represented_current_vehicle_seat_switch_gate_matches_cpp() {
     let (mut session, _, _) = make_session();
 
-    assert!(!session.represented_current_vehicle_seat_can_switch_from_like_cpp());
+    assert!(!rep_vehicle_seat_can_switch_from(&session));
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
     assert!(
-        !session.represented_current_vehicle_seat_can_switch_from_like_cpp(),
+        !rep_vehicle_seat_can_switch_from(&session),
         "C++ VehicleSeatEntry::CanSwitchFromSeat only checks VEHICLE_SEAT_FLAG_CAN_SWITCH"
     );
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK | wow_data::VEHICLE_SEAT_FLAG_CAN_SWITCH);
-    assert!(session.represented_current_vehicle_seat_can_switch_from_like_cpp());
+    assert!(rep_vehicle_seat_can_switch_from(&session));
 }
 #[test]
 fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
@@ -310,9 +315,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
     ));
     assert!(!mismatched_status.flags.contains(MovementFlag::ROOT));
     assert!(
-        session
-            .represented_vehicle_base_movements_like_cpp()
-            .is_empty(),
+        rep_vehicle_base_moves(&session).is_empty(),
         "C++ validates status before the GUID mismatch return, but does not copy movement"
     );
     assert_eq!(
@@ -338,7 +341,7 @@ fn represented_vehicle_switch_same_vehicle_records_cpp_change_seat_plan() {
         u8::MAX,
     ));
     assert_eq!(
-        session.represented_vehicle_base_movements_like_cpp(),
+        rep_vehicle_base_moves(&session),
         &[RepresentedVehicleBaseMovementLikeCpp {
             vehicle_guid: base,
             sanitized_flags: MovementFlag::FORWARD,
@@ -393,7 +396,7 @@ async fn vehicle_switch_handlers_record_same_vehicle_change_seat_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_vehicle_base_movements_like_cpp(),
+        rep_vehicle_base_moves(&session),
         &[RepresentedVehicleBaseMovementLikeCpp {
             vehicle_guid: base,
             sanitized_flags: MovementFlag::FORWARD,
@@ -429,7 +432,7 @@ fn player_registry_publishes_player_vehicle_kit_snapshot_like_cpp() {
     );
     session.set_player_guid(Some(guid));
     set_loaded_player_name(&mut session, "VehicleKitPublisher".to_string());
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(Arc::clone(&registry));
 
     session.register_in_player_registry();
@@ -520,7 +523,7 @@ fn represented_eject_passenger_removes_ejectable_passenger_like_cpp() {
         represented_vehicle_kit_with_passenger_like_cpp(player_guid, passenger_guid, true),
     );
 
-    assert!(session.represented_eject_passenger_like_cpp(passenger_guid));
+    assert!(rep_eject_passenger(&mut session, passenger_guid));
 
     assert!(
         session
@@ -544,7 +547,7 @@ fn represented_eject_passenger_rejects_non_ejectable_seat_like_cpp() {
         represented_vehicle_kit_with_passenger_like_cpp(player_guid, passenger_guid, false),
     );
 
-    assert!(!session.represented_eject_passenger_like_cpp(passenger_guid));
+    assert!(!rep_eject_passenger(&mut session, passenger_guid));
     assert_eq!(
         session
             .fixtures
@@ -559,7 +562,7 @@ fn represented_eject_passenger_rejects_non_ejectable_seat_like_cpp() {
 #[test]
 fn represented_eject_passenger_rejects_without_vehicle_kit_or_unit_like_cpp() {
     let (mut session, _, _) = make_session();
-    assert!(!session.represented_eject_passenger_like_cpp(ObjectGuid::EMPTY));
+    assert!(!rep_eject_passenger(&mut session, ObjectGuid::EMPTY));
 
     let player_guid = ObjectGuid::create_player(1, 59);
     let passenger_guid = ObjectGuid::create_player(1, 60);
@@ -568,7 +571,7 @@ fn represented_eject_passenger_rejects_without_vehicle_kit_or_unit_like_cpp() {
         represented_vehicle_kit_with_passenger_like_cpp(player_guid, passenger_guid, true),
     );
 
-    assert!(!session.represented_eject_passenger_like_cpp(ObjectGuid::EMPTY));
+    assert!(!rep_eject_passenger(&mut session, ObjectGuid::EMPTY));
     assert_eq!(
         session
             .fixtures

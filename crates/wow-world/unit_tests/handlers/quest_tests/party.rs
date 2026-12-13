@@ -3,7 +3,9 @@
 use super::{
     add_active_quest_in_slot_with_status, install_native_quest_log_player_like_cpp, make_session,
 };
-use crate::handlers::test_support::session_helpers::{set_loaded_identity, set_loaded_player_name};
+use crate::handlers::test_support::session_helpers::{
+    session_player_pos, set_loaded_identity, set_loaded_player_name, set_player_pos,
+};
 use crate::session::WorldSession;
 use crate::session::directory::PlayerRegistry;
 use std::sync::Arc;
@@ -128,7 +130,7 @@ pub(crate) fn install_represented_party(
     receiver_session.set_player_guid(Some(receiver_guid));
     set_loaded_player_name(&mut receiver_session, "Receiver".to_string());
     set_loaded_identity(&mut receiver_session, 571, 1, 1, 80, 0);
-    receiver_session.set_player_position_like_cpp(Position::new(11.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut receiver_session, Position::new(11.0, 0.0, 0.0, 0.0));
     receiver_session.set_player_registry(Arc::clone(&player_registry));
 
     // Production keeps every in-world player on the shared canonical map, and
@@ -139,9 +141,7 @@ pub(crate) fn install_represented_party(
     insert_canonical_party_player_like_cpp(
         receiver_session.core.account_id,
         receiver_guid,
-        receiver_session
-            .player_position_like_cpp()
-            .expect("party member position"),
+        session_player_pos(&receiver_session).expect("party member position"),
         &canonical,
         571,
         0,

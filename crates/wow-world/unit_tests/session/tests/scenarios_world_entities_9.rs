@@ -7,6 +7,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     db_spawn_phase_shift, set_rep_player_phase_shift,
 };
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 use wow_constants::UnitFlags;
 use wow_core::ObjectGuid;
 use wow_world_core::phasing::init_db_phase_shift_like_cpp;
@@ -112,7 +113,7 @@ fn represented_gameobject_runtime_state_captures_canonical_linked_trap_guid_like
         .get_typed_game_object_mut(guid)
         .unwrap()
         .set_linked_trap_like_cpp(trap_guid);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
     record_go_runtime(
@@ -418,7 +419,7 @@ fn creature_movement_phase_launches_real_move_spline_for_represented_wander() {
     let manager = shared_map_manager();
     let guid = test_creature_guid(77);
     register_test_creature(&mut session, manager, guid, 25);
-    session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     mut_creature(&mut session, guid, |creature| {
         creature.set_default_movement_type_runtime_like_cpp(
             wow_entities::MovementGeneratorType::Random,
@@ -563,13 +564,12 @@ async fn spell_damage_effects_add_pct_threat_and_one_cast_bonus_like_cpp() {
     // The production item/stat recalculation publishes this value as part of
     // the complete Player snapshot. Keep the fixture explicit so the threat
     // assertion exercises the canonical consumer rather than a Session mirror.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.attack_power_mod_pos = 10;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .expect("canonical Player fixture");
+    mutate_canonical_player(&session, |player| {
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.attack_power_mod_pos = 10;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .expect("canonical Player fixture");
 
     exec_spell(&mut session, spell_id, guid).await.unwrap();
 

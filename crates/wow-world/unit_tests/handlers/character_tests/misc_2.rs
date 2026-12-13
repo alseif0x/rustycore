@@ -92,7 +92,8 @@ async fn hearth_and_resurrect_rejects_player_in_flight_like_cpp() {
     let (mut session, send_rx) = make_hearth_and_resurrect_session(
         wow_data::AREA_FLAG_ALLOW_HEARTH_AND_RESURRECT_FROM_AREA_LIKE_CPP,
     );
-    session.set_taxi_flight_state_like_cpp(
+    set_taxi_flight_state(
+        &mut session,
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 571,
             position: Position::new(1.0, 2.0, 3.0, 0.0),
@@ -277,15 +278,14 @@ async fn binder_activate_rejects_player_outside_world_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, 34);
     install_bind_spell_fixture(&mut session);
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .world_mut()
-                    .object_mut()
-                    .remove_from_world();
-            })
-            .is_some(),
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .world_mut()
+                .object_mut()
+                .remove_from_world();
+        })
+        .is_some(),
         "canonical player fixture"
     );
     assert!(player_is_alive(&session));
@@ -345,7 +345,7 @@ async fn gossip_catalog_port_preserves_read_order_and_localized_projection_like_
             "Opción localizada".to_owned(),
         )],
     );
-    session.set_gossip_catalog_persistence_port_like_cpp(port.clone());
+    set_gossip_catalog_port(&mut session, port.clone());
 
     let message = wow_world_character::build_gossip_menu(&mut session, 9001, 0, npc_guid)
         .await
@@ -397,7 +397,7 @@ async fn gossip_catalog_required_read_failure_stops_before_locale_like_cpp() {
         }],
         [],
     );
-    session.set_gossip_catalog_persistence_port_like_cpp(port.clone());
+    set_gossip_catalog_port(&mut session, port.clone());
 
     assert!(
         wow_world_character::build_gossip_menu(&mut session, 9002, 0, creature_guid(9002, 702))
@@ -440,7 +440,7 @@ async fn gossip_catalog_optional_reads_fail_to_existing_fallbacks_like_cpp() {
             reason: "locale unavailable".to_owned(),
         }],
     );
-    session.set_gossip_catalog_persistence_port_like_cpp(port);
+    set_gossip_catalog_port(&mut session, port);
 
     let message =
         wow_world_character::build_gossip_menu(&mut session, 9003, 0, creature_guid(9003, 703))
@@ -605,7 +605,7 @@ async fn gossip_hello_mixed_direct_service_keeps_service_like_cpp() {
         [GossipCatalogReadOutcomeLikeCpp::Missing],
         [],
     );
-    empty_menu_session.set_gossip_catalog_persistence_port_like_cpp(empty_menu_catalog);
+    set_gossip_catalog_port(&mut empty_menu_session, empty_menu_catalog);
 
     gossip_hello(
         &mut empty_menu_session,

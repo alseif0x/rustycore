@@ -5,6 +5,7 @@
 //! not process (`common/Threading/LockedQueue.h:82-95`).
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::session::mailbox::{
     RunMapPhasePassLikeCppCommand, SessionPassKind, SessionPhasePassOutcomeLikeCpp,
     SessionPhasePermitLikeCpp, SessionPhasePermitStateLikeCpp,
@@ -247,7 +248,7 @@ async fn an_admission_from_before_a_residence_change_is_refused_before_any_effec
     // Between the split and the delivery the player left the map it was
     // admitted on. C++ could not observe this because the map thread held the
     // session; here the frozen admission is what catches it.
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
 
     let permit = SessionPhasePermitLikeCpp::new_like_cpp();
     let (response_tx, response_rx) = flume::bounded(1);
@@ -291,7 +292,7 @@ async fn a_thread_safe_head_moves_to_the_world_pass_when_the_player_leaves_the_w
     // about `PROCESS_INPLACE`, which stays eligible in both phases regardless
     // of residence (`wow-handler/src/processing.rs:47`), so this is a statement
     // about one processing class, not about admission in general.
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_ne!(
         session.player_packet_residence_like_cpp(),
         PlayerPacketResidence::InWorld

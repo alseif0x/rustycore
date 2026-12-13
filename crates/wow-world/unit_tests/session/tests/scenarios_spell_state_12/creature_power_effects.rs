@@ -1,6 +1,7 @@
 //! Creature power-drain and power-burn scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, set_session_player_health,
 };
@@ -46,14 +47,13 @@ async fn spell_power_drain_on_a_creature_requires_the_matching_power_type_like_c
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -90,9 +90,7 @@ async fn spell_power_drain_on_a_creature_requires_the_matching_power_type_like_c
         "C++ leaves the pool untouched when GetPowerType() differs"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         25,
         "no caster share is restored for a refused drain"
     );
@@ -144,14 +142,13 @@ async fn spell_power_drain_on_a_creature_restores_the_caster_share_like_cpp() {
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -187,9 +184,7 @@ async fn spell_power_drain_on_a_creature_restores_the_caster_share_like_cpp() {
         "C++ drains the target's pool by the effect amount"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         32,
         "C++ `EnergizeBySpell` restores int32(15 * 0.5) = 7 to the caster"
     );
@@ -406,14 +401,13 @@ async fn spell_power_burn_on_a_creature_applies_the_scaled_damage_like_cpp() {
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();

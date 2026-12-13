@@ -21,7 +21,7 @@ async fn process_pending_shared_chest_restock_syncs_state_to_same_map_viewers_li
 
     session.set_state(SessionState::LoggedIn);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     record_go(
         &mut session,

@@ -1,6 +1,7 @@
 //! Player energize, drain, burn, and power side-effect scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
@@ -28,9 +29,8 @@ async fn spell_energize_effect_restores_current_player_power_like_cpp() {
         .await
         .expect("represented EffectEnergize should execute");
 
-    let mana = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let mana =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(mana, 75);
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes: Vec<_> = packets
@@ -79,12 +79,11 @@ async fn spell_energize_reports_the_applied_delta_and_over_energize_like_cpp() {
     let spell_id = 796_i32;
     let player_guid = ObjectGuid::create_player(1, 796);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let max = player.get_max_power(PowerType::Mana);
-            player.unit_mut().set_power(PowerType::Mana, max - 10);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let max = player.get_max_power(PowerType::Mana);
+        player.unit_mut().set_power(PowerType::Mana, max - 10);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -145,9 +144,8 @@ async fn spell_energize_pct_effect_uses_target_max_power_like_cpp() {
         .await
         .expect("represented EffectEnergizePct should execute");
 
-    let energy = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Energy))
-        .unwrap();
+    let energy =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Energy)).unwrap();
     assert_eq!(energy, 55);
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -177,9 +175,8 @@ async fn spell_power_drain_effect_drains_current_player_active_power_like_cpp() 
         .await
         .expect("represented EffectPowerDrain should execute");
 
-    let mana = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let mana =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(mana, 10);
     assert_eq!(
         session_player_health(&session),
@@ -263,11 +260,10 @@ async fn spell_power_drain_requires_active_power_type_like_cpp() {
     let spell_id = 796_i32;
     let player_guid = ObjectGuid::create_player(1, 796);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_display_power(PowerType::Energy);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_display_power(PowerType::Energy);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -285,9 +281,8 @@ async fn spell_power_drain_requires_active_power_type_like_cpp() {
         .await
         .expect("mismatched represented EffectPowerDrain should be a no-op");
 
-    let mana = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let mana =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(mana, 25);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
@@ -314,9 +309,8 @@ async fn spell_power_drain_negative_amount_is_noop_like_cpp() {
         .await
         .expect("negative represented EffectPowerDrain should execute as C++ no-op effect");
 
-    let mana = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let mana =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(mana, 25);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
@@ -344,9 +338,8 @@ async fn spell_power_burn_effect_drains_power_and_damages_player_like_cpp_bounda
         .await
         .expect("represented EffectPowerBurn should execute");
 
-    let mana = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let mana =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(mana, 10);
     assert_eq!(
         session_player_health(&session),
@@ -364,12 +357,12 @@ async fn spell_power_burn_effect_drains_power_and_damages_player_like_cpp_bounda
 
     // Unit::Kill enters JUST_DIED; Player::KillPlayer must still run before CORPSE.
     crate::native_death_test_fixtures::prepare(&mut session);
-    session.mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(5));
+    mutate_canonical_player(&session, |player| player.unit_mut().set_health(5));
     exec_spell(&mut session, spell_id, player_guid)
         .await
         .unwrap();
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| (
+        mutate_canonical_player(&session, |player| (
             player.unit().data().health,
             player.unit().death_state(),
         )),
@@ -489,14 +482,13 @@ async fn spell_energize_level_dependent_spells_scale_the_amount_like_cpp() {
 
     // Level 80: mana gains 300 - 10 * min(30, 20) = 100; energy gains
     // 100 - 4 * min(15, 20) = 40.
-    let (mana, energy) = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.get_power(PowerType::Mana),
-                player.get_power(PowerType::Energy),
-            )
-        })
-        .unwrap();
+    let (mana, energy) = mutate_canonical_player(&session, |player| {
+        (
+            player.get_power(PowerType::Mana),
+            player.get_power(PowerType::Energy),
+        )
+    })
+    .unwrap();
     assert_eq!(mana, 125);
     assert_eq!(energy, 70);
 }
@@ -509,13 +501,12 @@ async fn spell_energize_runic_mana_injector_engineering_bonus_like_cpp() {
     let (mut session, _, _) = make_session();
     let player_guid = ObjectGuid::create_player(1, 1_246);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_power(PowerType::Mana, 600);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_power(PowerType::Mana, 600);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
 
     let injector = 67_490_i32;
     let mut spell_store = wow_data::SpellStore::new();
@@ -533,9 +524,8 @@ async fn spell_energize_runic_mana_injector_engineering_bonus_like_cpp() {
     exec_spell(&mut session, injector, player_guid)
         .await
         .expect("represented Runic Mana Injector should execute");
-    let without_skill = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let without_skill =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(
         without_skill, 125,
         "C++ `HasSkill(SKILL_ENGINEERING)` is false without a skill record"
@@ -545,9 +535,8 @@ async fn spell_energize_runic_mana_injector_engineering_bonus_like_cpp() {
     exec_spell(&mut session, injector, player_guid)
         .await
         .expect("represented Runic Mana Injector should execute for an engineer");
-    let with_skill = session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap();
+    let with_skill =
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap();
     assert_eq!(
         with_skill, 250,
         "C++ `AddPct(damage, 25)` turns 100 into 125 for an engineer"
@@ -585,14 +574,13 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), creature_guid, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 7);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
         creature_guid,
@@ -660,9 +648,7 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
         Some(43.0)
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75
     );
 }
@@ -737,9 +723,7 @@ async fn spell_energize_interrupts_flagged_power_regen_like_cpp() {
             "C++ `Player::InterruptPowerRegen` fires only for `UseRegenInterrupt` powers, before `SendEnergizeSpellLog`"
         );
         assert_eq!(
-            session
-                .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-                .unwrap(),
+            mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
             75
         );
     }

@@ -249,7 +249,7 @@ async fn personal_creature_release_starts_decay_only_after_every_pool_is_looted_
     let authority = creature.loot_authority_like_cpp().clone();
     attach_canonical_creature(&mut session, creature);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.set_loot_drop_rates_like_cpp(LootDropRatesLikeCpp {
         corpse_decay_looted: 0.5,
         ..LootDropRatesLikeCpp::default()

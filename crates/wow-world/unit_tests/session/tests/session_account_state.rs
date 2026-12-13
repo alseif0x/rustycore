@@ -1,6 +1,7 @@
 //! Session-owned account state stays behind its typed persistence port.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_acct_data_persisted;
 use crate::handlers::test_support::session_helpers::set_session_acct_state_port;
 
 use std::sync::Mutex;
@@ -217,11 +218,7 @@ async fn account_data_save_updates_memory_only_after_applied_but_keeps_missing_p
         },
     );
     set_session_acct_state_port(&mut session, failed.clone());
-    assert!(
-        !session
-            .set_account_data_persisted_like_cpp(0, 41, "failed".to_owned())
-            .await
-    );
+    assert!(!set_acct_data_persisted(&mut session, 0, 41, "failed".to_owned()).await);
     assert_eq!(
         *session
             .lifecycle
@@ -237,11 +234,7 @@ async fn account_data_save_updates_memory_only_after_applied_but_keeps_missing_p
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     set_session_acct_state_port(&mut session, applied.clone());
-    assert!(
-        session
-            .set_account_data_persisted_like_cpp(0, 42, "applied".to_owned())
-            .await
-    );
+    assert!(set_acct_data_persisted(&mut session, 0, 42, "applied".to_owned()).await);
     assert_eq!(
         session
             .lifecycle
@@ -255,11 +248,7 @@ async fn account_data_save_updates_memory_only_after_applied_but_keeps_missing_p
     session
         .lifecycle
         .clear_session_account_state_port_for_test_like_cpp();
-    assert!(
-        session
-            .set_account_data_persisted_like_cpp(0, 43, "fallback".to_owned())
-            .await
-    );
+    assert!(set_acct_data_persisted(&mut session, 0, 43, "fallback".to_owned()).await);
     assert_eq!(
         session
             .lifecycle

@@ -1,6 +1,7 @@
 //! Canonical Player aura-duration updates and expiry.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 
 struct DecodedAuraInfo {
     cast_id: ObjectGuid,
@@ -78,8 +79,7 @@ fn canonical_aura(
 }
 
 fn install_known_empty_sickness_race(session: &mut WorldSession, race_id: u8) {
-    session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_race(race_id))
+    with_owned_player_mut(&session, |player| player.unit_mut().set_race(race_id))
         .expect("canonical Player owner");
     session.set_chr_races_store(std::sync::Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([race_entry(
@@ -449,17 +449,16 @@ fn legacy_player_sweep_keeps_nonempty_auras_when_race_classification_is_unknown(
         )
         .expect("canonical unrelated Aura application");
     let stale = std::time::Instant::now() - std::time::Duration::from_secs(60);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .runtime_application_mut_like_cpp(0)
-                .unwrap()
-                .applied_at = stale;
-        })
-        .expect("canonical Player owner");
+    with_owned_player_mut(&session, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .runtime_application_mut_like_cpp(0)
+            .unwrap()
+            .applied_at = stale;
+    })
+    .expect("canonical Player owner");
     session.set_chr_races_store(std::sync::Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([]),
     ));
@@ -490,8 +489,7 @@ fn selected_sickness_duration_update_keeps_unit_clock_and_waits_for_recovery() {
     const SICKNESS: i32 = 54_321;
     session.set_player_guid(Some(player_guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session
-        .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_race(4))
+    with_owned_player_mut(&session, |player| player.unit_mut().set_race(4))
         .expect("canonical Player owner");
     session.set_chr_races_store(std::sync::Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([
@@ -580,17 +578,16 @@ fn selected_sickness_duration_update_keeps_unit_clock_and_waits_for_recovery() {
         .expect("canonical sickness application");
     let _ = drain_server_packet_bytes(&send_rx);
     let stale = std::time::Instant::now() - std::time::Duration::from_secs(60);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .runtime_application_mut_like_cpp(0)
-                .expect("selected sickness application")
-                .applied_at = stale;
-        })
-        .expect("canonical Player owner");
+    with_owned_player_mut(&session, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .runtime_application_mut_like_cpp(0)
+            .expect("selected sickness application")
+            .applied_at = stale;
+    })
+    .expect("canonical Player owner");
 
     assert_eq!(
         wow_world_spell::set_player_aura_duration(

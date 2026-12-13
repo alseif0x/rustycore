@@ -54,7 +54,7 @@ async fn reclaim_bones_destroy_then_birth_precedes_receipt_actor_values_and_redi
         released_ghost_without_reclaim_delay_like_cpp(9_320).await;
     let owner = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, owner).unwrap();
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     let (mut peer, peer_output, peer_guid) = install_peer(&mut session, 9_321);
     session
         .core
@@ -193,7 +193,7 @@ async fn bones_publication_backpressure_retains_continuation_but_still_attempts_
         released_ghost_without_reclaim_delay_like_cpp(9_322).await;
     let owner = session.player_guid().unwrap();
     let guid = current_corpse_guid_like_cpp(&session, owner).unwrap();
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     session.core.client_visible_guids_like_cpp.remove(&guid);
     session
         .core
@@ -244,7 +244,7 @@ async fn far_owner_does_not_suppress_nearby_bones_birth_or_clear_unrelated_disco
     peer.core.client_visible_guids_like_cpp.insert(guid);
     let unrelated = ObjectGuid::create_player(1, 9_326);
     peer.core.client_visible_guids_like_cpp.insert(unrelated);
-    session.set_player_position_like_cpp(Position::new(5_000.0, 5_000.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(5_000.0, 5_000.0, 3.0, 0.0));
     session.core.client_visible_guids_like_cpp.remove(&guid);
     let generators = session.id_generators_for_test_like_cpp();
     assert!(
@@ -273,7 +273,7 @@ async fn disabled_bones_still_publish_the_old_out_of_range_before_delete_complet
         released_ghost_without_reclaim_delay_like_cpp(9_327).await;
     let owner = session.player_guid().unwrap();
     let guid = current_corpse_guid_like_cpp(&session, owner).unwrap();
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     session.core.client_visible_guids_like_cpp.insert(guid);
     session.set_death_policy_like_cpp(wow_world_core::session::DeathPolicyLikeCpp {
         bones_world: false,
@@ -318,7 +318,7 @@ async fn committed_bones_delete_cannot_complete_an_earlier_residence() {
     let owner = session.player_guid().unwrap();
     let guid = current_corpse_guid_like_cpp(&session, owner).unwrap();
     let position = Position::new(10.0, 2.0, 3.0, 0.0);
-    session.set_player_position_like_cpp(position);
+    set_player_pos(&mut session, position);
     session.core.client_visible_guids_like_cpp.insert(guid);
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());

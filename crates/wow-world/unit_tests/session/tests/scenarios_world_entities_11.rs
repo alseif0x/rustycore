@@ -9,6 +9,9 @@ use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, set_session_player_health,
 };
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, rep_xp_rest_bonus, session_player_xp,
+};
 
 #[tokio::test]
 async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
@@ -195,16 +198,15 @@ fn combat_tick_damage_adds_creature_threat_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -367,8 +369,8 @@ fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
     install_xp_victim_like_cpp(&mut session, victim, false);
 
     assert!(!give_xp_runtime(&mut session, 50, victim, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 0);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 
     let player_guid = session.player_guid().expect("test player");
@@ -377,8 +379,8 @@ fn give_xp_runtime_rejects_creature_without_loot_recipient_like_cpp() {
     })
     .expect("test victim");
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 100);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 20.0);
+    assert_eq!(session_player_xp(&session), 100);
+    assert_eq!(rep_xp_rest_bonus(&session), 20.0);
 }
 #[test]
 fn player_attack_tracks_typed_creature_victim_attacker_set_like_cpp() {

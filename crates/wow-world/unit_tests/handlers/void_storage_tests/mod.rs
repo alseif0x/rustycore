@@ -269,7 +269,7 @@ async fn run_one_void_deposit_with_outcome_like_cpp(
         },
     );
     let port = Arc::new(RecordingVoidStoragePersistencePortLikeCpp::new(outcome));
-    session.set_void_storage_persistence_port_like_cpp(port.clone());
+    set_void_storage_port(&mut session, port.clone());
 
     let mut packet = WorldPacket::new_empty();
     packet.write_packed_guid(&vault_keeper);

@@ -5,6 +5,7 @@ mod share_damage;
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 /// C++ `Unit::IsImmunedToDamage` (`Unit.cpp:7318-7336`) checks both the
 /// school-immunity and `IMMUNITY_DAMAGE` registries before the melee hit table.
@@ -43,17 +44,16 @@ fn legacy_creature_melee_tick_once_honors_player_damage_immunity_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -184,17 +184,16 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let (mut split_session, _, _) = make_session();
     split_session.set_canonical_map_manager(Arc::clone(&canonical));
     split_session.set_map_store(map_store);
@@ -209,12 +208,11 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut split_session);
-    split_session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-        })
-        .unwrap();
+    mutate_canonical_player(&split_session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager

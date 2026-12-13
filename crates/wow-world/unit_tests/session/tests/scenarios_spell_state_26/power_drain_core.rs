@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, set_session_player_health,
 };
@@ -45,14 +46,13 @@ async fn spell_power_drain_on_an_empty_creature_pool_logs_zero_like_cpp() {
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -80,9 +80,7 @@ async fn spell_power_drain_on_an_empty_creature_pool_logs_zero_like_cpp() {
         .expect("an empty represented creature pool is still a valid drain target");
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         25,
         "a zero drain restores nothing"
     );
@@ -166,21 +164,20 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            // `GetBaseSpellPowerBonus()` 100 for the coefficient term.
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    spell_power: 100,
-                    ..Default::default()
-                },
-            );
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        // `GetBaseSpellPowerBonus()` 100 for the coefficient term.
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                spell_power: 100,
+                ..Default::default()
+            },
+        );
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -227,9 +224,7 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
         "C++ drains `int32(100 + int32(100 * 0.5)) = 150` from the pool"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         100,
         "the caster share is `int32(150 * 0.5) = 75`"
     );

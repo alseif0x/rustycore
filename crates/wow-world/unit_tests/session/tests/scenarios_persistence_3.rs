@@ -5,6 +5,12 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_xp_rest_bonus, apply_loaded_player_flags, canonical_player_has_flag,
+    canonical_player_snapshot, load_rep_talent_row, mutate_canonical_player,
+    player_skill_records_loaded, rep_is_resting, rep_xp_rest_bonus, rep_xp_rest_state,
+    rep_xp_rest_threshold, session_player_xp, set_player_next_level_xp,
+};
+use crate::handlers::test_support::session_helpers::{
     canonical_player_health_snapshot, current_player_save_snapshot, insert_rep_equip_set,
     rep_equip_set, rep_explored_zones_db_string, session_player_health, set_player_level,
     set_session_player_health,
@@ -43,12 +49,11 @@ fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_
     ));
     let _ = ensure_world_map(&mut session);
     set_session_player_health(&mut session, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(41);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(41);
+    })
+    .unwrap();
 
     let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
@@ -88,12 +93,11 @@ fn logout_save_snapshot_ignores_stale_test_fixture_death_and_reads_canonical_pla
     ));
     let _ = ensure_world_map(&mut session);
     set_session_player_health(&mut session, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+    })
+    .unwrap();
 
     // C++ has a single Player object. Deliberately poison the test-only legacy
     // fixture and prove SaveToDB still reads the canonical owner.
@@ -380,7 +384,7 @@ fn player_save_requires_complete_skill_authority_before_delete_all_like_cpp() {
         state: RepresentedPlayerSkillStateLikeCpp::Changed,
     };
     session.set_player_skill_records_like_cpp(HashMap::from([(skill.skill_id, skill)]));
-    assert!(session.player_skill_records_loaded_like_cpp());
+    assert!(player_skill_records_loaded(&session));
     assert!(
         crate::session::hub_ref(&session)
             .complete_player_skill_records_like_cpp()
@@ -418,39 +422,33 @@ fn loaded_xp_is_clamped_below_next_level_threshold_like_cpp() {
 
     clamp_loaded_xp(&mut session);
 
-    assert_eq!(session.player_xp_like_cpp(), 999);
+    assert_eq!(session_player_xp(&session), 999);
 
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(998);
     clamp_loaded_xp(&mut session);
-    assert_eq!(session.player_xp_like_cpp(), 998);
+    assert_eq!(session_player_xp(&session), 998);
 }
 #[test]
 fn load_rested_xp_preserves_saved_bonus_and_state_before_offline_accrual_like_cpp() {
     let (mut capped, _, _) = make_session();
     set_loaded_identity(&mut capped, 1, 1, 8, 10, 0);
-    capped.set_player_next_level_xp_like_cpp(1_000);
+    set_player_next_level_xp(&mut capped, 1_000);
 
     load_xp_rest_bonus(&mut capped, REST_STATE_RESTED_LIKE_CPP, 900.0);
 
-    assert_eq!(capped.represented_xp_rest_bonus_like_cpp(), 900.0);
-    assert_eq!(capped.represented_xp_rest_threshold_like_cpp(), 900);
-    assert_eq!(
-        capped.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&capped), 900.0);
+    assert_eq!(rep_xp_rest_threshold(&capped), 900);
+    assert_eq!(rep_xp_rest_state(&capped), REST_STATE_RESTED_LIKE_CPP);
 
     let (mut max_level, _, _) = make_session();
     set_loaded_identity(&mut max_level, 1, 1, 8, 80, 0);
-    max_level.set_player_next_level_xp_like_cpp(1_000);
+    set_player_next_level_xp(&mut max_level, 1_000);
 
     load_xp_rest_bonus(&mut max_level, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
-    assert_eq!(max_level.represented_xp_rest_bonus_like_cpp(), 100.0);
-    assert_eq!(max_level.represented_xp_rest_threshold_like_cpp(), 100);
-    assert_eq!(
-        max_level.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&max_level), 100.0);
+    assert_eq!(rep_xp_rest_threshold(&max_level), 100);
+    assert_eq!(rep_xp_rest_state(&max_level), REST_STATE_RESTED_LIKE_CPP);
 }
 #[test]
 fn load_rested_xp_repairs_legacy_rust_zero_state_without_clamping_bonus() {
@@ -460,12 +458,9 @@ fn load_rested_xp_repairs_legacy_rust_zero_state_without_clamping_bonus() {
 
     load_xp_rest_bonus(&mut session, 0, 123.5);
 
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 123.5);
-    assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 123);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
+    assert_eq!(rep_xp_rest_bonus(&session), 123.5);
+    assert_eq!(rep_xp_rest_threshold(&session), 123);
 }
 #[test]
 fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
@@ -486,12 +481,11 @@ fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
         0,
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_AFK_LIKE_CPP);
-            player.set_player_flag(PLAYER_FLAGS_DND_LIKE_CPP);
-        })
-        .expect("canonical player exists");
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_AFK_LIKE_CPP);
+        player.set_player_flag(PLAYER_FLAGS_DND_LIKE_CPP);
+    })
+    .expect("canonical player exists");
 
     assert_eq!(
         session.represented_player_flags_for_rest_state_save_like_cpp(),
@@ -552,18 +546,12 @@ fn loaded_player_flags_rehydrate_canonical_player_like_cpp() {
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
 
-    session.apply_loaded_player_flags_to_canonical_like_cpp();
+    apply_loaded_player_flags(&mut session);
 
     assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_GHOST_LIKE_CPP)
-            .unwrap_or(false)
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_GHOST_LIKE_CPP).unwrap_or(false)
     );
-    assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP)
-            .unwrap_or(false)
-    );
+    assert!(canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP).unwrap_or(false));
 }
 #[test]
 fn load_rest_bonus_preserves_db_resting_flag_until_zone_rebuild_like_cpp() {
@@ -587,14 +575,12 @@ fn load_rest_bonus_preserves_db_resting_flag_until_zone_rebuild_like_cpp() {
         0,
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
-    session.apply_loaded_player_flags_to_canonical_like_cpp();
+    apply_loaded_player_flags(&mut session);
 
     load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(false),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(false),
         "C++ RestMgr::LoadRestBonus updates RestInfo but does not clear loaded PlayerFlags"
     );
     assert_eq!(
@@ -634,12 +620,11 @@ fn player_create_flags_use_loaded_and_canonical_bits_like_cpp() {
         0,
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
-    session.apply_loaded_player_flags_to_canonical_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_DND_LIKE_CPP);
-        })
-        .expect("canonical player exists");
+    apply_loaded_player_flags(&mut session);
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_DND_LIKE_CPP);
+    })
+    .expect("canonical player exists");
     set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
 
     assert_eq!(
@@ -696,7 +681,7 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
         REST_FLAG_IN_TAVERN_LIKE_CPP,
         42
     ));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert_eq!(
         session
             .fixtures
@@ -718,10 +703,10 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
     // RestMgr::LoadRestBonus. Keep that provenance explicit: the runtime rest
     // mask is still stale here, while the persisted flag for the new row is not.
     set_loaded_player_flags(&mut session, 0);
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert_eq!(
         session
             .fixtures
@@ -739,9 +724,7 @@ fn load_rest_state_clears_stale_rest_flags_between_characters_like_cpp() {
         0
     );
     assert!(
-        !session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(true)
+        !canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(true)
     );
 }
 #[test]
@@ -752,20 +735,17 @@ fn saved_raf_linked_rest_state_is_preserved_until_bonus_is_normalized_like_cpp()
 
     load_xp_rest_bonus(&mut session, REST_STATE_RAF_LINKED_LIKE_CPP, 0.0);
 
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RAF_LINKED_LIKE_CPP
-    );
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RAF_LINKED_LIKE_CPP);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
 
-    session.add_represented_xp_rest_bonus_like_cpp(25.0);
+    add_rep_xp_rest_bonus(&mut session, 25.0);
 
     assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
+        rep_xp_rest_state(&session),
         REST_STATE_RESTED_LIKE_CPP,
         "C++ RestMgr::SetRestBonus only keeps REST_STATE_RAF_LINKED when RAF currently applies"
     );
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 25.0);
+    assert_eq!(rep_xp_rest_bonus(&session), 25.0);
 }
 #[test]
 fn represented_explored_zones_load_preserves_canonical_snapshot_like_cpp() {
@@ -829,7 +809,7 @@ fn represented_resurrection_health_syncs_canonical_before_save_like_cpp() {
     assert_eq!(snapshot.max_health, 120);
     assert_eq!(canonical_player_health_snapshot(&session), Some((42, 120)));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
+        canonical_player_snapshot(&session, |player| player.unit().death_state()),
         Some(wow_constants::DeathState::Alive)
     );
 }
@@ -846,12 +826,12 @@ fn character_talent_load_filters_invalid_rows_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     let talent_tabs = install_test_talent_tab_store_like_cpp(&mut session);
 
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 2, 0));
-    assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 999, 0, 0));
-    assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 9, 0));
-    assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 2, 4));
-    assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 102, 0, 0));
-    assert!(!session.load_represented_talent_row_like_cpp(&talent_tabs, 103, 0, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 2, 0));
+    assert!(!load_rep_talent_row(&mut session, &talent_tabs, 999, 0, 0));
+    assert!(!load_rep_talent_row(&mut session, &talent_tabs, 101, 9, 0));
+    assert!(!load_rep_talent_row(&mut session, &talent_tabs, 101, 2, 4));
+    assert!(!load_rep_talent_row(&mut session, &talent_tabs, 102, 0, 0));
+    assert!(!load_rep_talent_row(&mut session, &talent_tabs, 103, 0, 0));
 
     let packet = update_talent_data_pkt(&session);
     assert_eq!(

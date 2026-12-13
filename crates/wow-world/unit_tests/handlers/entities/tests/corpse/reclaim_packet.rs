@@ -16,7 +16,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
 
         // C++ MiscHandler.cpp:416 ignores the packet hint, but its native
         // corpse owner, reclaim delay and distance checks remain authoritative.
-        session.set_player_position_like_cpp(Position::new(61.0, 2.0, 3.0, 0.0));
+        set_player_pos(&mut session, Position::new(61.0, 2.0, 3.0, 0.0));
         let mut packet = WorldPacket::new_empty();
         packet.write_uint16(ClientOpcodes::ReclaimCorpse as u16);
         packet.write_bytes(body);
@@ -84,7 +84,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
             .insert(player_guid);
         registry.register_or_replace(peer_guid, registration, Default::default());
         session.set_player_registry(registry);
-        session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+        set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
         session.dispatch_packet(&catalogs, packet.clone()).await;
         assert!(player_is_alive(&session));
         assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());

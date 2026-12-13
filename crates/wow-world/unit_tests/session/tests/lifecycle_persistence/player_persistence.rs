@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::persist_standalone_currency_save;
+use crate::handlers::test_support::session_helpers::{
+    persist_player_gold_checked, session_player_xp,
+};
 #[tokio::test]
 async fn uncage_item_state_read_routes_typed_ids_and_preserves_failure_distinction() {
     let (session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 0 });
@@ -174,12 +177,7 @@ async fn checked_money_write_uses_the_nontransactional_lifecycle_port_contract()
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 0x7400_0103)));
 
-    assert!(
-        session
-            .persist_player_gold_checked_like_cpp(777)
-            .await
-            .is_ok()
-    );
+    assert!(persist_player_gold_checked(&session, 777).await.is_ok());
     assert_eq!(
         port.money_writes(),
         vec![PlayerMoneyWriteRequestLikeCpp {
@@ -400,7 +398,7 @@ async fn represented_xp_reaches_the_port_for_every_classified_outcome_like_cpp()
                 .rest_bonus,
             20.0
         );
-        assert_eq!(session.player_xp_like_cpp(), 100);
+        assert_eq!(session_player_xp(&session), 100);
     }
 }
 

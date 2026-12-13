@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[tokio::test]
 async fn spell_give_honor_effect_row_sends_pvp_credit_like_cpp() {
@@ -121,7 +122,7 @@ async fn spell_give_honor_effect_row_adds_honor_xp_like_cpp() {
         .expect("represented give-honor spell row should add honor XP");
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| {
+        mutate_canonical_player(&session, |player| {
             (
                 player.data().honor_level,
                 player.active_data().honor,

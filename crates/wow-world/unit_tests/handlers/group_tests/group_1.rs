@@ -36,7 +36,7 @@ async fn represented_group_persistence_seam_preserves_intent_order_and_sequentia
     let port = RecordingGroupPersistencePortLikeCpp::new(
         RepresentedGroupPersistenceOutcomeLikeCpp::Applied { command_count: 2 },
     );
-    session.set_represented_group_persistence_port_like_cpp(port.clone());
+    set_rep_group_port(&mut session, port.clone());
 
     persist_group_intents(
         &session,
@@ -78,7 +78,7 @@ async fn represented_group_persistence_seam_accepts_typed_prefix_failure_without
             reason: "second command failed".to_owned(),
         },
     );
-    session.set_represented_group_persistence_port_like_cpp(port.clone());
+    set_rep_group_port(&mut session, port.clone());
 
     persist_group_intents(
         &session,
@@ -860,7 +860,7 @@ async fn party_invite_ignore_port_short_circuits_friend_lookup_like_cpp() {
         Arc::new(GroupRegistry::default()),
         Arc::clone(&pending_invites),
     );
-    session.set_social_persistence_port_like_cpp(port.clone());
+    set_social_port(&mut session, port.clone());
 
     party_invite(
         &mut session,

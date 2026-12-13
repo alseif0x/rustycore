@@ -226,10 +226,10 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
     assert_eq!(player_gold(&fixture.session), 75);
     assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
     assert!(
-        fixture
-            .session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() })
-            .expect("canonical player"),
+        mutate_canonical_player(&fixture.session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        })
+        .expect("canonical player"),
         "non-packet runtime actions must install immediately after commit"
     );
     assert!(rep_spell_acq_post_commit_actions(&fixture.session)

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_item_guid_gen;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[tokio::test]
 async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_like_cpp() {
@@ -14,7 +15,7 @@ async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_
     let creature_guid = test_creature_guid(127);
 
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
@@ -476,7 +477,7 @@ fn summon_object_wild_session_resolver_uses_caster_close_point_when_dst_missing_
         player_position,
     );
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(530, player_position);
+    set_player_map_pos(&mut session, 530, player_position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session
         .set_gameobject_template_lifecycle_store(summon_go_template_store_like_cpp(template_entry));

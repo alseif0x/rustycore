@@ -14,7 +14,7 @@ fn recovery_phase(session: &WorldSession) -> Option<wow_entities::PlayerResurrec
 }
 
 fn add_recovery_healer(session: &WorldSession, guid_counter: i64) -> ObjectGuid {
-    let position = session.player_position_like_cpp().expect("ghost position");
+    let position = session_player_pos(&session).expect("ghost position");
     insert_healer(
         session,
         guid_counter,
@@ -64,7 +64,7 @@ fn install_distinct_recovery_graveyards(
         corpse_map,
         corpse_position,
     );
-    let ghost_position = session.player_position_like_cpp().expect("ghost position");
+    let ghost_position = session_player_pos(&session).expect("ghost position");
     let ghost_grave = wow_world_entities::closest_graveyard_like_cpp(
         session,
         graveyards.as_ref(),
@@ -328,7 +328,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
     let item_guid = add_durability_probe(&mut session, 43_250);
     let _graveyards = install_distinct_recovery_graveyards(&mut session, corpse_guid);
     let save_port = install_applied_save(&mut session);
-    let old_destination = session.player_position_like_cpp().unwrap();
+    let old_destination = session_player_pos(&session).unwrap();
     assert!(set_pending_teleport(
         &mut session,
         Some((571, old_destination))
@@ -360,7 +360,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
 
     let _activation_packets = drain_packets(&send_rx);
 
-    let ghost_position = session.player_position_like_cpp().unwrap();
+    let ghost_position = session_player_pos(&session).unwrap();
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -369,7 +369,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
         .unwrap();
     crate::session::install_worldport_ack_inputs(&mut session);
     session.set_state(crate::session::SessionState::Transfer);
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let catalogs = session.worldport_catalogs_for_test();
     let response = crate::session::registry::get_handler(ClientOpcodes::WorldPortResponse)
         .expect("registered WorldPortResponse handler");

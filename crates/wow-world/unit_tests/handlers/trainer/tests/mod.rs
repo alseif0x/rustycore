@@ -512,11 +512,10 @@ fn seed_feign_death(session: &mut WorldSession, slot: u8) {
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().add_unit_state(UnitState::DIED.bits());
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().add_unit_state(UnitState::DIED.bits());
+    })
+    .expect("canonical player");
     assert!(insert_visible_aura(
         session,
         AuraApplication {
@@ -615,11 +614,10 @@ fn install_aura_link(session: &mut WorldSession, aura_spell_id: u32, effect: i32
 }
 
 fn canonical_player_has_died_state(session: &mut WorldSession) -> bool {
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit().has_unit_state(UnitState::DIED.bits())
-        })
-        .expect("canonical player")
+    mutate_canonical_player(&session, |player| {
+        player.unit().has_unit_state(UnitState::DIED.bits())
+    })
+    .expect("canonical player")
 }
 
 mod admission;

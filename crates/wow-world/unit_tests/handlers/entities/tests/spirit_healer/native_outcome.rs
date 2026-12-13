@@ -234,7 +234,7 @@ async fn reclaim_resurrection_failure_keeps_corpse_and_dead_state() {
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     let corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     remove_ghost_spell_metadata(&mut session);
     let generators = session.id_generators_for_test_like_cpp();
     let creature_spawns = creature_spawn_catalogs(&session);
@@ -279,7 +279,7 @@ async fn reclaim_resurrection_success_still_converts_corpse() {
     let player_guid = session.player_guid().expect("released ghost Player GUID");
     let _corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, player_guid).expect("released ghost corpse");
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     let generators = session.id_generators_for_test_like_cpp();
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
@@ -328,9 +328,7 @@ async fn healer_resurrection_failure_skips_durability_bones_and_teleport() {
     let corpse_position = wow_world_entities::player_corpse_location_like_cpp(&session)
         .map(|(_, position)| position)
         .expect("released ghost corpse location");
-    let ghost_position = session
-        .player_position_like_cpp()
-        .expect("released ghost position");
+    let ghost_position = session_player_pos(&session).expect("released ghost position");
     assert_eq!(
         wow_world_entities::closest_graveyard_like_cpp(
             &mut session,

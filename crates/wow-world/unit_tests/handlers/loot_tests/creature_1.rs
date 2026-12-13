@@ -632,7 +632,7 @@ async fn loot_unit_creature_too_far_returns_silently_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_016);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let mut creature = test_creature(loot_guid, false);
     creature.current_pos = Position::new(31.0, 0.0, 0.0, 0.0);
     register_test_creature_like_cpp(&mut session, creature);
@@ -672,7 +672,7 @@ async fn loot_item_creature_too_far_uses_cpp_error() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_008);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
 
     let mut creature = test_creature(loot_guid, false);
@@ -732,7 +732,7 @@ async fn loot_item_creature_distance_can_use_canonical_map_object_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_018);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     attach_canonical_map_object(
         &mut session,

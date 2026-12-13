@@ -343,7 +343,7 @@ pub(super) fn install_canonical_channeled_spell(
 ) -> wow_entities::CurrentSpellRef {
     let spell = wow_entities::CurrentSpellRef::new(spell_id, Some(player_guid), None)
         .with_state(wow_constants::SpellState::Delayed);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .set_current_cast_spell(wow_entities::CurrentSpellSlot::Channeled, spell);
@@ -353,14 +353,13 @@ pub(super) fn install_canonical_channeled_spell(
 pub(super) fn canonical_channeled_spell_id(
     session: &mut crate::session::WorldSession,
 ) -> Option<u32> {
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit()
-                .current_spell(wow_entities::CurrentSpellSlot::Channeled)
-                .map(|spell| spell.spell_id)
-        })
-        .flatten()
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit()
+            .current_spell(wow_entities::CurrentSpellSlot::Channeled)
+            .map(|spell| spell.spell_id)
+    })
+    .flatten()
 }
 pub(super) fn cancel_cast_packet(cast_id: ObjectGuid, spell_id: u32) -> WorldPacket {
     let mut pkt = WorldPacket::new_empty();
@@ -422,7 +421,7 @@ pub(super) fn set_canonical_player_mana_like_cpp(
     current: i32,
     max: i32,
 ) {
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.set_power_index(PowerType::Mana, Some(0));
         player.unit_mut().set_create_mana_like_cpp(max);
         player.unit_mut().set_max_power(PowerType::Mana, max);
@@ -430,17 +429,13 @@ pub(super) fn set_canonical_player_mana_like_cpp(
     });
 }
 pub(super) fn canonical_player_mana_like_cpp(session: &mut crate::session::WorldSession) -> i32 {
-    session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-        .unwrap_or(0)
+    mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap_or(0)
 }
 pub(super) fn canonical_player_power_like_cpp(
     session: &mut crate::session::WorldSession,
     power: PowerType,
 ) -> i32 {
-    session
-        .mutate_canonical_player_like_cpp(|player| player.get_power(power))
-        .unwrap_or(0)
+    mutate_canonical_player(&session, |player| player.get_power(power)).unwrap_or(0)
 }
 pub(super) fn active_shapeshift_aura_for_test(
     spell_id: i32,

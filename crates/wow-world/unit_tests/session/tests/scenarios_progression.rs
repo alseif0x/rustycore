@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_current_player_from_map, resolved_championing_faction,
+    set_championing_faction, set_player_pos, set_rep_gray_level_override,
+};
+use crate::handlers::test_support::session_helpers::{
     mutate_reputation_mgr, reputation_mgr, reputation_mgr_mut, set_start_all_reputation,
     with_reputation_mgr,
 };
@@ -252,7 +256,7 @@ fn canonical_player_talents_and_glyphs_follow_active_detached_and_stale_ownershi
         Some(())
     );
     assert_eq!(talent_runtime_snapshot(&session), Some(owned.clone()));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -342,7 +346,7 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
         })
         .is_some()
     );
-    session.set_championing_faction_like_cpp(72);
+    set_championing_faction(&mut session, 72);
     assert_eq!(
         with_reputation_mgr(&session, |mgr| {
             (
@@ -355,9 +359,9 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
             Some(wow_data::reputation::ReputationRankLikeCpp::Hostile)
         ))
     );
-    assert_eq!(session.resolved_championing_faction_like_cpp(), Some(72));
+    assert_eq!(resolved_championing_faction(&session), Some(72));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -395,8 +399,8 @@ fn canonical_player_reputation_follows_active_detached_and_stale_ownership_like_
 
     assert_eq!(with_reputation_mgr(&session, |_| ()), None);
     assert_eq!(mutate_reputation_mgr(&mut session, |_| ()), None);
-    session.set_championing_faction_like_cpp(72);
-    assert_eq!(session.resolved_championing_faction_like_cpp(), None);
+    set_championing_faction(&mut session, 72);
+    assert_eq!(resolved_championing_faction(&session), None);
     assert_eq!(
         canonical
             .lock()
@@ -443,7 +447,7 @@ fn reputation_low_level_rate_uses_script_adjusted_gray_level_like_cpp() {
         100
     );
 
-    session.set_represented_gray_level_script_override_like_cpp(80, 79);
+    set_rep_gray_level_override(&mut session, 80, 79);
     assert_eq!(
         wow_world_social::calculate_reputation_gain_like_cpp(
             &session,
@@ -463,7 +467,7 @@ fn reputation_gain_recruit_a_friend_bonus_requires_configured_distance_like_cpp(
     let recruit_guid = ObjectGuid::create_player(1, 2);
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
     session.set_reputation_rates_like_cpp(ReputationRatesLikeCpp {
         recruit_a_friend_bonus: 0.1,
@@ -688,7 +692,7 @@ fn player_registry_reputation_snapshot_syncs_from_canonical_player_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_registry(Arc::clone(&player_registry));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.reputation_mut_like_cpp().insert_faction_like_cpp(
             wow_entities::PlayerFactionStateLikeCpp {
                 faction_id: 72,

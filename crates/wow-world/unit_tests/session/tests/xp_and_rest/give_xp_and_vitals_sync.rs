@@ -7,6 +7,11 @@ use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, canonical_player_snapshot, mutate_canonical_player, rep_is_resting,
+    rep_xp_rest_bonus, rep_xp_rest_state, rep_xp_rest_threshold, session_player_xp,
+    set_player_map_pos,
+};
+use crate::handlers::test_support::session_helpers::{
     canonical_player_health_snapshot, rep_area_zone_criteria, session_player_health,
     set_area_trigger_db2_store, set_area_trigger_script_dispatcher, set_area_trigger_script_store,
     set_player_bg_type_id, set_tavern_area_trigger_store, sync_player_primary_power,
@@ -24,7 +29,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
     let mut script_names = wow_data::ScriptNameInternerLikeCpp::new();
     let scripts = wow_data::AreaTriggerScriptStoreLikeCpp::from_rows_like_cpp(
         [wow_data::AreaTriggerScriptRowLikeCpp {
@@ -44,7 +49,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     handle_area_trigger_for_test(&mut session, pkt).await;
 
     assert!(
-        session.represented_is_resting_like_cpp(),
+        rep_is_resting(&session),
         "a DB binding alone is not the C++ callback return value"
     );
 
@@ -54,7 +59,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     leave.write_bit(false);
     leave.flush_bits();
     handle_area_trigger_for_test(&mut session, leave).await;
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 
     set_area_trigger_script_dispatcher(
         &mut session,
@@ -67,7 +72,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     consumed.flush_bits();
     handle_area_trigger_for_test(&mut session, consumed).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[test]
 fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
@@ -94,10 +99,10 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     assert!(wow_world_instances::set_represented_tavern_resting_like_cpp(&mut session, 42, true));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert_eq!(
         session
             .fixtures
@@ -107,15 +112,13 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
         42
     );
     assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(false)
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(false)
     );
 
-    session.set_player_map_position_like_cpp(1, Position::new(100.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(100.0, 20.0, 30.0, 0.0));
     revalidate_tavern_resting(&mut session);
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert_eq!(
         session
             .fixtures
@@ -125,9 +128,7 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
         0
     );
     assert!(
-        !session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(true)
+        !canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(true)
     );
 }
 #[test]
@@ -148,8 +149,8 @@ fn give_xp_runtime_dispatches_mutable_script_before_rested_bonus_like_cpp() {
         XP_HOOK_DOUBLE_CALLS.load(AtomicOrdering::SeqCst),
         calls_before + 1
     );
-    assert_eq!(session.player_xp_like_cpp(), 200);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 50.0);
+    assert_eq!(session_player_xp(&session), 200);
+    assert_eq!(rep_xp_rest_bonus(&session), 50.0);
     let packets = drain_server_packet_bytes(&send_rx);
     let mut packet = WorldPacket::from_bytes(
         packets
@@ -185,10 +186,10 @@ fn give_xp_runtime_does_not_reapply_zero_guard_after_script_like_cpp() {
         XP_HOOK_ZERO_CALLS.load(AtomicOrdering::SeqCst),
         calls_before + 1
     );
-    assert_eq!(session.player_xp_like_cpp(), 0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.5);
+    assert_eq!(session_player_xp(&session), 0);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.5);
     assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
+        rep_xp_rest_state(&session),
         REST_STATE_NORMAL_LIKE_CPP,
         "C++ still calls GetRestBonusFor(0) after a script zeroes the amount"
     );
@@ -224,7 +225,7 @@ fn give_xp_runtime_dispatches_script_before_max_level_return_like_cpp() {
         XP_HOOK_MAX_CALLS.load(AtomicOrdering::SeqCst),
         calls_before + 1
     );
-    assert_eq!(session.player_xp_like_cpp(), 0);
+    assert_eq!(session_player_xp(&session), 0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }
 #[test]
@@ -258,8 +259,8 @@ fn give_xp_runtime_spends_rested_bonus_for_victim_like_cpp() {
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 100);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 20.0);
+    assert_eq!(session_player_xp(&session), 100);
+    assert_eq!(rep_xp_rest_bonus(&session), 20.0);
     let packets = drain_server_packet_bytes(&send_rx);
     let mut pkt = WorldPacket::from_bytes(
         packets
@@ -326,13 +327,10 @@ fn give_xp_runtime_normalizes_zero_integer_rested_award_like_cpp() {
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 50);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.5);
-    assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(session_player_xp(&session), 50);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.5);
+    assert_eq!(rep_xp_rest_threshold(&session), 0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
     let packets = drain_server_packet_bytes(&send_rx);
     let values_packets = packets
         .iter()
@@ -369,12 +367,9 @@ fn give_xp_runtime_zero_integer_rested_award_keeps_consistent_state_like_cpp() {
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 50);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.5);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(session_player_xp(&session), 50);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.5);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
     let packets = drain_server_packet_bytes(&send_rx);
     let values_packets = packets
         .iter()
@@ -488,7 +483,7 @@ fn give_xp_runtime_updates_canonical_progression_and_client_fields_like_cpp() {
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
 
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.unit().data().level,
             player.active_data().xp,
             player.active_data().next_level_xp,
@@ -522,14 +517,14 @@ fn give_xp_runtime_rejects_dead_player_outside_battleground_like_cpp() {
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
 
     assert!(!give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 0);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 
     set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 50);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 50);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
 }
 #[test]
 fn give_xp_runtime_rejects_no_xp_gain_player_flag_like_cpp() {
@@ -540,8 +535,8 @@ fn give_xp_runtime_rejects_no_xp_gain_player_flag_like_cpp() {
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
 
     assert!(!give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 0);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }
 #[test]
@@ -553,7 +548,7 @@ fn give_xp_runtime_raf_awards_triple_xp_without_spending_rested_bonus_like_cpp()
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.set_player_map_position_like_cpp(1, Position::ZERO);
+    set_player_map_pos(&mut session, 1, Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
     session.set_recruit_a_friend_xp_config_like_cpp(85, 4);
 
@@ -593,8 +588,8 @@ fn give_xp_runtime_raf_awards_triple_xp_without_spending_rested_bonus_like_cpp()
 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 150);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 150);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
 }
 #[test]
 fn give_xp_runtime_applies_rested_xp_consumption_modifier_like_cpp() {
@@ -623,8 +618,8 @@ fn give_xp_runtime_applies_rested_xp_consumption_modifier_like_cpp() {
 
     assert!(give_xp_runtime(&mut session, 40, victim, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 80);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 10.0);
+    assert_eq!(session_player_xp(&session), 80);
+    assert_eq!(rep_xp_rest_bonus(&session), 10.0);
 }
 #[test]
 fn give_xp_runtime_does_not_spend_rested_bonus_without_victim_like_cpp() {
@@ -635,8 +630,8 @@ fn give_xp_runtime_does_not_spend_rested_bonus_without_victim_like_cpp() {
 
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
 
-    assert_eq!(session.player_xp_like_cpp(), 50);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
+    assert_eq!(session_player_xp(&session), 50);
+    assert_eq!(rep_xp_rest_bonus(&session), 70.0);
     let packets = drain_server_packet_bytes(&send_rx);
     let mut pkt = WorldPacket::from_bytes(
         packets
@@ -706,7 +701,7 @@ fn sync_canonical_player_health_zero_sets_corpse_like_cpp() {
     assert_eq!(session_player_health(&session), 0);
     assert_eq!(canonical_player_health_snapshot(&session), Some((0, 120)));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
+        canonical_player_snapshot(&session, |player| player.unit().death_state()),
         Some(wow_constants::DeathState::Corpse)
     );
 }
@@ -737,15 +732,14 @@ fn sync_canonical_player_primary_power_sets_create_mana_like_cpp() {
         3_863,
     ));
 
-    let (current, max, create_mana) = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.get_power(PowerType::Mana),
-                player.get_max_power(PowerType::Mana),
-                player.unit().get_create_mana_like_cpp(),
-            )
-        })
-        .expect("canonical player");
+    let (current, max, create_mana) = mutate_canonical_player(&session, |player| {
+        (
+            player.get_power(PowerType::Mana),
+            player.get_max_power(PowerType::Mana),
+            player.unit().get_create_mana_like_cpp(),
+        )
+    })
+    .expect("canonical player");
     assert_eq!(current, 500);
     assert_eq!(max, 1_000);
     assert_eq!(
@@ -780,8 +774,8 @@ fn sync_canonical_player_primary_power_clears_stale_mana_index_like_cpp() {
         0,
     ));
 
-    let (mana_index, rage_index, mana, rage, rage_max, create_mana) = session
-        .mutate_canonical_player_like_cpp(|player| {
+    let (mana_index, rage_index, mana, rage, rage_max, create_mana) =
+        mutate_canonical_player(&session, |player| {
             (
                 player.get_power_index(PowerType::Mana),
                 player.get_power_index(PowerType::Rage),
@@ -861,10 +855,10 @@ fn update_area_sets_faction_area_rest_flag_like_cpp() {
     ])));
 
     assert!(update_area_rep(&mut session, 101));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
 
     assert!(update_area_rep(&mut session, 102));
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[test]
 fn update_zone_records_area_then_top_level_criteria_like_cpp() {

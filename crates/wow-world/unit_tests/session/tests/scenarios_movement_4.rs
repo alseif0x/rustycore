@@ -11,6 +11,12 @@ use crate::handlers::test_support::session_helpers::{
     update_player_teleport_state,
 };
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, player_move_time, remove_current_player_from_map,
+    rep_vehicle_dismiss_moves, resolved_move_force_mod_mag, session_player_pos,
+    set_move_force_mod_mag, set_move_force_mod_mag_changes, set_player_map_pos,
+    set_rep_mover_fixed_pos_vehicle, with_owned_player_mut,
+};
+use crate::handlers::test_support::session_helpers::{
     read_creature_loot_auth, resolved_can_swim_to_fly, resolved_player_scale_duration,
 };
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
@@ -41,18 +47,17 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
 
     assert!(crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 87.5));
     set_forced_speed_changes(&mut session, UnitMoveTypeLikeCpp::Run, 2);
-    session.set_movement_force_mod_magnitude_changes_like_cpp(3);
+    set_move_force_mod_mag_changes(&mut session, 3);
     set_player_move_speed_rate(&mut session, UnitMoveTypeLikeCpp::Run, 1.5);
-    session.set_movement_force_mod_magnitude_like_cpp(1.25);
+    set_move_force_mod_mag(&mut session, 1.25);
     assert!(
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                let movement = &mut player.gameplay_state_mut().movement_control;
-                movement.can_swim_to_fly_transition = true;
-                movement.mover_fixed_position_vehicle = true;
-                movement.scale_duration = 250;
-            })
-            .is_some()
+        with_owned_player_mut(&session, |player| {
+            let movement = &mut player.gameplay_state_mut().movement_control;
+            movement.can_swim_to_fly_transition = true;
+            movement.mover_fixed_position_vehicle = true;
+            movement.scale_duration = 250;
+        })
+        .is_some()
     );
     assert_eq!(
         crate::session::hub_mut(&mut session).next_movement_counter_like_cpp(),
@@ -68,10 +73,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         resolved_player_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         Some(1.5)
     );
-    assert_eq!(
-        session.resolved_movement_force_mod_magnitude_like_cpp(),
-        Some(1.25)
-    );
+    assert_eq!(resolved_move_force_mod_mag(&session), Some(1.25));
     assert_eq!(
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(1)
@@ -83,7 +85,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
     );
     assert_eq!(resolved_player_scale_duration(&session), Some(250));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -145,10 +147,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         resolved_player_move_speed_rate(&session, UnitMoveTypeLikeCpp::Run),
         None
     );
-    assert_eq!(
-        session.resolved_movement_force_mod_magnitude_like_cpp(),
-        None
-    );
+    assert_eq!(resolved_move_force_mod_mag(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         None
@@ -161,7 +160,7 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
     assert_eq!(resolved_player_scale_duration(&session), None);
     assert!(!crate::session::hub_mut(&mut session).set_fall_information_like_cpp(2_000, 10.0));
     assert!(!set_can_swim_to_fly(&mut session, false));
-    session.set_represented_mover_fixed_position_vehicle_like_cpp(false);
+    set_rep_mover_fixed_pos_vehicle(&mut session, false);
     assert_eq!(
         crate::session::hub_mut(&mut session).next_movement_counter_like_cpp(),
         None
@@ -237,7 +236,7 @@ async fn canonical_player_teleport_follows_active_detached_and_stale_ownership_l
     assert_eq!(pending_teleport(&session), owned.far_destination);
     assert_eq!(player_teleport_state_snapshot(&session), Some(owned));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -581,7 +580,7 @@ fn represented_move_dismiss_vehicle_uses_charmed_guid_gate_like_cpp() {
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("MoveDismissVehicleTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
@@ -628,8 +627,8 @@ fn represented_move_dismiss_vehicle_uses_charmed_guid_gate_like_cpp() {
             .player_vehicle_seat_id_like_cpp
             .is_none()
     );
-    assert_eq!(session.player_movement_time_like_cpp(), 12_345);
-    assert_eq!(session.player_position_like_cpp(), Some(dismiss_position));
+    assert_eq!(player_move_time(&session), 12_345);
+    assert_eq!(session_player_pos(&session), Some(dismiss_position));
     assert!(
         !session
             .fixtures
@@ -646,7 +645,7 @@ fn represented_move_dismiss_vehicle_uses_charmed_guid_gate_like_cpp() {
         "C++ ValidateMovementInfo removes ROOT first, so FORWARD remains"
     );
     assert_eq!(
-        session.represented_vehicle_dismiss_movements_like_cpp(),
+        rep_vehicle_dismiss_moves(&session),
         &[RepresentedVehicleDismissMovementLikeCpp {
             vehicle_guid,
             sanitized_flags: MovementFlag::FORWARD,
@@ -667,7 +666,7 @@ fn represented_move_dismiss_vehicle_uses_charm_not_seat_gate_like_cpp() {
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("MoveDismissVehicleCharmOnlyTester".to_string());
     add_canonical_test_player_on_map(&canonical, guid, position, 571, 0);
     {
@@ -694,14 +693,14 @@ fn represented_move_dismiss_vehicle_uses_charm_not_seat_gate_like_cpp() {
     };
 
     assert!(rep_move_dismiss_vehicle(&mut session, &mut status));
-    assert_eq!(session.player_movement_time_like_cpp(), 7_777);
-    assert_eq!(session.player_position_like_cpp(), Some(dismiss_position));
+    assert_eq!(player_move_time(&session), 7_777);
+    assert_eq!(session_player_pos(&session), Some(dismiss_position));
     assert_eq!(
         session.fixtures.movement.player_movement_flags_like_cpp,
         MovementFlag::FORWARD
     );
     assert_eq!(
-        session.represented_vehicle_dismiss_movements_like_cpp(),
+        rep_vehicle_dismiss_moves(&session),
         &[RepresentedVehicleDismissMovementLikeCpp {
             vehicle_guid,
             sanitized_flags: MovementFlag::FORWARD,
@@ -719,7 +718,7 @@ async fn move_dismiss_vehicle_handler_copies_status_like_cpp() {
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("MoveDismissVehicleHandlerTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
@@ -761,14 +760,14 @@ async fn move_dismiss_vehicle_handler_copies_status_like_cpp() {
             .player_vehicle_seat_flags_like_cpp
             .is_none()
     );
-    assert_eq!(session.player_movement_time_like_cpp(), 45_678);
-    assert_eq!(session.player_position_like_cpp(), Some(dismiss_position));
+    assert_eq!(player_move_time(&session), 45_678);
+    assert_eq!(session_player_pos(&session), Some(dismiss_position));
     assert_eq!(
         session.fixtures.movement.player_movement_flags_like_cpp,
         MovementFlag::FORWARD
     );
     assert_eq!(
-        session.represented_vehicle_dismiss_movements_like_cpp(),
+        rep_vehicle_dismiss_moves(&session),
         &[RepresentedVehicleDismissMovementLikeCpp {
             vehicle_guid,
             sanitized_flags: MovementFlag::FORWARD,
@@ -786,7 +785,7 @@ fn represented_move_dismiss_vehicle_rejects_without_charmed_guid_like_cpp() {
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("MoveDismissVehicleRejectTester".to_string());
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_CONTROL);
@@ -813,13 +812,9 @@ fn represented_move_dismiss_vehicle_rejects_without_charmed_guid_like_cpp() {
         session.fixtures.vehicles.player_vehicle_seat_id_like_cpp,
         Some(1005)
     );
-    assert_eq!(session.player_movement_time_like_cpp(), 0);
-    assert_eq!(session.player_position_like_cpp(), Some(position));
-    assert!(
-        session
-            .represented_vehicle_dismiss_movements_like_cpp()
-            .is_empty()
-    );
+    assert_eq!(player_move_time(&session), 0);
+    assert_eq!(session_player_pos(&session), Some(position));
+    assert!(rep_vehicle_dismiss_moves(&session).is_empty());
     let info = registry.party_member(guid).expect("registered player");
     assert!(info.in_vehicle);
     assert_eq!(info.party_member_vehicle_seat, 1005);
@@ -846,14 +841,13 @@ async fn teleport_to_instance_rejects_access_requirements_before_transfer_like_c
         0,
     ));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::ATTACK_PLAYER.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::ATTACK_PLAYER.bits());
+    })
+    .unwrap();
     session.fixtures.combat.player_contested_pvp_timer_like_cpp = 77;
     session.register_in_player_registry();
     session

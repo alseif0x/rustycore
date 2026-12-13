@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::handlers::test_support::session_helpers::{
     clear_rep_equip_sets, current_player_save_snapshot, delete_rep_equip_set, insert_rep_equip_set,
     mark_equip_sets_saved, rep_equip_set, resolved_using_pvp_item_levels, set_rep_item_level_caps,
@@ -39,7 +40,7 @@ fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_owners
     assert!(set_rep_using_pvp_item_levels(&mut session, true));
     assert_eq!(resolved_using_pvp_item_levels(&session), Some(true));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -132,7 +133,7 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         BTreeSet::from([35])
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -226,7 +227,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
     assert_eq!(bank_bag_slot_count(&session), Some(3));
     assert_eq!(rep_bank_bag_slot_flag(&session, 2), Some(0x40));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -335,7 +336,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         Some(77)
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -691,7 +692,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         Some(159)
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

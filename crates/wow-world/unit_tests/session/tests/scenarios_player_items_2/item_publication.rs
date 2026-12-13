@@ -2,6 +2,9 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_player_map_pos,
+};
 
 #[test]
 fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
@@ -21,7 +24,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.clear_enchantment(EnchantmentSlot::EnhancementTemporary);
     });
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
     let relocation_values = resolved_inv_item_obj(&session, guid)
         .unwrap()
@@ -36,7 +39,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
     session.update_inventory_item_object_like_cpp(guid, |item| {
         item.set_item_flag(ItemFieldFlags::SOULBOUND)
     });
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     send_item_dyn_flags_update(&session, guid);
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
@@ -117,7 +120,7 @@ fn inventory_container_publication_clears_old_slot_and_uses_fresh_children_and_m
         session.make_inventory_item_object(child, 30_202, owner, 1, 0, ItemContext::None, 1);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
     insert_inv_item_obj(&mut session, item);
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
     let publish = |session: &WorldSession, slot| {
         session
@@ -133,7 +136,7 @@ fn inventory_container_publication_clears_old_slot_and_uses_fresh_children_and_m
     };
     publish(&session, 1);
     session.update_inventory_item_object_like_cpp(child, |item| item.set_slot(2));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     publish(&session, 1);
     publish(&session, 2);
     publish(&session, wow_entities::MAX_BAG_SIZE as u8);
@@ -203,7 +206,7 @@ fn inventory_item_and_container_publication_reject_stale_owner_without_fixture_p
         InventoryType::Bag,
     );
     assert!(resolved_inv_item_obj(&session, guid).is_some());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
         .unit_mut()

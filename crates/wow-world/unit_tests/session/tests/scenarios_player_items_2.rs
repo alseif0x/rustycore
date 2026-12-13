@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
+    set_player_map_pos,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels, session_player_health,
     set_rep_item_level_caps, set_rep_using_pvp_item_levels, set_session_player_health,
     update_rep_item_level_area_scaling,
@@ -36,7 +40,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         571,
     );
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     equip_represented_test_item_like_cpp(
         &mut session,
         INVENTORY_SLOT_ITEM_START,
@@ -50,7 +54,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
     let mut item = resolved_inv_item_obj(&session, item_guid).unwrap();
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.add_tradeable_item(&item);
         let _ = player.add_item_durations(&item);
         let _ = player.add_enchantment_duration(
@@ -60,7 +64,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         );
     });
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .soulbound_tradeable_items()
             .contains(&item_guid)),
         Some(true)
@@ -74,7 +78,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         &[]
     ));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.soulbound_tradeable_items().contains(&item_guid),
             player.item_durations().is_empty(),
             player.enchant_durations().is_empty(),
@@ -98,7 +102,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         item_guid
     ));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.item_durations().len(),
             player.enchant_durations().len()
         )),
@@ -273,7 +277,7 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
     assert!(resolved_inv_item_obj(&session, item_guid).is_some());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let replacement_handle = canonical
@@ -342,7 +346,7 @@ fn represented_item_level_area_scaling_raw_fallback_requires_publication_and_tar
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
         represented_item_level_area_map_like_cpp(571, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
     let _ = drain_server_opcodes(&send_rx);
     assert_eq!(
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut session, true),
@@ -353,7 +357,7 @@ fn represented_item_level_area_scaling_raw_fallback_requires_publication_and_tar
         vec![ServerOpcodes::UpdateObject]
     );
 
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let _ = drain_server_opcodes(&send_rx);
     assert_eq!(
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut session, false),
@@ -368,7 +372,7 @@ fn represented_item_level_area_scaling_raw_fallback_requires_publication_and_tar
     empty_session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
-    empty_session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut empty_session, 489, Position::ZERO);
     let _ = drain_server_opcodes(&empty_rx);
     assert_eq!(
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut empty_session, true),
@@ -396,7 +400,7 @@ fn represented_item_level_area_scaling_rejects_stale_owner_without_mutation_or_p
         0,
     ));
     ensure_world_map(&mut session).expect("world map");
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let replacement_handle = canonical
@@ -473,7 +477,7 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(571, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 1, 3);
     session.register_in_player_registry();
     assert!(
@@ -535,7 +539,7 @@ fn represented_item_level_area_scaling_activates_on_map_flag_like_cpp() {
             wow_data::map::MAP_FLAG2_ACTIVATES_PVP_ITEM_LEVELS_LIKE_CPP,
         ),
     ])));
-    session.set_player_map_position_like_cpp(30_155, Position::ZERO);
+    set_player_map_pos(&mut session, 30_155, Position::ZERO);
 
     assert!(update_rep_item_level_area_scaling(&mut session));
     assert!(rep_using_pvp_item_levels(&session));
@@ -550,7 +554,7 @@ fn represented_item_level_area_scaling_deactivates_without_activity_like_cpp() {
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_157, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(30_157, Position::ZERO);
+    set_player_map_pos(&mut session, 30_157, Position::ZERO);
 
     assert!(update_rep_item_level_area_scaling(&mut session));
     assert!(!rep_using_pvp_item_levels(&session));
@@ -574,7 +578,7 @@ fn represented_item_level_area_scaling_reapplies_top_level_item_mods_like_cpp() 
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
     set_session_player_health(&mut session, 35, 80);
 
     assert!(update_rep_item_level_area_scaling(&mut session));
@@ -621,7 +625,7 @@ fn represented_item_level_area_scaling_noop_does_not_reapply_item_mods_like_cpp(
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_161, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(30_161, Position::ZERO);
+    set_player_map_pos(&mut session, 30_161, Position::ZERO);
 
     assert!(!update_rep_item_level_area_scaling(&mut session));
     assert!(
@@ -648,7 +652,7 @@ fn represented_item_level_area_scaling_skips_broken_item_mods_like_cpp() {
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
 
     assert!(update_rep_item_level_area_scaling(&mut session));
     assert!(

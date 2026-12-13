@@ -335,7 +335,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
     assert_eq!(pending_teleport(&session), None);
     assert!(!crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     assert_eq!(session.core.player_map_id_like_cpp(), 0);
-    assert_eq!(session.player_position_like_cpp(), Some(destination));
+    assert_eq!(session_player_pos(&session), Some(destination));
     // This partial fixture lacks stat catalogs: attachment is not client readiness.
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
     {
@@ -500,7 +500,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 10);
     assert!(update_zone(&mut session, 20, 20));
     assert!(
-        session.represented_is_resting_like_cpp(),
+        rep_is_resting(&session),
         "pre-teleport city rest flag should be active before moving to wilderness"
     );
     while send_rx.try_recv().is_ok() {}
@@ -518,7 +518,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
         Some((200, 300))
     );
     assert!(
-        !session.represented_is_resting_like_cpp(),
+        !rep_is_resting(&session),
         "C++ HandleMoveWorldportAck calls UpdateZone in SendInitialPacketsAfterAddToMap before later rest-state saves observe flags"
     );
     // Rest effects complete, but this fixture cannot construct the final stat packet.
@@ -556,7 +556,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
     let mut send_rx = Some(send_rx);
     for disconnected in [false, true] {
         assert!(update_zone_no_rest_pkt(&mut session, 20, 20));
-        assert!(session.represented_is_resting_like_cpp());
+        assert!(rep_is_resting(&session));
         if disconnected {
             drop(send_rx.take());
         }
@@ -571,7 +571,7 @@ async fn world_port_response_recomputes_destination_rest_state_post_add_like_cpp
             crate::session::hub_ref(&session).player_zone_area_like_cpp(),
             Some((200, 300))
         );
-        assert!(!session.represented_is_resting_like_cpp());
+        assert!(!rep_is_resting(&session));
         assert!(zone_authority_complete());
         assert!(
             wow_world_instances::take_player_deferred_rest_flag_update_dirty_like_cpp(&mut session)
@@ -805,7 +805,7 @@ async fn set_taxi_benchmark_mode_sets_and_clears_player_flag_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 9010);
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map_for_misc_test(
         &canonical,
@@ -820,14 +820,14 @@ async fn set_taxi_benchmark_mode_sets_and_clears_player_flag_like_cpp() {
     enable.flush_bits();
     enable.reset_read();
     set_taxi_benchmark_mode(&mut session, enable).await;
-    assert!(session.represented_taxi_benchmark_mode_like_cpp());
+    assert!(rep_taxi_benchmark_mode(&session));
 
     let mut disable = WorldPacket::new_empty();
     disable.write_bit(false);
     disable.flush_bits();
     disable.reset_read();
     set_taxi_benchmark_mode(&mut session, disable).await;
-    assert!(!session.represented_taxi_benchmark_mode_like_cpp());
+    assert!(!rep_taxi_benchmark_mode(&session));
 }
 
 #[tokio::test]
@@ -835,5 +835,5 @@ async fn set_taxi_benchmark_mode_short_packet_does_not_change_flag_like_cpp() {
     let (mut session, _send_rx) = make_session();
     set_taxi_benchmark_mode(&mut session, WorldPacket::from_bytes(&[])).await;
 
-    assert!(!session.represented_taxi_benchmark_mode_like_cpp());
+    assert!(!rep_taxi_benchmark_mode(&session));
 }
