@@ -166,7 +166,7 @@ fn isolated_admitted_execution_delivers_only_after_every_guard_is_released_like_
     let respawn_db_mutation_order: crate::SharedRespawnDbMutationOrderLikeCpp =
         Arc::new(Mutex::new(()));
     let lease = f6_8d2_lease_like_cpp();
-    let mut outcome = run_isolated_admitted_creature_execution_for_tick_like_cpp(
+    let outcome = run_isolated_admitted_creature_execution_for_tick_like_cpp(
         &plan,
         &canonical,
         &lease,
@@ -325,7 +325,7 @@ fn isolated_admitted_execution_refuses_a_recreated_incarnation_like_cpp() {
     let respawn_db_mutation_order: crate::SharedRespawnDbMutationOrderLikeCpp =
         Arc::new(Mutex::new(()));
     let lease = f6_8d2_lease_like_cpp();
-    let mut outcome = run_isolated_admitted_creature_execution_for_tick_like_cpp(
+    let outcome = run_isolated_admitted_creature_execution_for_tick_like_cpp(
         &plan,
         &canonical,
         &lease,

@@ -4,7 +4,6 @@
 
 use crate::*;
 
-use super::*;
 use std::sync::{Mutex, MutexGuard};
 
 static TEST_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
