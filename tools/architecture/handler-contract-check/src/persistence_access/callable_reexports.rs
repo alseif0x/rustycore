@@ -208,34 +208,58 @@ pub(super) fn resolve_local_callable_imports<V: Clone + PartialEq>(
                 .iter()
                 .filter_map(|(export, _)| (!export.ends_with('*')).then_some(export.clone())),
         );
+        // Preserve first-seen alias order because first-match wins when two
+        // aliases produce the same imported key in the same pass.
+        let mut seen_aliases = BTreeSet::new();
+        let unique_aliases = aliases
+            .iter()
+            .filter(|(export, source)| seen_aliases.insert((export.as_str(), source.as_str())))
+            .collect::<Vec<_>>();
+        let mut frontier: Option<BTreeMap<String, V>> = None;
         for _ in 0..=aliases.len() {
-            let before = registry.clone();
-            for (export, source) in aliases {
+            let mut additions: Vec<(String, V)> = Vec::new();
+            let source_map: &BTreeMap<String, V> = frontier.as_ref().unwrap_or(registry);
+            for (export, source) in &unique_aliases {
                 if let (Some(export), Some(source)) =
                     (export.strip_suffix('*'), source.strip_suffix('*'))
                 {
-                    for (name, value) in &before {
+                    for (name, value) in source_map.range::<str, _>((
+                        std::ops::Bound::Included(source),
+                        std::ops::Bound::Unbounded,
+                    )) {
                         // A glob imports immediate names, not every descendant
                         // function. Recursing through prefixes also invents an
                         // unbounded tests::tests::... tree for `use super::*`.
-                        if let Some(suffix) = name.strip_prefix(source)
-                            && !suffix.contains("::")
-                        {
+                        let Some(suffix) = name.strip_prefix(source) else {
+                            break;
+                        };
+                        if !suffix.contains("::") {
                             let imported = format!("{export}{suffix}");
-                            if !explicit.contains(&imported) {
-                                registry.entry(imported).or_insert_with(|| value.clone());
+                            if !explicit.contains(&imported) && !registry.contains_key(&imported) {
+                                additions.push((imported, value.clone()));
                             }
                         }
                     }
-                } else if let Some(value) = before.get(source) {
-                    registry
-                        .entry(export.clone())
-                        .or_insert_with(|| value.clone());
+                } else if !registry.contains_key(export.as_str())
+                    && let Some(value) = source_map.get(source.as_str())
+                {
+                    additions.push((export.clone(), value.clone()));
                 }
             }
-            if registry == &before {
+            if additions.is_empty() {
                 break;
             }
+            let mut next_frontier = BTreeMap::new();
+            for (imported, value) in additions {
+                if !registry.contains_key(&imported) {
+                    registry.insert(imported.clone(), value.clone());
+                    next_frontier.insert(imported, value);
+                }
+            }
+            if next_frontier.is_empty() {
+                break;
+            }
+            frontier = Some(next_frontier);
         }
     }
 }

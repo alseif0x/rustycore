@@ -52,15 +52,10 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
         BTreeMap::<(String, PersistenceSourceClass), BTreeSet<String>>::new();
     let mut named_type_registries =
         BTreeMap::<(String, PersistenceSourceClass), BTreeMap<String, VariableInfo>>::new();
+    let ordered_blocks = package_blocks(&ordered);
     for _ in 0..=ordered.len() {
         let mut next = named_type_registries.clone();
-        let mut package_start = 0;
-        while package_start < ordered.len() {
-            let package = ordered[package_start].package;
-            let package_end = ordered[package_start..]
-                .iter()
-                .position(|source| source.package != package)
-                .map_or(ordered.len(), |offset| package_start + offset);
+        for &(package, block) in &ordered_blocks {
             // Sources for a package are contiguous. Build the same views the
             // former refreshed global caches exposed at this point in the
             // package order, then share them across this package's sources.
@@ -69,7 +64,7 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
             // its block, including when the dependency graph contains cycles.
             let (package_named_type_info, package_workspace_named_type_info) =
                 package_named_type_info_snapshot(&next, dependencies, package);
-            for source in &ordered[package_start..package_end] {
+            for source in block {
                 let Ok(syntax) = syn::parse_file(source.source) else {
                     continue;
                 };
@@ -108,7 +103,6 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
                     );
                 }
             }
-            package_start = package_end;
         }
         let converged = next == named_type_registries;
         named_type_registries = next;
@@ -121,76 +115,77 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
     let mut local_callable_imports = BTreeMap::new();
     let mut public_named_type_paths =
         BTreeMap::<(String, PersistenceSourceClass), BTreeSet<String>>::new();
-    let initial_named_type_workspace_cache =
-        workspace_named_type_info_cache(&named_type_registries, dependencies);
-    let initial_named_type_package_cache = package_named_type_info_cache(&named_type_registries);
-    for source in &ordered {
-        let Ok(syntax) = syn::parse_file(source.source) else {
-            continue;
-        };
-        let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
-        for source_class in [
-            PersistenceSourceClass::Production,
-            PersistenceSourceClass::TestFixture,
-        ] {
-            if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+    for &(package, block) in &ordered_blocks {
+        let (package_named_type_info, package_workspace_named_type_info) =
+            package_named_type_info_snapshot(&named_type_registries, dependencies, package);
+        for source in block {
+            let Ok(syntax) = syn::parse_file(source.source) else {
                 continue;
+            };
+            let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
+            for source_class in [
+                PersistenceSourceClass::Production,
+                PersistenceSourceClass::TestFixture,
+            ] {
+                if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+                    continue;
+                }
+                let key = (source.package.to_owned(), source_class);
+                let mut base = ModuleSymbols::for_package(source.package);
+                base.named_type_info = package_named_type_info
+                    .get(&source_class)
+                    .expect("package local named types were initialized")
+                    .clone();
+                base.workspace_named_type_info = package_workspace_named_type_info
+                    .get(&source_class)
+                    .expect("package workspace named types were initialized")
+                    .clone();
+                base.dependency_crate_aliases = dependency_aliases
+                    .get(&key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                let symbols = collect_module_symbols(
+                    &syntax.items,
+                    Some(&base),
+                    source.package,
+                    source.module,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                );
+                collect_public_callable_reexports(
+                    &syntax.items,
+                    &symbols,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                    callable_reexports.entry(key.clone()).or_default(),
+                );
+                collect_local_callable_imports(
+                    &syntax.items,
+                    &symbols,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                    local_callable_imports.entry(key.clone()).or_default(),
+                );
+                collect_free_functions(
+                    &syntax.items,
+                    &symbols.module_path,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                    free_function_registries.entry(key.clone()).or_default(),
+                );
+                collect_public_named_type_paths(
+                    &syntax.items,
+                    &symbols,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                    public_named_type_paths.entry(key).or_default(),
+                );
             }
-            let key = (source.package.to_owned(), source_class);
-            let mut base = ModuleSymbols::for_package(source.package);
-            base.named_type_info = initial_named_type_package_cache
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.workspace_named_type_info = initial_named_type_workspace_cache
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.dependency_crate_aliases = dependency_aliases
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            let symbols = collect_module_symbols(
-                &syntax.items,
-                Some(&base),
-                source.package,
-                source.module,
-                &cfg,
-                source_class,
-                &mut errors,
-            );
-            collect_public_callable_reexports(
-                &syntax.items,
-                &symbols,
-                &cfg,
-                source_class,
-                &mut errors,
-                callable_reexports.entry(key.clone()).or_default(),
-            );
-            collect_local_callable_imports(
-                &syntax.items,
-                &symbols,
-                &cfg,
-                source_class,
-                &mut errors,
-                local_callable_imports.entry(key.clone()).or_default(),
-            );
-            collect_free_functions(
-                &syntax.items,
-                &symbols.module_path,
-                &cfg,
-                source_class,
-                &mut errors,
-                free_function_registries.entry(key.clone()).or_default(),
-            );
-            collect_public_named_type_paths(
-                &syntax.items,
-                &symbols,
-                &cfg,
-                source_class,
-                &mut errors,
-                public_named_type_paths.entry(key).or_default(),
-            );
         }
     }
     let sqlx_namespace_registries = resolve_public_sqlx_namespace_reexports(&callable_reexports);
@@ -210,9 +205,6 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
         &mut named_type_registries,
         &mut public_named_type_paths,
     );
-    let named_type_workspace_cache =
-        workspace_named_type_info_cache(&named_type_registries, dependencies);
-    let named_type_package_cache = package_named_type_info_cache(&named_type_registries);
     let mut trait_registries =
         BTreeMap::<(String, PersistenceSourceClass), TraitSignatureRegistry>::new();
     let mut function_registries =
@@ -255,250 +247,254 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
     // Free functions get the same canonical-path treatment: a qualified call
     // such as `crate::factory::database()` must resolve its return flow no
     // matter which file declares the function.
-    for source in &ordered {
-        let Ok(syntax) = syn::parse_file(source.source) else {
-            continue;
-        };
-        let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
-        for source_class in [
-            PersistenceSourceClass::Production,
-            PersistenceSourceClass::TestFixture,
-        ] {
-            if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+    for &(package, block) in &ordered_blocks {
+        let (package_named_type_info, package_workspace_named_type_info) =
+            package_named_type_info_snapshot(&named_type_registries, dependencies, package);
+        for source in block {
+            let Ok(syntax) = syn::parse_file(source.source) else {
                 continue;
-            }
-            let mut base = ModuleSymbols::for_package(source.package);
-            base.named_type_info = named_type_package_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.workspace_named_type_info = named_type_workspace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.dependency_crate_aliases = dependency_aliases
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.workspace_sqlx_namespaces = sqlx_namespace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
-            let mut symbols = collect_module_symbols(
-                &syntax.items,
-                Some(&base),
-                source.package,
-                source.module,
-                &cfg,
-                source_class,
-                &mut errors,
-            );
-            collect_nested_trait_returns(
-                &syntax.items,
-                &symbols.module_path.clone(),
-                &cfg,
-                source_class,
-                &mut symbols,
-                &mut errors,
-            );
-            let function_registry = function_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            let module_prefix = symbols.module_path.join("::");
-            let item_value_registry = item_value_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            collect_nested_item_values(
-                &syntax.items,
-                &symbols.module_path,
-                source.package,
-                &cfg,
-                source_class,
-                &symbols,
-                item_value_registry,
-                &mut errors,
-            );
-            let macro_registry = macro_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for (name, targets) in &symbols.persistence_macros {
-                macro_registry
-                    .entry(name.clone())
-                    .or_default()
-                    .extend(targets.iter().copied());
-            }
-            for (name, info) in symbols.function_returns.iter() {
-                let canonical = if module_prefix.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{module_prefix}::{name}")
-                };
-                function_registry.entry(canonical).or_default().union(info);
-            }
-            let function_mutable_write_registry = function_mutable_write_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for (name, effects) in &symbols.function_mutable_writes {
-                let canonical = if module_prefix.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{module_prefix}::{name}")
-                };
-                let target = function_mutable_write_registry
-                    .entry(canonical)
+            };
+            let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
+            for source_class in [
+                PersistenceSourceClass::Production,
+                PersistenceSourceClass::TestFixture,
+            ] {
+                if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+                    continue;
+                }
+                let mut base = ModuleSymbols::for_package(source.package);
+                base.named_type_info = package_named_type_info
+                    .get(&source_class)
+                    .expect("package local named types were initialized")
+                    .clone();
+                base.workspace_named_type_info = package_workspace_named_type_info
+                    .get(&source_class)
+                    .expect("package workspace named types were initialized")
+                    .clone();
+                base.dependency_crate_aliases = dependency_aliases
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.workspace_sqlx_namespaces = sqlx_namespace_cache
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
+                let mut symbols = collect_module_symbols(
+                    &syntax.items,
+                    Some(&base),
+                    source.package,
+                    source.module,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                );
+                collect_nested_trait_returns(
+                    &syntax.items,
+                    &symbols.module_path.clone(),
+                    &cfg,
+                    source_class,
+                    &mut symbols,
+                    &mut errors,
+                );
+                let function_registry = function_registries
+                    .entry((source.package.to_owned(), source_class))
                     .or_default();
-                for (index, info) in effects {
-                    target.entry(*index).or_default().union(info);
-                }
-            }
-            let function_generic_registry = function_generic_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for (name, generic_params) in symbols.function_generic_params.iter() {
-                let canonical = if module_prefix.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{module_prefix}::{name}")
-                };
-                function_generic_registry
-                    .entry(canonical)
-                    .or_insert_with(|| generic_params.clone());
-            }
-            let function_generic_input_registry = function_generic_input_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for (name, input_params) in symbols.function_generic_input_params.iter() {
-                let canonical = if module_prefix.is_empty() {
-                    name.clone()
-                } else {
-                    format!("{module_prefix}::{name}")
-                };
-                function_generic_input_registry
-                    .entry(canonical)
-                    .or_insert_with(|| input_params.clone());
-            }
-            let registry = trait_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for (key, info) in symbols.trait_method_returns.iter() {
-                registry.0.entry(key.clone()).or_default().union(info);
-            }
-            for (trait_path, supertraits) in symbols.trait_supertraits.iter() {
-                registry
-                    .1
-                    .entry(trait_path.clone())
-                    .or_default()
-                    .extend(supertraits.iter().cloned());
-            }
-            for (trait_path, generic_params) in symbols.trait_generic_params.iter() {
-                registry
-                    .2
-                    .entry(trait_path.clone())
-                    .or_insert_with(|| generic_params.clone());
-            }
-            for (key, generic_params) in symbols.trait_method_generic_params.iter() {
-                registry
-                    .3
-                    .entry(key.clone())
-                    .or_insert_with(|| generic_params.clone());
-            }
-            for (key, input_params) in symbols.trait_method_generic_input_params.iter() {
-                registry
-                    .4
-                    .entry(key.clone())
-                    .or_insert_with(|| input_params.clone());
-            }
-            // Inherent (non-trait) impl methods also get a package-wide
-            // registry keyed by canonical owner path, so a call like
-            // `factory.make()` resolves when the impl lives in another module.
-            let method_registry = method_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, trait_name, method), info) in symbols.method_returns.iter() {
-                if trait_name.is_some() {
-                    continue;
-                }
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                method_registry
-                    .entry((canonical_owner, method.clone()))
-                    .or_default()
-                    .union(info);
-            }
-            let mutable_receiver_registry = method_mutable_receiver_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, trait_name, method), info) in &symbols.method_mutable_receivers {
-                if trait_name.is_some() {
-                    continue;
-                }
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                mutable_receiver_registry
-                    .entry((canonical_owner, method.clone()))
-                    .or_default()
-                    .union(info);
-            }
-            let mutable_write_registry = method_mutable_write_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, trait_name, method), effects) in &symbols.method_mutable_writes {
-                if trait_name.is_some() {
-                    continue;
-                }
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                let target = mutable_write_registry
-                    .entry((canonical_owner, method.clone()))
+                let module_prefix = symbols.module_path.join("::");
+                let item_value_registry = item_value_registries
+                    .entry((source.package.to_owned(), source_class))
                     .or_default();
-                for (index, info) in effects {
-                    target.entry(*index).or_default().union(info);
+                collect_nested_item_values(
+                    &syntax.items,
+                    &symbols.module_path,
+                    source.package,
+                    &cfg,
+                    source_class,
+                    &symbols,
+                    item_value_registry,
+                    &mut errors,
+                );
+                let macro_registry = macro_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for (name, targets) in &symbols.persistence_macros {
+                    macro_registry
+                        .entry(name.clone())
+                        .or_default()
+                        .extend(targets.iter().copied());
                 }
-            }
-            let method_generic_registry = method_generic_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, trait_name, method), generic_params) in
-                symbols.method_generic_params.iter()
-            {
-                if trait_name.is_some() {
-                    continue;
+                for (name, info) in symbols.function_returns.iter() {
+                    let canonical = if module_prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{module_prefix}::{name}")
+                    };
+                    function_registry.entry(canonical).or_default().union(info);
                 }
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                method_generic_registry
-                    .entry((canonical_owner, method.clone()))
-                    .or_insert_with(|| generic_params.clone());
-            }
-            let method_generic_input_registry = method_generic_input_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, trait_name, method), input_params) in
-                symbols.method_generic_input_params.iter()
-            {
-                if trait_name.is_some() {
-                    continue;
+                let function_mutable_write_registry = function_mutable_write_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for (name, effects) in &symbols.function_mutable_writes {
+                    let canonical = if module_prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{module_prefix}::{name}")
+                    };
+                    let target = function_mutable_write_registry
+                        .entry(canonical)
+                        .or_default();
+                    for (index, info) in effects {
+                        target.entry(*index).or_default().union(info);
+                    }
                 }
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                method_generic_input_registry
-                    .entry((canonical_owner, method.clone()))
-                    .or_insert_with(|| input_params.clone());
+                let function_generic_registry = function_generic_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for (name, generic_params) in symbols.function_generic_params.iter() {
+                    let canonical = if module_prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{module_prefix}::{name}")
+                    };
+                    function_generic_registry
+                        .entry(canonical)
+                        .or_insert_with(|| generic_params.clone());
+                }
+                let function_generic_input_registry = function_generic_input_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for (name, input_params) in symbols.function_generic_input_params.iter() {
+                    let canonical = if module_prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{module_prefix}::{name}")
+                    };
+                    function_generic_input_registry
+                        .entry(canonical)
+                        .or_insert_with(|| input_params.clone());
+                }
+                let registry = trait_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for (key, info) in symbols.trait_method_returns.iter() {
+                    registry.0.entry(key.clone()).or_default().union(info);
+                }
+                for (trait_path, supertraits) in symbols.trait_supertraits.iter() {
+                    registry
+                        .1
+                        .entry(trait_path.clone())
+                        .or_default()
+                        .extend(supertraits.iter().cloned());
+                }
+                for (trait_path, generic_params) in symbols.trait_generic_params.iter() {
+                    registry
+                        .2
+                        .entry(trait_path.clone())
+                        .or_insert_with(|| generic_params.clone());
+                }
+                for (key, generic_params) in symbols.trait_method_generic_params.iter() {
+                    registry
+                        .3
+                        .entry(key.clone())
+                        .or_insert_with(|| generic_params.clone());
+                }
+                for (key, input_params) in symbols.trait_method_generic_input_params.iter() {
+                    registry
+                        .4
+                        .entry(key.clone())
+                        .or_insert_with(|| input_params.clone());
+                }
+                // Inherent (non-trait) impl methods also get a package-wide
+                // registry keyed by canonical owner path, so a call like
+                // `factory.make()` resolves when the impl lives in another module.
+                let method_registry = method_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, trait_name, method), info) in symbols.method_returns.iter() {
+                    if trait_name.is_some() {
+                        continue;
+                    }
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    method_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_default()
+                        .union(info);
+                }
+                let mutable_receiver_registry = method_mutable_receiver_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, trait_name, method), info) in &symbols.method_mutable_receivers {
+                    if trait_name.is_some() {
+                        continue;
+                    }
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    mutable_receiver_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_default()
+                        .union(info);
+                }
+                let mutable_write_registry = method_mutable_write_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, trait_name, method), effects) in &symbols.method_mutable_writes {
+                    if trait_name.is_some() {
+                        continue;
+                    }
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    let target = mutable_write_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_default();
+                    for (index, info) in effects {
+                        target.entry(*index).or_default().union(info);
+                    }
+                }
+                let method_generic_registry = method_generic_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, trait_name, method), generic_params) in
+                    symbols.method_generic_params.iter()
+                {
+                    if trait_name.is_some() {
+                        continue;
+                    }
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    method_generic_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_insert_with(|| generic_params.clone());
+                }
+                let method_generic_input_registry = method_generic_input_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, trait_name, method), input_params) in
+                    symbols.method_generic_input_params.iter()
+                {
+                    if trait_name.is_some() {
+                        continue;
+                    }
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    method_generic_input_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_insert_with(|| input_params.clone());
+                }
             }
         }
     }
@@ -605,79 +601,83 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
     // Once the first pass has the complete trait-return registry, revisit
     // impls so associated bindings can instantiate inherited default method
     // returns and publish them under the concrete receiver package-wide.
-    for source in &ordered {
-        let Ok(syntax) = syn::parse_file(source.source) else {
-            continue;
-        };
-        let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
-        for source_class in [
-            PersistenceSourceClass::Production,
-            PersistenceSourceClass::TestFixture,
-        ] {
-            if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+    for &(package, block) in &ordered_blocks {
+        let (package_named_type_info, package_workspace_named_type_info) =
+            package_named_type_info_snapshot(&named_type_registries, dependencies, package);
+        for source in block {
+            let Ok(syntax) = syn::parse_file(source.source) else {
                 continue;
-            }
-            let mut base = ModuleSymbols::for_package(source.package);
-            base.named_type_info = named_type_package_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.workspace_named_type_info = named_type_workspace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.dependency_crate_aliases = dependency_aliases
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.workspace_sqlx_namespaces = sqlx_namespace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
-            let registry_key = (source.package.to_owned(), source_class);
-            base.trait_method_returns = trait_method_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.trait_supertraits = trait_supertrait_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.trait_generic_params = trait_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.trait_method_generic_params = trait_method_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            base.trait_method_generic_input_params = trait_method_generic_input_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            let symbols = collect_module_symbols(
-                &syntax.items,
-                Some(&base),
-                source.package,
-                source.module,
-                &cfg,
-                source_class,
-                &mut errors,
-            );
-            let module_prefix = symbols.module_path.join("::");
-            let method_registry = method_registries
-                .entry((source.package.to_owned(), source_class))
-                .or_default();
-            for ((owner, _, method), info) in &symbols.method_returns {
-                let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
-                    owner.clone()
-                } else {
-                    format!("{module_prefix}::{owner}")
-                };
-                method_registry
-                    .entry((canonical_owner, method.clone()))
-                    .or_default()
-                    .union(info);
+            };
+            let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
+            for source_class in [
+                PersistenceSourceClass::Production,
+                PersistenceSourceClass::TestFixture,
+            ] {
+                if !source_class_allows(source_class, &cfg, &[], &mut errors, "source file") {
+                    continue;
+                }
+                let mut base = ModuleSymbols::for_package(source.package);
+                base.named_type_info = package_named_type_info
+                    .get(&source_class)
+                    .expect("package local named types were initialized")
+                    .clone();
+                base.workspace_named_type_info = package_workspace_named_type_info
+                    .get(&source_class)
+                    .expect("package workspace named types were initialized")
+                    .clone();
+                base.dependency_crate_aliases = dependency_aliases
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.workspace_sqlx_namespaces = sqlx_namespace_cache
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
+                let registry_key = (source.package.to_owned(), source_class);
+                base.trait_method_returns = trait_method_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.trait_supertraits = trait_supertrait_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.trait_generic_params = trait_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.trait_method_generic_params = trait_method_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                base.trait_method_generic_input_params = trait_method_generic_input_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                let symbols = collect_module_symbols(
+                    &syntax.items,
+                    Some(&base),
+                    source.package,
+                    source.module,
+                    &cfg,
+                    source_class,
+                    &mut errors,
+                );
+                let module_prefix = symbols.module_path.join("::");
+                let method_registry = method_registries
+                    .entry((source.package.to_owned(), source_class))
+                    .or_default();
+                for ((owner, _, method), info) in &symbols.method_returns {
+                    let canonical_owner = if module_prefix.is_empty() || owner.contains("::") {
+                        owner.clone()
+                    } else {
+                        format!("{module_prefix}::{owner}")
+                    };
+                    method_registry
+                        .entry((canonical_owner, method.clone()))
+                        .or_default()
+                        .union(info);
+                }
             }
         }
     }
@@ -791,183 +791,188 @@ pub(crate) fn inventory_persistence_accesses_with_dependencies(
         |provider_root, key| format!("{provider_root}::{key}"),
         |_, _, value| value.clone(),
     );
-    for source in ordered {
-        if source.classification.is_empty()
-            || source.package.is_empty()
-            || source.module.is_empty()
-            || source.source_path.is_empty()
-        {
-            errors.push(
-                "persistence source classification/package/module/path must be non-empty"
-                    .to_owned(),
-            );
-            continue;
-        }
-        if !seen_mounts.insert((
-            source.package,
-            source.module,
-            source.source_path,
-            source.inherited_cfg,
-        )) {
-            errors.push(format!(
-                "duplicate classified persistence source mount {} {} {}",
-                source.package, source.module, source.source_path
-            ));
-            continue;
-        }
-        let syntax = match syn::parse_file(source.source) {
-            Ok(syntax) => syntax,
-            Err(error) => {
+    for &(package, block) in &ordered_blocks {
+        let (package_named_type_info, package_workspace_named_type_info) =
+            package_named_type_info_snapshot(&named_type_registries, dependencies, package);
+        for &source in block {
+            if source.classification.is_empty()
+                || source.package.is_empty()
+                || source.module.is_empty()
+                || source.source_path.is_empty()
+            {
+                errors.push(
+                    "persistence source classification/package/module/path must be non-empty"
+                        .to_owned(),
+                );
+                continue;
+            }
+            if !seen_mounts.insert((
+                source.package,
+                source.module,
+                source.source_path,
+                source.inherited_cfg,
+            )) {
                 errors.push(format!(
-                    "cannot parse persistence source {}: {error}",
+                    "duplicate classified persistence source mount {} {} {}",
+                    source.package, source.module, source.source_path
+                ));
+                continue;
+            }
+            let syntax = match syn::parse_file(source.source) {
+                Ok(syntax) => syntax,
+                Err(error) => {
+                    errors.push(format!(
+                        "cannot parse persistence source {}: {error}",
+                        source.source_path
+                    ));
+                    continue;
+                }
+            };
+            let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
+            let production = cfg_context_allows_production(&cfg, &[]);
+            let test = cfg_context_allows_test(&cfg, &[]);
+            let (production, test) = match (production, test) {
+                (Ok(production), Ok(test)) => (production, test),
+                (production, test) => {
+                    if let Err(error) = production {
+                        errors.push(format!(
+                            "invalid file cfg (production) in persistence source {}: {error}",
+                            source.source_path
+                        ));
+                    }
+                    if let Err(error) = test {
+                        errors.push(format!(
+                            "invalid file cfg (test) in persistence source {}: {error}",
+                            source.source_path
+                        ));
+                    }
+                    continue;
+                }
+            };
+            if !production && !test {
+                errors.push(format!(
+                    "persistence source {} is unreachable in both production and test cfg",
                     source.source_path
                 ));
                 continue;
             }
-        };
-        let cfg = extend_cfg_context(source.inherited_cfg, &syntax.attrs);
-        let production = cfg_context_allows_production(&cfg, &[]);
-        let test = cfg_context_allows_test(&cfg, &[]);
-        let (production, test) = match (production, test) {
-            (Ok(production), Ok(test)) => (production, test),
-            (production, test) => {
-                if let Err(error) = production {
-                    errors.push(format!(
-                        "invalid file cfg (production) in persistence source {}: {error}",
-                        source.source_path
-                    ));
+            for source_class in [
+                PersistenceSourceClass::Production,
+                PersistenceSourceClass::TestFixture,
+            ] {
+                let enabled = match source_class {
+                    PersistenceSourceClass::Production => production,
+                    PersistenceSourceClass::TestFixture => test,
+                };
+                if !enabled {
+                    continue;
                 }
-                if let Err(error) = test {
-                    errors.push(format!(
-                        "invalid file cfg (test) in persistence source {}: {error}",
-                        source.source_path
-                    ));
-                }
-                continue;
+                let mut package_symbols = ModuleSymbols::for_package(source.package);
+                package_symbols.workspace_free_functions = free_function_cache
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
+                package_symbols.named_type_info = package_named_type_info
+                    .get(&source_class)
+                    .expect("package local named types were initialized")
+                    .clone();
+                package_symbols.workspace_named_type_info = package_workspace_named_type_info
+                    .get(&source_class)
+                    .expect("package workspace named types were initialized")
+                    .clone();
+                package_symbols.dependency_crate_aliases = dependency_aliases
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.workspace_sqlx_namespaces = sqlx_namespace_cache
+                    .get(&(source.package.to_owned(), source_class))
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
+                let registry_key = (source.package.to_owned(), source_class);
+                package_symbols.trait_method_returns = trait_method_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.trait_supertraits = trait_supertrait_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.trait_generic_params = trait_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.trait_method_generic_params = trait_method_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.trait_method_generic_input_params =
+                    trait_method_generic_input_registry_cache
+                        .get(&registry_key)
+                        .cloned()
+                        .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_function_returns = function_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_function_mutable_writes =
+                    function_mutable_write_registry_cache
+                        .get(&registry_key)
+                        .cloned()
+                        .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_function_generic_params = function_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_function_generic_input_params =
+                    function_generic_input_registry_cache
+                        .get(&registry_key)
+                        .cloned()
+                        .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_method_returns = method_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_method_mutable_receivers =
+                    method_mutable_receiver_registry_cache
+                        .get(&registry_key)
+                        .cloned()
+                        .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_method_mutable_writes = method_mutable_write_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_method_generic_params = method_generic_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_method_generic_input_params =
+                    method_generic_input_registry_cache
+                        .get(&registry_key)
+                        .cloned()
+                        .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_item_values = item_value_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                package_symbols.package_persistence_macros = macro_registry_cache
+                    .get(&registry_key)
+                    .cloned()
+                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
+                analyze_module_items(
+                    &syntax.items,
+                    RecordContext {
+                        classification: source.classification,
+                        source_class,
+                        package: source.package,
+                        module: source.module,
+                        source: source.source_path,
+                    },
+                    Some(&package_symbols),
+                    cfg.clone(),
+                    &mut accumulator,
+                    &mut errors,
+                );
             }
-        };
-        if !production && !test {
-            errors.push(format!(
-                "persistence source {} is unreachable in both production and test cfg",
-                source.source_path
-            ));
-            continue;
-        }
-        for source_class in [
-            PersistenceSourceClass::Production,
-            PersistenceSourceClass::TestFixture,
-        ] {
-            let enabled = match source_class {
-                PersistenceSourceClass::Production => production,
-                PersistenceSourceClass::TestFixture => test,
-            };
-            if !enabled {
-                continue;
-            }
-            let mut package_symbols = ModuleSymbols::for_package(source.package);
-            package_symbols.workspace_free_functions = free_function_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
-            package_symbols.named_type_info = named_type_package_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.workspace_named_type_info = named_type_workspace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.dependency_crate_aliases = dependency_aliases
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.workspace_sqlx_namespaces = sqlx_namespace_cache
-                .get(&(source.package.to_owned(), source_class))
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeSet::new()));
-            let registry_key = (source.package.to_owned(), source_class);
-            package_symbols.trait_method_returns = trait_method_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.trait_supertraits = trait_supertrait_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.trait_generic_params = trait_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.trait_method_generic_params = trait_method_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.trait_method_generic_input_params =
-                trait_method_generic_input_registry_cache
-                    .get(&registry_key)
-                    .cloned()
-                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_function_returns = function_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_function_mutable_writes = function_mutable_write_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_function_generic_params = function_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_function_generic_input_params =
-                function_generic_input_registry_cache
-                    .get(&registry_key)
-                    .cloned()
-                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_method_returns = method_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_method_mutable_receivers =
-                method_mutable_receiver_registry_cache
-                    .get(&registry_key)
-                    .cloned()
-                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_method_mutable_writes = method_mutable_write_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_method_generic_params = method_generic_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_method_generic_input_params =
-                method_generic_input_registry_cache
-                    .get(&registry_key)
-                    .cloned()
-                    .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_item_values = item_value_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            package_symbols.package_persistence_macros = macro_registry_cache
-                .get(&registry_key)
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::new(BTreeMap::new()));
-            analyze_module_items(
-                &syntax.items,
-                RecordContext {
-                    classification: source.classification,
-                    source_class,
-                    package: source.package,
-                    module: source.module,
-                    source: source.source_path,
-                },
-                Some(&package_symbols),
-                cfg.clone(),
-                &mut accumulator,
-                &mut errors,
-            );
         }
     }
     if errors.is_empty() {

@@ -34,36 +34,21 @@ pub(super) fn workspace_named_type_info(
     workspace
 }
 
-pub(super) fn workspace_named_type_info_cache(
-    registries: &BTreeMap<(String, PersistenceSourceClass), BTreeMap<String, VariableInfo>>,
-    dependencies: &WorkspaceDependencyAliases,
-) -> BTreeMap<(String, PersistenceSourceClass), std::sync::Arc<BTreeMap<String, VariableInfo>>> {
-    dependencies
-        .production
-        .iter()
-        .map(|(package, aliases)| {
-            let roots = aliases.values().cloned().collect();
-            (
-                (package.clone(), PersistenceSourceClass::Production),
-                std::sync::Arc::new(workspace_named_type_info(
-                    registries,
-                    PersistenceSourceClass::Production,
-                    &roots,
-                )),
-            )
-        })
-        .chain(dependencies.test.iter().map(|(package, aliases)| {
-            let roots = aliases.values().cloned().collect();
-            (
-                (package.clone(), PersistenceSourceClass::TestFixture),
-                std::sync::Arc::new(workspace_named_type_info(
-                    registries,
-                    PersistenceSourceClass::TestFixture,
-                    &roots,
-                )),
-            )
-        }))
-        .collect()
+pub(super) fn package_blocks<'a>(
+    ordered: &'a [ClassifiedPersistenceSource<'a>],
+) -> Vec<(&'a str, &'a [ClassifiedPersistenceSource<'a>])> {
+    let mut blocks = Vec::new();
+    let mut start = 0;
+    while start < ordered.len() {
+        let package = ordered[start].package;
+        let end = ordered[start..]
+            .iter()
+            .position(|source| source.package != package)
+            .map_or(ordered.len(), |offset| start + offset);
+        blocks.push((package, &ordered[start..end]));
+        start = end;
+    }
+    blocks
 }
 
 pub(super) fn dependency_sorted_packages(
@@ -99,15 +84,6 @@ pub(super) fn dependency_sorted_packages(
         ordered.push(package);
     }
     ordered
-}
-
-pub(super) fn package_named_type_info_cache(
-    registries: &BTreeMap<(String, PersistenceSourceClass), BTreeMap<String, VariableInfo>>,
-) -> BTreeMap<(String, PersistenceSourceClass), std::sync::Arc<BTreeMap<String, VariableInfo>>> {
-    registries
-        .iter()
-        .map(|(key, info)| (key.clone(), std::sync::Arc::new(info.clone())))
-        .collect()
 }
 
 /// Snapshot only the named-type views read while analyzing one package block.
@@ -1136,26 +1112,63 @@ pub(super) fn resolve_local_free_function_imports(
             continue;
         };
         let registry = std::sync::Arc::make_mut(cache);
+        let mut glob_aliases = Vec::new();
+        let mut exact_aliases = Vec::new();
+        for (export, source) in aliases {
+            if let (Some(export), Some(source)) =
+                (export.strip_suffix('*'), source.strip_suffix('*'))
+            {
+                glob_aliases.push((export, source));
+            } else {
+                exact_aliases.push((export.as_str(), source.as_str()));
+            }
+        }
+        glob_aliases.sort_unstable();
+        glob_aliases.dedup();
+        exact_aliases.sort_unstable();
+        exact_aliases.dedup();
+
+        // Pass 0 queries prefix ranges on `registry`; subsequent passes query
+        // only the newly inserted frontier from the previous pass so the fixed
+        // point is identical without cloning the whole set on every pass.
+        let mut frontier: Option<BTreeSet<String>> = None;
         for _ in 0..=aliases.len() {
-            let before = registry.clone();
-            for (export, source) in aliases {
-                if let (Some(export), Some(source)) =
-                    (export.strip_suffix('*'), source.strip_suffix('*'))
-                {
-                    for name in &before {
-                        if let Some(suffix) = name.strip_prefix(source)
-                            && !suffix.contains("::")
-                        {
-                            registry.insert(format!("{export}{suffix}"));
+            let mut additions = Vec::new();
+            let source_set: &BTreeSet<String> = frontier.as_ref().unwrap_or(registry);
+            for &(export, source) in &glob_aliases {
+                for name in source_set.range::<str, _>((
+                    std::ops::Bound::Included(source),
+                    std::ops::Bound::Unbounded,
+                )) {
+                    let Some(suffix) = name.strip_prefix(source) else {
+                        break;
+                    };
+                    if !suffix.contains("::") {
+                        let imported = format!("{export}{suffix}");
+                        if !registry.contains(&imported) {
+                            additions.push(imported);
                         }
                     }
-                } else if before.contains(source) {
-                    registry.insert(export.clone());
                 }
             }
-            if registry == &before {
+            for &(export, source) in &exact_aliases {
+                if source_set.contains(source) && !registry.contains(export) {
+                    additions.push(export.to_owned());
+                }
+            }
+            if additions.is_empty() {
                 break;
             }
+            let mut next_frontier = BTreeSet::new();
+            for item in additions {
+                if registry.insert(item.clone()) {
+                    next_frontier.insert(item);
+                }
+            }
+            if next_frontier.is_empty() {
+                break;
+            }
+            frontier = Some(next_frontier);
         }
     }
 }
