@@ -144,7 +144,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         let mut pending = request(player_guid, 59_200 + suffix);
         pending.spell_id = DEAD_CAST_ID;
         assert!(crate::player_cast::request(&mut session, pending));
-        session.tick_pending_spell_cast_request_like_cpp().await;
+        s14::tick_cast(&mut session).await;
 
         let frames = drain_frames(&send_rx);
         assert_eq!(frames.len(), 2, "client mapping then one CheckCast result");
@@ -258,7 +258,7 @@ async fn world_dead_caster_allow_dead_self_res_uses_actual_map_spellinfo_key() {
     let mut pending = request(player_guid, 59_401);
     pending.spell_id = DEAD_CAST_ID;
     assert!(crate::player_cast::request(&mut session, pending));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let active = active_spell_cast_snapshot(&session)
         .expect("AllowWhileDead admits the timed normal SelfRes cast");

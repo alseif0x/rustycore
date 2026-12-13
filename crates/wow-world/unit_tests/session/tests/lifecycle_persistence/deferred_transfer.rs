@@ -194,7 +194,7 @@ async fn exercise(
     } else {
         for _ in 0..2 {
             assert_eq!(
-                session.save_current_player_to_db_like_cpp().await,
+                s14::save_player(&mut session).await,
                 PlayerSaveOutcomeLikeCpp::Deferred
             );
         }
@@ -313,7 +313,7 @@ async fn exercise(
     );
     if cancel || matches!(outcome, PersistenceOutcomeLikeCpp::Unknown { .. }) {
         assert_eq!(
-            session.save_current_player_to_db_like_cpp().await,
+            s14::save_player(&mut session).await,
             PlayerSaveOutcomeLikeCpp::Quarantined
         );
         assert_eq!(
@@ -336,14 +336,10 @@ async fn exercise(
     }
     if matches!(outcome, PersistenceOutcomeLikeCpp::Failed { .. }) {
         session.set_player_save_interval_ms_like_cpp(100);
-        session
-            .process_pending_periodic_player_save_like_cpp()
-            .await;
+        s14::process_pending_periodic_player_save_like_cpp(&mut session).await;
         assert_eq!(port.character_saves().len(), 1, "no every-tick retry");
         session.lifecycle.update_player_save_timer_like_cpp(100);
-        session
-            .process_pending_periodic_player_save_like_cpp()
-            .await;
+        s14::process_pending_periodic_player_save_like_cpp(&mut session).await;
         assert_eq!(
             port.character_saves().len(),
             2,
@@ -440,7 +436,7 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
     update_player_teleport_state(&mut session, |s| s.far_pending = true);
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         PlayerSaveOutcomeLikeCpp::Deferred
     );
     update_player_teleport_state(&mut session, |s| s.far_pending = false);
@@ -456,7 +452,7 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
             .unwrap();
     }));
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(
@@ -464,7 +460,7 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
         Some(true)
     );
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(
@@ -481,7 +477,7 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     update_player_teleport_state(&mut session, |s| s.far_pending = true);
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         PlayerSaveOutcomeLikeCpp::Deferred
     );
     update_player_teleport_state(&mut session, |s| s.far_pending = false);
@@ -490,7 +486,7 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
         .durable_loot_money_persistence_tracker_like_cpp()
         .clone();
     let lock = tracker.lock_money_mutation_like_cpp().await;
-    let mut save = Box::pin(session.save_current_player_to_db_like_cpp());
+    let mut save = Box::pin(s14::save_player(&mut session));
     use std::future::Future;
     assert!(
         std::future::poll_fn(|cx| std::task::Poll::Ready(save.as_mut().poll(cx).is_pending()))
@@ -505,7 +501,7 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
         Some(true)
     );
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(port.character_saves().len(), 1);

@@ -315,11 +315,7 @@ async fn alter_appearance_without_barber_chair_sends_not_on_chair_like_cpp() {
         read_barber_shop_result(send_rx.try_recv().unwrap()),
         BARBER_SHOP_RESULT_NOT_ON_CHAIR_LIKE_CPP
     );
-    assert!(
-        session
-            .represented_alter_appearance_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s14::represented_alter_appearance_requests_like_cpp(&session).is_empty());
 }
 #[tokio::test]
 async fn set_player_declined_names_without_runtime_sends_error_like_cpp() {

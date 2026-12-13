@@ -17,26 +17,11 @@
 use std::future::Future;
 
 mod deferred;
-#[cfg(test)]
-#[path = "../../../unit_tests/session/lifecycle/persistence/fixture_tests.rs"]
-mod fixture_tests;
 pub use deferred::PlayerSaveOutcomeLikeCpp;
-// The ownerless fixture oracle is World-test evidence only: production captures
-// through the lifecycle coordinator's canonical owner.
-#[cfg(test)]
-mod prepared;
 
-#[cfg(test)]
-use tracing::{info, warn};
-#[cfg(test)]
-use wow_persistence::{
-    PlayerCharacterCommittedGroupsLikeCpp, PlayerCharacterSaveRequestLikeCpp,
-    PlayerTutorialsSaveLikeCpp,
-};
-
-#[cfg(test)]
-use super::super::PlayerSaveToDbSnapshotLikeCpp;
 use super::super::{ExclusivePlayerMoneyPersistenceLikeCpp, WorldSession};
+#[cfg(test)]
+use wow_persistence::PlayerCharacterCommittedGroupsLikeCpp;
 
 impl WorldSession {
     pub(crate) async fn await_exclusive_player_money_transaction_outcome_like_cpp<F>(
@@ -61,18 +46,6 @@ impl WorldSession {
                 operation,
             )
             .await
-    }
-
-    /// Existing ownerless/fixture regressions drive the moved coordinator through
-    /// the same entry point as the production callers.
-    #[cfg(test)]
-    pub(crate) async fn save_current_player_to_db_like_cpp(&mut self) -> PlayerSaveOutcomeLikeCpp {
-        let generators = crate::handlers::test_support::session_shim_helpers_12::id_gens(self);
-        wow_world_lifecycle::save_current_player_to_db_with_generator_like_cpp(
-            self,
-            generators.item.as_ref(),
-        )
-        .await
     }
 }
 
@@ -182,8 +155,9 @@ impl wow_world_lifecycle::PlayerSaveHostLikeCpp for WorldSession {
         if self.core.player_handle_like_cpp.is_some() {
             return None;
         }
-        let prepared_save = self.prepare_player_save_like_cpp(now_unix_secs)?;
-        let prepared::SavedPlayerReceipt::Fixture {
+        let prepared_save =
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(self, now_unix_secs)?;
+        let crate::handlers::test_support::session_shim_helpers_14::SavedPlayerReceipt::Fixture {
             expected,
             tutorials,
         } = prepared_save.receipt
@@ -206,8 +180,12 @@ impl wow_world_lifecycle::PlayerSaveHostLikeCpp for WorldSession {
         receipt: wow_world_lifecycle::OwnerlessPlayerSaveReceiptLikeCpp,
         committed: &PlayerCharacterCommittedGroupsLikeCpp,
     ) {
-        let groups = prepared::committed_groups_like_cpp(&receipt.expected, committed);
-        self.mark_current_player_save_to_db_committed_like_cpp(&groups);
+        let groups =
+            crate::handlers::test_support::session_shim_helpers_14::committed_groups_like_cpp(
+                &receipt.expected,
+                committed,
+            );
+        crate::handlers::test_support::session_save_fixture_helpers::mark_current_player_save_to_db_committed_like_cpp(self, &groups);
         let _ = receipt.tutorials;
     }
 }

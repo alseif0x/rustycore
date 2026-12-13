@@ -234,7 +234,7 @@ fn reset_seasonal_missing_event_leaves_changed_false_like_cpp() {
 #[test]
 fn reset_seasonal_preexisting_empty_bucket_is_preserved_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.seed_empty_seasonal_event_bucket_like_cpp(7);
+    s14::seed_empty_seasonal_event_bucket_like_cpp(&mut session, 7);
     s11::set_seasonal_quest_changed_like_cpp_for_test(&mut session, true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);

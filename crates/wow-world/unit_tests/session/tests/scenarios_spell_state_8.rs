@@ -148,14 +148,15 @@ fn represented_mounted_aura_toggles_mount_flag_like_cpp() {
             flags_c: 0,
         },
     ])));
-    session.set_vehicle_template_store(Arc::new(
-        wow_data::VehicleTemplateStoreLikeCpp::from_entries([(
+    s14::set_vehicle_template_store(
+        &mut session,
+        Arc::new(wow_data::VehicleTemplateStoreLikeCpp::from_entries([(
             1234,
             wow_entities::VehicleTemplate {
                 despawn_delay_ms: 2500,
             },
-        )]),
-    ));
+        )])),
+    );
     session.set_vehicle_accessory_store(Arc::new(
         wow_data::VehicleAccessoryStoreLikeCpp::from_parts(
             std::iter::empty::<(u64, Vec<wow_entities::VehicleAccessory>)>(),

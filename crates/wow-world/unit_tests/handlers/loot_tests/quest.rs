@@ -15,7 +15,7 @@ async fn failed_quest_bound_loot_persistence_rolls_back_credit_and_claim_like_cp
     let quest_id = 8_336;
     install_quest_bound_loot_objective_like_cpp(&mut first, quest_id, 25, 5, 6);
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), false);
 
     loot_item(
         &mut first,

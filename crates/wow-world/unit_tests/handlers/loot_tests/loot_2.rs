@@ -381,7 +381,7 @@ async fn remote_master_loot_command_transports_and_commits_claim_like_cpp() {
     };
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, entry.item_id, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let player_registry = Arc::new(PlayerRegistry::default());
     let (registry_send_tx, _registry_send_rx) = flume::bounded(8);
     let mut second_info = broadcast_info(second_guid, registry_send_tx);
@@ -440,7 +440,7 @@ async fn remote_roll_winner_command_transports_and_commits_claim_like_cpp() {
     };
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, entry.item_id, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let player_registry = Arc::new(PlayerRegistry::default());
     let (registry_send_tx, _registry_send_rx) = flume::bounded(8);
     let mut second_info = broadcast_info(second_guid, registry_send_tx);
@@ -529,9 +529,9 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
 
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, entry.item_id, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let commit_gate = Arc::new(tokio::sync::Notify::new());
-    second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
+    s14::set_loot_item_store_test_commit_gate_like_cpp(&mut second, Arc::clone(&commit_gate));
 
     let mut request = Box::pin(req_remote_loot_winner_store(
         &first,

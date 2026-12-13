@@ -238,26 +238,3 @@ impl InventoryStorageMoveHostLikeCpp for WorldSession {
         wow_world_inventory::record_represented_avg_equipped_item_level_update_like_cpp(self);
     }
 }
-
-#[cfg(test)]
-impl WorldSession {
-    /// Test entry point for the moved plan composition. The production caller is
-    /// the application owner through the host seam above.
-    pub(crate) fn plan_inventory_storage_move_like_cpp(
-        &self,
-        source_bag: u8,
-        source_slot: u8,
-        destination_bag: u8,
-        destination_slot: u8,
-        target: InventoryStorageTargetLikeCpp,
-    ) -> Option<Result<InventoryStorageMovePlanLikeCpp, InventoryResult>> {
-        <WorldSession as InventoryStorageMoveHostLikeCpp>::storage_move_plan_like_cpp(
-            self,
-            source_bag,
-            source_slot,
-            destination_bag,
-            destination_slot,
-            target,
-        )
-    }
-}

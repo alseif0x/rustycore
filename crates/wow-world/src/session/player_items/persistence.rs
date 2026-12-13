@@ -5,16 +5,7 @@
 
 use super::*;
 
-impl WorldSession {
-    #[cfg(test)]
-    pub(crate) fn set_loot_item_store_test_commit_gate_like_cpp(
-        &mut self,
-        gate: Arc<tokio::sync::Notify>,
-    ) {
-        self.loot
-            .set_loot_item_store_test_commit_gate_like_cpp(gate);
-    }
-}
+impl WorldSession {}
 
 impl crate::session::InventoryCxRef<'_> {
     pub(crate) fn item_template_addon_catalog_persistence_port_like_cpp(

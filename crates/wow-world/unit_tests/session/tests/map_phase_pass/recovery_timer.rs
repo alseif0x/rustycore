@@ -65,8 +65,7 @@ fn logged_in_recovery_session_at(
             .expect("the test starts an admitted map tick");
         (plan.epoch_like_cpp(), plan.effective_diff_ms())
     };
-    let map_admission = session
-        .current_map_phase_admission_for_test_like_cpp(81, 17, diff_ms)
+    let map_admission = s14::map_phase_adm(&session, 81, 17, diff_ms)
         .expect("the active Player has a map admission");
     let admission = PlayerRecoveryAdmission {
         coordinator_id: map_admission.coordinator_id,
@@ -111,7 +110,7 @@ async fn run_world_request(session: &mut WorldSession, diff_ms: u32) {
         .session_phase_receiver_like_cpp()
         .try_recv()
         .unwrap();
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     let pending_finalization = session
         .run_requested_session_phase_like_cpp(request, &catalogs)
         .await;
@@ -145,7 +144,7 @@ async fn run_recovery_request(
         .session_phase_receiver_like_cpp()
         .try_recv()
         .unwrap();
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     let pending_finalization = session
         .run_requested_session_phase_like_cpp(request, &catalogs)
         .await;
@@ -310,7 +309,7 @@ async fn recovery_waits_for_periodic_save_before_later_player_work() {
             .session_phase_receiver_like_cpp()
             .try_recv()
             .unwrap();
-        let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+        let catalogs = s14::handler_catalogs(&session);
         let mut recovery =
             Box::pin(session.run_requested_session_phase_like_cpp(request, &catalogs));
         tokio::select! {

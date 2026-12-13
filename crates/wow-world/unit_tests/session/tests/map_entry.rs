@@ -237,9 +237,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         assert!(output.is_empty());
     }
-    let save = session
-        .prepare_player_save_like_cpp(0)
-        .expect("coherent source can be saved");
+    let save = s14::prep_save(&mut session, 0).expect("coherent source can be saved");
     assert_eq!(save.header.map_id, 0);
     assert_eq!(save.header.position, source);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
@@ -252,7 +250,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
             .relocate(Position::new(f32::NAN, 2.0, 3.0, 0.5))
     })
     .unwrap();
-    assert!(session.prepare_player_save_like_cpp(0).is_none());
+    assert!(s14::prep_save(&mut session, 0).is_none());
 }
 
 #[tokio::test]

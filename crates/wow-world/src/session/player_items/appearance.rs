@@ -18,13 +18,4 @@ impl WorldSession {
     pub fn set_transmog_set_item_store(&mut self, store: Arc<TransmogSetItemStore>) {
         self.catalogs.transmog_set_item_store = Some(store);
     }
-    #[cfg(test)]
-    pub(crate) fn represented_alter_appearance_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedAlterAppearanceLikeCpp] {
-        &self
-            .fixtures
-            .presentation
-            .represented_alter_appearance_requests_like_cpp
-    }
 }

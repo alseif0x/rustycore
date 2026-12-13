@@ -17,8 +17,6 @@ use wow_handler::PacketUpdatePhase;
 use wow_world_application::{ResurrectionOperationCatalogs, run_logout_timer_with_catalogs};
 
 use super::super::{SessionHandlerCatalogsLikeCpp, SessionState, WorldSession};
-#[cfg(test)]
-use crate::session::mailbox::MapPhaseAdmissionLikeCpp;
 use crate::session::mailbox::{
     PendingWorldPhaseFinalizationLikeCpp, PlayerRecoveryReply, RunMapPhasePassLikeCppCommand,
     RunMapPhasePassResultLikeCpp, RunWorldPhasePassLikeCppRequest, RunWorldPhasePassResultLikeCpp,
@@ -112,39 +110,6 @@ impl WorldSession {
             }
         }
         self.process_ready_character_rename_callbacks_like_cpp();
-    }
-
-    /// Freeze this session's current identity the way the canonical tick does
-    /// at the split, for regressions that then change one fact and observe the
-    /// refusal.
-    #[cfg(test)]
-    pub(crate) fn current_map_phase_admission_for_test_like_cpp(
-        &self,
-        coordinator_id: u64,
-        tick_epoch: u64,
-        diff_ms: u32,
-    ) -> Option<MapPhaseAdmissionLikeCpp> {
-        let guid = self.player_guid()?;
-        let registration = self
-            .player_registry()?
-            .session_phase_address_like_cpp(guid)?
-            .registration();
-        let handle = self.core.player_handle_like_cpp?;
-        let manager = self.core.canonical_map_manager.as_ref()?;
-        let manager = manager.lock().ok()?;
-        let (map_key, residence_revision) =
-            manager.player_active_residence_revision_like_cpp(handle)?;
-        Some(MapPhaseAdmissionLikeCpp {
-            coordinator_id,
-            tick_epoch,
-            phase: PacketUpdatePhase::Map,
-            registration,
-            handle,
-            map_key,
-            map_incarnation: manager.map_incarnation_like_cpp(map_key)?,
-            residence_revision,
-            diff_ms,
-        })
     }
 }
 

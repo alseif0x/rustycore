@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use wow_constants::ClientOpcodes;
 use wow_packet::WorldPacket;
 use wow_packet::packets::character::CharCustomize;
@@ -60,7 +61,7 @@ async fn dispatch_registered_character(
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == opcode)
         .expect("registered character handler");
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     (entry.handler)(session, &catalogs, pkt).await;
 }
 

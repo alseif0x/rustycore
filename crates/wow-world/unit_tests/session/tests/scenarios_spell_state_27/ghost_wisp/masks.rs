@@ -295,9 +295,7 @@ async fn loaded_wisp_transform_without_recalculation_uses_stored_amount() {
     assert_eq!(wisp.effect_mask, 0b100);
     assert_eq!(wisp.represented_effect_amounts[0].amount, 17);
     assert_eq!(player_display(&fixture), 1_825);
-    let saved_wisp = fixture
-        .session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    let saved_wisp = s14::prep_save(&mut fixture.session, 1_700_000_000)
         .expect("canonical full-save owner")
         .request
         .ghost_wisp
@@ -351,9 +349,7 @@ async fn loaded_wisp_transform_with_recalculation_uses_base_and_clears_runtime_b
     .expect("canonical Player");
     assert_eq!(metadata.recalculate_mask, 0);
     assert_eq!(metadata.base_amounts, [(2, -1)]);
-    let saved_wisp = fixture
-        .session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    let saved_wisp = s14::prep_save(&mut fixture.session, 1_700_000_000)
         .expect("canonical full-save owner")
         .request
         .ghost_wisp
@@ -414,9 +410,7 @@ async fn selected_loader_normalizes_raw_mask_and_recaptures_the_normalized_key()
     assert_eq!(loaded_effects.len(), 1);
     assert_eq!(loaded_effects[0].0, 0b001);
 
-    let families = fixture
-        .session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    let families = s14::prep_save(&mut fixture.session, 1_700_000_000)
         .expect("canonical full-save owner")
         .request
         .ghost_wisp

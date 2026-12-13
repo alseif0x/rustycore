@@ -941,9 +941,7 @@ async fn periodic_player_save_defers_while_teleport_pending_like_cpp() {
     ));
     session.lifecycle.update_player_save_timer_like_cpp(100);
 
-    session
-        .process_pending_periodic_player_save_like_cpp()
-        .await;
+    s14::process_pending_periodic_player_save_like_cpp(&mut session).await;
 
     assert!(
         session.lifecycle.pending_periodic_player_save_like_cpp(),

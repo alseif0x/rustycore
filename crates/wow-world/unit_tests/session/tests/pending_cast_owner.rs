@@ -121,9 +121,9 @@ async fn pending_tick_cancels_unknown_spell_from_canonical_owner_once() {
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     request_spell_cast(&mut session, request(guid, 5));
     assert!(send_rx.is_empty());
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(send_rx.try_recv().unwrap(), cancelled(5));
     assert_eq!(pending_cast_snapshot(&session), Some(None));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(send_rx.is_empty());
 }

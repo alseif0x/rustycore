@@ -35,9 +35,8 @@ fn save_request_consumes_frozen_header_without_replaying_or_rereading_runtime() 
         player.unit_mut().set_level(60);
     })
     .unwrap();
-    let request = session
-        .current_player_character_save_request_like_cpp(&snapshot, 123)
-        .unwrap();
+    let request =
+        ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 123).unwrap();
     assert_eq!(
         (
             request.character.level,
@@ -189,7 +188,7 @@ fn save_snapshot_keeps_ghost_health_and_captures_player_death_metadata() {
 
     let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.health, 1, "a C++ ghost saves GetHealth() == 1");
-    let request = session.prepare_player_save_like_cpp(123).unwrap().request;
+    let request = s14::prep_save(&mut session, 123).unwrap().request;
     assert_eq!(request.character.at_login_flags, 0x104);
     assert_eq!(request.character.death_expire_time, 1_700_000_123);
 
@@ -230,7 +229,7 @@ fn canonical_full_save_capture_waits_for_resurrection_ready_phase() {
     .unwrap();
 
     assert!(
-        session.prepare_player_save_like_cpp(123).is_none(),
+        s14::prep_save(&mut session, 123).is_none(),
         "the canonical owner cannot capture while corpse conversion is unresolved"
     );
 
@@ -250,7 +249,7 @@ fn canonical_full_save_capture_waits_for_resurrection_ready_phase() {
     .unwrap();
 
     assert!(
-        session.prepare_player_save_like_cpp(124).is_some(),
+        s14::prep_save(&mut session, 124).is_some(),
         "the existing canonical capture owner permits only the claimed SavingPlayer phase"
     );
 }
@@ -370,7 +369,7 @@ fn save_snapshot_captures_only_dirty_owned_non_buyback_durability_in_guid_order(
     })
     .unwrap();
 
-    let incomplete = session.prepare_player_save_like_cpp(123).unwrap().request;
+    let incomplete = s14::prep_save(&mut session, 123).unwrap().request;
     assert_eq!(
         incomplete.item_durability,
         Some(vec![
@@ -397,7 +396,7 @@ fn save_snapshot_captures_only_dirty_owned_non_buyback_durability_in_guid_order(
             .set_equipment_inventory_authority_complete_like_cpp(true);
     })
     .unwrap();
-    let request = session.prepare_player_save_like_cpp(123).unwrap().request;
+    let request = s14::prep_save(&mut session, 123).unwrap().request;
     assert_eq!(
         request
             .inventory_items

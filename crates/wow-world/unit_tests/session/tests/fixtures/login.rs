@@ -488,7 +488,7 @@ pub(in crate::session::tests) fn install_test_talent_tab_store_like_cpp(
         pet_talent_mask: 0,
         spell_icon_id: 0,
     }]);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(session, 1);
     talent_tabs
 }
 

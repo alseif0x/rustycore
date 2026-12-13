@@ -148,8 +148,7 @@ pub(super) fn insert_sickness_application(
 pub(super) fn capture_sickness(
     session: &mut WorldSession,
 ) -> Option<wow_persistence::PlayerLifecycleAuraSpellSave> {
-    session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    s14::prep_save(session, 1_700_000_000)
         .map(|prepared| prepared.request.resurrection_sickness)
         .flatten()
 }

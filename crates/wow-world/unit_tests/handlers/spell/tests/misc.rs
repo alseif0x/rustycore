@@ -3,6 +3,7 @@
 //! Split out of the inline test module under #624; assertions unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 
 #[tokio::test]
 async fn cancel_channelling_interrupts_matching_player_channel_like_cpp() {
@@ -228,7 +229,7 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_500))
     });
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     assert!(pending_spell_cast(&session).is_none());
     assert_eq!(

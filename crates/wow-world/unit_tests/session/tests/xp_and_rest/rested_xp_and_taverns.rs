@@ -277,7 +277,7 @@ fn negative_rest_rate_is_preserved_and_clamped_by_rest_bonus_like_cpp() {
     let (mut session, _, _) = make_session();
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.set_rested_xp_config_like_cpp(80, -1.0, 1.0, 1.0);
+    s14::set_rested_xp_config_like_cpp(&mut session, 80, -1.0, 1.0, 1.0);
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, false);
@@ -306,7 +306,7 @@ fn rested_xp_uses_configured_max_player_level_like_cpp() {
     let victim = test_creature_guid(88);
     set_loaded_identity(&mut session, 1, 1, 8, 70, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.set_rested_xp_config_like_cpp(70, 1.0, 1.0, 1.0);
+    s14::set_rested_xp_config_like_cpp(&mut session, 70, 1.0, 1.0, 1.0);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
 
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 100.0);
@@ -323,7 +323,7 @@ fn give_xp_uses_active_expansion_max_level_like_cpp() {
         session.core.expansion = expansion;
         set_loaded_identity(&mut session, 1, 1, 8, max_level, 0);
         crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-        session.set_rested_xp_config_like_cpp(80, 1.0, 1.0, 1.0);
+        s14::set_rested_xp_config_like_cpp(&mut session, 80, 1.0, 1.0, 1.0);
 
         assert!(!give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
         assert_eq!(session_player_xp(&session), 0);
@@ -335,7 +335,7 @@ fn active_player_max_level_combines_expansion_and_config_like_cpp() {
     for (expansion, configured, expected) in [(0, 80, 60), (1, 80, 70), (2, 70, 70), (2, 85, 85)] {
         let (mut session, _, _) = make_session();
         session.core.expansion = expansion;
-        session.set_rested_xp_config_like_cpp(configured, 1.0, 1.0, 1.0);
+        s14::set_rested_xp_config_like_cpp(&mut session, configured, 1.0, 1.0, 1.0);
         assert_eq!(
             crate::session::hub_ref(&session).player_active_max_level_like_cpp(),
             expected
@@ -345,7 +345,7 @@ fn active_player_max_level_combines_expansion_and_config_like_cpp() {
 #[test]
 fn scaling_player_level_delta_uses_half_xp_and_compile_time_max_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_rested_xp_config_like_cpp(60, 1.0, 1.0, 1.0);
+    s14::set_rested_xp_config_like_cpp(&mut session, 60, 1.0, 1.0, 1.0);
     set_loaded_identity(&mut session, 1, 1, 8, 79, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(499);
@@ -364,7 +364,7 @@ fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
     session.core.expansion = 2;
     set_loaded_identity(&mut session, 1, 1, 8, 80, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
-    session.set_rested_xp_config_like_cpp(85, 1.0, 1.0, 1.0);
+    s14::set_rested_xp_config_like_cpp(&mut session, 85, 1.0, 1.0, 1.0);
 
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
     assert_eq!(session_player_xp(&session), 50);

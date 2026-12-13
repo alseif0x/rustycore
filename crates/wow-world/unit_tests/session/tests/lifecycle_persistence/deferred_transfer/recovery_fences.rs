@@ -159,7 +159,7 @@ async fn recovery_fences_disconnect_completes_new_postsave_far_transfer_before_s
     let (mut session, input, output) = recovery_handoff_session();
     drop(input);
     drop(output);
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
 
     assert!(
         wow_world_character::finish_worldport_native_before_disconnect_like_cpp(

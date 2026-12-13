@@ -107,6 +107,7 @@ mod test_support;
 pub(crate) use test_support::{
     area_trigger_script_dispatcher_for_test, build_initial_player_for_owner_for_test,
     insert_taxi_node_map_id_for_test, install_detached_canonical_player_from_session_for_test,
+    poll_instance_link_for_test,
 };
 mod trait_configs;
 mod visibility;
@@ -373,7 +374,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(test)]
 use std::{
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
@@ -459,8 +460,7 @@ use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
     ExplorationBaseXpStoreLikeCpp, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
     PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
-    SpellEquippedItemsEntry, SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
-    spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
+    SpellEquippedItemsEntry, SummonPropertiesEntry, spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
 #[cfg(test)]
 use wow_entities::{

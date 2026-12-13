@@ -35,9 +35,9 @@ fn difficulty_mutation_runs_once_on_active_and_detached_owner_before_save_projec
         assert!(manager.try_lock().is_ok());
         assert_eq!(player_difficulty_prefs_snapshot(&session), Some((2, 14, 4)));
         let snapshot = current_player_save_snapshot(&session).unwrap();
-        let request = session
-            .current_player_character_save_request_like_cpp(&snapshot, 123)
-            .unwrap();
+        let request =
+            ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 123)
+                .unwrap();
         assert_eq!(
             (
                 request.character.dungeon_difficulty,

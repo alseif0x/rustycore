@@ -583,7 +583,7 @@ fn gameobject_use_ritual_completes_and_deactivates_like_cpp() {
 #[test]
 fn gameobject_use_ritual_casts_caster_target_spell_at_random_unique_users_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
-    session.seed_represented_runtime_rng_like_cpp(0xA141);
+    s14::seed_represented_runtime_rng_like_cpp(&mut session, 0xA141);
     let player_guid = ObjectGuid::create_player(1, 99);
     let other_player_guid = ObjectGuid::create_player(1, 100);
     let gameobject_guid =

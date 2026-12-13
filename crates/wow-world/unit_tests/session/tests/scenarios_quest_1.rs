@@ -193,7 +193,7 @@ fn can_take_quest_allows_seasonal_when_bucket_missing_or_empty_like_cpp() {
 
     assert!(wow_world_quest::can_take_quest(&session, &quest));
 
-    session.seed_empty_seasonal_event_bucket_like_cpp(9);
+    s14::seed_empty_seasonal_event_bucket_like_cpp(&mut session, 9);
     assert!(wow_world_quest::can_take_quest(&session, &quest));
 }
 #[test]

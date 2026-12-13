@@ -30,8 +30,7 @@ fn start_map_tick(session: &WorldSession) -> u64 {
 }
 
 fn recovery_admission(session: &WorldSession, map_tick_epoch: u64) -> PlayerRecoveryAdmission {
-    let map_admission = session
-        .current_map_phase_admission_for_test_like_cpp(77, 9, 33)
+    let map_admission = s14::map_phase_adm(&session, 77, 9, 33)
         .expect("current canonical player facts are available");
     PlayerRecoveryAdmission {
         coordinator_id: 77,

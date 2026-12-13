@@ -96,7 +96,7 @@ async fn local_disenchant_batch_commits_all_materials_and_original_claim_like_cp
         &mut session,
         Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 70_000)),
     );
-    session.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut session, Arc::clone(&grants), true);
 
     assert!(
         store_direct_disenchant_batch(
@@ -153,7 +153,7 @@ async fn remote_disenchant_batch_uses_one_command_and_commits_all_materials_like
     let materials = represented_disenchant_test_outputs_like_cpp(second_guid, 700);
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, 700, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let player_registry = Arc::new(PlayerRegistry::default());
     let (registry_send_tx, _registry_send_rx) = flume::bounded(8);
     let mut second_info = broadcast_info(second_guid, registry_send_tx);

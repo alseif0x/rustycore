@@ -16,13 +16,13 @@ fn admit_native_death_phase(
         recovery.coordinator_id,
         recovery.tick_epoch
     ));
-    session
-        .current_map_phase_admission_for_test_like_cpp(
-            recovery.coordinator_id,
-            recovery.tick_epoch,
-            recovery.diff_ms,
-        )
-        .unwrap()
+    s14::map_phase_adm(
+        &session,
+        recovery.coordinator_id,
+        recovery.tick_epoch,
+        recovery.diff_ms,
+    )
+    .unwrap()
 }
 
 #[tokio::test]
@@ -74,7 +74,7 @@ async fn native_death_rail_preserves_earlier_nonlethal_presentation_before_letha
         self_share_health_updates: Vec::new(),
     };
     let (response_tx, response_rx) = flume::bounded(1);
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     session
         .run_requested_session_phase_like_cpp(
             SessionPhaseRequestLikeCpp::CommittedCreatureMelee(RunCommittedCreatureMeleeRequest {
@@ -214,7 +214,7 @@ async fn run_native_request(
     permit: Arc<SessionPhasePermitLikeCpp>,
 ) -> NativePlayerDeathReply {
     let (response_tx, response_rx) = flume::bounded(1);
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     let request = SessionPhaseRequestLikeCpp::NativePlayerDeath(RunNativePlayerDeathRequest {
         admission,
         permit,

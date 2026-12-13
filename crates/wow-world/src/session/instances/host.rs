@@ -25,7 +25,9 @@ impl InstanceSessionHostLikeCpp for WorldSession {
         &mut self,
         f: impl FnOnce(&mut wow_entities::PlayerRestState) -> R,
     ) -> Option<R> {
-        WorldSession::mutate_player_rest_state_like_cpp(self, f)
+        crate::handlers::test_support::session_shim_helpers_14::mutate_player_rest_state_like_cpp(
+            self, f,
+        )
     }
     fn send_represented_resting_player_flag_update_like_cpp(&self) -> bool {
         let (state, hub) = crate::session::split_inventory_ref(self);

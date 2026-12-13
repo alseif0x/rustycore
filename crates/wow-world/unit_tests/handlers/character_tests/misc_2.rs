@@ -121,16 +121,16 @@ fn autostore_full_merge_reports_destination_stack_total_like_cpp() {
     );
     insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 709, 7_092, 8);
 
-    let plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            wow_entities::BANK_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Inventory,
-        )
-        .expect("source item")
-        .expect("valid inventory plan");
+    let plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        wow_entities::BANK_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Inventory,
+    )
+    .expect("source item")
+    .expect("valid inventory plan");
 
     assert!(plan.moved_destination.is_none());
     assert_eq!(plan.existing_updates[0].new_count, 10);

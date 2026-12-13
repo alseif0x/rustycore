@@ -626,7 +626,7 @@ fn assert_release_phase_rejects_late_ack_and_full_save(session: &mut WorldSessio
         "late ACK must retain the fence"
     );
     assert!(
-        session.player_save_snapshot_blocked_for_test(1),
+        s14::player_save_snapshot_blocked_for_test(session, 1),
         "a full Player snapshot must remain blocked during release"
     );
 }

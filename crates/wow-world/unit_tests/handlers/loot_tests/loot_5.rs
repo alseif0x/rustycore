@@ -838,7 +838,7 @@ async fn loot_roll_without_canonical_roll_state_returns_silently_like_cpp() {
 async fn set_loot_specialization_matches_cpp_class_validation() {
     let (mut session, send_rx) = make_session_with_send();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_player_class_like_cpp(2);
+    s14::set_player_class_like_cpp(&mut session, 2);
     session.set_chr_specialization_store(Arc::new(ChrSpecializationStore::from_entries([
         ChrSpecializationEntry {
             id: 65,
@@ -870,7 +870,7 @@ async fn set_loot_specialization_matches_cpp_class_validation() {
 #[tokio::test]
 async fn set_loot_specialization_without_loaded_player_is_ignored_like_cpp_status_guard() {
     let (mut session, _send_rx) = make_session_with_send();
-    session.set_player_class_like_cpp(2);
+    s14::set_player_class_like_cpp(&mut session, 2);
     session.set_chr_specialization_store(Arc::new(ChrSpecializationStore::from_entries([
         ChrSpecializationEntry {
             id: 65,

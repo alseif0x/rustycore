@@ -366,7 +366,7 @@ impl wow_world_spell::SpellExecutionHostLikeCpp for WorldSession {
         &mut self,
         mutate: impl FnOnce(&mut wow_entities::PlayerPersistentCapabilityStateLikeCpp) -> R,
     ) -> Option<R> {
-        WorldSession::mutate_player_persistent_capability_state_like_cpp(self, mutate)
+        crate::handlers::test_support::session_shim_helpers_14::mutate_player_persistent_capability_state_like_cpp(self, mutate)
     }
     #[cfg(test)]
     fn set_represented_seer_guid_fixture_like_cpp(&mut self, guid: Option<ObjectGuid>) {

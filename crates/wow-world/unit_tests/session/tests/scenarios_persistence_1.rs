@@ -727,7 +727,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
 
     assert!(set_at_login_flags(&mut session, 0x24));
     assert_eq!(
-        session.mutate_player_persistent_capability_state_like_cpp(|state| {
+        s14::mutate_player_persistent_capability_state_like_cpp(&mut session, |state| {
             state.weapon_proficiency = 0x10;
             state.armor_proficiency = 0x20;
         }),
@@ -764,7 +764,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
     assert_eq!(resolved_at_login_flags(&session), None);
     assert!(!set_at_login_flags(&mut session, 0x2));
     assert_eq!(
-        session.mutate_player_persistent_capability_state_like_cpp(|state| {
+        s14::mutate_player_persistent_capability_state_like_cpp(&mut session, |state| {
             state.weapon_proficiency = 0;
             state.armor_proficiency = 0;
         }),

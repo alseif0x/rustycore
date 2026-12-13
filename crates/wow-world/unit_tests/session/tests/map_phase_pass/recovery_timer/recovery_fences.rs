@@ -233,7 +233,7 @@ async fn recovery_fences_near_transfer_does_not_defer_a_confirmed_recovery_save(
     manager_set_recovery_save_ready(&session, handle);
 
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         crate::session::PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(port.character_save_count(), 1);
@@ -552,7 +552,7 @@ async fn recovery_fences_cancelled_pre_ack_save_stays_held_without_snapshot_retr
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
     manager_set_recovery_save_ready(&session, handle);
 
-    let mut save = Box::pin(session.save_current_player_to_db_like_cpp());
+    let mut save = Box::pin(s14::save_player(&mut session));
     tokio::select! {
         result = tokio::time::timeout(std::time::Duration::from_secs(5), port.wait_for_character_save()) => {
             assert!(result.is_ok(), "the real character save did not reach its controlled port");

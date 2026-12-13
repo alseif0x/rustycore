@@ -69,7 +69,7 @@ async fn a_stored_direct_loot_item_raises_loot_item_once() {
             0, true,
         ));
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
     let probe = install_loot_probe(&mut first);
 
     loot_item(
@@ -98,7 +98,7 @@ async fn an_item_that_could_not_be_stored_raises_no_loot_item() {
             0, true,
         ));
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), false);
     let probe = install_loot_probe(&mut first);
 
     loot_item(

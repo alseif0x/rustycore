@@ -6,6 +6,7 @@
 
 use super::session_shim_helpers_4::session_adventure_map_poi_store;
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use wow_constants::ClientOpcodes;
 use wow_packet::WorldPacket;
 use wow_world_quest::{QuestQueryHandlerCxLikeCpp, RepresentedPendingQuestSharingLikeCpp};
@@ -64,7 +65,7 @@ pub(crate) async fn adv_map_start_quest(session: &mut WorldSession, pkt: WorldPa
 }
 
 pub(crate) async fn qg_status_query(session: &mut WorldSession, pkt: WorldPacket) {
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     wow_world_quest::handle_quest_giver_status_query_with_catalog_like_cpp(
         session,
         catalogs.quest_info.as_ref(),

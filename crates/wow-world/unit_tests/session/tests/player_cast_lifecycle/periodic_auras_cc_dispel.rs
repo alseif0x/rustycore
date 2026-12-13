@@ -365,7 +365,7 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
     dot_req.spell_id = DOT_SPELL_ID;
     dot_req.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, dot_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
 
     let creature_hp = || {
@@ -508,7 +508,7 @@ async fn periodic_dot_hot_energize_leech_pct_and_trigger_spell_ticks() {
     leech_req.spell_id = LEECH_SPELL_ID;
     leech_req.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, leech_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     run_periodic_tick(&mut session, 1_000).await;
     assert_eq!(creature_hp(), 350);
@@ -626,13 +626,13 @@ async fn crowd_control_auras_sync_unit_flags_root_cast_interrupt_overlap_and_dea
     stun_c.spell_id = STUN_AURA_1_ID;
     stun_c.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, stun_c));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let mut root_c = request(player_guid, 11);
     root_c.spell_id = ROOT_AURA_ID;
     root_c.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, root_c));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     {
         let manager = canonical.lock().unwrap();
@@ -654,7 +654,7 @@ async fn crowd_control_auras_sync_unit_flags_root_cast_interrupt_overlap_and_dea
     let mut cast_req = request(player_guid, 12);
     cast_req.spell_id = CAST_TIMED_SPELL_ID;
     assert!(crate::player_cast::request(&mut session, cast_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
 
     insert_player_visible_aura_like_cpp(
@@ -865,7 +865,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     dispel_req.spell_id = DISPEL_MAGIC_SPELL_ID;
     dispel_req.target_guid = player_guid;
     assert!(crate::player_cast::request(&mut session, dispel_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let frames1 = drain_frames(&send_rx);
     let logs1 = find_opcode_frames(&frames1, ServerOpcodes::SpellDispellLog);
@@ -902,7 +902,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     dispel_all_req.spell_id = DISPEL_ALL_SPELL_ID;
     dispel_all_req.target_guid = player_guid;
     assert!(crate::player_cast::request(&mut session, dispel_all_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames2 = drain_frames(&send_rx);
     let logs2 = find_opcode_frames(&frames2, ServerOpcodes::SpellDispellLog);
     assert_eq!(logs2.len(), 1);
@@ -913,7 +913,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     stun_c.spell_id = STUN_AURA_1_ID;
     stun_c.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, stun_c));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     assert!(
         canonical
@@ -933,7 +933,7 @@ async fn dispel_effect_filters_by_dispel_type_all_mask_limit_and_resyncs_cc() {
     dispel_c.spell_id = DISPEL_MAGIC_SPELL_ID;
     dispel_c.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, dispel_c));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let c_frames = drain_frames(&send_rx);
     let c_logs = find_opcode_frames(&c_frames, ServerOpcodes::SpellDispellLog);
     assert_eq!(c_logs.len(), 1);

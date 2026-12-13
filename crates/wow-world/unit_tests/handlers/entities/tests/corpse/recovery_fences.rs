@@ -327,7 +327,7 @@ async fn recovery_fences_registered_near_ack_resumes_ready_to_save_without_repla
         u16::from_le_bytes([packet[0], packet[1]]) == ServerOpcodes::MoveTeleport as u16
     }));
 
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     let registration = crate::session::registry::get_handler(ClientOpcodes::MoveTeleportAck)
         .expect("registered MoveTeleportAck handler");
     let mut ack = WorldPacket::new_empty();

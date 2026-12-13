@@ -90,7 +90,7 @@ async fn full_save_quest_ack_preserves_native_progress_changed_during_commit() {
             })
             .unwrap();
     }));
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     let requests = port.character_saves();
     let wow_persistence::PlayerQuestStatusPersistenceRequestLikeCpp::Save { status, .. } =
         &requests[0].quest_statuses.as_ref().unwrap()[0]
@@ -112,7 +112,7 @@ async fn full_save_quest_ack_preserves_native_progress_changed_during_commit() {
             wow_entities::PlayerQuestStatusSaveTypeLikeCpp::Default
         ))
     );
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     assert_eq!(
         with_owned_player(&session, |p| p
             .gameplay_state()
@@ -141,7 +141,7 @@ async fn full_save_failed_or_unknown_commit_keeps_quest_dirty() {
     ] {
         let (mut session, port) = canonical_session(outcome);
         install_dirty_failed_quest(&mut session);
-        session.save_current_player_to_db_like_cpp().await;
+        s14::save_player(&mut session).await;
         assert_eq!(port.character_saves().len(), 1);
         assert_eq!(
             with_owned_player(&session, |p| p
@@ -188,12 +188,12 @@ async fn full_save_reads_native_map_and_level_despite_stale_session_staging() {
         with_owned_player_mut(&session, |player| player.unit_mut().set_level(73)).unwrap();
         session.core.current_map_id = 1;
         session.fixtures.identity.player_level = 11;
-        let prepared = session.prepare_player_save_like_cpp(123).unwrap();
+        let prepared = s14::prep_save(&mut session, 123).unwrap();
         assert_eq!((prepared.header.map_id, prepared.header.level), (571, 73));
         assert_eq!(prepared.request.character.position.map_id, 571);
         assert_eq!(prepared.request.character.position.instance_id, 43);
         assert_eq!(prepared.request.character.level, 73);
-        session.save_current_player_to_db_like_cpp().await;
+        s14::save_player(&mut session).await;
         let requests = port.character_saves();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].character.position.map_id, 571);
@@ -227,7 +227,7 @@ async fn full_save_ack_cleans_the_reputation_row_the_player_owns_per_list_id() {
         });
     })
     .unwrap();
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     let requests = port.character_saves();
     assert_eq!(requests[0].reputations.len(), 1);
     assert_eq!(requests[0].reputations[0].faction_id, 76);
@@ -269,7 +269,7 @@ async fn full_save_ack_rebases_changed_new_spell_for_the_next_transaction() {
             })
             .unwrap();
     }));
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     assert_eq!(
         with_owned_player(&session, |p| p.gameplay_state().spells.rows_like_cpp()[&10]
             .state),
@@ -294,7 +294,7 @@ async fn full_save_ack_rebases_changed_new_spell_for_the_next_transaction() {
         Some((4, wow_constants::ItemUpdateState::Changed)),
         "full-save acknowledgement does not clear or overwrite item state changed during I/O"
     );
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     let requests = port.character_saves();
     let Some(wow_persistence::PlayerSpellSaveGroupLikeCpp::Complete { rows, .. }) =
         &requests[1].spells
@@ -327,7 +327,7 @@ async fn full_save_rollback_and_unknown_leave_native_dirty_state_and_distinct_fe
         };
         let (mut session, port) = canonical_session(outcome);
         add_dirty_durability_item(&mut session, 30, 6);
-        session.save_current_player_to_db_like_cpp().await;
+        s14::save_player(&mut session).await;
         assert_eq!(port.character_saves().len(), 1);
         assert_eq!(
             port.character_saves()[0]
@@ -366,7 +366,7 @@ async fn full_save_cancellation_keeps_receipt_unapplied_and_quarantines_unknown_
     port.save_pending
         .store(true, std::sync::atomic::Ordering::SeqCst);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    let mut future = Box::pin(session.save_current_player_to_db_like_cpp());
+    let mut future = Box::pin(s14::save_player(&mut session));
     assert!(
         std::future::poll_fn(|cx| std::task::Poll::Ready(future.as_mut().poll(cx).is_pending()))
             .await
@@ -411,7 +411,7 @@ async fn full_save_publishes_pending_durable_item_loot_completion_before_capture
     });
     drop(guard);
 
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
 
     let requests = port.character_saves();
     assert_eq!(requests.len(), 1);
@@ -457,10 +457,9 @@ fn full_save_preparation_is_owned_and_matches_previous_projection_for_loaded_gro
             assert!(remove_current_player_from_map(&mut session));
         }
         let header = current_player_save_snapshot(&session).unwrap();
-        let old = session
-            .current_player_character_save_request_like_cpp(&header, 123)
+        let old = ssf::current_player_character_save_request_like_cpp(&mut session, &header, 123)
             .unwrap();
-        let prepared = session.prepare_player_save_like_cpp(123).unwrap();
+        let prepared = s14::prep_save(&mut session, 123).unwrap();
         assert_eq!(prepared.request, old);
         with_owned_player_mut(&session, |p| {
             p.set_money(p.money() + 1);
@@ -504,7 +503,7 @@ async fn full_save_ack_does_not_clean_a_spell_added_after_capture() {
             })
             .unwrap();
     }));
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
     assert_eq!(port.character_saves().len(), 1);
     with_owned_player(&session, |player| {
         assert_eq!(
@@ -554,7 +553,7 @@ async fn full_save_stale_core_receipt_does_not_acknowledge_retired_handle() {
         *replacement_handle_during_save.lock().unwrap() = Some(replacement_handle);
     }));
 
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
 
     let requests = port.character_saves();
     assert_eq!(requests.len(), 1);

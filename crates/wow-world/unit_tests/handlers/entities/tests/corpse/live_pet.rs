@@ -262,7 +262,7 @@ async fn live_pet_release_cancellation_during_save_retains_pet_and_fences_logout
             .durable_loot_money_persistence_tracker_like_cpp()
             .is_indeterminate_like_cpp()
     );
-    assert!(session.player_save_snapshot_blocked_for_test(1));
+    assert!(s14::player_save_snapshot_blocked_for_test(&mut session, 1));
 }
 
 #[tokio::test]

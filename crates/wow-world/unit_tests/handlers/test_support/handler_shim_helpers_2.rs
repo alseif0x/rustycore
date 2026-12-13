@@ -9,6 +9,7 @@ use super::session_helpers::{
 };
 use super::session_helpers::{bpet_remove_pet_durable, bpet_selection_store};
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use std::sync::Arc;
 
 use tracing::warn;
@@ -234,7 +235,7 @@ async fn dispatch_registered_npc_handler(
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == opcode)
         .expect("registered NPC handler");
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     (entry.handler)(session, &catalogs, pkt).await;
 }
 

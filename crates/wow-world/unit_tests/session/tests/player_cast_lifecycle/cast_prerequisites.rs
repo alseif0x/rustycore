@@ -232,7 +232,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 1, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::OutOfRange as i32)
@@ -249,7 +249,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
             Some(Position::new(35.0, 0.0, 0.0, 0.0))
         )
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::OutOfRange as i32)
@@ -266,7 +266,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, 135, 3, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::OutOfRange as i32),
@@ -278,7 +278,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 4, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
     assert!(find_cast_failed(&frames).is_none());
@@ -294,7 +294,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 5, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::OutOfRange as i32)
@@ -340,7 +340,7 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 10, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let start_frames = drain_frames(&send_rx);
     assert!(has_opcode(&start_frames, ServerOpcodes::SpellStart));
 
@@ -375,7 +375,7 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 11, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
 
     mut_creature(&mut session, target_guid, |c| {
@@ -443,7 +443,7 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 20, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::UnitNotInfront as i32)
@@ -460,7 +460,7 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 21, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
 
@@ -475,7 +475,7 @@ async fn facing_infront_and_boundary_radius_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 22, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
 }
@@ -530,7 +530,7 @@ async fn line_of_sight_blocked_and_ignore_los_attribute_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 30, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::LineOfSight as i32)
@@ -547,7 +547,7 @@ async fn line_of_sight_blocked_and_ignore_los_attribute_like_cpp() {
             Some(Position::new(10.0, 0.0, 0.0, 0.0))
         )
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::LineOfSight as i32)
@@ -558,7 +558,7 @@ async fn line_of_sight_blocked_and_ignore_los_attribute_like_cpp() {
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 32, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
 }
@@ -623,7 +623,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 40, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::Moving as i32)
@@ -634,7 +634,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 41, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
 
     // 3. Timed cast succeeds while moving when SPELL_AURA_CAST_WHILE_WALKING_ALL is active
@@ -664,7 +664,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 42, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(
         &drain_frames(&send_rx),
         ServerOpcodes::SpellStart
@@ -686,7 +686,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 43, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     assert!(active_spell_cast_snapshot(&session).is_some());
 
@@ -829,7 +829,7 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
             &mut session,
             cast_request(player_guid, alive_target, spell_id, id, None)
         ));
-        session.tick_pending_spell_cast_request_like_cpp().await;
+        s14::tick_cast(&mut session).await;
         assert_eq!(
             find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
             Some(expected as i32),
@@ -846,7 +846,7 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
         &mut session,
         cast_request(player_guid, alive_target, SIBLING_SPELL_ID, 55, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
 
     // Clear CC, test dead target -> TargetsDead vs SPELL_ATTR2_ALLOW_DEAD_TARGET
@@ -858,7 +858,7 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
         &mut session,
         cast_request(player_guid, dead_target, PREREQ_SPELL_ID, 56, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::TargetsDead as i32)
@@ -868,7 +868,7 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
         &mut session,
         cast_request(player_guid, dead_target, SIBLING_SPELL_ID, 57, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
 }
 
@@ -956,7 +956,7 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 60, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)),
         Some((
@@ -981,7 +981,7 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 61, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
     let remaining = session
@@ -1014,7 +1014,7 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
         &mut session,
         cast_request(player_guid, target_guid, SIBLING_SPELL_ID, 62, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(
         &drain_frames(&send_rx),
         ServerOpcodes::SpellStart
@@ -1181,14 +1181,14 @@ async fn category_cooldown_charges_and_gcd_not_persisted_as_spell_cooldown_like_
         &mut session,
         cast_request(player_guid, target_guid, cat_spell_a, 70, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
 
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, cat_spell_b, 71, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::NotReady as i32),
@@ -1201,14 +1201,14 @@ async fn category_cooldown_charges_and_gcd_not_persisted_as_spell_cooldown_like_
             &mut session,
             cast_request(player_guid, target_guid, charge_spell, id, None)
         ));
-        session.tick_pending_spell_cast_request_like_cpp().await;
+        s14::tick_cast(&mut session).await;
         assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
     }
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, charge_spell, 74, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         find_cast_failed(&drain_frames(&send_rx)).map(|r| r.0),
         Some(SpellCastResult::NotReady as i32),
@@ -1220,7 +1220,7 @@ async fn category_cooldown_charges_and_gcd_not_persisted_as_spell_cooldown_like_
         &mut session,
         cast_request(player_guid, target_guid, gcd_only_spell, 75, None)
     ));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
     let persisted_gcd = session
         .core
