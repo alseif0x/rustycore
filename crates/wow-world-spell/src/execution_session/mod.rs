@@ -64,6 +64,8 @@ mod class_effects;
 mod completion;
 mod destinations;
 mod execution;
+mod execution_auras;
+mod execution_effects;
 mod execution_support;
 mod farsight;
 mod item_effects;
