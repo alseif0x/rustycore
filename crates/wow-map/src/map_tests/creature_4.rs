@@ -324,3 +324,209 @@ fn unload_grid_refuses_world_creatures_and_active_neighbors_unless_forced() {
     assert_eq!(map.lifecycle().unloads, 1);
     assert_eq!(map.terrain().unloads, vec![(61, 60)]);
 }
+
+#[test]
+fn game_event_change_equip_or_model_two_live_creatures_same_spawn_mutates_equipment_like_cpp() {
+    let mut map = test_map();
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(157, 15701, true)).unwrap(),
+    )
+    .unwrap();
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(157, 15702, true)).unwrap(),
+    )
+    .unwrap();
+
+    let outcome = map.change_game_event_equip_or_model_by_spawn_id_like_cpp(157, 9, 0, false);
+
+    assert_eq!(outcome.indexed_guids, 2);
+    assert_eq!(outcome.live_creatures_mutated, 2);
+    assert_eq!(outcome.equipment_changed, 2);
+    for guid in map.creature_spawn_id_store_guids_like_cpp(157) {
+        let creature = map
+            .map_object_record(guid)
+            .and_then(MapObjectRecord::creature)
+            .unwrap();
+        assert_eq!(creature.equipment_id(), 9);
+    }
+}
+#[test]
+fn spawn_id_store_removing_creatures_prunes_index_and_guard_allows_like_cpp() {
+    let mut map = test_map();
+    let mut store = SpawnStore::new();
+    let group = spawn_group(27, SpawnGroupFlags::NONE);
+    store.add_object_spawn(&spawn_data(SpawnObjectType::Creature, 58, group), |_| false);
+    let first_guid = guid(HighGuid::Creature, 5801);
+    let second_guid = guid(HighGuid::Creature, 5802);
+
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(58, 5801, true)).unwrap(),
+    )
+    .unwrap();
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(58, 5802, true)).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(58), 2);
+    assert!(map.remove_map_object(first_guid).is_some());
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(58), 1);
+
+    let mut blocked_info = respawn_info(SpawnObjectType::Creature, 58, 100);
+    let blocked =
+        map.check_respawn_live_object_guard_like_cpp(&mut blocked_info, &store, false, |_, _| {
+            false
+        });
+    assert_eq!(
+        blocked,
+        CheckRespawnLiveObjectGuardOutcomeLikeCpp::AliveCreatureBlocksRespawn
+    );
+    assert_eq!(blocked_info.respawn_time, 0);
+
+    assert!(map.remove_map_object(second_guid).is_some());
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(58), 0);
+
+    let mut allowed_info = respawn_info(SpawnObjectType::Creature, 58, 100);
+    let allowed =
+        map.check_respawn_live_object_guard_like_cpp(&mut allowed_info, &store, false, |_, _| {
+            false
+        });
+    assert_eq!(allowed, CheckRespawnLiveObjectGuardOutcomeLikeCpp::Allowed);
+    assert_eq!(allowed_info.respawn_time, 100);
+}
+#[test]
+fn spawn_id_store_replacing_same_guid_moves_creature_spawn_id_like_cpp() {
+    let mut map = test_map();
+    let guid = guid(HighGuid::Creature, 5901);
+
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(59, 5901, true)).unwrap(),
+    )
+    .unwrap();
+    let previous = map
+        .insert_map_object_record(
+            MapObjectRecord::new_creature(test_creature_for_spawn(60, 5901, true)).unwrap(),
+        )
+        .unwrap();
+
+    assert!(previous.is_some());
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(59), 0);
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(60), 1);
+    assert_eq!(map.creature_spawn_id_store_guids_like_cpp(60), vec![guid]);
+}
+#[test]
+fn world_object_by_spawn_id_creature_prefers_alive_then_fallback_like_cpp() {
+    let mut map = test_map();
+    let dead_guid = guid(HighGuid::Creature, 7601);
+    let alive_guid = guid(HighGuid::Creature, 7602);
+
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(76, 7601, false)).unwrap(),
+    )
+    .unwrap();
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(76, 7602, true)).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(
+        map.creature_spawn_id_store_guids_like_cpp(76),
+        vec![dead_guid, alive_guid]
+    );
+    assert_eq!(
+        map.get_creature_by_spawn_id_like_cpp(76)
+            .unwrap()
+            .unit()
+            .world()
+            .guid(),
+        alive_guid
+    );
+    assert_eq!(
+        map.get_world_object_by_spawn_id_like_cpp(SpawnObjectType::Creature, 76)
+            .unwrap()
+            .guid(),
+        alive_guid
+    );
+
+    assert!(map.remove_map_object(alive_guid).is_some());
+    assert_eq!(
+        map.get_creature_by_spawn_id_like_cpp(76)
+            .unwrap()
+            .unit()
+            .world()
+            .guid(),
+        dead_guid
+    );
+}
+#[test]
+fn spawn_id_store_dead_creature_indexed_but_does_not_block_like_cpp() {
+    let mut map = test_map();
+    let mut store = SpawnStore::new();
+    let group = spawn_group(29, SpawnGroupFlags::NONE);
+    store.add_object_spawn(&spawn_data(SpawnObjectType::Creature, 62, group), |_| false);
+
+    map.insert_map_object_record(
+        MapObjectRecord::new_creature(test_creature_for_spawn(62, 6201, false)).unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(map.creature_spawn_id_store_count_like_cpp(62), 1);
+    let mut info = respawn_info(SpawnObjectType::Creature, 62, 100);
+    let outcome =
+        map.check_respawn_live_object_guard_like_cpp(&mut info, &store, false, |_, _| false);
+
+    assert_eq!(outcome, CheckRespawnLiveObjectGuardOutcomeLikeCpp::Allowed);
+    assert_eq!(info.respawn_time, 100);
+}
+#[test]
+fn spawn_group_spawn_loaded_grid_creature_and_gameobject_are_planned_but_not_created_like_cpp() {
+    let group = spawn_group(3941, SpawnGroupFlags::NONE);
+    let (group, store) = spawn_group_store(
+        group,
+        vec![
+            spawn_data(
+                SpawnObjectType::Creature,
+                101,
+                SpawnGroupTemplateData::default_group(),
+            ),
+            spawn_data(
+                SpawnObjectType::GameObject,
+                201,
+                SpawnGroupTemplateData::default_group(),
+            ),
+        ],
+    );
+    let mut map = test_map();
+    map.set_spawn_group_inactive_like_cpp(Some(&group));
+    map.load_grid(0.0, 0.0);
+
+    let outcome = map.spawn_group_spawn_like_cpp(Some(&group), false, false, &store);
+
+    assert_eq!(outcome.metadata_entries, 2);
+    assert_eq!(
+        outcome.applied_active_change,
+        Some(SpawnGroupActiveChange::ClearedToggle)
+    );
+    assert_eq!(outcome.blocked_loaded_grid_creature_loads, 1);
+    assert_eq!(outcome.blocked_loaded_grid_gameobject_loads, 1);
+    assert_eq!(outcome.blocked_loaded_grid_spawn_loads, 2);
+    assert_eq!(outcome.executed_loaded_grid_spawns, 0);
+    assert_eq!(outcome.blocked_loaded_grid_spawn_add_to_map, 0);
+    assert_eq!(
+        outcome.load_plans,
+        vec![
+            SpawnGroupSpawnLoadPlanLikeCpp {
+                object_type: SpawnObjectType::Creature,
+                spawn_id: 101,
+                force: false,
+            },
+            SpawnGroupSpawnLoadPlanLikeCpp {
+                object_type: SpawnObjectType::GameObject,
+                spawn_id: 201,
+                force: false,
+            },
+        ]
+    );
+    assert_eq!(map.map_object_count(), 0);
+    assert!(map.is_spawn_group_active_like_cpp(Some(&group)));
+}

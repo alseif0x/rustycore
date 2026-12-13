@@ -302,3 +302,254 @@ fn selected_aura_observers_cover_shared_player_creature_dynamic_and_vehicle_rout
         "a far-sight viewer without a shared-vision edge is selected only while riding"
     );
 }
+
+#[test]
+fn delayed_unit_relocation_visibility_plans_use_cpp_max_visibility_visits() {
+    let mut map = test_map();
+    let source_creature = world_object_with_counter(HighGuid::Creature, 1, 571, 7, false);
+    let source_creature_guid = source_creature.guid();
+    let other_creature = world_object_with_counter(HighGuid::Creature, 2, 571, 7, false);
+    let other_creature_guid = other_creature.guid();
+    let notified_creature = world_object_with_counter(HighGuid::Creature, 3, 571, 7, false);
+    let notified_creature_guid = notified_creature.guid();
+    let player_notify = world_object_with_counter(HighGuid::Player, 4, 571, 7, false);
+    let player_notify_guid = player_notify.guid();
+    let player_normal = world_object_with_counter(HighGuid::Player, 5, 571, 7, false);
+    let player_normal_guid = player_normal.guid();
+    let old_player = guid(HighGuid::Player, 6);
+    let old_creature = guid(HighGuid::Creature, 7);
+
+    let cell = map
+        .add_to_map_like_cpp(AccessorObjectKind::Creature, source_creature)
+        .unwrap()
+        .cell;
+    map.add_to_map_like_cpp(AccessorObjectKind::Creature, other_creature)
+        .unwrap();
+    map.add_to_map_like_cpp(AccessorObjectKind::Creature, notified_creature)
+        .unwrap();
+    map.add_to_map_like_cpp(AccessorObjectKind::Player, player_notify)
+        .unwrap();
+    map.add_to_map_like_cpp(AccessorObjectKind::Player, player_normal)
+        .unwrap();
+    for guid in [
+        source_creature_guid,
+        notified_creature_guid,
+        player_notify_guid,
+    ] {
+        map.entity_world
+            .get_mut(&guid)
+            .unwrap()
+            .object_mut()
+            .object_mut()
+            .add_to_notify(ObjectNotifyFlags::VISIBILITY_CHANGED);
+    }
+
+    let delayed_plan = map.delayed_unit_relocation_for_cells_like_cpp([cell], []);
+    let plans = map.delayed_unit_relocation_visibility_plans_like_cpp(
+        &delayed_plan,
+        [DelayedPlayerRelocationContext {
+            player_guid: player_notify_guid,
+            viewpoint_guid: player_notify_guid,
+            previous_client_guids: vec![old_player, old_creature],
+            relocated_for_ai: true,
+        }],
+        [
+            DelayedCreatureRelocationContext {
+                creature_guid: source_creature_guid,
+                source_creature_alive: true,
+            },
+            DelayedCreatureRelocationContext {
+                creature_guid: notified_creature_guid,
+                source_creature_alive: true,
+            },
+        ],
+    );
+
+    assert_eq!(plans.creature_plans.len(), 2);
+    let source_plan = plans
+        .creature_plans
+        .iter()
+        .find(|plan| plan.creature_guid == source_creature_guid)
+        .unwrap();
+    assert_eq!(source_plan.cell_coord, cell);
+    assert!(
+        source_plan
+            .visibility_plan
+            .player_visibility_updates
+            .contains(&player_normal_guid)
+    );
+    assert!(
+        !source_plan
+            .visibility_plan
+            .player_visibility_updates
+            .contains(&player_notify_guid)
+    );
+    assert!(
+        source_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(source_creature_guid, other_creature_guid))
+    );
+    assert!(
+        source_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(other_creature_guid, source_creature_guid))
+    );
+    assert!(
+        !source_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(notified_creature_guid, source_creature_guid))
+    );
+
+    assert_eq!(plans.player_plans.len(), 1);
+    let player_plan = &plans.player_plans[0];
+    assert_eq!(player_plan.player_guid, player_notify_guid);
+    assert_eq!(player_plan.viewpoint_guid, player_notify_guid);
+    assert!(
+        player_plan
+            .visibility_plan
+            .out_of_range_guids
+            .contains(&old_player)
+    );
+    assert!(
+        player_plan
+            .visibility_plan
+            .out_of_range_guids
+            .contains(&old_creature)
+    );
+    assert!(
+        !player_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(source_creature_guid, player_notify_guid))
+    );
+    assert!(
+        player_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(other_creature_guid, player_notify_guid))
+    );
+    assert!(
+        !player_plan
+            .visibility_plan
+            .ai_relocation_checks
+            .contains(&(notified_creature_guid, player_notify_guid))
+    );
+}
+#[test]
+fn delayed_unit_relocation_visibility_plans_report_missing_player_contexts_like_cpp_gap() {
+    let mut map = test_map();
+    let player = world_object_with_counter(HighGuid::Player, 1, 571, 7, false);
+    let player_guid = player.guid();
+    let cell = map
+        .add_to_map_like_cpp(AccessorObjectKind::Player, player)
+        .unwrap()
+        .cell;
+    map.entity_world
+        .get_mut(&player_guid)
+        .unwrap()
+        .object_mut()
+        .object_mut()
+        .add_to_notify(ObjectNotifyFlags::VISIBILITY_CHANGED);
+
+    let delayed_plan = map.delayed_unit_relocation_for_cells_like_cpp([cell], []);
+    let plans = map.delayed_unit_relocation_visibility_plans_like_cpp(
+        &delayed_plan,
+        std::iter::empty::<DelayedPlayerRelocationContext>(),
+        std::iter::empty::<DelayedCreatureRelocationContext>(),
+    );
+
+    assert!(plans.player_plans.is_empty());
+    assert_eq!(plans.missing_player_contexts, vec![player_guid]);
+}
+#[test]
+fn player_phase_loading_invokes_personal_phase_tracker_before_activation() {
+    let mut store = crate::spawn::SpawnStore::new();
+    let spawn = crate::spawn::SpawnData {
+        object_type: crate::spawn::SpawnObjectType::Creature,
+        spawn_id: 100,
+        map_id: 571,
+        db_data: true,
+        spawn_group: crate::spawn::SpawnGroupTemplateData::default_group(),
+        id: 42,
+        spawn_point: crate::spawn::SpawnPosition::new(0.0, 0.0, 1.0, 2.0),
+        phase_use_flags: 0,
+        phase_id: 9,
+        phase_group: 0,
+        terrain_swap_map: -1,
+        pool_id: 0,
+        spawn_time_secs: 120,
+        spawn_difficulties: vec![1],
+        script_id: 0,
+        string_id: String::new(),
+    };
+    store.add_object_spawn(&spawn, |phase_id| phase_id == 9);
+    let corpses = crate::object_grid_loader::CorpseCellStore::new();
+    let mut loader =
+        crate::object_grid_loader::ObjectGridLoader::new(&store, &corpses, 571, 1, 1, 1);
+    let owner = ObjectGuid::create_player(1, 100);
+    let phase_shift = crate::personal_phase::PhaseShift::new(
+        Some(owner),
+        vec![crate::personal_phase::PhaseRef::new(9, true)],
+    );
+    let mut map = test_map();
+    let cell = cell_from_grid_center(GridCoord::new(32, 32));
+
+    assert!(map.ensure_grid_loaded_for_player_phase(&cell, &phase_shift, &mut loader));
+
+    let grid = map.get_ngrid(GridCoord::new(32, 32)).unwrap();
+    assert_eq!(grid.state(), GridStateKind::Active);
+    assert_eq!(
+        grid.get_grid_type(0, 0)
+            .unwrap()
+            .grid_objects
+            .creatures
+            .len(),
+        1
+    );
+    assert_eq!(map.personal_phase_tracker().tracker_count(), 1);
+}
+#[test]
+fn unload_grid_purges_personal_phase_tracker_before_unloader_like_cpp() {
+    let mut store = crate::spawn::SpawnStore::new();
+    let spawn = crate::spawn::SpawnData {
+        object_type: crate::spawn::SpawnObjectType::Creature,
+        spawn_id: 4183,
+        map_id: 571,
+        db_data: true,
+        spawn_group: crate::spawn::SpawnGroupTemplateData::default_group(),
+        id: 42,
+        spawn_point: crate::spawn::SpawnPosition::new(0.0, 0.0, 1.0, 2.0),
+        phase_use_flags: 0,
+        phase_id: 9,
+        phase_group: 0,
+        terrain_swap_map: -1,
+        pool_id: 0,
+        spawn_time_secs: 120,
+        spawn_difficulties: vec![1],
+        script_id: 0,
+        string_id: String::new(),
+    };
+    store.add_object_spawn(&spawn, |phase_id| phase_id == 9);
+    let corpses = crate::object_grid_loader::CorpseCellStore::new();
+    let mut loader =
+        crate::object_grid_loader::ObjectGridLoader::new(&store, &corpses, 571, 1, 1, 1);
+    let owner = ObjectGuid::create_player(1, 4183);
+    let phase_shift = crate::personal_phase::PhaseShift::new(
+        Some(owner),
+        vec![crate::personal_phase::PhaseRef::new(9, true)],
+    );
+    let mut map = test_map();
+    let coord = GridCoord::new(32, 32);
+    let cell = cell_from_grid_center(coord);
+
+    assert!(map.ensure_grid_loaded_for_player_phase(&cell, &phase_shift, &mut loader));
+    assert_eq!(map.personal_phase_tracker().tracker_count(), 1);
+
+    assert!(map.unload_grid_at(coord, true));
+
+    assert_eq!(map.personal_phase_tracker().tracker_count(), 0);
+    assert!(map.get_ngrid(coord).is_none());
+}

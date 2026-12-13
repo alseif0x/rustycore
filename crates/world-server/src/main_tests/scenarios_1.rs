@@ -1,7 +1,4 @@
-//! Scenarios for [`super`], part 1.
-//!
-//! Split out of main_tests.rs under #628; assertions and registrations are
-//! unchanged and shared fixtures stay in the parent module.
+//! Server scenarios (1) for [`super`] (split from main_tests.rs under #628).
 
 use super::*;
 use wow_world::session::directory::detached_session_phase_rail_like_cpp;

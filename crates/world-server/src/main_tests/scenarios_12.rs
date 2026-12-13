@@ -1,7 +1,4 @@
-//! Scenarios for [`super`], part 12.
-//!
-//! Split out of main_tests.rs under #628; assertions and registrations are
-//! unchanged and shared fixtures stay in the parent module.
+//! Server scenarios (12) for [`super`] (split from main_tests.rs under #628).
 
 use super::*;
 
@@ -699,5 +696,156 @@ fn creature_melee_damage_delivery_routes_only_to_victim_like_cpp() {
     assert!(
         other_rx.try_recv().is_err(),
         "non-victim session is untouched"
+    );
+}
+
+#[test]
+fn persisted_gameobject_restart_timer_respawns_once_and_queues_delete_like_cpp() {
+    let spawn_id = 54_988;
+    let entry = 9_001;
+    let spawn = SpawnData {
+        object_type: SpawnObjectType::GameObject,
+        spawn_id,
+        map_id: 571,
+        db_data: true,
+        spawn_group: SpawnGroupTemplateData::default_group(),
+        id: entry,
+        spawn_point: SpawnPosition::new(0.0, 0.0, 0.0, 0.0),
+        phase_use_flags: 0,
+        phase_id: 0,
+        phase_group: 0,
+        terrain_swap_map: -1,
+        pool_id: 0,
+        spawn_time_secs: 30,
+        spawn_difficulties: vec![0],
+        script_id: 0,
+        string_id: String::new(),
+    };
+    let mut store = SpawnStore::new();
+    store.add_object_spawn(&spawn, |_| false);
+    let metadata = Arc::new(Mutex::new(
+        super::super::spawn_store_loader::CanonicalSpawnMetadataLikeCpp::new(
+            store,
+            BTreeMap::new(),
+        )
+        .with_gameobject_runtime_rows_like_cpp(BTreeMap::from([(
+            spawn_id,
+            super::super::spawn_store_loader::GameObjectSpawnRuntimeRowLikeCpp {
+                spawn_id,
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                anim_progress: 55,
+                state: 1,
+                string_id: "restart-gameobject".to_string(),
+                spawn_time_secs: 30,
+            },
+        )])),
+    ));
+    let mut data = [0; wow_entities::MAX_GAMEOBJECT_DATA];
+    data[11] = 1;
+    let mut caches = empty_loaded_grid_creature_respawn_caches_like_cpp();
+    caches.gameobject_template_store = Arc::new(
+        wow_data::GameObjectTemplateLifecycleStoreLikeCpp::from_templates([
+            wow_data::GameObjectTemplateLifecycleRecordLikeCpp {
+                entry,
+                go_type: wow_entities::GAMEOBJECT_TYPE_GOOBER,
+                display_id: 44,
+                name: "Restart GameObject".to_string(),
+                size: 1.0,
+                data,
+                content_tuning_id: 0,
+                ai_name: String::new(),
+                script_name: String::new(),
+                string_id: String::new(),
+                addon: None,
+            },
+        ]),
+    );
+    let condition_store = Arc::new(ConditionEntriesByTypeStore::default());
+    let map_store = Arc::new(canonical_test_map_store_like_cpp());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("test clock after unix epoch")
+        .as_secs() as i64;
+    let mut snapshot = PersistedRespawnTimesLikeCpp::default();
+    snapshot.push(
+        wow_map::MapKey::new(571, 0),
+        RespawnInfoLikeCpp {
+            object_type: SpawnObjectType::GameObject,
+            spawn_id,
+            entry,
+            respawn_time: now.saturating_sub(1),
+            grid_id: wow_map::compute_grid_coord(0.0, 0.0).get_id(),
+        },
+    );
+    let mut manager = wow_map::MapManager::new(60_000, 1);
+    install_canonical_spawn_group_initializer_like_cpp(
+        &mut manager,
+        Arc::clone(&metadata),
+        Arc::clone(&condition_store),
+        Arc::new(snapshot),
+        Arc::clone(&map_store),
+    );
+    let map = manager.create_world_map(571, 0);
+    assert!(map.map_mut().load_grid(0.0, 0.0));
+    assert_eq!(map.map().map_object_count(), 0);
+
+    let mut scheduler = CanonicalRespawnConditionSchedulerLikeCpp::new(1);
+    let metadata_guard = metadata.lock().unwrap();
+    let summary = canonical_map_update_tick_set_inactive_like_cpp(
+        &mut manager,
+        1,
+        &mut scheduler,
+        &metadata_guard,
+        condition_store.as_ref(),
+        map_store.as_ref(),
+        &caches,
+    )
+    .expect("due persisted GameObject timer must run through ProcessRespawns");
+
+    assert_eq!(summary.respawn_executed_loaded_grid_respawns, 1);
+    assert_eq!(summary.respawn_db_delete_queued, 1);
+    assert_del_respawn_params_like_cpp(
+        &summary.respawn_db_deletes[0].mutation,
+        1,
+        spawn_id,
+        571,
+        0,
+    );
+    assert_eq!(
+        manager
+            .find_map(571, 0)
+            .unwrap()
+            .map()
+            .gameobject_spawn_id_store_count_like_cpp(spawn_id),
+        1
+    );
+    assert_eq!(
+        manager
+            .find_map(571, 0)
+            .unwrap()
+            .map()
+            .get_respawn_time_like_cpp(SpawnObjectType::GameObject, spawn_id),
+        0
+    );
+
+    let second = canonical_map_update_tick_set_inactive_like_cpp(
+        &mut manager,
+        1,
+        &mut scheduler,
+        &metadata_guard,
+        condition_store.as_ref(),
+        map_store.as_ref(),
+        &caches,
+    )
+    .expect("second scheduler tick");
+    assert_eq!(second.respawn_executed_loaded_grid_respawns, 0);
+    assert_eq!(second.respawn_db_delete_queued, 0);
+    assert_eq!(
+        manager
+            .find_map(571, 0)
+            .unwrap()
+            .map()
+            .gameobject_spawn_id_store_count_like_cpp(spawn_id),
+        1
     );
 }
