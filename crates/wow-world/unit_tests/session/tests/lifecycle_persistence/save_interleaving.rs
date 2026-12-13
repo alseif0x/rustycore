@@ -2,6 +2,7 @@
 //! (Player.cpp:20399-20451). Rust's confirmed-COMMIT gate must not consume a later row.
 use super::*;
 use crate::handlers::test_support::session_helpers::begin_durable_item_loot_persistence;
+use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 
 fn new_spell(id: i32) -> wow_entities::PlayerKnownSpellRecord {
     wow_entities::PlayerKnownSpellRecord {
@@ -461,9 +462,7 @@ fn full_save_preparation_is_owned_and_matches_previous_projection_for_loaded_gro
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        let header = session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap();
+        let header = current_player_save_snapshot(&session).unwrap();
         let old = session
             .current_player_character_save_request_like_cpp(&header, 123)
             .unwrap();

@@ -1,6 +1,7 @@
 //! Shared canonical loot-authority fixtures for packet and lifecycle scenarios,
 //! and the F6-7 R2/R3 loot-authority regressions that drive them.
 
+use crate::handlers::test_support::session_helpers::set_active_loot_guid;
 use std::sync::Arc;
 use wow_core::{ObjectGuid, Position};
 use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
@@ -133,7 +134,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
         .insert_cached_loot_for_owner_like_cpp(owner_guid, loot);
     sync_creature_loot_canonical(&mut first, owner_guid, first_guid).unwrap();
 
-    first.set_active_loot_guid(owner_guid);
+    set_active_loot_guid(&mut first, owner_guid);
     let first_response = authoritative_test_loot_response_like_cpp(
         owner_guid,
         first
@@ -144,7 +145,7 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
     );
     on_loot_opened(&mut first, owner_guid, first_guid, first_response);
     assert!(reconcile_loot_cache(&mut second, owner_guid, second_guid));
-    second.set_active_loot_guid(owner_guid);
+    set_active_loot_guid(&mut second, owner_guid);
     let second_response = authoritative_test_loot_response_like_cpp(
         owner_guid,
         second

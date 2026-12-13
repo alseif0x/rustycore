@@ -472,7 +472,7 @@ async fn player_movement_loads_active_grid_before_visibility_like_cpp() {
 async fn movement_fall_land_applies_cpp_base_fall_damage_and_updates_fall_info() {
     let (mut session, send_rx) = make_session_with_send_rx();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 41)));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 120.0);
     let mut info = MovementInfo::default();
     info.position.z = 100.0;
@@ -490,7 +490,7 @@ async fn movement_fall_land_applies_cpp_base_fall_damage_and_updates_fall_info()
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 117);
     assert_eq!(events[0].final_damage, 117);
-    assert_eq!(session.player_health_like_cpp(), 883);
+    assert_eq!(session_player_health(&session), 883);
     let sent = send_rx.try_recv().expect("fall health update");
     let opcode = u16::from_le_bytes([sent[0], sent[1]]);
     assert_eq!(opcode, ServerOpcodes::HealthUpdate as u16);
@@ -519,7 +519,7 @@ async fn movement_fall_land_applies_cpp_base_fall_damage_and_updates_fall_info()
 async fn movement_fall_land_lethal_damage_sends_player_values_update_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_rx();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 43)));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 300.0);
     let mut info = MovementInfo::default();
     info.position.z = 100.0;
@@ -537,7 +537,7 @@ async fn movement_fall_land_lethal_damage_sends_player_values_update_like_cpp() 
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 1_000);
     assert_eq!(events[0].final_damage, 1_000);
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
     assert!(!player_is_alive(&session));
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -553,7 +553,7 @@ async fn movement_fall_land_lethal_damage_sends_player_values_update_like_cpp() 
 async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     let mut session = make_session();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 44)));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 150.0);
     session.fixtures.auras.visible_auras.insert(
         4,
@@ -579,11 +579,11 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 238);
     assert_eq!(events[0].final_damage, 238);
-    assert_eq!(session.player_health_like_cpp(), 762);
+    assert_eq!(session_player_health(&session), 762);
 
     let mut guarded = make_session();
     guarded.set_player_guid(Some(ObjectGuid::create_player(1, 45)));
-    guarded.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut guarded, 1_000, 1_000);
     set_fall_information(&mut guarded, 1_200, 150.0);
     guarded.fixtures.auras.visible_auras.insert(
         6,
@@ -599,7 +599,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     assert!(fall_damage_events(&guarded).is_empty());
 
     let mut god = make_session();
-    god.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut god, 1_000, 1_000);
     set_fall_information(&mut god, 1_200, 150.0);
     set_player_cheat_god(&mut god, true);
     apply_movement_side_effects_like_cpp(
@@ -612,7 +612,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     assert!(fall_damage_events(&god).is_empty());
 
     let mut gm = make_session();
-    gm.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut gm, 1_000, 1_000);
     set_fall_information(&mut gm, 1_200, 150.0);
     set_player_gm(&mut gm, true);
     apply_movement_side_effects_like_cpp(
@@ -625,7 +625,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     assert!(fall_damage_events(&gm).is_empty());
 
     let mut immune = make_session();
-    immune.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut immune, 1_000, 1_000);
     set_fall_information(&mut immune, 1_200, 150.0);
     set_normal_damage_immune(&mut immune, true);
     apply_movement_side_effects_like_cpp(
@@ -639,7 +639,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
 
     let mut environmental = make_session();
     environmental.set_player_guid(Some(ObjectGuid::create_player(1, 46)));
-    environmental.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut environmental, 1_000, 1_000);
     set_fall_information(&mut environmental, 1_200, 150.0);
     set_env_damage_immune(&mut environmental, true);
     apply_movement_side_effects_like_cpp(
@@ -651,14 +651,14 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     .await;
     assert_eq!(fall_damage_events(&environmental)[0].damage, 657);
     assert_eq!(fall_damage_events(&environmental)[0].final_damage, 0);
-    assert_eq!(environmental.player_health_like_cpp(), 1_000);
+    assert_eq!(session_player_health(&environmental), 1_000);
 }
 
 #[tokio::test]
 async fn movement_under_map_applies_cpp_void_damage_and_flag() {
     let (mut session, send_rx) = make_session_with_send_rx();
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     let mut info = MovementInfo::default();
     info.position.z = -501.0;
 
@@ -675,7 +675,7 @@ async fn movement_under_map_applies_cpp_void_damage_and_flag() {
         session.under_map_damage_events_like_cpp()[0].min_height,
         crate::terrain::DEFAULT_MIN_HEIGHT_LIKE_CPP
     );
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
     assert!(!player_is_alive(&session));
     assert!(player_out_of_bounds(&session));
     let sent = send_rx.try_recv().expect("void environmental damage log");

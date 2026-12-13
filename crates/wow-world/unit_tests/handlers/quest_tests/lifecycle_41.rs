@@ -69,7 +69,7 @@ fn area_trigger_packet(trigger_id: u32, entered: bool) -> WorldPacket {
 async fn satisfy_quest_timed_and_recursive_breadcrumb_admission_like_cpp() {
     let (mut session, _send_rx) = make_session();
     install_native_quest_log_player_like_cpp(&mut session);
-    session.set_player_level_like_cpp(50);
+    set_player_level(&mut session, 50);
 
     let mut timed_1 = quest_template(41_001);
     timed_1.limit_time_secs = 600;
@@ -138,7 +138,7 @@ async fn satisfy_quest_timed_and_recursive_breadcrumb_admission_like_cpp() {
     assert!(!wow_world_quest::can_take_quest(&session, &crumb_a));
 
     // At level 60, target_c becomes takeable -> crumb_b and crumb_a both become takeable!
-    session.set_player_level_like_cpp(60);
+    set_player_level(&mut session, 60);
     assert!(wow_world_quest::can_take_quest(&session, &target_c));
     assert!(wow_world_quest::can_take_quest(&session, &crumb_b));
     assert!(wow_world_quest::can_take_quest(&session, &crumb_a));
@@ -217,7 +217,7 @@ async fn area_trigger_advances_quest_objective_areatrigger_and_explore_completio
     );
     session.set_quest_store(Arc::clone(&quest_store));
     session.catalogs.quests.area_trigger_store = Some(Arc::new(quest_at_outcome.store));
-    session.set_area_trigger_db2_store(at_db2);
+    set_area_trigger_db2_store(&mut session, at_db2);
 
     insert_player_quest_status_fixture_like_cpp(
         &mut session,
@@ -304,7 +304,7 @@ async fn reward_quest_applies_max_level_money_completed_bit_skill_title_and_next
     let (mut session, send_rx) = make_session();
     install_native_quest_log_player_like_cpp(&mut session);
     let player_guid = session.player_guid().expect("player guid");
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     session.config.max_player_level_config_like_cpp = 80;
     session.core.with_owned_player_mut_like_cpp(|player| {
         player.set_money(1_000);

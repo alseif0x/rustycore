@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::{creature_spawn_catalogs, player_move_speed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -568,10 +569,14 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
     );
 
     cast_selected(&mut negative_fixture, WISP, None).await;
-    negative_fixture
-        .session
-        .apply_aura(NEGATIVE_TRANSFORM, negative_fixture.player, 0, 0x0010)
-        .expect("apply a negative transform application");
+    apply_session_aura(
+        &mut negative_fixture.session,
+        NEGATIVE_TRANSFORM,
+        negative_fixture.player,
+        0,
+        0x0010,
+    )
+    .expect("apply a negative transform application");
     remove_aura(&mut negative_fixture.session, 0).expect("remove Wisp");
     assert_eq!(
         player_display(&negative_fixture),
@@ -605,10 +610,14 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
                 },
             ]),
         ));
-    form_fixture
-        .session
-        .apply_aura(FORM_SPELL, form_fixture.player, 0, 0x0100)
-        .expect("apply shapeshift form");
+    apply_session_aura(
+        &mut form_fixture.session,
+        FORM_SPELL,
+        form_fixture.player,
+        0,
+        0x0100,
+    )
+    .expect("apply shapeshift form");
     cast_selected(&mut form_fixture, WISP, None).await;
     remove_aura(&mut form_fixture.session, 1).expect("remove Wisp");
     assert_eq!(
@@ -655,14 +664,22 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
             ]),
         ));
     install_wisp_templates(&mut glyph_fixture.session, &[(WISP_TEMPLATE, 1_825)]);
-    glyph_fixture
-        .session
-        .apply_aura(24_858, glyph_fixture.player, 0, 0x0100)
-        .expect("apply Glyph of Stars shapeshift");
-    glyph_fixture
-        .session
-        .apply_aura(114_301, glyph_fixture.player, 0, 0x0100)
-        .expect("apply Glyph of Stars");
+    apply_session_aura(
+        &mut glyph_fixture.session,
+        24_858,
+        glyph_fixture.player,
+        0,
+        0x0100,
+    )
+    .expect("apply Glyph of Stars shapeshift");
+    apply_session_aura(
+        &mut glyph_fixture.session,
+        114_301,
+        glyph_fixture.player,
+        0,
+        0x0100,
+    )
+    .expect("apply Glyph of Stars");
     cast_selected(&mut glyph_fixture, WISP, None).await;
     remove_aura(&mut glyph_fixture.session, 2).expect("remove Wisp");
     assert_eq!(
@@ -697,10 +714,14 @@ async fn removing_wisp_restores_negative_transform_then_shapeshift_then_native_d
             ]),
         ));
     install_wisp_templates(&mut mounted_fixture.session, &[(WISP_TEMPLATE, 1_825)]);
-    mounted_fixture
-        .session
-        .apply_aura(FORM_SPELL, mounted_fixture.player, 0, 0x0100)
-        .expect("apply shapeshift form before mounting");
+    apply_session_aura(
+        &mut mounted_fixture.session,
+        FORM_SPELL,
+        mounted_fixture.player,
+        0,
+        0x0100,
+    )
+    .expect("apply shapeshift form before mounting");
     cast_selected(&mut mounted_fixture, WISP, None).await;
     {
         let mut manager = mounted_fixture.canonical.lock().expect("canonical manager");

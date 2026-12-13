@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[test]
 fn death_sync_preserves_existing_canonical_death_time_ms() {
@@ -37,7 +40,7 @@ async fn heal_max_health_zero_damage_missing_target_is_noop_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 49);
     let missing_creature_guid = test_creature_guid(18_015);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(65, 100);
+    set_session_player_health(&mut session, 65, 100);
 
     apply_heal_max_hp(&mut session, 0, 0, player_guid, missing_creature_guid)
         .await
@@ -52,7 +55,7 @@ async fn primary_heal_max_health_nonzero_damage_heals_target_missing_health_like
     let spell_id = 733_i32;
     let player_guid = ObjectGuid::create_player(1, 50);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(35, 80);
+    set_session_player_health(&mut session, 35, 80);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -79,7 +82,7 @@ async fn primary_heal_max_health_nonzero_damage_heals_target_missing_health_like
         .expect("represented primary heal-max-health should execute");
 
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         80,
         "C++ damage != 0 heals the missing health of the unit target"
     );

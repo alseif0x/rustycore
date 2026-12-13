@@ -855,16 +855,16 @@ async fn set_loot_specialization_matches_cpp_class_validation() {
     ])));
 
     set_loot_spec(&mut session, SetLootSpecialization { spec_id: 65 }).await;
-    assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
+    assert_eq!(session_loot_spec_id(&session), Some(65));
 
     set_loot_spec(&mut session, SetLootSpecialization { spec_id: 71 }).await;
-    assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
+    assert_eq!(session_loot_spec_id(&session), Some(65));
 
     set_loot_spec(&mut session, SetLootSpecialization { spec_id: 999 }).await;
-    assert_eq!(session.loot_specialization_id_like_cpp(), Some(65));
+    assert_eq!(session_loot_spec_id(&session), Some(65));
 
     set_loot_spec(&mut session, SetLootSpecialization { spec_id: 0 }).await;
-    assert_eq!(session.loot_specialization_id_like_cpp(), Some(0));
+    assert_eq!(session_loot_spec_id(&session), Some(0));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -882,7 +882,7 @@ async fn set_loot_specialization_without_loaded_player_is_ignored_like_cpp_statu
 
     set_loot_spec(&mut session, SetLootSpecialization { spec_id: 65 }).await;
 
-    assert_eq!(session.loot_specialization_id_like_cpp(), Some(0));
+    assert_eq!(session_loot_spec_id(&session), Some(0));
 }
 #[tokio::test]
 async fn loot_release_ignores_guid_outside_active_view_like_cpp() {

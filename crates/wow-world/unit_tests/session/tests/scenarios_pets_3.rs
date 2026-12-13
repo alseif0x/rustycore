@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, bpet_update_notify, rep_bpet_data_updates,
 };
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_active_level_criteria, rep_bpet_level_criteria, set_rep_bpet_xp_per_level,
+};
 
 #[tokio::test]
 async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp() {
@@ -54,7 +57,7 @@ async fn battle_pet_grant_level_caps_at_max_resets_xp_and_sends_update_like_cpp(
     assert_eq!(pet.speed, 84);
     assert_eq!(pet.save_info, RepresentedBattlePetSaveInfoLikeCpp::Changed);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[
             RepresentedBattlePetLevelCriteriaLikeCpp {
                 species: 11,
@@ -132,7 +135,7 @@ async fn battle_pet_grant_level_does_not_abort_when_calculate_stats_returns_earl
     assert_eq!(pet.speed, 20);
     assert_eq!(pet.health, 100);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[RepresentedBattlePetLevelCriteriaLikeCpp {
             species: 11,
             level: 24
@@ -267,16 +270,8 @@ async fn battle_pet_grant_experience_applies_cpp_gates_without_side_effects() {
     assert_eq!(pet.exp, 5);
     assert_eq!(pet.health, 50);
     assert_eq!(pet.max_health, 100);
-    assert!(
-        session
-            .represented_battle_pet_level_criteria_like_cpp()
-            .is_empty()
-    );
-    assert!(
-        session
-            .represented_battle_pet_active_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_level_criteria(&session).is_empty());
+    assert!(rep_bpet_active_level_criteria(&session).is_empty());
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }
 #[tokio::test]
@@ -285,8 +280,8 @@ async fn battle_pet_grant_experience_prefers_real_game_table_over_represented_pr
     let (mut session, _, send_rx) = make_session();
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x197);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 999);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 999);
+    set_rep_bpet_xp_per_level(&mut session, 23, 999);
+    set_rep_bpet_xp_per_level(&mut session, 24, 999);
 
     let mut rows = vec![wow_data::BattlePetXpEntryLikeCpp::default(); 24];
     rows[22] = wow_data::BattlePetXpEntryLikeCpp {
@@ -344,9 +339,9 @@ async fn battle_pet_grant_experience_pet_battle_applies_multiplier_and_active_cr
     let (mut session, _, send_rx) = make_session();
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x195);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(25, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 24, 100);
+    set_rep_bpet_xp_per_level(&mut session, 25, 100);
 
     add_rep_bpet_packet_info(
         &mut session,
@@ -399,22 +394,16 @@ async fn battle_pet_grant_experience_pet_battle_applies_multiplier_and_active_cr
             level: 25,
         },
     ];
-    assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
-        &expected
-    );
-    assert_eq!(
-        session.represented_battle_pet_active_level_criteria_like_cpp(),
-        &expected
-    );
+    assert_eq!(rep_bpet_level_criteria(&session), &expected);
+    assert_eq!(rep_bpet_active_level_criteria(&session), &expected);
 }
 #[tokio::test]
 async fn battle_pet_grant_experience_missing_later_xp_row_keeps_prior_criteria_but_not_pet_mutation_like_cpp()
  {
     let (mut session, _, send_rx) = make_session();
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x196);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 24, 100);
 
     add_rep_bpet_packet_info(
         &mut session,
@@ -456,14 +445,14 @@ async fn battle_pet_grant_experience_missing_later_xp_row_keeps_prior_criteria_b
     assert_eq!(pet.health, 50);
     assert_eq!(pet.max_health, 100);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[RepresentedBattlePetLevelCriteriaLikeCpp {
             species: 11,
             level: 24
         }]
     );
     assert_eq!(
-        session.represented_battle_pet_active_level_criteria_like_cpp(),
+        rep_bpet_active_level_criteria(&session),
         &[RepresentedBattlePetLevelCriteriaLikeCpp {
             species: 11,
             level: 24

@@ -16,7 +16,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     );
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
-    session.set_player_health_like_cpp(0, 1_000);
+    set_session_player_health(&mut session, 0, 1_000);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -147,7 +147,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     );
 
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 450);
+    assert_eq!(session_player_health(&session), 450);
     session
         .core
         .with_owned_player_like_cpp(|player| {
@@ -213,7 +213,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
     assert!(send_rx.is_empty());
     assert!(realm_rx.is_empty());
-    assert_eq!(session.player_health_like_cpp(), 450);
+    assert_eq!(session_player_health(&session), 450);
 }
 
 #[tokio::test]
@@ -224,7 +224,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
-    session.set_player_health_like_cpp(0, 1_000);
+    set_session_player_health(&mut session, 0, 1_000);
     let resurrecter = ObjectGuid::create_player(1, 77);
     let request = wow_entities::PlayerResurrectionRequestLikeCpp {
         resurrecter,
@@ -294,7 +294,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
 async fn resurrect_response_decline_clears_request_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 78);
-    session.set_player_health_like_cpp(0, 1_000);
+    set_session_player_health(&mut session, 0, 1_000);
     session.set_represented_resurrection_request_like_cpp(
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
@@ -321,7 +321,7 @@ async fn resurrect_response_decline_clears_request_like_cpp() {
 async fn resurrect_response_ignores_mismatched_resurrecter_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 79);
-    session.set_player_health_like_cpp(0, 1_000);
+    set_session_player_health(&mut session, 0, 1_000);
     session.set_represented_resurrection_request_like_cpp(
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
@@ -352,7 +352,7 @@ async fn resurrect_response_ignores_mismatched_resurrecter_like_cpp() {
 async fn resurrect_response_ignores_alive_player_like_cpp() {
     let (mut session, send_rx) = make_session();
     let resurrecter = ObjectGuid::create_player(1, 81);
-    session.set_player_health_like_cpp(777, 1_000);
+    set_session_player_health(&mut session, 777, 1_000);
     session.set_represented_resurrection_request_like_cpp(
         wow_entities::PlayerResurrectionRequestLikeCpp {
             resurrecter,
@@ -367,7 +367,7 @@ async fn resurrect_response_ignores_alive_player_like_cpp() {
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 777);
+    assert_eq!(session_player_health(&session), 777);
     assert!(
         session
             .represented_resurrection_request_like_cpp()

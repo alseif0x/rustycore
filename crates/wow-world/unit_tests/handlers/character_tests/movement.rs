@@ -14,7 +14,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1_000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1_320, 5, 10);
-    session.set_player_health_like_cpp(5, 10);
+    set_session_player_health(&mut session, 5, 10);
     session.set_spell_store(Arc::new(total_stat_percentage_spell_store_like_cpp(
         spell_id, true,
     )));
@@ -23,11 +23,10 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     ));
     session.set_state(crate::session::SessionState::LoggedIn);
 
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply stamina ability");
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((10, 20)),
         "C++ restores 50% health after the stamina ability raises max health"
     );
@@ -35,7 +34,7 @@ fn total_stat_percentage_ability_preserves_health_pct_on_apply_and_remove_like_c
     let slot = visible_aura_slot_for_spell(&session, spell_id).expect("stamina ability aura slot");
     remove_aura(&mut session, slot).expect("remove stamina ability");
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((5, 10)),
         "C++ restores 50% health after the stamina ability lowers max health"
     );

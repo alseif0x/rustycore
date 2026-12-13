@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_shim_helpers_4::creature_spawn_catalogs;
+use super::session_helpers::item_guid_gen_for_bridge;
 use std::sync::Arc;
 
 pub(crate) async fn binder_activate(
@@ -270,7 +271,7 @@ pub(crate) async fn buy_item(
     session: &mut crate::session::WorldSession,
     buy: wow_packet::packets::misc::BuyItem,
 ) {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
     wow_world_inventory::handle_buy_item_with_generator_like_cpp(session, generator.as_ref(), buy)

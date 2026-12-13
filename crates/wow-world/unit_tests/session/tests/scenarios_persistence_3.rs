@@ -4,6 +4,11 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_health_snapshot, current_player_save_snapshot, insert_rep_equip_set,
+    rep_equip_set, rep_explored_zones_db_string, session_player_health, set_player_level,
+    set_session_player_health,
+};
 use crate::handlers::test_support::session_helpers::{reputation_mgr, reputation_mgr_mut};
 
 #[test]
@@ -37,7 +42,7 @@ fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -45,13 +50,11 @@ fn logout_save_snapshot_uses_canonical_health_when_session_mirror_is_stale_like_
         })
         .unwrap();
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("snapshot should exist");
+    let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
     assert_eq!(snapshot.health, 41);
     assert_eq!(snapshot.max_health, 100);
-    assert_eq!(session.player_health_like_cpp(), 41);
+    assert_eq!(session_player_health(&session), 41);
 }
 #[test]
 fn logout_save_snapshot_ignores_stale_test_fixture_death_and_reads_canonical_player_like_cpp() {
@@ -84,7 +87,7 @@ fn logout_save_snapshot_ignores_stale_test_fixture_death_and_reads_canonical_pla
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .mutate_canonical_player_like_cpp(|player| {
             player.unit_mut().set_max_health(100);
@@ -97,13 +100,11 @@ fn logout_save_snapshot_ignores_stale_test_fixture_death_and_reads_canonical_pla
     session.fixtures.combat.player_health_like_cpp = 0;
     session.fixtures.combat.player_alive_like_cpp = false;
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("snapshot should exist");
+    let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
     assert_eq!(snapshot.health, 100);
     assert_eq!(snapshot.max_health, 100);
-    assert_eq!(session.player_health_like_cpp(), 100);
+    assert_eq!(session_player_health(&session), 100);
 }
 #[test]
 fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
@@ -123,7 +124,7 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
         powers,
     };
     session.set_player_guid(Some(guid));
-    session.set_player_level_like_cpp(70);
+    set_player_level(&mut session, 70);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(12_345);
     set_player_gold(&mut session, 67_890);
     set_loaded_player_powers(&mut session, [321, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -281,7 +282,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         RepresentedEquipmentSetUpdateStateLikeCpp::Changed,
     );
     changed_equipment.guid = 900;
-    session.insert_represented_equipment_set_like_cpp(900, changed_equipment);
+    insert_rep_equip_set(&mut session, 900, changed_equipment);
 
     reputation_mgr_mut(&mut session).insert_state_for_test_like_cpp(
         wow_progression::mgr::FactionStateLikeCpp {
@@ -319,10 +320,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         "a failed full-save transaction must leave _SaveSpells state dirty for retry"
     );
     assert_eq!(
-        session
-            .represented_equipment_set_like_cpp(900)
-            .expect("equipment set")
-            .state,
+        rep_equip_set(&session, 900).expect("equipment set").state,
         RepresentedEquipmentSetUpdateStateLikeCpp::Changed,
         "failed transaction must leave equipment-set state dirty for retry"
     );
@@ -346,10 +344,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
     );
     assert!(session.lifecycle.tutorials_loaded_from_db_like_cpp());
     assert_eq!(
-        session
-            .represented_equipment_set_like_cpp(900)
-            .expect("equipment set")
-            .state,
+        rep_equip_set(&session, 900).expect("equipment set").state,
         RepresentedEquipmentSetUpdateStateLikeCpp::Unchanged
     );
     assert!(
@@ -799,8 +794,7 @@ fn represented_explored_zones_load_preserves_canonical_snapshot_like_cpp() {
         Some(0x0000_0006_0000_0005)
     );
     assert_eq!(
-        session
-            .represented_explored_zones_db_string_like_cpp()
+        rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
             .split_whitespace()
             .take(4)
@@ -829,16 +823,11 @@ fn represented_resurrection_health_syncs_canonical_before_save_like_cpp() {
     let _ = crate::session::hub_mut(&mut session).sync_canonical_player_health_like_cpp(0, 120);
 
     crate::session::hub_mut(&mut session).apply_represented_resurrection_health_like_cpp(42);
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("save snapshot");
+    let snapshot = current_player_save_snapshot(&session).expect("save snapshot");
 
     assert_eq!(snapshot.health, 42);
     assert_eq!(snapshot.max_health, 120);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((42, 120))
-    );
+    assert_eq!(canonical_player_health_snapshot(&session), Some((42, 120)));
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
         Some(wow_constants::DeathState::Alive)

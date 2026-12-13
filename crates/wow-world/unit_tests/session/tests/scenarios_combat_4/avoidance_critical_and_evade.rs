@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[test]
 fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
@@ -352,8 +353,7 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
     assert_eq!(swings[0].victim_state, VICTIM_STATE_HIT);
 
     // C++ `SPELL_AURA_MOD_CRIT_DAMAGE_BONUS` scales the doubled damage.
-    session
-        .apply_aura(91_162, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_162, player, 30_000, 1)
         .expect("apply crit-damage-bonus aura");
     let swings = swing(&mut session).expect("white swing");
     assert_eq!(swings[0].damage, 28);
@@ -459,8 +459,7 @@ fn melee_attack_table_reads_the_dual_wield_penalty_aura_like_cpp() {
     assert_eq!(inputs[0].miss_chance_pct, 16.5);
 
     // With the aura the penalty disappears.
-    session
-        .apply_aura(91_170, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_170, player, 30_000, 1)
         .expect("apply ignore-dual-wield aura");
     let facts = session.represented_melee_outcome_facts_like_cpp();
     assert!(facts.0.ignores_dual_wield_hit_penalty);

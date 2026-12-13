@@ -172,7 +172,7 @@ async fn self_res_unlisted_spell_stays_silent_like_cpp() {
 
     session.set_player_guid(Some(ObjectGuid::create_player(1, 20_000)));
     session.set_spell_store(self_res_spell_store(spell_id));
-    session.set_player_health_like_cpp(0, 100);
+    set_session_player_health(&mut session, 0, 100);
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
@@ -185,7 +185,7 @@ async fn self_res_missing_spell_info_keeps_self_res_spell_like_cpp() {
     let spell_id = 20_002;
 
     session.set_player_guid(Some(ObjectGuid::create_player(1, 20_002)));
-    session.set_player_health_like_cpp(0, 100);
+    set_session_player_health(&mut session, 0, 100);
     session.add_represented_self_res_spell_like_cpp(spell_id);
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
@@ -248,7 +248,13 @@ async fn mana_cost_spell_on_non_mana_class_does_not_spend_primary_power_like_cpp
     let player_guid = ObjectGuid::create_player(1, 42);
     let spell_id = 13_355;
     install_canonical_player(&mut session, &canonical, player_guid);
-    assert!(session.sync_canonical_player_primary_power_like_cpp(PowerType::Rage, 500, 1000, 0));
+    assert!(sync_player_primary_power(
+        &mut session,
+        PowerType::Rage,
+        500,
+        1000,
+        0
+    ));
     set_known_spells(&mut session, vec![spell_id]);
     session.set_spell_store(spell_store_with_mana_power_cost_like_cpp(spell_id, 50, 0.0));
 

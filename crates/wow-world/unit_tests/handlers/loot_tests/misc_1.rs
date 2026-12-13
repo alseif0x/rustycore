@@ -505,8 +505,8 @@ async fn represented_personal_encounter_locked_or_empty_late_player_does_not_ins
             .snapshot_for_player_like_cpp(empty_player)
             .is_none()
     );
-    assert!(!locked.is_active_loot_guid(gameobject_guid));
-    assert!(!empty.is_active_loot_guid(gameobject_guid));
+    assert!(!is_active_loot_guid(&locked, gameobject_guid));
+    assert!(!is_active_loot_guid(&empty, gameobject_guid));
     assert!(locked_rx.try_recv().is_err());
     assert!(empty_rx.try_recv().is_err());
 }
@@ -744,10 +744,10 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
     let item_guid = ObjectGuid::create_item(1, 77);
     let item_id = 25;
     session.set_player_guid(Some(player_guid));
-    session.set_item_guid_generator_like_cpp(Arc::new(ObjectGuidGenerator::new(
-        HighGuid::Item,
-        90_000,
-    )));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 90_000)),
+    );
     install_limited_test_item_template_with_flags2_and_bonding(
         &mut session,
         item_id,

@@ -65,9 +65,7 @@ async fn save_equipment_set_new_equipment_normalizes_and_sends_id_like_cpp() {
 
     let (generated_guid, set_type, set_id) = read_equipment_set_id(send_rx.try_recv().unwrap());
     assert_eq!((generated_guid, set_type, set_id), (1, 0, 7));
-    let saved = session
-        .represented_equipment_set_like_cpp(generated_guid)
-        .unwrap();
+    let saved = rep_equip_set(&session, generated_guid).unwrap();
     assert_eq!(saved.guid, generated_guid);
     assert_eq!(saved.set_id, 7);
     assert_eq!(saved.set_name, "Tank");
@@ -120,15 +118,15 @@ async fn save_equipment_set_requires_process_wide_guid_allocator() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(session.represented_equipment_set_like_cpp(1).is_none());
+    assert!(rep_equip_set(&session, 1).is_none());
 }
 #[tokio::test]
 async fn concurrent_sessions_share_equipment_and_transmog_set_guid_namespace_like_cpp() {
     let (mut equipment_session, equipment_rx) = make_session_with_send_capacity(1);
     let (mut transmog_session, transmog_rx) = make_session_with_send_capacity(1);
     let generator = Arc::new(EquipmentSetGuidGeneratorLikeCpp::new(400));
-    equipment_session.set_equipment_set_guid_generator_like_cpp(Arc::clone(&generator));
-    transmog_session.set_equipment_set_guid_generator_like_cpp(Arc::clone(&generator));
+    set_equip_set_guid_gen(&mut equipment_session, Arc::clone(&generator));
+    set_equip_set_guid_gen(&mut transmog_session, Arc::clone(&generator));
     let ignore_mask = (1_u32 << wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP) - 1;
 
     tokio::join!(
@@ -176,7 +174,8 @@ async fn concurrent_sessions_share_equipment_and_transmog_set_guid_namespace_lik
 #[tokio::test]
 async fn save_equipment_set_existing_marks_changed_without_id_packet_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             7,
@@ -204,7 +203,7 @@ async fn save_equipment_set_existing_marks_changed_without_id_packet_like_cpp() 
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    let saved = session.represented_equipment_set_like_cpp(100).unwrap();
+    let saved = rep_equip_set(&session, 100).unwrap();
     assert_eq!(saved.set_name, "Dps");
     assert_eq!(saved.assigned_spec_index, -1);
     assert_eq!(
@@ -236,9 +235,7 @@ async fn save_equipment_set_negative_type_follows_cpp_non_equipment_branch() {
 
     let (generated_guid, set_type, set_id) = read_equipment_set_id(send_rx.try_recv().unwrap());
     assert_eq!((generated_guid, set_type, set_id), (1, -1, 7));
-    let saved = session
-        .represented_equipment_set_like_cpp(generated_guid)
-        .unwrap();
+    let saved = rep_equip_set(&session, generated_guid).unwrap();
     assert_eq!(saved.raw_set_type, -1);
     assert_eq!(
         saved.set_type,
@@ -279,12 +276,13 @@ async fn save_equipment_set_rejects_equipment_guid_mismatch_like_cpp() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(session.represented_equipment_set_like_cpp(1).is_none());
+    assert!(rep_equip_set(&session, 1).is_none());
 }
 #[tokio::test]
 async fn assign_equipment_set_spec_updates_matching_equipment_set_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             7,
@@ -295,7 +293,7 @@ async fn assign_equipment_set_spec_updates_matching_equipment_set_like_cpp() {
 
     assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(7, 2)).await;
 
-    let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
+    let equipment_set = rep_equip_set(&session, 100).unwrap();
     assert_eq!(equipment_set.assigned_spec_index, 2);
     assert_eq!(
         equipment_set.state,
@@ -306,7 +304,8 @@ async fn assign_equipment_set_spec_updates_matching_equipment_set_like_cpp() {
 #[tokio::test]
 async fn assign_equipment_set_spec_preserves_new_state_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             7,
@@ -317,7 +316,7 @@ async fn assign_equipment_set_spec_preserves_new_state_like_cpp() {
 
     assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(7, 3)).await;
 
-    let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
+    let equipment_set = rep_equip_set(&session, 100).unwrap();
     assert_eq!(equipment_set.assigned_spec_index, 3);
     assert_eq!(
         equipment_set.state,
@@ -327,7 +326,8 @@ async fn assign_equipment_set_spec_preserves_new_state_like_cpp() {
 #[tokio::test]
 async fn assign_equipment_set_spec_ignores_transmog_missing_and_out_of_range_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::transmog(
             7,
@@ -335,7 +335,8 @@ async fn assign_equipment_set_spec_ignores_transmog_missing_and_out_of_range_lik
             crate::session::RepresentedEquipmentSetUpdateStateLikeCpp::Unchanged,
         ),
     );
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         200,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             8,
@@ -353,24 +354,19 @@ async fn assign_equipment_set_spec_ignores_transmog_missing_and_out_of_range_lik
     .await;
 
     assert_eq!(
-        session
-            .represented_equipment_set_like_cpp(100)
-            .unwrap()
-            .assigned_spec_index,
+        rep_equip_set(&session, 100).unwrap().assigned_spec_index,
         -1
     );
     assert_eq!(
-        session
-            .represented_equipment_set_like_cpp(200)
-            .unwrap()
-            .assigned_spec_index,
+        rep_equip_set(&session, 200).unwrap().assigned_spec_index,
         -1
     );
 }
 #[tokio::test]
 async fn delete_equipment_set_marks_existing_set_deleted_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             7,
@@ -381,7 +377,7 @@ async fn delete_equipment_set_marks_existing_set_deleted_like_cpp() {
 
     delete_equipment_set(&mut session, delete_equipment_set_packet(100)).await;
 
-    let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
+    let equipment_set = rep_equip_set(&session, 100).unwrap();
     assert_eq!(
         equipment_set.state,
         crate::session::RepresentedEquipmentSetUpdateStateLikeCpp::Deleted
@@ -391,7 +387,8 @@ async fn delete_equipment_set_marks_existing_set_deleted_like_cpp() {
 #[tokio::test]
 async fn delete_equipment_set_removes_new_set_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
-    session.insert_represented_equipment_set_like_cpp(
+    insert_rep_equip_set(
+        &mut session,
         100,
         crate::session::RepresentedEquipmentSetLikeCpp::equipment(
             7,
@@ -402,7 +399,7 @@ async fn delete_equipment_set_removes_new_set_like_cpp() {
 
     delete_equipment_set(&mut session, delete_equipment_set_packet(100)).await;
 
-    assert!(session.represented_equipment_set_like_cpp(100).is_none());
+    assert!(rep_equip_set(&session, 100).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]

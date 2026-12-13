@@ -1,6 +1,7 @@
 //! Weapon-fit and weapon-driven offense scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -135,8 +136,7 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
     ])));
     session.set_state(crate::session::SessionState::LoggedIn);
     for spell_id in [90_300, 90_301, 90_302, 90_303] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply expertise aura");
     }
 
@@ -356,8 +356,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     );
     assert_eq!(baseline.weapon_damage[1][0], baseline.weapon_damage[1][1]);
 
-    session
-        .apply_aura(90_930, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_930, player_guid, 30_000, 1)
         .expect("apply physical damage percentage aura");
     let _ = session.send_stat_update();
     let neutral = stats(&session);
@@ -368,8 +367,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     // The sword-restricted aura applies to the mainhand only: the offhand
     // dagger fails `CheckAttackFitToAuraRequirement`, and the ranged attack has
     // no resolved weapon.
-    session
-        .apply_aura(90_931, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_931, player_guid, 30_000, 1)
         .expect("apply sword damage percentage aura");
     let _ = session.send_stat_update();
     let restricted = stats(&session);
@@ -379,8 +377,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     // is applied before the percentage, and the neutral aura reaches every
     // attack while the sword-restricted one reaches the mainhand only.
     let mainhand_before = restricted.weapon_damage[0][0];
-    session
-        .apply_aura(90_932, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_932, player_guid, 30_000, 1)
         .expect("apply physical flat damage aura");
     let _ = session.send_stat_update();
     let flat = stats(&session);
@@ -393,8 +390,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
 
     // Aura 122 is a direct sum, not `1 + amount / 100`: the neutral aura79
     // factor is 0.5 * 1.5 and aura122 contributes a further factor of two.
-    session
-        .apply_aura(90_933, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_933, player_guid, 30_000, 1)
         .expect("apply offhand damage percentage aura");
     let with_offhand_aura = stats(&session);
     assert_eq!(with_offhand_aura.weapon_damage_pct, [3.0, 1.5, 1.5]);
@@ -541,8 +537,7 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
         },
     );
     for spell_id in [90_940, 90_941] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply bow-restricted aura");
     }
     let _ = session.send_stat_update();
@@ -734,8 +729,7 @@ async fn ranged_attack_power_auras_skip_wand_users_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     for spell_id in [90_810, 90_811] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply ranged attack power aura");
     }
     let _ = session.send_stat_update();

@@ -6,67 +6,6 @@
 use super::*;
 
 impl WorldSession {
-    #[cfg(test)]
-    pub(in crate::session) fn fixture_player_save_to_db_snapshot_like_cpp(
-        &self,
-    ) -> Option<PlayerSaveToDbSnapshotLikeCpp> {
-        let guid = self.player_guid()?;
-        // C++ saves through this session's exact `Player*`. Resolve the raw
-        // power array through the generation-checked owner before any spatial
-        // lookup so a replacement with the same GUID cannot be persisted by a
-        // stale session incarnation.
-        let powers = self.resolved_player_power_snapshot_like_cpp()?;
-        let xp = crate::session::hub_ref(self).resolved_player_xp_like_cpp()?;
-        let (inventory, hub) = crate::session::split_inventory_ref(self);
-        let money = inventory.resolved_player_money_like_cpp(hub)?;
-        // Resolve every session-owned input before taking the manager lock:
-        // `player_level_like_cpp` re-enters it and would self-deadlock.
-        let level = crate::session::hub_ref(self).player_level_like_cpp();
-        let pending_teleport_destination =
-            wow_world_entities::pending_teleport_save_destination_like_cpp(self);
-        if let Some(snapshot) =
-            wow_world_core::session::PlayerSaveOwnerAccessLikeCpp::fixture_canonical_header_like_cpp(
-                &self.core,
-                guid,
-                level,
-                xp,
-                money,
-                powers,
-                pending_teleport_destination,
-            )
-        {
-            return Some(snapshot);
-        }
-
-        let (map_id, instance_id, position) =
-            if let Some((map_id, position)) = pending_teleport_destination {
-                (map_id, 0, position)
-            } else {
-                (
-                    self.core.player_map_id_like_cpp(),
-                    self.core
-                        .current_canonical_player_map_key_like_cpp()
-                        .map(|key| key.instance_id)
-                        .unwrap_or(0),
-                    crate::session::hub_ref(self).player_position_like_cpp()?,
-                )
-            };
-
-        let (health, max_health, _) =
-            crate::session::hub_ref(self).resolved_player_vitals_like_cpp()?;
-        Some(PlayerSaveToDbSnapshotLikeCpp {
-            guid,
-            map_id,
-            instance_id,
-            position,
-            level: crate::session::hub_ref(self).player_level_like_cpp(),
-            xp,
-            money,
-            health,
-            max_health,
-            powers,
-        })
-    }
     pub fn set_player_save_interval_ms_like_cpp(&mut self, interval_ms: u32) {
         self.lifecycle
             .set_player_save_interval_ms_like_cpp(interval_ms);
@@ -127,7 +66,3 @@ impl WorldSession {
         self.sync_player_registry_state_like_cpp();
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/persistence/save/f3_shims.rs"]
-mod f3_shims;

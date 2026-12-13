@@ -31,6 +31,8 @@ pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_2;
 pub(crate) mod session_shim_helpers_3;
 pub(crate) mod session_shim_helpers_4;
+pub(crate) mod session_shim_helpers_5;
+pub(crate) mod session_shim_helpers_6;
 pub(crate) mod spell_exec_helpers;
 pub(crate) mod spellbook_helpers;
 pub(crate) mod split_forward_helpers;
@@ -112,6 +114,8 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_shim_helpers_2::*;
     pub(crate) use super::session_shim_helpers_3::*;
     pub(crate) use super::session_shim_helpers_4::*;
+    pub(crate) use super::session_shim_helpers_5::*;
+    pub(crate) use super::session_shim_helpers_6::*;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;
@@ -575,7 +579,7 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         quest: &wow_data::quest::QuestTemplate,
     ) -> bool {
-        let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+        let Some(generator) = item_guid_gen_for_bridge(&session) else {
             return false;
         };
         wow_world_quest::complete_represented_quest_after_add_with_generator_like_cpp(
@@ -893,8 +897,7 @@ pub(crate) mod session_helpers {
         pkt: wow_packet::WorldPacket,
     ) {
         let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-        catalogs.item_valuation =
-            std::sync::Arc::new(session.item_valuation_catalogs_for_test_like_cpp());
+        catalogs.item_valuation = std::sync::Arc::new(item_valuation_catalogs(&session));
         let entry = crate::session::registry::registered_handler_entries_like_cpp()
             .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootUnit)
             .expect("registered loot unit handler");
@@ -919,8 +922,7 @@ pub(crate) mod session_helpers {
     ) {
         let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
         catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
-        catalogs.item_valuation =
-            std::sync::Arc::new(session.item_valuation_catalogs_for_test_like_cpp());
+        catalogs.item_valuation = std::sync::Arc::new(item_valuation_catalogs(&session));
         let mut pkt = wow_packet::WorldPacket::new_empty();
         pkt.write_packed_guid(&roll.loot_obj);
         pkt.write_uint8(roll.loot_list_id);

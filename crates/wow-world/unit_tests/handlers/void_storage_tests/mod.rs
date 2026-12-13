@@ -114,7 +114,7 @@ fn make_void_storage_session() -> (
         80,
         0,
     ));
-    session.set_player_faction_template_like_cpp(35);
+    set_player_faction_template(&mut session, 35);
     set_loaded_player_flags(&mut session, PLAYER_FLAGS_VOID_UNLOCKED_LIKE_CPP);
     set_void_storage_id_gen(
         &mut session,

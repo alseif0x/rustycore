@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_stand_state;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, set_player_bg_type_id};
 
 #[tokio::test]
 async fn process_pending_ticks_default_not_ready_gameobject_to_ready_like_cpp() {
@@ -309,7 +310,7 @@ fn gameobject_use_capture_point_records_assault_hook_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 25);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_AB_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_AB_LIKE_CPP);
     session
         .world_entities
         .ensure_represented_gameobject_use_state_like_cpp(gameobject_guid)
@@ -454,7 +455,7 @@ fn gameobject_use_capture_point_respects_team_state_gate_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 43);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_AB_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_AB_LIKE_CPP);
     session.fixtures.identity.player_race = 1;
     session
         .world_entities
@@ -504,7 +505,7 @@ fn gameobject_use_flagstand_records_battleground_click_hook_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 26);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
 
     assert!(
         wow_world_entities::use_represented_gameobject_flagstand_like_cpp(
@@ -543,7 +544,7 @@ fn gameobject_use_flagstand_rejects_vehicle_before_bg_click_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 40);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp = Some(0);
 
     assert!(
@@ -631,10 +632,10 @@ fn gameobject_use_flagstand_removes_stealth_and_invisibility_auras_like_cpp() {
     }
     session.set_spell_store(Arc::new(spell_store));
     session.set_player_guid(Some(player_guid));
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
 
-    session.apply_aura(1001, player_guid, 30_000, 0).unwrap();
-    session.apply_aura(1002, player_guid, 30_000, 0).unwrap();
+    apply_session_aura(&mut session, 1001, player_guid, 30_000, 0).unwrap();
+    apply_session_aura(&mut session, 1002, player_guid, 30_000, 0).unwrap();
     session
         .fixtures
         .auras
@@ -685,7 +686,7 @@ fn gameobject_use_flagdrop_triggers_event_and_delete_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 27);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
     let map_id = session.core.player_map_id_like_cpp();
 
     assert!(
@@ -744,7 +745,7 @@ fn gameobject_use_flagdrop_requires_matching_battleground_type_for_click_like_cp
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 43);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_EY_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_EY_LIKE_CPP);
 
     assert!(
         wow_world_entities::use_represented_gameobject_flagdrop_like_cpp(
@@ -826,7 +827,7 @@ fn gameobject_use_flagdrop_rejects_vehicle_before_delete_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 41);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp = Some(0);
 
     assert!(
@@ -862,7 +863,7 @@ fn gameobject_use_flagdrop_unknown_entry_keeps_delete_without_bg_click_like_cpp(
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 27);
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
 
     assert!(
         wow_world_entities::use_represented_gameobject_flagdrop_like_cpp(

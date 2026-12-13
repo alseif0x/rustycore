@@ -1,6 +1,7 @@
 //! One canonical mutation/read for the Player difficulty preference family.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 use crate::handlers::test_support::session_helpers::player_difficulty_prefs_snapshot;
 
 #[test]
@@ -30,9 +31,7 @@ fn difficulty_mutation_runs_once_on_active_and_detached_owner_before_save_projec
         assert_eq!(calls.get(), 1);
         assert!(manager.try_lock().is_ok());
         assert_eq!(player_difficulty_prefs_snapshot(&session), Some((2, 14, 4)));
-        let snapshot = session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap();
+        let snapshot = current_player_save_snapshot(&session).unwrap();
         let request = session
             .current_player_character_save_request_like_cpp(&snapshot, 123)
             .unwrap();

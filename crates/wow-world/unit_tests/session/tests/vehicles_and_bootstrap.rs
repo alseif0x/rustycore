@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_player_level, set_session_player_health,
+};
+use crate::handlers::test_support::session_helpers::{
     set_start_all_reputation, start_all_reputation,
 };
 
@@ -155,7 +158,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
 
     let moved = Position::new(5.0, 6.0, 7.0, 8.0);
     session.set_player_map_position_like_cpp(1, moved);
-    session.set_player_level_like_cpp(71);
+    set_player_level(&mut session, 71);
     set_player_gold(&mut session, 2000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(66);
     wow_world_spell::learn_known_spell_like_cpp(&mut session, 116);
@@ -604,7 +607,7 @@ async fn primary_heal_mechanical_heals_player_like_cpp() {
     let spell_id = 743_i32;
     let player_guid = ObjectGuid::create_player(1, 60);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(25, 80);
+    set_session_player_health(&mut session, 25, 80);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -629,7 +632,7 @@ async fn primary_heal_mechanical_heals_player_like_cpp() {
         .await
         .expect("represented primary mechanical heal should execute");
 
-    assert_eq!(session.player_health_like_cpp(), 55);
+    assert_eq!(session_player_health(&session), 55);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![
@@ -645,7 +648,7 @@ async fn primary_heal_pct_heals_percent_of_player_max_health_like_cpp() {
     let spell_id = 735_i32;
     let player_guid = ObjectGuid::create_player(1, 52);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(35, 80);
+    set_session_player_health(&mut session, 35, 80);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -672,7 +675,7 @@ async fn primary_heal_pct_heals_percent_of_player_max_health_like_cpp() {
         .expect("represented primary heal-pct should execute");
 
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         75,
         "C++ CountPctFromMaxHealth(50) heals 40 from an 80 max-health target"
     );

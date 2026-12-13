@@ -92,10 +92,10 @@ async fn local_disenchant_batch_commits_all_materials_and_original_claim_like_cp
         .unwrap();
     let materials = represented_disenchant_test_outputs_like_cpp(player_guid, 700);
     let grants = Arc::new(AtomicUsize::new(0));
-    session.set_item_guid_generator_like_cpp(Arc::new(ObjectGuidGenerator::new(
-        HighGuid::Item,
-        70_000,
-    )));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 70_000)),
+    );
     session.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 
     assert!(

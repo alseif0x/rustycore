@@ -15,6 +15,7 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
+use crate::handlers::test_support::session_helpers::read_creature_loot_auth_on_map;
 use wow_core::{ObjectGuid, Position};
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
@@ -40,8 +41,7 @@ fn loot_consumer_path_resolves_the_canonical_designated_authority_like_cpp() {
         panic!("the canonical incarnation is the designated owner; got {found:?}");
     };
     assert!(
-        session
-            .read_canonical_creature_loot_authority_on_map_like_cpp(owner_guid, map_key_like_cpp())
+        read_creature_loot_auth_on_map(&session, owner_guid, map_key_like_cpp())
             .is_some_and(|authority| authority.shares_storage_like_cpp(canonical_authority)),
         "the consumer answers with the canonical incarnation's own allocation"
     );

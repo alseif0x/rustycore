@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_bpet_breed_quality_store;
 
 pub(in crate::session::tests) fn grant_learned_weapon_proficiency_like_cpp(
     session: &mut WorldSession,
@@ -192,13 +193,16 @@ pub(in crate::session::tests) fn install_represented_battle_pet_stat_stores_like
             },
         ],
     )));
-    session.set_battle_pet_breed_quality_store(Arc::new(BattlePetBreedQualityStore::from_entries(
-        [wow_data::BattlePetBreedQualityEntry {
-            id: 20,
-            state_multiplier: 1.5,
-            quality_enum: 3,
-        }],
-    )));
+    set_bpet_breed_quality_store(
+        session,
+        Arc::new(BattlePetBreedQualityStore::from_entries([
+            wow_data::BattlePetBreedQualityEntry {
+                id: 20,
+                state_multiplier: 1.5,
+                quality_enum: 3,
+            },
+        ])),
+    );
 }
 
 pub(in crate::session::tests) fn install_represented_battle_pet_species_flags_like_cpp(

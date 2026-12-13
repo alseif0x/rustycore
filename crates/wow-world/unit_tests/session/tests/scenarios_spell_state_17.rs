@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_force_deselect_effect_row_records_break_and_clear_packets_like_cpp() {
@@ -552,7 +555,7 @@ async fn spell_cpp_unused_effect_row_is_represented_noop_like_cpp() {
     let spell_id = 749_i32;
     let player_guid = ObjectGuid::create_player(1, 66);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(77, 100);
+    set_session_player_health(&mut session, 77, 100);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -608,7 +611,7 @@ async fn spell_cpp_unused_effect_row_is_represented_noop_like_cpp() {
         .await
         .expect("represented C++ EffectUnused row should no-op");
 
-    assert_eq!(session.player_health_like_cpp(), 77);
+    assert_eq!(session_player_health(&session), 77);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }
 #[tokio::test]
@@ -732,7 +735,7 @@ async fn spell_cpp_empty_real_handler_is_represented_noop_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 68);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(91, 100);
+    set_session_player_health(&mut session, 91, 100);
 
     let hydrated_spell_id = 857_i32;
     let primary_spell_id = 858_i32;
@@ -871,7 +874,7 @@ async fn spell_cpp_empty_real_handler_is_represented_noop_like_cpp() {
         exec_spell(&mut session, spell_id, player_guid)
             .await
             .expect("C++ real no-op spell handler should no-op");
-        assert_eq!(session.player_health_like_cpp(), 91);
+        assert_eq!(session_player_health(&session), 91);
         assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     }
 }

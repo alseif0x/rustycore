@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    rep_spell_acq_post_commit_actions, replace_complete_spell_acq_runtime,
+};
+use crate::handlers::test_support::session_helpers::{
     set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
 };
 use crate::spell_acquisition::*;
@@ -18,7 +21,8 @@ fn base_learn_spell_fallback_keeps_known_lower_rank_inactive_like_cpp() {
             |_| true,
         ),
     ));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [
             RepresentedPlayerSpellLikeCpp {
                 spell_id: lower_spell_id,
@@ -58,7 +62,7 @@ fn base_learn_spell_fallback_keeps_known_lower_rank_inactive_like_cpp() {
     );
     assert!(drain_server_opcodes(&send_rx).is_empty());
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnSpellQuestObjective {
             spell_id: lower_spell_id as u32,
         }],
@@ -108,9 +112,7 @@ fn base_learn_spell_fallback_rejects_ranked_insertion_before_partial_mutation() 
             .contains_key(&higher_spell_id)
     );
     assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty(),
+        rep_spell_acq_post_commit_actions(&session).is_empty(),
         "rank insertion must stop before C++ previous-rank and supersession work becomes partial"
     );
     assert!(drain_server_opcodes(&send_rx).is_empty());
@@ -130,7 +132,8 @@ fn base_learn_spell_fallback_allows_first_rank_insertion_like_cpp() {
             |_| true,
         ),
     ));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [],
         [],
         [],
@@ -184,7 +187,8 @@ fn base_learn_spell_fallback_reactivates_disabled_cpp_closure_in_order() {
         .requiring_by_required_spell_id
         .insert(root_spell as u32, vec![requiring_spell as u32]);
     session.set_spell_required_store(Arc::new(required_store));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [
             RepresentedPlayerSpellLikeCpp {
                 spell_id: root_spell,
@@ -233,7 +237,7 @@ fn base_learn_spell_fallback_reactivates_disabled_cpp_closure_in_order() {
         vec![ServerOpcodes::LearnedSpells, ServerOpcodes::LearnedSpells]
     );
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[
             crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria {
                 spell_id: root_spell as u32,
@@ -280,7 +284,8 @@ fn base_learn_spell_fallback_clears_trait_override_before_reactivation_like_cpp(
             },
         ]),
     ));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [RepresentedPlayerSpellLikeCpp {
             spell_id,
             active: true,
@@ -361,7 +366,7 @@ fn base_learn_spell_fallback_replaces_temporary_row_with_durable_new_row_like_cp
         vec![ServerOpcodes::LearnedSpells]
     );
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[
             crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria {
                 spell_id: spell_id as u32,
@@ -406,10 +411,6 @@ fn base_learn_spell_fallback_rejects_disabled_row_without_dependency_authority()
         Some(&original_row),
         "without both C++ dependency stores the fallback must fail before enabling the row"
     );
-    assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_spell_acq_post_commit_actions(&session).is_empty());
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }

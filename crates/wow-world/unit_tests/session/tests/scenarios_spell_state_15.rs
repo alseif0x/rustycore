@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::begin_canonical_player_combat_ref;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp() {
@@ -274,7 +277,7 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     crate::native_death_test_fixtures::prepare(&mut session);
     mark_spell_cooldowns_loaded(&mut session);
@@ -446,7 +449,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_health_like_cpp(0, 100);
+    set_session_player_health(&mut session, 0, 100);
     session.mutate_canonical_player_like_cpp(|player| {
         player
             .unit_mut()
@@ -504,7 +507,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let _ = wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
         RepresentedHomebindLikeCpp {
@@ -560,7 +563,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     ));
     add_canonical_test_player_on_map(&disabled_canonical, player_guid, position, 571, 0);
     assert!(disabled_session.adopt_registered_canonical_player_fixture_like_cpp());
-    disabled_session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut disabled_session, 100, 100);
     let _ = wow_world_spell::set_represented_homebind_like_cpp(
         &mut disabled_session,
         RepresentedHomebindLikeCpp {
@@ -614,7 +617,7 @@ async fn spell_taunt_effect_current_victim_is_ineffective_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -724,7 +727,7 @@ async fn spell_distract_effect_launches_facing_spline_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -803,7 +806,7 @@ async fn spell_distract_effect_skips_engaged_target_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -882,7 +885,7 @@ async fn spell_sanctuary_outside_dungeon_stops_player_pve_combat_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -968,7 +971,7 @@ async fn spell_effect_heal_negative_amount_is_noop_like_cpp() {
     let spell_id = 722_i32;
     let player_guid = ObjectGuid::create_player(1, 47);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -993,7 +996,7 @@ async fn spell_effect_heal_negative_amount_is_noop_like_cpp() {
         .await
         .expect("negative represented heal should execute as C++ no-op effect");
 
-    assert_eq!(session.player_health_like_cpp(), 50);
+    assert_eq!(session_player_health(&session), 50);
     let opcodes = drain_server_opcodes(&send_rx);
     assert_eq!(opcodes, vec![ServerOpcodes::SpellGo]);
 }
@@ -1003,7 +1006,7 @@ async fn spell_heal_mechanical_effect_row_heals_player_like_cpp_without_type_gat
     let spell_id = 742_i32;
     let player_guid = ObjectGuid::create_player(1, 59);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(40, 100);
+    set_session_player_health(&mut session, 40, 100);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -1033,7 +1036,7 @@ async fn spell_heal_mechanical_effect_row_heals_player_like_cpp_without_type_gat
         .await
         .expect("represented mechanical heal effect row should execute");
 
-    assert_eq!(session.player_health_like_cpp(), 75);
+    assert_eq!(session_player_health(&session), 75);
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes: Vec<_> = packets
         .iter()
@@ -1084,7 +1087,7 @@ async fn spell_heal_mechanical_negative_amount_is_noop_like_cpp() {
     let spell_id = 744_i32;
     let player_guid = ObjectGuid::create_player(1, 61);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
         spell_id,
@@ -1109,6 +1112,6 @@ async fn spell_heal_mechanical_negative_amount_is_noop_like_cpp() {
         .await
         .expect("negative represented mechanical heal should execute as C++ no-op effect");
 
-    assert_eq!(session.player_health_like_cpp(), 50);
+    assert_eq!(session_player_health(&session), 50);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
 }

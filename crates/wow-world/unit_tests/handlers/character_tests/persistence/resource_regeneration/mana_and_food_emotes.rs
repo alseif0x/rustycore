@@ -71,8 +71,7 @@ fn mana_regen_applies_canonical_aura_producers_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     session.set_state(crate::session::SessionState::LoggedIn);
     for spell_id in [90_087, 90_088, 90_089, 90_090] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply mana regeneration aura");
     }
 
@@ -138,7 +137,7 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((110, 1_000))
     );
     assert!(
@@ -155,7 +154,7 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((120, 1_000))
     );
     assert!(
@@ -197,7 +196,7 @@ fn mana_regeneration_tick_uses_interrupted_rate_under_the_mp5_rule_like_cpp() {
     );
 
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((104, 1_000)),
         "the interrupted flat modifier is consumed while the MP5 rule holds"
     );
@@ -319,8 +318,7 @@ fn food_emote_visual_prefers_standing_food_aura_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
     session.set_state(crate::session::SessionState::LoggedIn);
     for spell_id in [90_110, 90_111] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply food/drink aura");
     }
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
@@ -372,9 +370,7 @@ fn drink_emote_visual_uses_standing_power_regen_aura_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
     session.set_state(crate::session::SessionState::LoggedIn);
-    session
-        .apply_aura(90_112, player_guid, 30_000, 1)
-        .expect("apply drink aura");
+    apply_session_aura(&mut session, 90_112, player_guid, 30_000, 1).expect("apply drink aura");
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
     for _ in 0..5 {
@@ -410,8 +406,7 @@ fn food_emote_visual_skips_auras_without_standing_interrupt_flag_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
     session.set_state(crate::session::SessionState::LoggedIn);
-    session
-        .apply_aura(90_113, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_113, player_guid, 30_000, 1)
         .expect("apply non-standing regen aura");
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
 
@@ -484,9 +479,7 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
 
     assert!(take_power(&mut session, &spell, ObjectGuid::EMPTY, &visual));
     assert_eq!(
-        session
-            .canonical_player_power_snapshot_like_cpp(PowerType::Mana)
-            .map(|(current, _)| current),
+        canonical_player_power_snapshot(&session, PowerType::Mana).map(|(current, _)| current),
         Some(450)
     );
     assert!(

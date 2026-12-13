@@ -107,7 +107,7 @@ mod test_support;
 mod trait_configs;
 mod visibility;
 mod world_entities;
-mod world_state;
+pub(crate) mod world_state;
 
 mod action_bar_adapter;
 #[cfg(test)]
@@ -352,8 +352,6 @@ pub(crate) use stand_state_adapter::{
 };
 mod state;
 pub use state::WorldSession;
-#[cfg(test)]
-pub(crate) use state::hub_support;
 pub(crate) use state::{
     HubMut, InventoryCxRef, LifecycleCx, QuestStateCx, QuestStateCxRef, cx_inventory_ref,
     cx_lifecycle, cx_quest_state, cx_quest_state_ref, hub_mut, hub_ref,
@@ -367,6 +365,8 @@ pub(crate) use state::{
     split_spell_state_mut, split_spell_state_ref, split_trade_mut, split_visibility_mut,
     split_visibility_ref, split_world_entities_mut, split_world_entities_ref,
 };
+#[cfg(test)]
+pub(crate) use state::{hub_support, split_aura_application_mut};
 #[cfg(test)]
 mod support_features;
 mod time_synchronization;
@@ -464,12 +464,11 @@ use wow_data::{
 use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
     BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, ExplorationBaseXpStoreLikeCpp,
-    GlyphPropertiesStore, PetDefaultSpellsEntryLikeCpp, PetLevelupSpellSetLikeCpp,
-    PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
+    GlyphPropertiesStore, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
     PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
-    ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry, SpellGroupStackRuleLikeCpp,
-    SpellLinkedTypeLikeCpp, SpellProcEntryLikeCpp, SummonPropertiesEntry,
-    VehicleTemplateStoreLikeCpp, spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
+    ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry, SpellLinkedTypeLikeCpp,
+    SpellProcEntryLikeCpp, SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
+    spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
 #[cfg(test)]
 use wow_entities::{
@@ -477,11 +476,10 @@ use wow_entities::{
     BUYBACK_SLOT_START, CreatureAddonLifecycleRecordLikeCpp, EQUIPMENT_SLOT_FEET,
     EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
     GameObject, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, ItemLimitCategoryTemplate,
-    ItemPosCount, ItemStorageTemplate, MAX_MONEY_AMOUNT, MovementGeneratorKind, NULL_SLOT,
-    PetAuraLikeCpp, PetSaveMode, PetStable, PetStableInfo, PetType, PlayerEnchantTimeUpdate,
-    PlayerInventoryRuntime, PlayerItemTimeUpdate, PlayerResurrectionRequestLikeCpp, ReactState,
-    SendNewItemDelivery, SendNewItemDisplayText, SendNewItemPlan, TitanGripPenaltyAction, Unit,
-    Vehicle, VisibleItemValues, explored_zones_db_string_from_blocks_like_cpp,
+    ItemPosCount, MAX_MONEY_AMOUNT, MovementGeneratorKind, NULL_SLOT, PetSaveMode, PetStable,
+    PetStableInfo, PetType, PlayerEnchantTimeUpdate, PlayerInventoryRuntime, PlayerItemTimeUpdate,
+    PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery, SendNewItemDisplayText,
+    SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle, VisibleItemValues,
 };
 use wow_entities::{
     ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,

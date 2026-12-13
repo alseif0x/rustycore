@@ -1,6 +1,7 @@
 //! Resistance, attack-power, and spell-power scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -83,8 +84,7 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
     assert_eq!(resistances(&session), [20, 0, 0, 0, 0, 0, 0]);
 
     for spell_id in [90_700, 90_701, 90_702, 90_703] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply resistance aura");
     }
     let _ = session.send_stat_update();
@@ -182,8 +182,7 @@ async fn attack_power_aura_producers_follow_update_attack_power_like_cpp() {
     assert_eq!(baseline.ranged_attack_power_multiplier, 0.0);
 
     for spell_id in [90_800, 90_801, 90_802, 90_803] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply attack power aura");
     }
     let _ = session.send_stat_update();
@@ -282,8 +281,7 @@ async fn override_attack_power_by_spell_power_aura_replaces_both_attack_mods_lik
 
     // `ApplyModUpdateFieldValue` accumulates both active effects: 15 + 5.
     for spell_id in [90_820, 90_821] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply override attack power aura");
     }
     let _ = session.send_stat_update();
@@ -441,8 +439,7 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
         90_900, 90_901, 90_902, 90_903, 90_904, 90_905, 90_907, 90_908, 90_909, 90_910, 90_911,
         90_912, 90_913, 90_915,
     ] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply spell bonus aura");
     }
     let _ = session.send_stat_update();
@@ -477,8 +474,7 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
     // `HasAuraType` on 404 then replaces both attack mods with
     // `CalculatePct(min(ModHealingDonePos, ModDamageDonePos[HOLY..MAX]), 50)`:
     // the minimum magic school is 100, so both become 50.
-    session
-        .apply_aura(90_906, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_906, player_guid, 30_000, 1)
         .expect("apply override attack power aura");
     let _ = session.send_stat_update();
     let overridden = session
@@ -565,8 +561,7 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
     assert_eq!(baseline.mod_healing_done_pos, 100);
     assert_eq!(baseline.attack_power, 220);
 
-    session
-        .apply_aura(90_920, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_920, player_guid, 30_000, 1)
         .expect("apply override spell power aura");
     let _ = session.send_stat_update();
     let overridden = session

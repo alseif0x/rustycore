@@ -3,6 +3,7 @@
 //! Separated from fixtures.rs under #709.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_faction_template;
 use crate::handlers::test_support::session_helpers::{
     ensure_world_map, set_complete_override_spells, set_complete_spell_rows,
     set_complete_spell_traits, set_known_spells, set_player_gold,
@@ -310,7 +311,7 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
     // Production login hydrates Player::SetFactionForRace before the
     // trainer can be used. This synthetic fixture has no ChrRaces store,
     // so install that canonical interaction prerequisite explicitly.
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     assert!(
         session.set_complete_player_skill_records_like_cpp(std::collections::HashMap::new(), 0)
     );

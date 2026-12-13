@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[tokio::test]
 async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
@@ -37,8 +38,7 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
         [1.0, 1.0, 1.0]
     );
 
-    session
-        .apply_aura(90_991, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_991, player_guid, 30_000, 1)
         .expect("apply melee haste aura");
     // `100 / (100 + 30)` for main hand and off hand, ranged untouched. The
     // consumer is the swing timer reset, which reads the same multiplier.
@@ -61,8 +61,7 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
     assert_eq!(hasted.0[2], 1.0);
     assert_eq!(hasted.1, (hasted.2 as f32 * 100.0 / 130.0) as u32);
 
-    session
-        .apply_aura(90_992, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_992, player_guid, 30_000, 1)
         .expect("apply combat slow aura");
     // `100 / 130 * (100 + 30) / 100` for every attack.
     let slowed = session
@@ -130,8 +129,7 @@ async fn represented_shapeshift_combat_round_time_sets_form_attack_time_like_cpp
         None
     );
 
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply shapeshift aura");
     // C++ `Player::GetShapeshiftForm` now resolves the form and
     // `InitDataForForm` writes its `CombatRoundTime` to both melee attacks.

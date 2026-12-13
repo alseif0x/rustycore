@@ -510,7 +510,7 @@ async fn quest_giver_choose_reward_applies_low_level_quest_reputation_rate_like_
     quest.quest_level = 20;
     quest.reward_faction_ids[0] = 76;
     quest.reward_faction_overrides[0] = 1200;
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     session.set_reputation_rates_like_cpp(crate::ReputationRatesLikeCpp {
         low_level_quest: 0.5,
         ..crate::ReputationRatesLikeCpp::default()

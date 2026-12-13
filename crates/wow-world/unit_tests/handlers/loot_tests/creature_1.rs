@@ -237,8 +237,7 @@ fn stale_player_map_key_does_not_rebind_creature_loot_authorities_like_cpp() {
     };
     let legacy_before =
         registered_authority().expect("the registered creature owns its pristine authority");
-    let canonical_before = session
-        .read_canonical_creature_loot_authority_on_map_like_cpp(owner_guid, map_key)
+    let canonical_before = read_creature_loot_auth_on_map(&session, owner_guid, map_key)
         .expect("the canonical creature owns a separate pristine authority");
     assert!(!legacy_before.shares_storage_like_cpp(&canonical_before));
     assert_eq!(current_player_map_key(&session), None);
@@ -252,9 +251,7 @@ fn stale_player_map_key_does_not_rebind_creature_loot_authorities_like_cpp() {
     );
 
     let legacy_after = registered_authority().unwrap();
-    let canonical_after = session
-        .read_canonical_creature_loot_authority_on_map_like_cpp(owner_guid, map_key)
-        .unwrap();
+    let canonical_after = read_creature_loot_auth_on_map(&session, owner_guid, map_key).unwrap();
     assert!(legacy_after.shares_storage_like_cpp(&legacy_before));
     assert!(canonical_after.shares_storage_like_cpp(&canonical_before));
     assert!(

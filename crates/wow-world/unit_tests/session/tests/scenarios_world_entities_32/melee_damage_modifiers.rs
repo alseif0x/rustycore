@@ -1,6 +1,7 @@
 //! Creature melee damage-modifier and expected-stat scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 /// C++ `Unit::MeleeDamageBonusTaken` for a creature attacker against a player
 /// victim, through the production ownership path.
@@ -197,9 +198,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
     };
 
     // The `+5` victim aura zeroes the flat 5.0 miss band.
-    session
-        .apply_aura(91_190, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_190, player, 30_000, 1).expect("apply hit-chance aura");
 
     // Baseline: 5,000 armour at level 80 -> 8.
     let command = swing(&manager, &mut session);
@@ -208,25 +207,19 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
     assert_eq!(victim_health(&canonical), 92);
 
     // The flat `MOD_MELEE_DAMAGE_TAKEN` benefit: `(10 + 5)` -> armour -> 12.
-    session
-        .apply_aura(91_191, player, 30_000, 1)
-        .expect("apply flat taken aura");
+    apply_session_aura(&mut session, 91_191, player, 30_000, 1).expect("apply flat taken aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 12);
     assert_eq!(victim_health(&canonical), 80);
 
     // A non-normal `MOD_DAMAGE_PERCENT_TAKEN` row is filtered out.
-    session
-        .apply_aura(91_192, player, 30_000, 1)
-        .expect("apply fire taken aura");
+    apply_session_aura(&mut session, 91_192, player, 30_000, 1).expect("apply fire taken aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 12);
     assert_eq!(victim_health(&canonical), 68);
 
     // The normal-school row doubles `(10 + 5)` -> armour -> 23.
-    session
-        .apply_aura(91_193, player, 30_000, 1)
-        .expect("apply normal taken aura");
+    apply_session_aura(&mut session, 91_193, player, 30_000, 1).expect("apply normal taken aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 23);
     assert_eq!(victim_health(&canonical), 45);
@@ -236,9 +229,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_taken_like_cpp() {
     // (`0.5 * (1 - 0.5) = 0.25`), and the same aura also halves the armour.
     let slot = aura_slot(&session, 91_193);
     remove_aura(&mut session, slot).expect("remove normal taken aura");
-    session
-        .apply_aura(91_194, player, 30_000, 1)
-        .expect("apply reduction aura");
+    apply_session_aura(&mut session, 91_194, player, 30_000, 1).expect("apply reduction aura");
     mut_creature(&mut session, creature_guid, |creature| {
         creature
             .unit_mut()
@@ -346,9 +337,7 @@ fn legacy_creature_melee_tick_once_reads_the_expected_stat_store_like_cpp() {
     );
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .apply_aura(91_310, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_310, player, 30_000, 1).expect("apply hit-chance aura");
 
     let expected_stat = |armor_constant: f32| {
         wow_data::ExpectedStatStore::from_entries([wow_data::ExpectedStatEntry {

@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, set_player_faction_template,
+};
 
 #[test]
 fn represented_get_reaction_player_controlled_owner_branches_match_cpp() {
@@ -63,7 +66,7 @@ fn battleground_object_use_guard_matches_cpp_faction_and_player_state() {
     }];
     spell_store.insert(50_327, presence_info);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     record_go_faction_template(&mut session, gameobject_guid, 2);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
@@ -128,7 +131,7 @@ fn battleground_object_use_guard_matches_cpp_faction_and_player_state() {
         .presentation
         .player_unit_flags_like_cpp
         .remove(UnitFlags::IMMUNE);
-    session.apply_aura(50_327, player_guid, 30_000, 0).unwrap();
+    apply_session_aura(&mut session, 50_327, player_guid, 30_000, 0).unwrap();
     assert!(
         !wow_world_entities::represented_player_can_use_battleground_object_like_cpp(
             &mut session,

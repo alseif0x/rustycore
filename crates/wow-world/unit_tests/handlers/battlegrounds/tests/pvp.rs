@@ -15,11 +15,7 @@ async fn battlemaster_hello_missing_or_non_battlemaster_is_silent_like_cpp() {
 
     battlemaster_hello(&mut session, battlemaster_hello_packet(missing)).await;
 
-    assert!(
-        session
-            .represented_battlemaster_hellos_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_hellos(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 
     let non_battlemaster =
@@ -28,11 +24,7 @@ async fn battlemaster_hello_missing_or_non_battlemaster_is_silent_like_cpp() {
 
     battlemaster_hello(&mut session, battlemaster_hello_packet(non_battlemaster)).await;
 
-    assert!(
-        session
-            .represented_battlemaster_hellos_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_hellos(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -51,7 +43,7 @@ async fn battlemaster_hello_records_represented_list_intent_like_cpp() {
     battlemaster_hello(&mut session, battlemaster_hello_packet(battlemaster)).await;
 
     assert_eq!(
-        session.represented_battlemaster_hellos_like_cpp(),
+        rep_battlemaster_hellos(&session),
         &[crate::session::RepresentedBattlemasterHelloLikeCpp {
             unit: battlemaster,
             entry: 90_003,
@@ -68,11 +60,7 @@ async fn battlemaster_join_skirmish_missing_disabled_or_in_bg_gates_are_silent_l
         battlemaster_join_skirmish_packet(0, 0, 0, 1),
     )
     .await;
-    assert!(
-        missing_template_session
-            .represented_battlemaster_join_skirmishes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_join_skirmishes(&missing_template_session).is_empty());
     assert!(missing_rx.try_recv().is_err());
 
     let (disable_mgr, report) = wow_data::DisableMgrLikeCpp::from_rows_like_cpp(
@@ -103,11 +91,7 @@ async fn battlemaster_join_skirmish_missing_disabled_or_in_bg_gates_are_silent_l
         battlemaster_join_skirmish_packet(0, 0, 0, 0),
     )
     .await;
-    assert!(
-        disabled_session
-            .represented_battlemaster_join_skirmishes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_join_skirmishes(&disabled_session).is_empty());
     assert!(disabled_rx.try_recv().is_err());
 
     let (mut in_bg_session, in_bg_rx) = make_session();
@@ -121,17 +105,13 @@ async fn battlemaster_join_skirmish_missing_disabled_or_in_bg_gates_are_silent_l
             ),
         ])),
     );
-    in_bg_session.set_player_battleground_type_id_like_cpp(wow_data::BATTLEGROUND_AA_LIKE_CPP);
+    set_player_bg_type_id(&mut in_bg_session, wow_data::BATTLEGROUND_AA_LIKE_CPP);
     join_skirmish(
         &mut in_bg_session,
         battlemaster_join_skirmish_packet(0, 0, 0, 0),
     )
     .await;
-    assert!(
-        in_bg_session
-            .represented_battlemaster_join_skirmishes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_join_skirmishes(&in_bg_session).is_empty());
     assert!(in_bg_rx.try_recv().is_err());
 }
 
@@ -164,11 +144,7 @@ async fn battlemaster_join_skirmish_group_request_requires_group_leader_like_cpp
 
     join_skirmish(&mut session, battlemaster_join_skirmish_packet(5, 0, 1, 0)).await;
 
-    assert!(
-        session
-            .represented_battlemaster_join_skirmishes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_battlemaster_join_skirmishes(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -201,7 +177,7 @@ async fn battlemaster_join_skirmish_records_solo_and_group_intents_like_cpp() {
     join_skirmish(&mut session, battlemaster_join_skirmish_packet(0, 3, 1, 0)).await;
 
     assert_eq!(
-        session.represented_battlemaster_join_skirmishes_like_cpp(),
+        rep_battlemaster_join_skirmishes(&session),
         &[
             crate::session::RepresentedBattlemasterJoinSkirmishLikeCpp {
                 bg_type_id: 0,
@@ -254,11 +230,7 @@ async fn accept_wargame_invite_missing_inviter_is_silent_like_cpp() {
 
     handle_accept_wargame_invite(&mut session, accept_wargame_invite_packet("Missing")).await;
 
-    assert!(
-        session
-            .represented_wargame_invite_acceptances_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_wargame_invite_acceptances(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -298,7 +270,7 @@ async fn accept_wargame_invite_records_ready_to_queue_when_groups_match_like_cpp
     handle_accept_wargame_invite(&mut session, accept_wargame_invite_packet("inviter")).await;
 
     assert_eq!(
-        session.represented_wargame_invite_acceptances_like_cpp(),
+        rep_wargame_invite_acceptances(&session),
         &[crate::session::RepresentedWargameInviteAcceptanceLikeCpp {
             inviter_name: "inviter".to_string(),
             inviter_guid,

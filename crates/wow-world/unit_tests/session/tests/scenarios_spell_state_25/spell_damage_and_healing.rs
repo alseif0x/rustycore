@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() {
@@ -70,8 +73,7 @@ async fn spell_school_damage_respects_ignore_caster_damage_modifiers_like_cpp() 
         ),
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(90_989, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_989, player_guid, 30_000, 1)
         .expect("apply versus-aurastate damage aura");
 
     exec_spell(&mut session, plain_spell_id, guid)
@@ -202,7 +204,7 @@ async fn spell_school_damage_applies_drain_soul_wounded_double_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     // The scripted term reads the *caster's* wounded state, not the victim's.
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -222,7 +224,7 @@ async fn spell_school_damage_applies_drain_soul_wounded_double_like_cpp() {
         900
     );
 
-    session.set_player_health_like_cpp(10, 100);
+    set_session_player_health(&mut session, 10, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -287,8 +289,7 @@ async fn spell_direct_heal_applies_damage_done_versus_aurastate_like_cpp() {
         ),
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(90_990, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_990, player_guid, 30_000, 1)
         .expect("apply versus-aurastate healing aura");
 
     exec_spell(&mut session, spell_id, guid)

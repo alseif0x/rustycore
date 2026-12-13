@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
@@ -9,7 +12,7 @@ async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
         victim_guid,
@@ -47,7 +50,7 @@ async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.player_health_like_cpp(), 95);
+    assert_eq!(session_player_health(&session), 95);
     assert!(player_is_alive(&session));
     let health_packet = send_rx
         .try_recv()

@@ -170,12 +170,13 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
     );
 
     let calls = Arc::new(AtomicUsize::new(0));
-    first.set_group_loot_money_persistence_port_like_cpp(Arc::new(
-        GroupLootMoneyPortFixtureLikeCpp {
+    set_group_loot_money_port(
+        &mut first,
+        Arc::new(GroupLootMoneyPortFixtureLikeCpp {
             calls: Arc::clone(&calls),
             chest: None,
-        },
-    ));
+        }),
+    );
     handle_loot_money(&mut first, loot_money_packet()).await;
     second.process_represented_session_commands_like_cpp().await;
     assert_eq!((player_gold(&first), player_gold(&second)), (4, 4));

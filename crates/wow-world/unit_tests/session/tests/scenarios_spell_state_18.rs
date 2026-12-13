@@ -4,13 +4,16 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_cpp_null_primary_effect_is_represented_noop_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 67);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(88, 100);
+    set_session_player_health(&mut session, 88, 100);
 
     let mut spell_store = wow_data::SpellStore::new();
     let primary_noop_spells = [
@@ -452,7 +455,7 @@ async fn spell_cpp_null_primary_effect_is_represented_noop_like_cpp() {
         observed_opcodes.extend(drain_server_opcodes(&send_rx));
     }
 
-    assert_eq!(session.player_health_like_cpp(), 88);
+    assert_eq!(session_player_health(&session), 88);
     assert_eq!(
         observed_opcodes,
         primary_noop_spells

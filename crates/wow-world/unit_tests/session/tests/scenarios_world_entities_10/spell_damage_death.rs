@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_level;
 
 #[tokio::test]
 async fn spell_damage_skips_dead_creature_like_cpp() {
@@ -38,7 +39,7 @@ async fn spell_instakill_effect_row_kills_creature_and_logs_like_cpp() {
     let guid = test_creature_guid(18_013);
     let player_guid = ObjectGuid::create_player(1, 56);
     session.core.player_guid = Some(player_guid);
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     let manager = session
         .core
         .canonical_map_manager

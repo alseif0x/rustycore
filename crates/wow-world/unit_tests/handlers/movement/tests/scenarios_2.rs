@@ -611,10 +611,7 @@ async fn handle_movement_syncs_canonical_player_position_for_logout_save_like_cp
         "C++ stores accepted player MovementInfo time on Unit::m_movementInfo"
     );
     assert_eq!(
-        session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap()
-            .position,
+        current_player_save_snapshot(&session).unwrap().position,
         moved_position
     );
 }
@@ -718,8 +715,7 @@ async fn handle_movement_discovers_current_area_like_cpp() {
     );
 
     assert_eq!(
-        session
-            .represented_explored_zones_db_string_like_cpp()
+        rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
             .split_whitespace()
             .take(4)
@@ -898,9 +894,7 @@ async fn logout_save_snapshot_uses_canonical_position_not_stale_session_mirror_l
             .relocate(stale_canonical_position);
     });
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("save snapshot");
+    let snapshot = current_player_save_snapshot(&session).expect("save snapshot");
 
     assert_eq!(snapshot.position, stale_canonical_position);
     assert_eq!(

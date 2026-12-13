@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, update_player_teleport_state,
 };
@@ -348,7 +349,7 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
     );
     assert_eq!(save_port.character_save_count(), 1);
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 35);
+    assert_eq!(session_player_health(&session), 35);
     let save_requests = save_port.character_save_requests();
     assert_eq!(save_requests.len(), 1);
     assert_eq!(

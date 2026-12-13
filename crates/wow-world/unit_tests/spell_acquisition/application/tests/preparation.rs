@@ -3,6 +3,9 @@
 //! Separated from tests.rs under #709.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions,
+};
 
 #[test]
 fn action_only_plan_publishes_without_preparing_a_durable_rewrite() {
@@ -39,7 +42,8 @@ fn action_only_plan_publishes_without_preparing_a_durable_rewrite() {
     assert_eq!(prepared.runtime_snapshot, source);
 
     let (mut session, send_rx) = make_session();
-    session.record_spell_acquisition_post_commit_action_like_cpp(
+    record_spell_acq_post_commit_action(
+        &mut session,
         SpellAcquisitionPostCommitActionLikeCpp::UpdateMountCapability {
             skill_id: u32::from(crate::session::SKILL_RIDING_LIKE_CPP),
         },
@@ -47,7 +51,7 @@ fn action_only_plan_publishes_without_preparing_a_durable_rewrite() {
     apply_prepared_player_spell_acquisition_actions_like_cpp(&mut session, &prepared)
         .expect("publish action-only plan");
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[action],
         "the current acquisition batch replaces earlier retained intent instead of growing forever"
     );

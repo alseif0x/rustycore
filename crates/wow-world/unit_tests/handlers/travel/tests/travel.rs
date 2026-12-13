@@ -281,7 +281,7 @@ async fn world_port_response_clears_far_teleport_semaphore_like_cpp() {
         true
     ));
     assert!(set_pending_teleport(&mut session, Some((0, destination))));
-    session.set_player_health_like_cpp(135_791, 2_000_000);
+    set_session_player_health(&mut session, 135_791, 2_000_000);
     assert!(crate::handlers::test_support::complete_trait_load(
         &mut session,
         [(900, 1, 62, 4)],
@@ -667,7 +667,7 @@ async fn world_port_response_activates_pvp_item_levels_for_flagged_map_like_cpp(
         .await;
 
     assert!(
-        session.represented_using_pvp_item_levels_like_cpp(),
+        rep_using_pvp_item_levels(&session),
         "C++ Player::UpdateItemLevelAreaBasedScaling activates PvP item levels when MapEntry::Flags[1] has 0x40"
     );
 }
@@ -708,7 +708,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
         [],
         true
     ));
-    let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
+    let _ = set_rep_using_pvp_item_levels(&mut session, true);
     assert!(set_pending_teleport(&mut session, Some((571, destination))));
     set_far_teleport_pending(&mut session, true);
     session.set_state(crate::session::SessionState::Transfer);
@@ -718,7 +718,7 @@ async fn world_port_response_deactivates_pvp_item_levels_for_normal_map_like_cpp
         .await;
 
     assert!(
-        !session.represented_using_pvp_item_levels_like_cpp(),
+        !rep_using_pvp_item_levels(&session),
         "C++ Player::UpdateItemLevelAreaBasedScaling clears PvP item levels after leaving map/PvP activity"
     );
 }
@@ -764,7 +764,7 @@ async fn activate_taxi_records_represented_request_for_flight_master_like_cpp() 
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     wow_world_entities::set_player_alive_like_cpp(&mut session, true);
-    session.set_player_faction_template_like_cpp(35);
+    set_player_faction_template(&mut session, 35);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.attach_player_controller_like_cpp(crate::session::SessionPlayerController::new(
         player_guid,

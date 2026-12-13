@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_liquid_status;
 
 #[path = "spell_targets_and_time_sync/spell_cast_hook.rs"]
 mod spell_cast_hook;
@@ -768,19 +769,19 @@ fn represented_mount_liquid_state_uses_cpp_liquid_bits_and_swimming_flag() {
         Some((false, false))
     );
 
-    session.set_player_liquid_status_like_cpp(LIQUID_MAP_IN_WATER_LIKE_CPP);
+    set_player_liquid_status(&mut session, LIQUID_MAP_IN_WATER_LIKE_CPP);
     assert_eq!(
         crate::session::hub_ref(&session).represented_player_mount_liquid_state_like_cpp(),
         Some((false, true))
     );
 
-    session.set_player_liquid_status_like_cpp(LIQUID_MAP_UNDER_WATER_LIKE_CPP);
+    set_player_liquid_status(&mut session, LIQUID_MAP_UNDER_WATER_LIKE_CPP);
     assert_eq!(
         crate::session::hub_ref(&session).represented_player_mount_liquid_state_like_cpp(),
         Some((true, true))
     );
 
-    session.set_player_liquid_status_like_cpp(0);
+    set_player_liquid_status(&mut session, 0);
     session.set_player_movement_flags_like_cpp(MovementFlag::SWIMMING);
     assert_eq!(
         crate::session::hub_ref(&session).represented_player_mount_liquid_state_like_cpp(),

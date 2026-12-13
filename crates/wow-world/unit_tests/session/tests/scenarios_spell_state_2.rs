@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels,
+    update_rep_item_level_area_scaling,
+};
 use crate::session::CR_ARMOR_PENETRATION_LIKE_CPP;
 
 #[test]
@@ -82,8 +86,7 @@ fn remove_known_spell_clears_titan_grip_and_penalty_aura_like_cpp() {
     spell_store.insert_spell_misc_attributes_like_cpp(spell_id, attributes);
     session.set_spell_store(Arc::new(spell_store));
     set_known_spells(&mut session, vec![spell_id]);
-    session
-        .apply_aura(penalty_spell_id, player_guid, 0, 0)
+    apply_session_aura(&mut session, penalty_spell_id, player_guid, 0, 0)
         .expect("represented penalty aura");
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
@@ -644,7 +647,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "C++ RemoveItem clears ITEM_FIELD_FLAG2_EQUIPPED for equipped top-level slots"
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[RepresentedItemModsReapplyEventLikeCpp {
             item_guid: offhand_guid,
             slot: EQUIPMENT_SLOT_OFFHAND,
@@ -712,12 +715,9 @@ fn represented_item_level_area_scaling_activates_on_pvp_rules_aura_like_cpp() {
         .visible_auras
         .insert(1, test_visible_aura(1, SPELL_PVP_RULES_ENABLED_LIKE_CPP));
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
-    assert!(session.represented_using_pvp_item_levels_like_cpp());
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(130)
-    );
+    assert!(update_rep_item_level_area_scaling(&mut session));
+    assert!(rep_using_pvp_item_levels(&session));
+    assert_eq!(rep_item_level(&session, item_id, None), Some(130));
 }
 #[test]
 fn represented_pvp_rules_aura_application_recalculates_item_level_scaling_like_cpp() {
@@ -742,24 +742,21 @@ fn represented_pvp_rules_aura_application_recalculates_item_level_scaling_like_c
     ])));
     session.set_player_map_position_like_cpp(30_158, Position::ZERO);
 
-    assert!(!session.represented_using_pvp_item_levels_like_cpp());
-    session
-        .apply_aura(
-            SPELL_PVP_RULES_ENABLED_LIKE_CPP,
-            ObjectGuid::EMPTY,
-            30_000,
-            0x0000_0001,
-        )
-        .expect("represented PvP rules aura should apply");
+    assert!(!rep_using_pvp_item_levels(&session));
+    apply_session_aura(
+        &mut session,
+        SPELL_PVP_RULES_ENABLED_LIKE_CPP,
+        ObjectGuid::EMPTY,
+        30_000,
+        0x0000_0001,
+    )
+    .expect("represented PvP rules aura should apply");
 
     assert!(
-        session.represented_using_pvp_item_levels_like_cpp(),
+        rep_using_pvp_item_levels(&session),
         "C++ Player::EnablePvpRules calls UpdateItemLevelAreaBasedScaling after applying SPELL_PVP_RULES_ENABLED"
     );
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(135)
-    );
+    assert_eq!(rep_item_level(&session, item_id, None), Some(135));
 }
 #[test]
 fn represented_pvp_rules_aura_removal_recalculates_item_level_scaling_like_cpp() {
@@ -783,14 +780,14 @@ fn represented_pvp_rules_aura_removal_recalculates_item_level_scaling_like_cpp()
         represented_item_level_area_map_like_cpp(30_159, wow_data::map::MAP_COMMON, 0),
     ])));
     session.set_player_map_position_like_cpp(30_159, Position::ZERO);
-    session
-        .apply_aura(
-            SPELL_PVP_RULES_ENABLED_LIKE_CPP,
-            ObjectGuid::EMPTY,
-            30_000,
-            0x0000_0001,
-        )
-        .expect("represented PvP rules aura should apply");
+    apply_session_aura(
+        &mut session,
+        SPELL_PVP_RULES_ENABLED_LIKE_CPP,
+        ObjectGuid::EMPTY,
+        30_000,
+        0x0000_0001,
+    )
+    .expect("represented PvP rules aura should apply");
     let slot = session
         .fixtures
         .auras
@@ -802,13 +799,10 @@ fn represented_pvp_rules_aura_removal_recalculates_item_level_scaling_like_cpp()
     remove_aura(&mut session, slot).expect("represented PvP rules aura should remove");
 
     assert!(
-        !session.represented_using_pvp_item_levels_like_cpp(),
+        !rep_using_pvp_item_levels(&session),
         "C++ Player::DisablePvpRules removes SPELL_PVP_RULES_ENABLED and then calls UpdateItemLevelAreaBasedScaling"
     );
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(100)
-    );
+    assert_eq!(rep_item_level(&session, item_id, None), Some(100));
 }
 #[test]
 fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like_cpp() {
@@ -877,9 +871,7 @@ fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like
     assert!(auto_unequip_offhand(&mut session, false));
 
     assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty(),
+        rep_item_mod_reapply_events(&session).is_empty(),
         "C++ _ApplyItemMods returns without applying/removing mods for broken items"
     );
 }

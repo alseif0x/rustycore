@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::acct_mount_save_rows;
 use crate::handlers::test_support::session_helpers::{
     rep_dungeon_difficulty_id, rep_legacy_raid_difficulty_id, rep_raid_difficulty_id,
 };
@@ -686,7 +687,7 @@ fn account_mount_load_adds_faction_counterpart_like_cpp() {
     assert!(known_spells(&session).contains(&100));
     assert!(known_spells(&session).contains(&101));
     assert_eq!(
-        session.account_mount_save_rows_like_cpp(),
+        acct_mount_save_rows(&session),
         Some(vec![
             AccountMountSaveRowLikeCpp {
                 bnet_account_id: 77,

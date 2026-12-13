@@ -1,6 +1,7 @@
 //! Player spell-state ownership, registry, and aura projection scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_player_visible_aura;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 
 #[test]
@@ -392,7 +393,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
             .flatten()
             .is_none()
     );
-    assert!(session.remove_player_visible_aura_like_cpp(8).is_none());
+    assert!(remove_player_visible_aura(&mut session, 8).is_none());
     let replacement_auras = canonical
         .lock()
         .unwrap()

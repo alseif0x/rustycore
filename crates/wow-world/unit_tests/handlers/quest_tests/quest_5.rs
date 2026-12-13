@@ -524,7 +524,7 @@ async fn push_quest_to_party_daily_precedes_low_level_like_cpp() {
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_player_level_like_cpp(1);
+    set_player_level(&mut receiver_session, 1);
     receiver_session.set_represented_daily_quest_completed_like_cpp_for_test(shared_quest_id, true);
     receiver_session.sync_player_registry_state_like_cpp();
 
@@ -584,7 +584,7 @@ async fn push_quest_to_party_receiver_level_snapshot_syncs_from_world_session_li
             .map(|presence| presence.level),
         Some(80)
     );
-    receiver_session.set_player_level_like_cpp(19);
+    set_player_level(&mut receiver_session, 19);
     receiver_session.sync_player_registry_state_like_cpp();
     assert_eq!(
         player_registry

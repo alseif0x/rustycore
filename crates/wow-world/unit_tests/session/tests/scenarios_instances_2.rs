@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_pass_on_group_loot;
 use crate::handlers::test_support::session_helpers::{
     player_difficulty_prefs_snapshot, record_go_display_model,
 };
@@ -696,7 +697,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         .expect("canonical handle");
 
     assert!(replace_difficulty_prefs(&mut session, 2, 15, 4));
-    assert!(session.set_pass_on_group_loot_like_cpp(true));
+    assert!(set_pass_on_group_loot(&mut session, true));
     assert_eq!(player_difficulty_prefs_snapshot(&session), Some((2, 15, 4)));
     assert_eq!(resolved_pass_on_loot(&session), Some(true));
 
@@ -709,7 +710,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert!(replace_difficulty_prefs(&mut session, 1, 14, 3));
-    assert!(session.set_pass_on_group_loot_like_cpp(false));
+    assert!(set_pass_on_group_loot(&mut session, false));
     assert_eq!(player_difficulty_prefs_snapshot(&session), Some((1, 14, 3)));
     assert_eq!(resolved_pass_on_loot(&session), Some(false));
 
@@ -730,7 +731,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
     assert_eq!(player_difficulty_prefs_snapshot(&session), None);
     assert_eq!(resolved_pass_on_loot(&session), None);
     assert!(!replace_difficulty_prefs(&mut session, 2, 15, 4));
-    assert!(!session.set_pass_on_group_loot_like_cpp(false));
+    assert!(!set_pass_on_group_loot(&mut session, false));
     assert_eq!(
         canonical
             .lock()

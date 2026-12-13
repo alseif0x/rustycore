@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_display_power_for_class;
 
 #[test]
 fn chr_classes_store_drives_creature_display_power_else_fallback_like_cpp() {
@@ -8,7 +9,7 @@ fn chr_classes_store_drives_creature_display_power_else_fallback_like_cpp() {
     // [M0.1/#14] Without the ChrClasses store, class display power uses the
     // hardcoded fallback (class 8 = Mage → Mana).
     assert_eq!(
-        session.creature_display_power_for_class_like_cpp(8),
+        creature_display_power_for_class(&session, 8),
         PowerType::Mana as u8
     );
 
@@ -20,12 +21,12 @@ fn chr_classes_store_drives_creature_display_power_else_fallback_like_cpp() {
         ..Default::default()
     }])));
     assert_eq!(
-        session.creature_display_power_for_class_like_cpp(8),
+        creature_display_power_for_class(&session, 8),
         PowerType::Rage as u8
     );
     // A class with no DB2 row still falls back (class 4 = Rogue → Energy).
     assert_eq!(
-        session.creature_display_power_for_class_like_cpp(4),
+        creature_display_power_for_class(&session, 4),
         PowerType::Energy as u8
     );
 }

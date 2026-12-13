@@ -1,6 +1,7 @@
 //! Session-owned account state stays behind its typed persistence port.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_session_acct_state_port;
 
 use std::sync::Mutex;
 use wow_persistence::{
@@ -91,7 +92,7 @@ async fn account_data_load_keeps_scope_and_cpp_mask_validation_in_session() {
         SessionTutorialsLoadOutcomeLikeCpp::Loaded(None),
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
-    session.set_session_account_state_port_like_cpp(port.clone());
+    set_session_acct_state_port(&mut session, port.clone());
 
     session.load_global_account_data_like_cpp().await;
 
@@ -134,7 +135,7 @@ async fn account_data_load_keeps_scope_and_cpp_mask_validation_in_session() {
         SessionTutorialsLoadOutcomeLikeCpp::Loaded(None),
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
-    session.set_session_account_state_port_like_cpp(character_port.clone());
+    set_session_acct_state_port(&mut session, character_port.clone());
     load_player_account_data(&mut session, character_guid).await;
     assert_eq!(
         session
@@ -157,7 +158,7 @@ async fn account_data_load_keeps_scope_and_cpp_mask_validation_in_session() {
     session
         .lifecycle
         .set_account_data_time_for_test_like_cpp(0, 101);
-    session.set_session_account_state_port_like_cpp(empty_port);
+    set_session_acct_state_port(&mut session, empty_port);
     session.load_global_account_data_like_cpp().await;
     assert_eq!(
         *session
@@ -176,7 +177,7 @@ async fn tutorial_load_publishes_only_a_successful_typed_outcome_like_cpp() {
         SessionTutorialsLoadOutcomeLikeCpp::Loaded(Some([1, 2, 3, 4, 5, 6, 7, 8])),
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
-    session.set_session_account_state_port_like_cpp(port);
+    set_session_acct_state_port(&mut session, port);
 
     session.load_tutorials_data_like_cpp().await;
 
@@ -196,7 +197,7 @@ async fn tutorial_load_publishes_only_a_successful_typed_outcome_like_cpp() {
         },
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
-    failed_session.set_session_account_state_port_like_cpp(failed_port);
+    set_session_acct_state_port(&mut failed_session, failed_port);
     failed_session.load_tutorials_data_like_cpp().await;
     assert!(
         !failed_session
@@ -215,7 +216,7 @@ async fn account_data_save_updates_memory_only_after_applied_but_keeps_missing_p
             reason: "definite failure".to_owned(),
         },
     );
-    session.set_session_account_state_port_like_cpp(failed.clone());
+    set_session_acct_state_port(&mut session, failed.clone());
     assert!(
         !session
             .set_account_data_persisted_like_cpp(0, 41, "failed".to_owned())
@@ -235,7 +236,7 @@ async fn account_data_save_updates_memory_only_after_applied_but_keeps_missing_p
         SessionTutorialsLoadOutcomeLikeCpp::Loaded(None),
         PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
-    session.set_session_account_state_port_like_cpp(applied.clone());
+    set_session_acct_state_port(&mut session, applied.clone());
     assert!(
         session
             .set_account_data_persisted_like_cpp(0, 42, "applied".to_owned())

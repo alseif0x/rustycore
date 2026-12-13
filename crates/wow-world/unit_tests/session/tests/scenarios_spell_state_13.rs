@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs, load_rep_pet_stable_rows,
 };
+use crate::handlers::test_support::session_helpers::{
+    rep_at_login_flag_removals, set_player_create_mode, set_session_player_health,
+};
 
 #[path = "scenarios_spell_state_13/self_resurrection.rs"]
 mod self_resurrection;
@@ -337,7 +340,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, start, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     assert!(wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
         RepresentedHomebindLikeCpp {
@@ -531,11 +534,7 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
         AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP,
         "C++ does not call RemoveAtLoginFlag for AT_LOGIN_RESET_PET_TALENTS in CharacterHandler"
     );
-    assert!(
-        session
-            .represented_at_login_flag_removals_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_at_login_flag_removals(&session).is_empty());
 }
 #[tokio::test]
 async fn first_login_cast_spells_use_player_create_mode_before_other_first_login_work_like_cpp() {
@@ -543,7 +542,7 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
     let player_guid = ObjectGuid::create_player(1, 0xC501);
     session.core.player_guid = Some(player_guid);
     set_loaded_identity(&mut session, 0, 1, 1, 1, 0);
-    session.set_player_create_mode_like_cpp(wow_data::PLAYER_CREATE_MODE_NPE_LIKE_CPP);
+    set_player_create_mode(&mut session, wow_data::PLAYER_CREATE_MODE_NPE_LIKE_CPP);
     set_player_create_cast_spell_store(
         &mut session,
         Arc::new(first_login_cast_spell_store_like_cpp(70_001, 70_002)),

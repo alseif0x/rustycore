@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
+use crate::handlers::test_support::session_helpers::set_player_faction_template;
 
 #[test]
 fn npc_interaction_uses_combat_reach_like_cpp() {
@@ -37,7 +38,7 @@ fn npc_interaction_uses_combat_reach_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&manager));
     session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
     ensure_world_map(&mut session).expect("canonical map");
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
 
     assert_eq!(
         rep_npc_can_interact_with(

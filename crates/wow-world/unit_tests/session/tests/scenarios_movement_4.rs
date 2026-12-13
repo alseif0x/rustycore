@@ -10,6 +10,9 @@ use crate::handlers::test_support::session_helpers::{
     set_near_teleport_pending, set_player_move_speed_rate, set_rep_can_delay_teleport,
     update_player_teleport_state,
 };
+use crate::handlers::test_support::session_helpers::{
+    read_creature_loot_auth, resolved_can_swim_to_fly, resolved_player_scale_duration,
+};
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
 #[test]
@@ -73,15 +76,12 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(1)
     );
-    assert_eq!(
-        session.resolved_can_swim_to_fly_transition_like_cpp(),
-        Some(true)
-    );
+    assert_eq!(resolved_can_swim_to_fly(&session), Some(true));
     assert_eq!(
         crate::session::hub_ref(&session).resolved_mover_fixed_position_vehicle_like_cpp(),
         Some(true)
     );
-    assert_eq!(session.resolved_player_scale_duration_like_cpp(), Some(250));
+    assert_eq!(resolved_player_scale_duration(&session), Some(250));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -97,15 +97,12 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         Some(1)
     );
-    assert_eq!(
-        session.resolved_can_swim_to_fly_transition_like_cpp(),
-        Some(true)
-    );
+    assert_eq!(resolved_can_swim_to_fly(&session), Some(true));
     assert_eq!(
         crate::session::hub_ref(&session).resolved_mover_fixed_position_vehicle_like_cpp(),
         Some(true)
     );
-    assert_eq!(session.resolved_player_scale_duration_like_cpp(), Some(250));
+    assert_eq!(resolved_player_scale_duration(&session), Some(250));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -156,12 +153,12 @@ fn canonical_player_movement_control_follows_active_detached_and_stale_ownership
         crate::session::hub_ref(&session).movement_counter_like_cpp(),
         None
     );
-    assert_eq!(session.resolved_can_swim_to_fly_transition_like_cpp(), None);
+    assert_eq!(resolved_can_swim_to_fly(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).resolved_mover_fixed_position_vehicle_like_cpp(),
         None
     );
-    assert_eq!(session.resolved_player_scale_duration_like_cpp(), None);
+    assert_eq!(resolved_player_scale_duration(&session), None);
     assert!(!crate::session::hub_mut(&mut session).set_fall_information_like_cpp(2_000, 10.0));
     assert!(!set_can_swim_to_fly(&mut session, false));
     session.set_represented_mover_fixed_position_vehicle_like_cpp(false);
@@ -572,11 +569,7 @@ fn logged_in_loot_lookup_does_not_fallback_when_canonical_player_is_absent_like_
         session.core.canonical_object_lookup_map_key_like_cpp(571),
         None
     );
-    assert!(
-        session
-            .read_canonical_creature_loot_authority_like_cpp(creature_guid)
-            .is_none()
-    );
+    assert!(read_creature_loot_auth(&session, creature_guid).is_none());
 }
 #[test]
 fn represented_move_dismiss_vehicle_uses_charmed_guid_gate_like_cpp() {

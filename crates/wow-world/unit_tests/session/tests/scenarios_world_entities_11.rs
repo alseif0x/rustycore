@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
@@ -39,7 +42,7 @@ async fn spell_sanctuary_in_dungeon_scales_player_threat_to_zero_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -601,13 +604,12 @@ fn player_attack_unseen_phase_creature_is_rejected_like_cpp() {
         0,
         -1,
     );
-    session
-        .mutate_canonical_creature_by_guid_like_cpp(victim, |creature| {
-            let mut victim_phase = PhaseShift::default();
-            victim_phase.add_phase_like_cpp(20, wow_constants::PhaseFlags::empty(), 1);
-            *creature.unit_mut().world_mut().phase_shift_mut() = victim_phase;
-        })
-        .unwrap();
+    mutate_canonical_creature(&mut session, victim, |creature| {
+        let mut victim_phase = PhaseShift::default();
+        victim_phase.add_phase_like_cpp(20, wow_constants::PhaseFlags::empty(), 1);
+        *creature.unit_mut().world_mut().phase_shift_mut() = victim_phase;
+    })
+    .unwrap();
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 

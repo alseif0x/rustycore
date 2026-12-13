@@ -35,7 +35,3 @@ impl WorldSession {
         .await
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/loot/operations/f3_shims.rs"]
-mod f3_shims;

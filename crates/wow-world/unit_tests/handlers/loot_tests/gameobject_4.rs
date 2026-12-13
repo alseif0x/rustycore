@@ -69,8 +69,9 @@ async fn chest_open_publishes_recovered_money_and_allows_the_interrupted_release
             Position::ZERO,
             GAMEOBJECT_TYPE_CHEST as u8,
         );
-        session.set_group_loot_money_persistence_port_like_cpp(Arc::new(
-            GroupLootMoneyPortFixtureLikeCpp {
+        set_group_loot_money_port(
+            &mut session,
+            Arc::new(GroupLootMoneyPortFixtureLikeCpp {
                 calls: Arc::default(),
                 chest: Some((
                     source,
@@ -81,10 +82,10 @@ async fn chest_open_publishes_recovered_money_and_allows_the_interrupted_release
                         spent,
                     },
                 )),
-            },
-        ));
+            }),
+        );
         let generators = session.id_generators_for_test_like_cpp();
-        let valuation = session.item_valuation_catalogs_for_test_like_cpp();
+        let valuation = item_valuation_catalogs(&session);
         wow_world_loot_ops::open_represented_gameobject_chest_with_template_money_like_cpp(
             &mut session,
             &generators.item,
@@ -411,18 +412,18 @@ fn personal_gameobject_upsert_before_release_invalidates_global_deactivation_lik
     );
 
     assert!(
-        session
-            .set_canonical_gameobject_loot_state_if_fully_looted_observation_like_cpp(
-                owner_guid,
-                &authority,
-                close.object_generation,
-                close.lifecycle_revision,
-                LootState::JustDeactivated,
-                None,
-                0,
-                false,
-            )
-            .is_none(),
+        set_go_loot_state_if_fully_looted(
+            &mut session,
+            owner_guid,
+            &authority,
+            close.object_generation,
+            close.lifecycle_revision,
+            LootState::JustDeactivated,
+            None,
+            0,
+            false,
+        )
+        .is_none(),
         "the late pool revision must invalidate the earlier fully-looted observation"
     );
     assert_eq!(
@@ -463,18 +464,18 @@ fn personal_gameobject_release_before_upsert_rejects_resurrection_like_cpp() {
         .close_viewer_if_generation_like_cpp(generation, first)
         .unwrap();
     assert!(
-        session
-            .set_canonical_gameobject_loot_state_if_fully_looted_observation_like_cpp(
-                owner_guid,
-                &authority,
-                close.object_generation,
-                close.lifecycle_revision,
-                LootState::JustDeactivated,
-                None,
-                0,
-                false,
-            )
-            .is_some()
+        set_go_loot_state_if_fully_looted(
+            &mut session,
+            owner_guid,
+            &authority,
+            close.object_generation,
+            close.lifecycle_revision,
+            LootState::JustDeactivated,
+            None,
+            0,
+            false,
+        )
+        .is_some()
     );
 
     let mut late_pool = authoritative_test_loot_like_cpp(0, true);

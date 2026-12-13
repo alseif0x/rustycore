@@ -75,7 +75,7 @@ async fn area_spirit_healer_queue_records_valid_healer_like_cpp() {
 
     area_spirit_healer_queue(&mut session, request).await;
 
-    assert_eq!(session.area_spirit_healer_guid_like_cpp(), Some(healer));
+    assert_eq!(area_spirit_healer_guid(&session), Some(healer));
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -151,7 +151,7 @@ async fn binder_activate_sets_current_homebind_and_sends_bind_packets_like_cpp()
             (100, 100, wow_constants::PowerType::Mana, 100, 100, 100),
         )
     );
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     // Login adopts the canonical Player handle and the character arrives alive.
     // The cast identity allocator fails closed without the handle, and
     // HandleBinderActivateOpcode returns early for a caster that is not alive,

@@ -89,7 +89,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
         assert!(player_is_alive(&session));
         assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
         assert_eq!(
-            session.canonical_player_health_snapshot_like_cpp(),
+            canonical_player_health_snapshot(&session),
             Some((500, 1_000))
         );
         assert_eq!(session.core.player_handle_like_cpp, Some(owner));

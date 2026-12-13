@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_item_mod_reapply_events;
 use crate::handlers::test_support::session_helpers::{
     rep_guild_repair_bank_withdraws, set_rep_guild_repair_bank_state,
 };
@@ -374,7 +375,7 @@ async fn repair_all_inventory_item_durability_uses_guild_bank_limit_like_cpp() {
         })
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[RepresentedItemModsReapplyEventLikeCpp {
             item_guid: weapon_guid,
             slot: EQUIPMENT_SLOT_OFFHAND,
@@ -552,7 +553,7 @@ fn durability_points_loss_breaks_and_removes_equipped_item_mods_like_cpp() {
         0
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[RepresentedItemModsReapplyEventLikeCpp {
             item_guid: weapon_guid,
             slot: EQUIPMENT_SLOT_MAINHAND,

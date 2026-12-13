@@ -4,6 +4,11 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels, session_player_health,
+    set_rep_item_level_caps, set_rep_using_pvp_item_levels, set_session_player_health,
+    update_rep_item_level_area_scaling,
+};
 use wow_constants::ItemFieldFlags2;
 
 #[path = "scenarios_player_items_2/committed_relocation.rs"]
@@ -84,11 +89,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
             .duration,
         7_000
     );
-    assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_item_mod_reapply_events(&session).is_empty());
     assert!(drain_server_opcodes(&send_rx).is_empty());
     assert!(!apply_inv_store_effects(
         &mut session,
@@ -153,7 +154,7 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
             .has_item_flag2(ItemFieldFlags2::EQUIPPED)
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[
             RepresentedItemModsReapplyEventLikeCpp {
                 item_guid: guid,
@@ -230,11 +231,7 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
         guid,
         &[]
     ));
-    assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_item_mod_reapply_events(&session).is_empty());
     assert_eq!(
         session
             .represented_item_set_spell_events_like_cpp()
@@ -377,11 +374,7 @@ fn represented_item_level_area_scaling_raw_fallback_requires_publication_and_tar
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut empty_session, true),
         Some(true),
     );
-    assert!(
-        empty_session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_item_mod_reapply_events(&empty_session).is_empty());
     assert!(drain_server_opcodes(&empty_rx).is_empty());
 }
 
@@ -448,11 +441,7 @@ fn represented_item_level_area_scaling_rejects_stale_owner_without_mutation_or_p
             }),
         Some(before)
     );
-    assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_item_mod_reapply_events(&session).is_empty());
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 
@@ -485,7 +474,7 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
         represented_item_level_area_map_like_cpp(571, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(1, 3);
+    set_session_player_health(&mut session, 1, 3);
     session.register_in_player_registry();
     assert!(
         !registry
@@ -502,8 +491,8 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut session, false),
         Some(true),
     );
-    assert!(session.represented_using_pvp_item_levels_like_cpp());
-    assert_eq!(session.player_health_like_cpp(), 1);
+    assert!(rep_using_pvp_item_levels(&session));
+    assert_eq!(session_player_health(&session), 1);
     assert!(
         registry
             .vehicle_interaction_snapshot(guid)
@@ -511,7 +500,7 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
             .has_vehicle_kit
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[
             RepresentedItemModsReapplyEventLikeCpp {
                 item_guid,
@@ -530,10 +519,7 @@ fn represented_item_level_area_scaling_without_publication_still_reapplies_and_r
         wow_world_inventory::update_represented_item_level_area_based_scaling_with_publication_like_cpp(&mut session, true),
         Some(false),
     );
-    assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp().len(),
-        2
-    );
+    assert_eq!(rep_item_mod_reapply_events(&session).len(), 2);
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 
@@ -551,30 +537,24 @@ fn represented_item_level_area_scaling_activates_on_map_flag_like_cpp() {
     ])));
     session.set_player_map_position_like_cpp(30_155, Position::ZERO);
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
-    assert!(session.represented_using_pvp_item_levels_like_cpp());
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(115)
-    );
+    assert!(update_rep_item_level_area_scaling(&mut session));
+    assert!(rep_using_pvp_item_levels(&session));
+    assert_eq!(rep_item_level(&session, item_id, None), Some(115));
 }
 #[test]
 fn represented_item_level_area_scaling_deactivates_without_activity_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     let item_id = 30_157_u32;
     install_represented_pvp_item_level_fixture_like_cpp(&mut session, item_id, 20);
-    let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
+    let _ = set_rep_using_pvp_item_levels(&mut session, true);
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_157, wow_data::map::MAP_COMMON, 0),
     ])));
     session.set_player_map_position_like_cpp(30_157, Position::ZERO);
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
-    assert!(!session.represented_using_pvp_item_levels_like_cpp());
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(100)
-    );
+    assert!(update_rep_item_level_area_scaling(&mut session));
+    assert!(!rep_using_pvp_item_levels(&session));
+    assert_eq!(rep_item_level(&session, item_id, None), Some(100));
 }
 #[test]
 fn represented_item_level_area_scaling_reapplies_top_level_item_mods_like_cpp() {
@@ -595,12 +575,12 @@ fn represented_item_level_area_scaling_reapplies_top_level_item_mods_like_cpp() 
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
     session.set_player_map_position_like_cpp(489, Position::ZERO);
-    session.set_player_health_like_cpp(35, 80);
+    set_session_player_health(&mut session, 35, 80);
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
+    assert!(update_rep_item_level_area_scaling(&mut session));
 
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[
             RepresentedItemModsReapplyEventLikeCpp {
                 item_guid,
@@ -616,7 +596,7 @@ fn represented_item_level_area_scaling_reapplies_top_level_item_mods_like_cpp() 
         "C++ Player::UpdateItemLevelAreaBasedScaling wraps ActivatePvpItemLevels with _RemoveAllItemMods/_ApplyAllItemMods"
     );
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         35,
         "C++ restores health with CalculatePct(GetMaxHealth(), previous GetHealthPct()) after item mods are reapplied"
     );
@@ -643,11 +623,9 @@ fn represented_item_level_area_scaling_noop_does_not_reapply_item_mods_like_cpp(
     ])));
     session.set_player_map_position_like_cpp(30_161, Position::ZERO);
 
-    assert!(!session.update_represented_item_level_area_based_scaling_like_cpp());
+    assert!(!update_rep_item_level_area_scaling(&mut session));
     assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty(),
+        rep_item_mod_reapply_events(&session).is_empty(),
         "C++ only removes/reapplies item mods when _usePvpItemLevels changes"
     );
 }
@@ -672,11 +650,9 @@ fn represented_item_level_area_scaling_skips_broken_item_mods_like_cpp() {
     ])));
     session.set_player_map_position_like_cpp(489, Position::ZERO);
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
+    assert!(update_rep_item_level_area_scaling(&mut session));
     assert!(
-        session
-            .represented_item_mod_reapply_events_like_cpp()
-            .is_empty(),
+        rep_item_mod_reapply_events(&session).is_empty(),
         "C++ _RemoveAllItemMods/_ApplyAllItemMods skip broken items for represented mod removal/reapplication"
     );
 }
@@ -687,14 +663,14 @@ fn represented_item_level_applies_pvp_item_level_bonus_when_active_like_cpp() {
     install_represented_pvp_item_level_fixture_like_cpp(&mut session, item_id, 25);
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(100),
         "C++ only adds GetPvpItemLevelBonus when Player::IsUsingPvpItemLevels is true"
     );
 
-    let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
+    let _ = set_rep_using_pvp_item_levels(&mut session, true);
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(125),
         "C++ Item::GetItemLevel(owner) adds DB2Manager::GetPvpItemLevelBonus after BonusData::ItemLevelBonus"
     );
@@ -724,14 +700,17 @@ fn represented_item_level_applies_max_cap_after_pvp_bonus_like_cpp() {
         item_id: item_id as i32,
         item_level_delta: 75,
     }])));
-    let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        max_item_level: 150,
-        ..Default::default()
-    });
+    let _ = set_rep_using_pvp_item_levels(&mut session, true);
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            max_item_level: 150,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(150),
         "C++ applies MaxItemLevel after adding the PvP item-level bonus"
     );
@@ -761,15 +740,18 @@ fn represented_item_level_min_cutoff_uses_pre_pvp_item_level_like_cpp() {
         item_id: item_id as i32,
         item_level_delta: 50,
     }])));
-    let _ = session.set_represented_using_pvp_item_levels_like_cpp(true);
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        min_item_level_cutoff: 120,
-        min_item_level: 200,
-        ..Default::default()
-    });
+    let _ = set_rep_using_pvp_item_levels(&mut session, true);
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            min_item_level_cutoff: 120,
+            min_item_level: 200,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(150),
         "C++ stores itemLevelBeforeUpgrades before PvP bonus and checks MinItemLevelCutoff against that value"
     );
@@ -794,14 +776,17 @@ fn represented_item_level_does_not_apply_caps_to_non_equip_items_like_cpp() {
             )],
         ),
     ));
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        min_item_level: 150,
-        max_item_level: 80,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            min_item_level: 150,
+            max_item_level: 80,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(100),
         "C++ skips MinItemLevel/MaxItemLevel caps for INVTYPE_NON_EQUIP"
     );

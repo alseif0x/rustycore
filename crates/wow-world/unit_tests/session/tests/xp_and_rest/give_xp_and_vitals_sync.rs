@@ -6,15 +6,24 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_health_snapshot, rep_area_zone_criteria, session_player_health,
+    set_area_trigger_db2_store, set_area_trigger_script_dispatcher, set_area_trigger_script_store,
+    set_player_bg_type_id, set_tavern_area_trigger_store, sync_player_primary_power,
+    update_area_rep,
+};
 
 #[tokio::test]
 async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
     let mut script_names = wow_data::ScriptNameInternerLikeCpp::new();
     let scripts = wow_data::AreaTriggerScriptStoreLikeCpp::from_rows_like_cpp(
@@ -25,7 +34,7 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
         |entry| entry == 42,
         &mut script_names,
     );
-    session.set_area_trigger_script_store(Arc::new(scripts.store));
+    set_area_trigger_script_store(&mut session, Arc::new(scripts.store));
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(42);
@@ -47,9 +56,10 @@ async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cp
     handle_area_trigger_for_test(&mut session, leave).await;
     assert!(!session.represented_is_resting_like_cpp());
 
-    session.set_area_trigger_script_dispatcher_like_cpp(Arc::new(
-        |_session, _script_id, _trigger_id, _entered| true,
-    ));
+    set_area_trigger_script_dispatcher(
+        &mut session,
+        Arc::new(|_session, _script_id, _trigger_id, _entered| true),
+    );
     let mut consumed = WorldPacket::new_empty();
     consumed.write_uint32(42);
     consumed.write_bit(true);
@@ -78,9 +88,12 @@ fn tavern_rest_revalidation_clears_stale_trigger_like_cpp() {
         0,
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     assert!(wow_world_instances::set_represented_tavern_resting_like_cpp(&mut session, 42, true));
@@ -513,7 +526,7 @@ fn give_xp_runtime_rejects_dead_player_outside_battleground_like_cpp() {
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 
-    session.set_player_battleground_type_id_like_cpp(BATTLEGROUND_WS_LIKE_CPP);
+    set_player_bg_type_id(&mut session, BATTLEGROUND_WS_LIKE_CPP);
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
     assert_eq!(session.player_xp_like_cpp(), 50);
     assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 70.0);
@@ -664,11 +677,8 @@ fn sync_canonical_player_health_sets_current_and_max_like_cpp() {
         crate::session::hub_mut(&mut session).sync_canonical_player_health_like_cpp(42, 120),
         Some((42, 120))
     );
-    assert_eq!(session.player_health_like_cpp(), 42);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((42, 120))
-    );
+    assert_eq!(session_player_health(&session), 42);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((42, 120)));
 }
 #[test]
 fn sync_canonical_player_health_zero_sets_corpse_like_cpp() {
@@ -693,11 +703,8 @@ fn sync_canonical_player_health_zero_sets_corpse_like_cpp() {
         crate::session::hub_mut(&mut session).sync_canonical_player_health_like_cpp(0, 120),
         Some((0, 120))
     );
-    assert_eq!(session.player_health_like_cpp(), 0);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((0, 120))
-    );
+    assert_eq!(session_player_health(&session), 0);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((0, 120)));
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
         Some(wow_constants::DeathState::Corpse)
@@ -722,7 +729,8 @@ fn sync_canonical_player_primary_power_sets_create_mana_like_cpp() {
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
 
-    assert!(session.sync_canonical_player_primary_power_like_cpp(
+    assert!(sync_player_primary_power(
+        &mut session,
         PowerType::Mana,
         500,
         1_000,
@@ -764,7 +772,13 @@ fn sync_canonical_player_primary_power_clears_stale_mana_index_like_cpp() {
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
 
-    assert!(session.sync_canonical_player_primary_power_like_cpp(PowerType::Rage, 500, 1_000, 0,));
+    assert!(sync_player_primary_power(
+        &mut session,
+        PowerType::Rage,
+        500,
+        1_000,
+        0,
+    ));
 
     let (mana_index, rage_index, mana, rage, rage_max, create_mana) = session
         .mutate_canonical_player_like_cpp(|player| {
@@ -793,13 +807,13 @@ fn update_area_records_enter_leave_area_criteria_like_cpp() {
     let (mut session, _, _) = make_session();
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 100);
 
-    assert!(session.update_area_represented_like_cpp(101));
+    assert!(update_area_rep(&mut session, 101));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((10, 101))
     );
     assert_eq!(
-        session.represented_area_zone_criteria_like_cpp(),
+        rep_area_zone_criteria(&session),
         &[
             RepresentedAreaZoneCriteriaLikeCpp::EnterArea(101),
             RepresentedAreaZoneCriteriaLikeCpp::LeaveArea(100),
@@ -807,8 +821,8 @@ fn update_area_records_enter_leave_area_criteria_like_cpp() {
         "C++ Player::UpdateArea records EnterArea then LeaveArea after m_areaUpdateId changes"
     );
 
-    assert!(!session.update_area_represented_like_cpp(101));
-    assert_eq!(session.represented_area_zone_criteria_like_cpp().len(), 2);
+    assert!(!update_area_rep(&mut session, 101));
+    assert_eq!(rep_area_zone_criteria(&session).len(), 2);
 }
 #[test]
 fn update_area_sets_faction_area_rest_flag_like_cpp() {
@@ -846,10 +860,10 @@ fn update_area_sets_faction_area_rest_flag_like_cpp() {
         },
     ])));
 
-    assert!(session.update_area_represented_like_cpp(101));
+    assert!(update_area_rep(&mut session, 101));
     assert!(session.represented_is_resting_like_cpp());
 
-    assert!(session.update_area_represented_like_cpp(102));
+    assert!(update_area_rep(&mut session, 102));
     assert!(!session.represented_is_resting_like_cpp());
 }
 #[test]
@@ -885,7 +899,7 @@ fn update_zone_records_area_then_top_level_criteria_like_cpp() {
         Some((20, 101))
     );
     assert_eq!(
-        session.represented_area_zone_criteria_like_cpp(),
+        rep_area_zone_criteria(&session),
         &[
             RepresentedAreaZoneCriteriaLikeCpp::EnterArea(101),
             RepresentedAreaZoneCriteriaLikeCpp::LeaveArea(100),

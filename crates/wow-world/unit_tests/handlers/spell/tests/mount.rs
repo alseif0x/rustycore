@@ -276,7 +276,7 @@ async fn cast_flying_mount_spell_fails_only_abovewater_in_water_like_cpp() {
 
     install_canonical_player(&mut session, &canonical, player_guid);
     set_known_spells(&mut session, vec![spell_id]);
-    session.set_player_liquid_status_like_cpp(crate::session::LIQUID_MAP_IN_WATER_LIKE_CPP);
+    set_player_liquid_status(&mut session, crate::session::LIQUID_MAP_IN_WATER_LIKE_CPP);
     session.set_spell_store(mounted_flying_spell_store(spell_id, 1234));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([
         wow_data::MountEntry {

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_can_swim_to_fly;
 use crate::handlers::test_support::session_helpers::{forced_speed_changes, player_move_speed};
 
 #[tokio::test]
@@ -59,7 +60,7 @@ async fn represented_mounted_flight_speed_sets_can_fly_flags_like_cpp() {
             .player_movement_flags_like_cpp()
             .contains(MovementFlag::CAN_FLY)
     );
-    assert!(session.represented_can_swim_to_fly_transition_like_cpp());
+    assert!(rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         opcodes.contains(&ServerOpcodes::MoveEnableTransitionBetweenSwimAndFly),
@@ -117,7 +118,7 @@ fn represented_mounted_flight_speed_removal_unsets_can_fly_when_last_source_like
             .player_movement_flags_like_cpp()
             .contains(MovementFlag::CAN_FLY)
     );
-    assert!(!session.represented_can_swim_to_fly_transition_like_cpp());
+    assert!(!rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         opcodes.contains(&ServerOpcodes::MoveDisableTransitionBetweenSwimAndFly),

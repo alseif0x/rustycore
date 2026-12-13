@@ -164,13 +164,13 @@ mod tests {
             ),
         ]));
         session.set_max_primary_trade_skills_like_cpp(3);
-        session.set_player_character_points_like_cpp(99);
+        crate::session::hub_mut(&mut session).set_player_character_points_like_cpp(99);
         let with_talent_points = session
             .plan_primary_profession_capacity_like_cpp([300])
             .unwrap();
         assert_eq!(session.player_character_points_like_cpp(), 99);
 
-        session.set_player_character_points_like_cpp(0);
+        crate::session::hub_mut(&mut session).set_player_character_points_like_cpp(0);
         let without_talent_points = session
             .plan_primary_profession_capacity_like_cpp([300])
             .unwrap();

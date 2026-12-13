@@ -1,6 +1,7 @@
 //! Legacy creature-melee damage and outcome scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[test]
 fn legacy_creature_melee_tick_once_preserves_compatibility_creature_damage_like_cpp() {
@@ -278,8 +279,7 @@ async fn map_owned_player_melee_applies_attacker_ignore_target_resist_like_cpp()
     );
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply ignore-resist aura");
 
     let (send_tx, _rx) = flume::bounded::<Vec<u8>>(8);

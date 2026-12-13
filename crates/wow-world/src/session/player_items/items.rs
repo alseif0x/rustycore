@@ -15,7 +15,3 @@ impl WorldSession {
             .set_vendor_buy_item_test_override_like_cpp(item);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/items/f3_shims.rs"]
-mod f3_shims;

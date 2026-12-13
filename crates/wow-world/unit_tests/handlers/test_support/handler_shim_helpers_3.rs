@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_shim_helpers_4::creature_spawn_catalogs;
+use super::session_helpers::{item_guid_gen_for_bridge, item_valuation_catalogs};
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -50,10 +51,10 @@ pub(crate) async fn game_obj_use(session: &mut WorldSession, pkt: WorldPacket) {
         .world_query_catalogs_like_cpp()
         .cloned()
         .unwrap_or_default();
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_entities::handle_game_obj_use_with_catalogs_like_cpp(
         session,
         &catalogs,

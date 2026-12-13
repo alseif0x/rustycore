@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_helpers::{item_guid_gen_for_bridge, talked_to_creature_with_gen};
 use wow_core::ObjectGuid;
 use wow_entities::CreatureAddonLifecycleRecordLikeCpp;
 
@@ -166,16 +167,10 @@ pub(crate) async fn talked_to_creature(
     creature_entry: u32,
     creature_guid: ObjectGuid,
 ) {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
-    session
-        .talked_to_creature_with_generator_like_cpp(
-            generator.as_ref(),
-            creature_entry,
-            creature_guid,
-        )
-        .await;
+    talked_to_creature_with_gen(session, generator.as_ref(), creature_entry, creature_guid).await;
 }
 
 pub(crate) async fn on_creature_killed(
@@ -183,7 +178,7 @@ pub(crate) async fn on_creature_killed(
     creature_entry: u32,
     creature_guid: ObjectGuid,
 ) {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
     session

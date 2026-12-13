@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[test]
 fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
@@ -161,9 +162,7 @@ fn white_swing_publishes_the_attack_table_outcome_like_cpp() {
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(spell_id, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, spell_id, player, 30_000, 1).expect("apply hit-chance aura");
     let facts = session.represented_melee_outcome_facts_like_cpp();
     assert_eq!(facts.0.hit_chance_aura_pct, -200.0);
     let inputs = melee_outcome_inputs_like_cpp(&facts.0, &facts.1);

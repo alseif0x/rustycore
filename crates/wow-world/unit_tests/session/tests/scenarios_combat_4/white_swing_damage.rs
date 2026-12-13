@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[test]
 fn white_swing_damage_rolls_the_published_range_like_cpp() {
@@ -284,8 +285,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     // A non-normal ignore-resist row is filtered out.
-    session
-        .apply_aura(91_122, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_122, player, 30_000, 1)
         .expect("apply non-normal ignore-resist aura");
     assert_eq!(
         session
@@ -297,8 +297,7 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
 
     // A normal-school sum shrinks the armour with
     // `std::floor(AddPct(armor, -amount))` before the reduction curve.
-    session
-        .apply_aura(91_123, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_123, player, 30_000, 1)
         .expect("apply normal ignore-resist aura");
     assert_eq!(
         session
@@ -309,15 +308,13 @@ fn white_swing_applies_victim_armor_mitigation_like_cpp() {
     assert_eq!(swing(&mut session), Some(vec![860]));
 
     // A non-normal `MOD_TARGET_RESISTANCE` row leaves the reduced armour alone.
-    session
-        .apply_aura(91_120, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_120, player, 30_000, 1)
         .expect("apply non-normal target-resistance aura");
     assert_eq!(swing(&mut session), Some(vec![860]));
 
     // A normal-school negative target-resistance sum is armour penetration and
     // cancels the armour, so the ignore-resist term has nothing left to reduce.
-    session
-        .apply_aura(91_121, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_121, player, 30_000, 1)
         .expect("apply normal target-resistance aura");
     assert_eq!(swing(&mut session), Some(vec![1_000]));
 }

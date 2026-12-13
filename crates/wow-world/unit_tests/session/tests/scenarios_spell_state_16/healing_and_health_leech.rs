@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_heal_max_health_zero_damage_uses_caster_max_health_like_cpp() {
@@ -8,7 +11,7 @@ async fn spell_heal_max_health_zero_damage_uses_caster_max_health_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 48);
     let creature_guid = test_creature_guid(18_014);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(65, 100);
+    set_session_player_health(&mut session, 65, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -81,7 +84,7 @@ async fn spell_heal_pct_effect_row_heals_percent_of_target_max_health_like_cpp()
     let player_guid = ObjectGuid::create_player(1, 51);
     let creature_guid = test_creature_guid(18_016);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(65, 100);
+    set_session_player_health(&mut session, 65, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -152,7 +155,7 @@ async fn spell_heal_pct_negative_amount_is_noop_like_cpp() {
     let spell_id = 736_i32;
     let player_guid = ObjectGuid::create_player(1, 53);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(35, 80);
+    set_session_player_health(&mut session, 35, 80);
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -178,7 +181,7 @@ async fn spell_heal_pct_negative_amount_is_noop_like_cpp() {
         .await
         .expect("negative represented heal-pct should execute as C++ no-op effect");
 
-    assert_eq!(session.player_health_like_cpp(), 35);
+    assert_eq!(session_player_health(&session), 35);
     let opcodes = drain_server_opcodes(&send_rx);
     assert_eq!(opcodes, vec![ServerOpcodes::SpellGo]);
 }
@@ -191,7 +194,7 @@ async fn spell_health_leech_effect_row_damages_target_and_heals_caster_like_cpp(
     let player_guid = ObjectGuid::create_player(1, 54);
     let creature_guid = test_creature_guid(18_035);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -242,7 +245,7 @@ async fn spell_health_leech_effect_row_damages_target_and_heals_caster_like_cpp(
     assert_eq!(world_creature.current_hp(), 5);
     drop(manager);
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         75,
         "C++ HealthLeech heals the caster by the effective non-overkill damage"
     );
@@ -267,7 +270,7 @@ async fn spell_health_leech_lethal_damage_heals_only_effective_damage_like_cpp()
     let player_guid = ObjectGuid::create_player(1, 55);
     let creature_guid = test_creature_guid(18_036);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -313,7 +316,7 @@ async fn spell_health_leech_lethal_damage_heals_only_effective_damage_like_cpp()
     assert_eq!(world_creature.current_hp(), 0);
     drop(manager);
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         80,
         "C++ HealthLeech excludes overkill from the caster heal"
     );
@@ -344,7 +347,7 @@ async fn spell_health_leech_negative_amount_is_noop_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 56);
     let creature_guid = test_creature_guid(18_037);
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -389,7 +392,7 @@ async fn spell_health_leech_negative_amount_is_noop_like_cpp() {
     let world_creature = manager.find_creature(0, 0, creature_guid).unwrap();
     assert_eq!(world_creature.current_hp(), 30);
     drop(manager);
-    assert_eq!(session.player_health_like_cpp(), 50);
+    assert_eq!(session_player_health(&session), 50);
     let opcodes = drain_server_opcodes(&send_rx);
     assert_eq!(opcodes, vec![ServerOpcodes::SpellGo]);
 }

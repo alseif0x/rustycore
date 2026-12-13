@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
+use crate::handlers::test_support::session_helpers::set_player_faction_template;
 
 #[test]
 fn npc_interaction_resolves_canonical_trainer_like_cpp() {
@@ -34,7 +35,7 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         0,
     ));
     ensure_world_map(&mut session).expect("canonical map");
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
 
     add_canonical_test_creature(
         &canonical,
@@ -264,7 +265,7 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
             .remove_charmer();
     }
 
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
             faction_template_entry(35, 35, 0, 0, 1),

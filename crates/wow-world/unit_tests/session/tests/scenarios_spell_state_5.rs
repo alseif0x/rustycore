@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_item_guid_gen;
 
 #[tokio::test]
 async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_like_cpp() {
@@ -254,10 +255,10 @@ async fn complete_quest_triggers_visible_spellclick_refresh_like_cpp() {
         .is_some(),
         "quest fixture must be loaded into the canonical Player owner"
     );
-    session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
-        HighGuid::Item,
-        1,
-    )));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(wow_core::ObjectGuidGenerator::new(HighGuid::Item, 1)),
+    );
     session.set_condition_store(Arc::new(
         ConditionEntriesByTypeStore::from_conditions_like_cpp([Condition {
             source_type: ConditionSourceType::SpellClickEvent,

@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_helpers::item_valuation_catalogs;
 use std::collections::HashMap;
 
 use wow_constants::ClientOpcodes;
@@ -254,7 +255,7 @@ pub(crate) fn gen_loot_rand_props<R: rand::Rng + ?Sized>(
 
 pub(crate) async fn tick_loot_rolls(session: &mut WorldSession) {
     let generators = session.id_generators_for_test_like_cpp();
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::tick_represented_loot_rolls_with_generator_like_cpp(
         session,
         generators.item.as_ref(),

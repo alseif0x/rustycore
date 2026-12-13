@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[test]
 fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
@@ -166,8 +167,7 @@ fn white_swing_applies_victim_melee_damage_taken_like_cpp() {
 
     // The attacker's 100% normal-school ignore-resist aura cancels the
     // reduction, so only the flat term remains.
-    session
-        .apply_aura(91_133, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_133, player, 30_000, 1)
         .expect("apply ignore-target-resist aura");
     assert_eq!(swing(&mut session).map(|swings| swings[0].damage), Some(50));
 }

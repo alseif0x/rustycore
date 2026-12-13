@@ -736,8 +736,8 @@ async fn account_collection_empty_and_adapter_failure_clear_represented_rows_lik
     load_account_toys(&mut session).await;
     load_account_heirlooms(&mut session).await;
 
-    assert!(session.account_toy_rows_like_cpp().is_empty());
-    assert!(session.account_heirloom_rows_like_cpp().is_empty());
+    assert!(acct_toy_rows(&session).is_empty());
+    assert!(acct_heirloom_rows(&session).is_empty());
     assert_eq!(
         port.requests(),
         vec![

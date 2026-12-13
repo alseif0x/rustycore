@@ -906,7 +906,7 @@ fn dead_player_session_on_map_with_optional_port(
     install_release_cast_spell_fixture(&mut session);
     set_loaded_identity(&mut session, map_id as u16, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
-    session.set_player_health_like_cpp(0, 1_000);
+    set_session_player_health(&mut session, 0, 1_000);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     session.set_chr_races_store(Arc::new(
         wow_data::character_progression::ChrRacesStore::from_entries([
@@ -969,10 +969,7 @@ async fn repop_request_creates_saved_corpse_and_releases_to_graveyard_like_cpp()
         .with_owned_player_like_cpp(|player| player.data().player_flags)
         .expect("canonical Player flags after repop");
     assert_eq!(player_flags & 0x0000_4000, 0, "RepopAtGraveyard clears OOB");
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((1, 1_000))
-    );
+    assert_eq!(canonical_player_health_snapshot(&session), Some((1, 1_000)));
     assert!(current_corpse_guid_like_cpp(&session, player_guid).is_some());
     assert_eq!(
         wow_world_entities::player_corpse_location_like_cpp(&session),
@@ -1099,7 +1096,7 @@ async fn failed_bones_delete_disconnects_and_fences_immediate_resurrection() {
 
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 450);
+    assert_eq!(session_player_health(&session), 450);
     assert_eq!(port.delete_requests(), vec![4_311]);
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| player
@@ -1341,7 +1338,7 @@ async fn repop_in_dungeon_skips_corpse_save_and_revives_at_teleport_like_cpp() {
     );
     assert!(player_is_alive(&session));
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((500, 1_000))
     );
     let realm_packets = realm_rx.try_iter().collect::<Vec<_>>();
@@ -1572,7 +1569,7 @@ async fn reclaim_corpse_in_range_resurrects_half_and_spawns_bones_like_cpp() {
     assert!(player_is_alive(&session));
     assert!(!crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((500, 1_000))
     );
     assert_eq!(death_timer_from_driver(&session), 0);

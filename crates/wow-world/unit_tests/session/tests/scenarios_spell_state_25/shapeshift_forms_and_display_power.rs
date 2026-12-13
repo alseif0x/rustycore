@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[tokio::test]
 async fn removing_one_of_two_form_applications_retains_form_until_last_removal() {
@@ -11,12 +12,16 @@ async fn removing_one_of_two_form_applications_retains_form_until_last_removal()
         player_guid,
         crate::selected_spell_fixtures::canonical_spell_store([(90_996, 0)]),
     );
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("first form application");
-    session
-        .apply_aura(spell_id, ObjectGuid::create_player(1, 183), 30_000, 1)
-        .expect("second form application");
+    apply_session_aura(
+        &mut session,
+        spell_id,
+        ObjectGuid::create_player(1, 183),
+        30_000,
+        1,
+    )
+    .expect("second form application");
     remove_aura(&mut session, 0).expect("remove first form application");
     assert_eq!(
         crate::session::hub_ref(&session).represented_shapeshift_form_like_cpp(),
@@ -91,8 +96,7 @@ async fn represented_form_change_refreshes_item_equip_spells_like_cpp() {
         Some(false)
     );
 
-    session
-        .apply_aura(shapeshift_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, shapeshift_spell_id, player_guid, 30_000, 1)
         .expect("apply cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(equip_spell_id),
@@ -177,8 +181,7 @@ async fn represented_form_change_refreshes_item_set_auras_like_cpp() {
         Some(false)
     );
 
-    session
-        .apply_aura(shapeshift_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, shapeshift_spell_id, player_guid, 30_000, 1)
         .expect("apply cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(set_spell_id),
@@ -219,8 +222,7 @@ async fn represented_form_change_applies_and_removes_boost_spells_like_cpp() {
     let (shapeshift_spell_id, _form_id) =
         represented_cat_form_fixture_like_cpp(&mut session, player_guid, spell_store);
 
-    session
-        .apply_aura(shapeshift_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, shapeshift_spell_id, player_guid, 30_000, 1)
         .expect("apply cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(boost_spell_id),
@@ -266,8 +268,7 @@ async fn represented_form_change_applies_and_sweeps_stance_passives_like_cpp() {
         represented_cat_form_fixture_like_cpp(&mut session, player_guid, spell_store);
     set_known_spells(&mut session, vec![passive_spell_id]);
 
-    session
-        .apply_aura(shapeshift_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, shapeshift_spell_id, player_guid, 30_000, 1)
         .expect("apply cat form aura");
     assert_eq!(
         crate::session::hub_ref(&session).player_has_visible_aura_spell_like_cpp(passive_spell_id),
@@ -356,8 +357,7 @@ async fn represented_shapeshift_form_selects_display_power_like_cpp() {
         wow_constants::PowerType::Mana as u8
     );
 
-    session
-        .apply_aura(cat_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, cat_spell_id, player_guid, 30_000, 1)
         .expect("apply cat form aura");
     assert_eq!(
         display_power(&session),
@@ -375,8 +375,7 @@ async fn represented_shapeshift_form_selects_display_power_like_cpp() {
         wow_constants::PowerType::Mana as u8
     );
 
-    session
-        .apply_aura(bear_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, bear_spell_id, player_guid, 30_000, 1)
         .expect("apply bear form aura");
     assert_eq!(
         display_power(&session),
@@ -411,8 +410,7 @@ async fn represented_power_display_aura_selects_display_power_like_cpp() {
             .canonical_player_snapshot_like_cpp(|player| player.unit().data().display_power)
             .expect("canonical player")
     };
-    session
-        .apply_aura(aura_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, aura_spell_id, player_guid, 30_000, 1)
         .expect("apply power display aura");
     assert_eq!(
         display_power(&session),

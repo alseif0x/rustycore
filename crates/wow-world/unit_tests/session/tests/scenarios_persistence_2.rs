@@ -9,6 +9,10 @@ use crate::handlers::test_support::session_helpers::{
     active_player_update_state, mutate_active_player_update_state, player_has_in_pvp_flag,
     set_player_pvp_state,
 };
+use crate::handlers::test_support::session_helpers::{
+    current_player_save_snapshot, player_world_local_state, rep_at_login_flag_removals,
+    session_player_health, set_session_player_health,
+};
 
 #[test]
 fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_like_cpp() {
@@ -384,7 +388,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         None
     );
     assert_eq!(session.player_mount_vehicle_kit_snapshot_like_cpp(), None);
-    assert_eq!(session.player_world_local_state_like_cpp(), None);
+    assert_eq!(player_world_local_state(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         None
@@ -747,9 +751,7 @@ fn first_login_flag_removal_is_not_persisted_like_cpp() {
         "C++ CharacterHandler removes AT_LOGIN_FIRST from the in-memory player flags"
     );
     assert!(
-        session
-            .represented_at_login_flag_removals_like_cpp()
-            .is_empty(),
+        rep_at_login_flag_removals(&session).is_empty(),
         "C++ calls RemoveAtLoginFlag(AT_LOGIN_FIRST) with persist=false"
     );
 }
@@ -882,12 +884,10 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
             player.unit_mut().set_power(PowerType::Mana, 321);
         })
         .unwrap();
-    session.set_player_health_like_cpp(456, 900);
+    set_session_player_health(&mut session, 456, 900);
     session.set_player_position_like_cpp(latest_session_position);
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .unwrap();
+    let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(
         snapshot,
         PlayerSaveToDbSnapshotLikeCpp {
@@ -913,5 +913,5 @@ fn logout_save_snapshot_uses_canonical_xp_money_and_health_like_cpp() {
     );
     assert_eq!(session.player_xp_like_cpp(), 1234);
     assert_eq!(player_gold(&session), 5678);
-    assert_eq!(session.player_health_like_cpp(), 456);
+    assert_eq!(session_player_health(&session), 456);
 }

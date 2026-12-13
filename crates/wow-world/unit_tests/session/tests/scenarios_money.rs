@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 
 #[tokio::test]
 async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_derivation() {
@@ -575,7 +576,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
             .await,
         None
     );
-    assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
+    assert_eq!(current_player_save_snapshot(&session), None);
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
     assert_eq!(
         canonical

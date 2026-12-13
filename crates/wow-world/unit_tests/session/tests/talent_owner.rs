@@ -1,6 +1,7 @@
 //! Talent/glyph mutations stay inside one canonical Player access.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_level;
 
 #[test]
 fn talent_reset_price_reads_active_and_detached_owner_without_mutation() {
@@ -67,7 +68,7 @@ fn talent_reset_price_rejects_stale_generation_instead_of_pricing_replacement() 
 fn talent_points_refresh_reads_active_group_and_rewards_from_active_and_detached_owner() {
     let (mut session, _, send_rx) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     session.set_player_class_like_cpp(1);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([

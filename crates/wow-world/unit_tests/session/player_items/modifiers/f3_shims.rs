@@ -72,17 +72,6 @@ impl WorldSession {
         let (state, mut hub) = crate::session::split_inventory_mut(self);
         state.add_player_item_set_bonus_like_cpp(&mut hub, item_set_id, spell_entry_id)
     }
-    pub(in crate::session) fn set_player_item_level_caps_like_cpp(
-        &mut self,
-        caps: wow_entities::PlayerItemLevelCapsLikeCpp,
-    ) -> bool {
-        self.inventory
-            .set_player_item_level_caps_with_access_like_cpp(
-                &self.core.owned_item_modifiers_access_like_cpp(),
-                caps,
-                cfg!(test),
-            )
-    }
     pub(crate) fn record_represented_update_item_set_auras_like_cpp(
         &mut self,
         form_change: bool,

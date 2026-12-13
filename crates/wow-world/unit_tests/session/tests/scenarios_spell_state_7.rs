@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
 
 #[tokio::test]
 async fn summon_object_live_spell_requires_focus_waits_for_search_spell_focus_like_cpp() {
@@ -466,17 +467,16 @@ async fn creature_apply_aura_retains_cast_provenance_on_the_canonical_unit_like_
     .await
     .expect("represented creature apply-aura cast");
 
-    let provenance = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            let auras = &creature.unit().subsystems().auras;
-            let slot = auras
-                .applied_auras
-                .iter()
-                .find_map(|aura| (aura.spell_id == spell_id as u32).then_some(aura.slot))
-                .expect("canonical creature aura slot");
-            auras.aura_cast_provenance_like_cpp(slot)
-        })
-        .expect("canonical creature");
+    let provenance = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        let auras = &creature.unit().subsystems().auras;
+        let slot = auras
+            .applied_auras
+            .iter()
+            .find_map(|aura| (aura.spell_id == spell_id as u32).then_some(aura.slot))
+            .expect("canonical creature aura slot");
+        auras.aura_cast_provenance_like_cpp(slot)
+    })
+    .expect("canonical creature");
     assert_eq!(
         provenance,
         wow_entities::AuraCastProvenanceLikeCpp {

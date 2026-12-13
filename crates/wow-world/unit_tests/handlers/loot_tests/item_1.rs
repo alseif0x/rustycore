@@ -139,10 +139,9 @@ fn item_instance_guid_allocator_is_shared_across_concurrent_loot_sessions_like_c
             std::thread::spawn(move || {
                 let mut session = make_session();
                 set_session_realm_id(&mut session, 7);
-                session.set_item_guid_generator_like_cpp(generator);
+                set_item_guid_gen(&mut session, generator);
                 start.wait();
-                session
-                    .allocate_item_instance_guids_like_cpp(GUIDS_PER_WORKER)
+                alloc_item_instance_guids(&session, GUIDS_PER_WORKER)
                     .expect("shared item allocator must be installed")
             })
         })
@@ -169,23 +168,21 @@ fn item_instance_guid_allocator_is_shared_across_concurrent_loot_sessions_like_c
 #[test]
 fn item_instance_guid_allocator_fails_closed_and_never_reuses_failed_grant_like_cpp() {
     let mut session = make_session();
-    assert_eq!(session.allocate_item_instance_guids_like_cpp(1), None);
+    assert_eq!(alloc_item_instance_guids(&session, 1), None);
 
     let generator = Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 91_000));
-    session.set_item_guid_generator_like_cpp(Arc::clone(&generator));
+    set_item_guid_gen(&mut session, Arc::clone(&generator));
 
     // C++ consumes a GUID when Item::CreateItem runs.  A later storage or
     // transaction failure may leave a gap, but must never make that GUID
     // available to a competing durable grant.
-    let abandoned_after_persistence_failure = session
-        .allocate_item_instance_guids_like_cpp(1)
-        .expect("allocator must be installed");
+    let abandoned_after_persistence_failure =
+        alloc_item_instance_guids(&session, 1).expect("allocator must be installed");
     assert_eq!(abandoned_after_persistence_failure[0].0, 91_000);
     drop(abandoned_after_persistence_failure);
 
-    let next_grant = session
-        .allocate_item_instance_guids_like_cpp(1)
-        .expect("allocator must remain installed");
+    let next_grant =
+        alloc_item_instance_guids(&session, 1).expect("allocator must remain installed");
     assert_eq!(next_grant[0].0, 91_001);
     assert_eq!(generator.next_after_max_used(), 91_002);
 }

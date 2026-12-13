@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn db_implicit_destination_or_db_invalid_row_zero_radius_keeps_caster_like_cpp() {
@@ -657,7 +660,7 @@ async fn environmental_damage_spell_damages_player_and_logs_fire_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(spell_id, spell_info);
@@ -681,7 +684,7 @@ async fn environmental_damage_spell_damages_player_and_logs_fire_like_cpp() {
     .await
     .expect("represented environmental damage spell should execute");
 
-    assert_eq!(session.player_health_like_cpp(), 927);
+    assert_eq!(session_player_health(&session), 927);
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes: Vec<_> = packets
         .iter()
@@ -730,7 +733,7 @@ async fn primary_environmental_damage_spell_damages_player_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut session, 1_000, 1_000);
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
 
     let mut spell_store = wow_data::SpellStore::new();
@@ -771,7 +774,7 @@ async fn primary_environmental_damage_spell_damages_player_like_cpp() {
     .await
     .expect("represented primary environmental damage spell should execute");
 
-    assert_eq!(session.player_health_like_cpp(), 919);
+    assert_eq!(session_player_health(&session), 919);
     let packets = drain_server_packet_bytes(&send_rx);
     let opcodes: Vec<_> = packets
         .iter()

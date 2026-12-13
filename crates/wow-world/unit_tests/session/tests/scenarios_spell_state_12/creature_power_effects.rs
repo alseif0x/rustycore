@@ -1,6 +1,9 @@
 //! Creature power-drain and power-burn scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, set_session_player_health,
+};
 
 /// C++ `Spell::EffectPowerDrain` returns before touching the pool when the
 /// target's `GetPowerType()` differs from the effect's power
@@ -25,7 +28,7 @@ async fn spell_power_drain_on_a_creature_requires_the_matching_power_type_like_c
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -79,11 +82,10 @@ async fn spell_power_drain_on_a_creature_requires_the_matching_power_type_like_c
         .expect("a mismatched represented creature EffectPowerDrain is a C++ no-op");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         40,
         "C++ leaves the pool untouched when GetPowerType() differs"
     );
@@ -124,7 +126,7 @@ async fn spell_power_drain_on_a_creature_restores_the_caster_share_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -177,11 +179,10 @@ async fn spell_power_drain_on_a_creature_restores_the_caster_share_like_cpp() {
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         25,
         "C++ drains the target's pool by the effect amount"
     );
@@ -262,7 +263,7 @@ async fn spell_power_burn_on_a_creature_with_zero_amplitude_deals_no_damage_like
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -314,11 +315,10 @@ async fn spell_power_burn_on_a_creature_with_zero_amplitude_deals_no_damage_like
         .expect("represented creature EffectPowerBurn should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         25,
         "the pool is burned regardless of the damage multiplier"
     );
@@ -384,7 +384,7 @@ async fn spell_power_burn_on_a_creature_applies_the_scaled_damage_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -441,11 +441,10 @@ async fn spell_power_burn_on_a_creature_applies_the_scaled_damage_like_cpp() {
         .await
         .expect("represented creature EffectPowerBurn should execute");
 
-    let mana = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature.unit().get_power(PowerType::Mana)
-        })
-        .unwrap();
+    let mana = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature.unit().get_power(PowerType::Mana)
+    })
+    .unwrap();
     assert_eq!(mana, 25, "C++ drains the burned power from the target pool");
     let creature = manager.lock().unwrap();
     let legacy = creature

@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cpp() {
@@ -77,8 +80,7 @@ async fn spell_school_damage_applies_damage_done_versus_health_aurastate_like_cp
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(90_988, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_988, player_guid, 30_000, 1)
         .expect("apply wounded-aurastate damage aura");
 
     // At full health `Unit::Update` keeps no wounded bit, so the aura misses.
@@ -124,7 +126,7 @@ fn represented_aura_state_unions_health_and_aura_bits_like_cpp() {
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 0, 0);
 
     // 50% health keeps every `Unit::Update` wounded/healthy bit clear.
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -140,7 +142,7 @@ fn represented_aura_state_unions_health_and_aura_bits_like_cpp() {
         u32::from(wow_entities::AURA_STATE_WOUNDED_20_PERCENT)
     ));
 
-    session.set_player_health_like_cpp(10, 100);
+    set_session_player_health(&mut session, 10, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -208,7 +210,7 @@ fn login_passive_cast_gate_uses_health_derived_caster_aura_state_like_cpp() {
 
     // C++ `Spell::CheckCast` reads `Unit::m_unitData->AuraState`, which is the
     // canonical aura mask after the admitted Unit health phase.
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {
@@ -216,7 +218,7 @@ fn login_passive_cast_gate_uses_health_derived_caster_aura_state_like_cpp() {
         })
         .expect("native Unit phase");
     assert!(!login_passive_spell_gate(&session, spell_id));
-    session.set_player_health_like_cpp(10, 100);
+    set_session_player_health(&mut session, 10, 100);
     session
         .core
         .with_owned_player_mut_like_cpp(|player| {

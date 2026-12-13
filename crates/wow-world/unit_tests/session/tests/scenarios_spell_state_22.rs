@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_active_level_criteria, rep_bpet_level_criteria, set_player_level,
+    set_rep_bpet_xp_per_level,
+};
 
 #[tokio::test]
 async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
@@ -13,9 +17,9 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 226);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
     session.set_player_guid(Some(player_guid));
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(25, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 24, 100);
+    set_rep_bpet_xp_per_level(&mut session, 25, 100);
 
     add_rep_bpet_packet_info(
         &mut session,
@@ -77,14 +81,8 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
             level: 25,
         },
     ];
-    assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
-        &expected
-    );
-    assert_eq!(
-        session.represented_battle_pet_active_level_criteria_like_cpp(),
-        &expected
-    );
+    assert_eq!(rep_bpet_level_criteria(&session), &expected);
+    assert_eq!(rep_bpet_active_level_criteria(&session), &expected);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::BattlePetUpdates]
@@ -460,7 +458,7 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 902);
     session.set_player_guid(Some(player_guid));
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: 102,
         class_id: ItemClass::Armor as u8,

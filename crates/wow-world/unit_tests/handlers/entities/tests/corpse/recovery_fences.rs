@@ -238,12 +238,12 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
         Some(wow_entities::PlayerResurrectionPhase::PlayerSaveDeferred)
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((500, 1_000)),
         "the native half-resurrection has already run before the deferred save"
     );
 
-    session.set_player_health_like_cpp(321, 1_000);
+    set_session_player_health(&mut session, 321, 1_000);
     crate::session::install_worldport_ack_inputs(&mut session);
     session.set_state(crate::session::SessionState::Transfer);
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -260,8 +260,7 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
         "the captured full-save snapshot precedes worldport's final stat refresh and proves the half-resurrection was not replayed"
     );
     assert_eq!(corpse_port.delete_requests(), vec![4_439]);
-    let (health, max_health) = session
-        .canonical_player_health_snapshot_like_cpp()
+    let (health, max_health) = canonical_player_health_snapshot(&session)
         .expect("canonical Player health after registered ACK");
     assert!(
         health <= max_health,

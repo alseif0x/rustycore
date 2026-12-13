@@ -249,7 +249,3 @@ impl WorldSession {
         self.core.player_guid()
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/player_binding/f3_shims.rs"]
-mod f3_shims;

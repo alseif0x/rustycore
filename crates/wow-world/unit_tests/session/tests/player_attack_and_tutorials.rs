@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_tutorial_action;
+use crate::handlers::test_support::session_helpers::rep_save_cuf_profiles;
 
 #[test]
 fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownership_like_cpp() {
@@ -28,12 +29,10 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(
-        session.represented_save_cuf_profiles_like_cpp(vec![cuf_profile_for_save_test(
-            "Canonical",
-            72
-        ),])
-    );
+    assert!(rep_save_cuf_profiles(
+        &mut session,
+        vec![cuf_profile_for_save_test("Canonical", 72),]
+    ));
     session.mark_represented_cuf_profiles_loaded_like_cpp();
     assert_eq!(
         load_cuf_profiles_pkt(&session)
@@ -85,12 +84,10 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         .expect("replacement owner");
 
     assert!(load_cuf_profiles_pkt(&session).is_none());
-    assert!(
-        !session.represented_save_cuf_profiles_like_cpp(vec![cuf_profile_for_save_test(
-            "StaleWrite",
-            80
-        ),])
-    );
+    assert!(!rep_save_cuf_profiles(
+        &mut session,
+        vec![cuf_profile_for_save_test("StaleWrite", 80),]
+    ));
     assert_eq!(
         canonical
             .lock()

@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    acct_heirloom_bonus, acct_heirloom_rows, acct_toy_packet_rows, acct_toy_rows,
+    acct_toy_save_rows, check_acct_heirloom_upgrades,
+};
 
 #[test]
 fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
@@ -67,13 +71,12 @@ fn check_account_heirloom_upgrades_promotes_static_owned_variant_like_cpp() {
         true,
     );
 
-    let update = session
-        .check_account_heirloom_upgrades_like_cpp(44_000)
+    let update = check_acct_heirloom_upgrades(&mut session, 44_000)
         .expect("owned static upgrade should promote the account heirloom row");
 
-    assert_eq!(session.account_heirloom_rows_like_cpp(), vec![(44_002, 0)]);
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 0);
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_002), 0);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_002, 0)]);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);
+    assert_eq!(acct_heirloom_bonus(&session, 44_002), 0);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -105,11 +108,11 @@ fn account_toy_rows_preserve_cpp_flags_like_cpp() {
     session.load_represented_account_toys_like_cpp([(30_001, false, true), (30_000, true, false)]);
 
     assert_eq!(
-        session.account_toy_rows_like_cpp(),
+        acct_toy_rows(&session),
         vec![(30_000, true, false), (30_001, false, true)]
     );
     assert_eq!(
-        session.account_toy_save_rows_like_cpp(),
+        acct_toy_save_rows(&session),
         Some(vec![
             AccountToySaveRowLikeCpp {
                 bnet_account_id: 77,
@@ -127,7 +130,7 @@ fn account_toy_rows_preserve_cpp_flags_like_cpp() {
         "C++ CollectionMgr::SaveAccountToys appends the battlenet account id to the LoginDatabase transaction"
     );
     assert_eq!(
-        session.account_toy_packet_rows_like_cpp(),
+        acct_toy_packet_rows(&session),
         vec![
             AccountToy {
                 item_id: 30_000,
@@ -150,10 +153,7 @@ fn add_account_toy_inserts_once_like_cpp() {
     assert!(add_account_toy_for_test(&mut session, 30_000, false, false));
     assert!(!add_account_toy_for_test(&mut session, 30_000, true, true));
 
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(30_000, false, false)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(30_000, false, false)]);
 }
 #[test]
 fn canonical_player_logout_retires_detached_handle_like_cpp() {

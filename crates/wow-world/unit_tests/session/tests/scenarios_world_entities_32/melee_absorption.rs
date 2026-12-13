@@ -1,6 +1,7 @@
 //! Creature melee absorb and mana-shield scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 
 /// C++ `Unit::CalculateMeleeDamage`'s school-absorb stage for a player victim
@@ -219,9 +220,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         spell_store: Some(Arc::clone(&spell_store)),
         ..Default::default()
     };
-    session
-        .apply_aura(91_510, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_510, player, 30_000, 1).expect("apply hit-chance aura");
 
     let reset_swing = |session: &mut WorldSession| {
         mut_creature(session, creature_guid, |creature| {
@@ -266,9 +265,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
             .flatten()
     };
 
-    session
-        .apply_aura(91_511, player, 30_000, 1)
-        .expect("apply absorb shield");
+    apply_session_aura(&mut session, 91_511, player, 30_000, 1).expect("apply absorb shield");
     let (shield_slot, _) = shield_amount(&session).expect("shield applied");
 
     // First swing: the 30-point shield absorbs the whole 10-point hit. C++
@@ -380,8 +377,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
     }
 
     // Fourth swing: with the shield gone the full hit lands.
-    session
-        .apply_aura(91_514, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_514, player, 30_000, 1)
         .expect("apply a large elemental resistance aura");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
@@ -396,9 +392,7 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
 
     // A shield smaller than the hit leaves a partial absorb: the 4-point shield
     // spends everything and the remaining 6 points land.
-    session
-        .apply_aura(91_512, player, 30_000, 1)
-        .expect("apply small absorb shield");
+    apply_session_aura(&mut session, 91_512, player, 30_000, 1).expect("apply small absorb shield");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = outcome.commands.last().expect("command").clone();
@@ -547,12 +541,8 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
         spell_store: Some(Arc::clone(&spell_store)),
         ..Default::default()
     };
-    session
-        .apply_aura(91_610, player, 30_000, 1)
-        .expect("apply hit-chance aura");
-    session
-        .apply_aura(91_611, player, 30_000, 1)
-        .expect("apply mana shield aura");
+    apply_session_aura(&mut session, 91_610, player, 30_000, 1).expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_611, player, 30_000, 1).expect("apply mana shield aura");
 
     let reset_swing = |session: &mut WorldSession| {
         mut_creature(session, creature_guid, |creature| {
@@ -814,9 +804,7 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
         spell_store: Some(Arc::clone(&spell_store)),
         ..Default::default()
     };
-    session
-        .apply_aura(91_810, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_810, player, 30_000, 1).expect("apply hit-chance aura");
 
     let reset_swing = |session: &mut WorldSession| {
         mut_creature(session, creature_guid, |creature| {
@@ -841,9 +829,7 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
 
     // A 30-point shield without the attribute may only take the half the
     // attacker's 50% modifier leaves: 5 of the 10-point hit.
-    session
-        .apply_aura(91_811, player, 30_000, 1)
-        .expect("apply absorb shield");
+    apply_session_aura(&mut session, 91_811, player, 30_000, 1).expect("apply absorb shield");
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = outcome.commands.last().expect("command").clone();
     assert_eq!(command.absorbed, 5);
@@ -857,8 +843,7 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
     // The shield whose spell carries
     // `SPELL_ATTR6_ABSORB_CANNOT_BE_IGNORE` ignores the modifier and absorbs the
     // whole hit.
-    session
-        .apply_aura(91_813, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_813, player, 30_000, 1)
         .expect("apply protected absorb shield");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);

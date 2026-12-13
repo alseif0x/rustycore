@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, rep_item_level, rep_using_pvp_item_levels, set_player_level,
+    set_rep_item_level_caps, update_rep_item_level_area_scaling,
+};
 
 #[test]
 fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
@@ -56,8 +60,7 @@ fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(true, penalty_spell_id);
     });
-    session
-        .apply_aura(penalty_spell_id as i32, player_guid, 0, 0)
+    apply_session_aura(&mut session, penalty_spell_id as i32, player_guid, 0, 0)
         .expect("represented Titan Grip penalty aura");
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
@@ -638,11 +641,11 @@ fn represented_condition_avg_item_level_applies_item_bonus_level_like_cpp() {
 fn represented_item_level_uses_player_level_curve_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     let item_id = 30_158_u32;
-    session.set_player_level_like_cpp(45);
+    set_player_level(&mut session, 45);
     install_represented_item_level_curve_fixture_like_cpp(&mut session, item_id, 0, 9_001);
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(145),
         "C++ Item::GetItemLevel replaces template item level with DB2Manager::GetCurveValueAt(PlayerLevelToItemLevelCurveId, owner level) before bonus/caps"
     );
@@ -651,7 +654,7 @@ fn represented_item_level_uses_player_level_curve_like_cpp() {
 fn represented_item_level_curve_clamps_owner_level_by_content_tuning_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     let item_id = 30_159_u32;
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     install_represented_item_level_curve_fixture_like_cpp(&mut session, item_id, 55, 9_002);
     session.set_content_tuning_store(Arc::new(ContentTuningStore::from_entries([
         ContentTuningEntry {
@@ -665,7 +668,7 @@ fn represented_item_level_curve_clamps_owner_level_by_content_tuning_like_cpp() 
     ])));
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(140),
         "C++ clamps owner level through GetContentTuningData(contentTuningId, true) before evaluating the item-level curve"
     );
@@ -675,7 +678,7 @@ fn represented_item_level_curve_fixed_level_overrides_content_tuning_like_cpp() 
     let (mut session, _, _send_rx) = make_session();
     let item_id = 30_160_u32;
     let item_guid = ObjectGuid::create_item(1, 30_160);
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     install_represented_item_level_curve_fixture_like_cpp(&mut session, item_id, 56, 9_003);
     session.set_content_tuning_store(Arc::new(ContentTuningStore::from_entries([
         ContentTuningEntry {
@@ -700,7 +703,7 @@ fn represented_item_level_curve_fixed_level_overrides_content_tuning_like_cpp() 
     item.set_modifier(ItemModifier::TimewalkerLevel, 50);
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, Some(&item)),
+        rep_item_level(&session, item_id, Some(&item)),
         Some(150),
         "C++ fixedLevel/ITEM_MODIFIER_TIMEWALKER_LEVEL bypasses ContentTuning clamp for Item::GetItemLevel"
     );
@@ -709,7 +712,7 @@ fn represented_item_level_curve_fixed_level_overrides_content_tuning_like_cpp() 
 fn represented_item_level_curve_missing_data_does_not_fall_back_to_template_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
     let item_id = 30_161_u32;
-    session.set_player_level_like_cpp(45);
+    set_player_level(&mut session, 45);
     session.set_item_stats_store(Arc::new(
         ItemStatsStore::from_sparse_and_random_property_templates(
             [(
@@ -728,7 +731,7 @@ fn represented_item_level_curve_missing_data_does_not_fall_back_to_template_like
     ));
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(WorldSession::MIN_ITEM_LEVEL_LIKE_CPP),
         "C++ GetCurveValueAt returns 0 for missing curve data; Item::GetItemLevel then clamps to MIN_ITEM_LEVEL instead of falling back to proto ItemLevel"
     );
@@ -753,13 +756,16 @@ fn represented_item_level_applies_min_cap_to_equipable_item_like_cpp() {
             )],
         ),
     ));
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        min_item_level: 150,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            min_item_level: 150,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(150),
         "C++ Item::GetItemLevel(owner) raises equipable items below MinItemLevel"
     );
@@ -784,25 +790,31 @@ fn represented_item_level_respects_min_cap_cutoff_like_cpp() {
             )],
         ),
     ));
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        min_item_level_cutoff: 120,
-        min_item_level: 150,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            min_item_level_cutoff: 120,
+            min_item_level: 150,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(100),
         "C++ only applies MinItemLevel when itemLevelBeforeUpgrades reaches MinItemLevelCutoff"
     );
 
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        min_item_level_cutoff: 90,
-        min_item_level: 150,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            min_item_level_cutoff: 90,
+            min_item_level: 150,
+            ..Default::default()
+        },
+    );
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(150),
         "C++ cutoff uses itemLevelBeforeUpgrades, not the capped item level"
     );
@@ -827,13 +839,16 @@ fn represented_item_level_applies_max_cap_to_equipable_item_like_cpp() {
             )],
         ),
     ));
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        max_item_level: 120,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            max_item_level: 120,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(120),
         "C++ Item::GetItemLevel(owner) caps equipable items above MaxItemLevel"
     );
@@ -861,13 +876,16 @@ fn represented_item_level_ignores_max_cap_with_pvp_cap_flag_like_cpp() {
             )],
         ),
     ));
-    session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
-        max_item_level: 120,
-        ..Default::default()
-    });
+    set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
+            max_item_level: 120,
+            ..Default::default()
+        },
+    );
 
     assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
+        rep_item_level(&session, item_id, None),
         Some(200),
         "C++ clears maxItemLevel when ITEM_FLAG3_IGNORE_ITEM_LEVEL_CAP_IN_PVP is present"
     );
@@ -882,10 +900,7 @@ fn represented_item_level_area_scaling_activates_on_battleground_like_cpp() {
     ])));
     session.set_player_map_position_like_cpp(489, Position::ZERO);
 
-    assert!(session.update_represented_item_level_area_based_scaling_like_cpp());
-    assert!(session.represented_using_pvp_item_levels_like_cpp());
-    assert_eq!(
-        session.represented_item_level_like_cpp(item_id, None),
-        Some(125)
-    );
+    assert!(update_rep_item_level_area_scaling(&mut session));
+    assert!(rep_using_pvp_item_levels(&session));
+    assert_eq!(rep_item_level(&session, item_id, None), Some(125));
 }

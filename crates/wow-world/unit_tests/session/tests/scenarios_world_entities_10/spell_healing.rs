@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_heal_syncs_canonical_creature_health_like_cpp() {
@@ -80,7 +83,7 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     // `register_world_creature` bootstraps the legacy facade in instance
     // zero. Configure that fixture before the canonical Player makes the
     // session resolve legacy mutations through the test instance below.
@@ -177,7 +180,7 @@ async fn spell_self_heal_adds_half_effective_heal_threat_like_cpp() {
     )
     .await
     .unwrap();
-    assert_eq!(session.player_health_like_cpp(), 80);
+    assert_eq!(session_player_health(&session), 80);
     assert_eq!(
         manager
             .lock()

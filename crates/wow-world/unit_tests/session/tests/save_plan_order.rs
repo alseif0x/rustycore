@@ -8,6 +8,7 @@
 //! order in `player-save-plan-order.json`.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 
 fn populate(session: &mut WorldSession, counter: i64) {
     session.set_player_guid(Some(ObjectGuid::create_player(1, counter)));
@@ -29,8 +30,7 @@ fn populate(session: &mut WorldSession, counter: i64) {
 }
 
 fn request(session: &mut WorldSession) -> wow_persistence::PlayerCharacterSaveRequestLikeCpp {
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
+    let snapshot = current_player_save_snapshot(&session)
         .expect("a selected character yields a save snapshot");
     session
         .current_player_character_save_request_like_cpp(&snapshot, 1_700_000_000)

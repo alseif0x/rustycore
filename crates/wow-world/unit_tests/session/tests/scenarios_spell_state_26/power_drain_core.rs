@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, set_session_player_health,
+};
 
 /// C++ `Spell::EffectPowerDrain` logs the drained power even when the pool is
 /// empty and still calls `EnergizeBySpell` for a non-self caster
@@ -24,7 +27,7 @@ async fn spell_power_drain_on_an_empty_creature_pool_logs_zero_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -145,7 +148,7 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -216,11 +219,10 @@ async fn spell_power_drain_pre_scales_with_spell_damage_bonus_done_like_cpp() {
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         50,
         "C++ drains `int32(100 + int32(100 * 0.5)) = 150` from the pool"
     );

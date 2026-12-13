@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, session_player_health, set_session_player_health,
+};
 
 #[test]
 fn represented_handle_spellclick_with_vehicle_seat_records_cpp_spellmod_values() {
@@ -588,7 +591,7 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         80,
         0,
     ));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -688,7 +691,7 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         },
         "C++ Unit::HandleSpellClick may resolve caster=this,target=clicker"
     );
-    assert_eq!(session.player_health_like_cpp(), 41);
+    assert_eq!(session_player_health(&session), 41);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| player.unit().data().health)
@@ -696,11 +699,10 @@ async fn represented_spellclick_executes_clickee_caster_damage_to_clicker_like_c
         41
     );
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-                creature.ai_ownership().last_spell_click_inform
-            })
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| {
+            creature.ai_ownership().last_spell_click_inform
+        })
+        .unwrap(),
         Some(wow_entities::CreatureSpellClickInform {
             clicker: player_guid,
             spell_click_handled: true,

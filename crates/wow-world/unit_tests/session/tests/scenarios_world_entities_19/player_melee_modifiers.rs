@@ -1,6 +1,7 @@
 //! Map-owned player-melee modifier scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 /// The map-owned melee phase applies the victim's aurastate and aura-mechanic
 /// melee bonuses, not only the session path.
@@ -174,8 +175,7 @@ async fn map_owned_player_melee_applies_victim_aurastate_and_mechanic_bonus_like
         creature.unit_mut().set_health(100);
     })
     .unwrap();
-    session
-        .apply_aura(91_110, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 91_110, player_guid, 30_000, 1)
         .expect("apply versus-aurastate aura");
     session
         .mutate_canonical_player_like_cpp(|player| {
@@ -207,8 +207,7 @@ async fn map_owned_player_melee_applies_victim_aurastate_and_mechanic_bonus_like
             ));
     })
     .unwrap();
-    session
-        .apply_aura(91_111, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 91_111, player_guid, 30_000, 1)
         .expect("apply versus-mechanic aura");
     session
         .mutate_canonical_player_like_cpp(|player| {

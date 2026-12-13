@@ -109,8 +109,8 @@ async fn account_collection_loads_cross_the_typed_port_in_login_order_like_cpp()
     wow_world_inventory::load_account_transmog_illusions_like_cpp(&mut session).await;
     assert!(wow_world_spell::load_account_mounts_like_cpp(&mut session).await);
 
-    assert_eq!(session.account_toy_rows_like_cpp(), vec![(42, true, false)]);
-    assert_eq!(session.account_heirloom_rows_like_cpp(), vec![(43, 2)]);
+    assert_eq!(acct_toy_rows(&session), vec![(42, true, false)]);
+    assert_eq!(acct_heirloom_rows(&session), vec![(43, 2)]);
     assert_eq!(
         session.account_transmog_active_player_rows_like_cpp(),
         vec![0, 2]
@@ -371,12 +371,9 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     assert_eq!(changes.mana_regen_mp5, 0.0);
     let expected_spirit_regen = 40.0_f32.sqrt() * 30.0 * 0.003345;
     assert!((changes.mana_regen - (5.0 + expected_spirit_regen)).abs() < 0.0001);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((13, 13)));
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((13, 13))
-    );
-    assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((777, 1324))
     );
     let effective = session
@@ -392,11 +389,10 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
         spell_id, false,
     )));
     session.set_state(crate::session::SessionState::LoggedIn);
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply total-stat aura over loaded enchantments");
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((13, 80)),
         "absolute aura recalc keeps the loaded +3 stamina enchant before doubling stamina"
     );
@@ -404,7 +400,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     let slot = visible_aura_slot_for_spell(&session, spell_id).expect("total-stat aura slot");
     remove_aura(&mut session, slot).expect("remove total-stat aura");
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((13, 13)),
         "absolute aura removal keeps the loaded enchantment bonus"
     );

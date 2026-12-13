@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::player_world_local_state;
 
 #[test]
 fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_like_cpp() {
@@ -68,7 +69,7 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
 fn player_spell_hit_source_authority_gates_update_zone_aura_producers_like_cpp() {
     let mut session = complete_empty_player_spell_hit_authority_fixture_like_cpp();
     assert_eq!(
-        session.player_world_local_state_like_cpp(),
+        player_world_local_state(&session),
         Some(
             wow_entities::PlayerWorldLocalState::from_represented_parts_like_cpp(
                 1, 12, true, false, None, 0, None,
