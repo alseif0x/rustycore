@@ -54,6 +54,8 @@ use wow_world_inventory::{
 };
 
 mod handlers;
+mod inbox_handlers;
+mod take_handlers;
 
 const MAX_MAIL_SUBJECT_LEN_LIKE_CPP: usize = 255;
 const MAX_MAIL_BODY_LEN_LIKE_CPP: usize = 8000;
@@ -278,12 +280,7 @@ impl MailDraftLikeCpp {
             state: mail_state::MAIL_STATE_UNCHANGED,
         };
 
-        let _ = deliver_online(
-            receiver_guid,
-            record,
-            self.items,
-            deliver_delay_secs as f32,
-        );
+        let _ = deliver_online(receiver_guid, record, self.items, deliver_delay_secs as f32);
 
         Ok(mail_id)
     }
@@ -460,4 +457,3 @@ pub(self) fn plan_first_destination_like_cpp(
     }
     (0, 0)
 }
-
