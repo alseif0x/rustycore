@@ -270,12 +270,15 @@ fn item_buy_and_sell_price_follow_contrasted_cpp_standard_price_shape() {
             class_id: ItemClass::Armor as u32,
         },
     ])));
-    session.set_item_currency_cost_store(Arc::new(ItemCurrencyCostStore::from_entries([
-        ItemCurrencyCostEntry {
-            id: 1,
-            item_id: 201,
-        },
-    ])));
+    set_item_currency_cost_store(
+        &mut session,
+        Arc::new(ItemCurrencyCostStore::from_entries([
+            ItemCurrencyCostEntry {
+                id: 1,
+                item_id: 201,
+            },
+        ])),
+    );
 
     assert_eq!(
         session.item_buy_price_like_cpp(200, ItemQuality::Rare as u32, 10),

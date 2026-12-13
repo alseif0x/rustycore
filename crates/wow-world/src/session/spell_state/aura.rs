@@ -10,7 +10,3 @@ use super::*;
 mod effect_queries;
 #[path = "aura/spell_hit_authority.rs"]
 mod spell_hit_authority;
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/spell_state/aura/f3_shims.rs"]
-mod f3_shims;

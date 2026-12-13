@@ -158,7 +158,7 @@ fn send_update_world_state_like_cpp_hidden_sets_final_bit_byte() {
     let variable_id = 0x5566_7788;
     let value = 42;
 
-    session.send_update_world_state_like_cpp(variable_id, value, true);
+    send_update_world_state(&session, variable_id, value, true);
 
     let data = send_rx.try_recv().unwrap();
     assert_eq!(data.len(), 11);
@@ -176,7 +176,7 @@ fn send_update_world_state_like_cpp_uses_only_this_session_channel() {
     let (session, _, send_rx) = make_session();
     let (_other_session, _, other_send_rx) = make_session();
 
-    session.send_update_world_state_like_cpp(0x0102_0304, 7, false);
+    send_update_world_state(&session, 0x0102_0304, 7, false);
 
     assert_eq!(drain_server_packet_bytes(&send_rx).len(), 1);
     assert_eq!(other_send_rx.try_recv(), Err(flume::TryRecvError::Empty));

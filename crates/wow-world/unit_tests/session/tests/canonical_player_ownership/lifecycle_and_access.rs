@@ -809,7 +809,7 @@ fn canonical_access_requirement_current_player_achievement_matches_cpp() {
         .to_bytes()
     );
 
-    session.load_completed_achievement_rows_like_cpp([9001, 9001, 0]);
+    load_completed_achievement_rows(&mut session, [9001, 9001, 0]);
     assert!(matches!(
         ensure_world_map(&mut session),
         Some(wow_map::CreateMapDecision::Create { .. })

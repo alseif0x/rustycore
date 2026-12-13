@@ -50,7 +50,3 @@ impl WorldSession {
             .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/money/operations/f3_shims.rs"]
-mod f3_shims;

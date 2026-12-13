@@ -403,7 +403,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
         .expect("canonical handle");
 
     assert!(set_guild_id(&mut session, 12));
-    assert!(session.set_represented_guild_id_invited_like_cpp(13));
+    assert!(set_guild_id_invited(&mut session, 13));
     assert_eq!(session.resolved_represented_guild_id_like_cpp(), Some(12));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -436,7 +436,7 @@ fn canonical_player_guild_state_follows_active_detached_and_stale_ownership_like
 
     assert_eq!(session.resolved_represented_guild_id_like_cpp(), None);
     assert!(!set_guild_id(&mut session, 14));
-    assert!(!session.set_represented_guild_id_invited_like_cpp(15));
+    assert!(!set_guild_id_invited(&mut session, 15));
     assert_eq!(
         canonical
             .lock()

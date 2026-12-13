@@ -667,7 +667,7 @@ fn player_currency_vendor_add_caps_and_marks_state_like_cpp() {
         },
     );
 
-    let delta = session.add_currency_vendor(395, 70).unwrap().unwrap();
+    let delta = add_currency_vendor(&mut session, 395, 70).unwrap().unwrap();
     assert_eq!(delta.currency_id, 395);
     assert_eq!(delta.amount, 25);
     assert_eq!(delta.quantity, 115);
@@ -683,7 +683,7 @@ fn player_currency_vendor_add_caps_and_marks_state_like_cpp() {
         Some(PlayerCurrencyState::Changed)
     );
 
-    let delta = session.add_currency_vendor(396, 3).unwrap().unwrap();
+    let delta = add_currency_vendor(&mut session, 396, 3).unwrap().unwrap();
     assert_eq!(delta.quantity, 3);
     assert_eq!(
         session

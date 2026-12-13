@@ -537,7 +537,7 @@ fn send_update_world_state_like_cpp_visible_preserves_field_order_and_signed_val
     }
     .to_bytes();
 
-    session.send_update_world_state_like_cpp(variable_id, value, false);
+    send_update_world_state(&session, variable_id, value, false);
 
     let data = send_rx.try_recv().unwrap();
     assert_eq!(data, expected);

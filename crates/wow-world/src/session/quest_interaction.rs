@@ -4,10 +4,6 @@
 //! Quest interaction: private Session responsibility.
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
-#[cfg(test)]
-use super::RepresentedGameObjectUseState;
-#[cfg(test)]
-use super::WorldSession;
 use super::{ObjectGuid, RepresentedGameObjectAccessLikeCpp};
 
 impl crate::session::QuestStateCx<'_> {
@@ -62,7 +58,3 @@ impl crate::session::QuestStateCxRef<'_> {
             .then_some(access)
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/quest_interaction/test_only.rs"]
-mod test_only;

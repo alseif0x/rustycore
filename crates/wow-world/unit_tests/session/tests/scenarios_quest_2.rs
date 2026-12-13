@@ -237,7 +237,7 @@ fn chest_quest_id_incomplete_activates_to_quest_like_cpp() {
         ..Default::default()
     };
     assert!(
-        session.represented_gameobject_activate_to_quest_like_cpp(entry, &state),
+        go_activate_to_quest(&session, entry, &state),
         "chest with INCOMPLETE quest_id must activate"
     );
 
@@ -253,7 +253,7 @@ fn chest_quest_id_incomplete_activates_to_quest_like_cpp() {
         ..Default::default()
     };
     assert!(
-        !session_a.represented_gameobject_activate_to_quest_like_cpp(entry, &state_a),
+        !go_activate_to_quest(&session_a, entry, &state_a),
         "chest_quest_id == 0 must not activate"
     );
 
@@ -283,7 +283,7 @@ fn chest_quest_id_incomplete_activates_to_quest_like_cpp() {
         ..Default::default()
     };
     assert!(
-        !session_b.represented_gameobject_activate_to_quest_like_cpp(entry, &state_b),
+        !go_activate_to_quest(&session_b, entry, &state_b),
         "chest with quest in COMPLETE status must not activate"
     );
 }

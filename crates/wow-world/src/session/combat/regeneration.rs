@@ -6,7 +6,3 @@
 //! Canonical Player power and health regeneration tick: the body moved to
 //! `wow_world_entities::combat_session` (#1363 slice 7a); the test entry points
 //! stay here.
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/combat/regeneration/f3_shims.rs"]
-mod f3_shims;

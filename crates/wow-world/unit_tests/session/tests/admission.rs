@@ -430,10 +430,7 @@ fn packet_spoof_ban_eviction_queues_kick_for_affected_accounts_like_cpp() {
     registry.register_or_replace(guid_c, info_c, Default::default());
     session.set_player_registry(registry);
 
-    assert_eq!(
-        session.kick_packet_spoof_affected_sessions_like_cpp(&[7]),
-        2
-    );
+    assert_eq!(kick_packet_spoof_sessions(&session, &[7]), 2);
     assert!(matches!(
         command_rx_a.try_recv(),
         Ok(SessionCommand::KickLikeCpp(_))

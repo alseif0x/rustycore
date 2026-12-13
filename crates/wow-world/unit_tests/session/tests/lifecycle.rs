@@ -768,7 +768,7 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
             FinalizationOutcome::Deferred
         );
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
-        assert!(!session.player_logout_like_cpp());
+        assert!(!player_logout_flag(&session));
         assert!(!replacement.try_claim_character_login_like_cpp(guid));
         assert!(
             send_rx.is_empty(),
@@ -811,18 +811,18 @@ async fn disconnect_save_without_a_player_only_marks_the_account_offline_like_cp
 
     session.save_disconnect_player_to_db_like_cpp().await;
 
-    assert!(!session.player_logout_like_cpp());
+    assert!(!player_logout_flag(&session));
 }
 
 /// The logout flag is the guard the save path sets before it runs.
 #[test]
 fn player_logout_flag_round_trips_like_cpp() {
     let (mut session, _, _) = make_session();
-    assert!(!session.player_logout_like_cpp());
+    assert!(!player_logout_flag(&session));
 
     set_player_logout(&mut session, true);
-    assert!(session.player_logout_like_cpp());
+    assert!(player_logout_flag(&session));
 
     set_player_logout(&mut session, false);
-    assert!(!session.player_logout_like_cpp());
+    assert!(!player_logout_flag(&session));
 }

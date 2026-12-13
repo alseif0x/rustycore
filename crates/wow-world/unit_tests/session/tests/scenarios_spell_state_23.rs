@@ -152,10 +152,7 @@ fn initial_equipped_item_equip_auras_apply_on_equip_effects_like_cpp() {
     }
     session.set_spell_store(Arc::new(spell_store));
 
-    assert_eq!(
-        session.apply_initial_equipped_item_equip_auras_like_cpp(),
-        Some(2)
-    );
+    assert_eq!(apply_initial_equipped_item_auras(&mut session), Some(2));
     assert!(session.fixtures.auras.visible_auras.values().any(|aura| {
         aura.spell_id == 30_100
             && aura.caster_guid == chest_guid

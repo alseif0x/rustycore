@@ -28,7 +28,3 @@ impl WorldSession {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/quest/persistence/test_only.rs"]
-mod test_only;

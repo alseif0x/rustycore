@@ -626,13 +626,12 @@ fn represented_player_reset_success_forgets_recent_instance_like_cpp() {
 
     set_recent_instance(&mut session, 631, 9001);
 
-    assert!(
-        session.apply_represented_player_instance_reset_result_like_cpp(
-            631,
-            GroupInstanceResetResultLikeCpp::Success,
-            GroupInstanceResetMethodLikeCpp::Manual,
-        )
-    );
+    assert!(apply_instance_reset_result(
+        &mut session,
+        631,
+        GroupInstanceResetResultLikeCpp::Success,
+        GroupInstanceResetMethodLikeCpp::Manual,
+    ));
     assert_eq!(
         session.represented_player_recent_instance_id_like_cpp(631),
         0
@@ -643,25 +642,23 @@ fn represented_player_reset_not_empty_forgets_only_on_change_difficulty_like_cpp
     let (mut session, _, _) = make_session();
 
     set_recent_instance(&mut session, 631, 9001);
-    assert!(
-        !session.apply_represented_player_instance_reset_result_like_cpp(
-            631,
-            GroupInstanceResetResultLikeCpp::NotEmpty,
-            GroupInstanceResetMethodLikeCpp::Manual,
-        )
-    );
+    assert!(!apply_instance_reset_result(
+        &mut session,
+        631,
+        GroupInstanceResetResultLikeCpp::NotEmpty,
+        GroupInstanceResetMethodLikeCpp::Manual,
+    ));
     assert_eq!(
         session.represented_player_recent_instance_id_like_cpp(631),
         9001
     );
 
-    assert!(
-        session.apply_represented_player_instance_reset_result_like_cpp(
-            631,
-            GroupInstanceResetResultLikeCpp::NotEmpty,
-            GroupInstanceResetMethodLikeCpp::OnChangeDifficulty,
-        )
-    );
+    assert!(apply_instance_reset_result(
+        &mut session,
+        631,
+        GroupInstanceResetResultLikeCpp::NotEmpty,
+        GroupInstanceResetMethodLikeCpp::OnChangeDifficulty,
+    ));
     assert_eq!(
         session.represented_player_recent_instance_id_like_cpp(631),
         0
@@ -673,13 +670,12 @@ fn represented_player_reset_cannot_reset_keeps_recent_instance_like_cpp() {
 
     set_recent_instance(&mut session, 631, 9001);
 
-    assert!(
-        !session.apply_represented_player_instance_reset_result_like_cpp(
-            631,
-            GroupInstanceResetResultLikeCpp::CannotReset,
-            GroupInstanceResetMethodLikeCpp::Manual,
-        )
-    );
+    assert!(!apply_instance_reset_result(
+        &mut session,
+        631,
+        GroupInstanceResetResultLikeCpp::CannotReset,
+        GroupInstanceResetMethodLikeCpp::Manual,
+    ));
     assert_eq!(
         session.represented_player_recent_instance_id_like_cpp(631),
         9001

@@ -214,7 +214,7 @@ fn auto_unequip_offhand_records_average_equipped_item_level_like_cpp() {
     assert!(auto_unequip_offhand(&mut session, true));
 
     assert_eq!(
-        session.represented_avg_equipped_item_level_updates_like_cpp(),
+        avg_equipped_ilvl_updates(&session),
         &[25.0],
         "C++ UpdateAverageItemLevelEquipped divides equipped item-level sum by 16 and counts a remaining main-hand 2H twice without Titan Grip"
     );

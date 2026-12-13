@@ -17,6 +17,8 @@ use super::{
     player_cuf_profile_from_packet_like_cpp,
 };
 use super::{Player, Position, WeaponAttackType, WorldSession};
+#[cfg(test)]
+use crate::handlers::test_support::session_helpers::apply_player_powers_to_canonical;
 use wow_world_application::{ContinueLoginHostLikeCpp, gender_from_u8};
 
 impl WorldSession {
@@ -102,7 +104,7 @@ impl WorldSession {
                 .set_health(u64::from(self.fixtures.combat.player_health_like_cpp));
         }
         #[cfg(test)]
-        self.apply_represented_player_powers_to_canonical_like_cpp(&mut player);
+        apply_player_powers_to_canonical(self, &mut player);
         #[cfg(not(test))]
         {
             // This value is the pre-Character-row bootstrap only. Production
@@ -443,7 +445,3 @@ impl WorldSession {
         ))
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/player_bootstrap/f3_shims.rs"]
-mod f3_shims;

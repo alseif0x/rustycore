@@ -135,9 +135,10 @@ fn represented_aura_state_unions_health_and_aura_bits_like_cpp() {
         wow_world_spell::represented_player_aura_state_mask_like_cpp(&session),
         Some(0)
     );
-    assert!(!session.represented_has_aura_state_like_cpp(u32::from(
-        wow_entities::AURA_STATE_WOUNDED_20_PERCENT
-    )));
+    assert!(!has_aura_state(
+        &session,
+        u32::from(wow_entities::AURA_STATE_WOUNDED_20_PERCENT)
+    ));
 
     session.set_player_health_like_cpp(10, 100);
     session
@@ -152,11 +153,12 @@ fn represented_aura_state_unions_health_and_aura_bits_like_cpp() {
         mask & (1 << (wow_entities::AURA_STATE_WOUNDED_20_PERCENT - 1)) != 0,
         "10% health must set AURA_STATE_WOUNDED_20_PERCENT, got {mask:#x}"
     );
-    assert!(session.represented_has_aura_state_like_cpp(u32::from(
-        wow_entities::AURA_STATE_WOUNDED_20_PERCENT
-    )));
+    assert!(has_aura_state(
+        &session,
+        u32::from(wow_entities::AURA_STATE_WOUNDED_20_PERCENT)
+    ));
     // AURA_STATE_HEALTHY_75_PERCENT must not survive the drop below 20%.
-    assert!(!session.represented_has_aura_state_like_cpp(23));
+    assert!(!has_aura_state(&session, 23));
 }
 
 #[test]

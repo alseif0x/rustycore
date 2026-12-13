@@ -7,7 +7,3 @@
 //! `wow_world_application::void_storage_session` with them (#1363 slice 4c).
 //! The vault clear, whose last production caller (the login void-storage
 //! load) moved to `wow-world-character`, is a test shim since slice 12b4.
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/void_storage_adapter/f3_shims.rs"]
-mod f3_shims;

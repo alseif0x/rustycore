@@ -65,7 +65,3 @@ impl super::WorldSession {
         state.flush_packet_spoof_ban_like_cpp(&mut hub).await
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/admission/f3_shims.rs"]
-mod f3_shims;
