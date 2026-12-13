@@ -63,14 +63,12 @@ async fn quest_giver_choose_reward_accepts_quest_package_primary_everyone_like_c
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(player_gold(&session), 42);
-    let reward_item = session
-        .inventory_items_like_cpp()
+    let reward_item = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == reward_item_id)
         .expect("primary package reward item should be in direct inventory");
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&reward_item.guid)
             .map(|item| item.count()),
         Some(1)
@@ -161,14 +159,12 @@ async fn quest_giver_choose_reward_accepts_quest_package_fallback_like_cpp() {
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(player_gold(&session), 42);
-    let reward_item = session
-        .inventory_items_like_cpp()
+    let reward_item = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == reward_item_id)
         .expect("fallback package reward item should be in direct inventory");
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&reward_item.guid)
             .map(|item| item.count()),
         Some(1)
@@ -309,11 +305,7 @@ async fn quest_confirm_accept_short_packet_does_not_clear_pending_state_like_cpp
             quest_id: 7001,
         })
     );
-    assert!(
-        session
-            .represented_quest_confirm_accepts_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_confirm_accepts(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -324,11 +316,7 @@ async fn quest_confirm_accept_no_pending_valid_packet_is_noop_like_cpp() {
     run_quest_confirm_accept(&mut session, 7002).await;
 
     assert_eq!(pending_quest_share(&session), None);
-    assert!(
-        session
-            .represented_quest_confirm_accepts_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_confirm_accepts(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -355,11 +343,7 @@ async fn quest_confirm_accept_mismatch_preserves_pending_state_like_cpp() {
     run_quest_confirm_accept(&mut session, 7004).await;
 
     assert_eq!(pending_quest_share(&session), pending_before_install);
-    assert!(
-        session
-            .represented_quest_confirm_accepts_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_confirm_accepts(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -372,11 +356,7 @@ async fn quest_confirm_accept_match_missing_template_clears_without_evidence_lik
     run_quest_confirm_accept(&mut session, 7006).await;
 
     assert_eq!(pending_quest_share(&session), None);
-    assert!(
-        session
-            .represented_quest_confirm_accepts_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_confirm_accepts(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -737,11 +717,7 @@ async fn quest_push_short_packet_does_not_clear_pending_state_like_cpp() {
             quest_id: 7001,
         })
     );
-    assert!(
-        session
-            .represented_quest_push_result_responses_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_push_result_responses(&session).is_empty());
     assert_eq!(quest_push_sender_mismatch_count(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
@@ -753,11 +729,7 @@ async fn quest_push_no_pending_valid_packet_is_noop_like_cpp() {
     run_quest_push_result(&mut session, sender_guid, 7002, 3).await;
 
     assert_eq!(pending_quest_share(&session), None);
-    assert!(
-        session
-            .represented_quest_push_result_responses_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_push_result_responses(&session).is_empty());
     assert_eq!(quest_push_sender_mismatch_count(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
@@ -772,7 +744,7 @@ async fn quest_push_pending_sender_match_clears_and_records_response_evidence_li
 
     assert_eq!(pending_quest_share(&session), None);
     assert_eq!(
-        session.represented_quest_push_result_responses_like_cpp(),
+        rep_quest_push_result_responses(&session),
         &[RepresentedQuestPushResultResponseLikeCpp {
             receiver_guid,
             sender_guid,
@@ -794,11 +766,7 @@ async fn quest_push_pending_sender_mismatch_clears_without_response_evidence_lik
     run_quest_push_result(&mut session, packet_sender_guid, 7004, 4).await;
 
     assert_eq!(pending_quest_share(&session), None);
-    assert!(
-        session
-            .represented_quest_push_result_responses_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_quest_push_result_responses(&session).is_empty());
     assert_eq!(quest_push_sender_mismatch_count(&session), 1);
     assert!(send_rx.try_recv().is_err());
 }
@@ -824,11 +792,7 @@ async fn push_quest_to_party_malformed_packet_records_no_evidence_like_cpp() {
 
     push_quest_to_party(&mut session, WorldPacket::from_bytes(&[0x9F, 0x34, 0x00])).await;
 
-    assert!(
-        session
-            .represented_push_quest_to_party_outcomes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_push_quest_to_party_outcomes(&session).is_empty());
     assert!(pending_quest_share(&session).is_none());
     assert!(send_rx.try_recv().is_err());
 }
@@ -839,11 +803,7 @@ async fn push_quest_to_party_missing_quest_template_returns_silently_like_cpp() 
 
     run_push_quest_to_party(&mut session, 7103).await;
 
-    assert!(
-        session
-            .represented_push_quest_to_party_outcomes_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_push_quest_to_party_outcomes(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -855,7 +815,7 @@ async fn push_quest_to_party_unshareable_or_not_in_log_records_not_allowed_like_
     run_push_quest_to_party(&mut session, 7104).await;
 
     assert_eq!(
-        session.represented_push_quest_to_party_outcomes_like_cpp(),
+        rep_push_quest_to_party_outcomes(&session),
         &[RepresentedPushQuestToPartyOutcomeLikeCpp {
             sender_guid,
             quest_id: 7104,
@@ -886,7 +846,7 @@ async fn push_quest_to_party_shareable_sender_without_pool_store_still_blocks_be
     run_push_quest_to_party(&mut session, 7105).await;
 
     assert_eq!(
-        session.represented_push_quest_to_party_outcomes_like_cpp(),
+        rep_push_quest_to_party_outcomes(&session),
         &[RepresentedPushQuestToPartyOutcomeLikeCpp {
             sender_guid,
             quest_id: 7105,

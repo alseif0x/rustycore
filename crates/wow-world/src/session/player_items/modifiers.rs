@@ -28,7 +28,3 @@ impl WorldSession {
         self.catalogs.spell_catalogs.item_set_spell_store = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/modifiers/f3_shims.rs"]
-mod f3_shims;

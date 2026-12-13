@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
+    rep_bg_leave_requests, temp_pet_unsummon_requests,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_delayed_teleport, rep_has_delayed_teleport, set_rep_can_delay_teleport,
 };
 use crate::handlers::test_support::session_helpers::{
@@ -433,10 +436,7 @@ async fn teleport_to_battleground_with_assignment_can_start_transfer_like_cpp() 
     );
     assert_eq!(pending_teleport(&session), Some((529, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
-    assert_eq!(
-        session.represented_battleground_leave_requests_like_cpp(),
-        0
-    );
+    assert_eq!(rep_bg_leave_requests(&session), 0);
 }
 #[tokio::test]
 async fn teleport_to_leaves_represented_battleground_when_target_map_differs_like_cpp() {
@@ -488,10 +488,7 @@ async fn teleport_to_leaves_represented_battleground_when_target_map_differs_lik
     );
     assert_eq!(pending_teleport(&session), Some((571, destination)));
     assert_eq!(session.core.state, SessionState::Transfer);
-    assert_eq!(
-        session.represented_battleground_leave_requests_like_cpp(),
-        1
-    );
+    assert_eq!(rep_bg_leave_requests(&session), 1);
 }
 #[tokio::test]
 async fn teleport_to_far_map_requests_temporary_pet_unsummon_like_cpp() {
@@ -563,7 +560,7 @@ async fn teleport_to_far_map_requests_temporary_pet_unsummon_like_cpp() {
         ]
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_unsummon_requests(&session), 1);
     assert_eq!(session.fixtures.pets.represented_pet_guid_like_cpp, None);
     assert_eq!(
         session
@@ -658,7 +655,7 @@ async fn teleport_to_far_map_removes_temporary_pet_without_storing_pet_number_li
             ServerOpcodes::SuspendToken
         ]
     );
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_unsummon_requests(&session), 1);
     assert_eq!(session.fixtures.pets.represented_pet_guid_like_cpp, None);
     assert_eq!(
         session
@@ -728,7 +725,7 @@ async fn teleport_to_far_map_without_pet_does_not_request_pet_unsummon_like_cpp(
         ]
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 0);
+    assert_eq!(temp_pet_unsummon_requests(&session), 0);
 }
 #[tokio::test]
 async fn teleport_to_far_map_delays_when_can_delay_teleport_is_set_like_cpp() {
@@ -793,7 +790,7 @@ async fn teleport_to_far_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         "C++ delayed far branch returns before CombatStop"
     );
     assert_eq!(
-        session.temporary_pet_unsummon_requests_like_cpp(),
+        temp_pet_unsummon_requests(&session),
         0,
         "C++ delayed far branch returns before UnsummonPetTemporaryIfAny"
     );

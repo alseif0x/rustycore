@@ -6,6 +6,7 @@ use crate::handlers::test_support::session_helpers::send_item_time_update_plan;
 use crate::handlers::test_support::session_helpers::{
     canonical_effective_combat_stats, canonical_player_snapshot,
 };
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 
 #[tokio::test]
 async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
@@ -53,7 +54,8 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         )],
         [],
     )));
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         item_id,
         player_guid,
@@ -145,12 +147,10 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
 
     // `_ApplyAllItemMods` must reject a broken item before it reaches the
     // canonical accumulator, exactly as the C++ `Item::IsBroken` gate does.
-    assert!(
-        session.update_inventory_item_object_like_cpp(item_guid, |item| {
-            item.set_max_durability(10);
-            item.set_durability(0);
-        })
-    );
+    assert!(update_inv_item_obj(&mut session, item_guid, |item| {
+        item.set_max_durability(10);
+        item.set_durability(0);
+    }));
     let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
     let broken = canonical_effective_combat_stats(&session).expect("broken-item stat projection");
@@ -162,11 +162,9 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
 
     // A repaired item then follows the same login path and produces the same
     // projection as equipping it after login.
-    assert!(
-        session.update_inventory_item_object_like_cpp(item_guid, |item| {
-            item.set_durability(10);
-        })
-    );
+    assert!(update_inv_item_obj(&mut session, item_guid, |item| {
+        item.set_durability(10);
+    }));
     let _ = apply_initial_loaded_item_mods(&mut session, &[item_guid]);
     let _ = session.send_stat_update();
     let loaded = canonical_effective_combat_stats(&session).expect("loaded stat projection");
@@ -183,11 +181,9 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
         wow_entities::EQUIPMENT_SLOT_CHEST,
         false,
     );
-    assert!(
-        session.update_inventory_item_object_like_cpp(item_guid, |item| {
-            item.set_durability(0);
-        })
-    );
+    assert!(update_inv_item_obj(&mut session, item_guid, |item| {
+        item.set_durability(0);
+    }));
     let _ = session.send_stat_update();
     assert_eq!(
         canonical_effective_combat_stats(&session)
@@ -252,7 +248,8 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
         0,
     );
 
-    let mut equipped = session.make_inventory_item_object(
+    let mut equipped = make_inv_item_obj(
+        &session,
         equipped_guid,
         700,
         player_guid,
@@ -265,7 +262,8 @@ fn loaded_inventory_registers_item_and_non_equipped_enchantment_durations_like_c
     equipped.set_enchantment(EnchantmentSlot::EnhancementTemporary, 900, 12_000, 0);
     insert_inv_item_obj(&mut session, equipped);
 
-    let mut backpack = session.make_inventory_item_object(
+    let mut backpack = make_inv_item_obj(
+        &session,
         backpack_guid,
         701,
         player_guid,

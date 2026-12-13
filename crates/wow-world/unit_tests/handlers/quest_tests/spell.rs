@@ -40,7 +40,7 @@ async fn quest_giver_choose_reward_records_reward_spell_cast_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_spell_casts_like_cpp(),
+        rep_quest_reward_spell_casts(&session),
         &[RepresentedQuestRewardSpellCastLikeCpp {
             quest_id,
             spell_id: 12_345,
@@ -87,7 +87,7 @@ async fn quest_giver_choose_reward_records_display_spells_only_without_reward_sp
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_spell_casts_like_cpp(),
+        rep_quest_reward_spell_casts(&session),
         &[
             RepresentedQuestRewardSpellCastLikeCpp {
                 quest_id,
@@ -149,7 +149,7 @@ async fn quest_confirm_accept_source_spell_records_two_self_casts_like_cpp() {
         Some(&QUEST_STATUS_INCOMPLETE_LIKE_CPP)
     );
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,

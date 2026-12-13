@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_start_all_spells;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs, load_rep_pet_stable_rows,
 };
@@ -622,7 +623,7 @@ fn start_all_spells_uses_loaded_race_class_like_cpp() {
         &mut session,
         Arc::new(player_create_custom_spell_store_like_cpp()),
     );
-    session.set_start_all_spells_like_cpp(true);
+    set_start_all_spells(&mut session, true);
     let mut known_spells = Vec::new();
 
     assert_eq!(apply_start_all_spells(&mut session, &mut known_spells), 1);

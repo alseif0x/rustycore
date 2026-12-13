@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 
 pub(in crate::session::tests) fn install_remove_spell_offhand_templates_like_cpp(
     session: &mut WorldSession,
@@ -119,7 +120,8 @@ pub(in crate::session::tests) fn equip_represented_test_item_like_cpp(
     inventory_type: InventoryType,
 ) {
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         item_id,
         owner,

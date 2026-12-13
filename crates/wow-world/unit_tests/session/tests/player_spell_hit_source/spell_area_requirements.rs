@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::complete_player_quest_status_auth_load;
 
 fn spell_area_store_for_authority_like_cpp(
     rows: impl IntoIterator<Item = wow_data::SpellAreaRowLikeCpp>,
@@ -14,7 +15,7 @@ fn player_spell_hit_source_authority_evaluates_spell_area_quest_requirements_lik
     )));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(3_518, 3_697);
     set_zone_area_auth_complete(&mut session, true);
-    session.complete_player_quest_status_authority_load_like_cpp();
+    complete_player_quest_status_auth_load(&mut session);
     session.set_spell_area_store(Arc::new(spell_area_store_for_authority_like_cpp([
         wow_data::SpellAreaRowLikeCpp {
             spell_id: 32_649,
@@ -49,7 +50,7 @@ fn player_spell_hit_source_authority_evaluates_spell_area_quest_requirements_lik
         "missing quest-source authority must fail closed"
     );
 
-    session.complete_player_quest_status_authority_load_like_cpp();
+    complete_player_quest_status_auth_load(&mut session);
     set_zone_area_auth_complete(&mut session, false);
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),

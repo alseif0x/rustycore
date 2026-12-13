@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, session_inv_item_objs, session_inv_items, set_start_all_spells,
+    start_all_spells,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_eject_passenger, rep_vehicle_base_moves, rep_vehicle_seat_can_switch_from,
     session_player_next_level_xp, session_player_pos, session_player_xp, set_player_map_pos,
     set_rep_gray_level_override,
@@ -106,7 +110,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
         },
     );
     let item_object =
-        session.make_inventory_item_object(item_guid, 700, guid, 2, 0, ItemContext::None, 23);
+        make_inv_item_obj(&session, item_guid, 700, guid, 2, 0, ItemContext::None, 23);
     session
         .inventory
         .insert_inventory_item_object_for_test_like_cpp(item_guid, item_object);
@@ -148,11 +152,8 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     );
     assert_eq!(known_spells(&session), &[118, 133]);
     assert_eq!(currency_qty(&session, 395), Some(9));
-    assert_eq!(session.inventory_items_like_cpp()[&23].guid, item_guid);
-    assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid].count(),
-        2
-    );
+    assert_eq!(session_inv_items(&session)[&23].guid, item_guid);
+    assert_eq!(session_inv_item_objs(&session)[&item_guid].count(), 2);
     assert_eq!(session.core.player_guid, Some(guid));
     assert_eq!(
         session.fixtures.identity.player_name.as_deref(),
@@ -178,7 +179,7 @@ fn player_bootstrap_is_consumed_without_a_second_runtime_owner_like_cpp() {
     assert_eq!(player_gold(&session), 2000);
     assert_eq!(session_player_xp(&session), 66);
     assert!(known_spells(&session).contains(&116));
-    assert!(!session.inventory_items_like_cpp().contains_key(&23));
+    assert!(!session_inv_items(&session).contains_key(&23));
     assert_eq!(session.fixtures.movement.player_position, Some(moved));
     assert_eq!(session.core.current_map_id, 1);
     assert_eq!(session.fixtures.identity.player_level, 71);
@@ -594,15 +595,15 @@ fn player_start_config_snapshot_defaults_and_setters_match_cpp_keys() {
 
     assert!(!start_all_explored(&session));
     assert!(!start_all_reputation(&session));
-    assert!(!session.start_all_spells_like_cpp());
+    assert!(!start_all_spells(&session));
 
     set_start_all_explored(&mut session, true);
     set_start_all_reputation(&mut session, true);
-    session.set_start_all_spells_like_cpp(true);
+    set_start_all_spells(&mut session, true);
 
     assert!(start_all_explored(&session));
     assert!(start_all_reputation(&session));
-    assert!(session.start_all_spells_like_cpp());
+    assert!(start_all_spells(&session));
 }
 #[tokio::test]
 async fn primary_heal_mechanical_heals_player_like_cpp() {

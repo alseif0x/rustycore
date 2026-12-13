@@ -307,7 +307,8 @@ pub(super) fn insert_bank_move_test_item(
             inventory_type: Some(InventoryType::NonEquip as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         entry_id,
         player_guid,
@@ -342,7 +343,8 @@ pub(super) fn insert_equippable_test_item(
             },
         );
     }
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         entry_id,
         player_guid,
@@ -352,8 +354,7 @@ pub(super) fn insert_equippable_test_item(
         slot,
     );
     if bag != INVENTORY_SLOT_BAG_0 {
-        let bag_guid = session
-            .inventory_items_like_cpp()
+        let bag_guid = session_inv_items(&session)
             .get(&bag)
             .expect("represented bag")
             .guid;
@@ -851,7 +852,8 @@ pub(super) fn insert_cancel_temp_enchant_test_item(
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,

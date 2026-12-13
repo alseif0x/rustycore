@@ -29,8 +29,7 @@ async fn registered_item_text_query_preserves_payload_failure_invalid_and_valid_
     assert_eq!(&bytes[5..21], &guid.to_raw_bytes());
     assert_eq!(bytes.len(), 21);
 
-    let mut item =
-        session.make_inventory_item_object(guid, 8000, owner, 1, 0, ItemContext::None, 0);
+    let mut item = make_inv_item_obj(&session, guid, 8000, owner, 1, 0, ItemContext::None, 0);
     item.set_text("abc");
     insert_inv_item_obj(&mut session, item);
     let mut request = WorldPacket::new_empty();
@@ -54,8 +53,7 @@ async fn registered_item_text_query_does_not_read_fixture_item_after_same_guid_o
     let owner = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(owner));
     let guid = ObjectGuid::create_world_object(HighGuid::Item, 0, 1, 0, 0, 700, 3);
-    let mut item =
-        session.make_inventory_item_object(guid, 8000, owner, 1, 0, ItemContext::None, 0);
+    let mut item = make_inv_item_obj(&session, guid, 8000, owner, 1, 0, ItemContext::None, 0);
     item.set_text("fixture text must not leak");
     insert_inv_item_obj(&mut session, item);
     let canonical = Arc::new(std::sync::Mutex::new(wow_map::MapManager::new(60_000, 10)));
@@ -320,8 +318,7 @@ async fn registered_cancel_temp_enchantment_clears_only_after_valid_payload_and_
     let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     (entry.handler)(&mut session, &catalogs, WorldPacket::new_empty()).await;
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&item_guid)
             .unwrap()
             .data()
@@ -335,8 +332,7 @@ async fn registered_cancel_temp_enchantment_clears_only_after_valid_payload_and_
         packet.write_int32(slot);
         (entry.handler)(&mut session, &catalogs, packet).await;
         assert_eq!(
-            session
-                .inventory_item_objects_like_cpp()
+            session_inv_item_objs(&session)
                 .get(&item_guid)
                 .unwrap()
                 .data()
@@ -349,8 +345,7 @@ async fn registered_cancel_temp_enchantment_clears_only_after_valid_payload_and_
     packet.write_int32(15);
     (entry.handler)(&mut session, &catalogs, packet).await;
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&item_guid)
             .unwrap()
             .data()
@@ -394,8 +389,7 @@ async fn registered_cancel_temp_enchantment_does_not_fall_back_when_owner_handle
     (entry.handler)(&mut session, &catalogs, packet).await;
 
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&item_guid)
             .unwrap()
             .data()
@@ -558,8 +552,16 @@ async fn item_text_query_inventory_item_sends_text_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let owner_guid = ObjectGuid::create_player(1, 700);
     let item_guid = ObjectGuid::create_world_object(HighGuid::Item, 0, 1, 0, 0, 700, 2);
-    let mut item =
-        session.make_inventory_item_object(item_guid, 8000, owner_guid, 1, 0, ItemContext::None, 0);
+    let mut item = make_inv_item_obj(
+        &session,
+        item_guid,
+        8000,
+        owner_guid,
+        1,
+        0,
+        ItemContext::None,
+        0,
+    );
     item.set_text("abc");
     insert_inv_item_obj(&mut session, item);
 
@@ -586,10 +588,7 @@ async fn cancel_temp_enchantment_clears_equipped_temporary_enchant_like_cpp() {
 
     cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 15 }).await;
 
-    let item = session
-        .inventory_item_objects_like_cpp()
-        .get(&item_guid)
-        .unwrap();
+    let item = session_inv_item_objs(&session).get(&item_guid).unwrap();
     assert_eq!(
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id,
         0
@@ -605,10 +604,7 @@ async fn cancel_temp_enchantment_ignores_non_equipment_slot_like_cpp() {
 
     cancel_temp_enchant(&mut session, CancelTempEnchantment { slot: 36 }).await;
 
-    let item = session
-        .inventory_item_objects_like_cpp()
-        .get(&item_guid)
-        .unwrap();
+    let item = session_inv_item_objs(&session).get(&item_guid).unwrap();
     assert_eq!(
         item.data().enchantments[EnchantmentSlot::EnhancementTemporary as usize].id,
         902
@@ -647,7 +643,8 @@ fn extended_cost_item_turnin_plan_matches_cpp_destroy_order() {
                 inventory_type: None,
             },
         );
-        let item = session.make_inventory_item_object(
+        let item = make_inv_item_obj(
+            &session,
             item_guid,
             700,
             player_guid,

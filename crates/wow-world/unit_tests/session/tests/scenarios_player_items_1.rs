@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::{
     apply_session_aura, rep_item_level, rep_using_pvp_item_levels, set_player_level,
     set_rep_item_level_caps, update_rep_item_level_area_scaling,
@@ -477,7 +478,8 @@ fn represented_condition_avg_item_level_uses_runtime_item_level_like_cpp() {
         ),
     ));
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut equipped_chest = session.make_inventory_item_object(
+    let mut equipped_chest = make_inv_item_obj(
+        &session,
         equipped_chest_guid,
         equipped_chest_item_id,
         owner,
@@ -498,7 +500,8 @@ fn represented_condition_avg_item_level_uses_runtime_item_level_like_cpp() {
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let mut bag_chest = session.make_inventory_item_object(
+    let mut bag_chest = make_inv_item_obj(
+        &session,
         bag_chest_guid,
         bag_chest_item_id,
         owner,
@@ -597,7 +600,8 @@ fn represented_condition_avg_item_level_applies_item_bonus_level_like_cpp() {
         },
     ])));
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut chest = session.make_inventory_item_object(
+    let mut chest = make_inv_item_obj(
+        &session,
         chest_guid,
         chest_item_id,
         owner,
@@ -692,7 +696,8 @@ fn represented_item_level_curve_fixed_level_overrides_content_tuning_like_cpp() 
         },
     ])));
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         item_id,
         owner,

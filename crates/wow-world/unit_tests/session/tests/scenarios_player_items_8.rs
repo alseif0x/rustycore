@@ -6,6 +6,11 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, record_rep_update_item_set_auras, rep_item_bonus_actions,
+    rep_item_set_aura_refresh_events, rep_item_set_effect, rep_item_set_spell_events,
+    session_inv_item_objs,
+};
+use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, set_rep_primary_spec_id,
 };
 use crate::handlers::test_support::session_helpers::{
@@ -150,13 +155,13 @@ fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
         !record_set_item(&mut session, chest_guid, true),
         "C++ AddItemsSetItem returns before creating the set effect when player level exceeds heirloom max level"
     );
-    assert!(session.represented_item_set_effect_like_cpp(709).is_none());
+    assert!(rep_item_set_effect(&session, 709).is_none());
 
     set_player_level(&mut session, 18);
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 709,
             spell_entry_id: 33,
@@ -201,19 +206,14 @@ fn represented_item_set_uses_primary_spec_not_loot_spec_like_cpp() {
 
     assert!(!record_set_item(&mut session, item_guid, true));
     assert!(
-        session
-            .represented_item_set_spell_events_like_cpp()
-            .is_empty(),
+        rep_item_set_spell_events(&session).is_empty(),
         "C++ HandleSetLootSpecialization changes LootSpecID only; item-set ChrSpecID uses GetPrimarySpecialization"
     );
 
     set_rep_primary_spec_id(&mut session, 66);
+    assert_eq!(record_rep_update_item_set_auras(&mut session, false), 2);
     assert_eq!(
-        session.record_represented_update_item_set_auras_like_cpp(false),
-        2
-    );
-    assert_eq!(
-        session.represented_item_set_aura_refresh_events_like_cpp(),
+        rep_item_set_aura_refresh_events(&session),
         &[
             RepresentedItemSetAuraRefreshEventLikeCpp {
                 item_set_id: 708,
@@ -375,7 +375,8 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         100,
         player_guid,
@@ -423,7 +424,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     .await;
     assert_eq!(player_gold(&session), 500);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         40
@@ -452,7 +453,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         false
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         50
@@ -634,7 +635,8 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let mut weapon = session.make_inventory_item_object(
+    let mut weapon = make_inv_item_obj(
+        &session,
         weapon_guid,
         100,
         player_guid,
@@ -646,7 +648,8 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     // Explicit instance maxima keep the repair-cost rounding inputs independent
     // of effective template derivation, which has its own catalog regressions.
     weapon.set_max_durability(50);
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         200,
         player_guid,
@@ -655,7 +658,8 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         ItemContext::None,
         INVENTORY_SLOT_BAG_START,
     );
-    let mut armor = session.make_inventory_item_object(
+    let mut armor = make_inv_item_obj(
+        &session,
         armor_guid,
         101,
         player_guid,
@@ -673,13 +677,13 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     assert!(repair_all_player_money(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 670);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         50
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&armor_guid]
+        session_inv_item_objs(&session)[&armor_guid]
             .data()
             .durability,
         13
@@ -694,7 +698,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         "C++ DurabilityRepairAll delegates each item to DurabilityRepair, which reapplies item mods when an equipped item was broken before repair"
     );
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp(),
+        rep_item_bonus_actions(&session),
         &[
             RepresentedItemBonusActionLikeCpp {
                 item_guid: weapon_guid,
@@ -796,13 +800,13 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
     assert!(!repair_all_player_money(&mut session, 0.8, 2.0).await);
     assert_eq!(player_gold(&session), 10);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&weapon_guid]
+        session_inv_item_objs(&session)[&weapon_guid]
             .data()
             .durability,
         40
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&armor_guid]
+        session_inv_item_objs(&session)[&armor_guid]
             .data()
             .durability,
         10

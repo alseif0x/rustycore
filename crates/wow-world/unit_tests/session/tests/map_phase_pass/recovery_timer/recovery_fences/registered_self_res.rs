@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     session_player_pos, set_map_corpse_port, with_owned_player, with_owned_player_mut,
@@ -239,8 +240,16 @@ fn install_reagent_item(session: &mut WorldSession, guid_counter: i64) -> Object
             inventory_type: None,
         },
     );
-    let item =
-        session.make_inventory_item_object(guid, REAGENT_ITEM, owner, 1, 0, ItemContext::None, 23);
+    let item = make_inv_item_obj(
+        &session,
+        guid,
+        REAGENT_ITEM,
+        owner,
+        1,
+        0,
+        ItemContext::None,
+        23,
+    );
     insert_inv_item_obj(session, item);
     with_owned_player_mut(&session, |player| {
         player

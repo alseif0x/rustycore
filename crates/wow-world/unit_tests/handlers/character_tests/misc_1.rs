@@ -377,7 +377,7 @@ fn child_redirect_validates_both_steps_without_mutating_runtime_like_upstream_cp
         73,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(parent_guid);
     });
@@ -466,7 +466,7 @@ fn rejected_child_redirect_restores_validation_overlay_before_error_like_cpp() {
         76,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(parent_guid);
     });
@@ -530,7 +530,8 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
     let leaf_guid = ObjectGuid::create_item(1, 92);
     session.set_player_guid(Some(player_guid));
 
-    let parent = session.make_inventory_item_object(
+    let parent = make_inv_item_obj(
+        &session,
         parent_guid,
         600,
         player_guid,
@@ -540,7 +541,8 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
         INVENTORY_SLOT_ITEM_START,
     );
     insert_inv_item_obj(&mut session, parent);
-    let mut child_bag = session.make_inventory_item_object(
+    let mut child_bag = make_inv_item_obj(
+        &session,
         child_bag_guid,
         601,
         player_guid,
@@ -551,8 +553,16 @@ fn recursive_destroy_descendants_are_deepest_first_like_cpp() {
     );
     child_bag.set_container_guid_and_slot(parent_guid, INVENTORY_SLOT_ITEM_START);
     insert_inv_item_obj(&mut session, child_bag);
-    let mut leaf =
-        session.make_inventory_item_object(leaf_guid, 700, player_guid, 1, 0, ItemContext::None, 0);
+    let mut leaf = make_inv_item_obj(
+        &session,
+        leaf_guid,
+        700,
+        player_guid,
+        1,
+        0,
+        ItemContext::None,
+        0,
+    );
     leaf.set_container_guid_and_slot(child_bag_guid, 0);
     insert_inv_item_obj(&mut session, leaf);
 

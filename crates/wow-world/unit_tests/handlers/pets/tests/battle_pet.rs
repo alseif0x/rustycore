@@ -166,7 +166,8 @@ async fn battle_pet_request_journal_sends_represented_pet_rows_like_cpp() {
 async fn battle_pet_clear_fanfare_clears_known_pet_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x223);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         crate::session::BATTLE_PET_FLAG_FANFARE_NEEDED_LIKE_CPP | 0x20,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -201,7 +202,8 @@ async fn battle_pet_clear_fanfare_ignores_unknown_pet_like_cpp() {
 async fn battle_pet_delete_pet_requires_lock_and_marks_removed_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x2241);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x01,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -284,11 +286,7 @@ async fn cage_battle_pet_requires_lock_like_cpp() {
             .save_info,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged
     );
-    assert!(
-        session
-            .represented_battle_pet_cage_items_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_cage_items(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -327,7 +325,7 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
             save_info: crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     bp_request_journal_lock(&mut session, battle_pet_request_journal_lock_packet()).await;
     let _ = send_rx.try_recv().expect("lock acquired packet");
@@ -335,10 +333,7 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
 
     bp_handle_cage_represented(&mut session, cage_battle_pet_packet(pet_guid)).await;
 
-    assert_eq!(
-        session.represented_battle_pet_cage_items_like_cpp(),
-        &[expected_item]
-    );
+    assert_eq!(rep_bpet_cage_items(&session), &[expected_item]);
     assert_eq!(
         battle_pet(&session, pet_guid)
             .expect("removed pet row remains represented")
@@ -365,7 +360,8 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
 async fn battle_pet_modify_name_requires_lock_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x2245);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x01,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -393,7 +389,8 @@ async fn battle_pet_modify_name_handler_delegates_to_manager_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x2246);
     let declined = ["Alpha", "Betas", "Gamma", "Delta", "Epsil"];
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x01,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -429,7 +426,8 @@ async fn battle_pet_modify_name_handler_delegates_to_manager_like_cpp() {
 async fn battle_pet_set_flags_applies_known_pet_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x225);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0x01,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -486,7 +484,8 @@ async fn battle_pet_set_battle_slot_assigns_known_pet_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x226);
     let unknown_guid = ObjectGuid::new(0, 0x227);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -508,7 +507,8 @@ async fn battle_pet_set_battle_slot_assigns_known_pet_silently_like_cpp() {
 async fn battle_pet_summon_toggles_known_pet_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x228);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -547,12 +547,13 @@ async fn battle_pet_summon_ignores_unknown_pet_like_cpp() {
 async fn battle_pet_update_notify_updates_known_active_pet_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x22a);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     bp_update_notify(&mut session, battle_pet_update_notify_packet(pet_guid)).await;
 
@@ -565,7 +566,8 @@ async fn battle_pet_update_notify_ignores_inactive_or_unknown_pet_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x22b);
     let unknown_guid = ObjectGuid::new(0, 0x22c);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -614,14 +616,16 @@ async fn dismiss_critter_clears_matching_battle_pet_data_compat_like_cpp() {
     let critter_guid =
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 45);
     let battle_pet_guid = ObjectGuid::new(0, 0x235);
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         battle_pet_guid,
         0,
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(battle_pet_guid));
+    assert!(bpet_summon_toggle(&mut session, battle_pet_guid));
     set_critter_guid(&mut session, Some(critter_guid));
-    session.set_represented_battle_pet_query_companion_like_cpp(
+    set_rep_bpet_query_companion(
+        &mut session,
         critter_guid,
         crate::session::RepresentedBattlePetQueryCompanionLikeCpp {
             creature_id: 777,
@@ -697,7 +701,8 @@ async fn query_battle_pet_name_non_summon_keeps_zero_response_like_cpp() {
     let (mut session, send_rx) = make_session();
     let battle_pet_id = ObjectGuid::new(0, 0x22f);
     let unit_guid = ObjectGuid::new(0, 0x230);
-    session.set_represented_battle_pet_query_companion_like_cpp(
+    set_rep_bpet_query_companion(
+        &mut session,
         unit_guid,
         crate::session::RepresentedBattlePetQueryCompanionLikeCpp {
             creature_id: 777,
@@ -728,7 +733,8 @@ async fn query_battle_pet_name_preserves_summon_identity_until_allow_gate_like_c
     let (mut session, send_rx) = make_session();
     let battle_pet_id = ObjectGuid::new(0, 0x231);
     let unit_guid = ObjectGuid::new(0, 0x232);
-    session.set_represented_battle_pet_query_companion_like_cpp(
+    set_rep_bpet_query_companion(
+        &mut session,
         unit_guid,
         crate::session::RepresentedBattlePetQueryCompanionLikeCpp {
             creature_id: 777,
@@ -762,7 +768,8 @@ async fn query_battle_pet_name_allows_known_named_player_pet_like_cpp() {
     let declined = wow_packet::packets::misc::DeclinedNamesLikeCpp {
         names: ["Alpha", "Betas", "Gamma", "Delta", "Epsil"].map(str::to_string),
     };
-    session.set_represented_battle_pet_query_companion_like_cpp(
+    set_rep_bpet_query_companion(
+        &mut session,
         unit_guid,
         crate::session::RepresentedBattlePetQueryCompanionLikeCpp {
             creature_id: 777,

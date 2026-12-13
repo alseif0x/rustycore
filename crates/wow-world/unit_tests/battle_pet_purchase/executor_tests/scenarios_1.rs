@@ -4,6 +4,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::player_gold;
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_learned_new_criteria, rep_bpet_unique_owned_criteria,
+};
 
 #[tokio::test]
 async fn purchase_success_charges_once_creates_one_pet_completes_and_publishes_once_like_cpp() {
@@ -385,16 +388,9 @@ async fn closed_send_channel_preserves_recovery_publication_signal_like_cpp() {
     assert!(!commands[0].published);
     assert_eq!(fixture.persistence.pet_count(), 1);
     assert_eq!(fixture.store.money_mutations(), 1);
+    assert_eq!(rep_bpet_unique_owned_criteria(&fixture.session), 1);
     assert_eq!(
-        fixture
-            .session
-            .represented_battle_pet_unique_owned_criteria_like_cpp(),
-        1
-    );
-    assert_eq!(
-        fixture
-            .session
-            .represented_battle_pet_learned_new_pet_criteria_like_cpp(),
+        rep_bpet_learned_new_criteria(&fixture.session),
         &[SAGA_SPECIES]
     );
 
@@ -406,16 +402,9 @@ async fn closed_send_channel_preserves_recovery_publication_signal_like_cpp() {
         .expect("recovery runs");
     assert_eq!(summary.applied, 1);
     assert!(restarted.store.commands_snapshot()[0].published);
+    assert_eq!(rep_bpet_unique_owned_criteria(&restarted.session), 1);
     assert_eq!(
-        restarted
-            .session
-            .represented_battle_pet_unique_owned_criteria_like_cpp(),
-        1
-    );
-    assert_eq!(
-        restarted
-            .session
-            .represented_battle_pet_learned_new_pet_criteria_like_cpp(),
+        rep_bpet_learned_new_criteria(&restarted.session),
         &[SAGA_SPECIES]
     );
     assert!(restarted.send_rx.try_recv().is_ok(), "recovery pet update");

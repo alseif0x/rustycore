@@ -21,12 +21,8 @@ async fn account_item_appearance_load_preserves_independent_query_failure_like_c
 
     wow_world_inventory::load_account_item_appearances_like_cpp(&mut session).await;
 
-    assert!(
-        session
-            .account_transmog_active_player_rows_like_cpp()
-            .is_empty()
-    );
-    assert!(!session.set_appearance_is_favorite_like_cpp(91, true));
+    assert!(acct_transmog_active_player_rows(&session).is_empty());
+    assert!(!set_appearance_is_fav(&mut session, 91, true));
 }
 #[tokio::test]
 async fn save_equipment_set_new_equipment_normalizes_and_sends_id_like_cpp() {
@@ -465,7 +461,8 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         entry_id,
         player_guid,
@@ -481,7 +478,7 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
     use_equipment_set(&mut session, use_equipment_set_packet(0x0203, items)).await;
 
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base[0],
+        rep_item_bonus_state(&session).stats_base[0],
         11,
         "C++ HandleUseEquipmentSet reaches SwapItem -> EquipItem -> _ApplyItemMods"
     );

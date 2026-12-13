@@ -7,6 +7,10 @@ use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 use crate::handlers::test_support::session_helpers::{load_rep_acct_toys, set_player_map_pos};
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, rep_has_item_appearance, rep_item_bonus_actions, rep_item_bonus_state,
+    rep_item_set_effect, rep_item_set_spell_events,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_bpet_active_level_criteria, rep_bpet_level_criteria, set_player_level,
     set_rep_bpet_xp_per_level,
 };
@@ -389,8 +393,8 @@ async fn spell_learn_transmog_set_adds_valid_appearances_like_cpp() {
         .await
         .expect("represented learn transmog set should execute");
 
-    assert!(session.represented_has_item_appearance_like_cpp(65));
-    assert!(!session.represented_has_item_appearance_like_cpp(999));
+    assert!(rep_has_item_appearance(&session, 65));
+    assert!(!rep_has_item_appearance(&session, 999));
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::SpellGo, ServerOpcodes::UpdateObject,]
@@ -449,7 +453,7 @@ async fn spell_learn_transmog_set_skips_missing_set_or_non_player_target_like_cp
         exec_spell(&mut session, spell_id, target_guid)
             .await
             .expect("represented learn transmog set guard should no-op");
-        assert!(!session.represented_has_item_appearance_like_cpp(65));
+        assert!(!rep_has_item_appearance(&session, 65));
         assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     }
 }
@@ -545,7 +549,8 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         102,
         player_guid,
@@ -559,7 +564,7 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, true);
 
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp(),
+        rep_item_bonus_actions(&session),
         &[
             RepresentedItemBonusActionLikeCpp {
                 item_guid,
@@ -602,30 +607,20 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
         "C++ uses ScalingStatDistribution stat slots instead of ItemSparse stats, then applies getSpellBonus and getArmorMod"
     );
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base
-            [wow_constants::Stats::Strength as usize],
+        rep_item_bonus_state(&session).stats_base[wow_constants::Stats::Strength as usize],
         100
     );
+    assert_eq!(rep_item_bonus_state(&session).spell_power_bonus, 33);
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .spell_power_bonus,
-        33
-    );
-    assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .resistances_base[wow_constants::spell::SpellSchools::Normal as usize],
+        rep_item_bonus_state(&session).resistances_base
+            [wow_constants::spell::SpellSchools::Normal as usize],
         77
     );
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .stat_buff_updates,
+        rep_item_bonus_state(&session).stat_buff_updates,
         &[wow_constants::Stats::Strength]
     );
-    let stat_changes =
-        represented_player_stat_changes_like_cpp(&session.represented_item_bonus_state_like_cpp());
+    let stat_changes = represented_player_stat_changes_like_cpp(&rep_item_bonus_state(&session));
     assert_eq!(
         stat_changes.stats[wow_constants::Stats::Strength as usize],
         100
@@ -663,25 +658,17 @@ fn represented_item_mods_apply_scaling_stat_loop_spell_bonus_and_armor_like_cpp(
     record_item_mods(&mut session, item_guid, EQUIPMENT_SLOT_CHEST, false);
 
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base
-            [wow_constants::Stats::Strength as usize],
+        rep_item_bonus_state(&session).stats_base[wow_constants::Stats::Strength as usize],
         0,
         "C++ _ApplyItemBonuses(..., false) removes the same represented stat delta"
     );
+    assert_eq!(rep_item_bonus_state(&session).spell_power_bonus, 0);
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .spell_power_bonus,
+        rep_item_bonus_state(&session).resistances_base
+            [wow_constants::spell::SpellSchools::Normal as usize],
         0
     );
-    assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .resistances_base[wow_constants::spell::SpellSchools::Normal as usize],
-        0
-    );
-    let removed_changes =
-        represented_player_stat_changes_like_cpp(&session.represented_item_bonus_state_like_cpp());
+    let removed_changes = represented_player_stat_changes_like_cpp(&rep_item_bonus_state(&session));
     assert_eq!(
         removed_changes.stats[wow_constants::Stats::Strength as usize],
         0
@@ -751,7 +738,7 @@ fn represented_item_set_add_remove_tracks_threshold_spell_events_like_cpp() {
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 700,
             spell_entry_id: 1,
@@ -761,8 +748,7 @@ fn represented_item_set_add_remove_tracks_threshold_spell_events_like_cpp() {
         }]
     );
     assert_eq!(
-        session
-            .represented_item_set_effect_like_cpp(700)
+        rep_item_set_effect(&session, 700)
             .expect("set effect")
             .equipped_items
             .len(),
@@ -771,7 +757,7 @@ fn represented_item_set_add_remove_tracks_threshold_spell_events_like_cpp() {
 
     assert!(record_set_item(&mut session, chest_guid, false));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp()[1],
+        rep_item_set_spell_events(&session)[1],
         RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 700,
             spell_entry_id: 1,

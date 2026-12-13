@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::set_bpet_breed_quality_store;
+use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, set_bpet_breed_state_store, set_bpet_species_state_store,
+    set_bpet_species_store,
+};
 
 pub(in crate::session::tests) fn grant_learned_weapon_proficiency_like_cpp(
     session: &mut WorldSession,
@@ -151,28 +155,32 @@ pub(in crate::session::tests) fn install_transmog_can_add_test_items<const N: us
 pub(in crate::session::tests) fn install_represented_battle_pet_stat_stores_like_cpp(
     session: &mut WorldSession,
 ) {
-    session.set_battle_pet_breed_state_store(Arc::new(BattlePetBreedStateStore::from_entries([
-        wow_data::BattlePetBreedStateEntry {
-            id: 1,
-            battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_STAMINA_LIKE_CPP,
-            value: 500,
-            battle_pet_breed_id: 7,
-        },
-        wow_data::BattlePetBreedStateEntry {
-            id: 2,
-            battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_POWER_LIKE_CPP,
-            value: 300,
-            battle_pet_breed_id: 7,
-        },
-        wow_data::BattlePetBreedStateEntry {
-            id: 3,
-            battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_SPEED_LIKE_CPP,
-            value: 200,
-            battle_pet_breed_id: 7,
-        },
-    ])));
-    session.set_battle_pet_species_state_store(Arc::new(BattlePetSpeciesStateStore::from_entries(
-        [
+    set_bpet_breed_state_store(
+        session,
+        Arc::new(BattlePetBreedStateStore::from_entries([
+            wow_data::BattlePetBreedStateEntry {
+                id: 1,
+                battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_STAMINA_LIKE_CPP,
+                value: 500,
+                battle_pet_breed_id: 7,
+            },
+            wow_data::BattlePetBreedStateEntry {
+                id: 2,
+                battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_POWER_LIKE_CPP,
+                value: 300,
+                battle_pet_breed_id: 7,
+            },
+            wow_data::BattlePetBreedStateEntry {
+                id: 3,
+                battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_SPEED_LIKE_CPP,
+                value: 200,
+                battle_pet_breed_id: 7,
+            },
+        ])),
+    );
+    set_bpet_species_state_store(
+        session,
+        Arc::new(BattlePetSpeciesStateStore::from_entries([
             wow_data::BattlePetSpeciesStateEntry {
                 id: 10,
                 battle_pet_state_id: wow_data::BATTLE_PET_STATE_STAT_STAMINA_LIKE_CPP,
@@ -191,8 +199,8 @@ pub(in crate::session::tests) fn install_represented_battle_pet_stat_stores_like
                 value: 25,
                 battle_pet_species_id: 11,
             },
-        ],
-    )));
+        ])),
+    );
     set_bpet_breed_quality_store(
         session,
         Arc::new(BattlePetBreedQualityStore::from_entries([
@@ -219,21 +227,24 @@ pub(in crate::session::tests) fn install_represented_battle_pet_species_like_cpp
     creature_id: i32,
     flags: i32,
 ) {
-    session.set_battle_pet_species_store(Arc::new(wow_data::BattlePetSpeciesStore::from_entries(
-        [wow_data::BattlePetSpeciesEntry {
-            id: species,
-            description: String::new(),
-            source_text: String::new(),
-            creature_id,
-            summon_spell_id: 0,
-            icon_file_data_id: 0,
-            pet_type_enum: 0,
-            flags,
-            source_type_enum: 0,
-            card_ui_model_scene_id: 0,
-            loadout_ui_model_scene_id: 0,
-        }],
-    )));
+    set_bpet_species_store(
+        session,
+        Arc::new(wow_data::BattlePetSpeciesStore::from_entries([
+            wow_data::BattlePetSpeciesEntry {
+                id: species,
+                description: String::new(),
+                source_text: String::new(),
+                creature_id,
+                summon_spell_id: 0,
+                icon_file_data_id: 0,
+                pet_type_enum: 0,
+                flags,
+                source_type_enum: 0,
+                card_ui_model_scene_id: 0,
+                loadout_ui_model_scene_id: 0,
+            },
+        ])),
+    );
 }
 
 pub(in crate::session::tests) fn write_minimal_use_toy_packet_like_cpp(
@@ -298,7 +309,8 @@ pub(in crate::session::tests) fn insert_open_item_bag_with_child(
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag_item = session.make_inventory_item_object(
+    let bag_item = make_inv_item_obj(
+        &session,
         bag_guid,
         101,
         player_guid,
@@ -310,7 +322,8 @@ pub(in crate::session::tests) fn insert_open_item_bag_with_child(
     insert_inv_item_obj(session, bag_item);
 
     let child_guid = ObjectGuid::create_item(1, 1002);
-    let mut child = session.make_inventory_item_object(
+    let mut child = make_inv_item_obj(
+        &session,
         child_guid,
         700,
         player_guid,
@@ -405,7 +418,8 @@ pub(in crate::session::tests) fn insert_open_item_top_level(
             inventory_type: None,
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         entry,
         player_guid,

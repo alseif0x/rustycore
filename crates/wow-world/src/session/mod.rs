@@ -230,7 +230,6 @@ mod item_modifiers;
 #[cfg(test)]
 pub(crate) use item_modifiers::{
     RepresentedItemBonusStateLikeCpp, RepresentedItemSetEffectLikeCpp,
-    player_class_mask_for_transmog_like_cpp,
     void_withdrawal_post_store_item_values_update_like_cpp,
 };
 mod loot_delivery_contracts;
@@ -285,10 +284,6 @@ pub use wow_world_creature::PlayerMeleePhaseStateLikeCpp;
 pub use wow_world_creature::PlayerMeleeTickOutcomeLikeCpp;
 #[cfg(test)]
 pub(in crate::session) use wow_world_creature::RepresentedMeleeDamageBonusLikeCpp;
-#[cfg(test)]
-use wow_world_creature::is_unit_facing_target_for_melee_like_cpp;
-#[cfg(test)]
-pub(in crate::session) use wow_world_creature::legacy_attack_power_multiplier_like_cpp;
 #[cfg(test)]
 pub(in crate::session) use wow_world_creature::take_canonical_player_attack_swings_like_cpp;
 mod player_presentation;
@@ -391,8 +386,6 @@ use crate::battle_pet_account::BattlePetAccountAttachmentLikeCpp;
 use crate::loot_persistence::DurableLootMoneyCompletionLikeCpp;
 use crate::pathfinder::WorldMMapPathfinderWorkerLikeCpp;
 use crate::session::directory::{PlayerRegistry, PlayerSessionRegistrationLikeCpp};
-#[cfg(test)]
-use crate::session::mailbox::GameEventQuestCompleteClientOutcomeLikeCpp;
 use crate::session::mailbox::GameEventQuestCompleteCommandLikeCpp;
 use crate::session_policy::{
     LootDropRatesLikeCpp, PacketSpoofConfigLikeCpp, PlayerRegenerationRatesLikeCpp,
@@ -464,11 +457,9 @@ use wow_data::{
 #[cfg(test)]
 use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
-    BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, ExplorationBaseXpStoreLikeCpp,
-    PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
+    ExplorationBaseXpStoreLikeCpp, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
     PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
-    ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry, SpellLinkedTypeLikeCpp,
-    SpellProcEntryLikeCpp, SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
+    SpellEquippedItemsEntry, SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
     spell_click::UNIT_NPC_FLAG_SPELLCLICK_LIKE_CPP,
 };
 #[cfg(test)]
@@ -476,11 +467,11 @@ use wow_entities::{
     AccessorObjectKind, ActiveState, ApplyEnchantmentEffectAction, ApplyEnchantmentEffectRef,
     BUYBACK_SLOT_START, CreatureAddonLifecycleRecordLikeCpp, EQUIPMENT_SLOT_FEET,
     EQUIPMENT_SLOT_HEAD, EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND, EQUIPMENT_SLOT_RANGED,
-    GameObject, INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_BAG_END, ItemLimitCategoryTemplate,
-    ItemPosCount, MAX_MONEY_AMOUNT, MovementGeneratorKind, NULL_SLOT, PetSaveMode, PetStable,
-    PetStableInfo, PetType, PlayerEnchantTimeUpdate, PlayerInventoryRuntime, PlayerItemTimeUpdate,
-    PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery, SendNewItemDisplayText,
-    SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle, VisibleItemValues,
+    GameObject, INVENTORY_SLOT_BAG_0, ItemPosCount, MAX_MONEY_AMOUNT, MovementGeneratorKind,
+    NULL_SLOT, PetSaveMode, PetStable, PetStableInfo, PetType, PlayerEnchantTimeUpdate,
+    PlayerItemTimeUpdate, PlayerResurrectionRequestLikeCpp, ReactState, SendNewItemDelivery,
+    SendNewItemDisplayText, SendNewItemPlan, TitanGripPenaltyAction, Unit, Vehicle,
+    VisibleItemValues,
 };
 use wow_entities::{
     ApplyEnchantmentArgs, ApplyEnchantmentPlan, INVENTORY_DEFAULT_SIZE, Item, PhaseShift, Player,

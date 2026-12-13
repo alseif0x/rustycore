@@ -163,16 +163,15 @@ async fn quest_confirm_accept_native_quest_log_source_item_multiple_bound_object
     let native_row = session.quest_log_create_entries_like_cpp()[status.slot as usize];
     assert_eq!(native_row.0, quest_id);
     assert_eq!(&native_row.3[..2], &[2, 0]);
-    let stored_source_item_count: u32 = session
-        .inventory_items_like_cpp()
+    let stored_source_item_count: u32 = session_inv_items(&session)
         .values()
         .filter(|item| item.entry_id == source_item_id)
-        .filter_map(|item| session.inventory_item_objects_like_cpp().get(&item.guid))
+        .filter_map(|item| session_inv_item_objs(&session).get(&item.guid))
         .map(|item| item.count())
         .sum();
     assert_eq!(stored_source_item_count, 0);
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -251,11 +250,10 @@ async fn quest_confirm_accept_source_item_sequenced_objective_waits_for_previous
     let status = canonical_player_quest_status_like_cpp(&session, quest_id)
         .expect("source-item quest should add local Player quest state");
     assert_eq!(status.objective_counts, vec![0, 0]);
-    let stored_source_item_count: u32 = session
-        .inventory_items_like_cpp()
+    let stored_source_item_count: u32 = session_inv_items(&session)
         .values()
         .filter(|item| item.entry_id == source_item_id)
-        .filter_map(|item| session.inventory_item_objects_like_cpp().get(&item.guid))
+        .filter_map(|item| session_inv_item_objs(&session).get(&item.guid))
         .map(|item| item.count())
         .sum();
     assert_eq!(stored_source_item_count, 2);
@@ -415,7 +413,7 @@ async fn quest_confirm_accept_source_item_zero_count_normalizes_to_one_and_fails
 
     assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
-    let outcomes = session.represented_quest_confirm_accepts_like_cpp();
+    let outcomes = rep_quest_confirm_accepts(&session);
     assert_eq!(outcomes.len(), 1);
     let outcome = &outcomes[0];
     assert_eq!(outcome.receiver_guid, Some(receiver_guid));
@@ -467,7 +465,7 @@ async fn quest_confirm_accept_source_item_at_max_count_allows_can_add_gate_like_
 
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_some());
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -512,7 +510,7 @@ async fn quest_confirm_accept_missing_source_item_proto_fails_can_add_gate_like_
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -565,7 +563,7 @@ async fn quest_confirm_accept_source_item_limit_category_missing_db2_entry_fails
     assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -634,7 +632,7 @@ async fn quest_confirm_accept_source_item_start_quest_still_respects_limit_categ
     assert_eq!(pending_quest_share(&session), None);
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_none());
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -784,7 +782,7 @@ async fn push_quest_to_party_repeatable_turn_in_success_prompts_request_items_wi
         &receiver_session,
         &quest_for_assertion
     ));
-    assert!(session.represented_push_quest_to_party_outcomes_like_cpp().iter().any(
+    assert!(rep_push_quest_to_party_outcomes(&session).iter().any(
         |outcome| outcome.target_guid == Some(receiver_guid)
             && matches!(
                 outcome.reason,
@@ -793,8 +791,7 @@ async fn push_quest_to_party_repeatable_turn_in_success_prompts_request_items_wi
             && !outcome.receiver_fanout_unrepresented
     ));
     assert!(
-        !session
-            .represented_push_quest_to_party_outcomes_like_cpp()
+        !rep_push_quest_to_party_outcomes(&session)
             .iter()
             .any(|outcome| outcome.target_guid == Some(receiver_guid)
                 && matches!(

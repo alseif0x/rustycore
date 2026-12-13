@@ -7,6 +7,13 @@ use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 use crate::handlers::test_support::session_helpers::is_item_bound_account_wide;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    acct_item_appearance_save_plan, acct_transmog_active_player_rows,
+    acct_transmog_illusion_save_plan, bpet_summon_toggle, has_item_appearance,
+    has_transmog_illusion, is_transmog_set_completed, items_providing_temp_appearance,
+    remove_temp_item_appearance, rep_bpet_cage_items, rep_fav_item_appearance_state,
+    rep_has_item_appearance,
+};
 
 #[tokio::test]
 async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_cpp() {
@@ -43,7 +50,7 @@ async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_c
             save_info: RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
 
@@ -52,10 +59,7 @@ async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_c
         RepresentedBattlePetCageOutcomeLikeCpp::Caged(expected_item)
     );
 
-    assert_eq!(
-        session.represented_battle_pet_cage_items_like_cpp(),
-        &[expected_item]
-    );
+    assert_eq!(rep_bpet_cage_items(&session), &[expected_item]);
     assert_eq!(
         battle_pet(&session, pet_guid)
             .expect("removed pet row remains represented")
@@ -119,21 +123,18 @@ fn load_account_item_appearances_rebuilds_blocks_and_favorites_like_cpp() {
         HashSet::from([1, 31, 64])
     );
     assert_eq!(
-        session.account_transmog_active_player_rows_like_cpp(),
+        acct_transmog_active_player_rows(&session),
         vec![(1_u32 << 1) | (1_u32 << 31), 0, 1]
     );
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(65),
+        rep_fav_item_appearance_state(&session, 65),
         Some(FavoriteAppearanceStateLikeCpp::Unchanged)
     );
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(96),
+        rep_fav_item_appearance_state(&session, 96),
         Some(FavoriteAppearanceStateLikeCpp::Unchanged)
     );
-    assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(998),
-        None
-    );
+    assert_eq!(rep_fav_item_appearance_state(&session, 998), None);
 }
 #[test]
 fn account_item_appearance_save_plan_matches_collection_mgr_state_transitions_like_cpp() {
@@ -158,9 +159,7 @@ fn account_item_appearance_save_plan_matches_collection_mgr_state_transitions_li
         .represented_favorite_item_appearances_like_cpp
         .insert(97, FavoriteAppearanceStateLikeCpp::Unchanged);
 
-    let plan = session
-        .account_item_appearance_save_plan_like_cpp()
-        .expect("resolved collection owner");
+    let plan = acct_item_appearance_save_plan(&mut session).expect("resolved collection owner");
 
     assert_eq!(
         plan.appearance_blocks,
@@ -169,15 +168,12 @@ fn account_item_appearance_save_plan_matches_collection_mgr_state_transitions_li
     assert_eq!(plan.favorite_inserts, vec![65]);
     assert_eq!(plan.favorite_deletes, vec![96]);
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(65),
+        rep_fav_item_appearance_state(&session, 65),
         Some(FavoriteAppearanceStateLikeCpp::Unchanged)
     );
+    assert_eq!(rep_fav_item_appearance_state(&session, 96), None);
     assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(96),
-        None
-    );
-    assert_eq!(
-        session.represented_favorite_item_appearance_state_like_cpp(97),
+        rep_fav_item_appearance_state(&session, 97),
         Some(FavoriteAppearanceStateLikeCpp::Unchanged)
     );
 }
@@ -192,21 +188,19 @@ fn load_account_transmog_illusions_includes_static_defaults_like_cpp() {
 
     load_account_transmog_illusions(&mut session, [(0, 1_u32 << 1), (2, 1_u32 << 3)]);
 
-    assert!(session.has_transmog_illusion_like_cpp(1));
-    assert!(session.has_transmog_illusion_like_cpp(67));
+    assert!(has_transmog_illusion(&session, 1));
+    assert!(has_transmog_illusion(&session, 67));
     for illusion_id in DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP {
-        assert!(session.has_transmog_illusion_like_cpp(illusion_id));
+        assert!(has_transmog_illusion(&session, illusion_id));
     }
-    assert!(!session.has_transmog_illusion_like_cpp(999));
+    assert!(!has_transmog_illusion(&session, 999));
 }
 #[test]
 fn account_transmog_illusion_save_plan_writes_non_empty_blocks_like_cpp() {
     let (mut session, _, _) = make_session();
     load_account_transmog_illusions(&mut session, [(2, 1_u32 << 3)]);
 
-    let plan = session
-        .account_transmog_illusion_save_plan_like_cpp()
-        .expect("resolved collection owner");
+    let plan = acct_transmog_illusion_save_plan(&session).expect("resolved collection owner");
 
     assert_eq!(
         plan.illusion_blocks,
@@ -253,23 +247,18 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
         active.values.conditional_transmog_update_mask,
         Some(vec![1])
     );
-    assert_eq!(session.has_item_appearance_like_cpp(65), (true, true));
+    assert_eq!(has_item_appearance(&session, 65), (true, true));
 
     assert!(add_temp_item_appearance(&mut session, 65, item_guid_2).is_none());
     assert_eq!(
-        session.items_providing_temporary_appearance_like_cpp(65),
+        items_providing_temp_appearance(&session, 65),
         HashSet::from([item_guid_1, item_guid_2])
     );
 
-    assert!(
-        session
-            .remove_temporary_item_appearance_like_cpp(65, item_guid_1)
-            .is_none()
-    );
-    assert_eq!(session.has_item_appearance_like_cpp(65), (true, true));
+    assert!(remove_temp_item_appearance(&mut session, 65, item_guid_1).is_none());
+    assert_eq!(has_item_appearance(&session, 65), (true, true));
 
-    let update = session
-        .remove_temporary_item_appearance_like_cpp(65, item_guid_2)
+    let update = remove_temp_item_appearance(&mut session, 65, item_guid_2)
         .expect("last temporary provider should remove conditional transmog");
     let active = update
         .active_player_data
@@ -279,7 +268,7 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
         active.values.conditional_transmog_update_mask,
         Some(vec![1])
     );
-    assert_eq!(session.has_item_appearance_like_cpp(65), (false, false));
+    assert_eq!(has_item_appearance(&session, 65), (false, false));
 
     add_temp_item_appearance(&mut session, 65, item_guid_1)
         .expect("temporary appearance can be re-added");
@@ -289,12 +278,8 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
         .active_player_data
         .expect("permanent appearance should mark active player data");
     assert_eq!(active.values.conditional_transmog, Vec::<i32>::new());
-    assert_eq!(session.has_item_appearance_like_cpp(65), (true, false));
-    assert!(
-        session
-            .items_providing_temporary_appearance_like_cpp(65)
-            .is_empty()
-    );
+    assert_eq!(has_item_appearance(&session, 65), (true, false));
+    assert!(items_providing_temp_appearance(&session, 65).is_empty());
 }
 #[test]
 fn is_transmog_set_completed_ignores_temporary_and_missing_entries_like_cpp() {
@@ -392,8 +377,8 @@ fn is_transmog_set_completed_ignores_temporary_and_missing_entries_like_cpp() {
         },
     ])));
 
-    assert!(!session.is_transmog_set_completed_like_cpp(99));
-    assert!(session.is_transmog_set_completed_like_cpp(71));
+    assert!(!is_transmog_set_completed(&session, 99));
+    assert!(is_transmog_set_completed(&session, 71));
 
     session
         .fixtures
@@ -405,14 +390,14 @@ fn is_transmog_set_completed_ignores_temporary_and_missing_entries_like_cpp() {
         .collections
         .represented_item_appearances_like_cpp
         .insert(96);
-    assert!(!session.is_transmog_set_completed_like_cpp(70));
+    assert!(!is_transmog_set_completed(&session, 70));
 
     session
         .fixtures
         .collections
         .represented_item_appearances_like_cpp
         .insert(65);
-    assert!(session.is_transmog_set_completed_like_cpp(70));
+    assert!(is_transmog_set_completed(&session, 70));
 }
 #[test]
 fn is_transmog_set_completed_keeps_first_completed_slot_like_cpp() {
@@ -500,7 +485,7 @@ fn is_transmog_set_completed_keeps_first_completed_slot_like_cpp() {
         .collections
         .represented_item_appearances_like_cpp
         .insert(96);
-    assert!(session.is_transmog_set_completed_like_cpp(80));
+    assert!(is_transmog_set_completed(&session, 80));
 
     session
         .fixtures
@@ -517,7 +502,7 @@ fn is_transmog_set_completed_keeps_first_completed_slot_like_cpp() {
         .collections
         .represented_temporary_item_appearances_like_cpp
         .insert(96, HashSet::from([ObjectGuid::create_item(1, 902)]));
-    assert!(session.is_transmog_set_completed_like_cpp(81));
+    assert!(is_transmog_set_completed(&session, 81));
 }
 #[test]
 fn add_item_appearance_records_transmog_criteria_like_cpp() {
@@ -715,9 +700,9 @@ fn add_transmog_set_skips_missing_and_marks_appearances_like_cpp() {
         .active_player_data
         .expect("transmog set should mark active player data");
 
-    assert!(session.represented_has_item_appearance_like_cpp(0));
-    assert!(session.represented_has_item_appearance_like_cpp(65));
-    assert!(!session.represented_has_item_appearance_like_cpp(999));
+    assert!(rep_has_item_appearance(&session, 0));
+    assert!(rep_has_item_appearance(&session, 65));
+    assert!(!rep_has_item_appearance(&session, 999));
     assert_eq!(active.values.transmog, vec![1, 0, 1 << 1]);
     assert_eq!(active.values.transmog_update_mask, Some(vec![0b111]));
     assert!(

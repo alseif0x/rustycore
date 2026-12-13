@@ -3940,22 +3940,6 @@
           "module": "crate::handlers::entities::corpse::host",
           "trait_path": "wow_world_entities :: CorpseHostLikeCpp",
           "kind": "method",
-          "name": "represented_resurrection_requested_by_like_cpp",
-          "visibility": "private",
-          "signature": "fn represented_resurrection_requested_by_like_cpp (& self , resurrecter : wow_core :: ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "external_impl",
-            "trait_impl"
-          ]
-        },
-        {
-          "module": "crate::handlers::entities::corpse::host",
-          "trait_path": "wow_world_entities :: CorpseHostLikeCpp",
-          "kind": "method",
           "name": "save_player_after_corpse_bones_like_cpp",
           "visibility": "private",
           "signature": "fn save_player_after_corpse_bones_like_cpp (& mut self , item_guid_generator : & wow_core :: ObjectGuidGenerator ,) -> impl std :: future :: Future < Output = wow_world_entities :: ResurrectionSaveOutcome > + Send",
@@ -7687,144 +7671,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "account_item_appearance_save_plan_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn account_item_appearance_save_plan_like_cpp (& mut self ,) -> Option < AccountItemAppearanceSavePlanLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "account_mounts_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn account_mounts_like_cpp (& self) -> & HashMap < i32 , u8 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "account_transmog_active_player_rows_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn account_transmog_active_player_rows_like_cpp (& self) -> Vec < u32 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "account_transmog_illusion_save_plan_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn account_transmog_illusion_save_plan_like_cpp (& self ,) -> Option < AccountTransmogIllusionSavePlanLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_currency_quest_reward_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_currency_quest_reward_like_cpp (& mut self , currency_id : u32 , amount : u32 , gain_source : wow_constants :: currency :: CurrencyGainSourceLikeCpp ,) -> Result < Option < wow_world_core :: session :: PlayerCurrencyDelta > , () >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_player_item_set_bonus_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn add_player_item_set_bonus_like_cpp (& mut self , item_set_id : u32 , spell_entry_id : u32 ,) -> Option < bool >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_player_item_set_item_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn add_player_item_set_item_like_cpp (& mut self , item_set_id : u32 , item_guid : ObjectGuid ,) -> Option < usize >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_represented_battle_pet_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_represented_battle_pet_like_cpp (& mut self , pet_guid : ObjectGuid , flags : u16 , save_info : RepresentedBattlePetSaveInfoLikeCpp ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_represented_quest_reward_talent_points_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_represented_quest_reward_talent_points_like_cpp (& mut self , quest_id : u32 , points : u32 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "add_represented_self_res_spell_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn add_represented_self_res_spell_like_cpp (& mut self , spell_id : i32)",
           "cfg": [
             "cfg (test)"
           ],
@@ -7938,21 +7787,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "apply_represented_item_set_aura_refresh_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn apply_represented_item_set_aura_refresh_events_like_cpp (& mut self , form_change : bool ,) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "area_trigger_catalogs_for_test_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn area_trigger_catalogs_for_test_like_cpp (& self) -> AreaTriggerCatalogsLikeCpp",
@@ -7994,96 +7828,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "battle_pet_clear_fanfare_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn battle_pet_clear_fanfare_like_cpp (& mut self , pet_guid : ObjectGuid) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "battle_pet_heal_battle_pets_pct_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn battle_pet_heal_battle_pets_pct_like_cpp (& mut self , pct : u8) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "battle_pet_remove_pet_durable_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn battle_pet_remove_pet_durable_like_cpp (& mut self , pet_guid : ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "battle_pet_selection_store_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn battle_pet_selection_store_like_cpp (& self ,) -> Option < & Arc < wow_data :: battle_pet_selection :: BattlePetSelectionStoreLikeCpp > >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "battle_pet_set_flags_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn battle_pet_set_flags_like_cpp (& mut self , pet_guid : ObjectGuid , flags : u16 , control_type : u8 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "battle_pet_summon_toggle_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn battle_pet_summon_toggle_like_cpp (& mut self , pet_guid : ObjectGuid) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "battlemaster_list_store_for_test_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn battlemaster_list_store_for_test_like_cpp (& self ,) -> Option < & Arc < BattlemasterListStore > >",
@@ -8117,21 +7861,6 @@
           "signature": "async fn begin_exclusive_player_money_persistence_like_cpp (& mut self ,) -> Option < ExclusivePlayerMoneyPersistenceLikeCpp >",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "begin_represented_trait_authority_load_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn begin_represented_trait_authority_load_like_cpp (& mut self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -8352,21 +8081,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "clear_all_inventory_runtime_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn clear_all_inventory_runtime_like_cpp (& mut self)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "clear_loot_money_persistence_test_result_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn clear_loot_money_persistence_test_result_like_cpp (& mut self)",
@@ -8413,21 +8127,6 @@
           "signature": "fn client_sees_guid_for_test_like_cpp (& self , guid : ObjectGuid) -> bool",
           "cfg": [
             "cfg (any (test , feature = \"test-fixtures\"))"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "complete_player_quest_status_authority_load_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn complete_player_quest_status_authority_load_like_cpp (& mut self)",
-          "cfg": [
-            "cfg (test)"
           ],
           "source_class": "test_fixture",
           "guards": [
@@ -8658,21 +8357,6 @@
           "signature": "fn ensure_login_player_controller_like_cpp (& mut self , guid : ObjectGuid , name : String , position : wow_core :: Position , map_id : u16 , race : u8 , class : u8 , level : u8 , gender : u8 ,) -> bool",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "ensure_represented_seasonal_event_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn ensure_represented_seasonal_event_like_cpp (& mut self , event_id : u16) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -8991,36 +8675,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "has_item_appearance_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn has_item_appearance_like_cpp (& self , item_modified_appearance_id : u32 ,) -> (bool , bool)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "has_transmog_illusion_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn has_transmog_illusion_like_cpp (& self , transmog_illusion_id : u32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "id_generators_for_test_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn id_generators_for_test_like_cpp (& self) -> SessionIdGeneratorsLikeCpp",
@@ -9105,21 +8759,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "install_represented_trait_authority_rows_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn install_represented_trait_authority_rows_like_cpp (& mut self , rows : std :: collections :: BTreeMap < i32 , wow_entities :: PlayerTraitConfigState > , entries_empty : bool ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "instance_address",
           "visibility": "pub (crate)",
           "signature": "fn instance_address (& self) -> [u8 ; 4]",
@@ -9159,36 +8798,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "inventory_item_objects_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn inventory_item_objects_like_cpp (& self) -> & HashMap < ObjectGuid , Item >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "inventory_items_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn inventory_items_like_cpp (& self) -> & HashMap < u8 , InventoryItem >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "is_disconnecting",
           "visibility": "pub",
           "signature": "fn is_disconnecting (& self) -> bool",
@@ -9215,72 +8824,12 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "is_spell_requiring_spell_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn is_spell_requiring_spell_like_cpp (& self , spell_id : u32 , req_spell : u32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "is_status_allowed",
           "visibility": "private",
           "signature": "fn is_status_allowed (& self , required : SessionStatus) -> bool",
           "cfg": [],
           "source_class": "production",
           "guards": []
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "is_transmog_set_completed_like_cpp",
-          "visibility": "pub",
-          "signature": "fn is_transmog_set_completed_like_cpp (& self , transmog_set_id : u32) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "item_limit_category_template_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn item_limit_category_template_like_cpp (& self , limit_category_id : u32 ,) -> Option < ItemLimitCategoryTemplate >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "items_providing_temporary_appearance_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn items_providing_temporary_appearance_like_cpp (& self , item_modified_appearance_id : u32 ,) -> HashSet < ObjectGuid >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
         },
         {
           "module": "crate::session",
@@ -9351,21 +8900,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "make_inventory_item_object",
-          "visibility": "pub (crate)",
-          "signature": "fn make_inventory_item_object (& self , item_guid : ObjectGuid , entry_id : u32 , owner_guid : ObjectGuid , count : u32 , durability : u32 , context : ItemContext , slot : u8 ,) -> Item",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "mark_current_player_save_to_db_committed_like_cpp",
           "visibility": "pub (in crate :: session)",
           "signature": "fn mark_current_player_save_to_db_committed_like_cpp (& mut self , committed : & PlayerCharacterCommittedGroupsLikeCpp ,)",
@@ -9422,21 +8956,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "mark_represented_spell_rows_saved_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn mark_represented_spell_rows_saved_like_cpp (& mut self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "money_changed_like_cpp",
           "visibility": "pub (crate)",
           "signature": "async fn money_changed_like_cpp (& mut self , new_money : u64)",
@@ -9452,54 +8971,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "move_represented_direct_inventory_item_with_item_mods_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn move_represented_direct_inventory_item_with_item_mods_like_cpp (& mut self , src : u8 , dst : u8 ,) -> Option < bool >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "move_spline_done_taxi_events_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn move_spline_done_taxi_events_like_cpp (& self ,) -> & [MoveSplineDoneTaxiEventLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "movement_jump_proc_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn movement_jump_proc_requests_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "movement_visibility_refresh_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn movement_visibility_refresh_requests_like_cpp (& self) -> u32",
           "cfg": [
             "cfg (test)"
           ],
@@ -9528,21 +9002,6 @@
           "name": "mutate_player_aura_subsystem_like_cpp",
           "visibility": "pub (in crate :: session)",
           "signature": "fn mutate_player_aura_subsystem_like_cpp < R > (& mut self , mutate : impl FnOnce (& mut wow_entities :: AuraSubsystem) -> R ,) -> Option < R >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "mutate_player_inventory_runtime_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn mutate_player_inventory_runtime_like_cpp < R > (& mut self , update : impl FnOnce (& mut PlayerInventoryRuntime) -> R ,) -> Option < R >",
           "cfg": [
             "cfg (test)"
           ],
@@ -9626,21 +9085,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "notify_game_event_quest_complete_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "async fn notify_game_event_quest_complete_like_cpp (& mut self , quest_id : u32 ,) -> GameEventQuestCompleteClientOutcomeLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "on_creature_killed_with_generator_like_cpp",
           "visibility": "pub (crate)",
           "signature": "async fn on_creature_killed_with_generator_like_cpp (& mut self , item_guid_generator : & wow_core :: ObjectGuidGenerator , creature_entry : u32 , creature_guid : wow_core :: ObjectGuid ,)",
@@ -9683,21 +9127,6 @@
           "name": "plan_inventory_storage_move_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn plan_inventory_storage_move_like_cpp (& self , source_bag : u8 , source_slot : u8 , destination_bag : u8 , destination_slot : u8 , target : InventoryStorageTargetLikeCpp ,) -> Option < Result < InventoryStorageMovePlanLikeCpp , InventoryResult > >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "plan_represented_update_item_set_auras_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn plan_represented_update_item_set_auras_like_cpp (& self , form_change : bool ,) -> Vec < RepresentedItemSetAuraRefreshEventLikeCpp >",
           "cfg": [
             "cfg (test)"
           ],
@@ -9782,21 +9211,6 @@
           "signature": "fn player_guid (& self) -> Option < ObjectGuid >",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "player_item_modifier_runtime_snapshot_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn player_item_modifier_runtime_snapshot_like_cpp (& self ,) -> Option < wow_entities :: PlayerItemModifierRuntimeStateLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -10167,41 +9581,11 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "rebase_represented_spells_onto_saved_rows_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn rebase_represented_spells_onto_saved_rows_like_cpp (& mut self ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "reconcile_durable_loot_money_before_save_like_cpp",
           "visibility": "pub (in crate :: session)",
           "signature": "async fn reconcile_durable_loot_money_before_save_like_cpp (& mut self ,) -> bool",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "record_destroyed_inventory_item_mod_remove_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn record_destroyed_inventory_item_mod_remove_like_cpp (& mut self , bag : u8 , slot : u8 , item_guid : ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -10217,36 +9601,6 @@
             "cfg_attr (not (test) , allow (unused_variables))"
           ],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "record_represented_rewarded_quest_row_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn record_represented_rewarded_quest_row_like_cpp (& mut self , quest_id : u32)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "record_represented_update_item_set_auras_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn record_represented_update_item_set_auras_like_cpp (& mut self , form_change : bool ,) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -10322,54 +9676,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "remove_temporary_item_appearance_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn remove_temporary_item_appearance_like_cpp (& mut self , item_modified_appearance_id : u32 , item_guid : ObjectGuid ,) -> Option < wow_entities :: PlayerValuesUpdate >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "replace_player_skill_runtime_exact_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn replace_player_skill_runtime_exact_like_cpp (& mut self , skill_records : HashMap < u16 , RepresentedPlayerSkillLikeCpp > , loaded : bool , complete : bool , occupied_slots : Option < u16 > , tombstones : BTreeSet < u16 > ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "replay_rewarded_quest_direct_item_appearances_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn replay_rewarded_quest_direct_item_appearances_like_cpp (& mut self , quest : & wow_data :: quest :: QuestTemplate ,) -> Option < wow_entities :: PlayerValuesUpdate >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "replay_rewarded_quest_item_appearances_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn replay_rewarded_quest_item_appearances_like_cpp (& mut self , quest : & wow_data :: quest :: QuestTemplate ,) -> Option < wow_entities :: PlayerValuesUpdate >",
           "cfg": [
             "cfg (test)"
           ],
@@ -10487,81 +9796,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_battle_pet_cage_items_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battle_pet_cage_items_like_cpp (& self ,) -> & [RepresentedBattlePetCageItemLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battle_pet_learned_new_pet_criteria_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battle_pet_learned_new_pet_criteria_like_cpp (& self) -> & [u32]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battle_pet_query_companion_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battle_pet_query_companion_like_cpp (& self , unit_guid : ObjectGuid ,) -> Option < RepresentedBattlePetQueryCompanionLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battle_pet_unique_owned_criteria_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battle_pet_unique_owned_criteria_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_battleground_leave_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_battleground_leave_requests_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_can_duel_spell_casts_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_can_duel_spell_casts_like_cpp (& self ,) -> & [RepresentedCanDuelSpellCastLikeCpp]",
@@ -10650,21 +9884,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_favorite_item_appearance_state_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_favorite_item_appearance_state_like_cpp (& self , item_modified_appearance_id : u32 ,) -> Option < FavoriteAppearanceStateLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_force_deselects_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_force_deselects_like_cpp (& self ,) -> & [RepresentedForceDeselectLikeCpp]",
@@ -10693,161 +9912,11 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_has_item_appearance_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_has_item_appearance_like_cpp (& self , item_modified_appearance_id : u32 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_item_bonus_actions_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_item_bonus_actions_like_cpp (& self ,) -> & [RepresentedItemBonusActionLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_item_bonus_state_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_item_bonus_state_like_cpp (& self) -> RepresentedItemBonusStateLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_item_set_aura_refresh_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_item_set_aura_refresh_events_like_cpp (& self ,) -> & [RepresentedItemSetAuraRefreshEventLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_item_set_effect_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_item_set_effect_like_cpp (& self , item_set_id : u32 ,) -> Option < RepresentedItemSetEffectLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_item_set_spell_events_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_item_set_spell_events_like_cpp (& self ,) -> & [RepresentedItemSetSpellEventLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_meets_player_condition_id_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_meets_player_condition_id_like_cpp (& self , player_condition_id : u32 ,) -> bool",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_melee_armor_mitigation_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn represented_melee_armor_mitigation_like_cpp (& self ,) -> RepresentedArmorMitigationLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_melee_damage_bonus_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn represented_melee_damage_bonus_like_cpp (& self ,) -> [RepresentedMeleeDamageBonusLikeCpp ; 2]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_melee_damage_taken_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn represented_melee_damage_taken_like_cpp (& self ,) -> crate :: session_rules :: RepresentedMeleeDamageTakenLikeCpp",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_melee_outcome_facts_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn represented_melee_outcome_facts_like_cpp (& self ,) -> (crate :: session_rules :: RepresentedMeleeAttackerFactsLikeCpp , crate :: session_rules :: RepresentedMeleeVictimFactsLikeCpp ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -10872,141 +9941,6 @@
           "name": "represented_player_flags_for_rest_state_save_like_cpp",
           "visibility": "pub (in crate :: session)",
           "signature": "fn represented_player_flags_for_rest_state_save_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_push_quest_to_party_outcomes_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_push_quest_to_party_outcomes_like_cpp (& self ,) -> & [RepresentedPushQuestToPartyOutcomeLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_confirm_accepts_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_confirm_accepts_like_cpp (& self ,) -> & [RepresentedQuestConfirmAcceptLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_push_result_responses_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_push_result_responses_like_cpp (& self ,) -> & [RepresentedQuestPushResultResponseLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_mails_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_mails_like_cpp (& self ,) -> & [RepresentedQuestRewardMailLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_reputations_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_reputations_like_cpp (& self ,) -> & [RepresentedQuestRewardReputationLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_skill_updates_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_skill_updates_like_cpp (& self) -> & [(u32 , u32)]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_spell_casts_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_spell_casts_like_cpp (& self ,) -> & [RepresentedQuestRewardSpellCastLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_talent_points_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_talent_points_like_cpp (& self ,) -> & [RepresentedQuestRewardTalentPointsLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_quest_reward_titles_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_quest_reward_titles_like_cpp (& self ,) -> & [RepresentedQuestRewardTitleLikeCpp]",
           "cfg": [
             "cfg (test)"
           ],
@@ -11062,54 +9996,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "represented_resurrection_requested_by_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_resurrection_requested_by_like_cpp (& self , resurrecter : ObjectGuid ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_spell_trait_definition_ids_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_spell_trait_definition_ids_like_cpp (& self) -> HashMap < i32 , i32 >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "represented_talent_respec_visual_spell_casts_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn represented_talent_respec_visual_spell_casts_like_cpp (& self ,) -> & [RepresentedTalentRespecVisualSpellCastLikeCpp]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "represented_timed_quest_removals_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn represented_timed_quest_removals_like_cpp (& self) -> & [u32]",
           "cfg": [
             "cfg (test)"
           ],
@@ -11609,21 +10498,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "serverside_spell_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn serverside_spell_like_cpp (& self , spell_id : u32 , difficulty : u32 ,) -> Option < & ServersideSpellInfoLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "session_command_tx",
           "visibility": "pub",
           "signature": "fn session_command_tx (& self) -> flume :: Sender < SessionCommand >",
@@ -11735,22 +10609,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "set_appearance_is_favorite_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_appearance_is_favorite_like_cpp (& mut self , item_modified_appearance_id : u32 , apply : bool ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "set_area_table_store",
           "visibility": "pub",
           "signature": "fn set_area_table_store (& mut self , store : Arc < AreaTableStore >)",
@@ -11770,86 +10628,6 @@
           "signature": "fn set_battle_pet_account_attachment_like_cpp (& mut self , attachment : BattlePetAccountAttachmentLikeCpp ,)",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_battle_pet_breed_state_store",
-          "visibility": "pub",
-          "signature": "fn set_battle_pet_breed_state_store (& mut self , store : Arc < BattlePetBreedStateStore >)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_battle_pet_purchase_selection_override_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_battle_pet_purchase_selection_override_like_cpp (& mut self , selection : Option < wow_data :: battle_pet_selection :: BattlePetTrainerSelectionLikeCpp > ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_battle_pet_species_state_store",
-          "visibility": "pub",
-          "signature": "fn set_battle_pet_species_state_store (& mut self , store : Arc < BattlePetSpeciesStateStore >)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_battle_pet_species_store",
-          "visibility": "pub",
-          "signature": "fn set_battle_pet_species_store (& mut self , store : Arc < BattlePetSpeciesStore >)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_battle_pet_xp_game_table",
-          "visibility": "pub",
-          "signature": "fn set_battle_pet_xp_game_table (& mut self , table : Arc < BattlePetXpGameTableLikeCpp >)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "setter",
             "visible"
@@ -13821,57 +12599,9 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "set_represented_battle_pet_query_companion_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_battle_pet_query_companion_like_cpp (& mut self , unit_guid : ObjectGuid , companion : RepresentedBattlePetQueryCompanionLikeCpp ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "set_represented_cinematic_like_cpp_for_test",
           "visibility": "pub (crate)",
           "signature": "fn set_represented_cinematic_like_cpp_for_test (& mut self , cinematic_id : Option < u32 > ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_represented_daily_quest_completed_like_cpp_for_test",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_daily_quest_completed_like_cpp_for_test (& mut self , quest_id : u32 , completed : bool ,)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_represented_df_quest_like_cpp_for_test",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_df_quest_like_cpp_for_test (& mut self , quest_id : u32 , present : bool ,)",
           "cfg": [
             "cfg (test)"
           ],
@@ -13906,22 +12636,6 @@
           "signature": "fn set_represented_pet_mode_state_like_cpp (& mut self , pet_guid : Option < ObjectGuid > , react_state : u8 , command_state : u8 ,)",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "set_represented_resurrection_request_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn set_represented_resurrection_request_like_cpp (& mut self , request : PlayerResurrectionRequestLikeCpp ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "setter",
             "visible"
@@ -14697,22 +13411,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "set_start_all_spells_like_cpp",
-          "visibility": "pub",
-          "signature": "fn set_start_all_spells_like_cpp (& mut self , enabled : bool)",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "setter",
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "set_state",
           "visibility": "pub",
           "signature": "fn set_state (& mut self , state : SessionState)",
@@ -15011,146 +13709,11 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "spell_area_for_area_map_bounds_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_area_for_area_map_bounds_like_cpp (& self , area_id : u32 ,) -> Vec < & SpellAreaLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_area_for_quest_end_map_bounds_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_area_for_quest_end_map_bounds_like_cpp (& self , quest_id : u32 ,) -> Vec < & SpellAreaLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_area_for_quest_map_bounds_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_area_for_quest_map_bounds_like_cpp (& self , quest_id : u32 ,) -> Vec < & SpellAreaLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_area_map_bounds_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_area_map_bounds_like_cpp (& self , spell_id : u32) -> Vec < & SpellAreaLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_has_no_unrepresented_runtime_hooks_like_cpp",
-          "visibility": "pub (in crate :: session)",
-          "signature": "fn spell_has_no_unrepresented_runtime_hooks_like_cpp (& self , spell_id : u32 ,) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_linked_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_linked_like_cpp (& self , link_type : SpellLinkedTypeLikeCpp , spell_id : u32 ,) -> & [i32]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spell_proc_entry_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spell_proc_entry_like_cpp (& self , spell_id : u32 , difficulty : u32 ,) -> Option < & SpellProcEntryLikeCpp >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "spell_store",
           "visibility": "pub (crate)",
           "signature": "fn spell_store (& self) -> Option < & Arc < SpellStore > >",
           "cfg": [],
           "source_class": "production",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "spells_required_for_spell_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn spells_required_for_spell_like_cpp (& self , spell_id : u32) -> & [u32]",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "start_all_spells_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn start_all_spells_like_cpp (& self) -> bool",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
           "guards": [
             "visible"
           ]
@@ -15226,36 +13789,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "temporary_pet_resummon_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn temporary_pet_resummon_requests_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "temporary_pet_unsummon_requests_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn temporary_pet_unsummon_requests_like_cpp (& self) -> u32",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "tick_pending_spell_cast_request_like_cpp",
           "visibility": "pub (crate)",
           "signature": "async fn tick_pending_spell_cast_request_like_cpp (& mut self)",
@@ -15321,36 +13854,6 @@
           "module": "crate::session",
           "trait_path": null,
           "kind": "method",
-          "name": "transmog_set_item_modified_appearances_like_cpp",
-          "visibility": "pub",
-          "signature": "fn transmog_set_item_modified_appearances_like_cpp (& self , transmog_set_id : u32 ,) -> Vec < & wow_data :: ItemModifiedAppearanceEntry >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "transmog_set_items_like_cpp",
-          "visibility": "pub",
-          "signature": "fn transmog_set_items_like_cpp (& self , transmog_set_id : u32 ,) -> Option < & [wow_data :: TransmogSetItemEntry] >",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
           "name": "under_map_damage_events_like_cpp",
           "visibility": "pub (crate)",
           "signature": "fn under_map_damage_events_like_cpp (& self) -> & [MovementUnderMapDamageEvent]",
@@ -15369,21 +13872,6 @@
           "name": "update",
           "visibility": "pub (crate)",
           "signature": "async fn update (& mut self , diff_ms : u32) -> usize",
-          "cfg": [
-            "cfg (test)"
-          ],
-          "source_class": "test_fixture",
-          "guards": [
-            "visible"
-          ]
-        },
-        {
-          "module": "crate::session",
-          "trait_path": null,
-          "kind": "method",
-          "name": "update_inventory_item_object_like_cpp",
-          "visibility": "pub (crate)",
-          "signature": "fn update_inventory_item_object_like_cpp (& mut self , item_guid : ObjectGuid , update : impl FnOnce (& mut Item) ,) -> bool",
           "cfg": [
             "cfg (test)"
           ],
@@ -19563,6 +18051,22 @@
           "signature": "fn record_action (& mut self , action : SpellAcquisitionPostCommitActionLikeCpp)",
           "cfg": [],
           "source_class": "production",
+          "guards": [
+            "external_impl",
+            "trait_impl"
+          ]
+        },
+        {
+          "module": "crate::handlers::entities::corpse::host",
+          "trait_path": "wow_world_entities :: CorpseHostLikeCpp",
+          "kind": "method",
+          "name": "represented_resurrection_requested_by_like_cpp",
+          "visibility": "private",
+          "signature": "fn represented_resurrection_requested_by_like_cpp (& self , resurrecter : wow_core :: ObjectGuid ,) -> bool",
+          "cfg": [
+            "cfg (test)"
+          ],
+          "source_class": "test_fixture",
           "guards": [
             "external_impl",
             "trait_impl"

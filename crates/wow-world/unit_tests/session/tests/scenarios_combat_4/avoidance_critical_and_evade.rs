@@ -1,6 +1,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_helpers::{
+    rep_melee_armor_mitigation, rep_melee_damage_bonus, rep_melee_damage_taken,
+    rep_melee_outcome_facts,
+};
 
 #[test]
 fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
@@ -94,10 +98,10 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-        let damage_taken = session.represented_melee_damage_taken_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
+        let outcome_facts = rep_melee_outcome_facts(&session);
+        let damage_taken = rep_melee_damage_taken(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -129,7 +133,7 @@ fn white_swing_gates_avoidance_on_the_controlled_state_like_cpp() {
             .add_unit_state(UnitState::CONTROLLED.bits());
     })
     .unwrap();
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert!(facts.1.is_controlled);
     assert_eq!(
         swing(&mut session).map(|swings| (swings[0].damage, swings[0].hit_info)),
@@ -296,10 +300,10 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
         .expect("victim aura");
     };
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-        let damage_taken = session.represented_melee_damage_taken_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
+        let outcome_facts = rep_melee_outcome_facts(&session);
+        let damage_taken = rep_melee_damage_taken(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -322,7 +326,7 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
 
     // A foreign caster's `MOD_CRIT_CHANCE_FOR_CASTER` is ignored.
     apply(&mut session, 91_160, foreign_caster);
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert_eq!(facts.1.crit_chance_for_caster_pct, 0.0);
     let swings = swing(&mut session).expect("white swing");
     assert_eq!(swings[0].damage, 7);
@@ -330,13 +334,13 @@ fn white_swing_applies_victim_critical_chance_auras_like_cpp() {
 
     // The attacker's own aura applies.
     apply(&mut session, 91_160, player);
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert_eq!(facts.1.crit_chance_for_caster_pct, 100.0);
 
     // The target-health aura is over the whole band, so the swing crits
     // deterministically.
     apply(&mut session, 91_161, player);
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert_eq!(facts.1.crit_chance_vs_target_health_pct, 100.0);
     let swings = swing(&mut session).expect("white swing");
     assert_eq!(swings[0].damage, 14);
@@ -442,7 +446,7 @@ fn melee_attack_table_reads_the_dual_wield_penalty_aura_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let bare = session.represented_melee_outcome_facts_like_cpp();
+    let bare = rep_melee_outcome_facts(&session);
     assert!(!bare.0.ignores_dual_wield_hit_penalty);
     // A dual-wielding attacker without the aura carries `5 + 19` miss.
     let dual = crate::session_rules::RepresentedMeleeAttackerFactsLikeCpp {
@@ -456,7 +460,7 @@ fn melee_attack_table_reads_the_dual_wield_penalty_aura_like_cpp() {
     // With the aura the penalty disappears.
     apply_session_aura(&mut session, 91_170, player, 30_000, 1)
         .expect("apply ignore-dual-wield aura");
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert!(facts.0.ignores_dual_wield_hit_penalty);
     let dual = crate::session_rules::RepresentedMeleeAttackerFactsLikeCpp {
         dual_wielding: true,
@@ -521,10 +525,10 @@ fn white_swing_publishes_an_evade_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 40);
     let swing = |session: &mut WorldSession| {
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        let armor_mitigation = session.represented_melee_armor_mitigation_like_cpp();
-        let outcome_facts = session.represented_melee_outcome_facts_like_cpp();
-        let damage_taken = session.represented_melee_damage_taken_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
+        let armor_mitigation = rep_melee_armor_mitigation(&session);
+        let outcome_facts = rep_melee_outcome_facts(&session);
+        let damage_taken = rep_melee_damage_taken(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -553,7 +557,7 @@ fn white_swing_publishes_an_evade_like_cpp() {
         creature.set_in_evade_mode_like_cpp(true);
     })
     .unwrap();
-    let facts = session.represented_melee_outcome_facts_like_cpp();
+    let facts = rep_melee_outcome_facts(&session);
     assert!(facts.1.is_evading_attacks);
     let swings = swing(&mut session).expect("white swing resolves");
     assert_eq!(swings[0].damage, 0);

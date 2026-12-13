@@ -138,7 +138,3 @@ impl WorldSession {
             .represented_adventure_map_start_quest_requests_for_test_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/quest/state/f3_shims.rs"]
-mod f3_shims;

@@ -186,7 +186,7 @@ async fn self_res_missing_spell_info_keeps_self_res_spell_like_cpp() {
 
     session.set_player_guid(Some(ObjectGuid::create_player(1, 20_002)));
     set_session_player_health(&mut session, 0, 100);
-    session.add_represented_self_res_spell_like_cpp(spell_id);
+    add_rep_self_res_spell(&mut session, spell_id);
 
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 

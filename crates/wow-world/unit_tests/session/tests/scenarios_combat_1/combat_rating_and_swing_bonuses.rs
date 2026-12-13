@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::combat_rating_multiplier;
+use crate::handlers::test_support::session_helpers::rep_melee_damage_bonus;
 use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player,
 };
@@ -275,7 +276,7 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
     let swing = |session: &mut WorldSession| {
         // Hoisted: the bonus resolves the canonical snapshot, so it must not run
         // inside the mutable owner borrow.
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -302,18 +303,18 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
     };
 
     // Without the versus aura the flat creature-type benefit applies alone.
-    let base = session.represented_melee_damage_bonus_like_cpp();
+    let base = rep_melee_damage_bonus(&session);
     assert_eq!(base[0].flat, 0);
 
     apply_session_aura(&mut session, 90_999, player, 30_000, 1)
         .expect("apply flat creature-type aura");
-    let with_flat = session.represented_melee_damage_bonus_like_cpp();
+    let with_flat = rep_melee_damage_bonus(&session);
     assert_eq!(with_flat[0].flat, 5);
     assert_eq!(with_flat[0].pct, 1.0);
 
     apply_session_aura(&mut session, 90_998, player, 30_000, 1)
         .expect("apply versus creature-type aura");
-    let with_pct = session.represented_melee_damage_bonus_like_cpp();
+    let with_pct = rep_melee_damage_bonus(&session);
     assert_eq!(with_pct[0].flat, 5);
     assert_eq!(with_pct[0].pct, 2.0);
 
@@ -450,7 +451,7 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
     let swing = |session: &mut WorldSession| {
         // Hoisted: the bonus resolves the canonical snapshot, so it must not run
         // inside the mutable owner borrow.
-        let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
+        let melee_damage_bonus = rep_melee_damage_bonus(&session);
         mutate_canonical_player(&session, |player| {
             player
                 .unit_mut()
@@ -484,7 +485,7 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
         .expect("apply versus-mechanic aura");
     apply_session_aura(&mut session, 91_102, player, 30_000, 1)
         .expect("apply non-matching versus-mechanic aura");
-    let healthy = session.represented_melee_damage_bonus_like_cpp();
+    let healthy = rep_melee_damage_bonus(&session);
     assert_eq!(healthy[0].flat, 0);
     assert_eq!(healthy[0].pct, 1.0);
 
@@ -494,7 +495,7 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
         creature.unit_mut().set_health(7);
     })
     .expect("wounded victim");
-    let wounded = session.represented_melee_damage_bonus_like_cpp();
+    let wounded = rep_melee_damage_bonus(&session);
     assert_eq!(wounded[0].flat, 0);
     assert_eq!(wounded[0].pct, 2.0);
 
@@ -513,7 +514,7 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
             ));
     })
     .expect("victim mechanic aura");
-    let stunned = session.represented_melee_damage_bonus_like_cpp();
+    let stunned = rep_melee_damage_bonus(&session);
     assert_eq!(stunned[0].flat, 0);
     assert_eq!(stunned[0].pct, 4.0);
 

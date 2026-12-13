@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 use crate::handlers::test_support::session_helpers::{
     canonical_effective_combat_stats, mutate_canonical_player,
@@ -342,7 +343,8 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
     assert_eq!(unarmed.spell_crit_pct, [10.0; 7]);
 
     // Equipping the sword enables the sword-only aura for the mainhand only.
-    let weapon = session.make_inventory_item_object(
+    let weapon = make_inv_item_obj(
+        &session,
         weapon_guid,
         weapon_id,
         player_guid,

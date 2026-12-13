@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_helpers::rep_spell_trait_def_ids;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use wow_data::TalentTabStore;
@@ -90,12 +91,7 @@ pub(crate) fn set_spell_trait_def_id(
     trait_definition_id: i32,
 ) {
     if known_spells(session).contains(&spell_id) && trait_definition_id > 0 {
-        if session
-            .represented_spell_trait_definition_ids_like_cpp()
-            .get(&spell_id)
-            .copied()
-            != Some(trait_definition_id)
-        {
+        if rep_spell_trait_def_ids(session).get(&spell_id).copied() != Some(trait_definition_id) {
             session
                 .core
                 .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();

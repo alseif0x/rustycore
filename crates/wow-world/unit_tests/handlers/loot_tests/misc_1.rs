@@ -765,16 +765,14 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
+    insert_new_inv_item(
+        &mut session,
         item_guid,
         item_id,
         player_guid,
         4,
-        0,
-        ItemContext::None,
         INVENTORY_SLOT_ITEM_START,
     );
-    insert_inv_item_obj(&mut session, item);
 
     let (persistence, requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(
         PersistenceOutcomeLikeCpp::Failed {
@@ -803,8 +801,7 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
     .await;
 
     assert!(!stored);
-    let historical = session
-        .inventory_item_objects_like_cpp()
+    let historical = session_inv_item_objs(&session)
         .get(&item_guid)
         .expect("failed transaction keeps the historical stack");
     assert_eq!(historical.count(), 4);

@@ -374,6 +374,8 @@ impl WorldSession {
             ),
             progression: Arc::new(self.progression_catalogs_for_test_like_cpp()),
             battle_pet_trainer_selection: self
+                .fixtures
+                .pets
                 .battle_pet_selection_store_like_cpp()
                 .cloned()
                 .unwrap_or(empty_catalogs.battle_pet_trainer_selection),

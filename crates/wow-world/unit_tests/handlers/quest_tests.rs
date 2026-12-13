@@ -930,7 +930,7 @@ fn assert_confirm_accept_outcome(
         RepresentedQuestConfirmAcceptOutcomeReasonLikeCpp::AddQuestRuntimeUnrepresented
     );
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid,
             sender_guid_before_clear: sender_guid,

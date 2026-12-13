@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::persist_standalone_currency_save;
 use crate::handlers::test_support::session_helpers::{
+    add_currency_quest_reward, make_inv_item_obj, session_inv_item_objs,
+};
+use crate::handlers::test_support::session_helpers::{
     persist_player_gold_checked, session_player_xp,
 };
 #[tokio::test]
@@ -122,7 +125,8 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
             inventory_type: None,
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -144,7 +148,7 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
         }]
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         50,
@@ -164,7 +168,7 @@ async fn standalone_durability_repair_persists_before_runtime_publication_like_c
     assert!(!repair_item_durability(&mut session, item_guid, false, 0.0, 1.0).await);
     assert_eq!(failed_port.durability_repairs().len(), 1);
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .durability,
         10,
@@ -198,8 +202,7 @@ async fn quest_currency_save_reaches_the_sqlx_free_port_before_publication_like_
 
     let snapshot = player_currencies(&session).unwrap();
     assert!(
-        session
-            .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
+        add_currency_quest_reward(&mut session, 395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
             .is_ok()
     );
     assert!(
@@ -238,8 +241,7 @@ async fn missing_currency_persistence_port_keeps_the_existing_unsaved_state_like
 
     let snapshot = player_currencies(&session).unwrap();
     assert!(
-        session
-            .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
+        add_currency_quest_reward(&mut session, 395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
             .is_ok()
     );
     assert!(
@@ -270,8 +272,7 @@ async fn unknown_quest_currency_commit_restores_the_pre_save_snapshot_like_cpp()
 
     let snapshot = player_currencies(&session).unwrap();
     assert!(
-        session
-            .add_currency_quest_reward_like_cpp(395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
+        add_currency_quest_reward(&mut session, 395, 7, CurrencyGainSourceLikeCpp::QuestReward,)
             .is_ok()
     );
     assert!(

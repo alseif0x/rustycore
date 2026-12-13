@@ -388,7 +388,8 @@ fn new_void_withdrawal_create_carries_committed_item_state_like_cpp() {
     let owner = ObjectGuid::create_player(1, 42);
     let bag = ObjectGuid::create_item(1, 500);
     let item_guid = ObjectGuid::create_item(1, 501);
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         19019,
         owner,
@@ -507,7 +508,8 @@ fn withdrawn_bag_create_preserves_template_container_slots_like_cpp() {
     let (mut session, _, _) = make_void_storage_session();
     let bag_entry = 21841;
     install_void_test_bag_and_child_templates(&mut session, bag_entry, 19019);
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         ObjectGuid::create_item(1, 501),
         bag_entry,
         ObjectGuid::create_player(1, 42),
@@ -564,7 +566,8 @@ fn committed_withdrawn_bag_registers_canonical_storage_before_child_like_cpp() {
         .unwrap();
     let bag_guid = ObjectGuid::create_item(1, 501);
     let child_guid = ObjectGuid::create_item(1, 502);
-    let bag_object = session.make_inventory_item_object(
+    let bag_object = make_inv_item_obj(
+        &session,
         bag_guid,
         bag_entry,
         player_guid,
@@ -586,7 +589,8 @@ fn committed_withdrawn_bag_registers_canonical_storage_before_child_like_cpp() {
         bag_object,
     ));
 
-    let child_object = session.make_inventory_item_object(
+    let child_object = make_inv_item_obj(
+        &session,
         child_guid,
         child_entry,
         player_guid,
@@ -624,7 +628,8 @@ fn mixed_transfer_publishes_deposit_destroy_before_withdrawal_create_like_cpp() 
     let owner = ObjectGuid::create_player(1, 42);
     let deposited_guid = ObjectGuid::create_item(1, 500);
     let withdrawn_guid = ObjectGuid::create_item(1, 501);
-    let mut withdrawn_item = session.make_inventory_item_object(
+    let mut withdrawn_item = make_inv_item_obj(
+        &session,
         withdrawn_guid,
         19019,
         owner,
@@ -685,7 +690,8 @@ fn planned_stack_merge_publishes_store_then_post_store_values_like_cpp() {
     let (session, send_rx, _) = make_void_storage_session();
     let owner = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 501);
-    let mut create_item = session.make_inventory_item_object(
+    let mut create_item = make_inv_item_obj(
+        &session,
         item_guid,
         19019,
         owner,

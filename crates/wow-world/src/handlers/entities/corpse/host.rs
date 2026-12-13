@@ -304,7 +304,7 @@ impl wow_world_entities::CorpseHostLikeCpp for WorldSession {
         &self,
         resurrecter: wow_core::ObjectGuid,
     ) -> bool {
-        WorldSession::represented_resurrection_requested_by_like_cpp(self, resurrecter)
+        crate::handlers::test_support::session_helpers::rep_res_requested_by(self, resurrecter)
     }
 
     fn teleport_to(

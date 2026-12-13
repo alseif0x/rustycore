@@ -135,7 +135,7 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
         resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(!active_auras.contains_key(&2));
     assert!(active_auras.contains_key(&3));
-    assert_eq!(session.movement_jump_proc_requests_like_cpp(), 1);
+    assert_eq!(move_jump_proc_requests(&session), 1);
 }
 
 #[tokio::test]
@@ -154,7 +154,7 @@ async fn movement_stands_sitting_player_and_records_flying_pet_unsummon() {
     .await;
 
     assert_eq!(player_stand_state(&session), UnitStandStateType::Stand);
-    assert_eq!(session.temporary_pet_unsummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_unsummon_requests(&session), 1);
 }
 
 #[tokio::test]
@@ -765,7 +765,7 @@ fn move_init_active_mover_complete_sets_cpp_transport_state() {
         actual >= expected_min && actual <= expected_max,
         "expected wrapping uint32 diff in {expected_min}..={expected_max}, got {actual}"
     );
-    assert_eq!(session.movement_visibility_refresh_requests_like_cpp(), 0);
+    assert_eq!(move_vis_refresh_requests(&session), 0);
 }
 
 #[test]
@@ -1117,7 +1117,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((20, 21))
     );
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
+    assert_eq!(temp_pet_resummon_requests(&session), 1);
     assert_eq!(session.delayed_operations_processed_like_cpp(), 1);
 
     let event = teleport_ack_events(&session).last().unwrap();
@@ -1154,7 +1154,7 @@ fn move_teleport_ack_ignores_wrong_or_missing_near_teleport_like_cpp() {
     assert_eq!(action, MoveTeleportAckActionLikeCpp::WrongMover);
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
     assert_eq!(session_player_pos(&session), Some(original_position));
-    assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 0);
+    assert_eq!(temp_pet_resummon_requests(&session), 0);
     assert_eq!(session.delayed_operations_processed_like_cpp(), 0);
 }
 

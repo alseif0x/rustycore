@@ -17,11 +17,11 @@ pub(crate) use wow_constants::quest::{
     QUEST_OBJECTIVE_MAX_REPUTATION_LIKE_CPP, QUEST_OBJECTIVE_MIN_REPUTATION_LIKE_CPP,
     QUEST_OBJECTIVE_MONEY_LIKE_CPP, QUEST_OBJECTIVE_OBTAIN_CURRENCY_LIKE_CPP,
 };
+pub(crate) use wow_data::SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP;
 pub(crate) use wow_data::skill::SKILL_RIDING_LIKE_CPP;
 pub(crate) use wow_data::spell_click::{
     SPELL_CLICK_USER_PARTY_LIKE_CPP, SPELL_CLICK_USER_RAID_LIKE_CPP,
 };
-pub(crate) use wow_data::{SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP, SpellAreaLikeCpp};
 pub(crate) use wow_entities::PlayerVoidStorageItemLikeCpp as RepresentedVoidStorageItemLikeCpp;
 pub(crate) use wow_packet::packets::spell::SpellTargetData;
 pub(crate) use wow_world_application::{
@@ -78,10 +78,9 @@ pub(crate) use wow_world_lifecycle::{
 };
 pub(crate) use wow_world_quest::{
     QUEST_FLAGS_EX_RECAST_ACCEPT_SPELL_ON_LOGIN_LIKE_CPP, QUEST_FLAGS_PLAYER_CAST_ACCEPT_LIKE_CPP,
-    RepresentedPendingQuestSharingLikeCpp, RepresentedPushQuestToPartyOutcomeLikeCpp,
-    RepresentedQuestCompleteStatusUpdateLikeCpp, RepresentedQuestConfirmAcceptLikeCpp,
-    RepresentedQuestPushResultResponseLikeCpp, ResetSeasonalQuestStatusReasonLikeCpp,
-    SeasonalQuestStatusDbRowLikeCpp, represented_gameobject_dynamic_flags_update_like_cpp,
+    RepresentedPendingQuestSharingLikeCpp, RepresentedQuestCompleteStatusUpdateLikeCpp,
+    ResetSeasonalQuestStatusReasonLikeCpp, SeasonalQuestStatusDbRowLikeCpp,
+    represented_gameobject_dynamic_flags_update_like_cpp,
 };
 pub(crate) use wow_world_social::PlayerAwayModeLikeCpp;
 pub(crate) use wow_world_spell::spell_cast_adapter::represented_spell_cast_guid_for_map_like_cpp;

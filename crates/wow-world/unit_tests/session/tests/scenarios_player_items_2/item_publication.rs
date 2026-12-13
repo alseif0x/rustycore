@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 use crate::handlers::test_support::session_helpers::{
     remove_current_player_from_map, set_player_map_pos,
 };
@@ -19,7 +20,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         30_200,
         InventoryType::NonEquip,
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_contained_in(owner);
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.clear_enchantment(EnchantmentSlot::EnhancementTemporary);
@@ -36,7 +37,7 @@ fn inventory_item_publication_preserves_bytes_masks_order_and_current_map() {
         true,
         &[EnchantmentSlot::EnhancementTemporary],
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_item_flag(ItemFieldFlags::SOULBOUND)
     });
     set_player_map_pos(&mut session, 571, Position::ZERO);
@@ -116,8 +117,7 @@ fn inventory_container_publication_clears_old_slot_and_uses_fresh_children_and_m
         30_201,
         InventoryType::Bag,
     );
-    let mut item =
-        session.make_inventory_item_object(child, 30_202, owner, 1, 0, ItemContext::None, 1);
+    let mut item = make_inv_item_obj(&session, child, 30_202, owner, 1, 0, ItemContext::None, 1);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
     insert_inv_item_obj(&mut session, item);
     set_player_map_pos(&mut session, 489, Position::ZERO);
@@ -135,7 +135,7 @@ fn inventory_container_publication_clears_old_slot_and_uses_fresh_children_and_m
             );
     };
     publish(&session, 1);
-    session.update_inventory_item_object_like_cpp(child, |item| item.set_slot(2));
+    update_inv_item_obj(&mut session, child, |item| item.set_slot(2));
     set_player_map_pos(&mut session, 571, Position::ZERO);
     publish(&session, 1);
     publish(&session, 2);

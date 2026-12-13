@@ -1238,8 +1238,7 @@ fn add_top_level_item(
             inventory_type: None,
         },
     );
-    let mut item =
-        session.make_inventory_item_object(guid, entry, owner, 1, 0, ItemContext::None, slot);
+    let mut item = make_inv_item_obj(&session, guid, entry, owner, 1, 0, ItemContext::None, slot);
     item.set_max_durability(max_durability);
     item.set_durability(durability);
     item.force_state(state);
@@ -1273,7 +1272,8 @@ fn add_bag_child(
                 .expect("canonical Player bag child row");
         })
         .expect("canonical Player bag topology");
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         guid,
         guid.counter() as u32,
         owner,

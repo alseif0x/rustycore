@@ -6,6 +6,11 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::handlers::test_support::session_helpers::{
+    add_player_item_set_bonus, add_player_item_set_item, make_inv_item_obj,
+    mutate_player_inv_runtime, player_item_mod_runtime_snapshot, rep_item_bonus_state,
+    rep_item_set_effect,
+};
+use crate::handlers::test_support::session_helpers::{
     clear_rep_equip_sets, current_player_save_snapshot, delete_rep_equip_set, insert_rep_equip_set,
     mark_equip_sets_saved, rep_equip_set, resolved_using_pvp_item_levels, set_rep_item_level_caps,
     set_rep_using_pvp_item_levels,
@@ -109,25 +114,11 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 17 }
     ));
-    assert!(
-        session
-            .add_player_item_set_item_like_cpp(700, ObjectGuid::create_item(1, 88))
-            .is_some()
-    );
-    assert!(
-        session
-            .add_player_item_set_bonus_like_cpp(700, 35)
-            .is_some()
-    );
+    assert!(add_player_item_set_item(&mut session, 700, ObjectGuid::create_item(1, 88)).is_some());
+    assert!(add_player_item_set_bonus(&mut session, 700, 35).is_some());
+    assert_eq!(rep_item_bonus_state(&session).shield_block_value, 17);
     assert_eq!(
-        session
-            .represented_item_bonus_state_like_cpp()
-            .shield_block_value,
-        17
-    );
-    assert_eq!(
-        session
-            .represented_item_set_effect_like_cpp(700)
+        rep_item_set_effect(&session, 700)
             .expect("canonical item-set effect")
             .set_bonuses,
         BTreeSet::from([35])
@@ -152,9 +143,8 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
             ..Default::default()
         }
     ));
-    let detached = session
-        .player_item_modifier_runtime_snapshot_like_cpp()
-        .expect("detached canonical item-modifier owner");
+    let detached =
+        player_item_mod_runtime_snapshot(&session).expect("detached canonical item-modifier owner");
     assert_eq!(detached.bonuses_like_cpp().shield_block_value, 29);
     assert_eq!(detached.item_level_caps_like_cpp().max_item_level, 200);
 
@@ -170,11 +160,7 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert!(
-        session
-            .player_item_modifier_runtime_snapshot_like_cpp()
-            .is_none()
-    );
+    assert!(player_item_mod_runtime_snapshot(&session).is_none());
     assert!(!apply_item_bonus_action(
         &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 99 }
@@ -386,7 +372,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
     assert_eq!(resolved_inv_items(&session), None);
     assert_eq!(resolved_inv_item_objs(&session), None);
     assert_eq!(
-        session.mutate_player_inventory_runtime_like_cpp(|inventory| {
+        mutate_player_inv_runtime(&mut session, |inventory| {
             inventory.inventory_items_mut().clear();
         }),
         None
@@ -475,7 +461,8 @@ fn canonical_access_requirement_item_or_item2_matches_cpp() {
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         701,
         player_guid,
@@ -579,7 +566,8 @@ fn loaded_player_visible_items_for_create_includes_loaded_enchant_visual_like_cp
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,

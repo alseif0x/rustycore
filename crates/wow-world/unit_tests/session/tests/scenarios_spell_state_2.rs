@@ -11,6 +11,9 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, set_player_map_pos,
 };
+use crate::handlers::test_support::session_helpers::{
+    rep_item_set_spell_events, session_inv_item_objs, session_inv_items, update_inv_item_obj,
+};
 use crate::session::CR_ARMOR_PENETRATION_LIKE_CPP;
 
 #[test]
@@ -290,14 +293,11 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
         "C++ RemoveSpell calls AutoUnequipOffhandIfNeed after losing dual wield"
     );
     assert!(
-        !session
-            .inventory_items_like_cpp()
-            .contains_key(&EQUIPMENT_SLOT_OFFHAND),
+        !session_inv_items(&session).contains_key(&EQUIPMENT_SLOT_OFFHAND),
         "C++ RemoveItem removes the item from EQUIPMENT_SLOT_OFFHAND before StoreItem"
     );
     assert_eq!(
-        session
-            .inventory_items_like_cpp()
+        session_inv_items(&session)
             .get(&INVENTORY_SLOT_ITEM_START)
             .map(|item| item.guid),
         Some(offhand_guid),
@@ -560,13 +560,13 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         offhand_item_id,
         InventoryType::Shield,
     );
-    session.update_inventory_item_object_like_cpp(offhand_guid, |item| {
+    update_inv_item_obj(&mut session, offhand_guid, |item| {
         item.set_soulbound_tradeable([player_guid]);
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.set_expiration(300);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
-    let tradeable_offhand = session.inventory_item_objects_like_cpp()[&offhand_guid].clone();
+    let tradeable_offhand = session_inv_item_objs(&session)[&offhand_guid].clone();
     let _ = mutate_canonical_player(&session, |player| {
         let mut duration_item = tradeable_offhand.clone();
         player.add_tradeable_item(&duration_item);
@@ -578,13 +578,12 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         );
     });
     assert!(
-        session.inventory_item_objects_like_cpp()[&offhand_guid]
-            .has_item_flag2(ItemFieldFlags2::EQUIPPED),
+        session_inv_item_objs(&session)[&offhand_guid].has_item_flag2(ItemFieldFlags2::EQUIPPED),
         "fixture starts with the offhand ITEM_FIELD_FLAG2_EQUIPPED bit set"
     );
     assert!(record_set_item(&mut session, offhand_guid, true));
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 705,
             spell_entry_id: 21,
@@ -646,8 +645,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "C++ RemoveItem removes item and enchantment duration refs before item mod cleanup"
     );
     assert!(
-        !session.inventory_item_objects_like_cpp()[&offhand_guid]
-            .has_item_flag2(ItemFieldFlags2::EQUIPPED),
+        !session_inv_item_objs(&session)[&offhand_guid].has_item_flag2(ItemFieldFlags2::EQUIPPED),
         "C++ RemoveItem clears ITEM_FIELD_FLAG2_EQUIPPED for equipped top-level slots"
     );
     assert_eq!(
@@ -660,7 +658,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "C++ RemoveItem calls _ApplyItemMods(offhand, false) before clearing the equipment slot"
     );
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp()[1],
+        rep_item_set_spell_events(&session)[1],
         RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 705,
             spell_entry_id: 21,
@@ -682,8 +680,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         ],
         "C++ RemoveItem updates offhand expertise and recalculates armor penetration for weapon/armor slots"
     );
-    let runtime_item = session
-        .inventory_item_objects_like_cpp()
+    let runtime_item = session_inv_item_objs(&session)
         .get(&offhand_guid)
         .expect("stored backpack item remains a runtime item object");
     assert_eq!(
@@ -867,7 +864,7 @@ fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like
         offhand_item_id,
         InventoryType::Shield,
     );
-    session.update_inventory_item_object_like_cpp(offhand_guid, |item| {
+    update_inv_item_obj(&mut session, offhand_guid, |item| {
         item.set_max_durability(40);
         item.set_durability(0);
     });

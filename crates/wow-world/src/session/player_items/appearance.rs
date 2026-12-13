@@ -28,7 +28,3 @@ impl WorldSession {
             .represented_alter_appearance_requests_like_cpp
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/appearance/f3_shims.rs"]
-mod f3_shims;

@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_bpet, bpet_summon_toggle, rep_bpet_query_companion, set_bpet_xp_game_table,
+};
+use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, bpet_update_notify, rep_bpet_data_updates,
 };
 use crate::handlers::test_support::session_helpers::{
@@ -293,9 +296,10 @@ async fn battle_pet_grant_experience_prefers_real_game_table_over_represented_pr
         wins: 4.0,
         xp: 25.0,
     };
-    session.set_battle_pet_xp_game_table(Arc::new(
-        wow_data::BattlePetXpGameTableLikeCpp::from_rows(rows),
-    ));
+    set_bpet_xp_game_table(
+        &mut session,
+        Arc::new(wow_data::BattlePetXpGameTableLikeCpp::from_rows(rows)),
+    );
 
     add_rep_bpet_packet_info(
         &mut session,
@@ -468,36 +472,38 @@ fn battle_pet_summon_toggles_known_pet_and_ignores_unknown_like_cpp() {
     let other_guid = ObjectGuid::new(0, 0x136);
     let unknown_guid = ObjectGuid::new(0, 0x137);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         other_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
 
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         Some(pet_guid)
     );
 
-    assert!(session.battle_pet_summon_toggle_like_cpp(other_guid));
+    assert!(bpet_summon_toggle(&mut session, other_guid));
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         Some(other_guid)
     );
 
-    assert!(session.battle_pet_summon_toggle_like_cpp(other_guid));
+    assert!(bpet_summon_toggle(&mut session, other_guid));
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         None
     );
 
-    assert!(!session.battle_pet_summon_toggle_like_cpp(unknown_guid));
+    assert!(!bpet_summon_toggle(&mut session, unknown_guid));
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         None
@@ -510,12 +516,14 @@ fn battle_pet_update_notify_requires_known_active_pet_like_cpp() {
     let other_guid = ObjectGuid::new(0, 0x139);
     let unknown_guid = ObjectGuid::new(0, 0x13a);
 
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         pet_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
-    session.add_represented_battle_pet_like_cpp(
+    add_rep_bpet(
+        &mut session,
         other_guid,
         0,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
@@ -524,7 +532,7 @@ fn battle_pet_update_notify_requires_known_active_pet_like_cpp() {
     assert!(!bpet_update_notify(&mut session, pet_guid));
     assert_eq!(rep_bpet_data_updates(&session), &[]);
 
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
     assert!(!bpet_update_notify(&mut session, other_guid));
     assert!(!bpet_update_notify(&mut session, unknown_guid));
     assert_eq!(rep_bpet_data_updates(&session), &[]);
@@ -584,7 +592,7 @@ fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
             save_info: RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     assert!(bpet_update_notify(&mut session, pet_guid));
 
@@ -647,7 +655,7 @@ fn battle_pet_query_companion_reads_canonical_map_unitdata_like_cpp() {
     }
 
     assert_eq!(
-        session.represented_battle_pet_query_companion_like_cpp(unit_guid),
+        rep_bpet_query_companion(&session, unit_guid),
         Some(RepresentedBattlePetQueryCompanionLikeCpp {
             creature_id: 777,
             name_timestamp: 1234,

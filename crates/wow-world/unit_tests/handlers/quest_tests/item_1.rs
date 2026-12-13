@@ -505,14 +505,12 @@ async fn quest_giver_choose_reward_removes_item_objective_before_rewards_like_cp
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(player_gold(&session), 42);
-    let item = session
-        .inventory_items_like_cpp()
+    let item = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == required_item_id)
         .expect("partial objective item stack should remain");
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&item.guid)
             .map(|item| item.count()),
         Some(3)
@@ -707,14 +705,12 @@ async fn quest_giver_choose_reward_fixed_reward_stores_and_pushes_item_like_cpp(
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(player_gold(&session), 42);
-    let reward_item = session
-        .inventory_items_like_cpp()
+    let reward_item = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == reward_item_id)
         .expect("fixed reward item should be in direct inventory");
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&reward_item.guid)
             .map(|item| item.count()),
         Some(2)
@@ -891,14 +887,12 @@ async fn quest_giver_choose_reward_chosen_item_stores_and_pushes_item_like_cpp()
             .fixture_has_rewarded_quest_like_cpp(quest_id)
     );
     assert_eq!(player_gold(&session), 42);
-    let reward_item = session
-        .inventory_items_like_cpp()
+    let reward_item = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == reward_item_id)
         .expect("chosen reward item should be in direct inventory");
     assert_eq!(
-        session
-            .inventory_item_objects_like_cpp()
+        session_inv_item_objs(&session)
             .get(&reward_item.guid)
             .map(|item| item.count()),
         Some(3)

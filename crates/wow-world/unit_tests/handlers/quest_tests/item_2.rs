@@ -202,7 +202,7 @@ async fn quest_confirm_accept_source_item_start_quest_no_grant_adds_local_state_
         0
     );
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -265,21 +265,19 @@ async fn quest_confirm_accept_source_item_with_space_stores_and_pushes_item_like
         .expect("source-item quest should still add local Player quest state");
     assert_eq!(status.status, QUEST_STATUS_COMPLETE_LIKE_CPP);
     assert_eq!(status.objective_counts, vec![2]);
-    let stored_source_item_count: u32 = session
-        .inventory_items_like_cpp()
+    let stored_source_item_count: u32 = session_inv_items(&session)
         .values()
         .filter(|item| item.entry_id == source_item_id)
-        .filter_map(|item| session.inventory_item_objects_like_cpp().get(&item.guid))
+        .filter_map(|item| session_inv_item_objs(&session).get(&item.guid))
         .map(|item| item.count())
         .sum();
-    let stored_source_item_slot = session
-        .inventory_items_like_cpp()
+    let stored_source_item_slot = session_inv_items(&session)
         .iter()
         .find_map(|(&slot, item)| (item.entry_id == source_item_id).then_some(slot))
         .expect("source item should have a direct inventory slot");
     assert_eq!(stored_source_item_count, 2);
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,
@@ -431,7 +429,8 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag_item = session.make_inventory_item_object(
+    let bag_item = make_inv_item_obj(
+        &session,
         bag_guid,
         bag_item_id,
         receiver_guid,
@@ -474,13 +473,11 @@ async fn quest_confirm_accept_source_item_full_backpack_stores_in_represented_ba
 
     assert!(canonical_player_quest_status_like_cpp(&session, quest_id).is_some());
     assert!(
-        session
-            .inventory_items_like_cpp()
+        session_inv_items(&session)
             .values()
             .all(|item| item.entry_id != source_item_id)
     );
-    let child = session
-        .inventory_item_objects_like_cpp()
+    let child = session_inv_item_objs(&session)
         .values()
         .find(|item| item.object().entry() == source_item_id)
         .expect("source item should be created inside represented bag");
@@ -617,7 +614,8 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag_item = session.make_inventory_item_object(
+    let bag_item = make_inv_item_obj(
+        &session,
         bag_guid,
         bag_item_id,
         receiver_guid,
@@ -627,7 +625,8 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
         wow_entities::INVENTORY_SLOT_BAG_START,
     );
     insert_inv_item_obj(&mut session, bag_item);
-    let mut child = session.make_inventory_item_object(
+    let mut child = make_inv_item_obj(
+        &session,
         child_guid,
         source_item_id,
         receiver_guid,
@@ -669,8 +668,7 @@ async fn quest_confirm_accept_source_item_merges_existing_stack_inside_represent
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    let child = session
-        .inventory_item_objects_like_cpp()
+    let child = session_inv_item_objs(&session)
         .get(&child_guid)
         .expect("existing represented bag stack should remain");
     assert_eq!(child.count(), 20);
@@ -734,11 +732,10 @@ async fn quest_confirm_accept_source_item_binds_on_acquire_like_cpp_store_item()
 
     run_quest_confirm_accept(&mut session, quest_id as i32).await;
 
-    let stored = session
-        .inventory_items_like_cpp()
+    let stored = session_inv_items(&session)
         .values()
         .find(|item| item.entry_id == source_item_id)
-        .and_then(|item| session.inventory_item_objects_like_cpp().get(&item.guid))
+        .and_then(|item| session_inv_item_objs(&session).get(&item.guid))
         .expect("source item should be stored as runtime item object");
     assert_eq!(stored.bonding(), ItemBondingType::OnAcquire);
     assert!(stored.is_soul_bound());
@@ -792,16 +789,15 @@ async fn quest_confirm_accept_source_item_bound_objective_updates_quest_without_
         .expect("bound source-item quest should still add local Player quest state");
     assert_eq!(status.status, QUEST_STATUS_COMPLETE_LIKE_CPP);
     assert_eq!(status.objective_counts, vec![2]);
-    let stored_source_item_count: u32 = session
-        .inventory_items_like_cpp()
+    let stored_source_item_count: u32 = session_inv_items(&session)
         .values()
         .filter(|item| item.entry_id == source_item_id)
-        .filter_map(|item| session.inventory_item_objects_like_cpp().get(&item.guid))
+        .filter_map(|item| session_inv_item_objs(&session).get(&item.guid))
         .map(|item| item.count())
         .sum();
     assert_eq!(stored_source_item_count, 0);
     assert_eq!(
-        session.represented_quest_confirm_accepts_like_cpp(),
+        rep_quest_confirm_accepts(&session),
         &[RepresentedQuestConfirmAcceptLikeCpp {
             receiver_guid: Some(receiver_guid),
             sender_guid_before_clear: sender_guid,

@@ -60,9 +60,6 @@ pub(crate) fn void_withdrawal_post_store_item_values_update_like_cpp(
     })
 }
 
-#[cfg(test)]
-pub(crate) use wow_world_core::session::player_class_mask_for_transmog_like_cpp;
-
 impl WorldSession {
     pub fn set_shield_block_regular_game_table(
         &mut self,

@@ -601,10 +601,7 @@ async fn quest_giver_choose_reward_removes_timed_quest_before_rewards_like_cpp()
     )
     .await;
 
-    assert_eq!(
-        session.represented_timed_quest_removals_like_cpp(),
-        &[quest_id]
-    );
+    assert_eq!(rep_timed_quest_removals(&session), &[quest_id]);
     assert!(
         !session
             .quest_state
@@ -648,11 +645,7 @@ async fn quest_giver_choose_reward_non_timed_quest_records_no_timed_removal_like
     )
     .await;
 
-    assert!(
-        session
-            .represented_timed_quest_removals_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_timed_quest_removals(&session).is_empty());
     assert!(
         !session
             .quest_state
@@ -724,10 +717,7 @@ async fn quest_giver_choose_reward_emits_reward_skill_fields_like_cpp() {
     assert_ne!(published.change_mask(), 0);
     drop(manager);
 
-    assert_eq!(
-        session.represented_quest_reward_skill_updates_like_cpp(),
-        &[(333, 5)]
-    );
+    assert_eq!(rep_quest_reward_skill_updates(&session), &[(333, 5)]);
     let complete = send_rx.try_recv().unwrap();
     assert_eq!(
         wow_packet::WorldPacket::from_bytes(&complete).server_opcode(),
@@ -776,7 +766,7 @@ async fn quest_giver_choose_reward_records_title_and_talent_rewards_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_titles_like_cpp(),
+        rep_quest_reward_titles(&session),
         &[RepresentedQuestRewardTitleLikeCpp {
             quest_id,
             title_id: 77,
@@ -785,7 +775,7 @@ async fn quest_giver_choose_reward_records_title_and_talent_rewards_like_cpp() {
         }]
     );
     assert_eq!(
-        session.represented_quest_reward_talent_points_like_cpp(),
+        rep_quest_reward_talent_points(&session),
         &[RepresentedQuestRewardTalentPointsLikeCpp {
             quest_id,
             points: 3,
@@ -829,7 +819,7 @@ async fn quest_giver_choose_reward_records_reward_mail_sender_entry_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_quest_reward_mails_like_cpp(),
+        rep_quest_reward_mails(&session),
         &[RepresentedQuestRewardMailLikeCpp {
             quest_id,
             mail_template_id: 55,

@@ -9,6 +9,9 @@ use crate::handlers::test_support::session_helpers::{
     set_player_map_pos,
 };
 use crate::handlers::test_support::session_helpers::{
+    make_inv_item_obj, rep_item_set_spell_events, session_inv_item_objs, update_inv_item_obj,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels, session_player_health,
     set_rep_item_level_caps, set_rep_using_pvp_item_levels, set_session_player_health,
     update_rep_item_level_area_scaling,
@@ -48,7 +51,7 @@ fn inventory_swap_effects_non_equipment_remove_duration_and_tradeable_refs() {
         30_180,
         InventoryType::NonEquip,
     );
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_expiration(300);
         item.set_soulbound_tradeable([guid]);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
@@ -129,7 +132,7 @@ fn inventory_swap_effects_equipment_records_mods_and_clears_enchantment() {
         30_181,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
@@ -203,7 +206,7 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
         30_182,
         InventoryType::Chest,
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_max_durability(40);
         item.set_durability(0);
     });
@@ -219,7 +222,7 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
             .has_item_flag2(ItemFieldFlags2::EQUIPPED)
     );
     assert_eq!(
-        session.represented_item_set_spell_events_like_cpp(),
+        rep_item_set_spell_events(&session),
         &[RepresentedItemSetSpellEventLikeCpp {
             item_set_id: 718,
             spell_entry_id: 38,
@@ -237,11 +240,7 @@ fn inventory_swap_effects_broken_item_skips_mods_but_sets_equipped() {
     ));
     assert!(rep_item_mod_reapply_events(&session).is_empty());
     assert_eq!(
-        session
-            .represented_item_set_spell_events_like_cpp()
-            .last()
-            .unwrap()
-            .apply,
+        rep_item_set_spell_events(&session).last().unwrap().apply,
         false
     );
 }
@@ -272,7 +271,7 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         30_183,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_item_flag2(ItemFieldFlags2::EQUIPPED);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
@@ -299,12 +298,9 @@ fn inventory_swap_effects_stale_owner_does_not_mutate_fixture_or_replacement() {
         EQUIPMENT_SLOT_MAINHAND,
         item_guid
     ));
-    assert!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
-            .has_item_flag2(ItemFieldFlags2::EQUIPPED)
-    );
+    assert!(session_inv_item_objs(&session)[&item_guid].has_item_flag2(ItemFieldFlags2::EQUIPPED));
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&item_guid]
+        session_inv_item_objs(&session)[&item_guid]
             .data()
             .enchantments[EnchantmentSlot::EnhancementTemporary as usize]
             .id,
@@ -645,7 +641,7 @@ fn represented_item_level_area_scaling_skips_broken_item_mods_like_cpp() {
         item_id,
         InventoryType::Chest,
     );
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_max_durability(40);
         item.set_durability(0);
     });
@@ -1204,7 +1200,8 @@ fn represented_condition_total_avg_item_level_skips_socketed_gem_limit_candidate
         },
     ])));
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut equipped_chest = session.make_inventory_item_object(
+    let mut equipped_chest = make_inv_item_obj(
+        &session,
         equipped_chest_guid,
         equipped_chest_item_id,
         owner,
@@ -1230,7 +1227,8 @@ fn represented_condition_total_avg_item_level_skips_socketed_gem_limit_candidate
         },
     );
 
-    let mut candidate_chest = session.make_inventory_item_object(
+    let mut candidate_chest = make_inv_item_obj(
+        &session,
         rejected_chest_guid,
         rejected_chest_item_id,
         owner,

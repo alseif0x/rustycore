@@ -560,14 +560,12 @@ async fn auto_equip_item_slot_commit_failure_does_not_apply_item_mods_like_cpp()
     .await;
 
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base[0],
+        rep_item_bonus_state(&session).stats_base[0],
         0,
         "item mods must remain unchanged until the inventory transaction commits"
     );
     assert!(
-        session
-            .represented_item_set_spell_events_like_cpp()
-            .is_empty(),
+        rep_item_set_spell_events(&session).is_empty(),
         "set-bonus events must not be exposed after a failed commit"
     );
     assert_eq!(
@@ -600,7 +598,8 @@ fn direct_inventory_move_from_equipment_removes_represented_item_mods_like_cpp()
             inventory_type: Some(InventoryType::Weapon as u8),
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         entry_id,
         player_guid,
@@ -611,25 +610,24 @@ fn direct_inventory_move_from_equipment_removes_represented_item_mods_like_cpp()
     );
     insert_inv_item_obj(&mut session, item);
     assert_eq!(
-        session.move_represented_direct_inventory_item_with_item_mods_like_cpp(
+        move_rep_direct_inv_item_with_mods(
+            &mut session,
             INVENTORY_SLOT_ITEM_START,
             EQUIPMENT_SLOT_MAINHAND
         ),
         Some(true)
     );
+    assert_eq!(rep_item_bonus_state(&session).stats_base[0], 9);
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base[0],
-        9
-    );
-    assert_eq!(
-        session.move_represented_direct_inventory_item_with_item_mods_like_cpp(
+        move_rep_direct_inv_item_with_mods(
+            &mut session,
             EQUIPMENT_SLOT_MAINHAND,
             INVENTORY_SLOT_ITEM_START
         ),
         Some(true)
     );
     assert_eq!(
-        session.represented_item_bonus_state_like_cpp().stats_base[0],
+        rep_item_bonus_state(&session).stats_base[0],
         0,
         "C++ RemoveItem calls _ApplyItemMods(..., false) before taking equipped items out of storage"
     );
@@ -913,7 +911,7 @@ fn child_equip_plan_targets_db2_slot_before_parent_moves_like_cpp() {
         78,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(parent_guid);
     });
@@ -970,7 +968,7 @@ fn real_swap_plans_child_for_item_entering_source_equipment_slot_like_cpp() {
         87,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(destination_parent_guid);
     });
@@ -1026,7 +1024,7 @@ fn child_equip_plan_preflights_displaced_equipment_storage_like_cpp() {
         80,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(parent_guid);
     });

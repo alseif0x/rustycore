@@ -3,6 +3,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::canonical_effective_combat_stats;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -56,7 +57,8 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
         )],
         [],
     )));
-    let weapon = session.make_inventory_item_object(
+    let weapon = make_inv_item_obj(
+        &session,
         weapon_guid,
         weapon_id,
         player_guid,
@@ -255,7 +257,8 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
             InventoryType::WeaponOffhand,
         ),
     ] {
-        let item = session.make_inventory_item_object(
+        let item = make_inv_item_obj(
+            &session,
             guid,
             item_id,
             player_guid,
@@ -512,7 +515,8 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
         },
     ])));
     session.set_state(crate::session::SessionState::LoggedIn);
-    let bow = session.make_inventory_item_object(
+    let bow = make_inv_item_obj(
+        &session,
         bow_guid,
         bow_id,
         player_guid,
@@ -625,7 +629,8 @@ async fn weapon_enchant_damage_adds_flat_and_shaman_totem_scaling_like_cpp() {
             wow_data::SpellItemEnchantmentStore::from_entries([enchantment]),
         ));
         session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
-        let mut item = session.make_inventory_item_object(
+        let mut item = make_inv_item_obj(
+            &session,
             weapon_guid,
             weapon_id,
             player_guid,

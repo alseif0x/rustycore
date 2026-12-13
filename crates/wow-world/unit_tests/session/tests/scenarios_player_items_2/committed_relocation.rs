@@ -6,6 +6,7 @@ use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
     set_player_map_pos,
 };
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, session_inv_item_objs};
 
 #[test]
 fn committed_relocation_same_position_and_occupied_destination_preserve_both_items() {
@@ -123,7 +124,7 @@ fn committed_relocation_stale_same_guid_owner_rejects_available_fixture_source()
         1
     ));
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&source].slot(),
+        session_inv_item_objs(&session)[&source].slot(),
         INVENTORY_SLOT_ITEM_START
     );
     assert_eq!(
@@ -213,8 +214,7 @@ fn committed_relocation_moves_native_bag_and_child_cached_bag_slot() {
         30_211,
         InventoryType::Bag,
     );
-    let mut item =
-        session.make_inventory_item_object(child, 30_212, owner, 1, 0, ItemContext::None, 2);
+    let mut item = make_inv_item_obj(&session, child, 30_212, owner, 1, 0, ItemContext::None, 2);
     item.set_container_guid_and_slot(bag, INVENTORY_SLOT_BAG_START);
     insert_inv_item_obj(&mut session, item);
     let _ = mutate_canonical_player(&session, |player| {

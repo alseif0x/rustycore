@@ -2,8 +2,9 @@
 //!
 //! Separated from mod.rs under #709.
 
-use super::session_shim_helpers_4::install_session_realm_send_channel;
+use super::session_helpers::make_inv_item_obj;
 use super::session_helpers::set_player_faction_template;
+use super::session_shim_helpers_4::install_session_realm_send_channel;
 use super::*;
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
@@ -519,7 +520,8 @@ pub(crate) fn insert_trade_test_item(
             inventory_type: None,
         },
     );
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        session,
         item_guid,
         entry_id,
         owner_guid,

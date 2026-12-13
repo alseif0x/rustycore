@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::{
     acct_heirloom_bonus, acct_heirloom_rows, rep_bpet_active_level_criteria,
     rep_bpet_level_criteria, set_player_level, set_rep_bpet_xp_per_level,
 };
+use crate::handlers::test_support::session_helpers::{bpet_summon_toggle, rep_spell_trait_def_ids};
 use crate::handlers::test_support::session_helpers::{
     load_rep_acct_heirlooms, mutate_canonical_player,
 };
@@ -323,9 +324,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         "a fresh character load cannot retain the previous C++ Player's runtime override edges"
     );
     assert!(
-        session
-            .represented_spell_trait_definition_ids_like_cpp()
-            .is_empty(),
+        rep_spell_trait_def_ids(&session).is_empty(),
         "a fresh character load cannot retain the previous C++ PlayerSpell trait IDs"
     );
     assert_eq!(
@@ -354,11 +353,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
             .all(|spell| spell.trait_definition_id.is_none())
     );
     assert!(wow_world_spell::represented_override_spells_like_cpp(&session).is_empty());
-    assert!(
-        session
-            .represented_spell_trait_definition_ids_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_spell_trait_def_ids(&session).is_empty());
 
     set_known_spells(&mut session, vec![100]);
     assert_eq!(
@@ -667,7 +662,7 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
     );
     session.send_battle_pet_journal_lock_status_like_cpp().await;
     let _ = drain_server_packet_bytes(&send_rx);
-    assert!(session.battle_pet_summon_toggle_like_cpp(pet_guid));
+    assert!(bpet_summon_toggle(&mut session, pet_guid));
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(

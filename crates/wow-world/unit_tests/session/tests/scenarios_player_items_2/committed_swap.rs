@@ -6,6 +6,7 @@ use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
     set_player_map_pos,
 };
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, session_inv_item_objs};
 
 #[test]
 fn committed_swap_exchanges_top_level_items_and_object_containers_without_packets() {
@@ -109,7 +110,8 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
             2,
         ),
     ] {
-        let mut item = session.make_inventory_item_object(
+        let mut item = make_inv_item_obj(
+            &session,
             guid,
             30_194,
             owner,
@@ -282,11 +284,11 @@ fn committed_swap_stale_same_guid_owner_does_not_use_fixture_or_replacement() {
         INVENTORY_SLOT_ITEM_START + 1
     ));
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&source].slot(),
+        session_inv_item_objs(&session)[&source].slot(),
         INVENTORY_SLOT_ITEM_START
     );
     assert_eq!(
-        session.inventory_item_objects_like_cpp()[&destination].slot(),
+        session_inv_item_objs(&session)[&destination].slot(),
         INVENTORY_SLOT_ITEM_START + 1
     );
     assert_eq!(

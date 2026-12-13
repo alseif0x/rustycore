@@ -34,7 +34,7 @@ fn child_equip_plan_rejects_displacement_when_parent_started_equipped_like_cpp()
         83,
         InventoryType::Weapon,
     );
-    session.update_inventory_item_object_like_cpp(child_guid, |child| {
+    update_inv_item_obj(&mut session, child_guid, |child| {
         child.set_item_flag(ItemFieldFlags::CHILD);
         child.set_creator(parent_guid);
     });
@@ -74,7 +74,8 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
             inventory_type: Some(InventoryType::Bag as u8),
         },
     );
-    let bag = session.make_inventory_item_object(
+    let bag = make_inv_item_obj(
+        &session,
         bag_guid,
         600,
         player_guid,
@@ -84,7 +85,8 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
         INVENTORY_SLOT_ITEM_START,
     );
     insert_inv_item_obj(&mut session, bag.clone());
-    let mut child = session.make_inventory_item_object(
+    let mut child = make_inv_item_obj(
+        &session,
         child_guid,
         700,
         player_guid,
@@ -113,16 +115,8 @@ async fn recursive_destroy_commit_failure_keeps_bag_and_children_like_cpp() {
         )
         .await
     );
-    assert!(
-        session
-            .inventory_item_objects_like_cpp()
-            .contains_key(&bag_guid)
-    );
-    assert!(
-        session
-            .inventory_item_objects_like_cpp()
-            .contains_key(&child_guid)
-    );
+    assert!(session_inv_item_objs(&session).contains_key(&bag_guid));
+    assert!(session_inv_item_objs(&session).contains_key(&child_guid));
     assert_eq!(
         inventory_failure_result(&send_rx.try_recv().expect("transaction failure packet")),
         InventoryResult::InternalBagError as i32
@@ -328,11 +322,11 @@ fn bank_merge_refreshes_destination_enchant_timer_without_item_duration_like_cpp
         7_081,
         8,
     );
-    session.update_inventory_item_object_like_cpp(destination_guid, |item| {
+    update_inv_item_obj(&mut session, destination_guid, |item| {
         item.set_expiration(300);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 940, 12_000, 1);
     });
-    let mut tracked_item = session.inventory_item_objects_like_cpp()[&destination_guid].clone();
+    let mut tracked_item = session_inv_item_objs(&session)[&destination_guid].clone();
     mutate_canonical_player(&session, |player| {
         player.add_enchantment_duration(
             &mut tracked_item,
@@ -489,7 +483,7 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
             ),
         ]),
     ));
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_item_flag2(wow_constants::ItemFieldFlags2::EQUIPPED);
         item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 930, 4_000, 2);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 931, 3_000, 1);

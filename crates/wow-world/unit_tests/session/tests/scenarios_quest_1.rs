@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
 use crate::handlers::test_support::session_helpers::set_player_level;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_quest_reward_talent_points, notify_game_event_quest_complete,
+};
+use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, remove_current_player_from_map, rep_xp_rest_bonus,
     rep_xp_rest_info_changed_since, rep_xp_rest_state, set_player_map_pos,
 };
@@ -15,7 +18,7 @@ use crate::handlers::test_support::session_helpers::{
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    let outcome = session.notify_game_event_quest_complete_like_cpp(42).await;
+    let outcome = notify_game_event_quest_complete(&mut session, 42).await;
 
     assert_eq!(
         outcome,
@@ -46,9 +49,7 @@ async fn game_event_quest_complete_notify_sends_command_and_receives_response_li
             .expect("response sent");
     });
 
-    let outcome = session
-        .notify_game_event_quest_complete_like_cpp(1234)
-        .await;
+    let outcome = notify_game_event_quest_complete(&mut session, 1234).await;
     responder.await.expect("responder task completed");
 
     match outcome {
@@ -69,7 +70,7 @@ async fn game_event_quest_complete_notify_reports_send_failed_like_cpp() {
     drop(command_rx);
     session.set_game_event_quest_complete_sender_like_cpp(command_tx);
 
-    let outcome = session.notify_game_event_quest_complete_like_cpp(77).await;
+    let outcome = notify_game_event_quest_complete(&mut session, 77).await;
 
     assert_eq!(
         outcome,
@@ -82,7 +83,7 @@ async fn game_event_quest_complete_notify_reports_timeout_like_cpp() {
     let (command_tx, command_rx) = flume::bounded(1);
     session.set_game_event_quest_complete_sender_like_cpp(command_tx);
 
-    let outcome = session.notify_game_event_quest_complete_like_cpp(88).await;
+    let outcome = notify_game_event_quest_complete(&mut session, 88).await;
 
     assert_eq!(
         outcome,
@@ -102,7 +103,7 @@ async fn game_event_quest_complete_notify_reports_response_channel_closed_like_c
         drop(command.response_tx);
     });
 
-    let outcome = session.notify_game_event_quest_complete_like_cpp(99).await;
+    let outcome = notify_game_event_quest_complete(&mut session, 99).await;
     closer.await.expect("closer task completed");
 
     assert_eq!(
@@ -227,7 +228,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.add_represented_quest_reward_talent_points_like_cpp(10_001, 2));
+    assert!(add_rep_quest_reward_talent_points(&mut session, 10_001, 2));
     assert_eq!(
         session.represented_quest_rewarded_talent_points_like_cpp(),
         Some(2)
@@ -241,7 +242,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(session.add_represented_quest_reward_talent_points_like_cpp(10_002, 3));
+    assert!(add_rep_quest_reward_talent_points(&mut session, 10_002, 3));
     assert_eq!(
         session.represented_quest_rewarded_talent_points_like_cpp(),
         Some(5)
@@ -263,7 +264,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
         session.represented_quest_rewarded_talent_points_like_cpp(),
         None
     );
-    assert!(!session.add_represented_quest_reward_talent_points_like_cpp(10_003, 7));
+    assert!(!add_rep_quest_reward_talent_points(&mut session, 10_003, 7));
     assert_eq!(
         canonical
             .lock()

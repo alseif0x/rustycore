@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
@@ -315,7 +316,8 @@ fn represented_condition_total_avg_item_level_counts_contained_items_for_max_cou
         InventoryType::Bag,
     );
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut contained_chest = session.make_inventory_item_object(
+    let mut contained_chest = make_inv_item_obj(
+        &session,
         contained_chest_guid,
         limited_chest_item_id,
         owner,
@@ -326,7 +328,8 @@ fn represented_condition_total_avg_item_level_counts_contained_items_for_max_cou
     );
     contained_chest.set_container_guid_and_slot(bag_guid, 0);
     insert_inv_item_obj(&mut session, contained_chest);
-    let mut second_contained_chest = session.make_inventory_item_object(
+    let mut second_contained_chest = make_inv_item_obj(
+        &session,
         second_contained_chest_guid,
         limited_chest_item_id,
         owner,
@@ -449,7 +452,8 @@ fn represented_condition_total_avg_item_level_uses_represented_bag_contents_like
         InventoryType::Bag,
     );
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut contained_chest = session.make_inventory_item_object(
+    let mut contained_chest = make_inv_item_obj(
+        &session,
         contained_chest_guid,
         contained_chest_item_id,
         owner,
@@ -671,7 +675,8 @@ fn represented_condition_total_avg_item_level_uses_represented_bank_bag_contents
         InventoryType::Bag,
     );
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut contained_chest = session.make_inventory_item_object(
+    let mut contained_chest = make_inv_item_obj(
+        &session,
         contained_chest_guid,
         contained_chest_item_id,
         owner,
@@ -794,7 +799,8 @@ fn represented_condition_total_avg_item_level_uses_represented_reagent_bank_cont
         InventoryType::Bag,
     );
     let owner = session.player_guid().unwrap_or(ObjectGuid::EMPTY);
-    let mut contained_chest = session.make_inventory_item_object(
+    let mut contained_chest = make_inv_item_obj(
+        &session,
         contained_chest_guid,
         contained_chest_item_id,
         owner,

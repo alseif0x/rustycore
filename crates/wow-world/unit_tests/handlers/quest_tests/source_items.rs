@@ -1,6 +1,6 @@
 //! Item and inventory fixtures shared by quest source-item scenarios.
 
-use super::{insert_inv_item, insert_inv_item_obj, quest_template};
+use super::{insert_inv_item, insert_inv_item_obj, make_inv_item_obj, quest_template};
 use crate::session::{InventoryItem, WorldSession};
 use std::sync::Arc;
 use wow_constants::{InventoryType, ItemBondingType, ItemClass, ItemContext};
@@ -206,7 +206,8 @@ pub(crate) fn insert_direct_inventory_item(
         inventory_type: None,
     };
     insert_inv_item(session, slot, inv_item);
-    let item = session.make_inventory_item_object(
+    let item = make_inv_item_obj(
+        &session,
         item_guid,
         entry,
         player_guid,

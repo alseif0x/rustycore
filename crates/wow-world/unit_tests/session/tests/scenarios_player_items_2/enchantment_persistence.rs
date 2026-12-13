@@ -5,6 +5,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, remove_current_player_from_map, set_player_map_pos,
 };
+use crate::handlers::test_support::session_helpers::{session_inv_item_objs, update_inv_item_obj};
 
 fn entry(
     id: u32,
@@ -40,7 +41,7 @@ fn enchantment_persistence_missing_catalog_zeros_fields_without_clearing_live_it
         30_220,
         InventoryType::NonEquip,
     );
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 940, 3_000, 2);
     });
     let before = resolved_inv_item_obj(&session, guid)
@@ -99,7 +100,7 @@ fn enchantment_persistence_selected_reads_canonical_duration_and_item_fallback_w
             entry(943, wow_constants::SpellItemEnchantmentFlags::empty()),
         ]),
     ));
-    session.update_inventory_item_object_like_cpp(guid, |item| {
+    update_inv_item_obj(&mut session, guid, |item| {
         item.set_enchantment(EnchantmentSlot::EnhancementPermanent, 940, 4_000, 2);
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 941, 3_000, 1);
         item.set_enchantment(EnchantmentSlot::Property0, 942, 2_000, 3);
@@ -186,11 +187,7 @@ fn enchantment_persistence_stale_same_guid_owner_does_not_read_available_fixture
         .unwrap();
     let _ = drain_server_opcodes(&send_rx);
     assert!(inv_remove_enchant_persistence(&session, guid, false).is_none());
-    assert!(
-        session
-            .inventory_item_objects_like_cpp()
-            .contains_key(&guid)
-    );
+    assert!(session_inv_item_objs(&session).contains_key(&guid));
     assert_eq!(
         canonical
             .lock()

@@ -8,6 +8,7 @@
 //! reagents, category cooldowns, spell charges, and GCD persistence guard.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::make_inv_item_obj;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
@@ -932,7 +933,8 @@ async fn client_reagents_prepare_reject_launch_debit_midcast_removal_and_no_reag
             inventory_type: Some(wow_constants::InventoryType::NonEquip as u8),
         },
     );
-    let stack_one = session.make_inventory_item_object(
+    let stack_one = make_inv_item_obj(
+        &session,
         reagent_guid,
         REAGENT_ITEM_ENTRY,
         player_guid,

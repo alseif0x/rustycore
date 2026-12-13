@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 
 const INEBRIATE_TEST_SPELL: i32 = 61_052;
@@ -19,7 +20,8 @@ fn install_cast_item(session: &mut WorldSession, guid_counter: i64, count: u32) 
             inventory_type: None,
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         guid,
         CAST_ITEM,
         owner,
@@ -408,7 +410,7 @@ fn application_take_cast_item_preserves_only_live_provenance_and_reports_unavail
     assert_eq!(cast_item_count(&session, cast_item_guid), 1);
 
     set_cast_item_effect_charges(&mut session, 1);
-    session.update_inventory_item_object_like_cpp(cast_item_guid, |item| {
+    update_inv_item_obj(&mut session, cast_item_guid, |item| {
         item.set_spell_charges(0, 2);
     });
     let non_expendable = cast_item_metadata(cast_item_guid);

@@ -8,6 +8,7 @@ use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, load_rep_glyph_row, load_rep_talent_row, mark_rep_glyphs_loaded,
     mutate_canonical_player,
 };
+use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_inv_item_obj};
 use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
@@ -581,7 +582,8 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
             inventory_type: Some(InventoryType::Chest as u8),
         },
     );
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         700,
         player_guid,
@@ -613,7 +615,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
         "C++ EnchantmentFitsRequirements counts SocketedGem rows and does not gate them on GetSocketColor(0)"
     );
 
-    session.update_inventory_item_object_like_cpp(item_guid, |item| {
+    update_inv_item_obj(&mut session, item_guid, |item| {
         item.set_gems(vec![SocketedGem {
             item_id: 800,
             context: 0,
@@ -671,7 +673,8 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
         },
     ])));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         705,
         player_guid,

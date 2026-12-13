@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_currency_quest_reward;
 use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
 use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
@@ -351,14 +352,14 @@ async fn currency_tracking_event_objective_auto_rewards_like_cpp() {
     session.set_currency_types_store(Arc::new(wow_data::CurrencyTypesStore::from_entries([
         currency_entry(currency_id),
     ])));
-    session
-        .add_currency_quest_reward_like_cpp(
-            currency_id,
-            100,
-            CurrencyGainSourceLikeCpp::QuestReward,
-        )
-        .expect("currency store")
-        .expect("currency gain");
+    add_currency_quest_reward(
+        &mut session,
+        currency_id,
+        100,
+        CurrencyGainSourceLikeCpp::QuestReward,
+    )
+    .expect("currency store")
+    .expect("currency gain");
     session.set_player_guid(Some(player_guid));
     session.set_quest_store(Arc::new(wow_data::quest::QuestStore::from_quests_like_cpp(
         [quest],

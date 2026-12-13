@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
+    apply_rep_item_set_aura_refresh_events, make_inv_item_obj, rep_item_bonus_actions,
+};
+use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, set_rep_shapeshift_form,
 };
 
@@ -53,7 +56,7 @@ fn represented_item_set_aura_refresh_materializes_remove_then_apply_like_cpp() {
 
     assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
-        session.apply_represented_item_set_aura_refresh_events_like_cpp(false),
+        apply_rep_item_set_aura_refresh_events(&mut session, false),
         2
     );
     assert_eq!(
@@ -121,7 +124,7 @@ fn represented_item_set_aura_refresh_form_change_does_not_duplicate_active_aura_
 
     assert!(record_set_item(&mut session, item_guid, true));
     assert_eq!(
-        session.apply_represented_item_set_aura_refresh_events_like_cpp(true),
+        apply_rep_item_set_aura_refresh_events(&mut session, true),
         1
     );
     assert_eq!(
@@ -272,7 +275,8 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
     );
     session.set_spell_store(Arc::new(spell_store));
 
-    let mut item = session.make_inventory_item_object(
+    let mut item = make_inv_item_obj(
+        &session,
         item_guid,
         702,
         player_guid,
@@ -296,7 +300,7 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
     assert!(outcome.unrepresented_effect_actions.is_empty());
     assert!(!outcome.send_stat_update);
     assert_eq!(
-        session.represented_item_bonus_actions_like_cpp(),
+        rep_item_bonus_actions(&session),
         outcome.effect_actions.as_slice()
     );
     let visible_auras =

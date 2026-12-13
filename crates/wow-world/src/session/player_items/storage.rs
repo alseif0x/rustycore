@@ -49,7 +49,3 @@ impl crate::session::InventoryCxRef<'_> {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/storage/f3_shims.rs"]
-mod f3_shims;
