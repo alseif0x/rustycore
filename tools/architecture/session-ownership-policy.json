@@ -23875,7 +23875,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "ApplyLootMoneyLikeCppCommand",
           "visibility": "pub",
           "cfg": [],
@@ -24379,7 +24379,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "LootRollCommandIdentityLikeCpp",
           "visibility": "pub",
           "cfg": [],
@@ -24428,7 +24428,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "LootRollStoreWinnerCommand",
           "visibility": "pub",
           "cfg": [],
@@ -24498,7 +24498,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "LootRollVoteCommand",
           "visibility": "pub",
           "cfg": [],
@@ -24554,7 +24554,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "MasterLootGiveCommand",
           "visibility": "pub",
           "cfg": [],
@@ -24624,7 +24624,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "MasterLootGiveResult",
           "visibility": "pub",
           "cfg": [],
@@ -24667,7 +24667,7 @@
       },
       {
         "definition": {
-          "module": "crate::session::mailbox::protocol",
+          "module": "crate::session::mailbox::protocol::loot_commands",
           "name": "NotifyLootMoneyRemovedLikeCppCommand",
           "visibility": "pub",
           "cfg": [],
@@ -26135,7 +26135,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "ApplyLootMoneyLikeCppCommand",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
@@ -26207,7 +26207,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "LootRollCommandIdentityLikeCpp",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
@@ -26215,7 +26215,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "LootRollStoreWinnerCommand",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
@@ -26223,7 +26223,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "LootRollVoteCommand",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
@@ -26231,7 +26231,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "MasterLootGiveCommand",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
@@ -26239,7 +26239,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "MasterLootGiveResult",
         "kind": "derive",
         "fingerprint": "derive (Clone , Copy , Debug , PartialEq , Eq)",
@@ -26247,7 +26247,7 @@
         "source_class": "production"
       },
       {
-        "module": "crate::session::mailbox::protocol",
+        "module": "crate::session::mailbox::protocol::loot_commands",
         "target": "NotifyLootMoneyRemovedLikeCppCommand",
         "kind": "derive",
         "fingerprint": "derive (Clone , Debug)",
