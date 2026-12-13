@@ -891,7 +891,7 @@ fn world_update_registry_cost_with_zero_and_one_trivial_module() {
         let start = std::time::Instant::now();
         for tick in 1..=TICKS {
             if registry.handles(HookFamily::World) {
-                std::hint::black_box(
+                let _ = std::hint::black_box(
                     registry.dispatch_world_update_timed(&WorldUpdateSnapshot::new(10, tick)),
                 );
             }

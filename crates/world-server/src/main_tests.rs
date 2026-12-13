@@ -1476,36 +1476,6 @@ fn add_canonical_test_creature_on_map_like_cpp(
         .unwrap();
 }
 
-fn mirror_canonical_melee_test_creature_like_cpp(
-    canonical: &wow_world::SharedCanonicalMapManager,
-    guid: ObjectGuid,
-    map_id: u32,
-    instance_id: u32,
-) -> wow_entities::Creature {
-    let mut creature = canonical
-        .lock()
-        .unwrap()
-        .find_map(map_id, instance_id)
-        .unwrap()
-        .map()
-        .with_creature_like_cpp(guid, Clone::clone)
-        .expect("canonical test creature");
-    creature.set_ai_home_position(creature.position());
-    creature.set_ai_identity_runtime(100, 14, 0, 0);
-    creature
-        .unit_mut()
-        .set_weapon_damage(wow_constants::WeaponAttackType::BaseAttack, 3.0, 5.0);
-    {
-        let ai = creature.ai_ownership_mut();
-        ai.aggro_radius = 20.0;
-        ai.min_damage = 3;
-        ai.max_damage = 5;
-    }
-    let create_data = wow_world::creature_projection::creature_create_data_like_cpp(&creature);
-    wow_world::creature_projection::install_creature_runtime_like_cpp(&mut creature, &create_data);
-    creature
-}
-
 #[path = "main_tests/scenarios_1.rs"]
 mod scenarios_1;
 #[path = "main_tests/scenarios_10.rs"]

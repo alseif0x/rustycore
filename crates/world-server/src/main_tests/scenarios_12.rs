@@ -88,7 +88,7 @@ fn collect_legacy_creature_aggro_candidates_uses_living_in_world_players_like_cp
     let in_world = ObjectGuid::create_player(1, 64);
     let not_in_world = ObjectGuid::create_player(1, 65);
     let dead_in_world = ObjectGuid::create_player(1, 66);
-    let (mut in_world_info, _) =
+    let (in_world_info, _) =
         make_registry_player_like_cpp(571, 2, Position::new(1.0, 2.0, 3.0, 0.0), true);
     let (not_in_world_info, _) =
         make_registry_player_like_cpp(571, 2, Position::new(9.0, 9.0, 9.0, 0.0), false);

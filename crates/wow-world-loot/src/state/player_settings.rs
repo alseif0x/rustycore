@@ -26,12 +26,6 @@ impl LootState {
         canonical
     }
 
-    #[cfg(test)]
-    pub(crate) fn pass_on_group_loot_like_cpp(&self, hub: HubRef<'_>) -> bool {
-        self.resolved_pass_on_group_loot_like_cpp(hub)
-            .expect("test Player loot preference owner must resolve")
-    }
-
     pub fn loot_specialization_id_like_cpp(&self, hub: HubRef<'_>) -> Option<u32> {
         let canonical = hub
             .core

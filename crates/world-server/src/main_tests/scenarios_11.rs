@@ -904,7 +904,7 @@ fn creature_spell_plan_skips_invisible_observer_but_reaches_victim_like_cpp() {
         Default::default(),
     );
 
-    let (plan, start_bytes, basic_go_bytes, full_go_bytes) =
+    let (plan, start_bytes, basic_go_bytes, _full_go_bytes) =
         make_creature_spell_runtime_plan_like_cpp(victim_guid);
     let plan_delivery = deliver_runtime_plan_like_cpp(&plan, &registry);
     assert_eq!(plan_delivery.events_seen, 1);
