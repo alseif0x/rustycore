@@ -8,8 +8,8 @@
 //! Each one is a named C++ member function over one field, and each was reached
 //! here by opening the Player's gameplay state from the session instead.
 
-use crate::{Player, PlayerHomebindLikeCpp};
-use wow_core::ObjectGuid;
+use super::*;
+use crate::PlayerHomebindLikeCpp;
 
 impl Player {
     /// C++ `Player::SetHomebind` (Player.h:2439).
@@ -37,5 +37,274 @@ impl Player {
     pub fn add_quest_rewarded_talent_points_like_cpp(&mut self, points: u32) {
         let rewarded = &mut self.gameplay_state_mut().quest_rewarded_talent_points;
         *rewarded = rewarded.saturating_add(points);
+    }
+
+    pub fn player_data_changes_mask(&self) -> &UpdateMask {
+        &self.player_data_changes
+    }
+
+    pub fn active_player_data_changes_mask(&self) -> &UpdateMask {
+        &self.active_player_data_changes
+    }
+
+    pub fn clear_player_data_changes(&mut self) {
+        self.player_data_changes.reset_all();
+        self.reset_quest_log_change_masks_like_cpp();
+    }
+
+    pub fn clear_active_player_data_changes(&mut self) {
+        self.active_player_data_changes.reset_all();
+        self.rest_info_change_masks = [0; 2];
+        self.active_data.self_res_spells_update_mask =
+            Some(vec![0; self.active_data.self_res_spells.len().div_ceil(32)]);
+    }
+
+    pub fn clear_data_changes(&mut self) {
+        self.clear_player_data_changes();
+        self.clear_active_player_data_changes();
+        self.unit.clear_unit_data_changes();
+        self.unit.world_mut().object_mut().clear_update_mask(false);
+    }
+
+    pub fn set_selection(&mut self, guid: ObjectGuid) {
+        self.unit.set_target(guid);
+    }
+
+    pub const fn inebriation_like_cpp(&self) -> u8 {
+        self.data.inebriation
+    }
+
+    pub fn set_inebriation_like_cpp(&mut self, value: u8) {
+        self.set_player_u8(PLAYER_DATA_INEBRIATION_BIT, value.min(100), |data| {
+            &mut data.inebriation
+        });
+    }
+
+    pub fn set_player_flag(&mut self, flag: u32) {
+        self.replace_all_player_flags(self.data.player_flags | flag);
+    }
+
+    pub fn remove_player_flag(&mut self, flag: u32) {
+        self.replace_all_player_flags(self.data.player_flags & !flag);
+    }
+
+    pub fn has_player_flag(&self, flag: u32) -> bool {
+        (self.data.player_flags & flag) != 0
+    }
+
+    pub fn set_player_flag_ex(&mut self, flag: u32) {
+        self.replace_all_player_flags_ex(self.data.player_flags_ex | flag);
+    }
+
+    pub fn remove_player_flag_ex(&mut self, flag: u32) {
+        self.replace_all_player_flags_ex(self.data.player_flags_ex & !flag);
+    }
+
+    pub fn has_player_flag_ex(&self, flag: u32) -> bool {
+        (self.data.player_flags_ex & flag) != 0
+    }
+
+    pub fn set_primary_specialization(&mut self, spec: u32) {
+        self.set_player_u32(PLAYER_DATA_CURRENT_SPEC_ID_BIT, spec, |data| {
+            &mut data.current_spec_id
+        });
+    }
+
+    pub fn set_farsight_object_like_cpp(&mut self, guid: ObjectGuid) {
+        self.set_active_guid(ACTIVE_PLAYER_DATA_FARSIGHT_OBJECT_BIT, guid, |data| {
+            &mut data.farsight_object
+        });
+        self.unit_mut()
+            .set_seer_can_always_see_target_guid_like_cpp(guid);
+    }
+
+    pub fn set_honor_like_cpp(&mut self, honor: i32) {
+        self.set_active_i32_in_section(
+            ACTIVE_PLAYER_DATA_HONOR_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_HONOR_BIT,
+            honor,
+            |data| &mut data.honor,
+        );
+    }
+
+    pub fn set_free_primary_professions(&mut self, points: u16) {
+        self.set_active_i32(
+            ACTIVE_PLAYER_DATA_CHARACTER_POINTS_BIT,
+            i32::from(points),
+            |data| &mut data.character_points,
+        );
+    }
+
+    /// Set C++ `UF::ActivePlayerData::CharacterPoints` without narrowing the
+    /// signed update-field value used by talent initialization.
+    pub fn set_character_points_like_cpp(&mut self, points: i32) {
+        self.set_active_i32(ACTIVE_PLAYER_DATA_CHARACTER_POINTS_BIT, points, |data| {
+            &mut data.character_points
+        });
+    }
+
+    pub fn changed_object_type_mask(&self, include_active_player: bool) -> u32 {
+        self.unit.changed_object_type_mask()
+            | if self.player_data_changes.is_any_set() {
+                1 << TYPEID_PLAYER
+            } else {
+                0
+            }
+            | if include_active_player && self.active_player_data_changes.is_any_set() {
+                1 << TYPEID_ACTIVE_PLAYER
+            } else {
+                0
+            }
+    }
+
+    pub(super) fn set_player_u32(
+        &mut self,
+        bit: usize,
+        value: u32,
+        field: impl FnOnce(&mut PlayerDataValues) -> &mut u32,
+    ) {
+        let target = field(&mut self.data);
+        if *target != value {
+            *target = value;
+            self.mark_player_data(bit);
+        }
+    }
+
+    pub(super) fn set_player_i32(
+        &mut self,
+        bit: usize,
+        value: i32,
+        field: impl FnOnce(&mut PlayerDataValues) -> &mut i32,
+    ) {
+        let target = field(&mut self.data);
+        if *target != value {
+            *target = value;
+            self.mark_player_data(bit);
+        }
+    }
+
+    pub(super) fn set_player_u8(
+        &mut self,
+        bit: usize,
+        value: u8,
+        field: impl FnOnce(&mut PlayerDataValues) -> &mut u8,
+    ) {
+        let target = field(&mut self.data);
+        if *target != value {
+            *target = value;
+            self.mark_player_data(bit);
+        }
+    }
+
+    pub(super) fn set_active_u64(
+        &mut self,
+        bit: usize,
+        value: u64,
+        field: impl FnOnce(&mut ActivePlayerDataValues) -> &mut u64,
+    ) {
+        let target = field(&mut self.active_data);
+        if *target != value {
+            *target = value;
+            self.mark_active_player_data(bit);
+        }
+    }
+
+    pub(super) fn set_active_i32(
+        &mut self,
+        bit: usize,
+        value: i32,
+        field: impl FnOnce(&mut ActivePlayerDataValues) -> &mut i32,
+    ) {
+        let target = field(&mut self.active_data);
+        if *target != value {
+            *target = value;
+            self.mark_active_player_data(bit);
+        }
+    }
+
+    pub(super) fn set_active_i32_in_section(
+        &mut self,
+        parent_bit: usize,
+        bit: usize,
+        value: i32,
+        field: impl FnOnce(&mut ActivePlayerDataValues) -> &mut i32,
+    ) {
+        let target = field(&mut self.active_data);
+        if *target != value {
+            *target = value;
+            self.mark_active_player_data_section(parent_bit, bit);
+        }
+    }
+
+    pub(super) fn set_active_u8(
+        &mut self,
+        bit: usize,
+        value: u8,
+        field: impl FnOnce(&mut ActivePlayerDataValues) -> &mut u8,
+    ) {
+        let target = field(&mut self.active_data);
+        if *target != value {
+            *target = value;
+            self.mark_active_player_data(bit);
+        }
+    }
+
+    pub(super) fn mark_player_data(&mut self, bit: usize) {
+        self.player_data_changes.set(PLAYER_DATA_PARENT_BIT);
+        self.player_data_changes.set(bit);
+        self.unit
+            .world_mut()
+            .object_mut()
+            .add_to_object_update_if_needed();
+    }
+
+    pub(super) fn mark_player_data_array(
+        &mut self,
+        parent_bit: usize,
+        first_element_bit: usize,
+        index: usize,
+    ) {
+        self.player_data_changes.set(parent_bit);
+        self.player_data_changes.set(first_element_bit + index);
+        self.unit
+            .world_mut()
+            .object_mut()
+            .add_to_object_update_if_needed();
+    }
+
+    pub(super) fn mark_active_player_data(&mut self, bit: usize) {
+        self.active_player_data_changes
+            .set(ACTIVE_PLAYER_DATA_PARENT_BIT);
+        self.active_player_data_changes.set(bit);
+        self.unit
+            .world_mut()
+            .object_mut()
+            .add_to_object_update_if_needed();
+    }
+
+    pub(super) fn mark_active_player_data_section(&mut self, parent_bit: usize, bit: usize) {
+        self.active_player_data_changes
+            .set(ACTIVE_PLAYER_DATA_PARENT_BIT);
+        self.active_player_data_changes.set(parent_bit);
+        self.active_player_data_changes.set(bit);
+        self.unit
+            .world_mut()
+            .object_mut()
+            .add_to_object_update_if_needed();
+    }
+
+    pub(super) fn mark_active_player_data_array(
+        &mut self,
+        parent_bit: usize,
+        first_element_bit: usize,
+        index: usize,
+    ) {
+        self.active_player_data_changes.set(parent_bit);
+        self.active_player_data_changes
+            .set(first_element_bit + index);
+        self.unit
+            .world_mut()
+            .object_mut()
+            .add_to_object_update_if_needed();
     }
 }
