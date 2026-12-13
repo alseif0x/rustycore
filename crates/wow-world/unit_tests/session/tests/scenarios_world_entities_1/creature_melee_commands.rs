@@ -53,9 +53,7 @@ async fn apply_creature_melee_damage_command_updates_victim_and_sends_hit_like_c
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(session_player_health(&session), 83);
     let packet = send_rx.try_recv().expect("attacker state update");
@@ -111,9 +109,7 @@ async fn apply_creature_melee_damage_command_syncs_health_without_visible_attack
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(session_player_health(&session), 83);
     let packet = send_rx
@@ -181,9 +177,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
         .try_send(SessionCommand::ApplyCreatureMeleeDamageLikeCpp(command))
         .expect("delayed command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let canonical_after = mutate_canonical_player(&session, |player| {
         (
@@ -264,9 +258,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
             command.clone(),
         ))
         .expect("lethal command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     let attacker_state = send_rx
         .try_recv()
         .expect("the committed lethal hit presents its attacker-state update");
@@ -303,9 +295,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
         .try_send(SessionCommand::ApplyCreatureMeleeDamageLikeCpp(command))
         .expect("replayed command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let canonical_after = mutate_canonical_player(&session, |player| {
         (
@@ -370,9 +360,7 @@ async fn apply_creature_melee_damage_command_defers_lethal_durability_to_native_
         ))
         .expect("lethal command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     // The compatibility command only presents the already committed hit.
     // The awaited native Player death body owns this PvE penalty and its realm
@@ -434,9 +422,7 @@ async fn apply_creature_melee_damage_command_battleground_skips_durability_like_
         ))
         .expect("lethal battleground command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(
         !drain_server_opcodes(&send_rx).contains(&ServerOpcodes::DurabilityDamageDeath),

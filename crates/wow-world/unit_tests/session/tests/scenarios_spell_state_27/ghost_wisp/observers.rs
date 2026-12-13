@@ -85,10 +85,7 @@ pub(super) fn aura_packets(packets: impl IntoIterator<Item = Vec<u8>>) -> Vec<Ve
 }
 
 pub(super) async fn flush_observer(observer: &mut Observer) {
-    observer
-        .session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut observer.session).await;
 }
 
 #[tokio::test]
@@ -302,7 +299,7 @@ async fn coordinated_world_tick_leaves_selected_delta_for_map_owned_delivery() {
     let _ = outgoing(&fixture);
 
     fixture.session.mark_map_phase_coordinated_like_cpp();
-    fixture.session.update(1).await;
+    s14::update(&mut fixture.session, 1).await;
     assert_eq!(
         fixture.session.core.state,
         crate::session::SessionState::LoggedIn,
@@ -368,10 +365,7 @@ async fn coordinated_world_tick_leaves_selected_delta_for_map_owned_delivery() {
             .is_some()
     );
     updates[0].deliver_to_registry(&registry);
-    fixture
-        .session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.session).await;
     flush_observer(&mut observer).await;
 
     let source_packets = aura_packets(outgoing(&fixture));

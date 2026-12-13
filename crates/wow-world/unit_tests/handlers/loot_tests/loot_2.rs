@@ -108,7 +108,7 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!(player_gold(&first), 0);
     assert_eq!(player_gold(&second), 0);
     assert_eq!(
@@ -122,7 +122,7 @@ async fn failed_remote_group_money_transaction_credits_nobody_and_retries_like_c
 
     s12::set_loot_money_res(&mut first, true);
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!(player_gold(&first), 4);
     assert_eq!(player_gold(&second), 4);
     assert_eq!(
@@ -157,7 +157,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
 
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!((player_gold(&first), player_gold(&second)), (0, 0));
     assert_eq!(
         authority
@@ -178,7 +178,7 @@ async fn group_loot_money_worker_requires_and_uses_the_typed_persistence_port_li
         }),
     );
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!((player_gold(&first), player_gold(&second)), (4, 4));
     assert_eq!(calls.load(Ordering::Acquire), 1);
     assert_eq!(
@@ -256,7 +256,7 @@ async fn cancelled_money_waiter_cannot_reopen_a_durable_claim_like_cpp() {
     for _ in 0..4 {
         tokio::task::yield_now().await;
     }
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!(
         authority
             .snapshot_for_player_like_cpp(first_guid)
@@ -355,7 +355,7 @@ async fn money_viewer_opened_during_persistence_receives_coin_removed_like_cpp()
         .open_view_with_snapshot_like_cpp(second_guid, |_, _| ())
         .expect("late viewer opens before the detached worker commits");
     persistence.await.unwrap().unwrap();
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
 
     assert!(authority_committed.load(Ordering::Acquire));
     assert!(
@@ -401,7 +401,7 @@ async fn remote_master_loot_command_transports_and_commits_claim_like_cpp() {
     );
     let target = async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     };
     let (result, ()) = tokio::join!(request, target);
 
@@ -461,7 +461,7 @@ async fn remote_roll_winner_command_transports_and_commits_claim_like_cpp() {
     );
     let target = async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     };
     let (result, ()) = tokio::join!(request, target);
 
@@ -546,7 +546,7 @@ async fn remote_roll_timeout_then_release_fans_out_once_and_finalizes_corpse_lik
     ));
     let mut target = Box::pin(async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     });
     let result = tokio::select! {
         result = &mut request => result,

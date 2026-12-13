@@ -208,7 +208,7 @@ async fn selected_debuff_attributes_override_positive_effect_amounts_for_initial
     cast_sickness(&mut session, player_guid, 50_103)
         .await
         .expect("selected sickness cast completes");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert_eq!(
         canonical_creature_threat(&session, creature_guid, player_guid),
@@ -236,7 +236,7 @@ async fn selected_positive_polarity_forwards_initial_threat_to_assisting_creatur
     cast_sickness(&mut session, player_guid, 50_203)
         .await
         .expect("selected sickness cast completes");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert_eq!(
         canonical_creature_threat(&session, creature_guid, player_guid),
@@ -294,7 +294,7 @@ async fn selected_helpful_threat_attribute_follows_zero_to_three_fallback() {
     cast_sickness(&mut session, player_guid, 50_303)
         .await
         .expect("selected sickness cast completes");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert_eq!(
         canonical_creature_threat(&session, creature_guid, player_guid),
@@ -322,7 +322,7 @@ async fn source_no_threat_refresh_ignores_unavailable_creation_metadata() {
     cast_sickness(&mut session, player_guid, 50_402)
         .await
         .expect("first selected sickness cast creates its Aura from known metadata");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let before = visible_sickness_aura(&session, SICKNESS_SPELL)
         .into_iter()
         .next()
@@ -354,7 +354,7 @@ async fn source_no_threat_refresh_ignores_unavailable_creation_metadata() {
     cast_sickness(&mut session, player_guid, 50_403)
         .await
         .expect("matching refresh is allowed when creation-only metadata is missing");
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     let after = visible_sickness_aura(&session, SICKNESS_SPELL)
         .into_iter()

@@ -74,9 +74,7 @@ async fn visible_unit_values_update_command_applies_viewer_dependent_spellclick_
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         send_rx.try_recv().expect("filtered visible unit update"),

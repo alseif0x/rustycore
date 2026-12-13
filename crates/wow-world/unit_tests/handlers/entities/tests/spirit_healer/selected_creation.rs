@@ -128,7 +128,7 @@ async fn selected_creation_sickness_uses_source_base_flags_and_finite_wire_flags
         .expect("sickness Aura provenance");
     assert_eq!(provenance.caster_level, Some(11));
 
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let wire_updates = drain_packets(&send_rx)
         .iter()
         .filter(|bytes| packet_opcode(bytes) == ServerOpcodes::AuraUpdate as u16)
@@ -494,7 +494,7 @@ async fn mixed_sickness_creation(
     assert_eq!(application.caster_guid, caster_guid);
     assert_eq!(provenance.caster_level, Some(44));
 
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let wire_flags = drain_packets(&send_rx)
         .into_iter()
         .filter(|bytes| packet_opcode(bytes) == ServerOpcodes::AuraUpdate as u16)

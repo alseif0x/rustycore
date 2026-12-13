@@ -47,9 +47,7 @@ async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
             })
     );
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(session_player_health(&session), 95);
     assert!(player_is_alive(&session));
@@ -94,9 +92,7 @@ async fn durable_creature_runtime_overflow_disconnects_desynchronized_session() 
         assert!(!pending.publish_attack_start_like_cpp(command));
     }
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(session.is_disconnecting());
     assert!(

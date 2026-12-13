@@ -236,7 +236,7 @@ async fn selected_cast_go_uses_source_visual_and_refresh_keeps_aura_provenance()
     assert_ne!(first_visual_id, 76_543);
     let original = sickness_provenance(&session);
     assert_eq!(original.spell_visual_id, SOURCE_VISUAL_ROW_ID as i32);
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let aura_updates = drain_packets(&send_rx)
         .into_iter()
         .filter(|bytes| packet_opcode(bytes) == ServerOpcodes::AuraUpdate as u16)

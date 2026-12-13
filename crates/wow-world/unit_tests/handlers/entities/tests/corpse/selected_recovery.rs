@@ -94,7 +94,7 @@ async fn automatic_release_keeps_ghost_and_wisp_pending_until_the_next_recovery(
         })
         .expect("canonical Player owner");
 
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     assert!((359_000..=360_000).contains(&death_timer_from_driver(&session)));
     let _ = send_rx.try_iter().collect::<Vec<_>>();
     let _ = realm_rx.try_iter().collect::<Vec<_>>();
@@ -108,7 +108,7 @@ async fn automatic_release_keeps_ghost_and_wisp_pending_until_the_next_recovery(
         })
         .expect("canonical Player owner");
 
-    session.update(1).await;
+    s14::update(&mut session, 1).await;
 
     let slots = session
         .core
@@ -138,7 +138,7 @@ async fn automatic_release_keeps_ghost_and_wisp_pending_until_the_next_recovery(
         "release leaves selected applications pending for the next Recovery"
     );
 
-    session.update(1).await;
+    s14::update(&mut session, 1).await;
 
     assert_eq!(
         selected_update_slots(&send_rx.try_iter().collect::<Vec<_>>()),

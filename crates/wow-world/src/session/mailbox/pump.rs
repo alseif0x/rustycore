@@ -69,12 +69,4 @@ impl WorldSession {
         )
         .await;
     }
-
-    #[cfg(test)]
-    pub(crate) async fn process_represented_session_commands_like_cpp(&mut self) {
-        let catalogs =
-            crate::handlers::test_support::session_shim_helpers_14::handler_catalogs(self);
-        self.process_represented_session_commands_with_catalogs_like_cpp(&catalogs)
-            .await;
-    }
 }

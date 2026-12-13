@@ -120,9 +120,7 @@ async fn area_phase_uses_live_conditions_and_updates_after_quest_or_aura_changes
     );
     assert!(!has_phase(&session, PHASE));
     active.store(true, std::sync::atomic::Ordering::Relaxed);
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(!has_phase(&session, PHASE));
 
     let apply_test_quest = |session: &crate::session::WorldSession| {
@@ -138,9 +136,7 @@ async fn area_phase_uses_live_conditions_and_updates_after_quest_or_aura_changes
             .unwrap();
     };
     apply_test_quest(&session);
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(has_phase(&session, PHASE));
 
     session
@@ -167,9 +163,7 @@ async fn area_phase_uses_live_conditions_and_updates_after_quest_or_aura_changes
             });
         })
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(has_phase(&session, PHASE));
     assert!(has_phase(&session, AURA_PHASE));
 
@@ -183,16 +177,12 @@ async fn area_phase_uses_live_conditions_and_updates_after_quest_or_aura_changes
                 .remove_status_like_cpp(QUEST);
         })
         .unwrap();
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(!has_phase(&session, PHASE));
     assert!(!has_phase(&session, AURA_PHASE));
 
     apply_test_quest(&session);
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(has_phase(&session, PHASE));
     wow_world_instances::update_area_represented_with_rest_update_like_cpp(
         &mut session,

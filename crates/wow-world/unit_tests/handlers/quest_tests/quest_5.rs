@@ -751,9 +751,7 @@ async fn push_quest_to_party_success_prompts_receiver_details_and_sets_pending_l
         .session_command_tx()
         .try_send(commands.into_iter().next().expect("command"))
         .expect("requeue command for processing");
-    receiver_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut receiver_session).await;
     assert_eq!(
         pending_quest_share(&receiver_session),
         Some(crate::session::RepresentedPendingQuestSharingLikeCpp {

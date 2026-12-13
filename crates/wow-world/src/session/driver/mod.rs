@@ -201,13 +201,6 @@ impl WorldSession {
         processed
     }
 
-    #[cfg(test)]
-    pub(crate) async fn update(&mut self, diff_ms: u32) -> usize {
-        let catalogs =
-            crate::handlers::test_support::session_shim_helpers_14::handler_catalogs(self);
-        self.update_with_catalogs_like_cpp(diff_ms, &catalogs).await
-    }
-
     /// Process pending packets asynchronously. Call after `update()`.
     pub async fn process_pending_with_catalogs_like_cpp(
         &mut self,
@@ -344,12 +337,5 @@ impl WorldSession {
             )
             .await;
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn process_pending(&mut self) {
-        let catalogs =
-            crate::handlers::test_support::session_shim_helpers_14::handler_catalogs(self);
-        self.process_pending_with_catalogs_like_cpp(&catalogs).await;
     }
 }

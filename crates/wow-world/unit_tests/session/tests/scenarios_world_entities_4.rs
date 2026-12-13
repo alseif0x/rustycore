@@ -79,7 +79,7 @@ async fn gameobject_visibility_on_destroy_uses_combat_reach_range_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -192,7 +192,7 @@ async fn gameobject_visibility_on_destroy_incompatible_phase_keeps_client_visibl
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
@@ -258,7 +258,7 @@ async fn gameobject_visual_despawn_summary_visible_sends_despawn_once_like_cpp()
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -271,7 +271,7 @@ async fn gameobject_visual_despawn_summary_visible_sends_despawn_once_like_cpp()
             .contains(&gameobject_guid)
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert_eq!(send_go_visual_despawn(&mut session), 0);
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
@@ -319,7 +319,7 @@ async fn capture_point_delete_sends_removed_before_despawn_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -335,7 +335,7 @@ async fn capture_point_delete_sends_removed_before_despawn_like_cpp() {
             .contains(&gameobject_guid)
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
 }
 #[tokio::test]
@@ -481,7 +481,7 @@ async fn gameobject_visual_despawn_uses_2d_visibility_range_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
@@ -552,7 +552,7 @@ async fn gameobject_visual_despawn_incompatible_phase_keeps_client_visible_guid_
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
@@ -624,7 +624,7 @@ async fn gameobject_visual_despawn_mismatched_seer_without_vehicle_preserves_del
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(seer_guid));
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(!opcodes.contains(&ServerOpcodes::GameObjectDespawn));

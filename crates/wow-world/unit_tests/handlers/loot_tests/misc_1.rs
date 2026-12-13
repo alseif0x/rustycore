@@ -93,7 +93,7 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
     ));
     let mut target = Box::pin(async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     });
     let result = tokio::select! {
         result = &mut request => result,
@@ -189,7 +189,7 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
     );
     let target = async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     };
     let (result, ()) = tokio::join!(request, target);
 
@@ -335,7 +335,7 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
     ));
     let mut target = Box::pin(async {
         tokio::task::yield_now().await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     });
     let result = tokio::select! {
         result = &mut request => result,
@@ -673,9 +673,7 @@ async fn gathering_node_state_sync_command_updates_receiver_before_refresh_like_
         )
         .expect("command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let state = session
         .world_entities

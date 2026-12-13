@@ -27,7 +27,7 @@ async fn process_pending_ticks_default_not_ready_gameobject_to_ready_like_cpp() 
         state.loot_state = Some(wow_entities::LootState::NotReady);
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         session

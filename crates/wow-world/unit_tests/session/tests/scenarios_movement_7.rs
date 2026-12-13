@@ -126,7 +126,7 @@ async fn update_processes_alive_delayed_same_map_teleport_like_cpp() {
     session.teleport_to(571, destination).await;
     assert!(send_rx.try_recv().is_err());
 
-    session.update(50).await;
+    s14::update(&mut session, 50).await;
     assert_eq!(session.core.state, SessionState::LoggedIn);
     assert!(!rep_has_delayed_teleport(&session));
 
@@ -184,7 +184,7 @@ async fn update_keeps_delayed_teleport_for_ghost_without_emitting() {
     let pending_before =
         player_teleport_state_snapshot(&session).expect("canonical teleport state");
     // Player::Update closes the delay window before its trailing IsAlive check.
-    session.update(50).await;
+    s14::update(&mut session, 50).await;
 
     let pending_after =
         player_teleport_state_snapshot(&session).expect("canonical teleport state remains owned");
@@ -257,7 +257,7 @@ async fn teleport_to_same_map_fanouts_move_update_teleport_to_visible_players_li
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport],
         "C++ sends SMSG_MOVE_TELEPORT to the moved player"
     );
-    viewer.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut viewer).await;
 
     let packet = viewer_rx
         .try_recv()

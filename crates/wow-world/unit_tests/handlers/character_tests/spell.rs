@@ -449,15 +449,9 @@ async fn binder_activate_fans_spell_go_to_visible_nearby_observers_like_cpp() {
     binder_activate(&mut session, Hello { unit: innkeeper }).await;
     let activating_player_spell_go = sender_rx.try_recv().expect("activator SpellGo");
 
-    nearby_visible
-        .process_represented_session_commands_like_cpp()
-        .await;
-    nearby_hidden
-        .process_represented_session_commands_like_cpp()
-        .await;
-    distant_visible
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut nearby_visible).await;
+    s14::pump_cmds(&mut nearby_hidden).await;
+    s14::pump_cmds(&mut distant_visible).await;
 
     assert_eq!(
         nearby_visible_rx

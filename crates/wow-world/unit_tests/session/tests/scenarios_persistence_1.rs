@@ -68,9 +68,7 @@ async fn save_first_durable_money_completion_preserves_and_drains_money_event() 
             },
         ))
         .expect("completion command queues");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(
         session

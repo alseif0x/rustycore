@@ -141,9 +141,7 @@ async fn send_if_visible_monster_move_rejects_commands_queued_before_enter_world
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "C++ baseline has no SMSG_ON_MONSTER_MOVE in the initial enter-world packet burst"
@@ -161,9 +159,7 @@ async fn send_if_visible_monster_move_rejects_commands_queued_before_enter_world
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert_eq!(
         send_rx
             .try_recv()

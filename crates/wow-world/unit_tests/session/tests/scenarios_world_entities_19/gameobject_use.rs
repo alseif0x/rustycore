@@ -143,7 +143,7 @@ async fn gameobject_goober_just_deactivated_non_consumable_anim_progress_sends_n
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities

@@ -176,7 +176,7 @@ async fn remote_disenchant_batch_uses_one_command_and_commits_all_materials_like
         tokio::task::yield_now().await;
         // One drain handles the complete two-material result. A former
         // implementation required one command/ack round-trip per item.
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
     };
     let (result, ()) = tokio::join!(request, target);
 

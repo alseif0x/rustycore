@@ -14,6 +14,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 
 use crate::handlers::test_support::session_helpers::set_loaded_identity;
 use crate::session::SessionState;
@@ -272,10 +273,7 @@ async fn delivered_removal_after_reconciliation_does_not_publish_twice_like_cpp(
             },
         ))
         .expect("own mailbox accepts the late command");
-    fixture
-        .target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.target_session).await;
 
     assert_eq!(resolved_group_guid(&fixture.target_session), None);
     assert!(
@@ -342,10 +340,7 @@ async fn obsolete_removal_after_rejoining_the_same_group_is_ignored_like_cpp() {
             },
         ))
         .expect("own mailbox");
-    fixture
-        .target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.target_session).await;
 
     assert_eq!(
         resolved_group_guid(&fixture.target_session),
@@ -374,10 +369,7 @@ async fn removal_for_another_group_leaves_current_membership_alone_like_cpp() {
             },
         ))
         .expect("own mailbox");
-    fixture
-        .target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.target_session).await;
 
     assert_eq!(
         resolved_group_guid(&fixture.target_session),
@@ -535,10 +527,7 @@ async fn group_command_dropped_before_login_defers_reconciliation_like_cpp() {
             },
         ))
         .expect("own mailbox");
-    fixture
-        .target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.target_session).await;
 
     assert!(
         fixture
@@ -617,10 +606,7 @@ async fn subgroup_command_for_another_group_defers_reconciliation_like_cpp() {
             },
         ))
         .expect("own mailbox");
-    fixture
-        .target_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut fixture.target_session).await;
 
     assert_eq!(rep_subgroup(&fixture.target_session), Some(0));
     assert!(

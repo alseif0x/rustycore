@@ -323,7 +323,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
             .expect("canonical Player keeps initial full updates separate from pending deltas"),
         "the full Player update does not consume the Unit pending delta"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let recovery_packets = drain_packets(&send_rx);
     let recovery_sickness = recovery_packets
         .iter()

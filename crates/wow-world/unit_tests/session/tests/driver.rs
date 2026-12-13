@@ -78,7 +78,7 @@ mod queued_packets {
                 .pending_packets
                 .push_back(marked_packet(marker));
         }
-        let mut pass = Box::pin(session.process_pending());
+        let mut pass = Box::pin(s14::process_pending(&mut session));
         assert!(matches!(
             pass.as_mut().poll(&mut Context::from_waker(Waker::noop())),
             Poll::Pending
@@ -117,7 +117,7 @@ mod queued_packets {
             marked_packet(3).data()
         );
 
-        session.process_pending().await;
+        s14::process_pending(&mut session).await;
         assert!(session.core.admission.pending_packets.is_empty());
         assert_eq!(
             session
@@ -140,7 +140,7 @@ mod queued_packets {
             .admission
             .pending_packets
             .push_back(marked_packet(2));
-        drop(session.process_pending());
+        drop(s14::process_pending(&mut session));
         assert_eq!(session.core.admission.pending_packets.len(), 1);
         assert_eq!(
             session
@@ -172,13 +172,16 @@ mod queued_packets {
         for _ in 0..MAX_PACKETS_PER_UPDATE {
             tx.send(benign_packet()).unwrap();
         }
-        assert_eq!(session.update(0).await, MAX_PACKETS_PER_UPDATE - 2);
+        assert_eq!(
+            s14::update(&mut session, 0).await,
+            MAX_PACKETS_PER_UPDATE - 2
+        );
         assert_eq!(
             session.core.admission.pending_packets.len(),
             MAX_PACKETS_PER_UPDATE
         );
         assert_eq!(tx.len(), 2);
-        assert_eq!(session.update(0).await, 0);
+        assert_eq!(s14::update(&mut session, 0).await, 0);
         assert_eq!(tx.len(), 2);
         assert_eq!(
             session
@@ -204,8 +207,8 @@ fn benign_packet() -> WorldPacket {
 
 async fn one_pass(session: &mut WorldSession, diff_ms: u32) -> usize {
     s11::reset_driver_phase_trace_like_cpp(session);
-    let processed = session.update(diff_ms).await;
-    session.process_pending().await;
+    let processed = s14::update(session, diff_ms).await;
+    s14::process_pending(session).await;
     processed
 }
 
@@ -279,7 +282,7 @@ async fn ingestion_stops_at_the_shared_budget_like_cpp() {
     }
 
     s11::reset_driver_phase_trace_like_cpp(&mut session);
-    let processed = session.update(0).await;
+    let processed = s14::update(&mut session, 0).await;
 
     assert_eq!(processed, MAX_PACKETS_PER_UPDATE);
     assert_eq!(
@@ -303,7 +306,7 @@ async fn realm_and_primary_ingestion_share_one_budget_like_cpp() {
     }
     realm_tx.send(benign_packet()).unwrap();
 
-    let processed = session.update(0).await;
+    let processed = s14::update(&mut session, 0).await;
 
     assert_eq!(processed, MAX_PACKETS_PER_UPDATE);
     assert_eq!(realm_tx.len(), 1, "realm packet waits for the next pass");
@@ -318,7 +321,7 @@ async fn expired_idle_deadline_marks_the_session_disconnecting_like_cpp() {
         Instant::now() - Duration::from_secs(1);
 
     s11::reset_driver_phase_trace_like_cpp(&mut session);
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
 
     assert!(s11::driver_phase_trace_like_cpp(&session).contains(&Phase::ConnectionTimeout));
     assert!(session.is_disconnecting());

@@ -262,9 +262,7 @@ async fn reset_seasonal_command_processing_drains_session_command_like_cpp() {
         ))
         .expect("command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(session.core.drain_session_commands().is_empty());
     let bucket = s11::seasonal_quest_bucket_like_cpp(&session, 7).expect("bucket kept");

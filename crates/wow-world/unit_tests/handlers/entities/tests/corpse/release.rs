@@ -163,7 +163,7 @@ async fn release_publishes_exact_corpse_before_dead_cleanup_and_water_walk() {
         pending.values.flags,
         wow_constants::UnitFlags::PLAYER_CONTROLLED.bits()
     );
-    peer.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut peer).await;
     let peer_packets = peer_output.try_iter().collect::<Vec<_>>();
     assert_eq!(peer_packets.first(), Some(&expected_create));
     assert!(
@@ -916,7 +916,7 @@ async fn release_failure_timer_save_does_not_send_graveyard_teleport() {
     set_death_timer_for_driver(&mut session, 1);
     port.fail_next_save();
 
-    session.update(1).await;
+    s14::update(&mut session, 1).await;
 
     assert_eq!(death_timer_from_driver(&session), 0);
     assert_eq!(port.saves.lock().unwrap().len(), 1);

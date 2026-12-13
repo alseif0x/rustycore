@@ -277,7 +277,7 @@ async fn gameobject_visual_despawn_mismatched_seer_with_vehicle_sends_like_cpp()
     vehicle_kit.install();
     session.fixtures.vehicles.player_mount_vehicle_kit_like_cpp = Some(vehicle_kit);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(opcodes.contains(&ServerOpcodes::GameObjectDespawn));
@@ -328,7 +328,7 @@ async fn gameobject_visual_despawn_out_of_range_keeps_client_visible_guid_like_c
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
@@ -378,7 +378,7 @@ async fn gameobject_visibility_on_destroy_out_of_range_keeps_client_visible_guid
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(drain_server_opcodes(&send_rx), Vec::<ServerOpcodes>::new());
     assert!(
@@ -442,7 +442,7 @@ async fn gameobject_visibility_on_destroy_vertical_only_separation_sends_destroy
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

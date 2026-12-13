@@ -158,7 +158,7 @@ async fn reclaim_bones_destroy_then_birth_precedes_receipt_actor_values_and_redi
                 == ServerOpcodes::UpdateObject as u16),
         "actor VALUES follow native birth at Map tail"
     );
-    peer.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut peer).await;
     let _ = peer_output.try_iter().count();
     peer.core.client_visible_guids_like_cpp.remove(&corpse_guid);
     let creatures = creature_spawn_catalogs(&peer);

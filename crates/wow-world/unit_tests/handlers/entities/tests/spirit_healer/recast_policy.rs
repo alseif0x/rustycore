@@ -73,7 +73,7 @@ async fn high_level_sickness_recast_preserves_duration_without_a_shortening_requ
             .all(|bytes| packet_opcode(bytes) != ServerOpcodes::AuraUpdate as u16),
         "fresh selected sickness is pending until Recovery"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     assert_eq!(
         drain_packets(&send_rx)
             .iter()
@@ -162,7 +162,7 @@ async fn high_level_sickness_recast_preserves_duration_without_a_shortening_requ
             .any(|bytes| aura_update_removes_slot(bytes, ghost_slot)),
         "ResurrectPlayer publishes Ghost removal immediately"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     let updates = drain_packets(&send_rx)
         .iter()
         .filter(|bytes| packet_opcode(bytes) == ServerOpcodes::AuraUpdate as u16)

@@ -24,9 +24,7 @@ async fn creature_spell_cast_command_sends_start_then_basic_go_after_one_gate_li
         ))
         .expect("atomic spell command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(send_rx.try_recv().expect("START frame"), expected_start);
     assert_eq!(send_rx.try_recv().expect("GO frame"), expected_go);
@@ -51,9 +49,7 @@ async fn advanced_combat_logging_receives_the_committed_full_creature_spell_go_l
         ))
         .expect("atomic spell command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(send_rx.try_recv().expect("START frame"), expected_start);
     assert_eq!(send_rx.try_recv().expect("full GO frame"), expected_go);
@@ -79,9 +75,7 @@ async fn creature_spell_go_keeps_the_committed_frame_after_a_preference_toggle_l
         .expect("atomic spell command queued");
     crate::session::hub_mut(&mut session).represented_set_advanced_combat_logging_like_cpp(true);
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     let _start = send_rx.try_recv().expect("START frame");
     assert_eq!(
@@ -118,9 +112,7 @@ async fn creature_spell_cast_honors_commit_time_visibility_after_exit_like_cpp()
         "the caster leaves the client's visible set before the drain"
     );
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(send_rx.try_recv().expect("START frame"), expected_start);
     assert_eq!(send_rx.try_recv().expect("GO frame"), expected_go);
@@ -149,9 +141,7 @@ async fn creature_spell_cast_rejects_command_committed_for_another_session_like_
         ))
         .expect("atomic spell command queued");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(
         send_rx.try_recv().is_err(),

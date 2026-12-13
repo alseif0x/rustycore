@@ -133,7 +133,7 @@ async fn process_pending_expires_per_player_gameobject_state_like_cpp_update() {
         state.per_player_despawn_until = Some(Instant::now() - Duration::from_secs(1));
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -207,7 +207,7 @@ async fn process_pending_expires_gameobject_despawn_delay_like_cpp_update() {
         .client_visible_guids_like_cpp
         .insert(linked_trap_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -330,7 +330,7 @@ async fn process_pending_clears_generic_just_deactivated_gameobject_like_cpp_upd
         .client_visible_guids_like_cpp
         .insert(linked_trap_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let static_state = session
         .world_entities
@@ -448,7 +448,7 @@ async fn represented_gameobject_chest_just_deactivated_consumable_sends_despawn_
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let opcodes = drain_server_opcodes(&send_rx);
     assert_eq!(opcodes, vec![ServerOpcodes::GameObjectDespawn]);
@@ -484,7 +484,7 @@ async fn represented_gameobject_chest_just_deactivated_anim_progress_non_consuma
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -520,7 +520,7 @@ async fn represented_gameobject_chest_just_deactivated_anim_progress_non_consuma
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -554,7 +554,7 @@ async fn generic_just_deactivated_gameobject_anim_progress_sends_despawn_like_cp
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -584,7 +584,7 @@ async fn gameobject_override_flags_restore_after_generic_just_deactivated_despaw
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -615,7 +615,7 @@ async fn gameobject_without_override_source_does_not_restore_false_zero_like_cpp
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities
@@ -646,7 +646,7 @@ async fn represented_gameobject_chest_just_deactivated_without_conditions_sends_
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
@@ -669,7 +669,7 @@ async fn process_pending_schedules_gameobject_respawn_delay_like_cpp_update() {
         session.core.client_visible_guids_like_cpp.insert(guid);
     }
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let spawned_state = session
         .world_entities
@@ -717,7 +717,7 @@ async fn process_pending_schedules_gameobject_respawn_delay_like_cpp_update() {
         .represented_gameobject_use_state_mut_like_cpp(spawned_guid)
         .unwrap()
         .respawn_until = Some(Instant::now() - Duration::from_secs(1));
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let spawned_state = session
         .world_entities

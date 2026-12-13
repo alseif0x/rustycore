@@ -168,9 +168,7 @@ async fn mount_special_anim_fanouts_to_visible_sessions_like_cpp() {
         "source registry entry must be skipped like C++ player == i_source"
     );
 
-    visible_session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut visible_session).await;
 
     let bytes = visible_send_rx
         .try_recv()

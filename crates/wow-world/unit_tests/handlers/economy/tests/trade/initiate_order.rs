@@ -65,9 +65,7 @@ async fn run(
         pair.partner_guid
     };
     initiate_trade_with_policy(&mut pair.source, initiate_trade_packet(target), policy).await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let source: Vec<Vec<u8>> = pair.source_rx.try_iter().collect();
     let partner: Vec<Vec<u8>> = pair.partner_rx.try_iter().collect();
     (
@@ -294,9 +292,7 @@ async fn logout_retirement_cancels_the_open_trade_and_refuses_new_ones_like_cpp(
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let _ = pair.partner_rx.try_iter().count();
 
     // The finalization ledger's `Retirement` step, as logout runs it.
@@ -308,9 +304,7 @@ async fn logout_retirement_cancels_the_open_trade_and_refuses_new_ones_like_cpp(
         &generator,
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     assert!(!opened(&pair.partner), "the partner's m_trade is gone");
     let partner: Vec<Vec<u8>> = pair.partner_rx.try_iter().collect();
     assert_eq!(status_of(&partner[0]), TRADE_STATUS_CANCELLED_LIKE_CPP);
@@ -360,9 +354,7 @@ async fn target_in_logout_countdown_is_logging_out_until_it_cancels_like_cpp() {
         TradePolicyLikeCpp::default(),
     )
     .await;
-    pair.partner
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut pair.partner).await;
     let partner: Vec<Vec<u8>> = pair.partner_rx.try_iter().collect();
     assert!(opened(&pair.partner));
     assert!(

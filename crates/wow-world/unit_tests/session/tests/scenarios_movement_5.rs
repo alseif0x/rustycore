@@ -875,7 +875,7 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
         "the delayed request leaves native combat intact until Player update"
     );
 
-    session.update(50).await;
+    s14::update(&mut session, 50).await;
 
     assert_eq!(
         drain_server_opcodes(&send_rx),

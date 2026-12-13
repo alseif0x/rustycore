@@ -68,7 +68,7 @@ async fn loot_money_criteria_gate_and_base_share_belong_to_each_recipient() {
             }),
         );
         handle_loot_money(&mut first, loot_money_packet()).await;
-        second.process_represented_session_commands_like_cpp().await;
+        s14::pump_cmds(&mut second).await;
         for (session, rx, eligible) in [
             (&first, &first_rx, !restricted_local),
             (&second, &second_rx, restricted_local),
@@ -229,7 +229,7 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
             assert!(p.remove_player_visible_aura_like_cpp(3).is_some());
         })
         .unwrap();
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!((player_gold(&first), player_gold(&second)), (13, 16));
     for (rx, expected_bonus) in [(&first_rx, 2), (&second_rx, 5)] {
         recv_packet_with_opcode(rx, wow_constants::ServerOpcodes::CoinRemoved);
@@ -239,6 +239,6 @@ async fn loot_money_bonus_is_frozen_per_recipient_before_credit_and_publication(
         assert!(!packet.read_bit().unwrap());
     }
     handle_loot_money(&mut first, loot_money_packet()).await;
-    second.process_represented_session_commands_like_cpp().await;
+    s14::pump_cmds(&mut second).await;
     assert_eq!((player_gold(&first), player_gold(&second)), (13, 16));
 }

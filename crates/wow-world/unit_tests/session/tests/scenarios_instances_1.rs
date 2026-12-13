@@ -688,9 +688,7 @@ async fn send_if_visible_command_rejected_on_wrong_map_id_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert!(
         send_rx.try_recv().is_err(),
         "must not send when map_id does not match"
@@ -752,9 +750,7 @@ async fn send_if_visible_explicit_player_delivers_to_session_on_non_zero_map_lik
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
     assert_eq!(
         send_rx
             .try_recv()

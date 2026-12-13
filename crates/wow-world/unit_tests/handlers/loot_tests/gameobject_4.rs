@@ -963,7 +963,7 @@ async fn process_pending_shared_chest_restock_clears_loot_like_cpp() {
         },
     );
 
-    session.process_pending().await;
+    s14::process_pending(&mut session).await;
 
     let state = session
         .world_entities

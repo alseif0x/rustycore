@@ -437,9 +437,7 @@ async fn group_difficulty_command_updates_remote_member_like_cpp() {
         ))
         .unwrap();
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(instance_rx.try_recv().is_err());
     assert_eq!(rep_raid_difficulty_id(&session), 15);

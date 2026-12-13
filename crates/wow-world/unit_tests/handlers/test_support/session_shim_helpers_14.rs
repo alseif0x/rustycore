@@ -550,3 +550,24 @@ pub(crate) use save_current_player_to_db_like_cpp as save_player;
 pub(crate) use session_handler_catalogs_for_test_like_cpp as handler_catalogs;
 pub(crate) use set_loot_item_store_test_seam_like_cpp as set_loot_seam;
 pub(crate) use tick_pending_spell_cast_request_like_cpp as tick_cast;
+
+pub(crate) async fn update(session: &mut WorldSession, diff_ms: u32) -> usize {
+    let catalogs = handler_catalogs(session);
+    session
+        .update_with_catalogs_like_cpp(diff_ms, &catalogs)
+        .await
+}
+
+pub(crate) async fn process_pending(session: &mut WorldSession) {
+    let catalogs = handler_catalogs(session);
+    session
+        .process_pending_with_catalogs_like_cpp(&catalogs)
+        .await;
+}
+
+pub(crate) async fn pump_cmds(session: &mut WorldSession) {
+    let catalogs = handler_catalogs(session);
+    session
+        .process_represented_session_commands_with_catalogs_like_cpp(&catalogs)
+        .await;
+}

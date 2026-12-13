@@ -603,7 +603,7 @@ async fn selected_sickness_cast_uses_effect_rows_from_the_canonical_map_difficul
             "resolved selected cast publishes SpellGo"
         );
 
-        session.update(0).await;
+        s14::update(&mut session, 0).await;
         packets.extend(drain_packets(&send_rx));
         assert_sickness_aura_update(&packets, 0b111);
     }
@@ -642,7 +642,7 @@ async fn selected_sickness_refresh_uses_original_aura_difficulty_properties() {
         .expect("initial selected sickness cast executes");
     assert_eq!(sickness_effect_misc_value(&session, 0b001), -1);
     drain_packets(&send_rx);
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     drain_packets(&send_rx);
 
     install_player_on_difficulty_map(&mut session, 3);
@@ -676,7 +676,7 @@ async fn selected_sickness_refresh_uses_original_aura_difficulty_properties() {
             .any(|bytes| packet_opcode(bytes) == ServerOpcodes::SpellGo as u16),
         "selected refresh publishes SpellGo"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     packets.extend(drain_packets(&send_rx));
     assert_sickness_aura_update(&packets, 0b111);
 }
@@ -723,7 +723,7 @@ async fn selected_sickness_cast_falls_back_from_difficulty_zero_to_three() {
             .any(|bytes| packet_opcode(bytes) == ServerOpcodes::SpellGo as u16),
         "the difficulty fallback publishes SpellGo"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     packets.extend(drain_packets(&send_rx));
     assert_sickness_aura_update(&packets, 0b111);
 }
@@ -759,7 +759,7 @@ async fn selected_sickness_explicit_inert_row_does_not_inherit_the_active_base_e
             .any(|bytes| packet_opcode(bytes) == ServerOpcodes::SpellGo as u16),
         "the selected row is sent in SpellGo before the sickness shape is rejected"
     );
-    session.update(0).await;
+    s14::update(&mut session, 0).await;
     packets.extend(drain_packets(&send_rx));
     assert!(
         packets

@@ -61,9 +61,7 @@ async fn refresh_visible_world_creatures_command_forces_creature_visibility_like
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(
         session
@@ -98,9 +96,7 @@ async fn refresh_visible_world_creatures_command_rejects_wrong_map_like_cpp() {
             },
         ))
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         session.visibility.last_visibility_pos_like_cpp(),
@@ -188,9 +184,7 @@ async fn refresh_visible_gameobjects_or_spellclicks_command_sends_gameobject_del
         .session_command_tx()
         .try_send(SessionCommand::RefreshVisibleGameobjectsOrSpellClicksLikeCpp)
         .expect("command queued");
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert_eq!(
         send_rx.try_recv().expect("remote GO refresh update"),

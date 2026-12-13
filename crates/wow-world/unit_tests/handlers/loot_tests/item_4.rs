@@ -335,7 +335,7 @@ async fn master_loot_item_remote_target_can_store_error_is_reported_by_target_se
     );
     let target_future = async {
         for _ in 0..8 {
-            target_session.process_pending().await;
+            s14::process_pending(&mut target_session).await;
             tokio::task::yield_now().await;
         }
     };

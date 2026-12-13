@@ -122,9 +122,7 @@ async fn an_overflowed_durable_backlog_kicks_before_any_command_is_applied_like_
         .send(SessionCommand::RefreshVisibleGameobjectsOrSpellClicksLikeCpp)
         .expect("general rail accepts the command");
 
-    session
-        .process_represented_session_commands_like_cpp()
-        .await;
+    s14::pump_cmds(&mut session).await;
 
     assert!(
         session.is_disconnecting(),
