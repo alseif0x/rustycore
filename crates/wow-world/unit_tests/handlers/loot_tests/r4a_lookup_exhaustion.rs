@@ -30,9 +30,7 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
-use crate::handlers::test_support::session_helpers::{
-    close_stale_loot_view, on_loot_opened, owned_loot_auth_outcome, prepare_owned_loot_auth,
-};
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
 use wow_loot::OwnedLootAuthority;
@@ -150,7 +148,7 @@ fn unavailable_designated_owner_session_like_cpp() -> (
     let player_guid = ObjectGuid::create_player(1, 61_950);
     let owner_guid = test_creature_guid(61_951);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     let mut loot = authoritative_test_loot_like_cpp(7, true);
@@ -226,7 +224,7 @@ fn absent_loot_authority_keeps_the_existing_open_and_release_paths_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 61_960);
     let owner_guid = test_creature_guid(61_961);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     // Not logged in: a logged-in session with no canonical player has no
     // resolved residence, which is the `Unavailable` case pinned above.
 
@@ -278,7 +276,7 @@ fn found_loot_authority_still_opens_and_records_the_view_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 61_970);
     let owner_guid = test_creature_guid(61_971);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     let mut loot = authoritative_test_loot_like_cpp(0, true);
@@ -333,7 +331,7 @@ fn rejected_response_enqueue_still_rolls_back_the_open_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 61_980);
     let owner_guid = test_creature_guid(61_981);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     let mut loot = authoritative_test_loot_like_cpp(0, true);

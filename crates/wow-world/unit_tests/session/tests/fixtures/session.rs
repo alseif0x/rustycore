@@ -4,6 +4,9 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_pos, set_give_player_xp_dispatcher,
+};
 
 pub(in crate::session::tests) const BATTLEGROUND_AB_LIKE_CPP: u32 = 3;
 pub(in crate::session::tests) const XP_HOOK_DOUBLE_PLAYER_COUNTER: i64 = 0xE1D0;
@@ -98,9 +101,10 @@ pub(in crate::session::tests) fn make_session_with_give_player_xp_hook() -> (
     flume::Receiver<Vec<u8>>,
 ) {
     let (mut session, pkt_tx, send_rx) = make_session();
-    session.set_give_player_xp_script_dispatcher_like_cpp(Arc::new(
-        represented_test_give_player_xp_hook_like_cpp,
-    ));
+    set_give_player_xp_dispatcher(
+        &mut session,
+        Arc::new(represented_test_give_player_xp_hook_like_cpp),
+    );
     (session, pkt_tx, send_rx)
 }
 
@@ -123,9 +127,7 @@ pub(in crate::session::tests) fn insert_session_player_into_canonical_map_like_c
     instance_id: u32,
 ) {
     if let Some(handle) = session.core.player_handle_like_cpp {
-        let position = session
-            .player_position_like_cpp()
-            .expect("canonical Player fixture position");
+        let position = session_player_pos(&session).expect("canonical Player fixture position");
         let key = wow_map::MapKey::new(map_id, instance_id);
         let mut manager = canonical.lock().unwrap();
         manager.create_world_map(map_id, instance_id);

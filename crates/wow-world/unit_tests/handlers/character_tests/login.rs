@@ -729,8 +729,8 @@ async fn account_collection_empty_and_adapter_failure_clear_represented_rows_lik
     ]);
     let (mut session, _) = make_session_with_send_capacity(1);
     session.set_battlenet_account_id(77);
-    session.load_represented_account_toys_like_cpp([(42, true, false)]);
-    session.load_represented_account_heirlooms_like_cpp([(43, 2)]);
+    load_rep_acct_toys(&mut session, [(42, true, false)]);
+    load_rep_acct_heirlooms(&mut session, [(43, 2)]);
     session.set_player_lifecycle_port_like_cpp(port.clone());
 
     load_account_toys(&mut session).await;

@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, load_rep_glyph_row, load_rep_talent_row, mark_rep_glyphs_loaded,
+    mutate_canonical_player,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
 
@@ -23,9 +27,15 @@ fn update_talent_data_includes_loaded_talents_and_glyphs_like_cpp() {
 
     crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(1);
     crate::session::hub_mut(&mut session).set_represented_bonus_talent_groups_like_cpp(1);
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 2, 0));
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 202, 1, 1));
-    assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(456), 1, 3, 456));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 2, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 202, 1, 1));
+    assert!(load_rep_glyph_row(
+        &mut session,
+        &glyph_catalog::catalog(456),
+        1,
+        3,
+        456
+    ));
 
     let packet = update_talent_data_pkt(&session);
 
@@ -72,8 +82,8 @@ fn talent_reset_persistence_plan_clears_active_preserves_inactive_and_keeps_zero
     let talent_tabs = install_test_talent_tab_store_like_cpp(&mut session);
 
     crate::session::hub_mut(&mut session).set_represented_active_talent_group_like_cpp(0);
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 0, 0));
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 202, 1, 1));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 0, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 202, 1, 1));
     mark_talents_loaded(&mut session);
     set_known_spells(&mut session, vec![50_101, 60_101, 50_202]);
 
@@ -139,11 +149,35 @@ fn character_glyph_load_filters_invalid_rows_like_cpp() {
             glyph_slot_flags: 0,
         }]);
 
-    assert!(session.load_represented_glyph_row_like_cpp(&glyph_properties, 0, 0, 123));
-    assert!(!session.load_represented_glyph_row_like_cpp(&glyph_properties, 4, 0, 123));
-    assert!(!session.load_represented_glyph_row_like_cpp(&glyph_properties, 0, 6, 123));
-    assert!(!session.load_represented_glyph_row_like_cpp(&glyph_properties, 0, 1, 999));
-    session.mark_represented_glyphs_loaded_like_cpp();
+    assert!(load_rep_glyph_row(
+        &mut session,
+        &glyph_properties,
+        0,
+        0,
+        123
+    ));
+    assert!(!load_rep_glyph_row(
+        &mut session,
+        &glyph_properties,
+        4,
+        0,
+        123
+    ));
+    assert!(!load_rep_glyph_row(
+        &mut session,
+        &glyph_properties,
+        0,
+        6,
+        123
+    ));
+    assert!(!load_rep_glyph_row(
+        &mut session,
+        &glyph_properties,
+        0,
+        1,
+        999
+    ));
+    mark_rep_glyphs_loaded(&mut session);
 
     let packet = update_talent_data_pkt(&session);
     assert_eq!(packet.groups[0].glyph_ids[0], 123);
@@ -316,9 +350,7 @@ fn load_character_titles_sets_canonical_player_title_like_cpp() {
 
     assert_eq!(session.represented_chosen_title_like_cpp(), 2);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.data().player_title)
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.data().player_title).unwrap(),
         2
     );
 }
@@ -468,15 +500,14 @@ fn loaded_player_aura_recreates_cast_and_unconditional_visual_provenance_like_cp
         1
     );
 
-    let provenance = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .aura_cast_provenance_like_cpp(0)
-        })
-        .expect("canonical player aura provenance");
+    let provenance = mutate_canonical_player(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .aura_cast_provenance_like_cpp(0)
+    })
+    .expect("canonical player aura provenance");
     assert!(!provenance.cast_id.is_empty());
     assert_eq!(provenance.spell_visual_id, 20_613);
     assert_eq!(provenance.caster_level, None);
@@ -497,9 +528,7 @@ fn loaded_condition_counts_persisted_gems_without_socket_template_like_cpp() {
         571,
         0,
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 912,
@@ -616,14 +645,13 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
         571,
         0,
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_level(80);
-            player
-                .unit_mut()
-                .set_unit_flags2_like_cpp(UnitFlags2::DISARM_RANGED);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_level(80);
+        player
+            .unit_mut()
+            .set_unit_flags2_like_cpp(UnitFlags2::DISARM_RANGED);
+    })
+    .unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 903,
@@ -665,7 +693,7 @@ fn loaded_legacy_ranged_slot_uses_max_attack_like_cpp_get_attack_by_slot() {
     ));
     assert_eq!(outcome.duration_updates.len(), 1);
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.enchant_durations().len()),
+        canonical_player_snapshot(&session, |player| player.enchant_durations().len()),
         Some(1),
         "C++ GetAttackBySlot maps legacy EQUIPMENT_SLOT_RANGED to MAX_ATTACK, so DISARM_RANGED does not gate this slot"
     );

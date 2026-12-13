@@ -364,7 +364,7 @@ pub(super) fn install_player_on_difficulty_map(session: &mut WorldSession, diffi
         .core
         .player_handle_like_cpp
         .expect("canonical Player owner");
-    let position = session.player_position_like_cpp().expect("Player position");
+    let position = session_player_pos(&session).expect("Player position");
     let manager = session
         .core
         .canonical_map_manager

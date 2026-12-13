@@ -8,6 +8,7 @@ use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 use crate::handlers::test_support::session_helpers::{
     rep_bpet_active_level_criteria, rep_bpet_level_criteria,
 };
+use crate::handlers::test_support::session_helpers::{set_player_pos, with_owned_player};
 
 #[tokio::test]
 async fn spell_effect_uncage_battle_pet_rejects_too_high_level_like_cpp() {
@@ -217,7 +218,7 @@ async fn spell_effect_uncage_battle_pet_adds_pet_and_updates_criteria_like_cpp()
     let spell_id = 77_292;
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
     install_represented_battle_pet_species_like_cpp(
         &mut session,
@@ -743,19 +744,18 @@ async fn resurrection_original_caster_attribution_keeps_spell_go_self_identity()
     );
     assert_eq!(spell_go.read_int32().expect("spell id"), spell_id);
 
-    let aura = session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .values()
-                .find(|aura| aura.spell_id == spell_id)
-                .cloned()
-        })
-        .flatten()
-        .expect("the request aura is registered on the canonical Player");
+    let aura = with_owned_player(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .values()
+            .find(|aura| aura.spell_id == spell_id)
+            .cloned()
+    })
+    .flatten()
+    .expect("the request aura is registered on the canonical Player");
     assert_eq!(aura.caster_guid, resurrecter);
     assert_eq!(
         (aura.duration_total, aura.duration_remaining),
@@ -822,19 +822,18 @@ async fn resurrection_original_caster_missing_from_map_falls_back_to_self() {
     .await
     .expect("self cast falls back when its original caster is not in the caster map");
 
-    let aura_caster = session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .values()
-                .find(|aura| aura.spell_id == spell_id)
-                .map(|aura| aura.caster_guid)
-        })
-        .flatten()
-        .expect("self aura is registered on the canonical Player");
+    let aura_caster = with_owned_player(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .values()
+            .find(|aura| aura.spell_id == spell_id)
+            .map(|aura| aura.caster_guid)
+    })
+    .flatten()
+    .expect("self aura is registered on the canonical Player");
     assert_eq!(aura_caster, player_guid);
 }
 #[tokio::test]

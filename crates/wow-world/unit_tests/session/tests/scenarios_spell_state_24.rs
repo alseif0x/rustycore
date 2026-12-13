@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_rep_shapeshift_form,
+};
 
 #[test]
 fn represented_item_set_aura_refresh_materializes_remove_then_apply_like_cpp() {
@@ -85,7 +88,7 @@ fn represented_item_set_aura_refresh_form_change_does_not_duplicate_active_aura_
 
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(Arc::new(spell_store));
-    session.set_represented_shapeshift_form_like_cpp(5);
+    set_rep_shapeshift_form(&mut session, 5);
     session
         .fixtures
         .auras
@@ -221,9 +224,7 @@ fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 907,

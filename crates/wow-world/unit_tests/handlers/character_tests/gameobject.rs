@@ -152,7 +152,8 @@ async fn gossip_select_gameobject_revalidates_cpp_interaction_boundaries() {
             vec![gossip_opt(81, GOSSIP_ID, 0, 0, 0)],
         ));
         if in_taxi {
-            session.set_taxi_flight_state_like_cpp(
+            set_taxi_flight_state(
+                &mut session,
                 RepresentedTaxiFlightNodeLikeCpp {
                     map_id: 571,
                     position: Position::new(1.0, 0.0, 0.0, 0.0),

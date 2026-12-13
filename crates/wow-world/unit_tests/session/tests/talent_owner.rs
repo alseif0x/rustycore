@@ -2,6 +2,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_player_level;
+use crate::handlers::test_support::session_helpers::{
+    mark_rep_glyphs_loaded, remove_current_player_from_map, session_player_char_points,
+    with_owned_player_mut,
+};
 
 #[test]
 fn talent_reset_price_reads_active_and_detached_owner_without_mutation() {
@@ -11,7 +15,7 @@ fn talent_reset_price_reads_active_and_detached_owner_without_mutation() {
     let month = 30 * 24 * 60 * 60;
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         mutate_talent_runtime(&mut session, |runtime| {
             runtime.set_reset_talents_state_like_cpp(500_000, month);
@@ -36,7 +40,7 @@ fn talent_reset_price_rejects_stale_generation_instead_of_pricing_replacement() 
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement
@@ -90,7 +94,7 @@ fn talent_points_refresh_reads_active_group_and_rewards_from_active_and_detached
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         mutate_talent_runtime(&mut session, |runtime| {
             runtime.set_active_group_like_cpp(1);
@@ -100,13 +104,12 @@ fn talent_points_refresh_reads_active_group_and_rewards_from_active_and_detached
             runtime.add_talent_like_cpp(1, 999, 8); // Missing talent: not counted.
         })
         .unwrap();
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                player.gameplay_state_mut().quest_rewarded_talent_points = 5;
-            })
-            .unwrap();
+        with_owned_player_mut(&session, |player| {
+            player.gameplay_state_mut().quest_rewarded_talent_points = 5;
+        })
+        .unwrap();
         wow_world_quest::refresh_represented_talent_points_like_cpp(&mut session);
-        assert_eq!(session.player_character_points_like_cpp(), 73);
+        assert_eq!(session_player_char_points(&session), 73);
         assert!(
             manager.try_lock().is_ok(),
             "no owner guard survives refresh"
@@ -130,13 +133,12 @@ fn talent_points_refresh_without_level_catalog_saturates_and_clamps_canonical_re
     })
     .unwrap();
     for (rewarded, expected) in [(2, 0), (5, 2), (u32::MAX, i32::MAX)] {
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                player.gameplay_state_mut().quest_rewarded_talent_points = rewarded;
-            })
-            .unwrap();
+        with_owned_player_mut(&session, |player| {
+            player.gameplay_state_mut().quest_rewarded_talent_points = rewarded;
+        })
+        .unwrap();
         wow_world_quest::refresh_represented_talent_points_like_cpp(&mut session);
-        assert_eq!(session.player_character_points_like_cpp(), expected);
+        assert_eq!(session_player_char_points(&session), expected);
     }
 }
 
@@ -145,7 +147,7 @@ fn talent_points_refresh_rejects_stale_and_missing_owner_without_fixture_fallbac
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.set_character_points_like_cpp(123);
@@ -191,7 +193,7 @@ fn talent_mutation_runs_on_active_and_detached_player_without_writeback() {
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
@@ -215,7 +217,7 @@ fn talent_mutation_runs_on_active_and_detached_player_without_writeback() {
             "no guard survives the operation"
         );
         // The normal loaded-state setter must preserve every unrelated value.
-        session.mark_represented_glyphs_loaded_like_cpp();
+        mark_rep_glyphs_loaded(&mut session);
         let state = talent_runtime_snapshot(&session).unwrap();
         assert_eq!(state.talent_group_like_cpp(0).unwrap().get(&42), Some(&1));
         assert_eq!(state.glyph_like_cpp(0, 2).unwrap(), 700);

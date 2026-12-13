@@ -116,7 +116,7 @@ async fn high_level_sickness_recast_preserves_duration_without_a_shortening_requ
     let healer = insert_healer(
         &session,
         43_420,
-        session.player_position_like_cpp().expect("Player position"),
+        session_player_pos(&session).expect("Player position"),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
     spirit_healer_activate(&mut session, healer_packet(healer)).await;

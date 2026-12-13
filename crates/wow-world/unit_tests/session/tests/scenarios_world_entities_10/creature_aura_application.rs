@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, set_session_player_health,
 };
@@ -86,7 +87,7 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
     assert_eq!(canonical_effects.1, 7);
     // ...the caster keeps none of it...
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             player
                 .unit()
                 .subsystems()

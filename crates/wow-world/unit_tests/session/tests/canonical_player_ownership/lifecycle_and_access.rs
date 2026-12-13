@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_xp_rest_bonus, mutate_player_collection_state, player_rest_state_snapshot,
+    remove_current_player_from_map, replace_player_taxi_state, with_owned_player_mut,
+};
+use crate::handlers::test_support::session_helpers::{
     area_spirit_healer_guid, set_area_spirit_healer_guid,
 };
 use crate::handlers::test_support::session_helpers::{
@@ -49,13 +53,12 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
     session.add_represented_self_res_spell_like_cpp(21169);
     assert!(set_area_spirit_healer_guid(&mut session, healer_guid));
     assert!(
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                player
-                    .resurrection_state_mut_like_cpp()
-                    .death_timer_remaining_ms = 360_000;
-            })
-            .is_some()
+        with_owned_player_mut(&session, |player| {
+            player
+                .resurrection_state_mut_like_cpp()
+                .death_timer_remaining_ms = 360_000;
+        })
+        .is_some()
     );
     assert_eq!(
         player_res_snapshot(&session),
@@ -76,7 +79,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
         Some(vec![21169])
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -182,7 +185,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         true,
     );
 
-    assert!(session.replace_player_taxi_state_like_cpp(owned_taxi.clone()));
+    assert!(replace_player_taxi_state(&mut session, owned_taxi.clone()));
     rep_learn_title(&mut session, 42);
     rep_set_chosen_title(&mut session, 42);
     assert_eq!(
@@ -191,7 +194,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
     );
     assert!(rep_has_title(&session, 42));
     assert_eq!(session.represented_chosen_title_like_cpp(), 42);
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -227,7 +230,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         None
     );
     assert!(!rep_has_title(&session, 42));
-    assert!(!session.replace_player_taxi_state_like_cpp(owned_taxi));
+    assert!(!replace_player_taxi_state(&mut session, owned_taxi));
     rep_learn_title(&mut session, 42);
     rep_set_chosen_title(&mut session, 42);
     assert_eq!(
@@ -269,15 +272,13 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
 
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 70.0);
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
-    let active = session
-        .player_rest_state_snapshot_like_cpp()
-        .expect("active rest owner");
+    let active = player_rest_state_snapshot(&session).expect("active rest owner");
     assert_eq!(active.rest_bonus_like_cpp(), 70.0);
     assert_eq!(active.rest_state_like_cpp(), REST_STATE_RESTED_LIKE_CPP);
     assert!(active.has_rest_flag_like_cpp(REST_FLAG_IN_CITY_LIKE_CPP));
     assert!(active.is_location_initialized_like_cpp());
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -291,9 +292,7 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
         REST_FLAG_IN_TAVERN_LIKE_CPP,
         77
     ));
-    let detached = session
-        .player_rest_state_snapshot_like_cpp()
-        .expect("detached rest owner");
+    let detached = player_rest_state_snapshot(&session).expect("detached rest owner");
     assert_eq!(detached.rest_bonus_like_cpp(), 70.0);
     assert!(detached.has_rest_flag_like_cpp(REST_FLAG_IN_TAVERN_LIKE_CPP));
     assert_eq!(detached.inn_trigger_id_like_cpp(), 77);
@@ -321,8 +320,8 @@ fn canonical_player_rest_manager_follows_active_detached_and_stale_ownership_lik
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.player_rest_state_snapshot_like_cpp(), None);
-    assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(25.0), 0);
+    assert_eq!(player_rest_state_snapshot(&session), None);
+    assert_eq!(add_rep_xp_rest_bonus(&mut session, 25.0), 0);
     assert!(!set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 1.0);
     assert_eq!(
@@ -374,7 +373,7 @@ fn canonical_player_homebind_follows_detached_and_stale_handle_ownership_like_cp
     ));
     assert_eq!(player_homebind(&session), Some(original));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -440,7 +439,7 @@ fn canonical_player_cinematic_state_follows_detached_and_stale_handle_ownership_
     assert_eq!(rep_cinematic(&session), Some(444));
     assert_eq!(rep_movie(&session), Some(177));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -517,7 +516,7 @@ fn canonical_player_trait_config_authority_follows_detached_and_stale_ownership_
         [(1, 1, 71, 1), (2, 1, 72, 1), (3, 1, 73, 1)],
         true,
     ));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -591,33 +590,31 @@ fn canonical_player_collection_authority_follows_detached_and_stale_ownership_li
         .expect("canonical handle");
 
     assert!(
-        session
-            .mutate_player_collection_state_like_cpp(|collections| {
-                collections.add_mount_like_cpp(100, 1);
-                collections.add_heirloom_like_cpp(
-                    200,
-                    wow_entities::PlayerAccountHeirloomDataLikeCpp {
-                        flags: 2,
-                        bonus_id: 3,
-                    },
-                );
-                collections.add_toy_like_cpp(300, 4);
-                collections.install_appearance_collection_like_cpp(
-                    std::collections::HashSet::from([400]),
-                    vec![5],
-                    std::collections::HashMap::from([(
-                        400,
-                        wow_entities::PlayerFavoriteAppearanceStateLikeCpp::New,
-                    )]),
-                );
-                collections.add_temporary_item_appearance_like_cpp(401, temporary_item_guid);
-                collections
-                    .replace_transmog_illusions_like_cpp(std::collections::HashSet::from([500]));
-            })
-            .is_some()
+        mutate_player_collection_state(&mut session, |collections| {
+            collections.add_mount_like_cpp(100, 1);
+            collections.add_heirloom_like_cpp(
+                200,
+                wow_entities::PlayerAccountHeirloomDataLikeCpp {
+                    flags: 2,
+                    bonus_id: 3,
+                },
+            );
+            collections.add_toy_like_cpp(300, 4);
+            collections.install_appearance_collection_like_cpp(
+                std::collections::HashSet::from([400]),
+                vec![5],
+                std::collections::HashMap::from([(
+                    400,
+                    wow_entities::PlayerFavoriteAppearanceStateLikeCpp::New,
+                )]),
+            );
+            collections.add_temporary_item_appearance_like_cpp(401, temporary_item_guid);
+            collections.replace_transmog_illusions_like_cpp(std::collections::HashSet::from([500]));
+        })
+        .is_some()
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -663,11 +660,10 @@ fn canonical_player_collection_authority_follows_detached_and_stale_ownership_li
 
     assert!(collection_state_snapshot(&session).is_none());
     assert!(
-        session
-            .mutate_player_collection_state_like_cpp(|collections| {
-                collections.add_mount_like_cpp(999, 0);
-            })
-            .is_none(),
+        mutate_player_collection_state(&mut session, |collections| {
+            collections.add_mount_like_cpp(999, 0);
+        })
+        .is_none(),
         "a stale Session generation must not mutate collection authority"
     );
     let replacement_collections = canonical

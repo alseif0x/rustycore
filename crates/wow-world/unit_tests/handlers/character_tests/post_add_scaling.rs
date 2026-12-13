@@ -71,7 +71,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         &mut session,
     );
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
-    session.set_player_position_like_cpp(position);
+    set_player_pos(&mut session, position);
     set_priest_level80_stats(&mut session, 1000, 20);
     assert!(player_stat_changes(&mut session).is_some());
     if closure == OutputClosure::SelectedAuraUnavailable {
@@ -187,11 +187,11 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             assert!(set_pending_teleport(&mut session, None));
             assert!(begin_worldport_post_add(&mut session, 571, position));
             assert!(!begin_worldport_post_add(&mut session, 571, position));
-            session.set_player_position_like_cpp(Position::new(4.0, 5.0, 6.0, 0.0));
+            set_player_pos(&mut session, Position::new(4.0, 5.0, 6.0, 0.0));
             assert!(!finish_worldport_before_disconnect(&mut session).await);
             assert!(!rep_using_pvp_item_levels(&session));
             assert!(delayed_res_after_teleport(&session).is_some());
-            session.set_player_position_like_cpp(position);
+            set_player_pos(&mut session, position);
             drop(send_rx.take());
             session.kick("controlled retained post-add before zone");
             session.save_disconnect_player_to_db_like_cpp().await;

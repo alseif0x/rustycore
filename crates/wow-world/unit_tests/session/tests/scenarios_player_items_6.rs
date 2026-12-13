@@ -6,6 +6,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 use crate::handlers::test_support::session_helpers::is_item_bound_account_wide;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[tokio::test]
 async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_cpp() {
@@ -240,7 +241,7 @@ fn temporary_item_appearance_tracks_conditional_transmog_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = add_temp_item_appearance(&mut session, 65, item_guid_1)
         .expect("first temporary provider should add conditional transmog");
@@ -610,7 +611,7 @@ fn add_item_appearance_records_transmog_criteria_like_cpp() {
             scaling_stat_value: 0,
         },
     ])));
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     session
         .fixtures
         .collections
@@ -706,7 +707,7 @@ fn add_transmog_set_skips_missing_and_marks_appearances_like_cpp() {
             },
         ]),
     ));
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = add_transmog_set(&mut session, 70)
         .expect("represented current player should receive transmog set update");

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[test]
@@ -507,11 +508,10 @@ async fn add_farsight_live_spell_already_has_viewpoint_keeps_session_seer_like_c
         ObjectGuid::create_world_object(HighGuid::DynamicObject, 0, 1, 571, 0, 12_000, 494_200);
 
     configure_add_farsight_live_session_like_cpp(&mut session, &canonical, player_guid, spell_id);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_farsight_object_like_cpp(existing_viewpoint);
-        })
-        .expect("canonical player should exist");
+    mutate_canonical_player(&session, |player| {
+        player.set_farsight_object_like_cpp(existing_viewpoint);
+    })
+    .expect("canonical player should exist");
 
     exec_spell_vt(
         &mut session,

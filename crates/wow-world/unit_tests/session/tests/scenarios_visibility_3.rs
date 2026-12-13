@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
 use crate::handlers::test_support::session_helpers::rep_seer_guid;
+use crate::handlers::test_support::session_helpers::{
+    add_rep_xp_rest_bonus, apply_far_sight, mutate_canonical_player_by_guid, rep_xp_rest_state,
+    rep_xp_rest_threshold,
+};
 
 #[test]
 fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
@@ -51,11 +55,10 @@ fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
     );
     assert_eq!(session.fixtures.combat.combat_target, None);
 
-    session
-        .mutate_canonical_player_by_guid_like_cpp(attacker, |player| {
-            player.unit_mut().set_invisibility_detect_like_cpp(1, 50);
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, attacker, |player| {
+        player.unit_mut().set_invisibility_detect_like_cpp(1, 50);
+    })
+    .unwrap();
 
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
@@ -140,11 +143,10 @@ fn player_attack_uses_canonical_farsight_can_always_see_like_cpp() {
         PlayerAttackStartLikeCppResult::Rejected
     );
 
-    session
-        .mutate_canonical_player_by_guid_like_cpp(attacker, |player| {
-            player.set_farsight_object_like_cpp(victim);
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, attacker, |player| {
+        player.set_farsight_object_like_cpp(victim);
+    })
+    .unwrap();
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Accepted {
@@ -309,13 +311,12 @@ fn player_attack_uses_private_object_group_visibility_like_cpp() {
     let group_registry = Arc::new(GroupRegistry::default());
     let group = GroupInfo::new(attacker);
     let group_guid = group.group_guid;
-    session
-        .mutate_canonical_player_by_guid_like_cpp(victim, |player| {
-            player
-                .unit_mut()
-                .set_private_object_owner_like_cpp(ObjectGuid::create_group(group_guid));
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, victim, |player| {
+        player
+            .unit_mut()
+            .set_private_object_owner_like_cpp(ObjectGuid::create_group(group_guid));
+    })
+    .unwrap();
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Rejected
@@ -351,19 +352,13 @@ fn fractional_rest_bonus_only_reports_visible_threshold_or_state_change_like_cpp
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
     load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
-    assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(0.5), 0);
-    assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(add_rep_xp_rest_bonus(&mut session, 0.5), 0);
+    assert_eq!(rep_xp_rest_threshold(&session), 0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
 
-    assert_eq!(session.add_represented_xp_rest_bonus_like_cpp(0.5), 0x07);
-    assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 1);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(add_rep_xp_rest_bonus(&mut session, 0.5), 0x07);
+    assert_eq!(rep_xp_rest_threshold(&session), 1);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RESTED_LIKE_CPP);
 }
 #[test]
 fn player_attack_waits_for_active_mover_visibility_flag_like_cpp() {
@@ -574,7 +569,7 @@ fn far_sight_enable_existing_viewpoint_sets_seer_without_mutating_farsight_like_
     );
     set_canonical_player_farsight_object_like_cpp(&canonical, player_guid, target_guid);
 
-    session.apply_far_sight_like_cpp(true);
+    apply_far_sight(&mut session, true);
 
     assert_eq!(rep_seer_guid(&session), Some(target_guid));
     assert_eq!(

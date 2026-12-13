@@ -1,6 +1,7 @@
 //! SpellHistory mutations execute on the canonical Unit, not on a write-back copy.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
 #[test]
 fn spell_history_mutation_runs_once_under_active_and_detached_owner() {
@@ -10,7 +11,7 @@ fn spell_history_mutation_runs_once_under_active_and_detached_owner() {
     let handle = session.core.player_handle_like_cpp.unwrap();
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
             assert_eq!(
                 manager.lock().unwrap().player_residence_like_cpp(handle),
                 Some(wow_map::PlayerResidenceLikeCpp::Detached)
@@ -51,7 +52,7 @@ fn spell_history_mutation_rejects_stale_or_missing_owner_without_invoking_callba
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement

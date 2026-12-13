@@ -34,7 +34,7 @@ async fn party_invite_low_level_friend_port_preserves_ignore_then_friend_order_l
         Arc::new(GroupRegistry::default()),
         Arc::clone(&pending_invites),
     );
-    session.set_social_persistence_port_like_cpp(port.clone());
+    set_social_port(&mut session, port.clone());
 
     party_invite(
         &mut session,

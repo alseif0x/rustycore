@@ -11,6 +11,9 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     bpet_set_battle_slot, player_pet_lifecycle_snapshot, rep_pet_guid, update_player_pet_lifecycle,
 };
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_player_map_pos, set_player_move_flags,
+};
 
 #[test]
 fn dismount_without_pet_still_clears_temporary_react_like_cpp() {
@@ -65,7 +68,7 @@ fn canonical_player_pet_lifecycle_follows_active_detached_and_stale_ownership_li
     assert!(update_player_pet_lifecycle(&mut session, |state| *state = owned.clone()));
     assert_eq!(player_pet_lifecycle_snapshot(&session), Some(owned.clone()));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -129,7 +132,7 @@ fn player_registry_publishes_party_member_pet_stats_like_cpp() {
     assert!(registry.bind_canonical_map_manager(Arc::clone(&canonical)));
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.fixtures.identity.player_name = Some("PetOwnerTester".to_string());
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
@@ -869,7 +872,7 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_flying_like_cpp() {
         &mut session,
         represented_hunter_pet_stable_like_cpp(42, 500),
     );
-    session.set_player_movement_flags_like_cpp(MovementFlag::FLYING);
+    set_player_move_flags(&mut session, MovementFlag::FLYING);
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 

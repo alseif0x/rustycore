@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, bpet_update_notify, rep_bpet_data_updates,
 };
@@ -587,8 +588,8 @@ fn battle_pet_update_notify_sets_canonical_player_pet_data_like_cpp() {
 
     assert!(bpet_update_notify(&mut session, pet_guid));
 
-    let (summoned_guid, quality, level, player_mask, active_mask, unit_mask) = session
-        .mutate_canonical_player_like_cpp(|player| {
+    let (summoned_guid, quality, level, player_mask, active_mask, unit_mask) =
+        mutate_canonical_player(&session, |player| {
             (
                 player.active_data().summoned_battle_pet_guid,
                 player.data().current_battle_pet_breed_quality,

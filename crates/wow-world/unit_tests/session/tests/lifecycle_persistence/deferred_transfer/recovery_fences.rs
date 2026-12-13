@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_player_pos, with_owned_player, with_owned_player_mut,
+};
 use std::sync::Arc;
 use wow_core::Position;
 
@@ -46,7 +49,7 @@ fn recovery_handoff_session() -> (
     let old_position = Position::new(4.0, 5.0, 6.0, 0.5);
     session.set_player_guid(Some(guid));
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_player_position_like_cpp(old_position);
+    set_player_pos(&mut session, old_position);
     let maps = Arc::new(wow_data::MapStore::from_entries([
         wow_data::MapEntry {
             id: 571,
@@ -86,28 +89,26 @@ fn recovery_handoff_session() -> (
     session.set_world_safe_loc_store_like_cpp(Arc::new(safe_locs));
     session.set_graveyard_store(Arc::new(wow_data::GraveyardStore::default()));
 
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            assert!(player.begin_resurrection_operation(
-                wow_entities::PlayerResurrectionOperation::SpiritHealer {
-                    corpse_graveyard: Some(900),
-                },
-                wow_entities::PlayerResurrectionPhase::PlayerSaveApplied,
-            ));
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        assert!(player.begin_resurrection_operation(
+            wow_entities::PlayerResurrectionOperation::SpiritHealer {
+                corpse_graveyard: Some(900),
+            },
+            wow_entities::PlayerResurrectionPhase::PlayerSaveApplied,
+        ));
+    })
+    .unwrap();
     assert!(set_pending_teleport(
         &mut session,
         Some((571, old_position))
     ));
     assert!(set_far_teleport_pending(&mut session, true));
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            assert_eq!(player.defer_save_if_transfer_pending_like_cpp(), Some(true));
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        assert_eq!(player.defer_save_if_transfer_pending_like_cpp(), Some(true));
+    })
+    .unwrap();
     session.set_state(SessionState::Transfer);
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     (session, input, output)
 }
 
@@ -139,14 +140,15 @@ async fn recovery_fences_registered_worldport_leaves_new_postsave_far_transfer_p
         "the live transport receives the new far transfer"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.resurrection_state_like_cpp().delayed_after_teleport
         }),
         Some(None),
         "the healer operation returned from TeleportTo and retained native transfer ownership"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |player| player
+            .has_deferred_player_save_like_cpp()),
         Some(true),
         "the old pending save intent waits for the new far transfer's ACK"
     );
@@ -178,18 +180,19 @@ async fn recovery_fences_disconnect_completes_new_postsave_far_transfer_before_s
     assert!(transfer.post_add.is_none());
     assert_eq!(pending_teleport(&session), None);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player.unit().world().map_id()),
+        with_owned_player(&session, |player| player.unit().world().map_id()),
         Some(1),
         "the disconnect loop completed the far transfer admitted by healer recovery"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.resurrection_state_like_cpp().delayed_after_teleport
         }),
         Some(None)
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |player| player
+            .has_deferred_player_save_like_cpp()),
         Some(true),
         "native disconnect completion leaves the durable save intent to its established owner"
     );

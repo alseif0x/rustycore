@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 
 fn effect_row(
     id: u32,
@@ -156,12 +157,11 @@ fn install_sickness_data(
     session.set_difficulty_store(std::sync::Arc::new(
         wow_data::DifficultyStore::from_entries(difficulties),
     ));
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
 }
 
 fn application(
@@ -332,12 +332,11 @@ fn indexed_sickness_save_uses_known_difficulty_zero_fallback() {
     session.set_difficulty_store(std::sync::Arc::new(
         wow_data::DifficultyStore::from_entries([difficulty(0, 3), difficulty(3, 0)]),
     ));
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_race(2);
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_race(2);
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut session,
         application(player_guid, spell_id, 1, 0b111, 0, 60_000, 45_000),
@@ -526,11 +525,10 @@ fn ghost_wisp_save_uses_indexed_rows_and_application_attributes() {
             difficulty(4, 3),
         ]),
     ));
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
     insert_sickness_application(
         &mut session,
         application(player_guid, ghost_spell, 1, 0b111, 4, 60_000, 45_000),

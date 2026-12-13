@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::acct_mount_save_rows;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, remove_current_player_from_map,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_dungeon_difficulty_id, rep_legacy_raid_difficulty_id, rep_raid_difficulty_id,
 };
 use crate::handlers::test_support::session_helpers::{rep_subgroup, reputation_mgr};
@@ -307,10 +310,7 @@ fn represented_group_leader_flag_is_set_for_loaded_leader_like_cpp() {
     assert!(wow_world_application::apply_represented_group_leader_flag_like_cpp(&mut session));
 
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(
-            player_guid,
-            PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP
-        ),
+        canonical_player_has_flag(&session, player_guid, PLAYER_FLAGS_GROUP_LEADER_LIKE_CPP),
         Some(true)
     );
 }
@@ -735,7 +735,7 @@ fn canonical_player_persistent_capabilities_follow_detached_and_stale_ownership_
         }),
         Some(())
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

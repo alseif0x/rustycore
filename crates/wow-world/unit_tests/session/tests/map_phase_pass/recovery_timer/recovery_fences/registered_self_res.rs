@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::session_player_health;
+use crate::handlers::test_support::session_helpers::{
+    session_player_pos, set_map_corpse_port, with_owned_player, with_owned_player_mut,
+};
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;
 use wow_data::spell_db2::{
@@ -24,7 +27,7 @@ fn move_recovery_player_to_difficulty_three(session: &mut WorldSession) {
         .core
         .player_handle_like_cpp
         .expect("canonical Player owner");
-    let position = session.player_position_like_cpp().expect("Player position");
+    let position = session_player_pos(&session).expect("Player position");
     let manager = session
         .core
         .canonical_map_manager
@@ -239,13 +242,12 @@ fn install_reagent_item(session: &mut WorldSession, guid_counter: i64) -> Object
     let item =
         session.make_inventory_item_object(guid, REAGENT_ITEM, owner, 1, 0, ItemContext::None, 23);
     insert_inv_item_obj(session, item);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .store_top_level_item(23, guid)
-                .expect("backpack slot 23");
-        })
-        .expect("canonical Player owns the reagent");
+    with_owned_player_mut(&session, |player| {
+        player
+            .store_top_level_item(23, guid)
+            .expect("backpack slot 23");
+    })
+    .expect("canonical Player owns the reagent");
     guid
 }
 
@@ -300,32 +302,31 @@ fn setup_registered_self_res(
         &mut session,
     );
     assert!(wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true,));
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_max_health(100);
-            unit.set_health(0);
-            unit.set_power_index(wow_constants::PowerType::Mana, Some(0));
-            unit.set_power_index(wow_constants::PowerType::Rage, Some(1));
-            unit.set_power_index(wow_constants::PowerType::Energy, Some(3));
-            unit.set_power_index(wow_constants::PowerType::Focus, Some(4));
-            unit.set_max_power(wow_constants::PowerType::Mana, 200);
-            unit.set_power(wow_constants::PowerType::Mana, 25);
-            unit.set_max_power(wow_constants::PowerType::Rage, 100);
-            unit.set_power(wow_constants::PowerType::Rage, 50);
-            unit.set_max_power(wow_constants::PowerType::Energy, 100);
-            unit.set_power(wow_constants::PowerType::Energy, 30);
-            unit.set_max_power(wow_constants::PowerType::Focus, 100);
-            unit.set_power(wow_constants::PowerType::Focus, 40);
-            unit.set_death_state(wow_constants::DeathState::Dead);
-            player.add_self_res_spell(SELF_RES_TEST_SPELL);
-        })
-        .expect("canonical recovery Player remains installed");
+    with_owned_player_mut(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_max_health(100);
+        unit.set_health(0);
+        unit.set_power_index(wow_constants::PowerType::Mana, Some(0));
+        unit.set_power_index(wow_constants::PowerType::Rage, Some(1));
+        unit.set_power_index(wow_constants::PowerType::Energy, Some(3));
+        unit.set_power_index(wow_constants::PowerType::Focus, Some(4));
+        unit.set_max_power(wow_constants::PowerType::Mana, 200);
+        unit.set_power(wow_constants::PowerType::Mana, 25);
+        unit.set_max_power(wow_constants::PowerType::Rage, 100);
+        unit.set_power(wow_constants::PowerType::Rage, 50);
+        unit.set_max_power(wow_constants::PowerType::Energy, 100);
+        unit.set_power(wow_constants::PowerType::Energy, 30);
+        unit.set_max_power(wow_constants::PowerType::Focus, 100);
+        unit.set_power(wow_constants::PowerType::Focus, 40);
+        unit.set_death_state(wow_constants::DeathState::Dead);
+        player.add_self_res_spell(SELF_RES_TEST_SPELL);
+    })
+    .expect("canonical recovery Player remains installed");
     let reagent = with_reagent.then(|| install_reagent_item(&mut session, guid_counter));
     let save = RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     let corpse = Arc::new(SelfResCorpsePersistence::default());
     session.set_player_lifecycle_port_like_cpp(save.clone());
-    session.set_map_corpse_persistence_port_like_cpp(corpse.clone());
+    set_map_corpse_port(&mut session, corpse.clone());
     (session, packet_tx, send_rx, save, corpse, reagent)
 }
 
@@ -447,12 +448,11 @@ async fn registered_self_res_casts_with_cost_and_saves_restored_native_state_bef
     assert_eq!(save.character_save_count(), 1);
     assert!(player_is_alive(&session));
     assert!(
-        session
-            .with_owned_player_like_cpp(|player| player.self_res_spells().is_empty())
+        with_owned_player(&session, |player| player.self_res_spells().is_empty())
             .expect("canonical Player remains installed")
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.resurrection_state_like_cpp().delayed_after_teleport
         }),
         Some(None),
@@ -497,11 +497,7 @@ async fn registered_self_res_missing_reagent_rejects_before_go_and_consumes_list
         wow_constants::SpellCastResult::Reagents as i32
     );
     assert_eq!(save.character_save_count(), 0);
-    assert!(
-        session
-            .with_owned_player_like_cpp(|player| player.self_res_spells().is_empty())
-            .unwrap()
-    );
+    assert!(with_owned_player(&session, |player| player.self_res_spells().is_empty()).unwrap());
     assert_eq!(session_player_health(&session), 0);
 }
 
@@ -511,20 +507,19 @@ async fn registered_self_res_active_cooldown_rejects_before_effect_and_consumpti
         setup_registered_self_res(true, 61_047);
     assert!(!packet_tx.is_disconnected());
     let reagent = reagent.expect("cooldown case has a physical reagent");
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let history = &mut player.unit_mut().subsystems_mut().spells.history;
-            history.start_cooldown(
-                wow_world_core::session::unix_now_ms_like_cpp(),
-                SELF_RES_TEST_SPELL as u32,
-                0,
-                10_000,
-                3,
-                10_000,
-                false,
-            );
-        })
-        .expect("canonical spell history remains installed");
+    with_owned_player_mut(&session, |player| {
+        let history = &mut player.unit_mut().subsystems_mut().spells.history;
+        history.start_cooldown(
+            wow_world_core::session::unix_now_ms_like_cpp(),
+            SELF_RES_TEST_SPELL as u32,
+            0,
+            10_000,
+            3,
+            10_000,
+            false,
+        );
+    })
+    .expect("canonical spell history remains installed");
     session
         .dispatch_packet(
             &SessionHandlerCatalogsLikeCpp::default(),
@@ -546,15 +541,14 @@ async fn registered_self_res_active_cooldown_rejects_before_effect_and_consumpti
     assert_eq!(save.character_save_count(), 0);
     assert_eq!(session_player_health(&session), 0);
     assert!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                player.self_res_spells().is_empty()
-                    && player
-                        .inventory_runtime_like_cpp()
-                        .item_objects()
-                        .contains_key(&reagent)
-            })
-            .unwrap()
+        with_owned_player(&session, |player| {
+            player.self_res_spells().is_empty()
+                && player
+                    .inventory_runtime_like_cpp()
+                    .item_objects()
+                    .contains_key(&reagent)
+        })
+        .unwrap()
     );
 }
 
@@ -575,26 +569,25 @@ async fn registered_self_res_without_a_corpse_keeps_cost_and_cooldown_dirty_with
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 20);
     assert!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                player.self_res_spells().is_empty()
-                    && player.unit().get_power(wow_constants::PowerType::Mana) == 40
-                    && player
-                        .inventory_runtime_like_cpp()
-                        .item_objects()
-                        .get(&reagent)
-                        .is_some_and(|item| {
-                            item.update_state() == wow_constants::ItemUpdateState::Removed
-                        })
-                    && player
-                        .unit()
-                        .subsystems()
-                        .spells
-                        .history
-                        .cooldowns
-                        .contains_key(&(SELF_RES_TEST_SPELL as u32))
-            })
-            .unwrap()
+        with_owned_player(&session, |player| {
+            player.self_res_spells().is_empty()
+                && player.unit().get_power(wow_constants::PowerType::Mana) == 40
+                && player
+                    .inventory_runtime_like_cpp()
+                    .item_objects()
+                    .get(&reagent)
+                    .is_some_and(|item| {
+                        item.update_state() == wow_constants::ItemUpdateState::Removed
+                    })
+                && player
+                    .unit()
+                    .subsystems()
+                    .spells
+                    .history
+                    .cooldowns
+                    .contains_key(&(SELF_RES_TEST_SPELL as u32))
+        })
+        .unwrap()
     );
     let opcodes = outgoing_opcodes(&send_rx);
     assert!(opcodes.contains(&ServerOpcodes::SpellGo));

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use wow_constants::quest::{
     QUEST_OBJECTIVE_FLAG_KILL_PLAYERS_SAME_FACTION_LIKE_CPP, QUEST_OBJECTIVE_PLAYERKILLS_LIKE_CPP,
 };
@@ -233,8 +234,7 @@ async fn mercenary_same_faction_outcome_like_cpp(
     adopt_player_quest_fixture_into_canonical_owner_like_cpp(&mut session);
     if actor_mercenary {
         assert!(
-            session
-                .mutate_canonical_player_like_cpp(|player| {
+            mutate_canonical_player(&session, |player| {
                     player.set_player_flag_ex(
                         wow_world_core::session::state::hub_support::PLAYER_FLAGS_EX_MERCENARY_MODE_LIKE_CPP,
                     );

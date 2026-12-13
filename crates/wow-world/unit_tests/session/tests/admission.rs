@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_packet_spoof_ban_port;
 
 #[derive(Debug)]
 struct RecordingPacketSpoofBanPortLikeCpp {
@@ -249,7 +250,7 @@ async fn packet_spoof_account_ban_uses_one_semantic_write_without_ip_lookup_like
         wow_persistence::PacketSpoofAffectedAccountsLoadOutcomeLikeCpp::Loaded(vec![99]),
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     ));
-    session.set_packet_spoof_ban_persistence_port_like_cpp(port.clone());
+    set_packet_spoof_ban_port(&mut session, port.clone());
     session.core.admission.pending_packet_spoof_ban_like_cpp = Some(PacketSpoofPendingBanLikeCpp {
         target: PacketSpoofPendingBanTargetLikeCpp::Account { account_id: 7 },
         duration_secs: 60,
@@ -285,7 +286,7 @@ async fn packet_spoof_ip_lookup_failure_does_not_suppress_ban_write_like_cpp() {
         },
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     ));
-    session.set_packet_spoof_ban_persistence_port_like_cpp(port.clone());
+    set_packet_spoof_ban_port(&mut session, port.clone());
     session.core.admission.pending_packet_spoof_ban_like_cpp = Some(PacketSpoofPendingBanLikeCpp {
         target: PacketSpoofPendingBanTargetLikeCpp::Ip {
             address: "203.0.113.77".to_string(),
@@ -318,7 +319,7 @@ async fn packet_spoof_persistence_failure_restages_the_exact_plan_like_cpp() {
             reason: "write failed".to_string(),
         },
     ));
-    session.set_packet_spoof_ban_persistence_port_like_cpp(port);
+    set_packet_spoof_ban_port(&mut session, port);
     let plan = PacketSpoofPendingBanLikeCpp {
         target: PacketSpoofPendingBanTargetLikeCpp::Ip {
             address: "203.0.113.77".to_string(),

@@ -31,7 +31,3 @@ impl WorldSession {
             && wow_world_entities::can_see_phase_shift_like_cpp(self, transport_phase_shift)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/taxi/operations/f3_shims.rs"]
-mod f3_shims;

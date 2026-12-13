@@ -8,6 +8,7 @@ use crate::handlers::test_support::session_helpers::rep_pet_guid;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, set_rep_pet_stable,
 };
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, with_owned_player};
 
 #[test]
 fn load_represented_pet_aura_rows_filters_unknown_spell_like_cpp() {
@@ -524,7 +525,7 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
     };
     set_active_cast(&mut session, Some(cast));
     add_canonical_test_player_on_map(&canonical, player_guid, source_position, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let unit = player.unit_mut();
         unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Melee, melee_spell);
         unit.set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_spell);
@@ -547,7 +548,7 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
         active_spell_cast_snapshot(&session).is_none(),
         "C++ Player::TeleportTo interrupts non-melee casts before transfer"
     );
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let unit = player.unit();
         assert_eq!(
             unit.current_spell(wow_entities::CurrentSpellSlot::Melee),
@@ -619,7 +620,7 @@ async fn teleport_to_preflight_abort_preserves_non_melee_spell_casts_like_cpp() 
         u32::from(DEATH_KNIGHT_START_MAP_LIKE_CPP),
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_spell);
@@ -641,7 +642,7 @@ async fn teleport_to_preflight_abort_preserves_non_melee_spell_casts_like_cpp() 
         active_spell_cast_snapshot(&session).is_some(),
         "C++ Player::TeleportTo returns before spell interruption on preflight aborts"
     );
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         assert_eq!(
             player
                 .unit()
@@ -705,7 +706,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
         metadata: SpellCastMetadata::default(),
     };
     set_active_cast(&mut session, Some(cast));
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .set_current_cast_spell(wow_entities::CurrentSpellSlot::Generic, generic_spell);
@@ -726,7 +727,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
         "C++ Player::TeleportTo skips InterruptNonMeleeSpells when TELE_TO_SPELL is set"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player
                 .unit()
                 .current_spell(wow_entities::CurrentSpellSlot::Generic)

@@ -9,11 +9,13 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
+use crate::handlers::test_support::session_helpers::{mark_rep_glyphs_loaded, set_player_map_pos};
 
 fn populate(session: &mut WorldSession, counter: i64) {
     session.set_player_guid(Some(ObjectGuid::create_player(1, counter)));
     session.set_state(SessionState::LoggedIn);
-    session.set_player_map_position_like_cpp(
+    set_player_map_pos(
+        session,
         0,
         Position {
             x: 1.0,
@@ -22,7 +24,7 @@ fn populate(session: &mut WorldSession, counter: i64) {
             orientation: 0.5,
         },
     );
-    session.mark_represented_glyphs_loaded_like_cpp();
+    mark_rep_glyphs_loaded(session);
     session.lifecycle.set_tutorials_changed_like_cpp(true);
     session
         .lifecycle

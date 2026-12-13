@@ -106,9 +106,8 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
     session
         .stats_application_cx_like_cpp()
         .send_login_stat_update_with_represented_item_bonuses_like_cpp();
-    let login_effective = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("canonical effective stats after login");
+    let login_effective =
+        canonical_effective_combat_stats(&session).expect("canonical effective stats after login");
     assert_eq!(login_effective.weapon_damage_pct[1], 0.5);
     let legacy_packets = drain_packets(&send_rx);
     assert!(
@@ -210,8 +209,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
             .expect("canonical Player owner")
     );
 
-    let effective = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let effective = canonical_effective_combat_stats(&session)
         .expect("canonical effective stats after sickness");
     assert_eq!(effective.stats[wow_constants::Stats::Strength as usize], 2);
     assert_eq!(effective.mod_damage_done_percent, [0.25; 7]);
@@ -470,8 +468,7 @@ async fn lifecycle_stat_fresh_sickness_updates_canonical_stats_through_map_value
         .player_aura_application_cx_like_cpp()
         .remove_aura_like_cpp(slot)
         .expect("sickness removal recalculates canonical stats");
-    let removed_effective = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let removed_effective = canonical_effective_combat_stats(&session)
         .expect("canonical effective stats after removal");
     assert_eq!(
         removed_effective.stats[wow_constants::Stats::Strength as usize],
@@ -729,8 +726,7 @@ async fn sickness_missing_planner_catalog_fails_before_aura_or_publication() {
         player.unit_mut().set_health(300);
         player.clear_data_changes();
     });
-    let effective_before = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let effective_before = canonical_effective_combat_stats(&session)
         .expect("canonical effective stats before failed calculation");
     let pending_aura_updates_before = session
         .core
@@ -755,7 +751,7 @@ async fn sickness_missing_planner_catalog_fails_before_aura_or_publication() {
         "missing PlayerStatsStore cannot silently claim an applied calculation"
     );
     assert_eq!(
-        session.canonical_player_effective_combat_stats_like_cpp(),
+        canonical_effective_combat_stats(&session),
         Some(effective_before),
         "failed planning leaves the canonical derived snapshot untouched"
     );
@@ -1140,8 +1136,7 @@ async fn lifecycle_stat_total_stat_mask_without_low_bits_is_an_inert_aura_effect
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    let effective_before = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let effective_before = canonical_effective_combat_stats(&session)
         .expect("canonical effective stats before inert aura");
 
     session
@@ -1150,7 +1145,7 @@ async fn lifecycle_stat_total_stat_mask_without_low_bits_is_an_inert_aura_effect
         .expect("miscB with no selected stat bits does not reject the aura");
 
     assert_eq!(
-        session.canonical_player_effective_combat_stats_like_cpp(),
+        canonical_effective_combat_stats(&session),
         Some(effective_before),
         "C++'s 0..MAX_STATS loop selects no stat for this nonzero mask"
     );

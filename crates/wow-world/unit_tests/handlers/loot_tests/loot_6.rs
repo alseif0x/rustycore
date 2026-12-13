@@ -121,7 +121,7 @@ async fn loot_release_fishing_hole_just_deactivates_at_max_opens_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let fishing_hole = test_gameobject_guid(19_037);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(fishing_hole);
     record_go(
         &mut session,
@@ -182,8 +182,8 @@ async fn loot_release_gathering_node_sets_local_active_state_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let gathering_node = test_gameobject_guid(19_038);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let game_object = make_canonical_gameobject_for_session(
         &session,
         gathering_node,

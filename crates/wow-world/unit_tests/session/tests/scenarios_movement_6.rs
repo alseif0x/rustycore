@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::active_player_local_flags;
 use crate::handlers::test_support::session_helpers::{
+    active_transport_server_time, mutate_canonical_player, player_move_flags,
+    set_active_transport_server_time, set_player_move_flags,
+};
+use crate::handlers::test_support::session_helpers::{
     fall_information, player_movement_jump, set_player_movement_jump,
 };
 
@@ -35,7 +39,7 @@ async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
         },
     ])));
     session.core.expansion = 1;
-    session.set_active_player_transport_server_time_like_cpp(42_000);
+    set_active_transport_server_time(&mut session, 42_000);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportClearTransportTime".to_string(),
@@ -66,7 +70,7 @@ async fn teleport_to_far_map_clears_transport_server_time_override_like_cpp() {
         "C++ Player::TeleportTo removes PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME after SMSG_TRANSFER_PENDING"
     );
     assert_eq!(
-        session.active_player_transport_server_time_like_cpp(),
+        active_transport_server_time(&session),
         0,
         "C++ Player::TeleportTo calls SetTransportServerTime(0)"
     );
@@ -88,7 +92,7 @@ async fn teleport_to_preflight_abort_preserves_transport_server_time_override_li
         },
     ])));
     session.core.expansion = 1;
-    session.set_active_player_transport_server_time_like_cpp(43_000);
+    set_active_transport_server_time(&mut session, 43_000);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportRejectKeepsTransportTime".to_string(),
@@ -118,10 +122,7 @@ async fn teleport_to_preflight_abort_preserves_transport_server_time_override_li
         0,
         "C++ Player::TeleportTo returns before clearing transport server time on preflight aborts"
     );
-    assert_eq!(
-        session.active_player_transport_server_time_like_cpp(),
-        43_000
-    );
+    assert_eq!(active_transport_server_time(&session), 43_000);
 }
 #[tokio::test]
 async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_two_like_cpp() {
@@ -151,7 +152,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
         },
     ])));
     session.core.expansion = 1;
-    session.set_active_player_transport_server_time_like_cpp(44_000);
+    set_active_transport_server_time(&mut session, 44_000);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportSeamless".to_string(),
@@ -193,10 +194,7 @@ async fn teleport_to_valid_seamless_suppresses_transfer_pending_and_uses_reason_
         0,
         "C++ clears transport server time only in the TransferPending branch"
     );
-    assert_eq!(
-        session.active_player_transport_server_time_like_cpp(),
-        44_000
-    );
+    assert_eq!(active_transport_server_time(&session), 44_000);
 }
 #[tokio::test]
 async fn teleport_to_invalid_seamless_falls_back_to_normal_transfer_like_cpp() {
@@ -226,7 +224,7 @@ async fn teleport_to_invalid_seamless_falls_back_to_normal_transfer_like_cpp() {
         },
     ])));
     session.core.expansion = 1;
-    session.set_active_player_transport_server_time_like_cpp(45_000);
+    set_active_transport_server_time(&mut session, 45_000);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportInvalidSeamless".to_string(),
@@ -262,7 +260,7 @@ async fn teleport_to_invalid_seamless_falls_back_to_normal_transfer_like_cpp() {
         }
         .to_bytes()
     );
-    assert_eq!(session.active_player_transport_server_time_like_cpp(), 0);
+    assert_eq!(active_transport_server_time(&session), 0);
 }
 #[tokio::test]
 async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
@@ -290,7 +288,7 @@ async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
         },
     ])));
     session.core.expansion = 1;
-    session.set_active_player_transport_server_time_like_cpp(46_000);
+    set_active_transport_server_time(&mut session, 46_000);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportLogout".to_string(),
@@ -316,10 +314,7 @@ async fn teleport_to_player_logout_suppresses_transfer_packets_like_cpp() {
             & PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
         0
     );
-    assert_eq!(
-        session.active_player_transport_server_time_like_cpp(),
-        46_000
-    );
+    assert_eq!(active_transport_server_time(&session), 46_000);
 }
 #[tokio::test]
 async fn teleport_to_far_map_removes_current_player_dynamic_objects_like_cpp() {
@@ -565,7 +560,8 @@ async fn teleport_to_dk_escape_abort_still_masks_movement_flags_like_cpp() {
         58,
         0,
     ));
-    session.set_player_movement_flags_like_cpp(
+    set_player_move_flags(
+        &mut session,
         MovementFlag::DISABLE_GRAVITY
             | MovementFlag::HOVER
             | MovementFlag::FORWARD
@@ -597,7 +593,7 @@ async fn teleport_to_dk_escape_abort_still_masks_movement_flags_like_cpp() {
         .to_bytes()
     );
     assert_eq!(
-        session.player_movement_flags_like_cpp(),
+        player_move_flags(&session),
         MovementFlag::DISABLE_GRAVITY | MovementFlag::HOVER,
         "C++ resets movement flags before the far-branch DK escape abort"
     );
@@ -705,12 +701,13 @@ async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp
         0,
     ));
     ensure_world_map(&mut session).expect("canonical world map/player");
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let motion = &mut player.unit_mut().subsystems_mut().motion;
         motion.start_spline(77, 1_000);
         motion.launch_generic_movement(MovementGeneratorKind::Effect, 3, 1_000, None);
     });
-    session.set_player_movement_flags_like_cpp(
+    set_player_move_flags(
+        &mut session,
         MovementFlag::ROOT
             | MovementFlag::CAN_FLY
             | MovementFlag::FORWARD
@@ -737,7 +734,7 @@ async fn teleport_to_same_map_masks_movement_flags_before_near_teleport_like_cpp
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
     assert_eq!(
-        session.player_movement_flags_like_cpp(),
+        player_move_flags(&session),
         MovementFlag::ROOT | MovementFlag::CAN_FLY,
         "C++ Player::TeleportTo keeps only MOVEMENTFLAG_MASK_HAS_PLAYER_STATUS_OPCODE before the same-map branch"
     );

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 fn borrowed_hotfix_catalog_fixture() -> Arc<wow_data::HotfixBlobCache> {
     let mut cache = wow_data::HotfixBlobCache::new();
@@ -307,7 +308,7 @@ async fn send_if_visible_command_rejected_on_wrong_instance_id_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1004);
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     // session has no canonical map manager → instance_id fallback is 0
     session
         .core

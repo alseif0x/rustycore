@@ -8,6 +8,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
 use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
+use crate::handlers::test_support::session_helpers::mark_rep_glyphs_loaded;
 
 fn player_target_aura_spell_info_fixture_like_cpp(spell_id: i32, aura_types: &[i32]) -> SpellInfo {
     SpellInfo {
@@ -69,7 +70,7 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
     session.complete_player_quest_status_authority_load_like_cpp();
     set_guild_id(session, 0);
     reset_glyphs(session);
-    session.mark_represented_glyphs_loaded_like_cpp();
+    mark_rep_glyphs_loaded(session);
     session.set_spell_area_store(Arc::new(SpellAreaStoreLikeCpp::default()));
     let mut spell_store = SpellStore::new();
     spell_store.insert(

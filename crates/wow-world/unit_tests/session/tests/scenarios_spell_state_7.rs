@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
 use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
 
 #[tokio::test]
@@ -384,17 +385,16 @@ async fn generic_apply_aura_retains_cast_provenance_on_the_canonical_unit_like_c
     .await
     .expect("represented apply-aura cast");
 
-    let provenance = session
-        .canonical_player_snapshot_like_cpp(|player| {
-            let auras = &player.unit().subsystems().auras;
-            let slot = auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find_map(|(slot, aura)| (aura.spell_id == spell_id).then_some(*slot))
-                .expect("canonical aura slot");
-            auras.aura_cast_provenance_like_cpp(slot)
-        })
-        .expect("canonical player");
+    let provenance = canonical_player_snapshot(&session, |player| {
+        let auras = &player.unit().subsystems().auras;
+        let slot = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find_map(|(slot, aura)| (aura.spell_id == spell_id).then_some(*slot))
+            .expect("canonical aura slot");
+        auras.aura_cast_provenance_like_cpp(slot)
+    })
+    .expect("canonical player");
     assert_eq!(
         provenance,
         wow_entities::AuraCastProvenanceLikeCpp {

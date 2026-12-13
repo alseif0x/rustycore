@@ -8,6 +8,7 @@ use crate::handlers::test_support::session_helpers::{
     apply_session_aura, rep_item_level, rep_using_pvp_item_levels, set_player_level,
     set_rep_item_level_caps, update_rep_item_level_area_scaling,
 };
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
@@ -56,7 +57,7 @@ fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(true, penalty_spell_id);
     });
@@ -137,7 +138,7 @@ fn auto_unequip_offhand_records_average_equipped_item_level_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
     });
@@ -252,7 +253,7 @@ fn represented_condition_total_avg_item_level_uses_cpp_slot_formula_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
     });
@@ -898,7 +899,7 @@ fn represented_item_level_area_scaling_activates_on_battleground_like_cpp() {
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(489, wow_data::map::MAP_BATTLEGROUND, 0),
     ])));
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
 
     assert!(update_rep_item_level_area_scaling(&mut session));
     assert!(rep_using_pvp_item_levels(&session));

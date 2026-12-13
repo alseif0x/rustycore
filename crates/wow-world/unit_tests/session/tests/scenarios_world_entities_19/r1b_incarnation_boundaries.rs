@@ -8,6 +8,7 @@
 //! also pinned.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 /// The minimum an independently constructed admission candidate needs, matching
 /// what the production registration sets before admission.
@@ -105,7 +106,7 @@ fn missing_canonical_instance_defers_the_representation_instead_of_publishing_it
     let canonical = Arc::clone(&manager);
     let (mut session, _, _) = make_session();
     session.set_canonical_map_manager(manager.clone());
-    session.set_player_map_position_like_cpp(0, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 0, Position::new(10.0, 10.0, 0.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     assert!(
         canonical.lock().unwrap().find_map(0, 0).is_none(),

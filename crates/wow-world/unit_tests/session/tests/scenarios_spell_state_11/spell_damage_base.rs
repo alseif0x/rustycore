@@ -1,6 +1,7 @@
 //! Spell damage setup and base-calculation scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[tokio::test]
 async fn spell_effect_school_damage_negative_amount_is_noop_like_cpp() {
@@ -135,17 +136,16 @@ async fn spell_school_damage_applies_spell_power_coefficient_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
     // `GetBaseSpellPowerBonus()` 100 and the four stats the flat term can read.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    spell_power: 100,
-                    stats: [10, 10, 10, 40, 30],
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                spell_power: 100,
+                stats: [10, 10, 10, 40, 30],
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {
@@ -216,16 +216,15 @@ async fn spell_school_damage_uses_max_damage_done_percent_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
     // Holy 1.5, fire 2.5: C++ takes the maximum over the spell's schools.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    mod_damage_done_percent: [1.0, 1.5, 2.5, 1.0, 1.0, 1.0, 1.0],
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                mod_damage_done_percent: [1.0, 1.5, 2.5, 1.0, 1.0, 1.0, 1.0],
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([
         wow_data::SpellMiscEntry {

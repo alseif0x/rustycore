@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, mutate_canonical_player, with_owned_player,
+};
 
 #[test]
 fn combat_tick_keeps_and_damages_canonical_player_victim_like_cpp() {
@@ -65,16 +68,15 @@ fn combat_tick_keeps_and_damages_canonical_player_victim_like_cpp() {
         .insert_map_object_record(wow_entities::MapObjectRecord::new_player(victim_player).unwrap())
         .unwrap();
 
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(victim));
-            unit.set_target(victim);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(victim));
+        unit.set_target(victim);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(victim);
     session.fixtures.combat.in_combat = true;
 
@@ -146,23 +148,21 @@ fn combat_tick_offhand_only_does_not_clear_base_swing_error_like_cpp() {
         None
     );
     assert_eq!(insert_inv_item_obj(&mut session, offhand_item), None);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_can_dual_wield_like_cpp(true);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 500);
-            unit.set_attack_timer(WeaponAttackType::OffAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::OffAttack, 4.0, 4.0);
-        })
-        .unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_attack_swing_error_like_cpp(Some(0));
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_can_dual_wield_like_cpp(true);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 500);
+        unit.set_attack_timer(WeaponAttackType::OffAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::OffAttack, 4.0, 4.0);
+    })
+    .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_attack_swing_error_like_cpp(Some(0));
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -181,7 +181,7 @@ fn combat_tick_offhand_only_does_not_clear_base_swing_error_like_cpp() {
     let _ = run_session_player_melee_phase_for_test_like_cpp(&mut session, 100);
 
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| player.attack_swing_error_like_cpp()),
+        with_owned_player(&session, |player| player.attack_swing_error_like_cpp()),
         Some(Some(0))
     );
     assert_eq!(
@@ -394,7 +394,7 @@ fn chat_away_ignored_while_in_combat_like_cpp() {
 
     assert_eq!(session_auto_reply_msg(&session).as_deref(), Some(""));
     assert_eq!(
-        session.canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_AFK_LIKE_CPP),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_AFK_LIKE_CPP),
         Some(false)
     );
 }

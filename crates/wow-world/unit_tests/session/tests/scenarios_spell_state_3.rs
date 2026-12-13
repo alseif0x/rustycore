@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
+use crate::handlers::test_support::session_helpers::{
     check_spell_group_stack_rules, is_spell_member_of_spell_group, model_for_totem,
     pet_default_spells_entry, pet_family_spells, pet_levelup_spell_list,
     same_effect_stack_rule_aura_types, session_pet_aura, set_of_spells_in_spell_group,
@@ -72,7 +75,7 @@ fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
         offhand_item_id,
         InventoryType::WeaponOffhand,
     );
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(false);
         let _ = player.visualize_item(
             EQUIPMENT_SLOT_OFFHAND,
@@ -123,7 +126,7 @@ fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
     assert_eq!(runtime_item.container_guid(), ObjectGuid::EMPTY);
     assert_eq!(runtime_item.slot(), NULL_SLOT);
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             (
                 player.active_data().inv_slots[EQUIPMENT_SLOT_OFFHAND as usize],
                 player.data().visible_items[EQUIPMENT_SLOT_OFFHAND as usize],
@@ -206,7 +209,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
         bag_item_id,
         InventoryType::Bag,
     );
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(false);
         let _ = player.visualize_item(
             EQUIPMENT_SLOT_OFFHAND,
@@ -265,7 +268,7 @@ fn remove_known_spell_auto_unequip_stores_offhand_in_represented_bag_like_cpp() 
     assert_eq!(runtime_item.bag_slot(), INVENTORY_SLOT_BAG_START);
     assert_eq!(runtime_item.slot(), 0);
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             (
                 player.active_data().inv_slots[EQUIPMENT_SLOT_OFFHAND as usize],
                 player.data().visible_items[EQUIPMENT_SLOT_OFFHAND as usize],

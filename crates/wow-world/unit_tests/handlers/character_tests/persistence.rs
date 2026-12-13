@@ -272,9 +272,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1320, 77, 110);
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(
         wow_data::SpellItemEnchantmentStore::from_entries([
             wow_data::SpellItemEnchantmentEntry {
@@ -376,8 +374,7 @@ fn login_stat_update_derives_and_syncs_loaded_enchantment_bonuses_like_cpp() {
         canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((777, 1324))
     );
-    let effective = session
-        .canonical_player_effective_combat_stats_like_cpp()
+    let effective = canonical_effective_combat_stats(&session)
         .expect("effective combat stats are owned by the canonical Player");
     assert_eq!(effective.stats, [12, 10, 13, 40, 30]);
     assert_eq!(effective.max_mana, 1324);

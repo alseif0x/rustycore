@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     rep_delayed_teleport, rep_has_delayed_teleport, set_rep_can_delay_teleport,
 };
@@ -86,23 +87,22 @@ async fn teleport_to_instance_allows_transfer_after_player_cannot_enter_passes_l
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     session.set_player_registry(Arc::clone(&player_registry));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
-            player
-                .gameplay_state_mut()
-                .world_local
-                .set_contested_pvp_timer_like_cpp(77);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::ATTACK_PLAYER.bits());
-            let _ = player
-                .unit_mut()
-                .subsystems_mut()
-                .combat
-                .set_in_combat_with(selected_guid, false, false);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
+        player
+            .gameplay_state_mut()
+            .world_local
+            .set_contested_pvp_timer_like_cpp(77);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::ATTACK_PLAYER.bits());
+        let _ = player
+            .unit_mut()
+            .subsystems_mut()
+            .combat
+            .set_in_combat_with(selected_guid, false, false);
+    })
+    .unwrap();
     session.register_in_player_registry();
     crate::session::hub_mut(&mut session).set_selection_guid_like_cpp(Some(selected_guid));
     reg_creature(

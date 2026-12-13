@@ -64,7 +64,7 @@ fn add_second_expiry_occupant_like_cpp(
         80,
         0,
     ));
-    session.set_player_map_position_like_cpp(631, Position::ZERO);
+    set_player_map_pos(&mut session, 631, Position::ZERO);
     session.set_map_store(Arc::new(MapStore::from_entries([MapEntry {
         id: 631,
         instance_type: 2,
@@ -170,7 +170,7 @@ async fn stand_state_update_uses_cpp_realm_connection_and_values_use_instance() 
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     add_canonical_test_player_on_map_for_misc_test(&canonical, player_guid, position, 571, 0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(canonical);
 
     stand_state_change(
@@ -504,7 +504,7 @@ async fn instance_lock_response_accept_confirms_and_clears_pending_bind_like_cpp
     let port = Arc::new(InstanceLockPersistenceFixtureLikeCpp::new(
         InstanceLockPersistenceOutcomeLikeCpp::Committed,
     ));
-    session.set_instance_lock_persistence_port_like_cpp(port.clone());
+    set_instance_lock_port(&mut session, port.clone());
     use wow_world_core::session::SessionHubHostLikeCpp;
     wow_world_instances::start_raid_lock_on_map_entry(&mut session.hub_mut(), true);
     let prompt = send_rx
@@ -589,7 +589,7 @@ async fn pending_bind_commit_failure_leaves_member_unbound_and_publishes_nothing
             reason: "fixture commit failure".to_string(),
         },
     ));
-    session.set_instance_lock_persistence_port_like_cpp(port.clone());
+    set_instance_lock_port(&mut session, port.clone());
     assert!(set_canonical_player_pending_bind_for_test_like_cpp(
         &session,
         crate::session::RepresentedPendingBind {

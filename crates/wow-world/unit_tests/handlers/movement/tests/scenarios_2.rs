@@ -74,7 +74,7 @@ fn validate_movement_info_root_order_matches_cpp_without_fixed_vehicle() {
 #[test]
 fn validate_movement_info_keeps_root_for_fixed_position_vehicle_like_cpp() {
     let mut session = make_session();
-    session.set_represented_mover_fixed_position_vehicle_like_cpp(true);
+    set_rep_mover_fixed_pos_vehicle(&mut session, true);
 
     let mut rooted = MovementInfo {
         flags: MovementFlag::ROOT,
@@ -255,10 +255,7 @@ async fn handle_movement_broadcasts_sanitized_flags_like_cpp() {
     packet.read_uint16().expect("move update opcode");
     let sanitized = MovementInfo::read(&mut packet).expect("move update status");
     assert_eq!(sanitized.flags, MovementFlag::empty());
-    assert_eq!(
-        session.player_movement_flags_like_cpp(),
-        MovementFlag::empty()
-    );
+    assert_eq!(player_move_flags(&session), MovementFlag::empty());
 }
 
 #[tokio::test]
@@ -279,9 +276,9 @@ async fn handle_movement_uses_current_mover_guid_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(mover_guid);
-    session.set_player_position_like_cpp(player_position);
+    set_player_pos(&mut session, player_position);
     crate::session::hub_mut(&mut session).set_player_movement_time_like_cpp(7_777);
-    session.set_player_movement_flags_like_cpp(MovementFlag::SWIMMING);
+    set_player_move_flags(&mut session, MovementFlag::SWIMMING);
     session.set_canonical_map_manager(Arc::clone(&manager));
     session.set_player_registry(Arc::clone(&registry));
 
@@ -325,12 +322,9 @@ async fn handle_movement_uses_current_mover_guid_like_cpp() {
         .handle_movement(movement_packet(ClientOpcodes::MoveHeartbeat, &movement))
         .await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(player_position));
-    assert_eq!(session.player_movement_time_like_cpp(), 7_777);
-    assert_eq!(
-        session.player_movement_flags_like_cpp(),
-        MovementFlag::SWIMMING
-    );
+    assert_eq!(session_player_pos(&session), Some(player_position));
+    assert_eq!(player_move_time(&session), 7_777);
+    assert_eq!(player_move_flags(&session), MovementFlag::SWIMMING);
     let (creature_position, creature_flags, creature_time) = {
         let guard = manager.lock().unwrap();
         let creature = guard
@@ -415,7 +409,7 @@ async fn controlled_mover_movement_is_ignored_until_spline_finalizes_like_cpp() 
 
     session.set_player_guid(Some(player_guid));
     session.set_player_moved_unit_guid_like_cpp(mover_guid);
-    session.set_player_position_like_cpp(player_position);
+    set_player_pos(&mut session, player_position);
     session.set_canonical_map_manager(Arc::clone(&manager));
 
     manager.lock().unwrap().add_creature(
@@ -462,8 +456,8 @@ async fn controlled_mover_movement_is_ignored_until_spline_finalizes_like_cpp() 
         )
         .await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(player_position));
-    assert_eq!(session.player_movement_time_like_cpp(), 0);
+    assert_eq!(session_player_pos(&session), Some(player_position));
+    assert_eq!(player_move_time(&session), 0);
     let guard = manager.lock().unwrap();
     let mover = guard
         .find_creature(0, 0, mover_guid)
@@ -607,7 +601,7 @@ async fn handle_movement_syncs_canonical_player_position_for_logout_save_like_cp
         .expect("canonical player movement time");
     assert_eq!(
         canonical_movement_time,
-        session.player_movement_time_like_cpp(),
+        player_move_time(&session),
         "C++ stores accepted player MovementInfo time on Unit::m_movementInfo"
     );
     assert_eq!(
@@ -886,8 +880,8 @@ async fn logout_save_snapshot_uses_canonical_position_not_stale_session_mirror_l
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session.set_player_position_like_cpp(latest_session_position);
-    session.mutate_canonical_player_like_cpp(|player| {
+    set_player_pos(&mut session, latest_session_position);
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .world_mut()
@@ -897,10 +891,7 @@ async fn logout_save_snapshot_uses_canonical_position_not_stale_session_mirror_l
     let snapshot = current_player_save_snapshot(&session).expect("save snapshot");
 
     assert_eq!(snapshot.position, stale_canonical_position);
-    assert_eq!(
-        session.player_position_like_cpp(),
-        Some(stale_canonical_position)
-    );
+    assert_eq!(session_player_pos(&session), Some(stale_canonical_position));
 }
 
 #[tokio::test]
@@ -914,8 +905,8 @@ async fn handle_movement_rejects_guid_mismatch_without_state_or_broadcast_like_c
     let (other_tx, other_rx) = flume::bounded(1);
 
     session.set_player_guid(Some(guid));
-    session.set_player_position_like_cpp(original_position);
-    session.set_player_movement_flags_like_cpp(MovementFlag::SWIMMING);
+    set_player_pos(&mut session, original_position);
+    set_player_move_flags(&mut session, MovementFlag::SWIMMING);
     session.set_player_registry(std::sync::Arc::clone(&registry));
     registry.register_or_replace(
         other_guid,
@@ -935,11 +926,8 @@ async fn handle_movement_rejects_guid_mismatch_without_state_or_broadcast_like_c
     inbound.read_uint16().expect("movement opcode");
     session.handle_movement(inbound).await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(original_position));
-    assert_eq!(
-        session.player_movement_flags_like_cpp(),
-        MovementFlag::SWIMMING
-    );
+    assert_eq!(session_player_pos(&session), Some(original_position));
+    assert_eq!(player_move_flags(&session), MovementFlag::SWIMMING);
     assert!(other_rx.try_recv().is_err());
 }
 
@@ -953,8 +941,8 @@ async fn handle_movement_rejects_invalid_position_without_state_or_broadcast_lik
     let (other_tx, other_rx) = flume::bounded(1);
 
     session.set_player_guid(Some(guid));
-    session.set_player_position_like_cpp(original_position);
-    session.set_player_movement_flags_like_cpp(MovementFlag::SWIMMING);
+    set_player_pos(&mut session, original_position);
+    set_player_move_flags(&mut session, MovementFlag::SWIMMING);
     session.set_player_registry(std::sync::Arc::clone(&registry));
     registry.register_or_replace(
         other_guid,
@@ -974,11 +962,8 @@ async fn handle_movement_rejects_invalid_position_without_state_or_broadcast_lik
     inbound.read_uint16().expect("movement opcode");
     session.handle_movement(inbound).await;
 
-    assert_eq!(session.player_position_like_cpp(), Some(original_position));
-    assert_eq!(
-        session.player_movement_flags_like_cpp(),
-        MovementFlag::SWIMMING
-    );
+    assert_eq!(session_player_pos(&session), Some(original_position));
+    assert_eq!(player_move_flags(&session), MovementFlag::SWIMMING);
     assert!(other_rx.try_recv().is_err());
 }
 

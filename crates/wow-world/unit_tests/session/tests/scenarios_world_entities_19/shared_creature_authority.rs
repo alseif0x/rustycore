@@ -1,6 +1,7 @@
 //! Shared creature-state and map-owner scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 // Sessions share one canonical map manager: a mutation through one session's
 // root is immediately visible to the other without any message-passing.
@@ -108,17 +109,16 @@ async fn two_players_attacking_one_creature_resolve_once_under_the_map_owner_lik
             0,
         ));
         let _ = ensure_world_map(&mut session);
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                let unit = player.unit_mut();
-                unit.set_attacking(Some(creature_guid));
-                unit.set_target(creature_guid);
-                unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-                unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-                unit.set_weapon_damage(WeaponAttackType::BaseAttack, 5.0, 5.0);
-                unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
-            })
-            .unwrap();
+        mutate_canonical_player(&session, |player| {
+            let unit = player.unit_mut();
+            unit.set_attacking(Some(creature_guid));
+            unit.set_target(creature_guid);
+            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 5.0, 5.0);
+            unit.reset_attack_timer_like_cpp(WeaponAttackType::BaseAttack);
+        })
+        .unwrap();
         // Only the first session registers the creature; both share the manager.
         if index == 0 {
             session.set_canonical_map_manager(Arc::clone(&manager));

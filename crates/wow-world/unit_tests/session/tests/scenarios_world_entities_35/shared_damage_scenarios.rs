@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 fn damage_aura_spell_like_cpp(
     spell_id: i32,
@@ -50,17 +51,16 @@ fn attach_share_test_player_like_cpp(
         0,
     ));
     let _ = ensure_world_map(session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
 }
 
 fn set_player_aura_caster_like_cpp(session: &mut WorldSession, spell_id: i32, caster: ObjectGuid) {

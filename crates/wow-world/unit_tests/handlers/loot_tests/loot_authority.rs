@@ -1,7 +1,6 @@
 //! Shared canonical loot-authority fixtures for packet and lifecycle scenarios,
 //! and the F6-7 R2/R3 loot-authority regressions that drive them.
 
-use crate::handlers::test_support::session_helpers::set_active_loot_guid;
 use std::sync::Arc;
 use wow_core::{ObjectGuid, Position};
 use wow_loot::{CreatureLoot, LootEntry, LootEntryFlags};
@@ -19,9 +18,7 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::loot::rebuild_represented_personal_loot_counts_preserving_consumed_like_cpp;
-use crate::handlers::test_support::session_helpers::{
-    on_loot_opened, owned_loot_auth_outcome, reconcile_loot_cache, sync_creature_loot_canonical,
-};
+use crate::handlers::test_support::session_helpers::*;
 use crate::session::WorldSession;
 use wow_loot::OwnedLootAuthority;
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
@@ -118,8 +115,8 @@ pub(super) fn two_sessions_with_authoritative_creature_loot_like_cpp(
     second.set_player_guid(Some(second_guid));
     install_limited_test_item_template(&mut first, 25, 0);
     install_limited_test_item_template(&mut second, 25, 0);
-    first.set_player_position_like_cpp(Position::ZERO);
-    second.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut first, Position::ZERO);
+    set_player_pos(&mut second, Position::ZERO);
     first.set_canonical_map_manager(Arc::clone(&shared_map));
     second.set_canonical_map_manager(shared_map);
     register_test_creature_like_cpp(&mut first, test_creature(owner_guid, false));

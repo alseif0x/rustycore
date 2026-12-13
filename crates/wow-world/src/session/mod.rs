@@ -300,7 +300,6 @@ pub(crate) use wow_world_spell::RepresentedPlayerSpellRuntimeLikeCpp;
 pub(crate) use wow_world_spell::RepresentedPlayerSpellStateLikeCpp;
 #[cfg(test)]
 use wow_world_spell::canonical_player_spell_runtime_like_cpp;
-mod progression_adapters;
 mod quest_dialog;
 pub(crate) use quest_dialog::RepresentedAdventureMapStartQuestLikeCpp;
 #[cfg(test)]
@@ -400,9 +399,11 @@ use crate::session_policy::{
     ReputationRatesLikeCpp,
 };
 use wow_constants::item::EnchantmentSlot;
+#[cfg(not(test))]
+use wow_constants::unit::UnitFlags;
 #[cfg(test)]
 use wow_constants::unit::UnitPvpFlags;
-use wow_constants::unit::{UnitFlags, WeaponAttackType};
+use wow_constants::unit::WeaponAttackType;
 #[cfg(test)]
 use wow_constants::{
     BuyResult, ItemEnchantmentType, ItemFlags3, ItemModifier, ItemQuality, ItemSubClassArmor,
@@ -464,7 +465,7 @@ use wow_data::{
 use wow_data::{
     BattlePetBreedQualityStore, BattlePetBreedStateStore, BattlePetSpeciesStateStore,
     BattlePetSpeciesStore, BattlePetXpGameTableLikeCpp, ExplorationBaseXpStoreLikeCpp,
-    GlyphPropertiesStore, PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
+    PlayerConditionCountLikeCpp, PlayerConditionSkillLikeCpp,
     PlayerCreateInfoCastSpellStoreLikeCpp, PlayerCreateInfoCustomSpellStoreLikeCpp,
     ServersideSpellInfoLikeCpp, SpellEquippedItemsEntry, SpellLinkedTypeLikeCpp,
     SpellProcEntryLikeCpp, SummonPropertiesEntry, VehicleTemplateStoreLikeCpp,
@@ -545,9 +546,6 @@ pub(crate) use wow_world_spell::spell_cast_adapter::SPELL_CAST_SOURCE_NORMAL_LIK
 /// Live seam for C++ `ScriptMgr::OnAreaTrigger`: a ported content script receives the mutable session and returns the same consumed/not-consumed boolean that controls C++ handler continuation.
 pub type AreaTriggerScriptDispatcherLikeCpp =
     Arc<dyn Fn(&mut WorldSession, ScriptIdLikeCpp, u32, bool) -> bool + Send + Sync>;
-
-#[cfg(test)]
-use wow_world_core::session::state::config::GivePlayerXpScriptDispatcherLikeCpp;
 
 #[cfg(test)]
 use wow_world_instances::{

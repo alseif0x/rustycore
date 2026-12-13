@@ -408,11 +408,10 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
         NPCFlags1::TRAINER.bits(),
         1,
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().add_unit_state(UnitState::DIED.bits());
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().add_unit_state(UnitState::DIED.bits());
+    })
+    .expect("canonical player");
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(5384, 0)]);
     spell_store.insert(
         5384,
@@ -476,11 +475,10 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
             .contains_key(&feign_slot)
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit().has_unit_state(UnitState::DIED.bits())
-            })
-            .expect("canonical player"),
+        mutate_canonical_player(&session, |player| {
+            player.unit().has_unit_state(UnitState::DIED.bits())
+        })
+        .expect("canonical player"),
         false,
         "C++ RemoveAurasByType(SPELL_AURA_FEIGN_DEATH) clears UNIT_STATE_DIED before ResetTalents"
     );

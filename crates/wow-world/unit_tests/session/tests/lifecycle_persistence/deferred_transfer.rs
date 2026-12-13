@@ -2,6 +2,10 @@
 //! Controlled persistence exercises the registered thunk, not a real DB/client.
 use super::*;
 use crate::handlers::test_support::session_helpers::update_player_teleport_state;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_map_corpse_port, set_player_pos, with_owned_player,
+    with_owned_player_mut,
+};
 use crate::session::PlayerSaveOutcomeLikeCpp;
 
 #[path = "deferred_transfer/recovery_fences.rs"]
@@ -114,7 +118,7 @@ async fn exercise(
         &mut session,
     );
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
-    session.set_player_position_like_cpp(position);
+    set_player_pos(&mut session, position);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_chr_classes_store(Arc::new(
         wow_data::character_progression::ChrClassesStore::from_entries([
@@ -155,7 +159,7 @@ async fn exercise(
                 worldport_resurrection_race(),
             ]),
         ));
-        session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+        set_map_corpse_port(&mut session, corpse_port.clone());
         let generators = session.id_generators_for_test_like_cpp();
         assert!(
             wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref(),)
@@ -176,12 +180,11 @@ async fn exercise(
             aura: 0,
         }
     ));
-    session
-        .with_owned_player_mut_like_cpp(|p| {
-            p.unit_mut().set_max_health(1000);
-            p.unit_mut().set_health(500);
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |p| {
+        p.unit_mut().set_max_health(1000);
+        p.unit_mut().set_health(500);
+    })
+    .unwrap();
     assert!(set_pending_teleport(&mut session, Some((571, position))));
     assert!(set_far_teleport_pending(&mut session, true));
     session.set_state(SessionState::Transfer);
@@ -197,9 +200,9 @@ async fn exercise(
         }
     }
     assert!(port.character_saves().is_empty());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(!periodic)
     );
     let handle = session.core.player_handle_like_cpp.unwrap();
@@ -270,7 +273,7 @@ async fn exercise(
     assert_eq!(port.character_saves()[0].character.health, 100);
     if let Some(corpse_port) = corpse_port {
         assert_eq!(corpse_port.delete_requests(), vec![42]);
-        let phase = session.with_owned_player_like_cpp(|player| {
+        let phase = with_owned_player(&session, |player| {
             player
                 .resurrection_state_like_cpp()
                 .delayed_after_teleport
@@ -283,7 +286,7 @@ async fn exercise(
                 "confirmed SpawnCorpseBones save completes"
             );
             assert_eq!(
-                session.with_owned_player_like_cpp(|player| {
+                with_owned_player(&session, |player| {
                     player.has_deferred_player_save_like_cpp()
                 }),
                 Some(false),
@@ -296,7 +299,7 @@ async fn exercise(
             );
             assert!(session.core.player_handle_like_cpp.is_some());
             assert_eq!(
-                session.with_owned_player_like_cpp(|player| {
+                with_owned_player(&session, |player| {
                     player.teleport_state_like_cpp().post_add.is_none()
                 }),
                 Some(true),
@@ -305,7 +308,7 @@ async fn exercise(
         }
     }
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(!applied)
     );
     if cancel || matches!(outcome, PersistenceOutcomeLikeCpp::Unknown { .. }) {
@@ -320,7 +323,7 @@ async fn exercise(
         );
         if with_corpse {
             assert_eq!(
-                session.with_owned_player_like_cpp(|player| {
+                with_owned_player(&session, |player| {
                     player
                         .resurrection_state_like_cpp()
                         .delayed_after_teleport
@@ -348,7 +351,7 @@ async fn exercise(
         );
         assert_eq!(session.state(), SessionState::LoggedIn);
         assert_eq!(
-            session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+            with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
             Some(true)
         );
     }
@@ -457,7 +460,7 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
         PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(true)
     );
     assert_eq!(
@@ -465,7 +468,7 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
         PlayerSaveOutcomeLikeCpp::Applied
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(false)
     );
     assert_eq!(port.character_saves().len(), 2);
@@ -498,7 +501,7 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
     drop(lock);
     assert!(!tracker.is_indeterminate_like_cpp());
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(true)
     );
     assert_eq!(
@@ -507,7 +510,7 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
     );
     assert_eq!(port.character_saves().len(), 1);
     assert_eq!(
-        session.with_owned_player_like_cpp(|p| p.has_deferred_player_save_like_cpp()),
+        with_owned_player(&session, |p| p.has_deferred_player_save_like_cpp()),
         Some(false)
     );
 }

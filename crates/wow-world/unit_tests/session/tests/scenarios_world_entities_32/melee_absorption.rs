@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 /// C++ `Unit::CalculateMeleeDamage`'s school-absorb stage for a player victim
 /// (`Unit.cpp:1449-1466`, `Unit::CalcAbsorbResist` `Unit.cpp:1789-1880`).
@@ -64,12 +67,11 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -88,15 +90,14 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
         creature.ai_ownership_mut().swing_timer_ms = 0;
     })
     .unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .expect("canonical victim");
+    mutate_canonical_player(&session, |player| {
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .expect("canonical victim");
 
     let aura_rows = [
         (
@@ -243,26 +244,25 @@ fn legacy_creature_melee_tick_once_absorbs_player_victim_damage_like_cpp() {
             .health
     };
     let shield_amount = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .runtime_applications_like_cpp()
-                    .values()
-                    .find(|aura| aura.spell_id == 91_511)
-                    .map(|aura| {
-                        (
-                            aura.slot,
-                            aura.represented_effect_amounts
-                                .iter()
-                                .find(|represented| represented.effect_index == 0)
-                                .map(|represented| represented.amount),
-                        )
-                    })
-            })
-            .flatten()
+        canonical_player_snapshot(&session, |player| {
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|aura| aura.spell_id == 91_511)
+                .map(|aura| {
+                    (
+                        aura.slot,
+                        aura.represented_effect_amounts
+                            .iter()
+                            .find(|represented| represented.effect_index == 0)
+                            .map(|represented| represented.amount),
+                    )
+                })
+        })
+        .flatten()
     };
 
     apply_session_aura(&mut session, 91_511, player, 30_000, 1).expect("apply absorb shield");
@@ -452,24 +452,23 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            player.set_power_index(wow_constants::PowerType::Mana, Some(0));
-            player
-                .unit_mut()
-                .set_max_power(wow_constants::PowerType::Mana, 100);
-            player
-                .unit_mut()
-                .set_power(wow_constants::PowerType::Mana, 100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        player.set_power_index(wow_constants::PowerType::Mana, Some(0));
+        player
+            .unit_mut()
+            .set_max_power(wow_constants::PowerType::Mana, 100);
+        player
+            .unit_mut()
+            .set_power(wow_constants::PowerType::Mana, 100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager
@@ -565,33 +564,31 @@ fn legacy_creature_melee_tick_once_drains_player_mana_shield_like_cpp() {
             .health
     };
     let victim_mana = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player.unit().get_power(wow_constants::PowerType::Mana)
-            })
-            .expect("canonical victim")
+        canonical_player_snapshot(&session, |player| {
+            player.unit().get_power(wow_constants::PowerType::Mana)
+        })
+        .expect("canonical victim")
     };
     let shield_amount = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player
-                    .unit()
-                    .subsystems()
-                    .auras
-                    .runtime_applications_like_cpp()
-                    .values()
-                    .find(|aura| aura.spell_id == 91_611)
-                    .map(|aura| {
-                        (
-                            aura.slot,
-                            aura.represented_effect_amounts
-                                .iter()
-                                .find(|represented| represented.effect_index == 0)
-                                .map(|represented| represented.amount),
-                        )
-                    })
-            })
-            .flatten()
+        canonical_player_snapshot(&session, |player| {
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|aura| aura.spell_id == 91_611)
+                .map(|aura| {
+                    (
+                        aura.slot,
+                        aura.represented_effect_amounts
+                            .iter()
+                            .find(|represented| represented.effect_index == 0)
+                            .map(|represented| represented.amount),
+                    )
+                })
+        })
+        .flatten()
     };
 
     // Plenty of mana: the whole hit is absorbed and the drain is published.
@@ -699,17 +696,16 @@ fn legacy_creature_melee_tick_once_honors_ignore_absorb_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            let mut stats = *player.effective_combat_stats_like_cpp();
-            stats.dodge_pct = 0.0;
-            stats.parry_pct = 0.0;
-            stats.block_pct = 0.0;
-            player.replace_effective_combat_stats_like_cpp(stats);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        let mut stats = *player.effective_combat_stats_like_cpp();
+        stats.dodge_pct = 0.0;
+        stats.parry_pct = 0.0;
+        stats.block_pct = 0.0;
+        player.replace_effective_combat_stats_like_cpp(stats);
+    })
+    .unwrap();
     let manager = session
         .core
         .canonical_map_manager

@@ -12,6 +12,9 @@ use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, player_teleport_state_snapshot, rep_delayed_teleport,
     rep_has_delayed_teleport, set_near_teleport_pending, set_rep_can_delay_teleport,
 };
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_session_currency, set_player_move_time, set_player_pos,
+};
 
 #[tokio::test]
 async fn teleport_to_same_map_delays_when_can_delay_teleport_is_set_like_cpp() {
@@ -225,7 +228,7 @@ async fn teleport_to_same_map_fanouts_move_update_teleport_to_visible_players_li
     ));
     source.set_canonical_map_manager(shared_canonical_map_manager());
     assert!(ensure_world_map(&mut source).is_some());
-    source.set_player_movement_time_like_cpp(456);
+    set_player_move_time(&mut source, 456);
     source.register_in_player_registry();
 
     viewer.set_player_registry(Arc::clone(&registry));
@@ -409,29 +412,28 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     crate::player_inventory_test_fixture::complete_known_empty_player_inventory_like_cpp(
         &mut session,
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(400);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Corpse);
-            player.unit_mut().set_health(0);
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_power_index(PowerType::Rage, Some(1));
-            player.unit_mut().set_power_index(PowerType::Focus, Some(2));
-            player
-                .unit_mut()
-                .set_power_index(PowerType::Energy, Some(3));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 0);
-            player.unit_mut().set_max_power(PowerType::Rage, 100);
-            player.unit_mut().set_power(PowerType::Rage, 50);
-            player.unit_mut().set_max_power(PowerType::Energy, 120);
-            player.unit_mut().set_power(PowerType::Energy, 0);
-            player.unit_mut().set_max_power(PowerType::Focus, 80);
-            player.unit_mut().set_power(PowerType::Focus, 0);
-        })
-        .expect("canonical player exists");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(400);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Corpse);
+        player.unit_mut().set_health(0);
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_power_index(PowerType::Rage, Some(1));
+        player.unit_mut().set_power_index(PowerType::Focus, Some(2));
+        player
+            .unit_mut()
+            .set_power_index(PowerType::Energy, Some(3));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 0);
+        player.unit_mut().set_max_power(PowerType::Rage, 100);
+        player.unit_mut().set_power(PowerType::Rage, 50);
+        player.unit_mut().set_max_power(PowerType::Energy, 120);
+        player.unit_mut().set_power(PowerType::Energy, 0);
+        player.unit_mut().set_max_power(PowerType::Focus, 80);
+        player.unit_mut().set_power(PowerType::Focus, 0);
+    })
+    .expect("canonical player exists");
     let _ = publish_quest_log_values_after_map_tick_like_cpp(&mut session);
     let _ = drain_server_opcodes(&send_rx);
 
@@ -446,17 +448,16 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 200);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                (
-                    player.unit().data().health,
-                    player.get_power(PowerType::Mana),
-                    player.get_power(PowerType::Rage),
-                    player.get_power(PowerType::Energy),
-                    player.get_power(PowerType::Focus),
-                )
-            })
-            .expect("canonical player exists"),
+        mutate_canonical_player(&session, |player| {
+            (
+                player.unit().data().health,
+                player.get_power(PowerType::Mana),
+                player.get_power(PowerType::Rage),
+                player.get_power(PowerType::Energy),
+                player.get_power(PowerType::Focus),
+            )
+        })
+        .expect("canonical player exists"),
         (200, 100, 0, 60, 40),
         "C++ Player::ResurrectPlayer(0.5f) restores health/mana/energy/focus by percent and resets rage"
     );
@@ -721,12 +722,11 @@ async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_c
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(6_310);
-            player.unit_mut().set_health(6_310);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(6_310);
+        player.unit_mut().set_health(6_310);
+    })
+    .unwrap();
     set_session_player_health(&mut session, 6_310, 6_310);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 120.0);
     let mut fall_land = wow_packet::packets::movement::MovementInfo::default();
@@ -788,12 +788,11 @@ async fn fall_death_applies_item_durability_loss_message_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+    })
+    .unwrap();
     set_session_player_health(&mut session, 100, 100);
     session.set_durability_loss_on_death_rate_like_cpp(0.1);
     crate::native_death_test_fixtures::prepare(&mut session);
@@ -854,7 +853,7 @@ fn logout_save_snapshot_falls_back_to_session_position_without_canonical_player_
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1234);
     set_player_gold(&mut session, 5678);
     set_session_player_health(&mut session, 33, 100);
-    session.set_player_position_like_cpp(moved_position);
+    set_player_pos(&mut session, moved_position);
 
     let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.position, moved_position);
@@ -996,7 +995,7 @@ fn player_currency_remove_and_save_state_match_cpp() {
         },
     );
 
-    assert!(session.remove_currency(395, 100));
+    assert!(remove_session_currency(&mut session, 395, 100));
     assert_eq!(currency_qty(&session, 395), Some(0));
     assert_eq!(
         session
@@ -1005,7 +1004,7 @@ fn player_currency_remove_and_save_state_match_cpp() {
             .map(|currency| currency.state),
         Some(PlayerCurrencyState::Changed)
     );
-    assert!(!session.remove_currency(999, 1));
+    assert!(!remove_session_currency(&mut session, 999, 1));
 
     let mut persisted_currencies = player_currencies(&session).unwrap();
     let request = session

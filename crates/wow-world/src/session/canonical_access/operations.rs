@@ -136,7 +136,3 @@ impl WorldSession {
         true
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/canonical_access/operations/f3_shims.rs"]
-mod f3_shims;

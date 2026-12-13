@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    adjust_client_move_time, canonical_player_snapshot, mutate_canonical_player,
+    remove_current_player_from_map, set_player_map_pos,
+};
+use crate::handlers::test_support::session_helpers::{
     player_move_speed, rep_npc_can_interact_with,
 };
 
@@ -340,10 +344,10 @@ fn represented_mount_capability_uses_login_zone_area_fallback_like_cpp() {
 fn adjust_client_movement_time_uses_clock_delta_or_cpp_fallback() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
     session.core.driver.time_synchronization.clock_delta = 250;
-    assert_eq!(session.adjust_client_movement_time_like_cpp(1_000), 1_250);
+    assert_eq!(adjust_client_move_time(&session, 1_000), 1_250);
 
     session.core.driver.time_synchronization.clock_delta = 0;
-    let adjusted = session.adjust_client_movement_time_like_cpp(1_000);
+    let adjusted = adjust_client_move_time(&session, 1_000);
     assert_ne!(adjusted, 1_000);
 }
 #[test]
@@ -544,11 +548,10 @@ fn npc_interaction_uses_player_instance_like_cpp() {
     session.set_canonical_map_manager(manager);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
     // C++ `DEFAULT_PLAYER_COMBAT_REACH`: a real Player is never zero-sized.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().world_mut().set_combat_reach(1.5);
-        })
-        .expect("canonical Player");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().world_mut().set_combat_reach(1.5);
+    })
+    .expect("canonical Player");
 
     assert_eq!(
         rep_npc_can_interact_with(
@@ -589,15 +592,14 @@ fn npc_interaction_rejects_legacy_fallback_when_canonical_player_is_out_of_world
     ));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .world_mut()
-                .object_mut()
-                .remove_from_world();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .world_mut()
+            .object_mut()
+            .remove_from_world();
+    })
+    .unwrap();
     manager.lock().unwrap().add_creature(
         571,
         0,
@@ -667,7 +669,7 @@ fn canonical_player_map_transfer_sync_removes_stale_old_map_like_cpp() {
         0,
     );
 
-    session.set_player_map_position_like_cpp(0, target_position);
+    set_player_map_pos(&mut session, 0, target_position);
     ensure_world_map(&mut session).expect("target world map decision");
 
     let manager = canonical.lock().unwrap();
@@ -714,27 +716,26 @@ fn canonical_player_far_teleport_keeps_one_detached_identity_like_cpp() {
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(target_guid));
-            player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(target_guid));
+        player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
+    })
+    .unwrap();
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical.lock().unwrap().player_residence_like_cpp(handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.unit().attacking(),
             player.has_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP),
         )),
         Some((Some(target_guid), true))
     );
 
-    session.set_player_map_position_like_cpp(0, target_position);
+    set_player_map_pos(&mut session, 0, target_position);
     ensure_world_map(&mut session).expect("target world map");
 
     assert_eq!(session.core.player_handle_like_cpp, Some(handle));

@@ -70,7 +70,7 @@ async fn loot_item_fishing_hole_skips_gameobject_distance_like_cpp() {
     let loot_guid = test_gameobject_guid(19_030);
     let go_position = Position::new(100.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     attach_canonical_map_object(
         &mut session,
@@ -144,7 +144,7 @@ async fn loot_item_owned_gameobject_skips_distance_like_cpp() {
     let loot_guid = test_gameobject_guid(19_035);
     let go_position = Position::new(100.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -227,7 +227,7 @@ async fn loot_item_owned_gameobject_skips_distance_from_canonical_created_by_lik
     game_object.set_created_by(player_guid);
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     attach_canonical_gameobject(&mut session, game_object);
     session.loot.insert_cached_loot_for_owner_like_cpp(
@@ -364,7 +364,7 @@ async fn loot_release_gameobject_too_far_keeps_state_and_loot_like_cpp() {
     let loot_guid = test_gameobject_guid(19_031);
     let go_position = Position::new(6.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -422,7 +422,7 @@ async fn loot_release_owned_gameobject_skips_distance_like_cpp() {
     let loot_guid = test_gameobject_guid(19_036);
     let go_position = Position::new(100.0, 0.0, 0.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -477,7 +477,7 @@ async fn loot_release_fully_looted_gameobject_just_deactivates_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_gameobject_guid(19_032);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -535,7 +535,7 @@ async fn gameobject_owned_loot_release_partial_chest_uses_canonical_is_fully_loo
     game_object.set_personal_loot_like_cpp(player_guid, GameObjectOwnedLoot::new(0, 1));
     attach_canonical_gameobject(&mut session, game_object);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -617,8 +617,8 @@ async fn loot_release_partial_chest_syncs_state_to_same_map_viewers_like_cpp() {
 
     session.set_player_registry(player_registry);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -703,7 +703,7 @@ async fn gameobject_owned_loot_release_fully_consumed_chest_uses_canonical_is_fu
     game_object.set_shared_loot_like_cpp(GameObjectOwnedLoot::new(0, 1));
     attach_canonical_gameobject(&mut session, game_object);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,
@@ -803,7 +803,7 @@ async fn gameobject_owned_loot_release_personal_chest_syncs_current_player_and_d
         make_canonical_gameobject_for_session(&session, loot_guid, GAMEOBJECT_TYPE_CHEST as u8);
     attach_canonical_gameobject(&mut session, game_object);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.loot.set_active_loot_guid(loot_guid);
     record_go(
         &mut session,

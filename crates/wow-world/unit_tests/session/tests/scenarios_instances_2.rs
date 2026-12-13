@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::handlers::test_support::session_helpers::set_pass_on_group_loot;
 use crate::handlers::test_support::session_helpers::{
     player_difficulty_prefs_snapshot, record_go_display_model,
@@ -701,7 +702,7 @@ fn canonical_player_difficulty_and_loot_preferences_follow_detached_and_stale_ow
     assert_eq!(player_difficulty_prefs_snapshot(&session), Some((2, 15, 4)));
     assert_eq!(resolved_pass_on_loot(&session), Some(true));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

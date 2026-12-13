@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn inventory_position_publication_deduplicates_and_sends_bag_then_player_then_stats() {
@@ -54,7 +55,7 @@ fn inventory_position_publication_deduplicates_and_sends_bag_then_player_then_st
         30_211,
         InventoryType::Chest,
     );
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player
             .register_bag_storage(INVENTORY_SLOT_BAG_START, bag, 4)
             .unwrap();
@@ -134,7 +135,7 @@ fn inventory_position_publication_without_gear_uses_current_map_and_no_stats() {
         30_213,
         InventoryType::NonEquip,
     );
-    session.set_player_map_position_like_cpp(489, Position::ZERO);
+    set_player_map_pos(&mut session, 489, Position::ZERO);
     let _ = drain_server_packet_bytes(&send_rx);
     publish_inv_pos_changes(
         &mut session,
@@ -146,7 +147,7 @@ fn inventory_position_publication_without_gear_uses_current_map_and_no_stats() {
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(u16::from_le_bytes([packets[0][6], packets[0][7]]), 489);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     publish_inv_pos_changes(
         &mut session,
         &[(INVENTORY_SLOT_BAG_0, INVENTORY_SLOT_ITEM_START)],

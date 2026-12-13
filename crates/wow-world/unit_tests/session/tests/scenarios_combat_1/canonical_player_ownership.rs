@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
 #[test]
 fn canonical_player_skills_follow_active_detached_and_stale_ownership_like_cpp() {
@@ -44,7 +45,7 @@ fn canonical_player_skills_follow_active_detached_and_stale_ownership_like_cpp()
         crate::session::hub_ref(&session).complete_player_skill_occupied_slots_like_cpp(),
         Some(1)
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -140,7 +141,7 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         })
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

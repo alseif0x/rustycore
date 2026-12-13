@@ -8,6 +8,9 @@ use crate::handlers::test_support::session_helpers::{
     apply_session_aura, rep_item_level, rep_item_mod_reapply_events, rep_using_pvp_item_levels,
     update_rep_item_level_area_scaling,
 };
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, set_player_map_pos,
+};
 use crate::session::CR_ARMOR_PENETRATION_LIKE_CPP;
 
 #[test]
@@ -41,7 +44,7 @@ fn remove_known_spell_clears_titan_grip_and_penalty_aura_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.set_can_titan_grip(true, penalty_spell_id as u32);
     });
 
@@ -92,7 +95,7 @@ fn remove_known_spell_clears_titan_grip_and_penalty_aura_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
     assert_eq!(
-        session.mutate_canonical_player_like_cpp(|player| {
+        mutate_canonical_player(&session, |player| {
             (
                 player.can_titan_grip(),
                 player.titan_grip_penalty_spell_id(),
@@ -141,7 +144,7 @@ fn remove_known_spell_clears_dual_wield_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
 
@@ -176,8 +179,9 @@ fn remove_known_spell_clears_dual_wield_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, spell_id);
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| { player.unit().can_dual_wield_like_cpp() }),
+        mutate_canonical_player(&session, |player| {
+            player.unit().can_dual_wield_like_cpp()
+        }),
         Some(false),
         "C++ Player::RemoveSpell clears m_canDualWield when the removed spell is passive and has SPELL_EFFECT_DUAL_WIELD"
     );
@@ -214,7 +218,7 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         let _ = player.visualize_item(
             EQUIPMENT_SLOT_OFFHAND,
@@ -300,7 +304,7 @@ fn remove_known_spell_records_offhand_auto_unequip_after_losing_dual_wield_like_
         "represented StoreItem moves the offhand item to the selected backpack slot"
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             (
                 player.active_data().inv_slots[EQUIPMENT_SLOT_OFFHAND as usize],
                 player.active_data().inv_slots[INVENTORY_SLOT_ITEM_START as usize],
@@ -336,7 +340,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
     install_remove_spell_offhand_templates_like_cpp(
@@ -392,7 +396,7 @@ fn remove_known_spell_honors_offhand_unlearn_config_and_always_allow_flag_like_c
         "C++ skips forced offhand unequip for ITEM_FLAG3_ALWAYS_ALLOW_DUAL_WIELD"
     );
 
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
     });
     set_known_spells(&mut session, vec![spell_id]);
@@ -468,7 +472,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
     });
@@ -563,7 +567,7 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     });
     let tradeable_offhand = session.inventory_item_objects_like_cpp()[&offhand_guid].clone();
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         let mut duration_item = tradeable_offhand.clone();
         player.add_tradeable_item(&duration_item);
         let _ = player.add_item_durations(&duration_item);
@@ -591,14 +595,14 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
     );
 
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .soulbound_tradeable_items()
             .contains(&offhand_guid)),
         Some(true),
         "fixture starts with the offhand in C++ m_itemSoulboundTradeable"
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.item_durations().to_vec(),
             player.enchant_durations().to_vec()
         )),
@@ -627,14 +631,14 @@ fn remove_known_spell_auto_unequip_records_invalid_two_hand_state_like_cpp() {
         "C++ AutoUnequipOffhandIfNeed unequips offhand when the main hand is a 2H weapon without Titan Grip"
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .soulbound_tradeable_items()
             .contains(&offhand_guid)),
         Some(false),
         "C++ RemoveItem removes the item from m_itemSoulboundTradeable before item mod cleanup"
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| (
+        canonical_player_snapshot(&session, |player| (
             player.item_durations().to_vec(),
             player.enchant_durations().to_vec()
         )),
@@ -708,7 +712,7 @@ fn represented_item_level_area_scaling_activates_on_pvp_rules_aura_like_cpp() {
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_156, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(30_156, Position::ZERO);
+    set_player_map_pos(&mut session, 30_156, Position::ZERO);
     session
         .fixtures
         .auras
@@ -740,7 +744,7 @@ fn represented_pvp_rules_aura_application_recalculates_item_level_scaling_like_c
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_158, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(30_158, Position::ZERO);
+    set_player_map_pos(&mut session, 30_158, Position::ZERO);
 
     assert!(!rep_using_pvp_item_levels(&session));
     apply_session_aura(
@@ -779,7 +783,7 @@ fn represented_pvp_rules_aura_removal_recalculates_item_level_scaling_like_cpp()
     session.set_map_store(Arc::new(wow_data::MapStore::from_entries([
         represented_item_level_area_map_like_cpp(30_159, wow_data::map::MAP_COMMON, 0),
     ])));
-    session.set_player_map_position_like_cpp(30_159, Position::ZERO);
+    set_player_map_pos(&mut session, 30_159, Position::ZERO);
     apply_session_aura(
         &mut session,
         SPELL_PVP_RULES_ENABLED_LIKE_CPP,
@@ -826,7 +830,7 @@ fn remove_known_spell_auto_unequip_skips_item_mod_remove_for_broken_offhand_like
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player.unit_mut().set_can_dual_wield_like_cpp(true);
         player.set_can_titan_grip(false, 0);
     });

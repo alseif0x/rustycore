@@ -6,13 +6,14 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_can_swim_to_fly;
 use crate::handlers::test_support::session_helpers::{forced_speed_changes, player_move_speed};
+use crate::handlers::test_support::session_helpers::{player_move_flags, set_player_map_pos};
 
 #[tokio::test]
 async fn represented_mounted_flight_speed_sets_can_fly_flags_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     let spell_id = 20_031;
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -55,11 +56,7 @@ async fn represented_mounted_flight_speed_sets_can_fly_flags_like_cpp() {
     .await
     .expect("mounted flight apply-aura row should execute");
 
-    assert!(
-        session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::CAN_FLY)
-    );
+    assert!(player_move_flags(&session).contains(MovementFlag::CAN_FLY));
     assert!(rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
@@ -113,11 +110,7 @@ fn represented_mounted_flight_speed_removal_unsets_can_fly_when_last_source_like
 
     remove_aura(&mut session, slot).unwrap();
 
-    assert!(
-        !session
-            .player_movement_flags_like_cpp()
-            .contains(MovementFlag::CAN_FLY)
-    );
+    assert!(!player_move_flags(&session).contains(MovementFlag::CAN_FLY));
     assert!(!rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(

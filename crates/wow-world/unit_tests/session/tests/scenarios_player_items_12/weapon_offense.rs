@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::canonical_effective_combat_stats;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -141,9 +142,7 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
     }
 
     let _ = session.send_stat_update();
-    let stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("aura expertise projection");
+    let stats = canonical_effective_combat_stats(&session).expect("aura expertise projection");
     assert_eq!(
         stats.mainhand_expertise, 50.0,
         "item-neutral (30) plus axe-fit (20) auras apply to the equipped mainhand axe"
@@ -159,9 +158,8 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
     let slot = visible_aura_slot_for_spell(&session, 90_301).expect("axe-fit aura slot");
     remove_aura(&mut session, slot).expect("remove axe-fit aura");
     let _ = session.send_stat_update();
-    let stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("post-removal expertise projection");
+    let stats =
+        canonical_effective_combat_stats(&session).expect("post-removal expertise projection");
     assert_eq!(stats.mainhand_expertise, 30.0);
     assert_eq!(stats.offhand_expertise, 30.0);
 }
@@ -331,9 +329,7 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let stats = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("weapon damage projection")
+        canonical_effective_combat_stats(&session).expect("weapon damage projection")
     };
 
     // C++ `UpdateDamagePctDoneMods`: mainhand/ranged 1.0, offhand 0.5.
@@ -541,9 +537,7 @@ async fn weapon_fit_resolves_the_ranged_weapon_like_cpp() {
             .expect("apply bow-restricted aura");
     }
     let _ = session.send_stat_update();
-    let stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("ranged fit projection");
+    let stats = canonical_effective_combat_stats(&session).expect("ranged fit projection");
     // `GetWeaponForAttack(RANGED_ATTACK, true)` resolves the equipped bow, so
     // both restricted auras apply to the ranged attack only.
     assert_eq!(stats.ranged_crit_pct, 10.0);
@@ -659,9 +653,7 @@ async fn weapon_enchant_damage_adds_flat_and_shaman_totem_scaling_like_cpp() {
         );
         session.set_state(crate::session::SessionState::LoggedIn);
         let _ = session.send_stat_update();
-        let stats = session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("enchant damage projection");
+        let stats = canonical_effective_combat_stats(&session).expect("enchant damage projection");
         assert_eq!(
             stats.weapon_damage_flat,
             [expected_flat, 0.0, 0.0],
@@ -733,9 +725,7 @@ async fn ranged_attack_power_auras_skip_wand_users_like_cpp() {
             .expect("apply ranged attack power aura");
     }
     let _ = session.send_stat_update();
-    let stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("ranged attack power projection");
+    let stats = canonical_effective_combat_stats(&session).expect("ranged attack power projection");
     assert_eq!(
         stats.ranged_attack_power_mod_pos, 0,
         "CLASSMASK_WAND_USERS classes ignore the ranged flat aura"

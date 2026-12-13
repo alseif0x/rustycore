@@ -541,7 +541,7 @@ async fn corpse_save_failure_unknown_or_cancellation_holds_logout_without_replay
             started: AtomicBool::new(false),
             saves: AtomicUsize::new(0),
         });
-        session.set_map_corpse_persistence_port_like_cpp(gated.clone());
+        set_map_corpse_port(&mut session, gated.clone());
         let handle = session.core.player_handle_like_cpp.unwrap();
         let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
         let generators = session.id_generators_for_test_like_cpp();

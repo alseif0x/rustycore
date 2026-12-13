@@ -3,6 +3,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_tutorial_action;
 use crate::handlers::test_support::session_helpers::rep_save_cuf_profiles;
+use crate::handlers::test_support::session_helpers::{
+    mark_rep_cuf_profiles_loaded, mutate_canonical_player, owned_player_cuf_profiles,
+    remove_current_player_from_map,
+};
 
 #[test]
 fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownership_like_cpp() {
@@ -33,7 +37,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         &mut session,
         vec![cuf_profile_for_save_test("Canonical", 72),]
     ));
-    session.mark_represented_cuf_profiles_loaded_like_cpp();
+    mark_rep_cuf_profiles_loaded(&mut session);
     assert_eq!(
         load_cuf_profiles_pkt(&session)
             .expect("active canonical Player")
@@ -42,7 +46,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         "Canonical"
     );
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -51,8 +55,7 @@ fn canonical_player_cuf_profiles_follow_active_detached_and_stale_handle_ownersh
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
     assert_eq!(
-        session
-            .owned_player_cuf_profiles_like_cpp()
+        owned_player_cuf_profiles(&session)
             .expect("detached canonical Player")
             .0[0]
             .as_ref()
@@ -312,11 +315,10 @@ fn player_attack_rejects_canonical_uber_player_flag_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
+    })
+    .unwrap();
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
 

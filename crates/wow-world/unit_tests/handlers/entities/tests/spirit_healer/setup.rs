@@ -90,7 +90,7 @@ pub(super) async fn resurrect_with_recruiter_settings(
     let (mut session, _send_rx, _realm_rx, _port) = logged_in_released_ghost(guid_counter).await;
     session.set_is_a_recruiter_like_cpp(is_a_recruiter);
     session.set_recruiter_id_like_cpp(recruiter_id);
-    let position = session.player_position_like_cpp().expect("ghost position");
+    let position = session_player_pos(&session).expect("ghost position");
     let healer = insert_healer(
         &session,
         guid_counter + 1,

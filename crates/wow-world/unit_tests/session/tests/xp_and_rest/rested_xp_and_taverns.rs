@@ -4,6 +4,11 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, player_scaling_level_delta, rep_is_resting, rep_xp_rest_bonus,
+    rep_xp_rest_state, rep_xp_rest_threshold, session_player_xp, set_player_map_pos,
+    set_player_next_level_xp, set_taxi_flight_state, take_rep_xp_rest_bonus,
+};
 use crate::handlers::test_support::session_helpers::{canonical_player_pvp_flags, give_xp_runtime};
 use crate::handlers::test_support::session_helpers::{
     mutate_canonical_creature, set_area_trigger_db2_store, set_player_level,
@@ -206,12 +211,12 @@ fn player_attack_can_always_see_unit_being_moved_like_cpp() {
 fn offline_rested_xp_tavern_accrues_more_than_wilderness_like_cpp() {
     let (mut wilderness, _, _) = make_session();
     set_loaded_identity(&mut wilderness, 1, 1, 8, 10, 0);
-    wilderness.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut wilderness, 72_000);
     load_xp_rest_bonus(&mut wilderness, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let (mut tavern, _, _) = make_session();
     set_loaded_identity(&mut tavern, 1, 1, 8, 10, 0);
-    tavern.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut tavern, 72_000);
     load_xp_rest_bonus(&mut tavern, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let wilderness_extra = apply_offline_rest_bonus(&mut wilderness, 1_000, 4_600, false);
@@ -220,14 +225,8 @@ fn offline_rested_xp_tavern_accrues_more_than_wilderness_like_cpp() {
     assert!((wilderness_extra - 111.6).abs() < 0.01);
     assert!((tavern_extra - 450.0).abs() < 0.01);
     assert!(tavern_extra > wilderness_extra);
-    assert!(
-        tavern.represented_xp_rest_bonus_like_cpp()
-            > wilderness.represented_xp_rest_bonus_like_cpp()
-    );
-    assert_eq!(
-        tavern.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert!(rep_xp_rest_bonus(&tavern) > rep_xp_rest_bonus(&wilderness));
+    assert_eq!(rep_xp_rest_state(&tavern), REST_STATE_RESTED_LIKE_CPP);
 }
 #[test]
 fn rested_xp_uses_configured_rest_rates_like_cpp() {
@@ -238,13 +237,13 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
     };
     let (mut wilderness, _, _) = make_session();
     set_loaded_identity(&mut wilderness, 1, 1, 8, 10, 0);
-    wilderness.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut wilderness, 72_000);
     wilderness.set_max_player_level_config_like_cpp(80);
     load_xp_rest_bonus(&mut wilderness, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let (mut tavern, _, _) = make_session();
     set_loaded_identity(&mut tavern, 1, 1, 8, 10, 0);
-    tavern.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut tavern, 72_000);
     tavern.set_max_player_level_config_like_cpp(80);
     load_xp_rest_bonus(&mut tavern, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
@@ -258,7 +257,7 @@ fn rested_xp_uses_configured_rest_rates_like_cpp() {
 
     let (mut online, _, _) = make_session();
     set_loaded_identity(&mut online, 1, 1, 8, 10, 0);
-    online.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut online, 72_000);
     online.set_max_player_level_config_like_cpp(80);
     load_xp_rest_bonus(&mut online, REST_STATE_NORMAL_LIKE_CPP, 0.0);
     assert!(set_rest_flag(&mut online, REST_FLAG_IN_CITY_LIKE_CPP, 0));
@@ -284,11 +283,8 @@ fn negative_rest_rate_is_preserved_and_clamped_by_rest_bonus_like_cpp() {
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, false);
 
     assert!(extra < 0.0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
 }
 #[test]
 fn offline_rested_xp_caps_at_cpp_next_level_threshold_like_cpp() {
@@ -300,12 +296,9 @@ fn offline_rested_xp_caps_at_cpp_next_level_threshold_like_cpp() {
     let extra = apply_offline_rest_bonus(&mut session, 1, 1_000_000, true);
 
     assert!(extra > 0.0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 750.0);
-    assert_eq!(session.represented_xp_rest_threshold_like_cpp(), 750);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 750.0);
+    assert_eq!(rep_xp_rest_threshold(&session), 750);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RESTED_LIKE_CPP);
 }
 #[test]
 fn rested_xp_uses_configured_max_player_level_like_cpp() {
@@ -318,13 +311,10 @@ fn rested_xp_uses_configured_max_player_level_like_cpp() {
 
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 100.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 100.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RESTED_LIKE_CPP);
     assert!(!give_xp_runtime(&mut session, 50, victim, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 0);
+    assert_eq!(session_player_xp(&session), 0);
 }
 #[test]
 fn give_xp_uses_active_expansion_max_level_like_cpp() {
@@ -336,7 +326,7 @@ fn give_xp_uses_active_expansion_max_level_like_cpp() {
         session.set_rested_xp_config_like_cpp(80, 1.0, 1.0, 1.0);
 
         assert!(!give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
-        assert_eq!(session.player_xp_like_cpp(), 0);
+        assert_eq!(session_player_xp(&session), 0);
         assert!(drain_server_packet_bytes(&send_rx).is_empty());
     }
 }
@@ -359,14 +349,14 @@ fn scaling_player_level_delta_uses_half_xp_and_compile_time_max_like_cpp() {
     set_loaded_identity(&mut session, 1, 1, 8, 79, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(499);
-    assert_eq!(session.player_scaling_level_delta_like_cpp(), -1);
+    assert_eq!(player_scaling_level_delta(&session), -1);
 
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(500);
-    assert_eq!(session.player_scaling_level_delta_like_cpp(), 0);
+    assert_eq!(player_scaling_level_delta(&session), 0);
 
     set_player_level(&mut session, 80);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(0);
-    assert_eq!(session.player_scaling_level_delta_like_cpp(), 0);
+    assert_eq!(player_scaling_level_delta(&session), 0);
 }
 #[test]
 fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
@@ -377,37 +367,34 @@ fn give_xp_allows_custom_levels_for_current_expansion_like_cpp() {
     session.set_rested_xp_config_like_cpp(85, 1.0, 1.0, 1.0);
 
     assert!(give_xp_runtime(&mut session, 50, ObjectGuid::EMPTY, 1.0));
-    assert_eq!(session.player_xp_like_cpp(), 50);
+    assert_eq!(session_player_xp(&session), 50);
 }
 #[test]
 fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
     let (mut no_next_level_xp, _, _) = make_session();
     set_loaded_identity(&mut no_next_level_xp, 1, 1, 8, 10, 0);
-    no_next_level_xp.set_player_next_level_xp_like_cpp(0);
+    set_player_next_level_xp(&mut no_next_level_xp, 0);
     load_xp_rest_bonus(&mut no_next_level_xp, 99, f32::NAN);
 
     let no_next_extra = apply_offline_rest_bonus(&mut no_next_level_xp, 10, 3_610, true);
 
     assert_eq!(no_next_extra, 0.0);
-    assert_eq!(no_next_level_xp.represented_xp_rest_bonus_like_cpp(), 0.0);
+    assert_eq!(rep_xp_rest_bonus(&no_next_level_xp), 0.0);
     assert_eq!(
-        no_next_level_xp.represented_xp_rest_state_like_cpp(),
+        rep_xp_rest_state(&no_next_level_xp),
         REST_STATE_NORMAL_LIKE_CPP
     );
 
     let (mut max_level, _, _) = make_session();
     set_loaded_identity(&mut max_level, 1, 1, 8, 80, 0);
-    max_level.set_player_next_level_xp_like_cpp(72_000);
+    set_player_next_level_xp(&mut max_level, 72_000);
     load_xp_rest_bonus(&mut max_level, REST_STATE_RESTED_LIKE_CPP, 100.0);
 
     let max_level_extra = apply_offline_rest_bonus(&mut max_level, 10, 3_610, true);
 
     assert_eq!(max_level_extra, 0.0);
-    assert_eq!(max_level.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        max_level.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&max_level), 0.0);
+    assert_eq!(rep_xp_rest_state(&max_level), REST_STATE_NORMAL_LIKE_CPP);
 }
 #[test]
 fn tavern_area_trigger_sets_and_clears_represented_resting_like_cpp() {
@@ -416,10 +403,10 @@ fn tavern_area_trigger_sets_and_clears_represented_resting_like_cpp() {
     set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert!(!session.handle_represented_tavern_area_trigger_like_cpp(77, true));
 }
 #[test]
@@ -450,7 +437,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert!(
         !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
@@ -467,7 +454,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     );
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert!(
         canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
@@ -508,7 +495,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
     let _ = drain_server_packet_bytes(&send_rx);
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert!(
         !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))
@@ -526,7 +513,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
     assert!(
-        session.represented_is_resting_like_cpp(),
+        rep_is_resting(&session),
         "C++ RestMgr keeps PLAYER_FLAGS_RESTING while the city bit remains"
     );
     assert!(
@@ -602,16 +589,12 @@ fn zero_integer_rest_award_normalizes_raf_state_without_touching_rest_flags_like
         .rest_mgr_test_fixture_like_cpp
         .represented_rest_time_secs_like_cpp;
 
-    let (award, nested_mask) =
-        session.take_represented_xp_rest_bonus_for_gain_like_cpp(50, test_creature_guid(0xE1C6));
+    let (award, nested_mask) = take_rep_xp_rest_bonus(&mut session, 50, test_creature_guid(0xE1C6));
 
     assert_eq!(award, 0);
     assert_eq!(nested_mask, 0x07);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
     assert_eq!(
         session
             .fixtures
@@ -636,11 +619,9 @@ fn zero_integer_rest_award_normalizes_raf_state_without_touching_rest_flags_like
             .represented_inn_area_trigger_id_like_cpp,
         42
     );
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert!(
-        session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(false),
+        canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(false),
         "RestInfo state and physical PLAYER_FLAGS_RESTING are independent in C++"
     );
 }
@@ -658,7 +639,7 @@ fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
         .represented_rest_time_secs_like_cpp = 1_000;
 
     assert_eq!(update_online_rest_bonus(&mut session, 1_009), (0.0, 0));
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
 
     let (extra, nested_mask) = update_online_rest_bonus(&mut session, 1_010);
 
@@ -672,11 +653,8 @@ fn online_rest_update_adds_rested_xp_after_ten_seconds_like_cpp() {
             .represented_rest_time_secs_like_cpp,
         1_010
     );
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), extra);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), extra);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RESTED_LIKE_CPP);
 }
 #[test]
 fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
@@ -700,7 +678,7 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
             .represented_rest_time_secs_like_cpp,
         1_000
     );
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
 
     tick_online_rest_bonus_roll(&mut session, 1_010, true);
     assert_eq!(
@@ -711,7 +689,7 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
             .represented_rest_time_secs_like_cpp,
         1_010
     );
-    assert!(session.represented_xp_rest_bonus_like_cpp() > 0.0);
+    assert!(rep_xp_rest_bonus(&session) > 0.0);
 }
 #[tokio::test]
 async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
@@ -724,7 +702,7 @@ async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(42);
     pkt.write_bit(true);
@@ -733,7 +711,7 @@ async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
 
     handle_area_trigger_for_test(&mut session, pkt).await;
 
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
 }
 #[tokio::test]
 async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
@@ -746,7 +724,7 @@ async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(100.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(100.0, 20.0, 30.0, 0.0));
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(42);
     pkt.write_bit(true);
@@ -755,7 +733,7 @@ async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
 
     handle_area_trigger_for_test(&mut session, pkt).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[tokio::test]
 async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp() {
@@ -768,7 +746,7 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     let mut enter = WorldPacket::new_empty();
     enter.write_uint32(42);
@@ -776,7 +754,7 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
     enter.write_bit(false);
     enter.flush_bits();
     handle_area_trigger_for_test(&mut session, enter).await;
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
 
     let mut inside_leave = WorldPacket::new_empty();
     inside_leave.write_uint32(42);
@@ -785,7 +763,7 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
     inside_leave.flush_bits();
     handle_area_trigger_for_test(&mut session, inside_leave).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[tokio::test]
 async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
@@ -798,8 +776,9 @@ async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
-    session.set_taxi_flight_state_like_cpp(
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_taxi_flight_state(
+        &mut session,
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 1,
             position: Position::new(11.0, 20.0, 30.0, 0.0),
@@ -815,7 +794,7 @@ async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
     pkt.flush_bits();
     handle_area_trigger_for_test(&mut session, pkt).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[tokio::test]
 async fn truncated_area_trigger_packet_cannot_enter_tavern_like_cpp() {
@@ -828,13 +807,13 @@ async fn truncated_area_trigger_packet_cannot_enter_tavern_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     let mut truncated = WorldPacket::new_empty();
     truncated.write_uint32(42);
     handle_area_trigger_for_test(&mut session, truncated).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 }
 #[tokio::test]
 async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
@@ -850,7 +829,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
             test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
         ])),
     );
-    session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
+    set_player_map_pos(&mut session, 1, Position::new(11.0, 20.0, 30.0, 0.0));
     session.set_condition_store(Arc::new(
         ConditionEntriesByTypeStore::from_conditions_like_cpp([Condition {
             source_type: ConditionSourceType::AreaTriggerClientTriggered,
@@ -870,7 +849,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     pkt.flush_bits();
     handle_area_trigger_for_test(&mut session, pkt).await;
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
 
     session.set_condition_store(Arc::new(
         ConditionEntriesByTypeStore::from_conditions_like_cpp([Condition {
@@ -893,7 +872,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     handle_area_trigger_for_test(&mut session, unsupported).await;
 
     assert!(
-        !session.represented_is_resting_like_cpp(),
+        !rep_is_resting(&session),
         "a valid negative condition without represented map state must fail closed before negation"
     );
 
@@ -916,7 +895,7 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     handle_area_trigger_for_test(&mut session, scripted_condition).await;
 
     assert!(
-        !session.represented_is_resting_like_cpp(),
+        !rep_is_resting(&session),
         "a ConditionScript row must not bypass its unrepresented OnConditionCheck callback"
     );
 }

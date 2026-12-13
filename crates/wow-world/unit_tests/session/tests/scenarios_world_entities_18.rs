@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_override;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[test]
 fn gameobject_use_goober_multi_interact_matches_cpp_per_player_branch() {
@@ -178,7 +179,7 @@ async fn process_pending_expires_gameobject_despawn_delay_like_cpp_update() {
     same_info.command_tx = same_command_tx;
     player_registry.register_or_replace(same_map_guid, same_info, Default::default());
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     session
         .core
@@ -433,7 +434,7 @@ async fn represented_gameobject_chest_just_deactivated_consumable_sends_despawn_
     same_info.command_tx = same_command_tx;
     player_registry.register_or_replace(same_map_guid, same_info, Default::default());
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session.set_player_registry(player_registry);
     let state = session
         .world_entities

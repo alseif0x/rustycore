@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 
 pub(super) fn sickness_race_row(spell_id: i32) -> wow_data::character_progression::ChrRacesEntry {
     wow_data::character_progression::ChrRacesEntry {
@@ -130,19 +131,18 @@ pub(super) fn insert_sickness_application(
     application: wow_entities::AuraApplicationLikeCpp,
     effects: Option<Vec<(u32, i32, i32, i32)>>,
 ) {
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            let slot = application.slot;
-            auras.insert_runtime_application_like_cpp(application);
-            if let Some(effects) = effects {
-                auras.insert_threat_snapshot_like_cpp(
-                    slot,
-                    wow_entities::AuraThreatSnapshotLikeCpp::new([0; 2], effects),
-                );
-            }
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        let slot = application.slot;
+        auras.insert_runtime_application_like_cpp(application);
+        if let Some(effects) = effects {
+            auras.insert_threat_snapshot_like_cpp(
+                slot,
+                wow_entities::AuraThreatSnapshotLikeCpp::new([0; 2], effects),
+            );
+        }
+    })
+    .unwrap();
 }
 
 pub(super) fn capture_sickness(

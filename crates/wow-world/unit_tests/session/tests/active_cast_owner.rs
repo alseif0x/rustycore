@@ -1,6 +1,7 @@
 //! Canonical Unit cast execution, including detached and stale Player lifetimes.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, last_spell_cast_time,
 };
@@ -26,7 +27,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
     let stamp = Instant::now();
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         assert_eq!(remaining_cast_ms(&session), Some(0));
         let calls = std::cell::Cell::new(0);
@@ -88,7 +89,7 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
     let (mut session, _, send_rx) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let expected = cast(guid);

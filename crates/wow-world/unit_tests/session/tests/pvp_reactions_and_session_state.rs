@@ -6,6 +6,10 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{acct_toy_rows, set_player_faction_template};
 use crate::handlers::test_support::session_helpers::{
+    apply_far_sight, load_rep_acct_toys, mutate_canonical_player, remove_legit_char,
+    set_player_map_pos, set_player_vehicle_seat_state,
+};
+use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, install_session_realm_send_write_fence, rep_seer_guid,
     reputation_mgr_mut, wait_instance_send_before_realm_send,
     wait_realm_send_before_instance_update,
@@ -93,7 +97,7 @@ fn player_attack_from_vehicle_seat_requires_can_attack_flag_like_cpp() {
         0,
     ));
 
-    assert!(session.set_player_vehicle_seat_state_like_cpp(Some(0), None));
+    assert!(set_player_vehicle_seat_state(&mut session, Some(0), None));
     wow_world_entities::start_player_attack_like_cpp(&mut session, blocked_victim);
 
     {
@@ -116,7 +120,8 @@ fn player_attack_from_vehicle_seat_requires_can_attack_flag_like_cpp() {
         Some(false)
     );
 
-    assert!(session.set_player_vehicle_seat_state_like_cpp(
+    assert!(set_player_vehicle_seat_state(
+        &mut session,
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK),
         None,
     ));
@@ -193,7 +198,7 @@ fn send_update_world_state_like_cpp_uses_only_this_session_channel() {
 #[test]
 fn toy_clear_fanfare_clears_known_toy_only_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.load_represented_account_toys_like_cpp([(30_000, true, true), (30_001, false, true)]);
+    load_rep_acct_toys(&mut session, [(30_000, true, true), (30_001, false, true)]);
 
     assert!(crate::session::hub_mut(&mut session).toy_clear_fanfare_like_cpp(30_000));
     assert!(!crate::session::hub_mut(&mut session).toy_clear_fanfare_like_cpp(40_000));
@@ -206,7 +211,7 @@ fn toy_clear_fanfare_clears_known_toy_only_like_cpp() {
 #[test]
 fn toy_set_favorite_toggles_known_toy_only_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.load_represented_account_toys_like_cpp([(30_000, false, true)]);
+    load_rep_acct_toys(&mut session, [(30_000, false, true)]);
 
     assert!(crate::session::hub_mut(&mut session).toy_set_favorite_like_cpp(30_000, true));
     assert_eq!(acct_toy_rows(&session), vec![(30_000, true, true)]);
@@ -224,7 +229,7 @@ fn player_is_possessing_requires_possessed_charmed_unit_like_cpp() {
 
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(10.0, 10.0, 0.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(10.0, 10.0, 0.0, 0.0));
     add_canonical_test_player_on_map(
         &canonical,
         player_guid,
@@ -411,7 +416,7 @@ fn player_registry_relation_snapshot_syncs_from_session_and_canonical_like_cpp()
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_registry(Arc::clone(&player_registry));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.reputation_mut_like_cpp().insert_faction_like_cpp(
             wow_entities::PlayerFactionStateLikeCpp {
                 faction_id: 72,
@@ -467,7 +472,7 @@ fn player_registry_targetability_snapshot_syncs_from_session_and_canonical_like_
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_registry(Arc::clone(&player_registry));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player.unit_mut().add_unit_state(UnitState::DIED.bits());
     });
 
@@ -488,11 +493,10 @@ fn player_registry_targetability_snapshot_syncs_from_session_and_canonical_like_
 #[test]
 fn toggle_pvp_sets_in_pvp_flag_and_enables_pvp_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
+    })
+    .unwrap();
     session.fixtures.combat.player_pvp_enabled_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(123);
 
@@ -515,12 +519,11 @@ fn toggle_pvp_sets_in_pvp_flag_and_enables_pvp_like_cpp() {
 #[test]
 fn toggle_pvp_removes_in_pvp_and_starts_timer_when_not_hostile_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     session.fixtures.combat.player_in_pvp_flag_like_cpp = true;
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
@@ -550,12 +553,11 @@ fn toggle_pvp_removes_in_pvp_and_starts_timer_when_not_hostile_like_cpp() {
 #[test]
 fn toggle_pvp_does_not_toggle_off_with_war_mode_local_active_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     session.fixtures.combat.player_in_pvp_flag_like_cpp = true;
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.set_active_player_local_flags_like_cpp(PLAYER_LOCAL_FLAG_WAR_MODE_LIKE_CPP);
@@ -577,11 +579,10 @@ fn toggle_pvp_does_not_toggle_off_with_war_mode_local_active_like_cpp() {
 #[test]
 fn set_pvp_enable_sets_in_pvp_flag_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
+    })
+    .unwrap();
     session.fixtures.combat.player_pvp_enabled_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(123);
 
@@ -604,12 +605,11 @@ fn set_pvp_enable_sets_in_pvp_flag_like_cpp() {
 #[test]
 fn set_pvp_disable_starts_timer_without_toggling_back_on_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_IN_PVP_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     session.fixtures.combat.player_in_pvp_flag_like_cpp = true;
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
@@ -639,12 +639,11 @@ fn set_pvp_disable_starts_timer_without_toggling_back_on_like_cpp() {
 #[test]
 fn update_pvp_flag_expires_timer_after_five_minutes_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(1_000);
@@ -666,12 +665,11 @@ fn update_pvp_flag_expires_timer_after_five_minutes_like_cpp() {
 #[test]
 fn update_pvp_flag_keeps_timer_before_five_minutes_like_cpp() {
     let (mut session, canonical, guid) = session_with_canonical_player_for_away_like_cpp();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
     session.fixtures.combat.player_pvp_end_timer_like_cpp = Some(1_000);
@@ -700,12 +698,11 @@ async fn logged_in_update_consumes_expired_pvp_timer_like_cpp() {
     session.set_state(SessionState::LoggedIn);
     session.core.admission.socket_timeout_deadline_like_cpp =
         Instant::now() + Duration::from_secs(60);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
-            player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_flag(PLAYER_FLAGS_PVP_TIMER_LIKE_CPP);
+        player.unit_mut().set_pvp_flag_like_cpp(UnitPvpFlags::PVP);
+    })
+    .unwrap();
     let now = wow_entities::game_time_secs_like_cpp();
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
     session.fixtures.combat.player_pvp_hostile_like_cpp = false;
@@ -736,7 +733,7 @@ fn far_sight_disable_sets_represented_seer_back_to_self_like_cpp() {
         .visibility
         .set_represented_seer_guid_fixture_like_cpp(Some(target_guid));
 
-    session.apply_far_sight_like_cpp(false);
+    apply_far_sight(&mut session, false);
 
     assert_eq!(rep_seer_guid(&session), Some(player_guid));
 }
@@ -785,7 +782,7 @@ fn legit_characters_management() {
         &ObjectGuid::create_player(1, 99)
     ));
 
-    session.remove_legit_character(&guid2);
+    remove_legit_char(&mut session, &guid2);
     assert!(!session_is_legit_character(&session, &guid2));
     assert!(session_is_legit_character(&session, &guid1));
 }

@@ -1,6 +1,7 @@
 //! Quest and recruit-a-friend reputation scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_pos;
 
 #[test]
 fn quest_reputation_gain_respects_no_quest_bonus_aura_gate_like_cpp() {
@@ -41,7 +42,7 @@ fn reputation_gain_applies_recruit_a_friend_bonus_for_non_spell_sources_like_cpp
     let recruit_guid = ObjectGuid::create_player(1, 2);
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     session.set_recruiter_id_like_cpp(2);
     session.set_reputation_rates_like_cpp(ReputationRatesLikeCpp {
         recruit_a_friend_bonus: 0.1,

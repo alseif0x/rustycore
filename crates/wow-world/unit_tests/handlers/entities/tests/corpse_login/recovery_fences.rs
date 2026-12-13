@@ -20,7 +20,7 @@ async fn recovery_fences_login_no_corpse_clears_stale_flag_without_save_or_delet
         player.set_at_login_flags_like_cpp(AT_LOGIN_RESURRECT)
     });
     let corpse_port = Arc::new(super::super::corpse::RecordingCorpsePortLikeCpp::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );

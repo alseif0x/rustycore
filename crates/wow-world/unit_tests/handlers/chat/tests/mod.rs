@@ -329,7 +329,7 @@ fn session_for_chat_routing_like_cpp(
     session.set_player_guid(Some(sender_guid));
     set_loaded_player_name(&mut session, format!("Player{}", sender_guid.counter()));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_map_position_like_cpp(571, wow_core::Position::ZERO);
+    set_player_map_pos(&mut session, 571, wow_core::Position::ZERO);
 
     let player_registry = Arc::new(PlayerRegistry::with_canonical_player_fixtures_like_cpp());
     player_registry.register_or_replace(

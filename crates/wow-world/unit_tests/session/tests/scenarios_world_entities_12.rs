@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::{add_rep_bpet_packet_info, rep_seer_guid};
 use crate::handlers::test_support::session_helpers::{
+    apply_far_sight, mutate_canonical_player_by_guid,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_bpet_level_criteria, set_rep_bpet_xp_per_level,
 };
 
@@ -60,17 +63,16 @@ fn player_attack_creature_reputation_without_at_war_is_rejected_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_by_guid_like_cpp(player, |player| {
-            player.reputation_mut_like_cpp().insert_faction_like_cpp(
-                wow_entities::PlayerFactionStateLikeCpp {
-                    faction_id: 72,
-                    standing: 0,
-                    ..Default::default()
-                },
-            );
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, player, |player| {
+        player.reputation_mut_like_cpp().insert_faction_like_cpp(
+            wow_entities::PlayerFactionStateLikeCpp {
+                faction_id: 72,
+                standing: 0,
+                ..Default::default()
+            },
+        );
+    })
+    .unwrap();
     register_test_creature(&mut session, manager, victim, 40);
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
@@ -141,18 +143,17 @@ fn player_attack_creature_reputation_at_war_is_accepted_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_by_guid_like_cpp(player, |player| {
-            player.reputation_mut_like_cpp().insert_faction_like_cpp(
-                wow_entities::PlayerFactionStateLikeCpp {
-                    faction_id: 72,
-                    standing: 0,
-                    flags: wow_constants::reputation::ReputationFlagsLikeCpp::AT_WAR,
-                    ..Default::default()
-                },
-            );
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, player, |player| {
+        player.reputation_mut_like_cpp().insert_faction_like_cpp(
+            wow_entities::PlayerFactionStateLikeCpp {
+                faction_id: 72,
+                standing: 0,
+                flags: wow_constants::reputation::ReputationFlagsLikeCpp::AT_WAR,
+                ..Default::default()
+            },
+        );
+    })
+    .unwrap();
     register_test_creature(&mut session, manager, victim, 40);
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
@@ -226,11 +227,10 @@ fn player_attack_creature_reputation_uses_faction_template_store_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_by_guid_like_cpp(player, |player| {
-            player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player_by_guid(&session, player, |player| {
+        player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
+    })
+    .unwrap();
     register_test_creature(&mut session, manager, victim, 40);
 
     wow_world_entities::start_player_attack_like_cpp(&mut session, victim);
@@ -540,7 +540,7 @@ fn far_sight_enable_gameobject_viewpoint_keeps_previous_seer_like_cpp() {
     );
     set_canonical_player_farsight_object_like_cpp(&canonical, player_guid, gameobject_guid);
 
-    session.apply_far_sight_like_cpp(true);
+    apply_far_sight(&mut session, true);
 
     assert_eq!(rep_seer_guid(&session), Some(previous_seer));
     assert_eq!(

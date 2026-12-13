@@ -82,7 +82,7 @@ fn add_canonical_creature_threatening_player(
         9001,
         counter,
     );
-    let position = session.player_position_like_cpp().expect("Player position");
+    let position = session_player_pos(&session).expect("Player position");
     let mut creature = wow_entities::Creature::new(false);
     creature.unit_mut().world_mut().object_mut().create(guid);
     creature.unit_mut().world_mut().object_mut().set_entry(9001);

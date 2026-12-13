@@ -80,7 +80,7 @@ async fn loot_unit_ae_loot_sends_targets_and_secondary_ack_like_cpp() {
     let secondary_guid = test_creature_guid(19_032);
     session.set_player_guid(Some(player_guid));
     session.set_enable_ae_loot_like_cpp(true);
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(main_guid, false));
     register_test_creature_like_cpp(&mut session, test_creature(secondary_guid, false));
     insert_allowed_coin_loot_like_cpp(&mut session, main_guid, player_guid, 7);
@@ -738,7 +738,7 @@ async fn loot_money_splits_corpse_gold_to_near_group_members_like_cpp() {
     );
 
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     // F6-7 R2 correction: absence must be proven by an addressed store.
     attach_addressed_empty_creature_loot_store_like_cpp(&mut session);
     session

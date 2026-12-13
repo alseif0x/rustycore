@@ -648,7 +648,7 @@ async fn learn_talent_rejects_known_or_higher_rank_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 1, 50_101)]);
     mark_talents_loaded(&mut session);
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 1, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 1, 0));
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;
@@ -678,7 +678,7 @@ async fn learn_talent_enforces_prereq_rank_like_cpp() {
         .await;
     assert!(send_rx.try_recv().is_err());
 
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 1, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 1, 0));
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(202, 0))
         .await;
 
@@ -708,7 +708,7 @@ async fn learn_talent_enforces_tier_spent_points_like_cpp() {
         .await;
     assert!(send_rx.try_recv().is_err());
 
-    assert!(session.load_represented_talent_row_like_cpp(&talent_tabs, 101, 4, 0));
+    assert!(load_rep_talent_row(&mut session, &talent_tabs, 101, 4, 0));
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(202, 0))
         .await;
 

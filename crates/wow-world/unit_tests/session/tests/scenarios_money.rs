@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_save_snapshot;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
 #[tokio::test]
 async fn exclusive_money_barrier_waits_and_reconciles_prior_payout_before_derivation() {
@@ -544,7 +545,7 @@ async fn canonical_player_money_follows_active_detached_and_stale_handle_ownersh
     assert!(set_player_gold(&mut session, 123));
     assert_eq!(resolved_money(&session), Some(123));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

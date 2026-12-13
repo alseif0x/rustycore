@@ -31,7 +31,7 @@ impl WorldSession {
 
 impl crate::session::LifecycleCx<'_> {
     #[cfg(test)]
-    pub(in crate::session) fn load_instance_time_restriction_rows_like_cpp(
+    pub(crate) fn load_instance_time_restriction_rows_like_cpp(
         &mut self,
         rows: impl IntoIterator<Item = (u32, u64)>,
     ) {
@@ -90,7 +90,3 @@ impl crate::session::LifecycleCx<'_> {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/persistence/load/f3_shims.rs"]
-mod f3_shims;

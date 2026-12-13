@@ -333,15 +333,14 @@ fn bank_merge_refreshes_destination_enchant_timer_without_item_duration_like_cpp
         item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 940, 12_000, 1);
     });
     let mut tracked_item = session.inventory_item_objects_like_cpp()[&destination_guid].clone();
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.add_enchantment_duration(
-                &mut tracked_item,
-                EnchantmentSlot::EnhancementTemporary,
-                7_000,
-            )
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player.add_enchantment_duration(
+            &mut tracked_item,
+            EnchantmentSlot::EnhancementTemporary,
+            7_000,
+        )
+    })
+    .expect("canonical player");
 
     refresh_inv_enchant_duration_refs(&mut session, destination_guid);
 
@@ -499,15 +498,14 @@ fn mainhand_bank_remove_clears_and_persists_weapon_only_enchant_like_cpp() {
     });
     let mut timed_item =
         resolved_inv_item_obj(&session, item_guid).expect("canonical Player inventory item");
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.add_enchantment_duration(
-                &mut timed_item,
-                EnchantmentSlot::EnhancementTemporary,
-                1_500,
-            )
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player.add_enchantment_duration(
+            &mut timed_item,
+            EnchantmentSlot::EnhancementTemporary,
+            1_500,
+        )
+    })
+    .expect("canonical player");
 
     let (persisted, cleared) = inv_remove_enchant_persistence(&session, item_guid, true)
         .expect("main-hand-only enchantment");

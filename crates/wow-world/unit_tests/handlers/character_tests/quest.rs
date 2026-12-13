@@ -434,7 +434,7 @@ async fn quest_giver_hello_without_available_quest_sends_prepared_gossip_like_cp
             [GossipCatalogReadOutcomeLikeCpp::Missing],
             [],
         );
-        session.set_gossip_catalog_persistence_port_like_cpp(catalog);
+        set_gossip_catalog_port(&mut session, catalog);
 
         wow_world_quest::handle_quest_giver_hello(&mut session, quest_giver_hello_packet(guid))
             .await;

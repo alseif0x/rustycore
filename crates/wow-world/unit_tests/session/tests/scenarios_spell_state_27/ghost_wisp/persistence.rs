@@ -1,13 +1,12 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 
 pub(super) fn set_aura_authority(fixture: &mut GhostFixture, complete: bool) {
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.set_player_aura_authority_complete_like_cpp(complete);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player.set_player_aura_authority_complete_like_cpp(complete);
+    })
+    .expect("canonical Player");
 }
 
 fn install_difficulties(fixture: &mut GhostFixture, ids: impl IntoIterator<Item = u32>) {
@@ -335,14 +334,12 @@ async fn ghost_wisp_persistence_rejects_duplicate_keys_and_malformed_metadata() 
     };
     second_application.slot = 7;
     second_application.difficulty_id = 1;
-    duplicate
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            auras.insert_runtime_application_like_cpp(second_application);
-            auras.insert_threat_snapshot_like_cpp(7, second_snapshot);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&duplicate.session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        auras.insert_runtime_application_like_cpp(second_application);
+        auras.insert_threat_snapshot_like_cpp(7, second_snapshot);
+    })
+    .expect("canonical Player");
     assert!(captured_families(&mut duplicate).is_none());
 
     let mut malformed = fixture();
@@ -365,28 +362,26 @@ async fn ghost_wisp_persistence_rejects_duplicate_keys_and_malformed_metadata() 
             .find_map(|(&slot, aura)| (aura.spell_id == GHOST).then_some(slot))
             .expect("fresh Ghost application")
     };
-    malformed
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            assert!(
-                player
-                    .unit_mut()
-                    .subsystems_mut()
-                    .auras
-                    .set_aura_persistence_metadata(
-                        ghost_slot,
-                        wow_entities::AuraPersistenceMetadata {
-                            item_guid: ObjectGuid::EMPTY,
-                            cast_item_id: 0,
-                            cast_item_level: -1,
-                            recalculate_mask: 0b111,
-                            charges: 0,
-                            base_amounts: vec![(32, -21)],
-                        },
-                    )
-            );
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&malformed.session, |player| {
+        assert!(
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .auras
+                .set_aura_persistence_metadata(
+                    ghost_slot,
+                    wow_entities::AuraPersistenceMetadata {
+                        item_guid: ObjectGuid::EMPTY,
+                        cast_item_id: 0,
+                        cast_item_level: -1,
+                        recalculate_mask: 0b111,
+                        charges: 0,
+                        base_amounts: vec![(32, -21)],
+                    },
+                )
+        );
+    })
+    .expect("canonical Player");
     assert!(captured_families(&mut malformed).is_none());
 }
 
@@ -430,27 +425,25 @@ async fn ghost_wisp_persistence_captures_foreign_auras_and_skips_permanent_item_
     };
     let item_guid = ObjectGuid::create_item(1, 96_119);
     let foreign_caster = ObjectGuid::create_player(1, 96_118);
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            assert!(auras.set_aura_persistence_metadata(
-                wisp_slot,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid,
-                    cast_item_id: 96_119,
-                    cast_item_level: 70,
-                    recalculate_mask: 0b011,
-                    charges: 0,
-                    base_amounts: vec![(0, 74), (1, 74), (2, -1)],
-                },
-            ));
-            foreign_application.slot = 7;
-            foreign_application.caster_guid = foreign_caster;
-            auras.insert_runtime_application_like_cpp(foreign_application);
-            auras.insert_threat_snapshot_like_cpp(7, foreign_snapshot);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        assert!(auras.set_aura_persistence_metadata(
+            wisp_slot,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid,
+                cast_item_id: 96_119,
+                cast_item_level: 70,
+                recalculate_mask: 0b011,
+                charges: 0,
+                base_amounts: vec![(0, 74), (1, 74), (2, -1)],
+            },
+        ));
+        foreign_application.slot = 7;
+        foreign_application.caster_guid = foreign_caster;
+        auras.insert_runtime_application_like_cpp(foreign_application);
+        auras.insert_threat_snapshot_like_cpp(7, foreign_snapshot);
+    })
+    .expect("canonical Player");
 
     let families = captured_families(&mut fixture).expect("complete aura authority");
     assert_eq!(
@@ -506,29 +499,27 @@ async fn ghost_wisp_persistence_saves_finite_item_key_but_source_loader_skips_it
             .find_map(|(&slot, aura)| (aura.spell_id == WISP).then_some(slot))
             .expect("fresh Wisp application")
     };
-    source
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            let application = auras
-                .runtime_application_mut_like_cpp(wisp_slot)
-                .expect("Wisp application");
-            application.duration_total = 60_000;
-            application.duration_remaining = 50_000;
-            application.applied_at = Instant::now();
-            assert!(auras.set_aura_persistence_metadata(
-                wisp_slot,
-                wow_entities::AuraPersistenceMetadata {
-                    item_guid,
-                    cast_item_id: 96_119,
-                    cast_item_level: 70,
-                    recalculate_mask: 0b011,
-                    charges: 0,
-                    base_amounts: vec![(0, 74), (1, 74), (2, -1)],
-                },
-            ));
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&source.session, |player| {
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        let application = auras
+            .runtime_application_mut_like_cpp(wisp_slot)
+            .expect("Wisp application");
+        application.duration_total = 60_000;
+        application.duration_remaining = 50_000;
+        application.applied_at = Instant::now();
+        assert!(auras.set_aura_persistence_metadata(
+            wisp_slot,
+            wow_entities::AuraPersistenceMetadata {
+                item_guid,
+                cast_item_id: 96_119,
+                cast_item_level: 70,
+                recalculate_mask: 0b011,
+                charges: 0,
+                base_amounts: vec![(0, 74), (1, 74), (2, -1)],
+            },
+        ));
+    })
+    .expect("canonical Player");
 
     let captured = captured_families(&mut source).expect("complete item-aura snapshot");
     let saved = &family_for_key(&captured, WISP, source.player, item_guid).auras[0];
@@ -603,16 +594,14 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
         )
     };
     let foreign_caster = ObjectGuid::create_player(1, 96_118);
-    source
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            foreign_application.slot = 7;
-            foreign_application.caster_guid = foreign_caster;
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            auras.insert_runtime_application_like_cpp(foreign_application);
-            auras.insert_threat_snapshot_like_cpp(7, foreign_snapshot);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&source.session, |player| {
+        foreign_application.slot = 7;
+        foreign_application.caster_guid = foreign_caster;
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        auras.insert_runtime_application_like_cpp(foreign_application);
+        auras.insert_threat_snapshot_like_cpp(7, foreign_snapshot);
+    })
+    .expect("canonical Player");
     let persisted = captured_families(&mut source).expect("complete selected-key snapshot");
     assert!(
         family_for_key(&persisted, GHOST, foreign_caster, ObjectGuid::EMPTY)
@@ -649,15 +638,13 @@ async fn ghost_wisp_persistence_native_resurrection_reconciles_foreign_keys() {
             .values()
             .any(|aura| aura.spell_id == GHOST && aura.caster_guid == foreign_caster)
     );
-    resurrected
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&resurrected.session, |player| {
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+    })
+    .expect("canonical Player");
     let generators = resurrected.session.id_generators_for_test_like_cpp();
     let creature_spawns = creature_spawn_catalogs(&resurrected.session);
     wow_world_entities::resurrect_player_like_cpp(
@@ -745,19 +732,17 @@ async fn ghost_wisp_persistence_emits_empty_family_after_selected_unit_expiry() 
             .find_map(|(&slot, aura)| (aura.spell_id == GHOST).then_some(slot))
             .expect("fresh Ghost application")
     };
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            let aura = player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .runtime_application_mut_like_cpp(slot)
-                .expect("Ghost application");
-            aura.duration_total = 1_000;
-            aura.duration_remaining = 1;
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        let aura = player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .runtime_application_mut_like_cpp(slot)
+            .expect("Ghost application");
+        aura.duration_total = 1_000;
+        aura.duration_remaining = 1;
+    })
+    .expect("canonical Player");
 
     let expired = wow_world_spell::tick_selected_aura_lifetimes(&mut fixture.session, 1)
         .expect("selected Unit countdown removes the expired Ghost");

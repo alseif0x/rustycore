@@ -174,9 +174,7 @@ fn insert_application(session: &mut WorldSession, aura: wow_entities::AuraApplic
 }
 
 fn effective_stats(session: &WorldSession) -> wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-    session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("canonical effective stats")
+    canonical_effective_combat_stats(&session).expect("canonical effective stats")
 }
 
 async fn three_only_sickness_session(

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{acct_heirloom_rows, session_item_display_id};
 
 #[test]
@@ -141,7 +142,7 @@ fn add_item_appearance_resizes_blocks_and_marks_flag_like_cpp() {
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = add_item_appearance(&mut session, 65)
         .expect("represented current player should receive transmog appearance");
@@ -206,7 +207,7 @@ fn add_item_appearance_for_item_resolves_modified_appearance_like_cpp() {
         [0, 0, 0, 0],
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = wow_world_inventory::add_item_appearance_for_item_like_cpp(&mut session, 777, 2)
         .expect("represented item appearance should resolve by item/modifier");
@@ -270,7 +271,7 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
         [0, 0, 0, 0],
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     let mut item = session.make_inventory_item_object(
         item_guid,
         44_000,
@@ -287,15 +288,14 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
     assert_eq!(updates.len(), 2);
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0)]);
     assert!(session.represented_has_item_appearance_like_cpp(65));
-    let canonical_fields = session
-        .mutate_canonical_player_like_cpp(|player| {
-            (
-                player.heirlooms_like_cpp().to_vec(),
-                player.heirloom_flags_like_cpp().to_vec(),
-                player.transmog_blocks_like_cpp().to_vec(),
-            )
-        })
-        .unwrap();
+    let canonical_fields = mutate_canonical_player(&session, |player| {
+        (
+            player.heirlooms_like_cpp().to_vec(),
+            player.heirloom_flags_like_cpp().to_vec(),
+            player.transmog_blocks_like_cpp().to_vec(),
+        )
+    })
+    .unwrap();
     assert_eq!(
         canonical_fields,
         (vec![44_000], vec![0], vec![0, 0, 1 << 1])
@@ -336,7 +336,7 @@ fn on_item_added_records_refundable_appearance_as_temporary_like_cpp() {
         [0, 0, 0, 0],
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     let mut item = session.make_inventory_item_object(
         item_guid,
         44_100,

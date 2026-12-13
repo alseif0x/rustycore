@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
@@ -102,7 +103,7 @@ async fn spell_change_raid_marker_effect_row_stores_marker_and_fanouts_like_cpp(
         Default::default(),
     );
     session.set_player_guid(Some(leader_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));
@@ -210,7 +211,7 @@ async fn spell_change_raid_marker_raid_requires_leader_or_assistant_like_cpp() {
         Default::default(),
     );
     session.set_player_guid(Some(member_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .social
         .set_group_guid_for_test_like_cpp(Some(group_guid));

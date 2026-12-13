@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
 use crate::handlers::test_support::session_helpers::{bpet_unlock_slot, complete_bpet_slot_load};
 
 #[test]
@@ -32,7 +33,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         Some(true)
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .unit()
             .subsystems()
             .auras
@@ -42,7 +43,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
 
     assert!(bpet_unlock_slot(&mut session, 0));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .unit()
             .subsystems()
             .auras
@@ -62,7 +63,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
 
     wow_world_spell::learn_known_spell_like_cpp(&mut session, 90_003);
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .unit()
             .subsystems()
             .auras
@@ -83,7 +84,7 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
     );
     begin_equip_inv_auth_load(&mut session);
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player
+        canonical_player_snapshot(&session, |player| player
             .unit()
             .subsystems()
             .auras

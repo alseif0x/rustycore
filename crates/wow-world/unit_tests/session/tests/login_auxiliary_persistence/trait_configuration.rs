@@ -1,11 +1,12 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
 #[tokio::test]
 async fn trait_config_load_does_not_authorize_stale_or_missing_player_owner() {
     let (mut session, _, _) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     let handle = manager
@@ -65,7 +66,7 @@ async fn trait_config_load_borrows_catalog_and_preserves_fail_closed_active_and_
                 let (mut session, _, _) = make_session();
                 let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
                 if detached {
-                    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+                    assert!(remove_current_player_from_map(&mut session));
                 }
                 let nodes = TraitNodeEntryStore::from_entries(if valid_node {
                     vec![TraitNodeEntryEntry {

@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::session_player_health;
+use crate::handlers::test_support::session_helpers::with_owned_player_mut;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, install_session_realm_send_channel,
 };
@@ -54,33 +55,31 @@ fn set_resurrection_teleport_completed(fixture: &mut GhostFixture) {
         mana: 120,
         aura: 0,
     };
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(1_000);
-            for (power, index, max) in [
-                (wow_constants::PowerType::Mana, 0, 2_000),
-                (wow_constants::PowerType::Rage, 1, 100),
-                (wow_constants::PowerType::Focus, 2, 80),
-                (wow_constants::PowerType::Energy, 3, 100),
-            ] {
-                player.unit_mut().set_power_index(power, Some(index));
-                player.unit_mut().set_max_power(power, max);
-            }
-            player.unit_mut().set_health(0);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Dead);
-            player.set_resurrection_request_like_cpp(request);
-            let continuation = player
-                .accept_resurrection_request(resurrecter)
-                .expect("accepted resurrection request");
-            assert_eq!(
-                continuation.phase,
-                wow_entities::PlayerResurrectionPhase::TeleportInFlight
-            );
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player.unit_mut().set_max_health(1_000);
+        for (power, index, max) in [
+            (wow_constants::PowerType::Mana, 0, 2_000),
+            (wow_constants::PowerType::Rage, 1, 100),
+            (wow_constants::PowerType::Focus, 2, 80),
+            (wow_constants::PowerType::Energy, 3, 100),
+        ] {
+            player.unit_mut().set_power_index(power, Some(index));
+            player.unit_mut().set_max_power(power, max);
+        }
+        player.unit_mut().set_health(0);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Dead);
+        player.set_resurrection_request_like_cpp(request);
+        let continuation = player
+            .accept_resurrection_request(resurrecter)
+            .expect("accepted resurrection request");
+        assert_eq!(
+            continuation.phase,
+            wow_entities::PlayerResurrectionPhase::TeleportInFlight
+        );
+    })
+    .expect("canonical Player");
     assert!(wow_world_entities::mark_player_resurrection_teleport_completed(&mut fixture.session));
 }
 
@@ -188,17 +187,15 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
 
     // Runtime state proves a selected Wisp remains, but the canonical Vec no
     // longer establishes its C++ application order. Hold the transition.
-    fixture
-        .session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .auras
-                .applied_auras
-                .retain(|applied| applied.slot != wisp_slot);
-        })
-        .expect("canonical Player");
+    with_owned_player_mut(&fixture.session, |player| {
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .auras
+            .applied_auras
+            .retain(|applied| applied.slot != wisp_slot);
+    })
+    .expect("canonical Player");
 
     let (realm_tx, realm_rx) = flume::bounded(8);
     install_session_realm_send_channel(&mut fixture.session, realm_tx);

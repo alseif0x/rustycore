@@ -103,7 +103,7 @@ async fn mount_special_anim_does_not_send_to_source_player_like_cpp() {
     let (mut session, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 77);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint16(ClientOpcodes::MountSpecialAnim as u16);
@@ -127,9 +127,9 @@ async fn mount_special_anim_fanouts_to_visible_sessions_like_cpp() {
     let source_guid = ObjectGuid::create_player(1, 77);
     let visible_guid = ObjectGuid::create_player(1, 88);
     source_session.set_player_guid(Some(source_guid));
-    source_session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut source_session, 571, Position::ZERO);
     visible_session.set_player_guid(Some(visible_guid));
-    visible_session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut visible_session, 571, Position::ZERO);
     visible_session.set_state(crate::session::SessionState::LoggedIn);
     visible_session
         .core
@@ -207,7 +207,7 @@ async fn mount_clear_fanfare_stub_sends_no_response_like_cpp() {
 #[tokio::test]
 async fn toy_clear_fanfare_clears_known_toy_without_packet_like_cpp() {
     let (mut session, send_rx) = make_session();
-    session.load_represented_account_toys_like_cpp([(30_000, true, true)]);
+    load_rep_acct_toys(&mut session, [(30_000, true, true)]);
 
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint16(ClientOpcodes::ToyClearFanfare as u16);
@@ -255,7 +255,7 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
             source_type_enum: 0,
         },
     ])));
-    session.load_represented_account_toys_like_cpp([(toy_item_id, false, false)]);
+    load_rep_acct_toys(&mut session, [(toy_item_id, false, false)]);
     insert_inv_item(
         &mut session,
         bag_slot,
@@ -400,7 +400,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
         571,
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     install_add_toy_item_templates(&mut session, toy_item_id, 0);
     session.set_toy_store(Arc::new(wow_data::ToyStore::from_entries([
         wow_data::ToyEntry {
@@ -457,9 +457,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
     let first_packet = send_rx.try_recv().ok();
     assert!(acct_toy_rows(&session).is_empty());
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.toys_like_cpp().to_vec())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.toys_like_cpp().to_vec()).unwrap(),
         Vec::<i32>::new()
     );
     assert!(
@@ -498,7 +496,7 @@ async fn add_player_toy_dynamic_field_sends_update_object_like_cpp() {
         571,
         0,
     );
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = add_toy_dyn_field(&mut session, toy_item_id)
         .expect("canonical current player should receive Player::AddToy dynamic field");
@@ -511,9 +509,7 @@ async fn add_player_toy_dynamic_field_sends_update_object_like_cpp() {
     }
 
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.toys_like_cpp().to_vec())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.toys_like_cpp().to_vec()).unwrap(),
         vec![toy_item_id_i32]
     );
     let update_packet = send_rx.try_recv().expect("Player::AddToy values update");
@@ -551,7 +547,7 @@ async fn collection_item_set_favorite_marks_permanent_appearance_like_cpp() {
 #[tokio::test]
 async fn collection_item_set_favorite_toggles_known_toy_like_cpp() {
     let (mut session, send_rx) = make_session();
-    session.load_represented_account_toys_like_cpp([(30_000, false, true)]);
+    load_rep_acct_toys(&mut session, [(30_000, false, true)]);
 
     collection_item_set_favorite(
         &mut session,

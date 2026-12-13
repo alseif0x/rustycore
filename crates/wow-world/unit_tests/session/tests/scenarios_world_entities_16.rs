@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_player_level;
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_complete_like_cpp() {
@@ -93,7 +94,7 @@ fn quest_giver_query_creature_inactive_ender_falls_through_to_same_starter_like_
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 779, 24);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
@@ -133,7 +134,7 @@ fn quest_giver_query_creature_inactive_ender_without_starter_rejects_like_cpp() 
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 780, 25);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     add_canonical_test_creature(
@@ -172,7 +173,7 @@ fn quest_giver_accept_creature_starter_relation_allows_source_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 782, 29);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
@@ -205,7 +206,7 @@ fn quest_giver_accept_creature_ender_only_relation_rejects_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 783, 30);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     add_canonical_test_creature(
@@ -240,7 +241,7 @@ fn quest_giver_accept_gameobject_starter_relation_allows_source_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 784, 31);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 784, position);
     record_go_runtime(
@@ -271,7 +272,7 @@ fn quest_giver_accept_gameobject_starter_relation_without_interaction_rejects_li
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 784, 131);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 784, position);
     let mut quest_store =
@@ -300,7 +301,7 @@ fn quest_giver_accept_gameobject_ender_only_or_unrelated_rejects_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 785, 32);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 785, position);
     record_go_runtime(
@@ -348,7 +349,7 @@ fn quest_giver_reward_creature_ender_relation_allows_source_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 786, 34);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
@@ -381,7 +382,7 @@ fn quest_giver_reward_creature_starter_only_relation_rejects_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 787, 35);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     add_canonical_test_creature(
@@ -411,7 +412,7 @@ fn quest_giver_reward_gameobject_ender_relation_allows_source_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 788, 36);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 788, position);
     record_go_runtime(
@@ -443,7 +444,7 @@ fn quest_giver_reward_gameobject_ender_relation_out_of_range_rejects_like_cpp() 
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 790, 38);
     let player_position = Position::new(1.0, 2.0, 3.0, 0.0);
     let go_position = Position::new(100.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, player_position);
+    set_player_map_pos(&mut session, 571, player_position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 790, go_position);
     record_go_runtime(
@@ -479,7 +480,7 @@ fn quest_giver_reward_gameobject_ender_relation_wrong_type_rejects_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 791, 39);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 791, position);
     record_go_runtime(
@@ -518,17 +519,16 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
     session.set_loot_money_persistence_test_result_like_cpp(true);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_max_health(100);
-            player.unit_mut().set_health(100);
-            player.unit_mut().set_faction(1);
-        })
-        .expect("live canonical Player fixture");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_max_health(100);
+        player.unit_mut().set_health(100);
+        player.unit_mut().set_faction(1);
+    })
+    .expect("live canonical Player fixture");
     add_canonical_test_creature(
         &canonical,
         source_guid,
@@ -595,7 +595,7 @@ async fn quest_giver_choose_reward_gameobject_no_relation_rejects_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 794, 42);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     set_player_gold(&mut session, 5);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 794, position);
@@ -656,7 +656,7 @@ fn quest_giver_query_creature_starter_relation_allows_matching_details_like_cpp(
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 24);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
@@ -696,7 +696,7 @@ fn quest_giver_query_creature_ender_relation_allows_request_items_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 778, 25);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
@@ -752,7 +752,7 @@ fn quest_giver_query_gameobject_starter_relation_allows_matching_details_like_cp
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 779, 26);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     set_player_level(&mut session, 1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 779, position);
@@ -788,7 +788,7 @@ fn quest_giver_query_gameobject_without_interaction_rejects_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 779, 126);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     set_player_level(&mut session, 1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 779, position);
@@ -810,7 +810,7 @@ fn quest_giver_query_gameobject_ender_relation_allows_request_items_like_cpp() {
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 780, 27);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 780, position);
     record_go_runtime(

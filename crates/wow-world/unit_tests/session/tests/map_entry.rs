@@ -7,6 +7,10 @@ use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, install_session_realm_send_write_fence,
     player_teleport_state_snapshot, set_rep_can_delay_teleport, update_player_teleport_state,
 };
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, session_player_pos, set_player_pos, with_owned_player,
+    with_owned_player_mut,
+};
 
 #[tokio::test]
 async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failure() {
@@ -90,7 +94,7 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
             );
             assert!(finish_worldport_before_disconnect(&mut session).await);
             assert_eq!(session.core.player_handle_like_cpp, Some(handle));
-            assert_eq!(session.player_position_like_cpp(), Some(destination));
+            assert_eq!(session_player_pos(&session), Some(destination));
         }
     }
 }
@@ -153,7 +157,7 @@ fn trait_create_projection_retains_full_rows_order_and_invalidation() {
         owned_trait_configs_for_create(&session),
         Some(configs.clone())
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(owned_trait_configs_for_create(&session), Some(configs));
     begin_trait_load(&mut session);
     assert!(owned_trait_configs_for_create(&session).is_none());
@@ -171,13 +175,12 @@ fn appearance_read_distinguishes_missing_active_and_detached_owner() {
         option_id: 17,
         choice_id: 29,
     }];
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.gameplay_state_mut().customizations = choices.clone();
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |player| {
+        player.gameplay_state_mut().customizations = choices.clone();
+    })
+    .unwrap();
     assert_eq!(owned_player_customizations(&session), Some(choices.clone()));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(owned_player_customizations(&session), Some(choices));
     session
         .core
@@ -199,7 +202,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
     let source = Position::new(1.0, 2.0, 3.0, 0.5);
     let home = Position::new(10.0, 20.0, 30.0, 0.5);
-    session.set_player_position_like_cpp(source);
+    set_player_pos(&mut session, source);
     assert!(wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
         RepresentedHomebindLikeCpp {
@@ -209,7 +212,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
         }
     ));
     let handle = session.core.player_handle_like_cpp.unwrap();
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert!(set_pending_teleport(
         &mut session,
         Some((1, Position::default()))
@@ -243,13 +246,12 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     session.teleport_to(0, home).await;
     assert!(!try_attach_worldport(&mut session, 0, home));
     assert!(output.is_empty());
-    session
-        .with_owned_player_mut_like_cpp(|p| {
-            p.unit_mut()
-                .world_mut()
-                .relocate(Position::new(f32::NAN, 2.0, 3.0, 0.5))
-        })
-        .unwrap();
+    with_owned_player_mut(&session, |p| {
+        p.unit_mut()
+            .world_mut()
+            .relocate(Position::new(f32::NAN, 2.0, 3.0, 0.5))
+    })
+    .unwrap();
     assert!(session.prepare_player_save_like_cpp(0).is_none());
 }
 
@@ -259,7 +261,7 @@ async fn recovery_missing_or_invalid_homebind_terminates_without_replacing_sourc
         let (mut session, _, output) = make_session();
         install_canonical_player_owner_for_test(&mut session, 0, 0);
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0]));
-        assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+        assert!(remove_current_player_from_map(&mut session));
         assert!(set_pending_teleport(
             &mut session,
             Some((1, Position::default()))
@@ -289,13 +291,11 @@ fn rejected_entry_preserves_source_coordinates_and_exact_detached_owner() {
         let guid = install_canonical_player_owner_for_test(&mut session, 0, 0);
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
         let source = Position::new(1.0, 2.0, 3.0, 0.5);
-        session.set_player_position_like_cpp(source);
+        set_player_pos(&mut session, source);
         let handle = session.core.player_handle_like_cpp.unwrap();
         let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-        let address = session
-            .with_owned_player_like_cpp(|p| p as *const Player as usize)
-            .unwrap();
-        assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+        let address = with_owned_player(&session, |p| p as *const Player as usize).unwrap();
+        assert!(remove_current_player_from_map(&mut session));
         if collision {
             add_canonical_test_player_on_map(&manager, guid, Position::default(), 1, 0);
         } else {
@@ -332,10 +332,8 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
         set_session_player_health(&mut session, 100, 100);
         let handle = session.core.player_handle_like_cpp.unwrap();
-        let address = session
-            .with_owned_player_like_cpp(|p| p as *const Player as usize)
-            .unwrap();
-        assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+        let address = with_owned_player(&session, |p| p as *const Player as usize).unwrap();
+        assert!(remove_current_player_from_map(&mut session));
         assert!(update_player_teleport_state(&mut session, |state| {
             state.can_delay = delayed;
             state.far_pending = true;
@@ -374,7 +372,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
         );
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         assert_eq!(
-            session.with_owned_player_like_cpp(|p| (
+            with_owned_player(&session, |p| (
                 p as *const Player as usize,
                 p.unit().world().position()
             )),
@@ -390,9 +388,9 @@ fn map_entry_preparation_preserves_active_and_detached_player_residence() {
         install_canonical_player_owner_for_test(&mut session, 0, 0);
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
         let position = Position::new(7.0, 8.0, 9.0, 0.5);
-        session.set_player_position_like_cpp(position);
+        set_player_pos(&mut session, position);
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let handle = session.core.player_handle_like_cpp.unwrap();
         let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());

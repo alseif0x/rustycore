@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, set_rep_primary_spec_id,
+    set_rep_shapeshift_form,
+};
 
 #[test]
 fn initial_equipped_item_equip_auras_apply_on_equip_effects_like_cpp() {
@@ -13,7 +17,7 @@ fn initial_equipped_item_equip_auras_apply_on_equip_effects_like_cpp() {
     let hands_guid = ObjectGuid::create_item(1, 921);
     let legacy_guid = ObjectGuid::create_item(1, 922);
     session.set_player_guid(Some(player_guid));
-    session.set_represented_primary_specialization_id_like_cpp(66);
+    set_rep_primary_spec_id(&mut session, 66);
     equip_represented_test_item_like_cpp(
         &mut session,
         EQUIPMENT_SLOT_CHEST,
@@ -193,9 +197,7 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
         0,
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     equip_represented_test_item_like_cpp(
         &mut session,
         EQUIPMENT_SLOT_CHEST,
@@ -383,18 +385,17 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
             .collect::<Vec<_>>(),
         vec![(30_106, item_guid), (30_108, second_item_guid)]
     );
-    let mut visible_auras = session
-        .canonical_player_snapshot_like_cpp(|player| {
-            player
-                .unit()
-                .subsystems()
-                .auras
-                .runtime_applications_like_cpp()
-                .values()
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-        .expect("canonical Player aura owner");
+    let mut visible_auras = canonical_player_snapshot(&session, |player| {
+        player
+            .unit()
+            .subsystems()
+            .auras
+            .runtime_applications_like_cpp()
+            .values()
+            .cloned()
+            .collect::<Vec<_>>()
+    })
+    .expect("canonical Player aura owner");
     visible_auras.sort_by_key(|aura| aura.slot);
     assert_eq!(
         visible_auras
@@ -712,7 +713,7 @@ fn represented_update_item_set_auras_replays_active_bonuses_like_cpp() {
     let chest_guid = ObjectGuid::create_item(1, 915);
     let hands_guid = ObjectGuid::create_item(1, 916);
     session.set_player_guid(Some(player_guid));
-    session.set_represented_primary_specialization_id_like_cpp(66);
+    set_rep_primary_spec_id(&mut session, 66);
     session.set_item_set_store(Arc::new(ItemSetStore::from_entries([ItemSetEntry {
         id: 707,
         name: "Refresh Set".to_string(),
@@ -778,7 +779,7 @@ fn represented_update_item_set_auras_replays_active_bonuses_like_cpp() {
         BTreeSet::from([30, 31])
     );
 
-    session.set_represented_primary_specialization_id_like_cpp(65);
+    set_rep_primary_spec_id(&mut session, 65);
     assert_eq!(
         session.record_represented_update_item_set_auras_like_cpp(true),
         2
@@ -868,7 +869,7 @@ fn represented_update_item_set_auras_form_change_skips_remove_when_form_still_fi
 
     session.set_player_guid(Some(player_guid));
     session.set_spell_store(Arc::new(spell_store));
-    session.set_represented_shapeshift_form_like_cpp(5);
+    set_rep_shapeshift_form(&mut session, 5);
     session.set_item_set_store(Arc::new(ItemSetStore::from_entries([ItemSetEntry {
         id: 712,
         name: "Matching Form Set".to_string(),

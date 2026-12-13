@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{session_player_pos, set_player_map_pos};
 
 pub(in crate::session::tests) fn set_stuck_spell_store_like_cpp(
     session: &mut WorldSession,
@@ -340,8 +341,8 @@ pub(in crate::session::tests) fn install_xp_victim_like_cpp(
     session.set_player_guid(Some(player_guid));
     let map_id = session.core.player_map_id_like_cpp();
     session.set_canonical_map_manager(shared_map_manager());
-    if session.player_position_like_cpp().is_none() {
-        session.set_player_map_position_like_cpp(map_id, Position::new(10.0, 10.0, 0.0, 0.0));
+    if session_player_pos(&session).is_none() {
+        set_player_map_pos(session, map_id, Position::new(10.0, 10.0, 0.0, 0.0));
     }
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(
         session,

@@ -268,12 +268,13 @@ impl WorldSession {
         } else {
             REST_OFFLINE_WILDERNESS_BUBBLE_LIKE_CPP * policy.offline_wilderness
         };
-        let Some(extra_per_sec) = self.calc_represented_xp_rest_extra_per_sec_like_cpp(bubble)
+        let Some(extra_per_sec) =
+            crate::session::hub_ref(self).calc_represented_xp_rest_extra_per_sec_like_cpp(bubble)
         else {
             return 0.0;
         };
         let extra = time_diff as f32 * extra_per_sec;
-        let _ = self.add_represented_xp_rest_bonus_like_cpp(extra);
+        let _ = crate::handlers::test_support::session_helpers::add_rep_xp_rest_bonus(self, extra);
         extra
     }
     #[cfg(test)]
@@ -305,46 +306,15 @@ impl WorldSession {
             return (0.0, 0);
         }
         let bubble = REST_ONLINE_INGAME_BUBBLE_LIKE_CPP * policy.ingame;
-        let Some(extra_per_sec) = self.calc_represented_xp_rest_extra_per_sec_like_cpp(bubble)
+        let Some(extra_per_sec) =
+            crate::session::hub_ref(self).calc_represented_xp_rest_extra_per_sec_like_cpp(bubble)
         else {
             return (0.0, 0);
         };
         let extra = time_diff as f32 * extra_per_sec;
-        let nested_mask = self.add_represented_xp_rest_bonus_like_cpp(extra);
+        let nested_mask =
+            crate::handlers::test_support::session_helpers::add_rep_xp_rest_bonus(self, extra);
         (extra, nested_mask)
-    }
-    #[cfg(test)]
-    pub(in crate::session) fn fixture_take_xp_rest_bonus_like_cpp(
-        &mut self,
-        xp: u32,
-        victim: wow_core::ObjectGuid,
-    ) -> (u32, u8) {
-        let wow_world_core::session::state::SessionFixtures {
-            identity,
-            progression,
-            movement,
-            auras,
-            ..
-        } = &mut self.fixtures;
-        let player = self
-            .core
-            .xp_gain_access_like_cpp(&self.catalogs, &self.config);
-        wow_world_quest::QuestRewardCx::take_represented_xp_rest_bonus_for_fixture_from_selected_access_like_cpp(
-            player,
-            &self.social,
-            &self.config,
-            cfg!(test),
-            &identity.player_level,
-            &movement.player_position,
-            &progression.player_next_level_xp,
-            &mut progression.rest_mgr_test_fixture_like_cpp,
-            &auras.player_aura_authority_complete_like_cpp,
-            &auras.player_spell_hit_aura_authority_tombstoned_like_cpp,
-            &auras.visible_auras,
-            &auras.canonical_threat_aura_snapshots_like_cpp,
-            xp,
-            victim,
-        )
     }
     #[cfg(test)]
     pub(crate) fn progression_catalogs_for_test_like_cpp(&self) -> ProgressionCatalogsLikeCpp {

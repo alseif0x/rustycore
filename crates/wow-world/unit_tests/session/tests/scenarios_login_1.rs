@@ -12,6 +12,10 @@ use crate::handlers::test_support::session_helpers::{
     set_session_player_health,
 };
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_has_flag, load_rep_acct_heirlooms, mutate_canonical_player, rep_is_resting,
+    rep_xp_rest_bonus, rep_xp_rest_state, session_player_pos, session_player_xp,
+};
+use crate::handlers::test_support::session_helpers::{
     fall_information, release_char_login_claim, try_claim_char_login,
 };
 
@@ -311,7 +315,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
         crate::session::hub_ref(&session).player_name_like_cpp(),
         Some("LoginTester".to_string())
     );
-    assert_eq!(session.player_position_like_cpp(), Some(start));
+    assert_eq!(session_player_pos(&session), Some(start));
     assert_eq!(session.core.player_map_id_like_cpp(), 571);
     assert_eq!(fall_information(&session), (0, start.z));
 
@@ -337,7 +341,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
         crate::session::hub_ref(&session).player_name_like_cpp(),
         Some("LoginTesterRenamed".to_string())
     );
-    assert_eq!(session.player_position_like_cpp(), Some(moved));
+    assert_eq!(session_player_pos(&session), Some(moved));
     assert_eq!(session.core.player_map_id_like_cpp(), 1);
     assert_eq!(fall_information(&session), (0, moved.z));
     assert_eq!(crate::session::hub_ref(&session).player_race_like_cpp(), 2);
@@ -351,7 +355,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
         1
     );
     assert_eq!(player_gold(&session), 1234);
-    assert_eq!(session.player_xp_like_cpp(), 55);
+    assert_eq!(session_player_xp(&session), 55);
     assert_eq!(known_spells(&session), &[118, 133]);
 }
 #[test]
@@ -427,11 +431,8 @@ fn offline_rested_xp_zero_logout_time_is_rejected_instead_of_cpp_wrap() {
     let extra = apply_offline_rest_bonus(&mut session, 0, 4_600, true);
 
     assert_eq!(extra, 0.0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
 }
 #[test]
 fn offline_rested_xp_future_logout_time_is_rejected_instead_of_cpp_wrap() {
@@ -443,11 +444,8 @@ fn offline_rested_xp_future_logout_time_is_rejected_instead_of_cpp_wrap() {
     let extra = apply_offline_rest_bonus(&mut session, 4_601, 4_600, true);
 
     assert_eq!(extra, 0.0);
-    assert_eq!(session.represented_xp_rest_bonus_like_cpp(), 0.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_NORMAL_LIKE_CPP
-    );
+    assert_eq!(rep_xp_rest_bonus(&session), 0.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
 }
 #[test]
 fn offline_rested_xp_login_does_not_modify_current_health_or_power_like_cpp() {
@@ -489,11 +487,9 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 100);
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 123.0);
 
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert!(
-        !session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(false)
+        !canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(false)
     );
 
     let applied = apply_offline_rest_bonus(&mut session, 1_000, 1_100, true);
@@ -502,7 +498,7 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
         applied > 0.0,
         "the persisted bit still selects the tavern/city offline rate"
     );
-    assert!(!session.represented_is_resting_like_cpp());
+    assert!(!rep_is_resting(&session));
     assert_eq!(
         session
             .fixtures
@@ -520,31 +516,21 @@ fn logout_resting_only_selects_offline_rate_and_does_not_restore_online_rest_lik
         0
     );
     assert!(
-        !session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(true)
+        !canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(true)
     );
-    assert!(session.represented_xp_rest_bonus_like_cpp() > 123.0);
-    assert_eq!(
-        session.represented_xp_rest_state_like_cpp(),
-        REST_STATE_RESTED_LIKE_CPP
-    );
+    assert!(rep_xp_rest_bonus(&session) > 123.0);
+    assert_eq!(rep_xp_rest_state(&session), REST_STATE_RESTED_LIKE_CPP);
 
-    let bonus_after_offline_accrual = session.represented_xp_rest_bonus_like_cpp();
+    let bonus_after_offline_accrual = rep_xp_rest_bonus(&session);
     assert_eq!(
         update_online_rest_bonus(&mut session, 1_200),
         (0.0, 0),
         "C++ LoadRestBonus does not initialize RestMgr::_restTime"
     );
-    assert_eq!(
-        session.represented_xp_rest_bonus_like_cpp(),
-        bonus_after_offline_accrual
-    );
-    assert!(!session.represented_is_resting_like_cpp());
+    assert_eq!(rep_xp_rest_bonus(&session), bonus_after_offline_accrual);
+    assert!(!rep_is_resting(&session));
     assert!(
-        !session
-            .canonical_player_has_player_flag_like_cpp(guid, PLAYER_FLAGS_RESTING_LIKE_CPP)
-            .unwrap_or(true)
+        !canonical_player_has_flag(&session, guid, PLAYER_FLAGS_RESTING_LIKE_CPP).unwrap_or(true)
     );
 }
 #[test]
@@ -637,7 +623,7 @@ fn login_update_zone_rebuilds_city_and_faction_rest_when_ids_are_preseeded_like_
 
     assert!(!update_zone(&mut session, 20, 101));
 
-    assert!(session.represented_is_resting_like_cpp());
+    assert!(rep_is_resting(&session));
     assert_ne!(
         session
             .fixtures
@@ -683,7 +669,7 @@ fn account_heirloom_rows_filter_by_heirloom_store_like_cpp() {
         upgrade_item_bonus_list_id: [10, 20, 30, 40, 50, 60],
     }])));
 
-    session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03), (44_001, 0x01)]);
+    load_rep_acct_heirlooms(&mut session, [(44_000, 0x03), (44_001, 0x01)]);
 
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(
@@ -721,7 +707,7 @@ fn account_heirloom_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {
         upgrade_item_id: [0; 6],
         upgrade_item_bonus_list_id: [0; 6],
     }])));
-    session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03)]);
+    load_rep_acct_heirlooms(&mut session, [(44_000, 0x03)]);
 
     assert_eq!(acct_heirloom_packet_rows(&session).len(), 1);
     send_acct_heirlooms(&session);
@@ -743,7 +729,7 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     assert!(add_account_heirloom(&mut session, 44_000, 0x03));
     assert!(!add_account_heirloom(&mut session, 44_000, 0x04));
@@ -753,14 +739,13 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                (
-                    player.heirlooms_like_cpp().to_vec(),
-                    player.heirloom_flags_like_cpp().to_vec(),
-                )
-            })
-            .unwrap(),
+        mutate_canonical_player(&session, |player| {
+            (
+                player.heirlooms_like_cpp().to_vec(),
+                player.heirloom_flags_like_cpp().to_vec(),
+            )
+        })
+        .unwrap(),
         (vec![44_000], vec![0x03])
     );
     assert!(
@@ -799,14 +784,14 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
         upgrade_item_id: [90_001, 90_002, 0, 0, 0, 0],
         upgrade_item_bonus_list_id: [101, 202, 0, 0, 0, 0],
     }])));
-    session.load_represented_account_heirlooms_like_cpp([(44_000, 0x01)]);
+    load_rep_acct_heirlooms(&mut session, [(44_000, 0x01)]);
 
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     add_heirloom_dyn_fields(&mut session, 44_000, 0x01).unwrap();
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
 
     let update = upgrade_account_heirloom(&mut session, 44_000, 90_002)
         .expect("known owned heirloom should upgrade");
@@ -814,14 +799,13 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(acct_heirloom_bonus(&session, 44_000), 202);
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                (
-                    player.heirlooms_like_cpp().to_vec(),
-                    player.heirloom_flags_like_cpp().to_vec(),
-                )
-            })
-            .unwrap(),
+        mutate_canonical_player(&session, |player| {
+            (
+                player.heirlooms_like_cpp().to_vec(),
+                player.heirloom_flags_like_cpp().to_vec(),
+            )
+        })
+        .unwrap(),
         (vec![44_000], vec![0x03])
     );
     let active_update = update.active_player_data.as_ref().unwrap();
@@ -836,7 +820,7 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
             .is_set(wow_entities::ACTIVE_PLAYER_DATA_HEIRLOOM_FLAGS_BIT)
     );
 
-    session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
+    mutate_canonical_player(&session, |player| player.clear_data_changes());
     assert!(upgrade_account_heirloom(&mut session, 44_000, 123_456).is_some());
     assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);

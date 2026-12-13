@@ -1,15 +1,15 @@
 //! Player inebriate effect scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 const FAKE_INEBRIATE_AURA_TYPE: i32 = 304;
 
 fn mark_player_aura_authority_complete(session: &mut crate::session::WorldSession) {
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
 }
 
 fn install_realm_output(session: &mut crate::session::WorldSession) -> flume::Receiver<Vec<u8>> {
@@ -56,53 +56,52 @@ fn install_fake_inebriation_aura(
     ));
 
     let caster_guid = ObjectGuid::create_player(1, i64::from(spell_id));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let application = wow_entities::AuraApplicationLikeCpp {
-                spell_id,
-                difficulty_id: 0,
-                caster_guid,
-                slot,
-                duration_total: 10_000,
-                duration_remaining: 10_000,
-                stack_count: 1,
-                aura_flags: 0,
-                effect_mask: 1,
-                aura_interrupt_flags: 0,
-                aura_interrupt_flags2: 0,
-                represented_effect: None,
-                represented_amount: current_amount.unwrap_or_default(),
-                represented_effect_amounts: current_amount
-                    .map(|amount| {
-                        vec![wow_entities::RepresentedAuraEffectAmountLikeCpp {
-                            effect_index: 0,
-                            amount,
-                        }]
-                    })
-                    .unwrap_or_default(),
-                represented_misc_value: None,
-                represented_multiplier: 1.0,
-                applied_at: std::time::Instant::now(),
-            };
-            let applied = wow_entities::AppliedAuraRef::new(
-                u32::try_from(spell_id).expect("positive fake Aura spell ID"),
-                caster_guid,
-                slot,
-                1,
-            );
-            let auras = &mut player.unit_mut().subsystems_mut().auras;
-            auras.insert_runtime_application_like_cpp(application);
-            // This legacy amount exists, but the native query must read the
-            // current AuraEffect amount from the indexed application fields.
-            auras.register_applied_aura_effect_like_cpp(
-                applied,
-                FAKE_INEBRIATE_AURA_TYPE,
-                current_amount.unwrap_or(77),
-                0,
-            );
-            player.set_player_aura_authority_complete_like_cpp(true);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let application = wow_entities::AuraApplicationLikeCpp {
+            spell_id,
+            difficulty_id: 0,
+            caster_guid,
+            slot,
+            duration_total: 10_000,
+            duration_remaining: 10_000,
+            stack_count: 1,
+            aura_flags: 0,
+            effect_mask: 1,
+            aura_interrupt_flags: 0,
+            aura_interrupt_flags2: 0,
+            represented_effect: None,
+            represented_amount: current_amount.unwrap_or_default(),
+            represented_effect_amounts: current_amount
+                .map(|amount| {
+                    vec![wow_entities::RepresentedAuraEffectAmountLikeCpp {
+                        effect_index: 0,
+                        amount,
+                    }]
+                })
+                .unwrap_or_default(),
+            represented_misc_value: None,
+            represented_multiplier: 1.0,
+            applied_at: std::time::Instant::now(),
+        };
+        let applied = wow_entities::AppliedAuraRef::new(
+            u32::try_from(spell_id).expect("positive fake Aura spell ID"),
+            caster_guid,
+            slot,
+            1,
+        );
+        let auras = &mut player.unit_mut().subsystems_mut().auras;
+        auras.insert_runtime_application_like_cpp(application);
+        // This legacy amount exists, but the native query must read the
+        // current AuraEffect amount from the indexed application fields.
+        auras.register_applied_aura_effect_like_cpp(
+            applied,
+            FAKE_INEBRIATE_AURA_TYPE,
+            current_amount.unwrap_or(77),
+            0,
+        );
+        player.set_player_aura_authority_complete_like_cpp(true);
+    })
+    .unwrap();
 }
 
 #[tokio::test]
@@ -112,13 +111,12 @@ async fn spell_inebriate_effect_increases_current_player_drunk_value_like_cpp() 
     let spell_id = 802_i32;
     let player_guid = ObjectGuid::create_player(1, 802);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().world_mut().object_mut().add_to_world();
-            player.clear_data_changes();
-            player.set_inebriation_like_cpp(15);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().world_mut().object_mut().add_to_world();
+        player.clear_data_changes();
+        player.set_inebriation_like_cpp(15);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -150,9 +148,8 @@ async fn spell_inebriate_effect_increases_current_player_drunk_value_like_cpp() 
         .await
         .expect("represented EffectInebriate should execute");
 
-    let inebriation = session
-        .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-        .unwrap();
+    let inebriation =
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap();
     assert_eq!(inebriation, 50);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert_eq!(
@@ -246,11 +243,10 @@ async fn spell_inebriate_effect_clamps_to_hundred_like_cpp() {
     let spell_id = 803_i32;
     let player_guid = ObjectGuid::create_player(1, 803);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(90);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(90);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -277,9 +273,8 @@ async fn spell_inebriate_effect_clamps_to_hundred_like_cpp() {
         .await
         .expect("represented primary EffectInebriate should execute");
 
-    let inebriation = session
-        .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-        .unwrap();
+    let inebriation =
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap();
     assert_eq!(inebriation, 100);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert!(realm_rx.is_empty(), "90→100 stays inside Smashed");
@@ -291,11 +286,10 @@ async fn spell_inebriate_effect_negative_amount_sobers_and_clamps_like_cpp() {
     let spell_id = 804_i32;
     let player_guid = ObjectGuid::create_player(1, 804);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(20);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(20);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -322,9 +316,8 @@ async fn spell_inebriate_effect_negative_amount_sobers_and_clamps_like_cpp() {
         .await
         .expect("negative represented EffectInebriate should execute");
 
-    let inebriation = session
-        .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-        .unwrap();
+    let inebriation =
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap();
     assert_eq!(inebriation, 0);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert_eq!(
@@ -346,11 +339,10 @@ async fn spell_inebriate_effect_ignores_non_player_target_like_cpp() {
     let creature_guid = test_creature_guid(18_805);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
     register_test_creature(&mut session, shared_map_manager(), creature_guid, 40);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(10);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(10);
+    })
+    .unwrap();
 
     let mut spell_store = wow_data::SpellStore::new();
     spell_store.insert(
@@ -377,9 +369,8 @@ async fn spell_inebriate_effect_ignores_non_player_target_like_cpp() {
         .await
         .expect("non-player target represented EffectInebriate should execute as C++ no-op");
 
-    let inebriation = session
-        .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-        .unwrap();
+    let inebriation =
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap();
     assert_eq!(inebriation, 10);
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     assert!(
@@ -394,12 +385,11 @@ fn direct_native_drunk_set_uses_owned_fake_aura_facts_and_u32_item_bits() {
     let realm_rx = install_realm_output(&mut session);
     let player_guid = ObjectGuid::create_player(1, 806);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(25);
-            player.unit_mut().set_invisibility_detect_like_cpp(6, 25);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(25);
+        player.unit_mut().set_invisibility_detect_like_cpp(6, 25);
+    })
+    .unwrap();
     install_fake_inebriation_aura(&mut session, 18_006, 7, Some(0));
 
     let changed = wow_world_application::set_player_drunk_value_like_cpp(
@@ -413,9 +403,7 @@ fn direct_native_drunk_set_uses_owned_fake_aura_facts_and_u32_item_bits() {
 
     assert!(changed, "the return value reports thresholdChanged");
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap(),
         0
     );
     assert_eq!(
@@ -458,12 +446,11 @@ fn unavailable_native_fake_aura_amount_and_item_metadata_do_not_write_player() {
     let realm_rx = install_realm_output(&mut session);
     let player_guid = ObjectGuid::create_player(1, 807);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(31);
-            player.unit_mut().set_invisibility_detect_like_cpp(6, 31);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(31);
+        player.unit_mut().set_invisibility_detect_like_cpp(6, 31);
+    })
+    .unwrap();
 
     let unknown_aura_source = wow_world_application::set_player_drunk_value_like_cpp(
         &session,
@@ -474,9 +461,7 @@ fn unavailable_native_fake_aura_amount_and_item_metadata_do_not_write_player() {
     );
     assert!(unknown_aura_source.is_err());
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap(),
         31
     );
 
@@ -500,9 +485,7 @@ fn unavailable_native_fake_aura_amount_and_item_metadata_do_not_write_player() {
     );
     assert!(missing_current_amount.is_err());
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap(),
         31
     );
     assert!(realm_rx.is_empty());
@@ -515,11 +498,10 @@ fn effect_delta_overflow_is_rejected_before_native_player_write() {
     let realm_rx = install_realm_output(&mut session);
     let player_guid = ObjectGuid::create_player(1, 808);
     configure_self_resurrect_canonical_player_like_cpp(&mut session, player_guid, 100, 100);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.set_inebriation_like_cpp(1);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.set_inebriation_like_cpp(1);
+    })
+    .unwrap();
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_spell_chain_store(Arc::new(wow_data::SpellChainStoreLikeCpp::default()));
     session.set_spell_group_store(Arc::new(wow_data::SpellGroupStoreLikeCpp::default()));
@@ -537,9 +519,7 @@ fn effect_delta_overflow_is_rejected_before_native_player_write() {
     );
     assert!(overflow.is_err());
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.inebriation_like_cpp())
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.inebriation_like_cpp()).unwrap(),
         1
     );
     assert!(realm_rx.is_empty());

@@ -11,7 +11,7 @@ fn chest_allowed_looters_ignore_range_only_in_same_dungeon_instance_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let member_guid = ObjectGuid::create_player(1, 43);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let registry = Arc::new(PlayerRegistry::default());
     let (member_tx, _member_rx) = flume::bounded(1);
     let mut member = broadcast_info(member_guid, member_tx.clone());
@@ -134,8 +134,8 @@ async fn represented_non_encounter_personal_chest_keeps_two_session_pools_indepe
 
     first.set_player_guid(Some(first_player));
     second.set_player_guid(Some(second_player));
-    first.set_player_position_like_cpp(Position::ZERO);
-    second.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut first, Position::ZERO);
+    set_player_pos(&mut second, Position::ZERO);
 
     let gameobject =
         make_canonical_gameobject_for_session(&first, gameobject_guid, GAMEOBJECT_TYPE_CHEST as u8);
@@ -236,7 +236,7 @@ async fn represented_empty_non_encounter_personal_chest_still_opens_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 141);
     let gameobject_guid = test_gameobject_guid(91_021);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let gameobject = make_canonical_gameobject_for_session(
         &session,
         gameobject_guid,
@@ -274,7 +274,7 @@ async fn represented_empty_personal_encounter_chest_does_not_install_or_open_lik
     let player_guid = ObjectGuid::create_player(1, 42);
     let gameobject_guid = test_gameobject_guid(91_016);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let gameobject = make_canonical_gameobject_for_session(
         &session,
         gameobject_guid,
@@ -329,7 +329,7 @@ async fn represented_nonempty_personal_encounter_chest_keeps_live_canonical_pool
     let personal_loot_id = 10_017;
     let item_id = 80_017;
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let gameobject = make_canonical_gameobject_for_session(
         &session,
         gameobject_guid,

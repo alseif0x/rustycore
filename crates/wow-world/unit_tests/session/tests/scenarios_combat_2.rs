@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     canonical_player_health_snapshot, session_player_health,
 };
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, player_skill_records_loaded,
+};
 
 #[test]
 fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {
@@ -40,17 +43,16 @@ fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.add_unit_state(UnitState::CHARGING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.add_unit_state(UnitState::CHARGING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -123,17 +125,16 @@ fn combat_tick_pacified_player_resets_timer_without_damage_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_unit_flags_like_cpp(UnitFlags::PLAYER_CONTROLLED | UnitFlags::PACIFIED);
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_unit_flags_like_cpp(UnitFlags::PLAYER_CONTROLLED | UnitFlags::PACIFIED);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -223,20 +224,19 @@ fn combat_tick_uses_canonical_player_offhand_timer_like_cpp() {
         None
     );
     assert_eq!(insert_inv_item_obj(&mut session, offhand_item), None);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_can_dual_wield_like_cpp(true);
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::OffAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 500);
-            unit.set_attack_timer(WeaponAttackType::OffAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::OffAttack, 4.0, 4.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_can_dual_wield_like_cpp(true);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::OffAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 500);
+        unit.set_attack_timer(WeaponAttackType::OffAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::OffAttack, 4.0, 4.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -276,32 +276,31 @@ fn combat_tick_uses_canonical_player_offhand_timer_like_cpp() {
     );
     drop(guard);
 
-    let no_offhand_swing = session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .inventory_runtime_mut_like_cpp()
-                .inventory_items_mut()
-                .remove(&EQUIPMENT_SLOT_OFFHAND);
-            player
-                .inventory_runtime_mut_like_cpp()
-                .item_objects_mut()
-                .remove(&offhand_guid);
-            player
-                .unit_mut()
-                .set_attack_timer(WeaponAttackType::OffAttack, 0);
-            take_canonical_player_attack_swings_like_cpp(
-                player,
-                0,
-                true,
-                true,
-                true,
-                [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
-                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                Default::default(),
-                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-            )
-        })
-        .flatten();
+    let no_offhand_swing = mutate_canonical_player(&session, |player| {
+        player
+            .inventory_runtime_mut_like_cpp()
+            .inventory_items_mut()
+            .remove(&EQUIPMENT_SLOT_OFFHAND);
+        player
+            .inventory_runtime_mut_like_cpp()
+            .item_objects_mut()
+            .remove(&offhand_guid);
+        player
+            .unit_mut()
+            .set_attack_timer(WeaponAttackType::OffAttack, 0);
+        take_canonical_player_attack_swings_like_cpp(
+            player,
+            0,
+            true,
+            true,
+            true,
+            [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
+            crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+            Default::default(),
+            crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+        )
+    })
+    .flatten();
     assert_eq!(
         no_offhand_swing, None,
         "C++ does not process an offhand swing when the equipped weapon is absent"
@@ -339,15 +338,14 @@ fn combat_tick_out_of_range_sets_short_retry_timer_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -423,15 +421,14 @@ fn combat_tick_bad_facing_sets_short_retry_timer_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -510,15 +507,14 @@ fn combat_tick_melee_range_uses_combat_reach_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -581,15 +577,14 @@ fn combat_tick_boundary_radius_suppresses_bad_facing_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -652,15 +647,14 @@ fn combat_tick_clears_canonical_player_attack_when_target_dies_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -790,16 +784,15 @@ fn combat_tick_reports_cpp_like_over_damage_on_killing_swing() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -915,7 +908,7 @@ fn runtime_damage_zero_health_marks_canonical_player_dead_like_cpp() {
     assert_eq!(session_player_health(&session), 0);
     assert_eq!(canonical_player_health_snapshot(&session), Some((0, 120)));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
+        canonical_player_snapshot(&session, |player| player.unit().death_state()),
         Some(wow_constants::DeathState::Corpse)
     );
 }
@@ -923,10 +916,10 @@ fn runtime_damage_zero_health_marks_canonical_player_dead_like_cpp() {
 fn set_player_skill_values_builds_represented_skill_records_for_tests_like_cpp() {
     let (mut session, _, _) = make_session();
 
-    assert!(!session.player_skill_records_loaded_like_cpp());
+    assert!(!player_skill_records_loaded(&session));
     session.set_player_skill_values_like_cpp(HashMap::from([(762, 75), (333, 150)]));
 
-    assert!(session.player_skill_records_loaded_like_cpp());
+    assert!(player_skill_records_loaded(&session));
     assert!(
         crate::session::hub_ref(&session)
             .complete_player_skill_records_like_cpp()

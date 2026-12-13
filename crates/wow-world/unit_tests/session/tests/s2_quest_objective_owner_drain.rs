@@ -6,6 +6,7 @@ use crate::handlers::test_support::session_helpers::set_item_guid_gen;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, mutate_reputation_mgr,
 };
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 use wow_conditions::{QUEST_STATUS_COMPLETE_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP};
 
 #[tokio::test]
@@ -293,15 +294,14 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
     ensure_world_map(&mut session).expect("canonical objective-transition viewer map");
     if completion_update_phase_shift {
         assert!(
-            session
-                .with_owned_player_mut_like_cpp(|player| {
-                    player
-                        .unit_mut()
-                        .world_mut()
-                        .suppressed_phase_shift_mut()
-                        .insert(10)
-                })
-                .is_some()
+            with_owned_player_mut(&session, |player| {
+                player
+                    .unit_mut()
+                    .world_mut()
+                    .suppressed_phase_shift_mut()
+                    .insert(10)
+            })
+            .is_some()
         );
     }
     if completion_update_zone_auras {
@@ -918,14 +918,13 @@ async fn threshold_negative_outcome_like_cpp(
                 .map(|status| status.status)
         })
         .expect("threshold quest status");
-    let save_type = session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .gameplay_state()
-                .quests
-                .status_save_type_like_cpp(THRESHOLD_QUEST_ID)
-        })
-        .flatten();
+    let save_type = with_owned_player(&session, |player| {
+        player
+            .gameplay_state()
+            .quests
+            .status_save_type_like_cpp(THRESHOLD_QUEST_ID)
+    })
+    .flatten();
     (status, drain_server_opcodes(&send_rx), save_type)
 }
 

@@ -102,7 +102,7 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let loot_guid = test_creature_guid(19_035);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     session
         .core

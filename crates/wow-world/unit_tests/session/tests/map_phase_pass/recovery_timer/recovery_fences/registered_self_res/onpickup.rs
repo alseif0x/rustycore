@@ -3,6 +3,7 @@ use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
 };
+use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;
 use wow_data::spell_db2::{
@@ -336,13 +337,12 @@ fn install_onpickup_item(session: &mut WorldSession, guid_counter: i64) -> Objec
         slot,
     );
     insert_inv_item_obj(session, item);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .store_top_level_item(slot, guid)
-                .expect("OnPickup item backpack slot");
-        })
-        .expect("canonical Player owns the OnPickup item");
+    with_owned_player_mut(&session, |player| {
+        player
+            .store_top_level_item(slot, guid)
+            .expect("OnPickup item backpack slot");
+    })
+    .expect("canonical Player owns the OnPickup item");
     guid
 }
 
@@ -462,7 +462,7 @@ async fn registered_self_res_holds_before_bones_for_timed_unimplemented_onpickup
         .await;
 
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| (
+        with_owned_player(&session, |player| (
             player.unit().death_state(),
             player.unit().is_alive(),
             player.unit().data().health,
@@ -471,14 +471,13 @@ async fn registered_self_res_holds_before_bones_for_timed_unimplemented_onpickup
         "the canonical Unit retains Source Alive at zero health during obtain"
     );
     assert_eq!(
-        session
-            .with_owned_player_like_cpp(|player| {
-                player
-                    .resurrection_state_like_cpp()
-                    .delayed_after_teleport
-                    .map(|continuation| continuation.phase)
-            })
-            .flatten(),
+        with_owned_player(&session, |player| {
+            player
+                .resurrection_state_like_cpp()
+                .delayed_after_teleport
+                .map(|continuation| continuation.phase)
+        })
+        .flatten(),
         Some(wow_entities::PlayerResurrectionPhase::ObtainSpellsInFlight)
     );
     let frames = outgoing_frames(&send_rx);
@@ -512,16 +511,15 @@ async fn normal_onpickup_execution_reports_unimplemented_create_item_effect_at_a
     install_self_res_onpickup_spell_fixture(&mut session, CREATE_ITEM_EFFECT_TYPE, 1_500);
     install_onpickup_item_catalogs(&mut session);
     let item_guid = install_onpickup_item(&mut session, 61_064);
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-            player.unit_mut().set_health(0);
-        })
-        .expect("native resurrection intermediate Player remains canonical");
+    with_owned_player_mut(&session, |player| {
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+        player.unit_mut().set_health(0);
+    })
+    .expect("native resurrection intermediate Player remains canonical");
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| (
+        with_owned_player(&session, |player| (
             player.unit().death_state(),
             player.unit().is_alive(),
             player.unit().data().health,
@@ -597,7 +595,7 @@ async fn registered_self_res_completes_after_source_inert_onpickup_effect() {
         &[player_guid.counter() as u64]
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.resurrection_state_like_cpp().delayed_after_teleport
         }),
         Some(None)

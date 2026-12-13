@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::session_buyback_items;
 use crate::handlers::test_support::session_helpers::set_session_realm_id;
+use crate::handlers::test_support::session_helpers::{
+    set_player_map_pos, with_owned_player, with_owned_player_mut,
+};
 fn character_save_session_with_port(
     outcome: PersistenceOutcomeLikeCpp,
     guid_counter: i64,
@@ -13,7 +16,8 @@ fn character_save_session_with_port(
     let (mut session, port) = session_with_port(outcome);
     session.set_player_guid(Some(ObjectGuid::create_player(1, guid_counter)));
     session.set_state(SessionState::LoggedIn);
-    session.set_player_map_position_like_cpp(
+    set_player_map_pos(
+        &mut session,
         0,
         Position {
             x: 1.0,
@@ -125,18 +129,17 @@ async fn character_save_does_not_reapply_save_destination_or_progression_to_runt
         session.fixtures.identity.player_level = 17;
         let original = Position::new(1.0, 2.0, 3.0, 0.5);
         let destination = Position::new(11.0, 22.0, 33.0, 1.5);
-        session
-            .with_owned_player_mut_like_cpp(|player| {
-                player.unit_mut().world_mut().relocate(original);
-                player.unit_mut().set_level(60);
-                player.set_xp(1234);
-                player.set_money(5678);
-                player.set_character_points_like_cpp(23);
-                let teleport = &mut player.gameplay_state_mut().teleport;
-                teleport.near_pending = true;
-                teleport.near_destination = Some((571, destination));
-            })
-            .unwrap();
+        with_owned_player_mut(&session, |player| {
+            player.unit_mut().world_mut().relocate(original);
+            player.unit_mut().set_level(60);
+            player.set_xp(1234);
+            player.set_money(5678);
+            player.set_character_points_like_cpp(23);
+            let teleport = &mut player.gameplay_state_mut().teleport;
+            teleport.near_pending = true;
+            teleport.near_destination = Some((571, destination));
+        })
+        .unwrap();
 
         session.save_current_player_to_db_like_cpp().await;
 
@@ -152,26 +155,25 @@ async fn character_save_does_not_reapply_save_destination_or_progression_to_runt
         assert_eq!(saves[0].character.level, 60);
         assert_eq!(saves[0].character.xp, 1234);
         assert_eq!(saves[0].character.money, 5678);
-        session
-            .with_owned_player_like_cpp(|player| {
-                assert_eq!(
-                    player.unit().world().position(),
-                    original,
-                    "save-only teleport destination must not relocate the live Player"
-                );
-                assert_eq!(
-                    player.unit().data().level,
-                    60,
-                    "saving must not replay staged identity"
-                );
-                assert_eq!(
-                    player.active_data().character_points,
-                    23,
-                    "saving must not run talent initialization"
-                );
-                assert!(player.gameplay_state().teleport.near_pending);
-            })
-            .unwrap();
+        with_owned_player(&session, |player| {
+            assert_eq!(
+                player.unit().world().position(),
+                original,
+                "save-only teleport destination must not relocate the live Player"
+            );
+            assert_eq!(
+                player.unit().data().level,
+                60,
+                "saving must not replay staged identity"
+            );
+            assert_eq!(
+                player.active_data().character_points,
+                23,
+                "saving must not run talent initialization"
+            );
+            assert!(player.gameplay_state().teleport.near_pending);
+        })
+        .unwrap();
         assert_eq!(
             session.lifecycle.tutorials_changed_like_cpp(),
             remains_dirty,

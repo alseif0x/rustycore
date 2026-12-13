@@ -2,6 +2,10 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player, remove_current_player_from_map,
+    set_player_map_pos,
+};
 
 #[test]
 fn committed_swap_exchanges_top_level_items_and_object_containers_without_packets() {
@@ -70,7 +74,7 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
         571,
     );
     session.set_player_guid(Some(owner));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     install_remove_spell_offhand_templates_like_cpp(
         &mut session,
         &[
@@ -117,7 +121,7 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
         item.set_container_guid_and_slot(bag_guid, bag_slot);
         insert_inv_item_obj(&mut session, item);
     }
-    let _ = session.mutate_canonical_player_like_cpp(|player| {
+    let _ = mutate_canonical_player(&session, |player| {
         player
             .register_bag_storage(INVENTORY_SLOT_BAG_START, source, 4)
             .unwrap();
@@ -140,7 +144,7 @@ fn committed_swap_moves_bag_children_and_registers_native_destination_bags() {
         INVENTORY_SLOT_BAG_START + 1
     ));
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| {
+        canonical_player_snapshot(&session, |player| {
             let bags = &player.inventory().bags;
             let source_bag = bags[INVENTORY_SLOT_BAG_START as usize + 1]
                 .as_ref()
@@ -257,7 +261,7 @@ fn committed_swap_stale_same_guid_owner_does_not_use_fixture_or_replacement() {
             .guid,
         source
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
         .unit_mut()

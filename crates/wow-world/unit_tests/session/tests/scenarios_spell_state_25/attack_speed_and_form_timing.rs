@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 #[tokio::test]
 async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
@@ -32,8 +35,7 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     assert_eq!(
-        session
-            .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
+        canonical_player_snapshot(&session, |player| player.unit().mod_attack_speed_pct())
             .expect("canonical player"),
         [1.0, 1.0, 1.0]
     );
@@ -42,20 +44,19 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
         .expect("apply melee haste aura");
     // `100 / (100 + 30)` for main hand and off hand, ranged untouched. The
     // consumer is the swing timer reset, which reads the same multiplier.
-    let hasted = session
-        .mutate_canonical_player_like_cpp(|player| {
+    let hasted = mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .reset_attack_timer_like_cpp(wow_constants::WeaponAttackType::BaseAttack);
+        (
+            player.unit().mod_attack_speed_pct(),
             player
-                .unit_mut()
-                .reset_attack_timer_like_cpp(wow_constants::WeaponAttackType::BaseAttack);
-            (
-                player.unit().mod_attack_speed_pct(),
-                player
-                    .unit()
-                    .attack_timer(wow_constants::WeaponAttackType::BaseAttack),
-                player.unit().base_attack_speed()[0],
-            )
-        })
-        .expect("canonical player");
+                .unit()
+                .attack_timer(wow_constants::WeaponAttackType::BaseAttack),
+            player.unit().base_attack_speed()[0],
+        )
+    })
+    .expect("canonical player");
     assert!((hasted.0[0] - 100.0 / 130.0).abs() < 1e-6, "{:?}", hasted.0);
     assert!((hasted.0[1] - 100.0 / 130.0).abs() < 1e-6, "{:?}", hasted.0);
     assert_eq!(hasted.0[2], 1.0);
@@ -64,25 +65,23 @@ async fn represented_haste_aura_scales_attack_time_multiplier_like_cpp() {
     apply_session_aura(&mut session, 90_992, player_guid, 30_000, 1)
         .expect("apply combat slow aura");
     // `100 / 130 * (100 + 30) / 100` for every attack.
-    let slowed = session
-        .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
+    let slowed = canonical_player_snapshot(&session, |player| player.unit().mod_attack_speed_pct())
         .expect("canonical player");
     assert!((slowed[0] - 1.0).abs() < 1e-6, "{slowed:?}");
     assert!((slowed[1] - 1.0).abs() < 1e-6, "{slowed:?}");
     assert!((slowed[2] - 1.3).abs() < 1e-6, "{slowed:?}");
 
     remove_aura(&mut session, 0).expect("remove melee haste aura");
-    let restored = session
-        .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
-        .expect("canonical player");
+    let restored =
+        canonical_player_snapshot(&session, |player| player.unit().mod_attack_speed_pct())
+            .expect("canonical player");
     assert!((restored[0] - 1.3).abs() < 1e-6, "{restored:?}");
     assert!((restored[1] - 1.3).abs() < 1e-6, "{restored:?}");
     assert!((restored[2] - 1.3).abs() < 1e-6, "{restored:?}");
 
     remove_aura(&mut session, 1).expect("remove combat slow aura");
     assert_eq!(
-        session
-            .canonical_player_snapshot_like_cpp(|player| player.unit().mod_attack_speed_pct())
+        canonical_player_snapshot(&session, |player| player.unit().mod_attack_speed_pct())
             .expect("canonical player"),
         [1.0, 1.0, 1.0]
     );
@@ -137,8 +136,7 @@ async fn represented_shapeshift_combat_round_time_sets_form_attack_time_like_cpp
         crate::session::hub_ref(&session).represented_shapeshift_combat_round_time_like_cpp(),
         Some(1_000.0)
     );
-    let formed = session
-        .canonical_player_snapshot_like_cpp(|player| player.unit().base_attack_speed())
+    let formed = canonical_player_snapshot(&session, |player| player.unit().base_attack_speed())
         .expect("canonical player");
     assert_eq!(formed[0], 1_000);
     assert_eq!(formed[1], 1_000);
@@ -149,8 +147,7 @@ async fn represented_shapeshift_combat_round_time_sets_form_attack_time_like_cpp
         crate::session::hub_ref(&session).represented_shapeshift_combat_round_time_like_cpp(),
         None
     );
-    let restored = session
-        .canonical_player_snapshot_like_cpp(|player| player.unit().base_attack_speed())
+    let restored = canonical_player_snapshot(&session, |player| player.unit().base_attack_speed())
         .expect("canonical player");
     // C++ `Player::SetRegularAttackTime` only writes an attack whose equipped
     // weapon declares a delay, so this unarmed fixture keeps the form's melee

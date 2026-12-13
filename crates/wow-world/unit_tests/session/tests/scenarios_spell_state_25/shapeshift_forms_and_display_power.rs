@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::canonical_player_snapshot;
 
 #[tokio::test]
 async fn removing_one_of_two_form_applications_retains_form_until_last_removal() {
@@ -347,8 +348,7 @@ async fn represented_shapeshift_form_selects_display_power_like_cpp() {
     ));
 
     let display_power = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| player.unit().data().display_power)
+        canonical_player_snapshot(&session, |player| player.unit().data().display_power)
             .expect("canonical player")
     };
     // No `ChrClasses` row is loaded, so C++ falls back to `POWER_MANA`.
@@ -406,8 +406,7 @@ async fn represented_power_display_aura_selects_display_power_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     let display_power = |session: &WorldSession| {
-        session
-            .canonical_player_snapshot_like_cpp(|player| player.unit().data().display_power)
+        canonical_player_snapshot(&session, |player| player.unit().data().display_power)
             .expect("canonical player")
     };
     apply_session_aura(&mut session, aura_spell_id, player_guid, 30_000, 1)

@@ -431,7 +431,7 @@ async fn represented_personal_encounter_locked_or_empty_late_player_does_not_ins
         (&mut empty, empty_player),
     ] {
         session.set_player_guid(Some(player));
-        session.set_player_position_like_cpp(Position::ZERO);
+        set_player_pos(session, Position::ZERO);
     }
     let gameobject =
         make_canonical_gameobject_for_session(&first, gameobject_guid, GAMEOBJECT_TYPE_CHEST as u8);
@@ -649,7 +649,7 @@ async fn gathering_node_state_sync_command_updates_receiver_before_refresh_like_
     let gameobject_guid = test_gameobject_guid(91_009);
     session.set_state(SessionState::LoggedIn);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()

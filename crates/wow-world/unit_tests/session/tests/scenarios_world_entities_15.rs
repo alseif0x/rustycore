@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::set_player_level;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
 
 #[test]
@@ -855,7 +856,7 @@ fn quest_giver_query_gameobject_inactive_ender_falls_through_to_same_starter_lik
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 778, 20);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
-    session.set_player_map_position_like_cpp(571, position);
+    set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 778, position);
     record_go_runtime(

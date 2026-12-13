@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 #[test]
 fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_category_like_cpp() {
@@ -301,9 +304,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_skill_values_like_cpp(HashMap::from([(333, 80)]));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 905,
@@ -344,16 +345,11 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
     );
     item.set_enchantment(EnchantmentSlot::EnhancementTemporary, 905, 12_000, 0);
     insert_inv_item_obj(&mut session, item.clone());
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.add_enchantment_duration(
-                &mut item,
-                EnchantmentSlot::EnhancementTemporary,
-                12_000,
-            );
-            assert_eq!(player.enchant_durations().len(), 1);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.add_enchantment_duration(&mut item, EnchantmentSlot::EnhancementTemporary, 12_000);
+        assert_eq!(player.enchant_durations().len(), 1);
+    })
+    .unwrap();
 
     let plan = apply_enchant_plan(
         &mut session,
@@ -378,9 +374,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
         "unexpected plan: {plan:?}"
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.enchant_durations().is_empty())
-            .unwrap()
+        mutate_canonical_player(&session, |player| player.enchant_durations().is_empty()).unwrap()
     );
     assert_eq!(
         session.inventory_item_objects_like_cpp()[&item_guid]
@@ -401,9 +395,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 903,
@@ -496,7 +488,7 @@ fn loaded_equipped_item_enchantments_apply_and_send_durations_like_cpp() {
         }]
     );
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.enchant_durations().to_vec()),
+        canonical_player_snapshot(&session, |player| player.enchant_durations().to_vec()),
         Some(vec![PlayerEnchantDuration {
             item_guid,
             slot: EnchantmentSlot::EnhancementTemporary,
@@ -542,9 +534,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
         571,
         0,
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     let enchantment = |id, required_skill_id, required_skill_rank| SpellItemEnchantmentEntry {
         id,
         effect_arg: [0; 3],
@@ -727,13 +717,12 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_unit_flags_like_cpp(UnitFlags::DISARMED);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_unit_flags_like_cpp(UnitFlags::DISARMED);
+    })
+    .unwrap();
 
     let mut item = session.make_inventory_item_object(
         item_guid,
@@ -754,7 +743,7 @@ fn loaded_disarmed_mainhand_skips_enchantment_replay_like_cpp() {
     send_loaded_enchant_updates(&session, &outcome);
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.canonical_player_snapshot_like_cpp(|player| player.enchant_durations().len()),
+        canonical_player_snapshot(&session, |player| player.enchant_durations().len()),
         Some(0)
     );
 }
@@ -769,9 +758,7 @@ fn loaded_equipped_item_enchantments_apply_effect_actions_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
-    session
-        .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_level(80))
-        .unwrap();
+    mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
         SpellItemEnchantmentEntry {
             id: 906,

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::player_skill_records_loaded;
 
 #[test]
 fn spell_acquisition_catalog_arc_is_shared_with_session() {
@@ -443,7 +444,7 @@ fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
         false,
         false,
     );
-    assert!(!session.player_skill_records_loaded_like_cpp());
+    assert!(!player_skill_records_loaded(&session));
     set_known_spells(&mut session, vec![10, 30]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 10);
@@ -466,7 +467,7 @@ fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
         "C++ SetSkill(skill, 0, 0, 0) resets the learned skill for first-rank SpellLearnSkill nodes"
     );
     assert!(
-        session.player_skill_records_loaded_like_cpp(),
+        player_skill_records_loaded(&session),
         "the pre-#164 mutation path always made the represented map eligible for persistence"
     );
     assert!(

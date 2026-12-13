@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::load_rep_glyph_row;
 use crate::handlers::test_support::session_helpers::player_world_local_state;
 
 #[test]
@@ -50,7 +51,13 @@ fn player_spell_hit_source_authority_requires_empty_traits_and_active_glyphs_lik
     );
 
     assert!(set_complete_spell_traits(&mut session, []));
-    assert!(session.load_represented_glyph_row_like_cpp(&glyph_catalog::catalog(123), 0, 0, 123));
+    assert!(load_rep_glyph_row(
+        &mut session,
+        &glyph_catalog::catalog(123),
+        0,
+        0,
+        123
+    ));
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "C++ _LoadGlyphAuras casts every nonzero active-group glyph"

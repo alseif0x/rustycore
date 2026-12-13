@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::{
     current_player_map_difficulty_id, player_stand_state, rep_live_applications,
     set_player_stand_state,
 };
+use crate::handlers::test_support::session_helpers::{mutate_canonical_player, set_player_map_pos};
 
 #[test]
 fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp() {
@@ -48,11 +49,8 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     represented_snapshot_standing_slot,
                     0x1,
                 );
-                let canonical_standing_owned = wow_entities::OwnedAuraRef::new(
-                    standing_spell_id as u32,
-                    source_guid,
-                    None,
-                );
+                let canonical_standing_owned =
+                    wow_entities::OwnedAuraRef::new(standing_spell_id as u32, source_guid, None);
                 let canonical_kept_owned =
                     wow_entities::OwnedAuraRef::new(kept_spell_id as u32, source_guid, None);
                 let canonical_snapshot_standing_owned = wow_entities::OwnedAuraRef::new(
@@ -110,7 +108,7 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
 
                 source.set_player_guid(Some(source_guid));
                 source.fixtures.identity.player_name = Some("BridgeSource".into());
-                source.set_player_map_position_like_cpp(571, position);
+                set_player_map_pos(&mut source, 571, position);
                 source.set_canonical_map_manager(Arc::clone(&canonical));
                 source.set_spell_store(Arc::new(spell_store));
                 source.set_difficulty_store(Arc::new(difficulty_store));
@@ -123,68 +121,65 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     0,
                     2,
                 );
-                assert_eq!(
-                    current_player_map_difficulty_id(&source),
-                    Some(2)
-                );
-                source
-                    .mutate_canonical_player_like_cpp(|player| {
-                        player
-                            .unit_mut()
-                            .set_stand_state_like_cpp(UnitStandStateType::Sit);
-                        player.clear_data_changes();
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .register_applied_aura(canonical_standing, None, 0, 0);
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .add_owned(canonical_standing_owned);
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .register_applied_aura(canonical_kept, None, 0x20, 0);
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .add_owned(canonical_kept_owned);
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .register_applied_aura(
-                                canonical_snapshot_standing,
-                                None,
-                                // A resolved difficulty/hotfix/server-side snapshot
-                                // must not be overridden by the selected DB2 row.
-                                wow_entities::SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP,
-                                0,
-                            );
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .add_owned(canonical_snapshot_standing_owned);
-                        player.unit_mut().subsystems_mut().auras.set_visible(
-                            represented_standing_slot,
-                            canonical_standing.aura_ref(),
+                assert_eq!(current_player_map_difficulty_id(&source), Some(2));
+                mutate_canonical_player(&source, |player| {
+                    player
+                        .unit_mut()
+                        .set_stand_state_like_cpp(UnitStandStateType::Sit);
+                    player.clear_data_changes();
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .register_applied_aura(canonical_standing, None, 0, 0);
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .add_owned(canonical_standing_owned);
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .register_applied_aura(canonical_kept, None, 0x20, 0);
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .add_owned(canonical_kept_owned);
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .register_applied_aura(
+                            canonical_snapshot_standing,
+                            None,
+                            // A resolved difficulty/hotfix/server-side snapshot
+                            // must not be overridden by the selected DB2 row.
+                            wow_entities::SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP,
+                            0,
                         );
-                        player
-                            .unit_mut()
-                            .subsystems_mut()
-                            .auras
-                            .set_visible(represented_kept_slot, canonical_kept.aura_ref());
-                        player.unit_mut().subsystems_mut().auras.set_visible(
-                            represented_snapshot_standing_slot,
-                            canonical_snapshot_standing.aura_ref(),
-                        );
-                    })
-                    .unwrap();
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .add_owned(canonical_snapshot_standing_owned);
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .set_visible(represented_standing_slot, canonical_standing.aura_ref());
+                    player
+                        .unit_mut()
+                        .subsystems_mut()
+                        .auras
+                        .set_visible(represented_kept_slot, canonical_kept.aura_ref());
+                    player.unit_mut().subsystems_mut().auras.set_visible(
+                        represented_snapshot_standing_slot,
+                        canonical_snapshot_standing.aura_ref(),
+                    );
+                })
+                .unwrap();
 
                 for (slot, spell_id) in [
                     (represented_standing_slot, standing_spell_id),
@@ -227,7 +222,8 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     );
                 }
 
-                let non_standing_outcome = apply_live_intent(&mut source,
+                let non_standing_outcome = apply_live_intent(
+                    &mut source,
                     RepresentedLiveIntentLikeCpp::StandStateChanged(
                         RepresentedStandStateChangedLikeCpp {
                             state: UnitStandStateType::Kneel,
@@ -247,28 +243,29 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                 );
                 assert!(
                     source
-                        .fixtures.auras.visible_auras
+                        .fixtures
+                        .auras
+                        .visible_auras
                         .contains_key(&represented_standing_slot)
                 );
                 assert_eq!(
                     drain_server_opcodes(&source_send_rx),
                     vec![ServerOpcodes::StandStateUpdate, ServerOpcodes::UpdateObject,]
                 );
-                source
-                    .mutate_canonical_player_like_cpp(|player| {
-                        assert!(
-                            player
-                                .unit()
-                                .unit_data_changes_mask()
-                                .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
-                            "without a visibility registry, the canonical delta remains pending"
-                        );
-                        assert!(
-                            player.unit().world().object().is_object_updated(),
-                            "the in-world Player is queued for canonical object updates"
-                        );
-                    })
-                    .unwrap();
+                mutate_canonical_player(&source, |player| {
+                    assert!(
+                        player
+                            .unit()
+                            .unit_data_changes_mask()
+                            .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
+                        "without a visibility registry, the canonical delta remains pending"
+                    );
+                    assert!(
+                        player.unit().world().object().is_object_updated(),
+                        "the in-world Player is queued for canonical object updates"
+                    );
+                })
+                .unwrap();
                 let canonical_send_summary = canonical
                     .lock()
                     .unwrap()
@@ -278,24 +275,30 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                     .send_object_updates_like_cpp();
                 assert_eq!(canonical_send_summary.queued_before, 1);
                 assert_eq!(canonical_send_summary.processed, 1);
+                mutate_canonical_player(&source, |player| {
+                    assert!(
+                        !player
+                            .unit()
+                            .unit_data_changes_mask()
+                            .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
+                        "canonical SendObjectUpdates consumes the queued StandState delta"
+                    );
+                    assert!(!player.unit().world().object().is_object_updated());
+                })
+                .unwrap();
                 source
-                    .mutate_canonical_player_like_cpp(|player| {
-                        assert!(
-                            !player
-                                .unit()
-                                .unit_data_changes_mask()
-                                .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
-                            "canonical SendObjectUpdates consumes the queued StandState delta"
-                        );
-                        assert!(!player.unit().world().object().is_object_updated());
-                    })
-                    .unwrap();
-                source.fixtures.presentation.represented_live_applications_like_cpp.clear();
+                    .fixtures
+                    .presentation
+                    .represented_live_applications_like_cpp
+                    .clear();
 
                 viewer.set_player_guid(Some(viewer_guid));
-                viewer.set_player_map_position_like_cpp(571, position);
+                set_player_map_pos(&mut viewer, 571, position);
                 viewer.core.state = SessionState::LoggedIn;
-                viewer.core.client_visible_guids_like_cpp.insert(source_guid);
+                viewer
+                    .core
+                    .client_visible_guids_like_cpp
+                    .insert(source_guid);
                 let registry = Arc::new(PlayerRegistry::default());
                 let (registry_send_tx, _registry_send_rx) = flume::bounded(8);
                 let mut viewer_info = broadcast_info_with_command(
@@ -307,7 +310,8 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                 registry.register_or_replace(viewer_guid, viewer_info, Default::default());
                 source.set_player_registry(registry);
 
-                let outcome = apply_live_intent(&mut source,
+                let outcome = apply_live_intent(
+                    &mut source,
                     RepresentedLiveIntentLikeCpp::StandStateChanged(
                         RepresentedStandStateChangedLikeCpp {
                             state: UnitStandStateType::Stand,
@@ -346,91 +350,100 @@ fn stand_state_live_bridge_removes_standing_auras_and_fans_out_values_like_cpp()
                 );
                 assert!(
                     !source
-                        .fixtures.auras.visible_auras
+                        .fixtures
+                        .auras
+                        .visible_auras
                         .contains_key(&represented_standing_slot)
                 );
-                assert!(source.fixtures.auras.visible_auras.contains_key(&represented_kept_slot));
+                assert!(
+                    source
+                        .fixtures
+                        .auras
+                        .visible_auras
+                        .contains_key(&represented_kept_slot)
+                );
                 assert!(
                     !source
-                        .fixtures.auras.visible_auras
+                        .fixtures
+                        .auras
+                        .visible_auras
                         .contains_key(&represented_snapshot_standing_slot)
                 );
-                source
-                    .mutate_canonical_player_like_cpp(|player| {
-                        assert_eq!(
-                            player.unit().stand_state_like_cpp(),
-                            UnitStandStateType::Stand
-                        );
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .has_applied(canonical_standing)
-                        );
-                        assert!(player.unit().subsystems().auras.has_applied(canonical_kept));
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .has_applied(canonical_snapshot_standing)
-                        );
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .visible_auras
-                                .contains_key(&represented_standing_slot)
-                        );
-                        assert_eq!(
-                            player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .visible_auras
-                                .get(&represented_kept_slot),
-                            Some(&canonical_kept.aura_ref())
-                        );
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .visible_auras
-                                .contains_key(&represented_snapshot_standing_slot)
-                        );
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .has_owned(canonical_standing_owned)
-                        );
-                        assert!(
-                            player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .has_owned(canonical_kept_owned)
-                        );
-                        assert!(
-                            !player
-                                .unit()
-                                .subsystems()
-                                .auras
-                                .has_owned(canonical_snapshot_standing_owned)
-                        );
-                        assert!(
-                            player
-                                .unit()
-                                .unit_data_changes_mask()
-                                .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
-                            "the transitional fanout must not consume the canonical StandState delta"
-                        );
-                    })
-                    .unwrap();
+                mutate_canonical_player(&source, |player| {
+                    assert_eq!(
+                        player.unit().stand_state_like_cpp(),
+                        UnitStandStateType::Stand
+                    );
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .has_applied(canonical_standing)
+                    );
+                    assert!(player.unit().subsystems().auras.has_applied(canonical_kept));
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .has_applied(canonical_snapshot_standing)
+                    );
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .visible_auras
+                            .contains_key(&represented_standing_slot)
+                    );
+                    assert_eq!(
+                        player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .visible_auras
+                            .get(&represented_kept_slot),
+                        Some(&canonical_kept.aura_ref())
+                    );
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .visible_auras
+                            .contains_key(&represented_snapshot_standing_slot)
+                    );
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .has_owned(canonical_standing_owned)
+                    );
+                    assert!(
+                        player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .has_owned(canonical_kept_owned)
+                    );
+                    assert!(
+                        !player
+                            .unit()
+                            .subsystems()
+                            .auras
+                            .has_owned(canonical_snapshot_standing_owned)
+                    );
+                    assert!(
+                        player
+                            .unit()
+                            .unit_data_changes_mask()
+                            .is_set(wow_entities::UNIT_DATA_STAND_STATE_BIT),
+                        "the transitional fanout must not consume the canonical StandState delta"
+                    );
+                })
+                .unwrap();
                 assert_eq!(
                     rep_live_applications(&source),
                     &[RepresentedLiveApplicationLikeCpp {
@@ -494,7 +507,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
 
         session.set_player_guid(Some(player_guid));
         session.fixtures.identity.player_name = Some("StandBoundary".into());
-        session.set_player_map_position_like_cpp(571, position);
+        set_player_map_pos(&mut session, 571, position);
         session.set_canonical_map_manager(Arc::clone(&canonical));
         session.set_spell_store(Arc::new(spell_store));
         session.set_difficulty_store(Arc::new(wow_data::DifficultyStore::from_entries([
@@ -527,29 +540,28 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 .with_state(wow_constants::SpellState::Casting);
         let melee =
             wow_entities::CurrentSpellRef::new(melee_spell_id as u32, Some(player_guid), None);
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_stand_state_like_cpp(UnitStandStateType::Sit);
-                let unit = player.unit_mut();
-                let spells = &mut unit.subsystems_mut().spells;
-                spells.set_current_spell(wow_entities::CurrentSpellSlot::Melee, melee);
-                spells.set_current_spell(wow_entities::CurrentSpellSlot::Generic, generic);
-                spells.set_current_spell(wow_entities::CurrentSpellSlot::Autorepeat, autorepeat);
-                spells.set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
-                unit.subsystems_mut().auras.register_applied_aura(
-                    standing_aura,
-                    None,
-                    wow_entities::SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP,
-                    0,
-                );
-                unit.subsystems_mut()
-                    .auras
-                    .set_visible(standing_aura_slot, standing_aura.aura_ref());
-                player.clear_data_changes();
-            })
-            .unwrap();
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_stand_state_like_cpp(UnitStandStateType::Sit);
+            let unit = player.unit_mut();
+            let spells = &mut unit.subsystems_mut().spells;
+            spells.set_current_spell(wow_entities::CurrentSpellSlot::Melee, melee);
+            spells.set_current_spell(wow_entities::CurrentSpellSlot::Generic, generic);
+            spells.set_current_spell(wow_entities::CurrentSpellSlot::Autorepeat, autorepeat);
+            spells.set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
+            unit.subsystems_mut().auras.register_applied_aura(
+                standing_aura,
+                None,
+                wow_entities::SPELL_AURA_INTERRUPT_FLAG_STANDING_LIKE_CPP,
+                0,
+            );
+            unit.subsystems_mut()
+                .auras
+                .set_visible(standing_aura_slot, standing_aura.aura_ref());
+            player.clear_data_changes();
+        })
+        .unwrap();
         session.fixtures.auras.visible_auras.insert(
             standing_aura_slot,
             AuraApplication {
@@ -639,37 +651,36 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
                 ServerOpcodes::UpdateObject,
             ]
         );
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                let unit = player.unit();
-                assert_eq!(unit.stand_state_like_cpp(), UnitStandStateType::Stand);
-                assert!(!unit.subsystems().auras.has_applied(standing_aura));
-                assert!(
-                    !unit
-                        .subsystems()
-                        .auras
-                        .visible_auras
-                        .contains_key(&standing_aura_slot)
-                );
-                assert_eq!(
-                    unit.current_spell(wow_entities::CurrentSpellSlot::Melee),
-                    Some(melee)
-                );
-                assert_eq!(
-                    unit.current_spell(wow_entities::CurrentSpellSlot::Generic),
-                    None
-                );
-                assert_eq!(
-                    unit.current_spell(wow_entities::CurrentSpellSlot::Autorepeat),
-                    None
-                );
-                assert_eq!(
-                    unit.current_spell(wow_entities::CurrentSpellSlot::Channeled),
-                    None
-                );
-                assert!(!unit.has_unit_state(UnitState::CASTING.bits()));
-            })
-            .unwrap();
+        mutate_canonical_player(&session, |player| {
+            let unit = player.unit();
+            assert_eq!(unit.stand_state_like_cpp(), UnitStandStateType::Stand);
+            assert!(!unit.subsystems().auras.has_applied(standing_aura));
+            assert!(
+                !unit
+                    .subsystems()
+                    .auras
+                    .visible_auras
+                    .contains_key(&standing_aura_slot)
+            );
+            assert_eq!(
+                unit.current_spell(wow_entities::CurrentSpellSlot::Melee),
+                Some(melee)
+            );
+            assert_eq!(
+                unit.current_spell(wow_entities::CurrentSpellSlot::Generic),
+                None
+            );
+            assert_eq!(
+                unit.current_spell(wow_entities::CurrentSpellSlot::Autorepeat),
+                None
+            );
+            assert_eq!(
+                unit.current_spell(wow_entities::CurrentSpellSlot::Channeled),
+                None
+            );
+            assert!(!unit.has_unit_state(UnitState::CASTING.bits()));
+        })
+        .unwrap();
     });
 }
 #[test]
@@ -682,23 +693,22 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
         let mut spell_store = wow_data::SpellStore::new();
         spell_store.insert_spell_interrupt_flags_like_cpp(channel_spell_id, [0, 0], channel_flags);
         session.set_player_guid(Some(player_guid));
-        session.set_player_map_position_like_cpp(571, Position::ZERO);
+        set_player_map_pos(&mut session, 571, Position::ZERO);
         session.set_canonical_map_manager(Arc::clone(&canonical));
         session.set_spell_store(Arc::new(spell_store));
         add_canonical_test_player_on_map(&canonical, player_guid, Position::ZERO, 571, 0);
         let channel =
             wow_entities::CurrentSpellRef::new(channel_spell_id as u32, Some(player_guid), None)
                 .with_state(channel_state);
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .subsystems_mut()
-                    .spells
-                    .set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
-                player.clear_data_changes();
-            })
-            .unwrap();
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
+            player.clear_data_changes();
+        })
+        .unwrap();
         let cast = SpellCastState {
             spell_id: 72_002,
             target_guid: player_guid,
@@ -721,16 +731,15 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
             }),
         );
         assert!(active_spell_cast_snapshot(&session).is_some());
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                assert_eq!(
-                    player
-                        .unit()
-                        .current_spell(wow_entities::CurrentSpellSlot::Channeled),
-                    Some(channel)
-                );
-            })
-            .unwrap();
+        mutate_canonical_player(&session, |player| {
+            assert_eq!(
+                player
+                    .unit()
+                    .current_spell(wow_entities::CurrentSpellSlot::Channeled),
+                Some(channel)
+            );
+        })
+        .unwrap();
         let mut expected_opcodes = vec![ServerOpcodes::StandStateUpdate];
         if requested_state != UnitStandStateType::Stand {
             expected_opcodes.push(ServerOpcodes::UpdateObject);
@@ -782,7 +791,7 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
     let player_guid = ObjectGuid::create_player(1, 90_216);
     let channel_spell_id = 73_001;
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_player_stand_state(&mut session, UnitStandStateType::Sit);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
@@ -790,19 +799,18 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
     let channel =
         wow_entities::CurrentSpellRef::new(channel_spell_id as u32, Some(player_guid), None)
             .with_state(wow_constants::SpellState::Casting);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .set_stand_state_like_cpp(UnitStandStateType::Sit);
-            player
-                .unit_mut()
-                .subsystems_mut()
-                .spells
-                .set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .set_stand_state_like_cpp(UnitStandStateType::Sit);
+        player
+            .unit_mut()
+            .subsystems_mut()
+            .spells
+            .set_current_spell(wow_entities::CurrentSpellSlot::Channeled, channel);
+        player.clear_data_changes();
+    })
+    .unwrap();
 
     let outcome = apply_live_intent(
         &mut session,
@@ -842,18 +850,17 @@ fn stand_state_casting_channel_with_unknown_metadata_records_boundary_and_applie
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::StandStateUpdate, ServerOpcodes::UpdateObject]
     );
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            assert_eq!(
-                player.unit().stand_state_like_cpp(),
-                UnitStandStateType::Stand
-            );
-            assert_eq!(
-                player
-                    .unit()
-                    .current_spell(wow_entities::CurrentSpellSlot::Channeled),
-                Some(channel)
-            );
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        assert_eq!(
+            player.unit().stand_state_like_cpp(),
+            UnitStandStateType::Stand
+        );
+        assert_eq!(
+            player
+                .unit()
+                .current_spell(wow_entities::CurrentSpellSlot::Channeled),
+            Some(channel)
+        );
+    })
+    .unwrap();
 }

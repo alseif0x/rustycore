@@ -18,7 +18,3 @@ impl WorldSession {
         crate::session::hub_mut(self).set_player_moved_unit_guid_like_cpp(guid)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/movement/state/f3_shims.rs"]
-mod f3_shims;

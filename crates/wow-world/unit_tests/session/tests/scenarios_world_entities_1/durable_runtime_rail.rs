@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
@@ -11,7 +12,7 @@ async fn durable_creature_runtime_rail_is_drained_by_session_update_like_cpp() {
     let victim_guid = ObjectGuid::create_player(1, 7005);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,

@@ -80,7 +80,3 @@ impl WorldSession {
         Some(result)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/persistence/plans/f3_shims.rs"]
-mod f3_shims;

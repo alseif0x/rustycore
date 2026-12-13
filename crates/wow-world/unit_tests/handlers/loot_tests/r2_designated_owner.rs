@@ -22,7 +22,7 @@ use super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::{
-    owned_loot_auth_outcome, read_creature_loot_auth_on_map,
+    owned_loot_auth_outcome, read_creature_loot_auth_on_map, set_player_map_pos,
 };
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
@@ -71,7 +71,7 @@ fn owner_session_like_cpp(counter: i64) -> (WorldSession, ObjectGuid) {
     let (mut session, _send_rx) = make_session_with_send_capacity(2);
     let owner_guid = test_creature_guid(counter);
     session.set_player_guid(Some(ObjectGuid::create_player(1, counter)));
-    session.set_player_map_position_like_cpp(TEST_MAP_ID, Position::ZERO);
+    set_player_map_pos(&mut session, TEST_MAP_ID, Position::ZERO);
     (session, owner_guid)
 }
 

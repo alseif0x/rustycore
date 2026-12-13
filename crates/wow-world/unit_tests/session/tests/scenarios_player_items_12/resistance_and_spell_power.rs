@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
+use crate::handlers::test_support::session_helpers::canonical_effective_combat_stats;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -74,8 +75,7 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let resistances = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .expect("resistance projection")
             .resistances
     };
@@ -167,9 +167,7 @@ async fn attack_power_aura_producers_follow_update_attack_power_like_cpp() {
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let stats = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("attack power projection")
+        canonical_effective_combat_stats(&session).expect("attack power projection")
     };
 
     let _ = session.send_stat_update();
@@ -269,9 +267,7 @@ async fn override_attack_power_by_spell_power_aura_replaces_both_attack_mods_lik
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let stats = |session: &WorldSession| {
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .expect("attack power projection")
+        canonical_effective_combat_stats(&session).expect("attack power projection")
     };
 
     let _ = session.send_stat_update();
@@ -443,9 +439,7 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
             .expect("apply spell bonus aura");
     }
     let _ = session.send_stat_update();
-    let stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("spell bonus projection");
+    let stats = canonical_effective_combat_stats(&session).expect("spell bonus projection");
     // Holy: 100 base + 30 flat + 50% of intellect 40.
     assert_eq!(stats.mod_damage_done_pos[1], 150);
     // Fire: (100 + 20 - 50) - (-50) leaves the positive aura only.
@@ -477,9 +471,8 @@ async fn spell_damage_and_healing_bonus_auras_publish_update_spell_bonus_like_cp
     apply_session_aura(&mut session, 90_906, player_guid, 30_000, 1)
         .expect("apply override attack power aura");
     let _ = session.send_stat_update();
-    let overridden = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("override attack power projection");
+    let overridden =
+        canonical_effective_combat_stats(&session).expect("override attack power projection");
     assert_eq!(overridden.attack_power, 50);
     assert_eq!(overridden.ranged_attack_power, 50);
     assert_eq!(
@@ -554,9 +547,7 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
     session.set_state(crate::session::SessionState::LoggedIn);
 
     let _ = session.send_stat_update();
-    let baseline = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("baseline projection");
+    let baseline = canonical_effective_combat_stats(&session).expect("baseline projection");
     assert_eq!(baseline.override_spell_power_by_ap_percent, 0.0);
     assert_eq!(baseline.mod_healing_done_pos, 100);
     assert_eq!(baseline.attack_power, 220);
@@ -564,9 +555,8 @@ async fn override_spell_power_by_ap_publishes_the_field_and_recomputes_like_cpp(
     apply_session_aura(&mut session, 90_920, player_guid, 30_000, 1)
         .expect("apply override spell power aura");
     let _ = session.send_stat_update();
-    let overridden = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .expect("override spell power projection");
+    let overridden =
+        canonical_effective_combat_stats(&session).expect("override spell power projection");
     assert_eq!(overridden.override_spell_power_by_ap_percent, 50.0);
     // `SpellBaseDamageBonusDone`/`SpellBaseHealingBonusDone` return
     // `int32(CalculatePct(melee AP 220, 50) + 0.5) = 110` and discard the item

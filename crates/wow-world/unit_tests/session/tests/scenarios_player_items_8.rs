@@ -6,6 +6,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_rep_primary_spec_id,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_item_mod_reapply_events, set_loot_spec_id, set_player_faction_template, set_player_level,
 };
 
@@ -204,7 +207,7 @@ fn represented_item_set_uses_primary_spec_not_loot_spec_like_cpp() {
         "C++ HandleSetLootSpecialization changes LootSpecID only; item-set ChrSpecID uses GetPrimarySpecialization"
     );
 
-    session.set_represented_primary_specialization_id_like_cpp(66);
+    set_rep_primary_spec_id(&mut session, 66);
     assert_eq!(
         session.record_represented_update_item_set_auras_like_cpp(false),
         2
@@ -384,11 +387,10 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
     // Preserve this repair-NPC case's ten-point loss and exact repair charge.
     item.set_max_durability(50);
     insert_inv_item_obj(&mut session, item);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().add_unit_state(UnitState::DIED.bits());
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().add_unit_state(UnitState::DIED.bits());
+    })
+    .expect("canonical player");
     let mut feign_death = reputation_aura_for_test(
         feign_slot,
         RepresentedAuraEffectLikeCpp::FeignDeath,
@@ -443,11 +445,10 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
             .contains_key(&feign_slot)
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit().has_unit_state(UnitState::DIED.bits())
-            })
-            .expect("canonical player"),
+        mutate_canonical_player(&session, |player| {
+            player.unit().has_unit_state(UnitState::DIED.bits())
+        })
+        .expect("canonical player"),
         false
     );
     assert_eq!(

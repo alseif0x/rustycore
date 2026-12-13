@@ -89,17 +89,13 @@ fn publish_mana_regen_snapshot_like_cpp(
     mana_regen: f32,
     mana_regen_combat: f32,
 ) {
-    let mut stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .unwrap_or_default();
+    let mut stats = canonical_effective_combat_stats(&session).unwrap_or_default();
     stats.mana_regen = mana_regen;
     stats.mana_regen_combat = mana_regen_combat;
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(
-                |player| player.replace_effective_combat_stats_like_cpp(stats)
-            )
-            .is_some()
+        mutate_canonical_player(&session, |player| player
+            .replace_effective_combat_stats_like_cpp(stats))
+        .is_some()
     );
 }
 
@@ -111,17 +107,16 @@ fn mana_regeneration_tick_suppresses_then_publishes_power_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 100, 1_000, 100, 100);
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                // Keep the five-second rule inactive regardless of process uptime.
-                player
-                    .unit_mut()
-                    .set_mp5_regeneration_interrupt_start_like_cpp(
-                        crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
-                    );
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            // Keep the five-second rule inactive regardless of process uptime.
+            player
+                .unit_mut()
+                .set_mp5_regeneration_interrupt_start_like_cpp(
+                    crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
+                );
+        })
+        .is_some()
     );
     // The canonical snapshot is the sole source for the flat regen fields.
     publish_mana_regen_snapshot_like_cpp(&mut session, 10.0, 3.0);
@@ -171,18 +166,17 @@ fn mana_regeneration_tick_uses_interrupted_rate_under_the_mp5_rule_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 100, 1_000, 100, 100);
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                // A cast paid mana one second ago, so the five-second rule is
-                // active and the interrupted flat rate applies.
-                player
-                    .unit_mut()
-                    .set_mp5_regeneration_interrupt_start_like_cpp(
-                        crate::session::game_time_ms_like_cpp().wrapping_sub(1_000),
-                    );
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            // A cast paid mana one second ago, so the five-second rule is
+            // active and the interrupted flat rate applies.
+            player
+                .unit_mut()
+                .set_mp5_regeneration_interrupt_start_like_cpp(
+                    crate::session::game_time_ms_like_cpp().wrapping_sub(1_000),
+                );
+        })
+        .is_some()
     );
     publish_mana_regen_snapshot_like_cpp(&mut session, 10.0, 4.0);
     let power_types = mana_power_type_store_like_cpp(0.0, 0.0);
@@ -278,16 +272,15 @@ fn food_emote_session_like_cpp(
         1_000,
     );
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().world_mut().object_mut().add_to_world();
-                player
-                    .unit_mut()
-                    .set_mp5_regeneration_interrupt_start_like_cpp(
-                        crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
-                    );
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().world_mut().object_mut().add_to_world();
+            player
+                .unit_mut()
+                .set_mp5_regeneration_interrupt_start_like_cpp(
+                    crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
+                );
+        })
+        .is_some()
     );
     (session, send_rx, player_guid)
 }
@@ -435,15 +428,14 @@ fn paying_a_mana_cost_arms_the_five_second_mp5_rule_like_cpp() {
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 500, 1_000, 100, 100);
     // Keep the five-second rule inactive until the cast exercises the producer.
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_mp5_regeneration_interrupt_start_like_cpp(
-                        crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
-                    );
-            })
-            .is_some()
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_mp5_regeneration_interrupt_start_like_cpp(
+                    crate::session::game_time_ms_like_cpp().wrapping_sub(10_000),
+                );
+        })
+        .is_some()
     );
     assert!(!mp5_regen_interrupted(&session));
 

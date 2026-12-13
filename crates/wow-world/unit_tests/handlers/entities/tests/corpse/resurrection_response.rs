@@ -15,7 +15,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
         &mut session,
     );
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     set_session_player_health(&mut session, 0, 1_000);
     session
         .core
@@ -160,7 +160,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
             assert_eq!(player.unit().get_power(wow_constants::PowerType::Focus), 80);
         })
         .unwrap();
-    assert_eq!(session.player_position_like_cpp(), Some(target_position));
+    assert_eq!(session_player_pos(&session), Some(target_position));
     assert!(delayed_res_after_teleport(&session).is_none());
     let realm = realm_rx.try_iter().collect::<Vec<_>>();
     assert_eq!(realm.len(), 7);
@@ -223,7 +223,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
     install_session_realm_send_channel(&mut session, realm_tx);
     session.set_map_store(crate::teleport_test_fixtures::world_maps([571]));
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.0));
     set_session_player_health(&mut session, 0, 1_000);
     let resurrecter = ObjectGuid::create_player(1, 77);
     let request = wow_entities::PlayerResurrectionRequestLikeCpp {

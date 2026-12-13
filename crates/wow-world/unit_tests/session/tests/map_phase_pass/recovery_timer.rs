@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_has_delayed_teleport;
+use crate::handlers::test_support::session_helpers::{
+    set_player_pos, with_owned_player, with_owned_player_mut,
+};
 use crate::session::mailbox::{
     PlayerRecoveryAdmission, PlayerRecoveryReply, PlayerRecoveryStatus, RunPlayerRecoveryRequest,
     RunWorldPhasePassLikeCppRequest, SessionPhaseRequestLikeCpp,
@@ -46,13 +49,12 @@ fn logged_in_recovery_session_at(
     session.set_map_store(canonical_player_transfer_test_map_store_like_cpp());
     register_session_for_phases(&mut session);
     session.core.state = SessionState::LoggedIn;
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player
-                .resurrection_state_mut_like_cpp()
-                .death_timer_remaining_ms = 300_000;
-        })
-        .expect("canonical Player is installed");
+    with_owned_player_mut(&session, |player| {
+        player
+            .resurrection_state_mut_like_cpp()
+            .death_timer_remaining_ms = 300_000;
+    })
+    .expect("canonical Player is installed");
 
     let (map_tick_epoch, diff_ms) = {
         let manager = session.core.canonical_map_manager.as_ref().unwrap();
@@ -82,13 +84,12 @@ fn logged_in_recovery_session_at(
 }
 
 fn death_timer(session: &WorldSession) -> u32 {
-    session
-        .with_owned_player_like_cpp(|player| {
-            player
-                .resurrection_state_like_cpp()
-                .death_timer_remaining_ms
-        })
-        .expect("canonical Player remains installed")
+    with_owned_player(&session, |player| {
+        player
+            .resurrection_state_like_cpp()
+            .death_timer_remaining_ms
+    })
+    .expect("canonical Player remains installed")
 }
 
 async fn run_world_request(session: &mut WorldSession, diff_ms: u32) {
@@ -242,7 +243,7 @@ async fn shutdown_refuses_recovery_before_claim_without_timer_effect() {
 fn install_recovery_save_snapshot_inputs(session: &mut WorldSession) {
     let position = Position::new(1.0, 2.0, 3.0, 0.5);
     set_loaded_identity(session, 571, 1, 5, 80, 0);
-    session.set_player_position_like_cpp(position);
+    set_player_pos(session, position);
     session.set_spell_store(Arc::new(wow_data::SpellStore::new()));
     session.set_chr_classes_store(Arc::new(
         wow_data::character_progression::ChrClassesStore::from_entries([

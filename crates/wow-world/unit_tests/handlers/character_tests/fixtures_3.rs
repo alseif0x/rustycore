@@ -12,15 +12,14 @@ pub(super) fn seed_represented_feign_death_like_cpp(session: &mut WorldSession, 
         assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     }
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.guid() == player_guid
-                    && player.unit().is_alive()
-                    && player.unit().data().health > 0
-                    && player.unit().data().max_health > 0
-                    && player.unit().data().faction_template > 0
-            })
-            .unwrap_or(false),
+        mutate_canonical_player(&session, |player| {
+            player.guid() == player_guid
+                && player.unit().is_alive()
+                && player.unit().data().health > 0
+                && player.unit().data().max_health > 0
+                && player.unit().data().faction_template > 0
+        })
+        .unwrap_or(false),
         "Feign fixture needs an alive canonical Player with health and faction"
     );
     let mut spell_store = crate::selected_spell_fixtures::canonical_spell_store([(5384, 0)]);
@@ -47,13 +46,12 @@ pub(super) fn seed_represented_feign_death_like_cpp(session: &mut WorldSession, 
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit_mut()
-                .add_unit_state(wow_constants::unit::UnitState::DIED.bits());
-        })
-        .expect("canonical player");
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit_mut()
+            .add_unit_state(wow_constants::unit::UnitState::DIED.bits());
+    })
+    .expect("canonical player");
     assert!(insert_visible_aura(
         session,
         AuraApplication {
@@ -80,13 +78,12 @@ pub(super) fn seed_represented_feign_death_like_cpp(session: &mut WorldSession, 
 }
 
 pub(super) fn canonical_player_has_died_state_like_cpp(session: &mut WorldSession) -> bool {
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player
-                .unit()
-                .has_unit_state(wow_constants::unit::UnitState::DIED.bits())
-        })
-        .expect("canonical player")
+    mutate_canonical_player(&session, |player| {
+        player
+            .unit()
+            .has_unit_state(wow_constants::unit::UnitState::DIED.bits())
+    })
+    .expect("canonical player")
 }
 
 pub(super) fn install_bind_spell_fixture(session: &mut WorldSession) {
@@ -374,7 +371,7 @@ pub(super) fn make_hearth_and_resurrect_session(
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.5));
+    set_player_pos(&mut session, Position::new(1.0, 2.0, 3.0, 0.5));
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 77);
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([

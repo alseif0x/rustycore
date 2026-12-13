@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::begin_canonical_player_combat_ref;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, set_taxi_flight_state, with_owned_player,
+};
+use crate::handlers::test_support::session_helpers::{
     session_player_health, set_session_player_health,
 };
 
@@ -129,7 +132,7 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
             }
         ));
     }
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let auras = &mut player.unit_mut().subsystems_mut().auras;
         auras.register_applied_aura(
             canonical_moving,
@@ -166,7 +169,7 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
         Some(62_819)
     );
     drop(visible_before);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let auras = &player.unit().subsystems().auras;
         assert!(auras.has_applied(canonical_moving));
         assert!(auras.has_applied(canonical_turning));
@@ -201,7 +204,7 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
             .expect("canonical Player AuraSubsystem")
             .contains_key(&represented_kept_slot)
     );
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         let auras = &player.unit().subsystems().auras;
         assert!(
             !auras.has_applied(canonical_moving),
@@ -282,16 +285,15 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
     crate::native_death_test_fixtures::prepare(&mut session);
     mark_spell_cooldowns_loaded(&mut session);
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .subsystems_mut()
-                    .spells
-                    .history
-                    .add_cooldown(8690, 0, u64::MAX, 0, 0, false)
-            })
-            .expect("canonical Player history"),
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .add_cooldown(8690, 0, u64::MAX, 0, 0, false)
+        })
+        .expect("canonical Player history"),
         "seed native raw-spell cooldown membership"
     );
 
@@ -300,7 +302,7 @@ async fn spell_stuck_kills_player_when_hearthstone_has_cooldown_like_cpp() {
         .expect("represented stuck spell cooldown branch should execute");
 
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| (
+        with_owned_player(&session, |player| (
             player.unit().data().health,
             player.unit().death_state(),
             player.extra_flags() & 0x0100 != 0,
@@ -368,21 +370,20 @@ async fn spell_stuck_kills_from_category_only_cooldown_at_native_u64_health_like
     mark_spell_cooldowns_loaded(&mut session);
     let max_health = u64::from(u32::MAX) + 1;
     assert!(
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player.unit_mut().set_max_health(max_health);
-                player.unit_mut().set_health(max_health);
-                player
-                    .unit_mut()
-                    .subsystems_mut()
-                    .spells
-                    .history
-                    .add_cooldown(41_337, 0, u64::MAX, 7, u64::MAX, false)
-            })
-            .expect("canonical Player history")
+        mutate_canonical_player(&session, |player| {
+            player.unit_mut().set_max_health(max_health);
+            player.unit_mut().set_health(max_health);
+            player
+                .unit_mut()
+                .subsystems_mut()
+                .spells
+                .history
+                .add_cooldown(41_337, 0, u64::MAX, 7, u64::MAX, false)
+        })
+        .expect("canonical Player history")
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             let history = &player.unit().subsystems().spells.history;
             (
                 player.unit().data().health,
@@ -399,7 +400,7 @@ async fn spell_stuck_kills_from_category_only_cooldown_at_native_u64_health_like
         .expect("category-only Hearthstone cooldown should run C++ KillSelf");
 
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| (
+        with_owned_player(&session, |player| (
             player.unit().data().health,
             player.unit().data().max_health,
             player.unit().death_state(),
@@ -450,7 +451,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     set_session_player_health(&mut session, 0, 100);
-    session.mutate_canonical_player_like_cpp(|player| {
+    mutate_canonical_player(&session, |player| {
         player
             .unit_mut()
             .set_death_state(wow_constants::DeathState::Dead);
@@ -475,7 +476,7 @@ async fn spell_stuck_dead_player_without_death_timer_repops_like_cpp() {
         "C++ RepopAtGraveyard does not manufacture the Ghost flag"
     );
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| (
+        with_owned_player(&session, |player| (
             player.unit().death_state(),
             player
                 .resurrection_state_like_cpp()
@@ -516,7 +517,8 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
             position: home,
         },
     );
-    session.set_taxi_flight_state_like_cpp(
+    set_taxi_flight_state(
+        &mut session,
         RepresentedTaxiFlightNodeLikeCpp {
             map_id: 571,
             position,
@@ -526,11 +528,10 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     );
     set_stuck_spell_store_like_cpp(&mut session, spell_id, false, 0);
     mark_spell_cooldowns_loaded(&mut session);
-    let hearthstone_cooldown_before = session
-        .with_owned_player_like_cpp(|player| {
-            player.unit().subsystems().spells.history.cooldown(8690)
-        })
-        .expect("canonical Player history");
+    let hearthstone_cooldown_before = with_owned_player(&session, |player| {
+        player.unit().subsystems().spells.history.cooldown(8690)
+    })
+    .expect("canonical Player history");
 
     exec_spell(&mut session, spell_id, player_guid)
         .await
@@ -538,7 +539,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
 
     assert_eq!(pending_teleport(&session), None);
     assert_eq!(
-        session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&session, |player| {
             player.unit().subsystems().spells.history.cooldown(8690)
         }),
         Some(hearthstone_cooldown_before),
@@ -574,11 +575,10 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
     );
     set_stuck_spell_store_like_cpp(&mut disabled_session, spell_id, false, 0);
     mark_spell_cooldowns_loaded(&mut disabled_session);
-    let disabled_hearthstone_cooldown_before = disabled_session
-        .with_owned_player_like_cpp(|player| {
-            player.unit().subsystems().spells.history.cooldown(8690)
-        })
-        .expect("canonical Player history");
+    let disabled_hearthstone_cooldown_before = with_owned_player(&disabled_session, |player| {
+        player.unit().subsystems().spells.history.cooldown(8690)
+    })
+    .expect("canonical Player history");
 
     exec_spell(&mut disabled_session, spell_id, player_guid)
         .await
@@ -586,7 +586,7 @@ async fn spell_stuck_skips_flight_and_disabled_config_like_cpp() {
 
     assert_eq!(pending_teleport(&disabled_session), None);
     assert_eq!(
-        disabled_session.with_owned_player_like_cpp(|player| {
+        with_owned_player(&disabled_session, |player| {
             player.unit().subsystems().spells.history.cooldown(8690)
         }),
         Some(disabled_hearthstone_cooldown_before)

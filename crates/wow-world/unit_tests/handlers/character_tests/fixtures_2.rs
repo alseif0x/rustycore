@@ -230,7 +230,7 @@ pub(super) fn map_corpse_session_with_port_like_cpp(
     let manager = Arc::new(std::sync::Mutex::new(manager));
     let (mut session, _) = make_session_with_send_capacity(16);
     session.set_canonical_map_manager(Arc::clone(&manager));
-    session.set_map_corpse_persistence_port_like_cpp(port.clone());
+    set_map_corpse_port(&mut session, port.clone());
     (session, manager, port)
 }
 
@@ -320,7 +320,7 @@ pub(super) fn make_quest_status_session() -> (WorldSession, flume::Receiver<Vec<
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     set_player_faction_template(&mut session, 1);
-    session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 0.0, 0.0, 0.0));
     (session, send_rx)
 }
 

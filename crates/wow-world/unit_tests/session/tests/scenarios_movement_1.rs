@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{
     player_move_speed, set_player_move_speed_and_notify,
 };
@@ -118,7 +119,7 @@ async fn send_if_visible_monster_move_rejects_commands_queued_before_enter_world
     );
     session.core.state = SessionState::LoggedIn;
     session.set_canonical_map_manager(Arc::clone(&manager));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -217,7 +218,7 @@ fn summon_object_slot_session_resolver_cleans_old_slot_and_creates_with_fallback
         old.guid.expect("old slot GO")
     };
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(571, player_position);
+    set_player_map_pos(&mut session, 571, player_position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_gameobject_template_lifecycle_store(Arc::clone(&template_store));
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([

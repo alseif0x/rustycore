@@ -125,7 +125,7 @@ pub(super) async fn logged_in_released_ghost(
 #[tokio::test]
 async fn spirit_healer_gate_rejects_wrong_flag_and_distant_npc() {
     let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(43_101).await;
-    let position = session.player_position_like_cpp().unwrap();
+    let position = session_player_pos(&session).unwrap();
     let wrong_flag = insert_healer(&session, 43_102, position, NPCFlags1::QUEST_GIVER.bits());
     let far_healer = insert_healer(
         &session,
@@ -174,7 +174,7 @@ async fn spirit_healer_clears_canonical_self_res_and_out_of_bounds_state() {
             player.add_self_res_spell(21_169);
         })
         .expect("canonical Player");
-    let position = session.player_position_like_cpp().expect("ghost position");
+    let position = session_player_pos(&session).expect("ghost position");
     let healer = insert_healer(&session, 43_602, position, NPCFlags1::SPIRIT_HEALER.bits());
 
     spirit_healer_activate(&mut session, healer_packet(healer)).await;
@@ -212,7 +212,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let _packet_peer = keep_recovery_input_open(&mut session);
     let player_guid = session.player_guid().unwrap();
-    let position = session.player_position_like_cpp().unwrap();
+    let position = session_player_pos(&session).unwrap();
     let healer = insert_healer(&session, 43_202, position, NPCFlags1::SPIRIT_HEALER.bits());
     set_loaded_identity(&mut session, 571, 1, 1, 11, 0);
     session.set_death_policy_like_cpp(wow_world_core::session::DeathPolicyLikeCpp {
@@ -414,10 +414,8 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
         })
         .expect("canonical Player pre-sickness health and mana maxima");
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .unwrap()
-            .stats[wow_constants::Stats::Strength as usize],
+        canonical_effective_combat_stats(&session).unwrap().stats
+            [wow_constants::Stats::Strength as usize],
         20
     );
     let map_key = session
@@ -538,10 +536,8 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
         ItemUpdateState::Unchanged
     );
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
-            .unwrap()
-            .stats[wow_constants::Stats::Strength as usize],
+        canonical_effective_combat_stats(&session).unwrap().stats
+            [wow_constants::Stats::Strength as usize],
         2,
         "broken equipment is removed after the sickness BASE_PCT refresh"
     );
@@ -706,8 +702,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     assert_eq!(sickness_auras[0].duration_total, 600_000);
     assert_eq!(sickness_auras[0].duration_remaining, 60_000);
     assert_eq!(
-        session
-            .canonical_player_effective_combat_stats_like_cpp()
+        canonical_effective_combat_stats(&session)
             .unwrap()
             .mod_damage_done_percent,
         [0.25; 7]
@@ -753,9 +748,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
     assert_eq!(refreshed[0].duration_total, 900_000);
     assert_eq!(refreshed[0].duration_remaining, 120_000);
     assert_eq!(refreshed[0].stack_count, 1);
-    let refreshed_stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .unwrap();
+    let refreshed_stats = canonical_effective_combat_stats(&session).unwrap();
     assert_eq!(
         refreshed_stats.stats[wow_constants::Stats::Strength as usize],
         2,
@@ -866,9 +859,7 @@ async fn spirit_healer_resurrects_applies_sickness_and_only_damages_carried_item
         .expect("the selected Unit update expires the sickness by its remaining duration");
     assert_eq!(expired.expired, 1);
     assert!(visible_sickness_aura(&session, SICKNESS_SPELL).is_empty());
-    let expired_stats = session
-        .canonical_player_effective_combat_stats_like_cpp()
-        .unwrap();
+    let expired_stats = canonical_effective_combat_stats(&session).unwrap();
     assert_eq!(
         expired_stats.stats[wow_constants::Stats::Strength as usize],
         10
@@ -891,7 +882,7 @@ async fn sickness_uses_configured_threshold_and_race_spell_even_without_visible_
         let healer = insert_healer(
             &session,
             base + 1,
-            session.player_position_like_cpp().unwrap(),
+            session_player_pos(&session).unwrap(),
             NPCFlags1::SPIRIT_HEALER.bits(),
         );
         set_loaded_identity(&mut session, 571, 1, 1, level, 0);
@@ -1054,7 +1045,7 @@ async fn healer_uses_cached_corpse_graveyard_without_corpse_object() {
         corpse_position,
     );
     assert_eq!(corpse_graveyard, Some(5));
-    let ghost_position = session.player_position_like_cpp().unwrap();
+    let ghost_position = session_player_pos(&session).unwrap();
     let ghost_map = u32::from(
         crate::session::hub_ref(&session)
             .core
@@ -1101,7 +1092,7 @@ async fn healer_uses_cached_corpse_graveyard_without_corpse_object() {
     let healer = insert_healer(
         &session,
         43_502,
-        session.player_position_like_cpp().unwrap(),
+        session_player_pos(&session).unwrap(),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
     let _ = drain_packets(&send_rx);
@@ -1128,7 +1119,7 @@ async fn healer_uses_cached_corpse_graveyard_without_corpse_object() {
         wow_world_entities::handle_move_teleport_ack_like_cpp(&mut session, owner, ack_index, 0,),
         wow_world_core::session::movement_protocol::MoveTeleportAckActionLikeCpp::Accepted
     );
-    assert_eq!(session.player_position_like_cpp(), Some(corpse_position));
+    assert_eq!(session_player_pos(&session), Some(corpse_position));
     let acknowledged_teleport = crate::session::hub_ref(&session)
         .player_teleport_state_snapshot_like_cpp()
         .expect("canonical teleport state after healer graveyard ACK");
@@ -1143,7 +1134,7 @@ async fn healer_skips_teleport_when_graveyard_matches_or_corpse_location_is_miss
         let (mut session, send_rx, _realm_rx, _port) = logged_in_released_ghost(base).await;
         let owner = session.player_guid().unwrap();
         if corpse_location {
-            let position = session.player_position_like_cpp().unwrap();
+            let position = session_player_pos(&session).unwrap();
             let corpse_guid = corpse::current_corpse_guid_like_cpp(&session, owner).unwrap();
             let manager = crate::session::hub_ref(&session)
                 .core
@@ -1176,7 +1167,7 @@ async fn healer_skips_teleport_when_graveyard_matches_or_corpse_location_is_miss
         let (graveyards, _) =
             graveyard_store_with_links(0, [wow_data::ALLIANCE_GRAVEYARD_SAFE_LOC_ID_LIKE_CPP], []);
         session.set_graveyard_store(graveyards.clone());
-        let ghost_position = session.player_position_like_cpp().unwrap();
+        let ghost_position = session_player_pos(&session).unwrap();
         let ghost_map = u32::from(
             crate::session::hub_ref(&session)
                 .core
@@ -1207,7 +1198,7 @@ async fn healer_skips_teleport_when_graveyard_matches_or_corpse_location_is_miss
         let healer = insert_healer(
             &session,
             base + 1,
-            session.player_position_like_cpp().unwrap(),
+            session_player_pos(&session).unwrap(),
             NPCFlags1::SPIRIT_HEALER.bits(),
         );
         let _ = drain_packets(&send_rx);

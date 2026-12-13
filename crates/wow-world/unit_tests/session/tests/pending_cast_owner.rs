@@ -1,6 +1,9 @@
 //! Player-owned queued cast lifecycle, independent of Session fixture storage.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, with_owned_player_mut,
+};
 
 fn request(guid: ObjectGuid, id: i64) -> RepresentedPendingSpellCastRequestLikeCpp {
     RepresentedPendingSpellCastRequestLikeCpp {
@@ -33,11 +36,11 @@ fn pending_cast_uses_active_and_detached_player_and_publishes_replacement_cancel
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     for detached in [false, true] {
         if detached {
-            assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+            assert!(remove_current_player_from_map(&mut session));
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.with_owned_player_mut_like_cpp(|player| {
+            with_owned_player_mut(&session, |player| {
                 calls.set(calls.get() + 1);
                 assert!(matches!(
                     manager.try_lock(),
@@ -79,7 +82,7 @@ fn stale_pending_cast_cannot_cancel_replace_or_publish_for_new_incarnation() {
     let (mut session, _, send_rx) = make_session();
     let guid = install_canonical_player_owner_for_test(&mut session, 571, 0);
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let mut replacement = Box::new(Player::new(Some(1), false));
     replacement.unit_mut().world_mut().object_mut().create(guid);
     replacement.request_spell_cast_like_cpp(request(guid, 3));
@@ -90,7 +93,7 @@ fn stale_pending_cast_cannot_cancel_replace_or_publish_for_new_incarnation() {
         .unwrap();
     assert_eq!(pending_cast_snapshot(&session), None);
     assert_eq!(
-        session.with_owned_player_mut_like_cpp(|_| panic!("stale owner")),
+        with_owned_player_mut(&session, |_| panic!("stale owner")),
         None::<()>
     );
     assert!(!cancel_pending_cast(&mut session));
@@ -107,7 +110,7 @@ fn stale_pending_cast_cannot_cancel_replace_or_publish_for_new_incarnation() {
     assert!(drain_server_opcodes(&send_rx).is_empty());
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.with_owned_player_mut_like_cpp(|_| panic!("missing owner")),
+        with_owned_player_mut(&session, |_| panic!("missing owner")),
         None::<()>
     );
 }

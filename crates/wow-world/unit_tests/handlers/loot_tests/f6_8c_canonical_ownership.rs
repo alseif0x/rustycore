@@ -14,8 +14,9 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
-use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
-use crate::handlers::test_support::session_helpers::read_creature_loot_auth_on_map;
+use crate::handlers::test_support::session_helpers::{
+    owned_loot_auth_outcome, read_creature_loot_auth_on_map, set_player_map_pos,
+};
 use wow_core::{ObjectGuid, Position};
 use wow_world_core::session::OwnedLootAuthorityLookupOutcomeLikeCpp;
 
@@ -31,7 +32,7 @@ fn loot_consumer_path_resolves_the_canonical_designated_authority_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 65_001);
     let owner_guid = test_creature_guid(65_002);
     session.set_player_guid(Some(player_guid));
-    session.set_player_map_position_like_cpp(TEST_MAP_ID, Position::ZERO);
+    set_player_map_pos(&mut session, TEST_MAP_ID, Position::ZERO);
     register_test_creature_like_cpp(&mut session, test_creature(owner_guid, false));
 
     // 1. The registration admitted the canonical incarnation: it is the

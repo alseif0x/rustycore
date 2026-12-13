@@ -17,12 +17,12 @@ impl WorldSession {
             player_guid: guid_counter,
             level_changed,
             level: crate::session::hub_ref(self).player_level_like_cpp(),
-            xp: self.player_xp_like_cpp(),
+            xp: crate::session::hub_ref(self).player_xp_like_cpp(),
             rest: rest_info_changed.then(|| wow_persistence::PlayerXpRestStateSaveLikeCpp {
-                rest_state: self.represented_xp_rest_state_like_cpp(),
+                rest_state: crate::session::hub_ref(self).represented_xp_rest_state_like_cpp(),
                 player_flags: self.represented_player_flags_for_rest_state_save_like_cpp(),
                 rest_bonus: wow_entities::sanitize_rest_bonus_like_cpp(
-                    self.represented_xp_rest_bonus_like_cpp(),
+                    crate::session::hub_ref(self).represented_xp_rest_bonus_like_cpp(),
                 ),
             }),
         }

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_seer_guid;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 
 #[tokio::test]
 async fn visible_object_values_update_command_sends_only_when_visible_like_cpp() {
@@ -12,7 +13,7 @@ async fn visible_object_values_update_command_sends_only_when_visible_like_cpp()
     let object_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 9901);
     let packet_bytes = vec![0x34, 0x12, 0xAA, 0xBB];
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()
@@ -63,7 +64,7 @@ async fn send_if_visible_command_not_sent_when_source_not_visible_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1001);
     let packet_bytes = vec![0x11, 0x22, 0x33];
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()
@@ -110,7 +111,7 @@ async fn send_if_visible_command_sent_when_source_visible_like_cpp() {
     );
     session.core.state = SessionState::LoggedIn;
     session.set_canonical_map_manager(manager);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -144,7 +145,7 @@ async fn send_if_visible_command_rejected_when_not_logged_in_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1005);
     // state is NOT LoggedIn (default after make_session is Authed)
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[tokio::test]
 async fn spell_school_damage_applies_bonus_coefficient_from_ap_like_cpp() {
@@ -18,16 +19,15 @@ async fn spell_school_damage_applies_bonus_coefficient_from_ap_like_cpp() {
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
     // `Unit::GetTotalAttackPowerValue(BASE_ATTACK)` = 100.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    attack_power: 100,
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                attack_power: 100,
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[
         plain_spell_id,
@@ -92,16 +92,15 @@ async fn spell_direct_heal_applies_bonus_coefficient_from_ap_like_cpp() {
         creature.unit_mut().set_health(100);
     })
     .expect("wounded creature");
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    attack_power: 100,
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                attack_power: 100,
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[spell_id])));
     let mut spell_store = wow_data::SpellStore::new();
@@ -145,16 +144,15 @@ async fn spell_school_damage_ignores_the_flat_benefit_of_ignore_caster_modifiers
         .unwrap_or_else(|| manager.clone());
     register_test_creature(&mut session, manager.clone(), guid, 1_000);
     // `SpellBaseDamageBonusDone` = 100 spell power.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    spell_power: 100,
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                spell_power: 100,
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[
         plain_spell_id,

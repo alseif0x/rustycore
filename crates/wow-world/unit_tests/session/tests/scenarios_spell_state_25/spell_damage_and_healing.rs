@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     apply_session_aura, set_session_player_health,
 };
@@ -329,17 +330,16 @@ async fn spell_direct_heal_respects_ignore_healing_modifiers_like_cpp() {
     })
     .expect("wounded creature");
     // `SpellHealingPctDone`: `ModHealingDonePercent = 1.5`.
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.replace_effective_combat_stats_like_cpp(
-                wow_entities::PlayerEffectiveCombatStatsLikeCpp {
-                    spell_power: 100,
-                    mod_healing_done_percent: 1.5,
-                    ..Default::default()
-                },
-            );
-        })
-        .expect("canonical player owner");
+    mutate_canonical_player(&session, |player| {
+        player.replace_effective_combat_stats_like_cpp(
+            wow_entities::PlayerEffectiveCombatStatsLikeCpp {
+                spell_power: 100,
+                mod_healing_done_percent: 1.5,
+                ..Default::default()
+            },
+        );
+    })
+    .expect("canonical player owner");
 
     session.set_spell_misc_store(Arc::new(represented_frost_spell_misc_like_cpp(&[
         plain_spell_id,

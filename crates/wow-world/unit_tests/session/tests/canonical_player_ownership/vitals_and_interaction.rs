@@ -12,6 +12,11 @@ use crate::handlers::test_support::session_helpers::{
     set_player_faction_template, set_rep_bg_status, sync_player_primary_power,
 };
 use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_player, remove_current_player_from_map, rep_primary_spec_id,
+    rep_shapeshift_form, resolved_player_char_points, resolved_player_next_level_xp,
+    set_rep_primary_spec_id, set_rep_shapeshift_form, with_owned_player_mut,
+};
+use crate::handlers::test_support::session_helpers::{
     player_trainer_interaction_matches, rep_npc_can_interact_with,
     resolved_player_interaction_trainer_id, set_player_trainer_interaction,
 };
@@ -278,12 +283,11 @@ fn canonical_player_same_target_sync_preserves_mutable_state_like_cpp() {
         0,
     ));
     ensure_world_map(&mut session).expect("initial world map");
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(target_guid));
-            player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(target_guid));
+        player.set_player_flag(PLAYER_FLAGS_UBER_LIKE_CPP);
+    })
+    .unwrap();
 
     assert!(ensure_player_owner_for_map(
         &mut session,
@@ -332,21 +336,20 @@ fn canonical_player_vitals_follow_active_detached_and_stale_handle_ownership_lik
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    session
-        .with_owned_player_mut_like_cpp(|player| {
-            player.unit_mut().set_max_health(321);
-            player
-                .unit_mut()
-                .set_death_state(wow_constants::DeathState::Alive);
-            player.unit_mut().set_health(123);
-        })
-        .expect("active canonical Player");
+    with_owned_player_mut(&session, |player| {
+        player.unit_mut().set_max_health(321);
+        player
+            .unit_mut()
+            .set_death_state(wow_constants::DeathState::Alive);
+        player.unit_mut().set_health(123);
+    })
+    .expect("active canonical Player");
 
     assert_eq!(
         crate::session::hub_ref(&session).resolved_player_vitals_like_cpp(),
         Some((123, 321, true))
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -422,7 +425,7 @@ fn canonical_player_powers_follow_active_detached_and_stale_handle_ownership_lik
         rep_player_power_values(&session),
         Some([123, 45, 0, 0, 0, 0, 0, 0, 0, 0])
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -499,9 +502,9 @@ fn canonical_player_progression_follows_active_detached_and_stale_handle_ownersh
         crate::session::hub_ref(&session).resolved_player_xp_like_cpp(),
         Some(123)
     );
-    assert_eq!(session.resolved_player_next_level_xp_like_cpp(), Some(456));
-    assert_eq!(session.resolved_player_character_points_like_cpp(), Some(7));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert_eq!(resolved_player_next_level_xp(&session), Some(456));
+    assert_eq!(resolved_player_char_points(&session), Some(7));
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -513,8 +516,8 @@ fn canonical_player_progression_follows_active_detached_and_stale_handle_ownersh
         crate::session::hub_ref(&session).resolved_player_xp_like_cpp(),
         Some(123)
     );
-    assert_eq!(session.resolved_player_next_level_xp_like_cpp(), Some(456));
-    assert_eq!(session.resolved_player_character_points_like_cpp(), Some(7));
+    assert_eq!(resolved_player_next_level_xp(&session), Some(456));
+    assert_eq!(resolved_player_char_points(&session), Some(7));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -535,8 +538,8 @@ fn canonical_player_progression_follows_active_detached_and_stale_handle_ownersh
         crate::session::hub_ref(&session).resolved_player_xp_like_cpp(),
         None
     );
-    assert_eq!(session.resolved_player_next_level_xp_like_cpp(), None);
-    assert_eq!(session.resolved_player_character_points_like_cpp(), None);
+    assert_eq!(resolved_player_next_level_xp(&session), None);
+    assert_eq!(resolved_player_char_points(&session), None);
     assert!(!crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1));
     assert!(!crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(2));
     assert!(!set_player_char_points(&mut session, 3));
@@ -580,21 +583,18 @@ fn canonical_player_specialization_metadata_follows_detached_and_stale_ownership
         .player_handle_like_cpp
         .expect("canonical handle");
     assert!(set_player_create_mode(&mut session, 1));
-    assert!(session.set_represented_shapeshift_form_like_cpp(5));
+    assert!(set_rep_shapeshift_form(&mut session, 5));
     assert!(set_loot_spec_id(&mut session, 65));
-    assert!(session.set_represented_primary_specialization_id_like_cpp(66));
+    assert!(set_rep_primary_spec_id(&mut session, 66));
 
     assert_eq!(
         crate::session::hub_ref(&session).player_create_mode_like_cpp(),
         Some(1)
     );
-    assert_eq!(session.represented_shapeshift_form_like_cpp(), Some(5));
+    assert_eq!(rep_shapeshift_form(&session), Some(5));
     assert_eq!(session_loot_spec_id(&session), Some(65));
-    assert_eq!(
-        session.represented_primary_specialization_id_like_cpp(),
-        Some(66)
-    );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert_eq!(rep_primary_spec_id(&session), Some(66));
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -606,7 +606,7 @@ fn canonical_player_specialization_metadata_follows_detached_and_stale_ownership
         crate::session::hub_ref(&session).player_create_mode_like_cpp(),
         Some(1)
     );
-    assert_eq!(session.represented_shapeshift_form_like_cpp(), Some(5));
+    assert_eq!(rep_shapeshift_form(&session), Some(5));
     assert_eq!(session_loot_spec_id(&session), Some(65));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
@@ -629,16 +629,13 @@ fn canonical_player_specialization_metadata_follows_detached_and_stale_ownership
         crate::session::hub_ref(&session).player_create_mode_like_cpp(),
         None
     );
-    assert_eq!(session.represented_shapeshift_form_like_cpp(), None);
+    assert_eq!(rep_shapeshift_form(&session), None);
     assert_eq!(session_loot_spec_id(&session), None);
-    assert_eq!(
-        session.represented_primary_specialization_id_like_cpp(),
-        None
-    );
+    assert_eq!(rep_primary_spec_id(&session), None);
     assert!(!set_player_create_mode(&mut session, 1));
-    assert!(!session.set_represented_shapeshift_form_like_cpp(5));
+    assert!(!set_rep_shapeshift_form(&mut session, 5));
     assert!(!set_loot_spec_id(&mut session, 65));
-    assert!(!session.set_represented_primary_specialization_id_like_cpp(66));
+    assert!(!set_rep_primary_spec_id(&mut session, 66));
     assert_eq!(
         canonical
             .lock()
@@ -688,7 +685,7 @@ fn canonical_player_battleground_context_follows_detached_and_stale_ownership_li
     add_rep_bg_queue_slot(&mut session, 1, queue_type, 88);
     assert!(crate::session::hub_ref(&session).player_in_represented_battleground_like_cpp());
     assert!(rep_bg_status_is_wait_leave(&session));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -785,7 +782,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
     ));
     assert_eq!(gossip_option(&session, 7), Some(option.clone()));
 
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -857,7 +854,7 @@ fn canonical_player_outdoors_state_follows_active_detached_and_stale_ownership_l
         player_world_local_state(&session).and_then(|state| state.is_outdoors_like_cpp()),
         Some(true)
     );
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()

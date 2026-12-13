@@ -1,5 +1,6 @@
 //! C++ removes a Player with delete=false for transfer; the same object survives.
 use super::*;
+use crate::handlers::test_support::session_helpers::remove_current_player_from_map;
 
 fn legacy_record() -> (WorldSession, SharedCanonicalMapManager, ObjectGuid) {
     let (mut session, _, _) = make_session();
@@ -26,10 +27,10 @@ fn detach_adopts_the_unique_legacy_record_without_discarding_its_player() {
         player.set_money(12345);
         player as *const Player as usize
     };
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let handle = session.core.player_handle_like_cpp.unwrap();
     for _ in 0..2 {
-        assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+        assert!(remove_current_player_from_map(&mut session));
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         let manager = manager.lock().unwrap();
         assert_eq!(
@@ -59,7 +60,7 @@ fn detach_adopts_the_unique_legacy_record_without_discarding_its_player() {
 fn detach_rejects_ambiguous_legacy_records_without_removing_either() {
     let (mut session, manager, guid) = legacy_record();
     add_canonical_test_player_on_map(&manager, guid, Position::default(), 0, 0);
-    assert!(!session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(!remove_current_player_from_map(&mut session));
     assert!(session.core.player_handle_like_cpp.is_none());
     let manager = manager.lock().unwrap();
     for (map, instance) in [(571, 7), (0, 0)] {
@@ -90,7 +91,7 @@ fn detach_with_a_stale_handle_cannot_adopt_or_remove_its_replacement() {
             .unwrap();
         handle
     };
-    assert!(!session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(!remove_current_player_from_map(&mut session));
     assert_eq!(session.core.player_handle_like_cpp, original);
     let manager = manager.lock().unwrap();
     assert_eq!(

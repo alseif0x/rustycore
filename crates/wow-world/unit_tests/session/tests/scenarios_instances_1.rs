@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     release_char_login_claim, session_connect_to_key, try_claim_char_login,
 };
+use crate::handlers::test_support::session_helpers::{
+    remove_current_player_from_map, set_player_map_pos,
+};
 
 #[tokio::test]
 async fn closed_instance_link_releases_character_login_claim_like_cpp() {
@@ -74,7 +77,7 @@ fn canonical_player_recent_instances_follow_active_detached_and_stale_ownership_
 
     assert!(set_recent_instance(&mut session, 631, 9_001));
     assert_eq!(recent_instance_id(&session, 631), Some(9_001));
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical
             .lock()
@@ -667,7 +670,7 @@ async fn send_if_visible_command_rejected_on_wrong_map_id_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 1003);
     session.core.state = SessionState::LoggedIn;
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -731,7 +734,7 @@ async fn send_if_visible_explicit_player_delivers_to_session_on_non_zero_map_lik
     // reads from the registry entry and places in the command.
     session.core.state = SessionState::LoggedIn;
     session.set_canonical_map_manager(manager);
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp

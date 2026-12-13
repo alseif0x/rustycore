@@ -5,12 +5,8 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
 #[cfg(test)]
-use super::Player;
-#[cfg(test)]
 use super::RepresentedForceDeselectLikeCpp;
 use super::WorldSession;
-#[cfg(test)]
-use super::debug;
 
 impl WorldSession {
     #[cfg(test)]
@@ -20,7 +16,3 @@ impl WorldSession {
         self.social.represented_force_deselects_for_test_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/player_presentation/f3_shims.rs"]
-mod f3_shims;

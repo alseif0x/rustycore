@@ -1,6 +1,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::combat_rating_multiplier;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_snapshot, mutate_canonical_player,
+};
 
 #[test]
 fn combat_rating_multiplier_uses_gt_table_like_cpp() {
@@ -57,17 +60,16 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -111,30 +113,29 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     let swing = |session: &mut WorldSession| {
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
-                    crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                    Default::default(),
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| {
-                swings
-                    .into_iter()
-                    .map(|swing| swing.damage)
-                    .collect::<Vec<_>>()
-            })
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
+                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+                Default::default(),
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| {
+            swings
+                .into_iter()
+                .map(|swing| swing.damage)
+                .collect::<Vec<_>>()
+        })
     };
 
     assert_eq!(
@@ -146,11 +147,10 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
     apply_session_aura(&mut session, aura_spell_id, player, 30_000, 1)
         .expect("apply autoattack damage aura");
     assert_eq!(
-        session
-            .canonical_player_snapshot_like_cpp(|player| {
-                player.unit().mod_autoattack_damage_pct_like_cpp()
-            })
-            .expect("canonical player"),
+        canonical_player_snapshot(&session, |player| {
+            player.unit().mod_autoattack_damage_pct_like_cpp()
+        })
+        .expect("canonical player"),
         2.0
     );
     assert_eq!(
@@ -195,17 +195,16 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -277,30 +276,29 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
         // Hoisted: the bonus resolves the canonical snapshot, so it must not run
         // inside the mutable owner borrow.
         let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                    Default::default(),
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| {
-                swings
-                    .into_iter()
-                    .map(|swing| swing.damage)
-                    .collect::<Vec<_>>()
-            })
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+                Default::default(),
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| {
+            swings
+                .into_iter()
+                .map(|swing| swing.damage)
+                .collect::<Vec<_>>()
+        })
     };
 
     // Without the versus aura the flat creature-type benefit applies alone.
@@ -364,17 +362,16 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_attack_timer(WeaponAttackType::BaseAttack, 0);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -454,30 +451,29 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
         // Hoisted: the bonus resolves the canonical snapshot, so it must not run
         // inside the mutable owner borrow.
         let melee_damage_bonus = session.represented_melee_damage_bonus_like_cpp();
-        session
-            .mutate_canonical_player_like_cpp(|player| {
-                player
-                    .unit_mut()
-                    .set_attack_timer(WeaponAttackType::BaseAttack, 0);
-                take_canonical_player_attack_swings_like_cpp(
-                    player,
-                    0,
-                    true,
-                    true,
-                    true,
-                    melee_damage_bonus,
-                    crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                    Default::default(),
-                    crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-                )
-            })
-            .flatten()
-            .map(|(swings, _)| {
-                swings
-                    .into_iter()
-                    .map(|swing| swing.damage)
-                    .collect::<Vec<_>>()
-            })
+        mutate_canonical_player(&session, |player| {
+            player
+                .unit_mut()
+                .set_attack_timer(WeaponAttackType::BaseAttack, 0);
+            take_canonical_player_attack_swings_like_cpp(
+                player,
+                0,
+                true,
+                true,
+                true,
+                melee_damage_bonus,
+                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+                Default::default(),
+                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+            )
+        })
+        .flatten()
+        .map(|(swings, _)| {
+            swings
+                .into_iter()
+                .map(|swing| swing.damage)
+                .collect::<Vec<_>>()
+        })
     };
 
     // At full health the wounded-aurastate aura misses and no creature aura

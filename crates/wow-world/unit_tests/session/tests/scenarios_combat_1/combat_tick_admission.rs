@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 
 #[test]
 fn combat_tick_uses_canonical_player_victim_when_session_target_is_empty_like_cpp() {
@@ -32,15 +33,14 @@ fn combat_tick_uses_canonical_player_victim_when_session_target_is_empty_like_cp
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = None;
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -98,24 +98,23 @@ fn combat_tick_uses_canonical_player_base_attack_timer_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_attacking(Some(guid));
-            player.unit_mut().set_target(guid);
-            player
-                .unit_mut()
-                .add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            player
-                .unit_mut()
-                .set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            player
-                .unit_mut()
-                .set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-            let mut effective = *player.effective_combat_stats_like_cpp();
-            effective.weapon_damage[WeaponAttackType::BaseAttack as usize] = [11.0, 11.0];
-            player.replace_effective_combat_stats_like_cpp(effective);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_attacking(Some(guid));
+        player.unit_mut().set_target(guid);
+        player
+            .unit_mut()
+            .add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        player
+            .unit_mut()
+            .set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        player
+            .unit_mut()
+            .set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+        let mut effective = *player.effective_combat_stats_like_cpp();
+        effective.weapon_damage[WeaponAttackType::BaseAttack as usize] = [11.0, 11.0];
+        player.replace_effective_combat_stats_like_cpp(effective);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = None;
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -185,16 +184,15 @@ fn combat_tick_los_failure_resets_timer_without_damage_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.add_unit_state(UnitState::MELEE_ATTACKING.bits());
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session
@@ -214,21 +212,20 @@ fn combat_tick_los_failure_resets_timer_without_damage_like_cpp() {
     // `player_melee_los_to_target_like_cpp` field was the only writer of this
     // value and had no production writer at all, so #28 made it a parameter of
     // the lifted function; this is the branch the field existed to reach.
-    let swings = session
-        .mutate_canonical_player_like_cpp(|player| {
-            take_canonical_player_attack_swings_like_cpp(
-                player,
-                0,
-                true,
-                true,
-                false,
-                [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
-                crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
-                Default::default(),
-                crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
-            )
-        })
-        .flatten();
+    let swings = mutate_canonical_player(&session, |player| {
+        take_canonical_player_attack_swings_like_cpp(
+            player,
+            0,
+            true,
+            true,
+            false,
+            [crate::session::RepresentedMeleeDamageBonusLikeCpp::NONE; 2],
+            crate::session::combat::RepresentedArmorMitigationLikeCpp::NONE,
+            Default::default(),
+            crate::session_rules::RepresentedMeleeDamageTakenLikeCpp::NONE,
+        )
+    })
+    .flatten();
     assert!(
         swings.is_none_or(|(swings, _)| swings.is_empty()),
         "a swing with no line of sight must produce no damage"
@@ -350,15 +347,14 @@ fn combat_tick_without_melee_attacking_state_skips_update_like_cpp() {
         0,
     ));
     let _ = ensure_world_map(&mut session);
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            let unit = player.unit_mut();
-            unit.set_attacking(Some(guid));
-            unit.set_target(guid);
-            unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
-            unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        let unit = player.unit_mut();
+        unit.set_attacking(Some(guid));
+        unit.set_target(guid);
+        unit.set_base_attack_time_like_cpp(WeaponAttackType::BaseAttack, 2_000);
+        unit.set_weapon_damage(WeaponAttackType::BaseAttack, 7.0, 7.0);
+    })
+    .unwrap();
     session.fixtures.combat.combat_target = Some(guid);
     session.fixtures.combat.in_combat = true;
     let manager = session

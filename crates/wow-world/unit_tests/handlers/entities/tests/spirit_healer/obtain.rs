@@ -252,7 +252,7 @@ async fn healer_resurrection_runs_obtain_between_visibility_and_optional_sicknes
     let healer = insert_healer(
         &session,
         43_776,
-        session.player_position_like_cpp().expect("ghost position"),
+        session_player_pos(&session).expect("ghost position"),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
@@ -292,7 +292,7 @@ async fn known_missing_obtain_spell_is_ignored_and_healer_continues_to_sickness(
     let healer = insert_healer(
         &session,
         43_783,
-        session.player_position_like_cpp().expect("ghost position"),
+        session_player_pos(&session).expect("ghost position"),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
@@ -331,7 +331,7 @@ async fn healer_holds_obtain_phase_when_item_effect_catalog_is_unavailable() {
     let healer = insert_healer(
         &session,
         43_788,
-        session.player_position_like_cpp().expect("ghost position"),
+        session_player_pos(&session).expect("ghost position"),
         NPCFlags1::SPIRIT_HEALER.bits(),
     );
 
@@ -425,7 +425,7 @@ async fn reclaim_holds_after_an_obtain_item_authority_error_without_replaying_pr
     let owner = session.player_guid().expect("canonical Player GUID");
     let corpse_guid =
         corpse::current_corpse_guid_like_cpp(&session, owner).expect("released ghost corpse");
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     install_recovery_sickness_fixture_with_normal_cast_costs(&mut session);
     install_obtain_item_catalogs(&mut session, SICKNESS_SPELL);
     mark_obtain_test_inventory_complete(&mut session);

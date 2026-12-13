@@ -8,6 +8,7 @@
 //! reagents, category cooldowns, spell charges, and GCD persistence guard.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
 };
@@ -189,9 +190,7 @@ async fn range_ranged_min_max_melee_and_ground_dst_like_cpp() {
         0,
         Position::ZERO,
     );
-    session
-        .mutate_canonical_player_like_cpp(|p| p.unit_mut().world_mut().set_combat_reach(1.5))
-        .unwrap();
+    mutate_canonical_player(&session, |p| p.unit_mut().world_mut().set_combat_reach(1.5)).unwrap();
     spawn_creature(
         &canonical,
         target_guid,
@@ -315,9 +314,7 @@ async fn range_launch_tolerance_accepts_small_drift_and_rejects_far_drift_like_c
         0,
         Position::ZERO,
     );
-    session
-        .mutate_canonical_player_like_cpp(|p| p.unit_mut().world_mut().set_combat_reach(1.5))
-        .unwrap();
+    mutate_canonical_player(&session, |p| p.unit_mut().world_mut().set_combat_reach(1.5)).unwrap();
     spawn_creature(
         &canonical,
         target_guid,
@@ -616,12 +613,11 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
     session.set_spell_store(Arc::new(store));
 
     // 1. Moving rejects timed cast with Moving
-    session
-        .mutate_canonical_player_like_cpp(|p| {
-            p.unit_mut()
-                .set_movement_flags_like_cpp(MovementFlag::FORWARD);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |p| {
+        p.unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::FORWARD);
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 40, None)
@@ -676,16 +672,15 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
 
     // Clear active cast & walking aura, stand still, start timed cast, then move -> interrupts!
     mutate_cast_exec(&mut session, |exec| exec.active = None).unwrap();
-    session
-        .mutate_canonical_player_like_cpp(|p| {
-            p.unit_mut()
-                .subsystems_mut()
-                .auras
-                .remove_runtime_application_like_cpp(0);
-            p.unit_mut()
-                .set_movement_flags_like_cpp(MovementFlag::empty());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |p| {
+        p.unit_mut()
+            .subsystems_mut()
+            .auras
+            .remove_runtime_application_like_cpp(0);
+        p.unit_mut()
+            .set_movement_flags_like_cpp(MovementFlag::empty());
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, target_guid, PREREQ_SPELL_ID, 43, None)
@@ -828,9 +823,7 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
         ),
         (UnitFlags::PACIFIED, 136, SpellCastResult::Pacified, 54),
     ] {
-        session
-            .mutate_canonical_player_like_cpp(|p| p.unit_mut().set_unit_flags_like_cpp(flag))
-            .unwrap();
+        mutate_canonical_player(&session, |p| p.unit_mut().set_unit_flags_like_cpp(flag)).unwrap();
         assert!(crate::player_cast::request(
             &mut session,
             cast_request(player_guid, alive_target, spell_id, id, None)
@@ -844,11 +837,10 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
     }
 
     // Override spell allowed while stunned
-    session
-        .mutate_canonical_player_like_cpp(|p| {
-            p.unit_mut().set_unit_flags_like_cpp(UnitFlags::STUNNED);
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |p| {
+        p.unit_mut().set_unit_flags_like_cpp(UnitFlags::STUNNED);
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, alive_target, SIBLING_SPELL_ID, 55, None)
@@ -857,11 +849,10 @@ async fn caster_cc_flags_and_dead_target_with_attribute_overrides_like_cpp() {
     assert!(has_opcode(&drain_frames(&send_rx), ServerOpcodes::SpellGo));
 
     // Clear CC, test dead target -> TargetsDead vs SPELL_ATTR2_ALLOW_DEAD_TARGET
-    session
-        .mutate_canonical_player_like_cpp(|p| {
-            p.unit_mut().set_unit_flags_like_cpp(UnitFlags::empty());
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |p| {
+        p.unit_mut().set_unit_flags_like_cpp(UnitFlags::empty());
+    })
+    .unwrap();
     assert!(crate::player_cast::request(
         &mut session,
         cast_request(player_guid, dead_target, PREREQ_SPELL_ID, 56, None)

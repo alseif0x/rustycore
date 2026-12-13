@@ -146,7 +146,7 @@ async fn duel_response_accepts_challenged_duel_and_sends_countdown_like_cpp() {
             }));
     }
     source_session.set_player_guid(Some(source_guid));
-    source_session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_map_pos(&mut source_session, 571, Position::new(1.0, 2.0, 3.0, 0.0));
     source_session.set_canonical_map_manager(Arc::clone(&canonical));
     set_duel_arbiter(&mut source_session, Some(arbiter_guid));
     partner_session.set_player_guid(Some(partner_guid));
@@ -243,7 +243,7 @@ async fn duel_response_wrong_arbiter_is_noop_like_cpp() {
             }));
     }
     session.set_player_guid(Some(source_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(canonical);
     set_duel_arbiter(&mut session, Some(arbiter_guid));
 
@@ -296,7 +296,7 @@ async fn duel_response_cancel_interrupts_challenged_duel_like_cpp() {
             }));
     }
     session.set_player_guid(Some(source_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
     duel_response(
@@ -369,7 +369,7 @@ async fn duel_response_forfeit_records_surrender_spell_like_cpp() {
             }));
     }
     session.set_player_guid(Some(source_guid));
-    session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
+    set_player_map_pos(&mut session, 571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(canonical);
 
     duel_response(&mut session, duel_response_packet(arbiter_guid, true, true)).await;

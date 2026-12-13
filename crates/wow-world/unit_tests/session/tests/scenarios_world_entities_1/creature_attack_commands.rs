@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 
 #[tokio::test]
@@ -27,7 +28,7 @@ async fn send_if_visible_creature_command_rechecks_current_phase_and_range_like_
     );
     session.core.state = SessionState::LoggedIn;
     session.set_canonical_map_manager(Arc::clone(&manager));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -138,7 +139,7 @@ async fn creature_attack_start_command_sets_combat_and_sends_packet_like_cpp() {
     let victim_guid = ObjectGuid::create_player(1, 7000);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp
@@ -180,7 +181,7 @@ async fn creature_attack_start_command_syncs_combat_when_attacker_is_no_longer_v
     let victim_guid = ObjectGuid::create_player(1, 7003);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
 
     session
         .session_command_tx()
@@ -218,7 +219,7 @@ async fn creature_attack_start_command_rejects_dead_victim_like_cpp() {
     let victim_guid = ObjectGuid::create_player(1, 7004);
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
-    session.set_player_map_position_like_cpp(571, Position::ZERO);
+    set_player_map_pos(&mut session, 571, Position::ZERO);
     session
         .core
         .client_visible_guids_like_cpp

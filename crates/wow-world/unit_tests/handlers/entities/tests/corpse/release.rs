@@ -671,7 +671,7 @@ async fn release_failure_cancelled_corpse_save_keeps_request_unpublished() {
         receiver: Mutex::new(Some(save_rx)),
         ..Default::default()
     });
-    session.set_map_corpse_persistence_port_like_cpp(port.clone());
+    set_map_corpse_port(&mut session, port.clone());
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
 
@@ -737,7 +737,7 @@ async fn assert_stale_release_completion_is_rejected(
         receiver: Mutex::new(Some(save_rx)),
         ..Default::default()
     });
-    session.set_map_corpse_persistence_port_like_cpp(port.clone());
+    set_map_corpse_port(&mut session, port.clone());
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = Arc::clone(session.core.canonical_map_manager.as_ref().unwrap());
     let initial_admission = manager
@@ -746,9 +746,7 @@ async fn assert_stale_release_completion_is_rejected(
         .current_player_admission_like_cpp(player_guid)
         .expect("initial canonical admission");
     assert_eq!(initial_admission.0, handle);
-    let original_position = session
-        .player_position_like_cpp()
-        .expect("active Player fixture position");
+    let original_position = session_player_pos(&session).expect("active Player fixture position");
     let mut release = Box::pin(handle_repop_request(
         &mut session,
         repop_request_packet(true),

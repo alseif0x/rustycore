@@ -44,10 +44,10 @@ async fn recovery_fences_reclaim_failed_delete_retains_the_nonreplayable_owner()
         released_ghost_without_reclaim_delay_like_cpp(4_431).await;
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
     corpse_port.fail_next_delete();
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -84,10 +84,10 @@ async fn recovery_fences_reclaim_cancelled_delete_is_retained_without_retry() {
         released_ghost_without_reclaim_delay_like_cpp(4_432).await;
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-    session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+    set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
     corpse_port.hold_delete();
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -124,7 +124,7 @@ async fn recovery_fences_reclaim_cancelled_save_stays_saving_without_replay() {
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -184,9 +184,9 @@ async fn recovery_fences_reclaim_failed_or_unknown_save_never_replays_deletion()
             released_ghost_without_reclaim_delay_like_cpp(4_433).await;
         let player_guid = session.player_guid().unwrap();
         let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-        session.set_player_position_like_cpp(Position::new(10.0, 2.0, 3.0, 0.0));
+        set_player_pos(&mut session, Position::new(10.0, 2.0, 3.0, 0.0));
         let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
-        session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+        set_map_corpse_port(&mut session, corpse_port.clone());
         let save_port = crate::session::RecordingPlayerLifecyclePort::new(outcome);
         session.set_player_lifecycle_port_like_cpp(save_port.clone());
 
@@ -216,12 +216,12 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let old_position = session.player_position_like_cpp().unwrap();
+    let old_position = session_player_pos(&session).unwrap();
     assert!(set_pending_teleport(
         &mut session,
         Some((571, old_position))
@@ -246,7 +246,7 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
     set_session_player_health(&mut session, 321, 1_000);
     crate::session::install_worldport_ack_inputs(&mut session);
     session.set_state(crate::session::SessionState::Transfer);
-    assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
+    assert!(remove_current_player_from_map(&mut session));
     let catalogs = session.worldport_catalogs_for_test();
     let response = crate::session::registry::get_handler(ClientOpcodes::WorldPortResponse)
         .expect("registered WorldPortResponse handler");
@@ -351,7 +351,7 @@ async fn recovery_fences_reclaim_post_native_conversion_without_corpse_finishes(
     let (mut session, _send_rx, _realm_rx, player_guid) =
         dead_player_session_without_corpse_port(4_434);
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
@@ -420,7 +420,7 @@ async fn recovery_fences_reclaim_missing_corpse_rejects_before_operation_admissi
     assert!(crate::session::hub_ref(&session).player_has_ghost_flag_like_cpp());
 
     let corpse_port = Arc::new(RecordingCorpsePortLikeCpp::default());
-    session.set_map_corpse_persistence_port_like_cpp(corpse_port.clone());
+    set_map_corpse_port(&mut session, corpse_port.clone());
     let save_port = crate::session::RecordingPlayerLifecyclePort::new(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );

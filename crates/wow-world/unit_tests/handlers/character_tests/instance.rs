@@ -99,11 +99,10 @@ async fn binder_activate_rejects_instanceable_map_like_cpp() {
             .contains_key(&FEIGN_DEATH_SLOT)
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player
-                .unit()
-                .has_unit_state(wow_constants::unit::UnitState::DIED.bits()))
-            .expect("canonical player"),
+        mutate_canonical_player(&session, |player| player
+            .unit()
+            .has_unit_state(wow_constants::unit::UnitState::DIED.bits()))
+        .expect("canonical player"),
         false
     );
 }

@@ -17,7 +17,7 @@ fn corpse_money_reward_distance_ignores_range_only_in_same_dungeon_instance_like
     let member_guid = ObjectGuid::create_player(1, 43);
     let owner = test_creature_guid(19_503);
     session.set_player_guid(Some(player_guid));
-    session.set_player_position_like_cpp(Position::ZERO);
+    set_player_pos(&mut session, Position::ZERO);
     let registry = Arc::new(PlayerRegistry::default());
     let (member_tx, _member_rx) = flume::bounded(1);
     let mut member = broadcast_info(member_guid, member_tx.clone());

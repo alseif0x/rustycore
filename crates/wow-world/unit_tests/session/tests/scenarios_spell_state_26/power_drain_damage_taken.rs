@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_player;
 use crate::handlers::test_support::session_helpers::{
     apply_creature_aura, mutate_canonical_creature, set_session_player_health,
 };
@@ -45,14 +46,13 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -110,9 +110,7 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
         "direct power drain ignores the victim damage-taken aura"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -160,14 +158,13 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -243,9 +240,7 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
         "direct power drain consumes only its base 100 from the 400 pool"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -292,14 +287,13 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -355,9 +349,7 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
         "direct power drain ignores the cheat-death taken term"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -404,14 +396,13 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -468,9 +459,7 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
         "direct power drain ignores the caster school-mask taken aura"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -517,14 +506,13 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -582,9 +570,7 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
         "direct power drain ignores the mechanic damage-taken aura"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -631,14 +617,13 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -714,9 +699,7 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
         "direct power drain ignores the caster spell-family taken aura"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
@@ -763,14 +746,13 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
         80,
     );
     adopt_canonical_test_incarnation_like_cpp(&manager, &canonical, creature_guid, (0, 0), (0, 7));
-    session
-        .mutate_canonical_player_like_cpp(|player| {
-            player.unit_mut().set_power_index(PowerType::Mana, Some(0));
-            player.unit_mut().set_max_power(PowerType::Mana, 200);
-            player.unit_mut().set_power(PowerType::Mana, 25);
-            player.clear_data_changes();
-        })
-        .unwrap();
+    mutate_canonical_player(&session, |player| {
+        player.unit_mut().set_power_index(PowerType::Mana, Some(0));
+        player.unit_mut().set_max_power(PowerType::Mana, 200);
+        player.unit_mut().set_power(PowerType::Mana, 25);
+        player.clear_data_changes();
+    })
+    .unwrap();
     mut_creature(&mut session, creature_guid, |world_creature| {
         let creature = &mut *world_creature;
         let unit = creature.unit_mut();
@@ -834,9 +816,7 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
         "direct power drain ignores the caster label taken aura"
     );
     assert_eq!(
-        session
-            .mutate_canonical_player_like_cpp(|player| player.get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_player(&session, |player| player.get_power(PowerType::Mana)).unwrap(),
         75,
         "the caster share is `int32(100 * 0.5) = 50` added to the initial 25"
     );
