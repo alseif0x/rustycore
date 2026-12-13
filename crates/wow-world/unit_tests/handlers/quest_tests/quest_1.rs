@@ -135,7 +135,7 @@ async fn adventure_map_start_quest_records_request_after_cpp_gates() {
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
     assert_eq!(
-        session.represented_adventure_map_start_quest_requests_like_cpp(),
+        s13::represented_adventure_map_start_quest_requests_like_cpp(&session),
         &[RepresentedAdventureMapStartQuestLikeCpp {
             quest_id: 7001,
             adventure_map_poi_id: 20,
@@ -152,11 +152,7 @@ async fn adventure_map_start_quest_unknown_quest_returns_silently_like_cpp() {
 
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7002)).await;
 
-    assert!(
-        session
-            .represented_adventure_map_start_quest_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_adventure_map_start_quest_requests_like_cpp(&session).is_empty());
 }
 #[tokio::test]
 async fn adventure_map_start_quest_missing_player_condition_store_returns_silently_like_cpp() {
@@ -167,11 +163,7 @@ async fn adventure_map_start_quest_missing_player_condition_store_returns_silent
 
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
-    assert!(
-        session
-            .represented_adventure_map_start_quest_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_adventure_map_start_quest_requests_like_cpp(&session).is_empty());
 }
 #[tokio::test]
 async fn quest_poi_query_filters_to_active_quest_slots_like_cpp() {

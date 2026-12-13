@@ -675,9 +675,7 @@ async fn check_area_explore_removes_indoor_outdoor_auras_like_cpp() {
     set_is_outdoors(&mut session, true);
 
     assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(0)
-            .await,
+        !s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 0).await,
         "C++ still returns after area_id==0, but aura removal already ran"
     );
     assert!(!session.fixtures.auras.visible_auras.contains_key(&1));
@@ -685,11 +683,7 @@ async fn check_area_explore_removes_indoor_outdoor_auras_like_cpp() {
     assert!(session.fixtures.auras.visible_auras.contains_key(&3));
 
     set_is_outdoors(&mut session, false);
-    assert!(
-        !session
-            .check_area_explore_and_outdoor_represented_like_cpp(0)
-            .await
-    );
+    assert!(!s13::check_area_explore_and_outdoor_represented_like_cpp(&mut session, 0).await);
     assert!(!session.fixtures.auras.visible_auras.contains_key(&2));
     assert!(session.fixtures.auras.visible_auras.contains_key(&3));
 }

@@ -13,10 +13,4 @@ impl WorldSession {
         let (state, mut hub) = crate::session::split_visibility_mut(self);
         state.sync_represented_farsight_clear_from_canonical_like_cpp(&mut hub)
     }
-    #[cfg(test)]
-    pub(crate) async fn force_update_visibility_like_cpp(&mut self) {
-        let catalogs =
-            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
-        wow_world_entities::force_update_visibility_with_catalogs_like_cpp(self, &catalogs).await;
-    }
 }

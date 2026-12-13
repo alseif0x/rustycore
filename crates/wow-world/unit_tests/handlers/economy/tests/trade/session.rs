@@ -30,16 +30,8 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert!(
-        source_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    assert!(
-        partner_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
+    assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
+    assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());
     assert_eq!(
         trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_CANCELLED_LIKE_CPP]
@@ -65,7 +57,7 @@ async fn accept_trade_without_active_trade_is_noop_like_cpp() {
 
     accept_trade(&mut session, accept_trade_packet(0)).await;
 
-    assert!(!session.represented_trade_accepted_like_cpp());
+    assert!(!s13::represented_trade_accepted_like_cpp(&session));
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -94,16 +86,8 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert!(
-        source_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    assert!(
-        partner_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
+    assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
+    assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());
     assert_eq!(
         trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_PLAYER_BUSY_LIKE_CPP]
@@ -149,11 +133,11 @@ async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
         .await;
 
     assert_eq!(
-        source_session.represented_active_trade_partner_like_cpp(),
+        s13::represented_active_trade_partner_like_cpp(&source_session),
         Some(partner_guid)
     );
     assert_eq!(
-        partner_session.represented_active_trade_partner_like_cpp(),
+        s13::represented_active_trade_partner_like_cpp(&partner_session),
         Some(source_guid)
     );
 
@@ -201,16 +185,8 @@ async fn ignore_trade_cancels_partner_represented_trade_like_cpp() {
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert!(
-        source_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
-    assert!(
-        partner_session
-            .represented_active_trade_partner_like_cpp()
-            .is_none()
-    );
+    assert!(s13::represented_active_trade_partner_like_cpp(&source_session).is_none());
+    assert!(s13::represented_active_trade_partner_like_cpp(&partner_session).is_none());
     assert_eq!(
         trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_PLAYER_IGNORED_LIKE_CPP]

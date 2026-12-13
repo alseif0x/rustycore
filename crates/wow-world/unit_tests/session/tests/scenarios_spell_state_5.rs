@@ -146,7 +146,7 @@ fn update_visible_spell_clicks_sends_conditioned_npcflags_delta_like_cpp() {
     let expected_packet =
         unit_pkt_update_to_obj(&session, creature_guid, 571, packet_update).to_bytes();
 
-    assert_eq!(session.update_visible_spell_clicks_like_cpp(), 1);
+    assert_eq!(s13::update_visible_spell_clicks_like_cpp(&session), 1);
     assert_eq!(
         send_rx.try_recv().expect("spellclick refresh update"),
         expected_packet
@@ -194,7 +194,7 @@ fn update_visible_spell_clicks_skips_unconditioned_spellclick_rows_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(creature_guid);
 
-    assert_eq!(session.update_visible_spell_clicks_like_cpp(), 0);
+    assert_eq!(s13::update_visible_spell_clicks_like_cpp(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]
@@ -293,7 +293,7 @@ async fn complete_quest_triggers_visible_spellclick_refresh_like_cpp() {
         .client_visible_guids_like_cpp
         .insert(creature_guid);
 
-    session.money_changed_like_cpp(100).await;
+    s13::money_changed_like_cpp(&mut session, 100).await;
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(update_object_packet_count_like_cpp(&packets), 2);

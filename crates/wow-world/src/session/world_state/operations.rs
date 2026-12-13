@@ -31,48 +31,6 @@ impl WorldSession {
             .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
         self.catalogs.area_table_store = Some(store);
     }
-    #[cfg(test)]
-    pub(crate) fn handle_represented_tavern_area_trigger_like_cpp(
-        &mut self,
-        trigger_id: u32,
-        entered: bool,
-    ) -> bool {
-        let taverns = self
-            .catalogs
-            .tavern_area_trigger_store
-            .clone()
-            .unwrap_or_else(|| Arc::new(TavernAreaTriggerStoreLikeCpp::default()));
-        wow_world_instances::handle_represented_tavern_area_trigger_with_catalog_like_cpp(
-            self,
-            taverns.as_ref(),
-            trigger_id,
-            entered,
-        )
-    }
-    #[cfg(test)]
-    pub(crate) async fn check_area_explore_and_outdoor_represented_like_cpp(
-        &mut self,
-        area_id: u32,
-    ) -> bool {
-        let progression = crate::handlers::test_support::session_shim_helpers_12::progression_catalogs_for_test_like_cpp(self);
-        wow_world_instances::check_area_explore_and_outdoor_represented_with_catalogs_like_cpp(
-            self,
-            &progression,
-            area_id,
-        )
-        .await
-    }
-    #[cfg(test)]
-    pub(crate) fn apply_represented_first_login_explored_zones_like_cpp(&mut self) -> usize {
-        let player_bootstrap = crate::handlers::test_support::session_shim_helpers_12::player_bootstrap_catalogs_for_test_like_cpp(self);
-        {
-            let (s, mut h) = crate::session::split_instances_mut(self);
-            s.apply_represented_first_login_explored_zones_with_catalogs_like_cpp(
-                &mut h,
-                &player_bootstrap,
-            )
-        }
-    }
 }
 
 impl crate::session::state::SessionWorldView {

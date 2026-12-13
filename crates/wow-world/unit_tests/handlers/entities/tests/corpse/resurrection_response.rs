@@ -74,7 +74,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
     };
     assert!(!player_is_alive(&session));
     assert_eq!(
-        session.represented_resurrection_request_like_cpp(),
+        s13::represented_resurrection_request_like_cpp(&session),
         Some(request)
     );
     assert_eq!(delayed_res_after_teleport(&session), Some(awaiting));
@@ -87,7 +87,7 @@ async fn resurrect_response_accepts_matching_request_like_cpp() {
 
     assert!(!player_is_alive(&session));
     assert_eq!(
-        session.represented_resurrection_request_like_cpp(),
+        s13::represented_resurrection_request_like_cpp(&session),
         Some(request)
     );
     assert_eq!(delayed_res_after_teleport(&session), Some(awaiting));
@@ -261,7 +261,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
     assert_eq!(
-        session.represented_resurrection_request_like_cpp(),
+        s13::represented_resurrection_request_like_cpp(&session),
         Some(request)
     );
     assert_eq!(
@@ -281,7 +281,7 @@ async fn resurrect_response_repeats_pre_ack_accept_without_canonical_owner_like_
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 0)).await;
 
     assert_eq!(
-        session.represented_resurrection_request_like_cpp(),
+        s13::represented_resurrection_request_like_cpp(&session),
         Some(request)
     );
     assert_eq!(
@@ -311,11 +311,7 @@ async fn resurrect_response_decline_clears_request_like_cpp() {
     handle_resurrect_response(&mut session, resurrect_response_packet(resurrecter, 1)).await;
 
     assert!(!player_is_alive(&session));
-    assert!(
-        session
-            .represented_resurrection_request_like_cpp()
-            .is_none()
-    );
+    assert!(s13::represented_resurrection_request_like_cpp(&session).is_none());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -343,11 +339,7 @@ async fn resurrect_response_ignores_mismatched_resurrecter_like_cpp() {
     .await;
 
     assert!(!player_is_alive(&session));
-    assert!(
-        session
-            .represented_resurrection_request_like_cpp()
-            .is_some()
-    );
+    assert!(s13::represented_resurrection_request_like_cpp(&session).is_some());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -372,10 +364,6 @@ async fn resurrect_response_ignores_alive_player_like_cpp() {
 
     assert!(player_is_alive(&session));
     assert_eq!(session_player_health(&session), 777);
-    assert!(
-        session
-            .represented_resurrection_request_like_cpp()
-            .is_some()
-    );
+    assert!(s13::represented_resurrection_request_like_cpp(&session).is_some());
     assert!(send_rx.try_recv().is_err());
 }

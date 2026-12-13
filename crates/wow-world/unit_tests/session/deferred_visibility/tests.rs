@@ -11,6 +11,7 @@ use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::apply_deferred_vis_refresh;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 use crate::session::mailbox::{
     DestroyVisibleObjectLikeCppCommand, RefreshVisibleWorldCreaturesLikeCppCommand,
     SendIfVisibleLikeCppCommand, SendPlayerAuraUpdateCommand, SessionCommand,
@@ -284,7 +285,7 @@ fn destroy_visible_command(guid: ObjectGuid, map_incarnation: u64) -> SessionCom
 #[tokio::test]
 async fn stationary_ack_map_directory_pump_publishes_creature_only_after_readiness() {
     let mut fixture = Fixture::new();
-    fixture.session.force_update_visibility_like_cpp().await;
+    s13::force_update_visibility_like_cpp(&mut fixture.session).await;
     for intent in fixture.tick() {
         assert!(
             fixture

@@ -23,44 +23,4 @@ impl WorldSession {
             cfg!(test),
         )
     }
-
-    #[cfg(test)]
-    pub(in crate::session) fn apply_aura_with_effect_mask_like_cpp(
-        &mut self,
-        spell_id: i32,
-        caster_guid: ObjectGuid,
-        duration_ms: u32,
-        aura_flags: u32,
-        effect_mask: u32,
-    ) -> Result<(), &'static str> {
-        // The admitted application aura owner holds this transition; the World
-        // shell only builds the borrowed context (#1263 F6).
-        self.player_aura_application_cx_like_cpp()
-            .apply_aura_with_effect_mask_like_cpp(
-                spell_id,
-                caster_guid,
-                duration_ms,
-                aura_flags,
-                effect_mask,
-            )
-    }
-    /// Test-only entry point for a represented multi-effect application, needed
-    /// by acceptance cases (for example the transform/`IsPolymorphed` path)
-    /// that must mark more than the first effect active.
-    #[cfg(test)]
-    pub(crate) fn apply_aura_with_effect_mask_for_test_like_cpp(
-        &mut self,
-        spell_id: i32,
-        caster_guid: ObjectGuid,
-        duration_ms: u32,
-        effect_mask: u32,
-    ) -> Result<(), &'static str> {
-        self.apply_aura_with_effect_mask_like_cpp(
-            spell_id,
-            caster_guid,
-            duration_ms,
-            0x0000_0001,
-            effect_mask,
-        )
-    }
 }

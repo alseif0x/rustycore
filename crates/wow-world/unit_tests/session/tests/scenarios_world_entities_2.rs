@@ -79,7 +79,7 @@ fn update_visible_gameobjects_sends_dynamic_flags_for_active_objective_like_cpp(
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx.try_recv().expect("gameobject dynamic flags update"),
         expected_gameobject_dynamic_flags_update_like_cpp(
@@ -141,7 +141,7 @@ fn update_visible_gameobjects_questgiver_future_status_does_not_activate_like_cp
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx
             .try_recv()
@@ -273,7 +273,7 @@ fn update_visible_gameobjects_sends_dynamic_flags_for_chest_quest_loot_reference
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx
             .try_recv()
@@ -336,7 +336,7 @@ fn update_visible_gameobjects_gm_chest_without_activation_gets_activate_like_cpp
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx.try_recv().expect("gm chest dynamic flags update"),
         expected_gameobject_dynamic_flags_update_like_cpp(
@@ -394,7 +394,7 @@ fn update_visible_gameobjects_gm_goober_without_activation_gets_activate_like_cp
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx.try_recv().expect("gm goober dynamic flags update"),
         expected_gameobject_dynamic_flags_update_like_cpp(
@@ -504,7 +504,7 @@ fn update_visible_gameobjects_sends_dynamic_flags_for_gathering_node_quest_loot_
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx
             .try_recv()
@@ -603,7 +603,7 @@ fn update_visible_gameobjects_adds_no_interact_for_failed_player_condition_like_
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 1);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 1);
     assert_eq!(
         send_rx
             .try_recv()
@@ -659,7 +659,7 @@ fn update_visible_gameobjects_skips_unknown_quest_gameobject_like_cpp() {
             },
         );
 
-    assert_eq!(session.update_visible_gameobjects_like_cpp(), 0);
+    assert_eq!(s13::update_visible_gameobjects_like_cpp(&session), 0);
     assert!(send_rx.try_recv().is_err());
 }
 #[tokio::test]

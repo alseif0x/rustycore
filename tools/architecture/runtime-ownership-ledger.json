@@ -775,9 +775,9 @@
       "entries": [
         {
           "path": "crates/wow-world/src/session/mod.rs",
-          "production_lines": 13443,
-          "test_lines": 162569,
-          "total_lines": 176012,
+          "production_lines": 13135,
+          "test_lines": 162550,
+          "total_lines": 175685,
           "owner": "wow-world WorldSession/application monolith.",
           "latest_growth_review": "2026-12-10 #1441 T4 (reorganize scenarios_misc_1..12): replaced all 18 scenarios_misc_* files (204 tests, 10,837 lines) with responsibility-named modules/trees all <=1,000 lines (-1 cohesion review 122->121; -14 test / -14 total lines in session/mod.rs). Previous review: 2026-12-10 #1441 T2b (#1612).",
           "open_retirement_issues": [
@@ -800,8 +800,8 @@
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
           "production_lines": 1625,
-          "test_lines": 17020,
-          "total_lines": 18645,
+          "test_lines": 17018,
+          "total_lines": 18643,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [
@@ -837,8 +837,8 @@
         {
           "path": "crates/wow-world/src/handlers/quest/mod.rs",
           "production_lines": 370,
-          "test_lines": 13352,
-          "total_lines": 13722,
+          "test_lines": 13344,
+          "total_lines": 13714,
           "owner": "wow-world quest handler plus represented Player/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T1 Wave 3 (#1603): tightened quest handler ceiling after migrating session-free quest unit tests and retiring dead test-only shims (-102 test / -102 total lines). Previous review: 2026-12-06 #41.",
           "open_retirement_issues": [

@@ -230,7 +230,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
 
     assert!(add_rep_quest_reward_talent_points(&mut session, 10_001, 2));
     assert_eq!(
-        session.represented_quest_rewarded_talent_points_like_cpp(),
+        s13::represented_quest_rewarded_talent_points_like_cpp(&session),
         Some(2)
     );
 
@@ -244,7 +244,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
     );
     assert!(add_rep_quest_reward_talent_points(&mut session, 10_002, 3));
     assert_eq!(
-        session.represented_quest_rewarded_talent_points_like_cpp(),
+        s13::represented_quest_rewarded_talent_points_like_cpp(&session),
         Some(5)
     );
 
@@ -261,7 +261,7 @@ fn canonical_player_quest_rewarded_talent_points_follow_detached_and_stale_owner
         .expect("replacement owner");
 
     assert_eq!(
-        session.represented_quest_rewarded_talent_points_like_cpp(),
+        s13::represented_quest_rewarded_talent_points_like_cpp(&session),
         None
     );
     assert!(!add_rep_quest_reward_talent_points(&mut session, 10_003, 7));
@@ -425,27 +425,19 @@ fn represented_adjacent_vehicle_seat_request_records_cpp_change_seat_plan() {
     let (mut session, _, _) = make_session();
 
     assert!(!req_adjacent_vehicle_seat(&mut session, false));
-    assert!(
-        session
-            .represented_vehicle_seat_change_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_vehicle_seat_change_requests_like_cpp(&session).is_empty());
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
     assert!(!req_adjacent_vehicle_seat(&mut session, true));
-    assert!(
-        session
-            .represented_vehicle_seat_change_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_vehicle_seat_change_requests_like_cpp(&session).is_empty());
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_SWITCH);
     assert!(req_adjacent_vehicle_seat(&mut session, false));
     assert!(req_adjacent_vehicle_seat(&mut session, true));
     assert_eq!(
-        session.represented_vehicle_seat_change_requests_like_cpp(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session),
         &[
             RepresentedVehicleSeatChangeRequestLikeCpp {
                 seat_id: -1,
@@ -468,7 +460,7 @@ async fn request_vehicle_prev_next_handlers_record_represented_change_seat_like_
     req_vehicle_next_seat(&mut session).await;
 
     assert_eq!(
-        session.represented_vehicle_seat_change_requests_like_cpp(),
+        s13::represented_vehicle_seat_change_requests_like_cpp(&session),
         &[
             RepresentedVehicleSeatChangeRequestLikeCpp {
                 seat_id: -1,

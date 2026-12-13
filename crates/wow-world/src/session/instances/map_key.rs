@@ -22,12 +22,4 @@ impl WorldSession {
     pub fn set_dungeon_encounter_store(&mut self, store: Arc<DungeonEncounterStore>) {
         self.catalogs.dungeon_encounter_store = Some(store);
     }
-    #[cfg(test)]
-    pub(crate) fn under_map_damage_events_like_cpp(&self) -> &[MovementUnderMapDamageEvent] {
-        &self.fixtures.movement.under_map_damage_events_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn set_taxi_node_map_id_like_cpp(&mut self, node_id: u32, map_id: u16) {
-        self.view.taxi_node_map_ids_like_cpp.insert(node_id, map_id);
-    }
 }

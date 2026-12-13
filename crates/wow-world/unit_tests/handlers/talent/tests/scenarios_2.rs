@@ -10,6 +10,7 @@ use crate::handlers::test_support::session_helpers::{
     confirm_respec_wipe, mark_talents_loaded, set_at_login_flags, set_player_gold,
 };
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 
 #[tokio::test]
 async fn learn_talent_adds_override_spell_pair_like_cpp() {
@@ -76,7 +77,7 @@ async fn confirm_respec_wipe_resets_active_talents_and_removes_overrides_like_cp
         "C++ sends SendTalentsInfoData after successful ResetTalents"
     );
     assert_eq!(
-        session.represented_confirm_respec_wipe_requests_like_cpp(),
+        s13::represented_confirm_respec_wipe_requests_like_cpp(&session),
         &[RepresentedConfirmRespecWipeLikeCpp {
             respec_master: trainer,
             respec_type: SPEC_RESET_TALENTS_LIKE_CPP,
@@ -243,7 +244,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ calls OnPlayerTalentsReset before the money gate"
     );
     assert_eq!(
-        session.represented_at_login_flags_like_cpp(),
+        s13::represented_at_login_flags_like_cpp(&session),
         AT_LOGIN_RENAME_LIKE_CPP,
         "C++ removes only AT_LOGIN_RESET_TALENTS before the money gate"
     );
@@ -260,11 +261,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         talent_respec_events(&session).is_empty(),
         "C++ returns before criteria updates when the money gate fails"
     );
-    assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty());
     assert!(
         crate::handlers::test_support::session_shim_helpers_11::represented_talent_respec_visual_spell_casts_like_cpp(&session)
             .is_empty(),
@@ -345,11 +342,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
     assert_eq!(rep_pet_guid(&session), Some(pet_guid));
     assert_eq!(rep_pet_stable_current_index(&session), Some(0));
     assert!(talent_respec_events(&session).is_empty());
-    assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty());
     assert!(
         crate::handlers::test_support::session_shim_helpers_11::represented_talent_respec_visual_spell_casts_like_cpp(&session)
             .is_empty()
@@ -361,7 +354,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         "C++ fires the script hook before the reset's money/transaction gate"
     );
     assert_eq!(
-        session.represented_at_login_flags_like_cpp(),
+        s13::represented_at_login_flags_like_cpp(&session),
         AT_LOGIN_RENAME_LIKE_CPP,
         "C++ removes AT_LOGIN_RESET_TALENTS before entering the fallible save"
     );
@@ -483,9 +476,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
     );
     assert_eq!(player_gold(&session), 9_999);
     assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty(),
+        s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty(),
         "C++ returns from failed ResetTalents before recording the accepted represented reset"
     );
 }
@@ -533,11 +524,7 @@ async fn confirm_respec_wipe_rejects_non_talent_reset_like_cpp() {
     )
     .await;
 
-    assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]
@@ -552,11 +539,7 @@ async fn confirm_respec_wipe_rejects_non_trainer_like_cpp() {
     )
     .await;
 
-    assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]
@@ -572,11 +555,7 @@ async fn confirm_respec_wipe_rejects_low_level_like_cpp() {
     )
     .await;
 
-    assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty()
-    );
+    assert!(s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]
@@ -595,9 +574,7 @@ async fn confirm_respec_wipe_rejects_mismatched_trainer_class_like_cpp() {
     .await;
 
     assert!(
-        session
-            .represented_confirm_respec_wipe_requests_like_cpp()
-            .is_empty(),
+        s13::represented_confirm_respec_wipe_requests_like_cpp(&session).is_empty(),
         "C++ Creature::CanResetTalents requires player class to match creature_template.trainer_class"
     );
 }

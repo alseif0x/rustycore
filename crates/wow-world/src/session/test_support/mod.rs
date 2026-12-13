@@ -40,3 +40,8 @@ pub(crate) fn install_detached_canonical_player_from_session_for_test(
 ) -> bool {
     s.install_detached_canonical_player_from_session_like_cpp(p)
 }
+
+#[cfg(test)]
+pub(crate) fn insert_taxi_node_map_id_for_test(s: &mut WorldSession, n: u32, m: u16) {
+    s.view.taxi_node_map_ids_like_cpp.insert(n, m);
+}

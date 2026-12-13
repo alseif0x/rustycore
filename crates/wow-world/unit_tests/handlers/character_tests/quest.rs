@@ -4,7 +4,9 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::{
+    session_shim_helpers_12 as s12, session_shim_helpers_13 as s13,
+};
 
 #[tokio::test]
 async fn persisted_transport_login_requests_world_row_by_guid_and_keeps_absence_unknown_like_cpp() {
@@ -253,7 +255,7 @@ async fn confirm_barbers_choice_records_request_without_success_packet_like_cpp(
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_confirm_barbers_choice_requests_like_cpp(),
+        s13::represented_confirm_barbers_choice_requests_like_cpp(&session),
         &[RepresentedConfirmBarbersChoiceLikeCpp {
             customizations: vec![
                 ChrCustomizationChoice {

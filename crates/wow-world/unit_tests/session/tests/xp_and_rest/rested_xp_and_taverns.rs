@@ -402,12 +402,24 @@ fn tavern_area_trigger_sets_and_clears_represented_resting_like_cpp() {
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
     set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        true
+    ));
     assert!(rep_is_resting(&session));
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        false
+    ));
     assert!(!rep_is_resting(&session));
-    assert!(!session.handle_represented_tavern_area_trigger_like_cpp(77, true));
+    assert!(!s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        77,
+        true
+    ));
 }
 #[test]
 fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
@@ -436,7 +448,11 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     );
     let _ = drain_server_packet_bytes(&send_rx);
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        true
+    ));
     assert!(rep_is_resting(&session));
     assert!(
         !canonical_player_pvp_flags(&session, guid)
@@ -453,7 +469,11 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
         "entering sends PlayerFlags::RESTING and UnitData::PvpFlags deltas"
     );
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        false
+    ));
     assert!(!rep_is_resting(&session));
     assert!(
         canonical_player_pvp_flags(&session, guid)
@@ -494,7 +514,11 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     let _ = drain_server_packet_bytes(&send_rx);
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        true
+    ));
     assert!(rep_is_resting(&session));
     assert!(
         !canonical_player_pvp_flags(&session, guid)
@@ -511,7 +535,11 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
         "overlapping city rest means only the FFA delta is visible on enter"
     );
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        false
+    ));
     assert!(
         rep_is_resting(&session),
         "C++ RestMgr keeps PLAYER_FLAGS_RESTING while the city bit remains"
@@ -552,8 +580,16 @@ fn normal_realm_tavern_does_not_toggle_ffa_like_cpp() {
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
     set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
 
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
-    assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        true
+    ));
+    assert!(s13::handle_represented_tavern_area_trigger_like_cpp(
+        &mut session,
+        42,
+        false
+    ));
     assert!(
         !canonical_player_pvp_flags(&session, guid)
             .is_some_and(|flags| flags.contains(UnitPvpFlags::FFA_PVP))

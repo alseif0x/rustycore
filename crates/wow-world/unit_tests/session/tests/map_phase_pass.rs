@@ -83,7 +83,7 @@ fn queued(session: &mut WorldSession, opcode: ClientOpcodes) {
     bytes.extend_from_slice(&[0u8; 4]);
     let packet = WorldPacket::from_bytes(&bytes);
     assert_eq!(packet.client_opcode(), Some(opcode));
-    session.push_pending_packet_for_test_like_cpp(packet);
+    s13::push_pending_packet_for_test_like_cpp(session, packet);
 }
 
 #[tokio::test]
@@ -99,7 +99,7 @@ async fn an_uncoordinated_session_still_drains_its_own_queue() {
         .await;
 
     assert_eq!(summary.dispatched, 1);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 0);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 0);
 }
 
 #[tokio::test]
@@ -122,7 +122,7 @@ async fn a_coordinated_world_pass_leaves_the_map_eligible_head_queued() {
     // player's copy belongs to the map pass; the world pass stops at it.
     assert_eq!(world.dispatched, 0);
     assert!(world.stopped_at_ineligible_head);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 
     let map = session
         .run_phase_packet_pass_like_cpp(
@@ -132,7 +132,7 @@ async fn a_coordinated_world_pass_leaves_the_map_eligible_head_queued() {
         .await;
 
     assert_eq!(map.dispatched, 1);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 0);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 0);
 }
 
 #[tokio::test]
@@ -154,7 +154,7 @@ async fn the_map_pass_stops_at_a_thread_unsafe_head_like_cpp() {
 
     assert_eq!(map.dispatched, 0);
     assert!(map.stopped_at_ineligible_head);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 2);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 2);
 }
 
 #[tokio::test]
@@ -188,7 +188,7 @@ async fn an_admitted_map_phase_request_runs_the_pass_and_reports_after_it() {
     assert_eq!(result.outcome, SessionPhasePassOutcomeLikeCpp::Ran);
     assert_eq!(result.dispatched, 1);
     assert!(session.is_map_phase_coordinated_like_cpp());
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 0);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 0);
     // The completion is reported after the pass, and the permit says so.
     assert_eq!(
         permit.state_like_cpp(),
@@ -231,7 +231,7 @@ async fn a_revoked_request_runs_no_effect_of_the_pass() {
         SessionPhasePassOutcomeLikeCpp::RevokedBeforeStart
     );
     assert_eq!(result.dispatched, 0);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 }
 
 #[tokio::test]
@@ -272,7 +272,7 @@ async fn an_admission_from_before_a_residence_change_is_refused_before_any_effec
         SessionPhasePassOutcomeLikeCpp::RefusedBeforeStart
     );
     assert_eq!(result.dispatched, 0);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
     assert_eq!(
         permit.state_like_cpp(),
         SessionPhasePermitStateLikeCpp::RefusedBeforeStart
@@ -307,14 +307,14 @@ async fn a_thread_safe_head_moves_to_the_world_pass_when_the_player_leaves_the_w
 
     assert_eq!(map.dispatched, 0);
     assert!(map.stopped_at_ineligible_head);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 
     let world = session
         .run_world_phase_dispatch_like_cpp(&SessionHandlerCatalogsLikeCpp::default())
         .await;
 
     assert_eq!(world.dispatched, 1);
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 0);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 0);
 }
 
 #[tokio::test]
@@ -402,7 +402,7 @@ async fn an_admission_whose_residence_revision_moved_is_refused_like_an_away_and
         result.outcome,
         SessionPhasePassOutcomeLikeCpp::RefusedBeforeStart
     );
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 }
 
 #[tokio::test]
@@ -440,7 +440,7 @@ async fn an_admission_for_another_incarnation_of_the_same_map_is_refused() {
         result.outcome,
         SessionPhasePassOutcomeLikeCpp::RefusedBeforeStart
     );
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 }
 
 #[tokio::test]
@@ -494,7 +494,7 @@ async fn control_traffic_behind_a_map_eligible_head_still_advances_in_the_world_
         "the control command must be observed even though the packet head is not this phase's"
     );
     assert_eq!(
-        session.pending_packet_count_for_test_like_cpp(),
+        s13::pending_packet_count_for_test_like_cpp(&session),
         1,
         "the map-eligible head stays queued for the map pass"
     );
@@ -787,5 +787,5 @@ async fn the_handover_to_shutdown_refuses_queued_phases_before_any_effect() {
         permit.state_like_cpp(),
         SessionPhasePermitStateLikeCpp::RefusedBeforeStart
     );
-    assert_eq!(session.pending_packet_count_for_test_like_cpp(), 1);
+    assert_eq!(s13::pending_packet_count_for_test_like_cpp(&session), 1);
 }

@@ -58,69 +58,6 @@ impl WorldSession {
         self.quest_state
             .set_min_quest_scaled_xp_ratio_like_cpp(ratio);
     }
-    #[cfg(test)]
-    pub(crate) fn represented_auction_replicate_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedAuctionReplicateRequestLikeCpp] {
-        self.inventory
-            .represented_auction_replicate_requests_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_resurrection_request_like_cpp(
-        &self,
-    ) -> Option<PlayerResurrectionRequestLikeCpp> {
-        wow_world_spell::player_resurrection_state_snapshot_like_cpp(self)
-            .and_then(|state| state.request)
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_duel_requests_like_cpp(&self) -> &[RepresentedDuelRequestedLikeCpp] {
-        self.social.represented_duel_requests_for_test_like_cpp()
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_vehicle_seat_change_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedVehicleSeatChangeRequestLikeCpp] {
-        &self
-            .fixtures
-            .vehicles
-            .represented_vehicle_seat_change_requests_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_vehicle_seat_spell_click_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedVehicleSeatSpellClickRequestLikeCpp] {
-        &self
-            .fixtures
-            .vehicles
-            .represented_vehicle_seat_spell_click_requests_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_vehicle_enter_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedVehicleEnterRequestLikeCpp] {
-        &self
-            .fixtures
-            .vehicles
-            .represented_vehicle_enter_requests_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_activate_taxi_requests_like_cpp(
-        &self,
-    ) -> &[wow_world_core::session::RepresentedActivateTaxiLikeCpp] {
-        &self
-            .fixtures
-            .vehicles
-            .represented_activate_taxi_requests_like_cpp
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_confirm_respec_wipe_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedConfirmRespecWipeLikeCpp] {
-        &self
-            .fixtures
-            .progression
-            .represented_confirm_respec_wipe_requests_like_cpp
-    }
     #[cfg_attr(not(test), allow(unused_variables))]
     pub(crate) fn record_represented_adventure_map_start_quest_like_cpp(
         &mut self,
@@ -129,12 +66,5 @@ impl WorldSession {
         #[cfg(test)]
         self.instances
             .record_represented_adventure_map_start_quest_for_test_like_cpp(request);
-    }
-    #[cfg(test)]
-    pub(crate) fn represented_adventure_map_start_quest_requests_like_cpp(
-        &self,
-    ) -> &[RepresentedAdventureMapStartQuestLikeCpp] {
-        self.instances
-            .represented_adventure_map_start_quest_requests_for_test_like_cpp()
     }
 }

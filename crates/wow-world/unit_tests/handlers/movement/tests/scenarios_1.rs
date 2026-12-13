@@ -7,6 +7,7 @@ use crate::handlers::test_support::session_helpers::{
     player_is_alive, set_player_cheat_god, set_player_gm,
 };
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_13 as s13;
 use wow_world_entities::{
     apply_knock_back_ack_like_cpp,
     apply_movement_side_effects_like_cpp as apply_movement_side_effects_with_generator_like_cpp,
@@ -665,9 +666,9 @@ async fn movement_under_map_applies_cpp_void_damage_and_flag() {
     )
     .await;
 
-    assert_eq!(session.under_map_damage_events_like_cpp().len(), 1);
+    assert_eq!(s13::under_map_damage_events_like_cpp(&session).len(), 1);
     assert_eq!(
-        session.under_map_damage_events_like_cpp()[0].min_height,
+        s13::under_map_damage_events_like_cpp(&session)[0].min_height,
         crate::terrain::DEFAULT_MIN_HEIGHT_LIKE_CPP
     );
     assert_eq!(session_player_health(&session), 0);
@@ -1051,7 +1052,7 @@ fn move_spline_done_taxi_far_teleport_matches_cpp_represented_branch() {
     session.set_player_guid(Some(guid));
     set_player_map_pos(&mut session, 0, wow_core::Position::new(1.0, 2.0, 3.0, 1.0));
     set_taxi_destinations(&mut session, vec![10, 20]);
-    session.set_taxi_node_map_id_like_cpp(20, 1);
+    s13::set_taxi_node_map_id_like_cpp(&mut session, 20, 1);
     set_taxi_flight_state(
         &mut session,
         RepresentedTaxiFlightNodeLikeCpp {

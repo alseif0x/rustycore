@@ -479,7 +479,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
     assert!(set_active_trade_partner(&mut session, Some(partner_guid)));
     s12::set_represented_trade_item_like_cpp_for_test(&mut session, 2, item_guid);
     s11::set_represented_trade_spell_like_cpp_for_test(&mut session, 7418, Some(item_guid));
-    session.set_represented_trade_accepted_like_cpp_for_test(true);
+    s13::set_represented_trade_accepted_like_cpp_for_test(&mut session, true);
     assert_eq!(active_trade_partner(&session), Some(Some(partner_guid)));
     assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
@@ -494,7 +494,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
         Some(item_guid)
     );
     assert_eq!(s11::represented_trade_spell_like_cpp(&session), 7418);
-    assert!(session.represented_trade_accepted_like_cpp());
+    assert!(s13::represented_trade_accepted_like_cpp(&session));
 
     let replacement_partner = ObjectGuid::create_player(1, 5_567);
     let replacement_state = wow_entities::PlayerTradeStateLikeCpp {

@@ -753,7 +753,7 @@ fn first_login_flag_removal_is_not_persisted_like_cpp() {
 
     assert!(wow_world_spell::apply_represented_first_login_flag_if_needed_like_cpp(&mut session));
     assert_eq!(
-        session.represented_at_login_flags_like_cpp() & AT_LOGIN_FIRST_LIKE_CPP,
+        s13::represented_at_login_flags_like_cpp(&session) & AT_LOGIN_FIRST_LIKE_CPP,
         0,
         "C++ CharacterHandler removes AT_LOGIN_FIRST from the in-memory player flags"
     );

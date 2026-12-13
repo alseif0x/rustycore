@@ -15,13 +15,6 @@ impl WorldSession {
         TradeHandlerCxLikeCpp::new(hub, social, inventory, spell_state)
     }
 
-    #[cfg(test)]
-    pub(in crate::session) fn player_trade_state_snapshot_like_cpp(
-        &self,
-    ) -> Option<Option<wow_entities::PlayerTradeStateLikeCpp>> {
-        wow_world_social::player_trade_state_snapshot_like_cpp(&self.core, &self.social)
-    }
-
     pub(crate) fn clear_represented_active_trade_partner_like_cpp(&mut self) -> bool {
         self.trade_handler_cx_like_cpp()
             .clear_represented_active_trade_partner_like_cpp()
@@ -33,35 +26,5 @@ impl WorldSession {
     ) -> bool {
         self.trade_handler_cx_like_cpp()
             .set_represented_trade_accepted_like_cpp_for_command(accepted)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn mutate_player_trade_state_like_cpp<R>(
-        &mut self,
-        mutate: impl FnOnce(&mut Option<wow_entities::PlayerTradeStateLikeCpp>) -> R,
-    ) -> Option<R> {
-        self.trade_handler_cx_like_cpp()
-            .mutate_player_trade_state_like_cpp(mutate)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn represented_active_trade_partner_like_cpp(&self) -> Option<ObjectGuid> {
-        wow_world_social::resolved_represented_active_trade_partner_like_cpp(
-            &self.core,
-            &self.social,
-        )
-        .expect("test Player trade owner must resolve")
-    }
-
-    #[cfg(test)]
-    pub(crate) fn represented_trade_accepted_like_cpp(&self) -> bool {
-        self.player_trade_state_snapshot_like_cpp()
-            .flatten()
-            .is_some_and(|state| state.accepted)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_represented_trade_accepted_like_cpp_for_test(&mut self, accepted: bool) {
-        let _ = self.set_represented_trade_accepted_like_cpp_for_command(accepted);
     }
 }
