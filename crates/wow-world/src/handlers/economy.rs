@@ -5,8 +5,6 @@
 
 //! Auction and trade packet handlers.
 
-mod trade;
-
 #[cfg(test)]
 #[path = "../../unit_tests/handlers/economy/tests/mod.rs"]
 mod tests;

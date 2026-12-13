@@ -138,7 +138,7 @@ async fn leave_group_disband_queues_remote_group_removal_like_cpp() {
     pkt.write_bit(false);
     pkt.flush_bits();
     pkt.reset_read();
-    session.handle_leave_group(pkt).await;
+    leave_group(&mut session, pkt).await;
 
     let command = last_command_rx.try_recv().unwrap();
     let SessionCommand::ApplyGroupRemovalLikeCpp(command) = command else {
@@ -180,7 +180,7 @@ async fn malformed_leave_group_presence_or_index_is_rejected_before_group_mutati
             packet.flush_bits();
         }
         packet.reset_read();
-        session.handle_leave_group(packet).await;
+        leave_group(&mut session, packet).await;
 
         assert_eq!(
             group_registry.get(&group_guid).unwrap().members,
@@ -230,14 +230,16 @@ async fn party_invite_party_index_instance_does_not_use_full_home_group_like_cpp
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite(party_invite_packet(
+    party_invite(
+        &mut session,
+        party_invite_packet(
             target,
             &target_name,
             Some(wow_social::group::GROUP_CATEGORY_INSTANCE_LIKE_CPP),
             0,
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert!(
         pending_invites.get(&target).is_some(),
@@ -279,9 +281,11 @@ async fn party_invite_server_uses_cpp_inviter_values_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0x12))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0x12),
+    )
+    .await;
 
     let invite = recv_dispatched_packet(&target_rx, "target invite packet");
     let mut packet = WorldPacket::from_bytes(&invite);
@@ -351,9 +355,11 @@ async fn party_invite_and_result_route_through_realm_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     let SessionCommand::SendRealmPacketLikeCpp(command) =
         target_command_rx.try_recv().expect("remote realm command")
@@ -403,7 +409,10 @@ async fn party_invite_waits_through_command_backpressure_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::new(GroupRegistry::default()), Arc::clone(&pending));
 
-    let invite = session.handle_party_invite(party_invite_packet(target, &target_name, None, 0));
+    let invite = party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    );
     tokio::pin!(invite);
 
     assert!(
@@ -523,9 +532,11 @@ async fn party_invite_non_leader_rejects_not_leader_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -559,9 +570,11 @@ async fn party_invite_target_already_grouped_sends_already_and_cannot_accept_lik
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -605,9 +618,11 @@ async fn party_invite_raid_with_five_members_is_not_full_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(Arc::clone(&group_registry), Arc::clone(&pending_invites));
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert!(pending_invites.get(&target).is_some());
     assert!(party_invite_can_accept(&recv_dispatched_packet(
@@ -645,9 +660,11 @@ async fn party_invite_rejects_gm_target_like_cpp_default_config() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -678,9 +695,11 @@ async fn party_invite_rejects_cross_faction_like_cpp_default_config() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -720,9 +739,11 @@ async fn party_invite_allows_gm_target_when_cpp_config_enabled() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert!(pending_invites.get(&target).is_some());
     assert!(party_invite_can_accept(&recv_dispatched_packet(
@@ -756,12 +777,12 @@ async fn party_invite_allows_cross_faction_when_cpp_config_enabled() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite_with_policy_like_cpp(
-            party_invite_packet(target, &target_name, None, 0),
-            &policy,
-        )
-        .await;
+    party_invite_with_policy(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+        &policy,
+    )
+    .await;
 
     assert!(pending_invites.get(&target).is_some());
     assert!(party_invite_can_accept(&recv_dispatched_packet(
@@ -797,12 +818,12 @@ async fn party_invite_rejects_low_level_non_friend_like_cpp() {
         Arc::clone(&pending_invites),
     );
 
-    session
-        .handle_party_invite_with_policy_like_cpp(
-            party_invite_packet(target, &target_name, None, 0),
-            &policy,
-        )
-        .await;
+    party_invite_with_policy(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+        &policy,
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),
@@ -841,9 +862,11 @@ async fn party_invite_ignore_port_short_circuits_friend_lookup_like_cpp() {
     );
     session.set_social_persistence_port_like_cpp(port.clone());
 
-    session
-        .handle_party_invite(party_invite_packet(target, &target_name, None, 0))
-        .await;
+    party_invite(
+        &mut session,
+        party_invite_packet(target, &target_name, None, 0),
+    )
+    .await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("party command result")),

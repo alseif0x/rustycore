@@ -173,10 +173,11 @@ fn drain_opcodes(rx: &flume::Receiver<Vec<u8>>) -> Vec<u16> {
 async fn saturated_kick_reconciles_the_target_group_state_like_cpp() {
     let mut fixture = group_reconciliation_fixture_like_cpp(2, true, 2);
 
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(fixture.target, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(fixture.target, None, "bye"),
+    )
+    .await;
 
     // The authority removed the member; the command could not be handed over.
     assert!(
@@ -225,10 +226,11 @@ async fn saturated_kick_reconciles_the_target_group_state_like_cpp() {
 async fn reconciliation_runs_once_per_recorded_obligation_like_cpp() {
     let mut fixture = group_reconciliation_fixture_like_cpp(2, true, 2);
 
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(fixture.target, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(fixture.target, None, "bye"),
+    )
+    .await;
     assert!(wow_world_instances::reconcile_group_state_like_cpp(
         &mut fixture.target_session
     ));
@@ -245,10 +247,11 @@ async fn reconciliation_runs_once_per_recorded_obligation_like_cpp() {
 async fn delivered_removal_after_reconciliation_does_not_publish_twice_like_cpp() {
     let mut fixture = group_reconciliation_fixture_like_cpp(2, true, 2);
 
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(fixture.target, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(fixture.target, None, "bye"),
+    )
+    .await;
     assert!(wow_world_instances::reconcile_group_state_like_cpp(
         &mut fixture.target_session
     ));
@@ -287,10 +290,11 @@ async fn saturated_disband_reconciles_the_remaining_member_like_cpp() {
 
     // C++ `Group::RemoveMember` disbands below the two-member threshold
     // (`Group.cpp:660-663`), which reaches every connected member.
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(fixture.target, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(fixture.target, None, "bye"),
+    )
+    .await;
 
     assert!(fixture.group_registry.get(&fixture.group_guid).is_none());
     assert!(
@@ -476,10 +480,11 @@ async fn unaddressable_target_records_the_group_obligation_like_cpp() {
     let mut fixture = group_reconciliation_fixture_like_cpp(4, false, 2);
     let absent = ObjectGuid::create_player(1, 9_001);
 
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(absent, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(absent, None, "bye"),
+    )
+    .await;
 
     // The kick is rejected by the authority (not a member), so nothing is
     // recorded for a player that never belonged to the group.
@@ -497,10 +502,11 @@ async fn unaddressable_target_records_the_group_obligation_like_cpp() {
             .expect("connected target")
             .registration,
     );
-    fixture
-        .leader_session
-        .handle_party_uninvite(party_uninvite_packet(fixture.target, None, "bye"))
-        .await;
+    party_uninvite(
+        &mut fixture.leader_session,
+        party_uninvite_packet(fixture.target, None, "bye"),
+    )
+    .await;
     assert!(
         fixture
             .player_registry

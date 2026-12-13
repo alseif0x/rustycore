@@ -33,9 +33,7 @@ async fn can_duel_uses_mounted_spell_when_source_is_mounted_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     set_player_mounted(&mut session, true);
 
-    session
-        .handle_can_duel(can_duel_packet(target_guid, false))
-        .await;
+    can_duel(&mut session, can_duel_packet(target_guid, false)).await;
 
     assert_eq!(
         session.represented_can_duel_spell_casts_like_cpp(),

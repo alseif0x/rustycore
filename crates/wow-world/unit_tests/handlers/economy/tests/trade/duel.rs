@@ -11,9 +11,7 @@ async fn can_duel_missing_target_is_noop_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&canonical));
     let target_guid = ObjectGuid::create_player(1, 88);
 
-    session
-        .handle_can_duel(can_duel_packet(target_guid, false))
-        .await;
+    can_duel(&mut session, can_duel_packet(target_guid, false)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -37,9 +35,7 @@ async fn can_duel_allows_target_without_duel_and_records_spell_like_cpp() {
     );
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
-    session
-        .handle_can_duel(can_duel_packet(target_guid, true))
-        .await;
+    can_duel(&mut session, can_duel_packet(target_guid, true)).await;
 
     let bytes = send_rx.try_recv().expect("can duel result");
     let mut packet = WorldPacket::from_bytes(&bytes);
@@ -92,9 +88,7 @@ async fn can_duel_rejects_target_with_any_duel_info_like_cpp() {
     }
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
-    session
-        .handle_can_duel(can_duel_packet(target_guid, false))
-        .await;
+    can_duel(&mut session, can_duel_packet(target_guid, false)).await;
 
     let bytes = send_rx.try_recv().expect("can duel result");
     let mut packet = WorldPacket::from_bytes(&bytes);
@@ -165,9 +159,11 @@ async fn duel_response_accepts_challenged_duel_and_sends_countdown_like_cpp() {
     );
     source_session.set_player_registry(registry);
 
-    source_session
-        .handle_duel_response(duel_response_packet(arbiter_guid, true, false))
-        .await;
+    duel_response(
+        &mut source_session,
+        duel_response_packet(arbiter_guid, true, false),
+    )
+    .await;
     partner_session
         .process_represented_session_commands_like_cpp()
         .await;
@@ -251,9 +247,11 @@ async fn duel_response_wrong_arbiter_is_noop_like_cpp() {
     session.set_canonical_map_manager(canonical);
     set_duel_arbiter(&mut session, Some(arbiter_guid));
 
-    session
-        .handle_duel_response(duel_response_packet(wrong_arbiter, true, false))
-        .await;
+    duel_response(
+        &mut session,
+        duel_response_packet(wrong_arbiter, true, false),
+    )
+    .await;
 
     assert!(session.represented_duel_accepts_like_cpp().is_empty());
     assert!(send_rx.try_recv().is_err());
@@ -301,9 +299,11 @@ async fn duel_response_cancel_interrupts_challenged_duel_like_cpp() {
     session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(Arc::clone(&canonical));
 
-    session
-        .handle_duel_response(duel_response_packet(arbiter_guid, false, false))
-        .await;
+    duel_response(
+        &mut session,
+        duel_response_packet(arbiter_guid, false, false),
+    )
+    .await;
 
     assert_eq!(
         session.represented_duel_cancels_like_cpp(),
@@ -372,9 +372,7 @@ async fn duel_response_forfeit_records_surrender_spell_like_cpp() {
     session.set_player_map_position_like_cpp(571, Position::new(1.0, 2.0, 3.0, 0.0));
     session.set_canonical_map_manager(canonical);
 
-    session
-        .handle_duel_response(duel_response_packet(arbiter_guid, true, true))
-        .await;
+    duel_response(&mut session, duel_response_packet(arbiter_guid, true, true)).await;
 
     assert_eq!(
         session.represented_duel_cancels_like_cpp(),

@@ -374,7 +374,7 @@ async fn leave_group_triggers_visible_spellclick_refresh_like_cpp() {
     pkt.write_bit(false);
     pkt.flush_bits();
     pkt.reset_read();
-    session.handle_leave_group(pkt).await;
+    leave_group(&mut session, pkt).await;
 
     assert_eq!(session.social.group_guid_for_test_like_cpp(), None);
     let packets = drain_server_packet_bytes(&send_rx);

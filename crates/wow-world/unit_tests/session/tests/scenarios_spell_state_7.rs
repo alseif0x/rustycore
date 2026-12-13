@@ -534,7 +534,7 @@ async fn generic_owned_aura_cancel_removes_single_effect_row_like_cpp() {
     .expect("single represented generic apply-aura effect row should execute");
     let _ = drain_server_opcodes(&send_rx);
 
-    let removed = session.remove_represented_cancelable_owned_aura_like_cpp(spell_id, player_guid);
+    let removed = remove_cancelable_owned_aura(&mut session, spell_id, player_guid);
 
     assert_eq!(removed, 1);
     assert!(
@@ -600,7 +600,7 @@ async fn generic_owned_aura_cancel_preserves_passive_spell_like_cpp() {
     .expect("single represented generic apply-aura effect row should execute");
     let _ = drain_server_opcodes(&send_rx);
 
-    let removed = session.remove_represented_cancelable_owned_aura_like_cpp(spell_id, player_guid);
+    let removed = remove_cancelable_owned_aura(&mut session, spell_id, player_guid);
 
     assert_eq!(removed, 0);
     assert!(

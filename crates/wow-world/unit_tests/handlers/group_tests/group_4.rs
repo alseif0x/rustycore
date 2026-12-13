@@ -30,9 +30,11 @@ async fn silence_party_talker_assistant_allowed_but_regular_member_rejected_like
     assistant_session
         .set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    assistant_session
-        .handle_silence_party_talker(silence_party_talker_packet(target, false))
-        .await;
+    silence_party_talker(
+        &mut assistant_session,
+        silence_party_talker_packet(target, false),
+    )
+    .await;
     assert_eq!(
         assistant_session
             .represented_silence_party_talker_like_cpp()
@@ -48,9 +50,11 @@ async fn silence_party_talker_assistant_allowed_but_regular_member_rejected_like
         .set_group_guid_for_test_like_cpp(Some(group_guid));
     regular_session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    regular_session
-        .handle_silence_party_talker(silence_party_talker_packet(target, true))
-        .await;
+    silence_party_talker(
+        &mut regular_session,
+        silence_party_talker_packet(target, true),
+    )
+    .await;
     assert!(
         regular_session
             .represented_silence_party_talker_like_cpp()
@@ -68,9 +72,7 @@ async fn silence_party_talker_without_group_is_noop_like_cpp() {
         Arc::new(PendingInvites::default()),
     );
 
-    session
-        .handle_silence_party_talker(silence_party_talker_packet(target, true))
-        .await;
+    silence_party_talker(&mut session, silence_party_talker_packet(target, true)).await;
 
     assert!(send_rx.try_recv().is_err());
     assert!(
@@ -112,9 +114,11 @@ async fn set_assistant_leader_leader_marks_and_unmarks_member_with_party_update_
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_assistant_leader(set_assistant_leader_packet(member, true, Some(0)))
-        .await;
+    set_assistant_leader(
+        &mut session,
+        set_assistant_leader_packet(member, true, Some(0)),
+    )
+    .await;
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -138,9 +142,11 @@ async fn set_assistant_leader_leader_marks_and_unmarks_member_with_party_update_
         ServerOpcodes::PartyUpdate as u16
     );
 
-    session
-        .handle_set_assistant_leader(set_assistant_leader_packet(member, false, None))
-        .await;
+    set_assistant_leader(
+        &mut session,
+        set_assistant_leader_packet(member, false, None),
+    )
+    .await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -189,9 +195,7 @@ async fn set_party_leader_leader_changes_to_connected_member_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_leader(set_party_leader_packet(member, Some(0)))
-        .await;
+    set_party_leader(&mut session, set_party_leader_packet(member, Some(0))).await;
 
     assert!(send_rx.try_recv().is_err());
     let group = group_registry.get(&group_guid).unwrap();
@@ -258,17 +262,13 @@ async fn set_party_leader_rejects_non_leader_and_disconnected_target_like_cpp() 
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_party_leader(set_party_leader_packet(target, None))
-        .await;
+    set_party_leader(&mut session, set_party_leader_packet(target, None)).await;
     assert_eq!(group_registry.get(&group_guid).unwrap().leader_guid, leader);
     assert!(leader_rx.try_recv().is_err());
     assert!(member_rx.try_recv().is_err());
 
     session.set_player_guid(Some(leader));
-    session
-        .handle_set_party_leader(set_party_leader_packet(target, None))
-        .await;
+    set_party_leader(&mut session, set_party_leader_packet(target, None)).await;
     assert_eq!(group_registry.get(&group_guid).unwrap().leader_guid, leader);
     assert!(leader_rx.try_recv().is_err());
     assert!(member_rx.try_recv().is_err());
@@ -300,9 +300,11 @@ async fn set_assistant_leader_non_raid_or_missing_target_noops_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_assistant_leader(set_assistant_leader_packet(member, true, None))
-        .await;
+    set_assistant_leader(
+        &mut session,
+        set_assistant_leader_packet(member, true, None),
+    )
+    .await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -316,9 +318,11 @@ async fn set_assistant_leader_non_raid_or_missing_target_noops_like_cpp() {
     group_registry
         .convert_group_like_cpp(group_guid, leader, true)
         .unwrap();
-    session
-        .handle_set_assistant_leader(set_assistant_leader_packet(missing, true, None))
-        .await;
+    set_assistant_leader(
+        &mut session,
+        set_assistant_leader_packet(missing, true, None),
+    )
+    .await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -368,9 +372,7 @@ async fn swap_sub_groups_leader_swaps_members_and_fans_out_update_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_swap_sub_groups(swap_sub_groups_packet(first, second, Some(0)))
-        .await;
+    swap_sub_groups(&mut session, swap_sub_groups_packet(first, second, Some(0))).await;
 
     assert!(send_rx.try_recv().is_err());
     let group = group_registry.get(&group_guid).unwrap();
@@ -438,9 +440,7 @@ async fn swap_sub_groups_assistant_allowed_but_regular_member_rejected_like_cpp(
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_swap_sub_groups(swap_sub_groups_packet(first, second, None))
-        .await;
+    swap_sub_groups(&mut session, swap_sub_groups_packet(first, second, None)).await;
     assert_eq!(
         group_registry
             .get(&group_guid)
@@ -468,9 +468,7 @@ async fn swap_sub_groups_assistant_allowed_but_regular_member_rejected_like_cpp(
         )
         .unwrap();
 
-    session
-        .handle_swap_sub_groups(swap_sub_groups_packet(first, second, None))
-        .await;
+    swap_sub_groups(&mut session, swap_sub_groups_packet(first, second, None)).await;
 
     assert_eq!(
         group_registry
@@ -529,12 +527,8 @@ async fn swap_sub_groups_missing_or_same_subgroup_does_not_fanout_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_swap_sub_groups(swap_sub_groups_packet(first, missing, None))
-        .await;
-    session
-        .handle_swap_sub_groups(swap_sub_groups_packet(first, second, None))
-        .await;
+    swap_sub_groups(&mut session, swap_sub_groups_packet(first, missing, None)).await;
+    swap_sub_groups(&mut session, swap_sub_groups_packet(first, second, None)).await;
 
     let group = group_registry.get(&group_guid).unwrap();
     assert_eq!(group.member_group_like_cpp(first), 0);
@@ -549,9 +543,7 @@ async fn low_level_raid1_is_noop_preserves_state_like_cpp() {
     session.set_player_guid(Some(guid));
     session.loot.set_pass_on_group_loot_for_test_like_cpp(false);
 
-    session
-        .handle_low_level_raid1(low_level_raid_packet())
-        .await;
+    low_level_raid1(&mut session, low_level_raid_packet()).await;
 
     assert!(!session.loot.pass_on_group_loot_for_test_like_cpp());
     assert!(session.social.group_guid_for_test_like_cpp().is_none());
@@ -564,9 +556,7 @@ async fn low_level_raid2_is_noop_preserves_state_like_cpp() {
     session.set_player_guid(Some(guid));
     session.loot.set_pass_on_group_loot_for_test_like_cpp(false);
 
-    session
-        .handle_low_level_raid2(low_level_raid_packet())
-        .await;
+    low_level_raid2(&mut session, low_level_raid_packet()).await;
 
     assert!(!session.loot.pass_on_group_loot_for_test_like_cpp());
     assert!(session.social.group_guid_for_test_like_cpp().is_none());
@@ -578,9 +568,7 @@ async fn minimap_ping_without_group_returns_silently_like_cpp() {
     let guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(guid));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(10.0, 20.0, None))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(10.0, 20.0, None)).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -612,9 +600,7 @@ async fn minimap_ping_party_index_none_keeps_home_fanout_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(3.0, 4.0, None))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(3.0, 4.0, None)).await;
 
     assert!(
         sender_rx.try_recv().is_err(),
@@ -670,9 +656,7 @@ async fn minimap_ping_stale_cache_does_not_fanout_to_other_group() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(10.0, 20.0, None))
-        .await;
+    minimap_ping(&mut session, minimap_ping_packet(10.0, 20.0, None)).await;
 
     // Stale group member must NOT receive the ping.
     assert!(
@@ -737,9 +721,7 @@ async fn ready_check_stale_cache_uses_real_group_for_mutation_and_fanout() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_do_ready_check(do_ready_check_packet(None))
-        .await;
+    do_ready_check(&mut session, do_ready_check_packet(None)).await;
 
     // Stale group member must NOT receive anything.
     assert!(

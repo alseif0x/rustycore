@@ -15,9 +15,7 @@ async fn cancel_channelling_no_aura_cancel_spell_preserves_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_channelling(cancel_channelling_packet(12_345, 40))
-        .await;
+    cancel_channelling(&mut session, cancel_channelling_packet(12_345, 40)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -37,9 +35,7 @@ async fn cancel_aura_without_matching_represented_aura_stays_silent_like_cpp() {
     let (mut session, send_rx) = make_session();
     let caster_guid = ObjectGuid::create_player(1, 42);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, caster_guid))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, caster_guid)).await;
 
     assert!(send_rx.is_empty());
 }
@@ -54,9 +50,7 @@ async fn cancel_aura_channeled_spell_interrupts_matching_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, ObjectGuid::EMPTY))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, ObjectGuid::EMPTY)).await;
 
     assert_eq!(canonical_channeled_spell_id(&mut session), None);
     assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
@@ -73,9 +67,7 @@ async fn cancel_aura_channeled_mismatched_current_spell_preserves_channel_like_c
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(67_890, ObjectGuid::EMPTY))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(67_890, ObjectGuid::EMPTY)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -101,9 +93,7 @@ async fn cancel_aura_channeled_no_aura_cancel_preserves_channel_like_cpp() {
     install_active_spell_cast(&mut session, 12_345, cast_id);
     let spell = install_canonical_channeled_spell(&mut session, player_guid, 12_345);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, ObjectGuid::EMPTY))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, ObjectGuid::EMPTY)).await;
 
     assert_eq!(
         canonical_channeled_spell_id(&mut session),
@@ -135,9 +125,7 @@ async fn cancel_growth_aura_removes_represented_mod_scale_like_cpp() {
         })
     );
 
-    session
-        .handle_cancel_growth_aura(WorldPacket::new_empty())
-        .await;
+    cancel_growth_aura(&mut session, WorldPacket::new_empty()).await;
 
     assert!(
         !session.fixtures.auras.visible_auras.values().any(|aura| {
@@ -157,9 +145,7 @@ async fn cancel_growth_aura_no_aura_cancel_preserves_mod_scale_like_cpp() {
         .expect("represented no-aura-cancel mod-scale aura should apply");
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_cancel_growth_aura(WorldPacket::new_empty())
-        .await;
+    cancel_growth_aura(&mut session, WorldPacket::new_empty()).await;
 
     assert!(
         session.fixtures.auras.visible_auras.values().any(|aura| {
@@ -231,9 +217,7 @@ async fn pet_cancel_aura_removes_owned_pet_aura_like_cpp() {
     set_canonical_player_pet_guid(&canonical, player_guid, pet_guid);
     add_canonical_test_pet_on_map(&canonical, player_guid, pet_guid, spell_id, true);
 
-    session
-        .handle_pet_cancel_aura(pet_cancel_aura_packet(pet_guid, spell_id))
-        .await;
+    pet_cancel_aura(&mut session, pet_cancel_aura_packet(pet_guid, spell_id)).await;
 
     assert!(!canonical_pet_has_applied_aura(&canonical, pet_guid, aura));
     assert!(send_rx.is_empty());
@@ -251,9 +235,7 @@ async fn pet_cancel_aura_missing_spellinfo_preserves_pet_aura_like_cpp() {
     set_canonical_player_pet_guid(&canonical, player_guid, pet_guid);
     add_canonical_test_pet_on_map(&canonical, player_guid, pet_guid, spell_id, true);
 
-    session
-        .handle_pet_cancel_aura(pet_cancel_aura_packet(pet_guid, spell_id))
-        .await;
+    pet_cancel_aura(&mut session, pet_cancel_aura_packet(pet_guid, spell_id)).await;
 
     assert!(canonical_pet_has_applied_aura(&canonical, pet_guid, aura));
     assert!(send_rx.is_empty());
@@ -271,9 +253,7 @@ async fn pet_cancel_aura_non_owned_pet_preserves_aura_like_cpp() {
     session.set_spell_store(basic_spell_store([spell_id as i32]));
     add_canonical_test_pet_on_map(&canonical, other_player_guid, pet_guid, spell_id, true);
 
-    session
-        .handle_pet_cancel_aura(pet_cancel_aura_packet(pet_guid, spell_id))
-        .await;
+    pet_cancel_aura(&mut session, pet_cancel_aura_packet(pet_guid, spell_id)).await;
 
     assert!(canonical_pet_has_applied_aura(&canonical, pet_guid, aura));
     assert!(send_rx.is_empty());
@@ -291,9 +271,7 @@ async fn pet_cancel_aura_dead_pet_sends_feedback_and_preserves_aura_like_cpp() {
     set_canonical_player_pet_guid(&canonical, player_guid, pet_guid);
     add_canonical_test_pet_on_map(&canonical, player_guid, pet_guid, spell_id, false);
 
-    session
-        .handle_pet_cancel_aura(pet_cancel_aura_packet(pet_guid, spell_id))
-        .await;
+    pet_cancel_aura(&mut session, pet_cancel_aura_packet(pet_guid, spell_id)).await;
 
     assert!(canonical_pet_has_applied_aura(&canonical, pet_guid, aura));
     let bytes = send_rx.try_recv().expect("pet action feedback");
@@ -340,9 +318,11 @@ async fn pet_cancel_aura_removes_charmed_creature_aura_like_cpp() {
         creature.unit_mut().subsystems_mut().auras.add_applied(aura);
     }
 
-    session
-        .handle_pet_cancel_aura(pet_cancel_aura_packet(creature_guid, spell_id))
-        .await;
+    pet_cancel_aura(
+        &mut session,
+        pet_cancel_aura_packet(creature_guid, spell_id),
+    )
+    .await;
 
     assert!(!canonical_creature_has_applied_aura(
         &canonical,

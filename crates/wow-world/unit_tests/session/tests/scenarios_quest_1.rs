@@ -407,7 +407,7 @@ fn represented_request_vehicle_exit_accepts_control_seat_like_cpp() {
     session.set_player_registry(Arc::clone(&registry));
     session.register_in_player_registry();
 
-    assert!(session.represented_request_vehicle_exit_like_cpp());
+    assert!(req_vehicle_exit(&mut session));
 
     let info = registry.party_member(guid).expect("registered player");
     assert!(!info.in_vehicle);
@@ -417,7 +417,7 @@ fn represented_request_vehicle_exit_accepts_control_seat_like_cpp() {
 fn represented_adjacent_vehicle_seat_request_records_cpp_change_seat_plan() {
     let (mut session, _, _) = make_session();
 
-    assert!(!session.represented_request_adjacent_vehicle_seat_like_cpp(false));
+    assert!(!req_adjacent_vehicle_seat(&mut session, false));
     assert!(
         session
             .represented_vehicle_seat_change_requests_like_cpp()
@@ -426,7 +426,7 @@ fn represented_adjacent_vehicle_seat_request_records_cpp_change_seat_plan() {
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_ATTACK);
-    assert!(!session.represented_request_adjacent_vehicle_seat_like_cpp(true));
+    assert!(!req_adjacent_vehicle_seat(&mut session, true));
     assert!(
         session
             .represented_vehicle_seat_change_requests_like_cpp()
@@ -435,8 +435,8 @@ fn represented_adjacent_vehicle_seat_request_records_cpp_change_seat_plan() {
 
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_SWITCH);
-    assert!(session.represented_request_adjacent_vehicle_seat_like_cpp(false));
-    assert!(session.represented_request_adjacent_vehicle_seat_like_cpp(true));
+    assert!(req_adjacent_vehicle_seat(&mut session, false));
+    assert!(req_adjacent_vehicle_seat(&mut session, true));
     assert_eq!(
         session.represented_vehicle_seat_change_requests_like_cpp(),
         &[
@@ -457,12 +457,8 @@ async fn request_vehicle_prev_next_handlers_record_represented_change_seat_like_
     session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp =
         Some(wow_data::VEHICLE_SEAT_FLAG_CAN_SWITCH);
 
-    session
-        .handle_request_vehicle_prev_seat(wow_packet::packets::vehicle::RequestVehiclePrevSeat)
-        .await;
-    session
-        .handle_request_vehicle_next_seat(wow_packet::packets::vehicle::RequestVehicleNextSeat)
-        .await;
+    req_vehicle_prev_seat(&mut session).await;
+    req_vehicle_next_seat(&mut session).await;
 
     assert_eq!(
         session.represented_vehicle_seat_change_requests_like_cpp(),
@@ -494,7 +490,7 @@ fn represented_request_vehicle_exit_rejects_non_exit_seat_like_cpp() {
     session.set_player_registry(Arc::clone(&registry));
     session.register_in_player_registry();
 
-    assert!(!session.represented_request_vehicle_exit_like_cpp());
+    assert!(!req_vehicle_exit(&mut session));
 
     assert_eq!(
         session.fixtures.vehicles.player_vehicle_seat_flags_like_cpp,

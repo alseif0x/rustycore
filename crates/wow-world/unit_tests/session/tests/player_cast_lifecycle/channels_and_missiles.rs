@@ -334,7 +334,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     cancel_bytes.extend_from_slice(&CHANNEL_SPELL_ID.to_le_bytes());
     cancel_bytes.extend_from_slice(&0_i32.to_le_bytes());
     let cancel_pkt = wow_packet::WorldPacket::from_bytes(&cancel_bytes);
-    session.handle_cancel_channelling(cancel_pkt).await;
+    cancel_channelling(&mut session, cancel_pkt).await;
     let cancel_frames = drain_frames(&send_rx);
     let cancel_updates = find_opcode_frames(&cancel_frames, ServerOpcodes::SpellChannelUpdate);
     assert_eq!(cancel_updates.len(), 1);
@@ -564,7 +564,7 @@ async fn damage_pushback_and_interruption_on_casts_and_channels() {
         DamagePushbackOutcomeLikeCpp::Noop
     );
     // Cancel active cast & remove resistance aura
-    session.cancel_client_cast_request_like_cpp(Some(MISSILE_SPELL_ID));
+    cancel_client_cast_req(&mut session, Some(MISSILE_SPELL_ID));
     {
         let mut manager = canonical.lock().unwrap();
         let player = manager

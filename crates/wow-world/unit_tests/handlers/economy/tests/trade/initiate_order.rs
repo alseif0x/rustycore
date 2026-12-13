@@ -64,9 +64,7 @@ async fn run(
     } else {
         pair.partner_guid
     };
-    pair.source
-        .handle_initiate_trade_with_policy(initiate_trade_packet(target), policy)
-        .await;
+    initiate_trade_with_policy(&mut pair.source, initiate_trade_packet(target), policy).await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -121,8 +119,7 @@ async fn own_state_refusals_like_cpp() {
         let mut pair = trade_pair_like_cpp(NEAR(), 1, 10, false);
         pair.source.lifecycle.set_player_logout_like_cpp(true);
         let target = pair.partner_guid;
-        pair.source
-            .handle_initiate_trade_with_policy(initiate_trade_packet(target), default())
+        initiate_trade_with_policy(&mut pair.source, initiate_trade_packet(target), default())
             .await;
         let source: Vec<Vec<u8>> = pair.source_rx.try_iter().collect();
         (source, opened(&pair.partner), ())
@@ -267,15 +264,15 @@ async fn level_gate_notification_goes_to_the_realm_connection_like_cpp() {
     let (realm_tx, realm_rx) = flume::bounded(8);
     pair.source.install_realm_send_channel_for_test(realm_tx);
     let target = pair.partner_guid;
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(target),
-            TradePolicyLikeCpp {
-                trade_level_req: 20,
-                allow_two_side_trade: false,
-            },
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(target),
+        TradePolicyLikeCpp {
+            trade_level_req: 20,
+            allow_two_side_trade: false,
+        },
+    )
+    .await;
     let realm: Vec<Vec<u8>> = realm_rx.try_iter().collect();
     let instance: Vec<Vec<u8>> = pair.source_rx.try_iter().collect();
     assert_eq!(realm.len(), 1);
@@ -291,12 +288,12 @@ async fn level_gate_notification_goes_to_the_realm_connection_like_cpp() {
 async fn logout_retirement_cancels_the_open_trade_and_refuses_new_ones_like_cpp() {
     let mut pair = trade_pair_like_cpp(NEAR(), 1, 10, false);
     let target_guid = pair.partner_guid;
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(target_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(target_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -337,12 +334,12 @@ async fn target_in_logout_countdown_is_logging_out_until_it_cancels_like_cpp() {
     let _ = pair.partner_rx.try_iter().count();
 
     let target_guid = pair.partner_guid;
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(target_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(target_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     let source: Vec<Vec<u8>> = pair.source_rx.try_iter().collect();
     assert_eq!(
         status_of(&source[0]),
@@ -357,12 +354,12 @@ async fn target_in_logout_countdown_is_logging_out_until_it_cancels_like_cpp() {
             .handle_logout_cancel()
             .await
     );
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(target_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(target_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     pair.partner
         .process_represented_session_commands_like_cpp()
         .await;
@@ -405,11 +402,11 @@ async fn refused_logout_rerequest_clears_the_logging_out_mark_like_cpp() {
     let _ = pair.partner_rx.try_iter().count();
 
     let target_guid = pair.partner_guid;
-    pair.source
-        .handle_initiate_trade_with_policy(
-            initiate_trade_packet(target_guid),
-            TradePolicyLikeCpp::default(),
-        )
-        .await;
+    initiate_trade_with_policy(
+        &mut pair.source,
+        initiate_trade_packet(target_guid),
+        TradePolicyLikeCpp::default(),
+    )
+    .await;
     assert!(opened(&pair.partner), "no longer TARGET_LOGGING_OUT");
 }

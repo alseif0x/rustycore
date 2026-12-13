@@ -15,9 +15,7 @@ async fn lfg_uninvite_in_combat_returns_code_without_removal_like_cpp() {
         lfg_uninvite_session_like_cpp(group, sender);
     session.fixtures.combat.in_combat = true;
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("in combat result")),
@@ -59,9 +57,7 @@ async fn lfg_uninvite_member_in_combat_returns_code_without_removal_like_cpp() {
     session.set_player_registry(Arc::clone(&player_registry));
     assert!(!session.fixtures.combat.in_combat);
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert_eq!(
         party_command_result_code(&send_rx.try_recv().expect("in combat result")),
@@ -93,9 +89,7 @@ async fn lfg_uninvite_member_in_combat_on_another_map_passes_gate_like_cpp() {
     player_registry.register_or_replace(target, target_info, Default::default());
     session.set_player_registry(Arc::clone(&player_registry));
 
-    session
-        .handle_party_uninvite(party_uninvite_packet(target, None, "boot"))
-        .await;
+    party_uninvite(&mut session, party_uninvite_packet(target, None, "boot")).await;
 
     assert!(
         send_rx.try_recv().is_err(),

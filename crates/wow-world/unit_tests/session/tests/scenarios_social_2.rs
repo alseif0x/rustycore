@@ -236,7 +236,7 @@ fn represented_request_vehicle_exit_clears_party_vehicle_state_like_cpp() {
     session.set_player_registry(Arc::clone(&registry));
     session.register_in_player_registry();
 
-    assert!(session.represented_request_vehicle_exit_like_cpp());
+    assert!(req_vehicle_exit(&mut session));
 
     assert!(
         session

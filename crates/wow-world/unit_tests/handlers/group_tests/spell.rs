@@ -38,9 +38,7 @@ async fn set_role_group_broadcasts_old_new_and_updates_existing_target_like_cpp(
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_role(set_role_packet(member, 4, None))
-        .await;
+    set_role(&mut session, set_role_packet(member, 4, None)).await;
 
     let leader_sent = leader_rx.try_recv().expect("leader fanout");
     let member_sent = member_rx.try_recv().expect("member fanout");
@@ -100,9 +98,7 @@ async fn set_role_absent_target_broadcasts_but_does_not_mutate_like_cpp() {
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry.clone(), Arc::new(PendingInvites::default()));
 
-    session
-        .handle_set_role(set_role_packet(absent, 4, None))
-        .await;
+    set_role(&mut session, set_role_packet(absent, 4, None)).await;
 
     let sent = leader_rx.try_recv().expect("broadcast for absent target");
     let mut pkt = WorldPacket::from_bytes(&sent);
@@ -152,9 +148,7 @@ async fn random_roll_with_group_broadcasts_to_all_members_including_sender_like_
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_random_roll(random_roll_packet(1, 100, Some(0)))
-        .await;
+    random_roll(&mut session, random_roll_packet(1, 100, Some(0))).await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -199,9 +193,11 @@ async fn minimap_ping_with_group_broadcasts_to_other_members_excluding_sender_li
     session.set_player_registry(player_registry);
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
 
-    session
-        .handle_minimap_ping(minimap_ping_packet(123.456, -789.012, Some(0)))
-        .await;
+    minimap_ping(
+        &mut session,
+        minimap_ping_packet(123.456, -789.012, Some(0)),
+    )
+    .await;
 
     // Sender should NOT receive the ping (C++ BroadcastPacket excludes sender).
     assert!(

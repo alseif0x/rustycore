@@ -31,9 +31,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
     );
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, caster_guid))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, caster_guid)).await;
 
     assert!(!player_mounted(&session));
     assert!(
@@ -71,9 +69,7 @@ async fn cancel_aura_no_aura_cancel_spell_preserves_represented_mount_like_cpp()
     );
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, caster_guid))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, caster_guid)).await;
 
     assert!(player_mounted(&session));
     assert!(
@@ -111,9 +107,7 @@ async fn cancel_aura_preserves_represented_mount_from_other_caster_like_cpp() {
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
     );
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, other_caster_guid))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, other_caster_guid)).await;
 
     assert!(player_mounted(&session));
     assert!(
@@ -149,9 +143,7 @@ async fn cancel_aura_empty_caster_matches_represented_mount_like_cpp() {
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
     );
 
-    session
-        .handle_cancel_aura(cancel_aura_packet(12_345, ObjectGuid::EMPTY))
-        .await;
+    cancel_aura(&mut session, cancel_aura_packet(12_345, ObjectGuid::EMPTY)).await;
 
     assert!(!player_mounted(&session));
     assert!(
@@ -188,9 +180,7 @@ async fn cancel_mount_aura_no_aura_cancel_spell_preserves_mount_like_cpp() {
     );
     let _ = drain_server_opcodes(&send_rx);
 
-    session
-        .handle_cancel_mount_aura(WorldPacket::new_empty())
-        .await;
+    cancel_mount_aura(&mut session, WorldPacket::new_empty()).await;
 
     assert!(player_mounted(&session));
     assert!(
