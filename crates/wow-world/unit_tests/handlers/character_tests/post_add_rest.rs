@@ -1,4 +1,10 @@
+use super::sickness_loading::{
+    SICKNESS_SPELL_ID, canonical_aura_session, capture_player_save_request, sickness_catalog_info,
+    sickness_effect, sickness_rows, spell_info,
+};
 use super::*;
+use std::sync::Arc;
+use wow_core::guid::HighGuid;
 
 #[test]
 fn same_area_sanctuary_uses_known_catalog_and_publishes_only_native_map_values() {
@@ -226,4 +232,231 @@ async fn cancelled_post_add_retains_rest_update_through_reentry() {
     );
     assert!(!send_resting_flag_update(&session));
     std::fs::remove_dir(terrain_dir).unwrap();
+}
+
+#[test]
+fn aura_restore_matches_raw_caster_and_item_keys_and_scopes_recalculation() {
+    let sickness = sickness_catalog_info();
+    let buff_id = 90_010;
+    let non_selected_buff = spell_info(
+        buff_id,
+        vec![sickness_effect(
+            0,
+            wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_DONE,
+            -30,
+            127,
+        )],
+    );
+    let (mut session, player_guid, _) =
+        canonical_aura_session([sickness, non_selected_buff], 15_007);
+    let item_guid = ObjectGuid::create_world_object(HighGuid::Item, 0, 1, 571, 0, 1, 800);
+    let raw_empty_caster_row = crate::session::CharacterAuraRowLikeCpp {
+        caster_guid: ObjectGuid::EMPTY,
+        item_guid,
+        spell_id: buff_id as u32,
+        effect_mask: 1,
+        recalculate_mask: 0,
+        difficulty: 0,
+        stack_count: 1,
+        max_duration_ms: -1,
+        remain_time_ms: -1,
+        remain_charges: 0,
+        cast_item_id: 1234,
+        cast_item_level: 40,
+    };
+    let selected_scope_row = crate::session::CharacterAuraRowLikeCpp {
+        caster_guid: player_guid,
+        item_guid: ObjectGuid::EMPTY,
+        spell_id: buff_id as u32,
+        effect_mask: 1,
+        recalculate_mask: 1,
+        difficulty: 0,
+        stack_count: 1,
+        max_duration_ms: -1,
+        remain_time_ms: -1,
+        remain_charges: 0,
+        cast_item_id: 0,
+        cast_item_level: -1,
+    };
+    let effect = |caster_guid, item_guid, amount, base_amount| {
+        crate::session::CharacterAuraEffectRowLikeCpp {
+            caster_guid,
+            item_guid,
+            spell_id: buff_id as u32,
+            effect_mask: 1,
+            effect_index: 0,
+            amount,
+            base_amount,
+        }
+    };
+
+    assert_eq!(
+        load_char_auras(
+            &mut session,
+            [raw_empty_caster_row, selected_scope_row],
+            [
+                effect(ObjectGuid::EMPTY, item_guid, 17, -76),
+                effect(ObjectGuid::EMPTY, ObjectGuid::EMPTY, 777, -99),
+                effect(player_guid, item_guid, 888, -99),
+                effect(player_guid, ObjectGuid::EMPTY, 33, -44),
+            ],
+            0,
+        ),
+        2
+    );
+
+    let (raw_caster_aura, scoped_recalc_aura, metadata) = crate::session::hub_ref(&session)
+        .core
+        .with_owned_player_like_cpp(|player| {
+            let auras = &player.unit().subsystems().auras;
+            let raw_caster_aura = auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|aura| aura.caster_guid.is_empty())
+                .expect("empty C++ caster GUID is preserved")
+                .clone();
+            let scoped_recalc_aura = auras
+                .runtime_applications_like_cpp()
+                .values()
+                .find(|aura| aura.caster_guid == player_guid)
+                .expect("self-cast non-selected buff")
+                .clone();
+            let metadata = auras
+                .aura_persistence_metadata(raw_caster_aura.slot)
+                .expect("loaded item provenance")
+                .clone();
+            (raw_caster_aura, scoped_recalc_aura, metadata)
+        })
+        .expect("canonical Player owner");
+    assert_eq!(raw_caster_aura.caster_guid, ObjectGuid::EMPTY);
+    assert_eq!(raw_caster_aura.aura_flags & 0x1, 0);
+    assert_eq!(raw_caster_aura.represented_effect_amounts[0].amount, 17);
+    assert_eq!(
+        (
+            metadata.item_guid,
+            metadata.cast_item_id,
+            metadata.cast_item_level,
+        ),
+        (item_guid, 1234, 40),
+        "effect rows with a different item or caster do not replace the complete key"
+    );
+    assert_eq!(scoped_recalc_aura.represented_effect_amounts[0].amount, 33);
+    let (state, hub) = crate::session::split_spell_state_ref(&session);
+    assert_eq!(
+        state.resolved_player_aura_authority_complete_like_cpp(hub),
+        Some(false),
+        "unsupported recalculation on another buff preserves DB state but cannot authorize sickness replacement"
+    );
+}
+
+#[test]
+fn offline_expiration_is_a_complete_empty_restore() {
+    let (mut session, player_guid, _) = canonical_aura_session([sickness_catalog_info()], 15_007);
+    let (row, effects) = sickness_rows(player_guid, 10_000);
+    assert_eq!(load_char_auras(&mut session, [row], effects, 11), 0);
+
+    let no_runtime_sickness = crate::session::hub_ref(&session)
+        .core
+        .with_owned_player_like_cpp(|player| {
+            player
+                .unit()
+                .subsystems()
+                .auras
+                .runtime_applications_like_cpp()
+                .values()
+                .all(|aura| aura.spell_id != SICKNESS_SPELL_ID)
+        })
+        .expect("canonical Player owner");
+    assert!(no_runtime_sickness);
+    let (state, hub) = crate::session::split_spell_state_ref(&session);
+    assert_eq!(
+        state.resolved_player_aura_authority_complete_like_cpp(hub),
+        Some(true),
+        "legitimate offline expiry must not turn a complete read into a destructive-save hold"
+    );
+    let saved = capture_player_save_request(&session)
+        .expect("the real PlayerSaveOwner captures the Player after legitimate expiry")
+        .resurrection_sickness
+        .expect("complete empty sickness group authorizes its scoped delete");
+    assert!(saved.families.is_empty());
+}
+
+#[test]
+fn missing_difficulty_catalog_keeps_sickness_persistence_incomplete() {
+    let (mut session, player_guid, _) = canonical_aura_session([sickness_catalog_info()], 15_007);
+    let (mut row, effects) = sickness_rows(player_guid, 90_000);
+    row.difficulty = 1;
+
+    assert_eq!(load_char_auras(&mut session, [row], effects, 0), 0);
+    let (state, hub) = crate::session::split_spell_state_ref(&session);
+    assert_eq!(
+        state.resolved_player_aura_authority_complete_like_cpp(hub),
+        Some(false),
+        "unknown difficulty data must preserve the stored sickness rows"
+    );
+    let request = capture_player_save_request(&session)
+        .expect("the rest of the Player request remains capturable");
+    assert!(request.resurrection_sickness.is_none());
+}
+
+#[tokio::test]
+async fn malformed_aura_guid_keeps_save_authority_incomplete() {
+    let (mut session, player_guid, _) = canonical_aura_session([sickness_catalog_info()], 15_007);
+    let mut malformed_caster = player_guid.to_raw_bytes().to_vec();
+    malformed_caster.pop();
+    let aura = wow_persistence::PlayerCharacterAuraLoadRowLikeCpp {
+        caster_guid_binary: malformed_caster,
+        item_guid_binary: ObjectGuid::EMPTY.to_raw_bytes().to_vec(),
+        spell_id: 15_007,
+        effect_mask: 0b111,
+        recalculate_mask: 0b111,
+        difficulty: 0,
+        stack_count: 1,
+        max_duration_ms: 600_000,
+        remain_time_ms: 90_000,
+        remain_charges: 0,
+        cast_item_id: 0,
+        cast_item_level: -1,
+    };
+    let port = CollectionLoadPortLikeCpp::for_login_auxiliary([
+        PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
+            wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuras(vec![aura]),
+        ),
+        PlayerLoginAuxiliaryLoadOutcomeLikeCpp::Loaded(
+            wow_persistence::PlayerLoginAuxiliaryLoadedLikeCpp::CharacterAuraEffects(Vec::new()),
+        ),
+    ]);
+    let lifecycle_port: Arc<dyn PlayerLifecyclePortLikeCpp> = port.clone();
+
+    wow_world_character::load_character_auras_for_login_like_cpp(
+        &mut session,
+        &lifecycle_port,
+        player_guid,
+        30,
+    )
+    .await;
+
+    assert_eq!(
+        port.login_auxiliary_requests(),
+        [
+            PlayerLoginAuxiliaryLoadRequestLikeCpp::CharacterAuras {
+                player_guid: player_guid.counter() as u64,
+            },
+            PlayerLoginAuxiliaryLoadRequestLikeCpp::CharacterAuraEffects {
+                player_guid: player_guid.counter() as u64,
+            },
+        ]
+    );
+    let (state, hub) = crate::session::split_spell_state_ref(&session);
+    assert_eq!(
+        state.resolved_player_aura_authority_complete_like_cpp(hub),
+        Some(false),
+        "an invalid raw key is skipped without authorizing an empty sickness replacement"
+    );
+    let request = capture_player_save_request(&session)
+        .expect("the canonical owner still captures the rest of the Player request");
+    assert!(
+        request.resurrection_sickness.is_none(),
+        "invalid key decoding cannot turn the loaded absence into a sickness delete"
+    );
 }

@@ -4,7 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 fn alliance_faction_templates_for_auction_like_cpp()
 -> Arc<wow_data::progression_rewards::FactionTemplateStore> {

@@ -4,7 +4,6 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn gossip_select_accepts_represented_goober_menu_and_removes_feign_like_cpp() {

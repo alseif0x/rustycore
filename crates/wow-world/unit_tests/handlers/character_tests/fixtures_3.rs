@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::canonical_creature_fixtures::{self as fixtures, CanonicalCreatureFixtureLikeCpp as _};
-use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 pub(super) fn seed_represented_feign_death_like_cpp(session: &mut WorldSession, slot: u8) {
     let player_guid = session.player_guid().expect("player guid");
