@@ -178,3 +178,120 @@ fn the_player_owns_the_runtime_for_its_whole_lifetime_like_cpp() {
     assert_eq!(runtime.reset_talents_time_secs_like_cpp(), 98_765);
     assert_eq!(runtime.talent_group_like_cpp(1).unwrap().get(&77), Some(&5));
 }
+
+#[cfg(test)]
+mod talent_point_tests {
+    use crate::*;
+
+    #[test]
+    fn reset_fee_preserves_steps_monthly_decay_and_represented_arithmetic_bounds() {
+        let month = 30 * 24 * 60 * 60;
+        let now = 10 * month;
+        for (cost, stamp, expected) in [
+            (0, now, 10_000),
+            (9_999, now, 10_000),
+            (10_000, now, 50_000),
+            (49_999, now, 50_000),
+            (50_000, now, 100_000),
+            (99_999, now, 100_000),
+            (100_000, now, 150_000),
+            (500_000, now, 500_000),
+            (500_000, now - month + 1, 500_000),
+            (500_000, now - month, 450_000),
+            (100_000, now - month, 100_000),
+            (500_000, 0, 100_000),
+            (100_000, now + 1, 150_000),
+            (u32::MAX, now, 500_000),
+        ] {
+            let mut state = PlayerTalentRuntimeState::default();
+            state.set_reset_talents_state_like_cpp(cost, stamp);
+            let before = state.clone();
+            assert_eq!(
+                state.next_reset_talents_cost_like_cpp(now),
+                expected,
+                "cost={cost}, timestamp={stamp}"
+            );
+            assert_eq!(state, before, "a price query cannot mutate talent state");
+        }
+    }
+
+    #[test]
+    fn refresh_counts_only_valid_active_talents_and_marks_the_same_update_field() {
+        let mut player = Player::new(None, false);
+        player
+            .gameplay_state_mut()
+            .talents
+            .set_active_group_like_cpp(1);
+        player
+            .gameplay_state_mut()
+            .talents
+            .add_talent_like_cpp(0, 10, 8);
+        player
+            .gameplay_state_mut()
+            .talents
+            .add_talent_like_cpp(1, 20, 2);
+        player
+            .gameplay_state_mut()
+            .talents
+            .add_talent_like_cpp(1, 30, 1);
+        player.gameplay_state_mut().quest_rewarded_talent_points = 5;
+        let before = player.talent_runtime_like_cpp().clone();
+        player.clear_data_changes();
+        let mut visited = Vec::new();
+        assert_eq!(
+            player.refresh_represented_talent_points_like_cpp(71, |id, rank| {
+                visited.push((id, rank));
+                id == 20
+            }),
+            73
+        );
+        assert_eq!(visited, vec![(20, 2), (30, 1)]);
+        assert_eq!(player.talent_runtime_like_cpp(), &before);
+        assert_eq!(player.gameplay_state().quest_rewarded_talent_points, 5);
+        assert_eq!(player.active_data().character_points, 73);
+        let mut direct = Player::new(None, false);
+        direct.clear_data_changes();
+        direct.set_character_points_like_cpp(73);
+        assert_eq!(
+            player.active_player_data_changes_mask().blocks(),
+            direct.active_player_data_changes_mask().blocks()
+        );
+        player.clear_data_changes();
+        assert_eq!(
+            player.refresh_represented_talent_points_like_cpp(71, |id, _| id == 20),
+            73
+        );
+        assert!(!player.active_player_data_changes_mask().is_any_set());
+    }
+
+    #[test]
+    fn refresh_preserves_empty_group_saturation_and_signed_field_bounds() {
+        let mut player = Player::new(None, false);
+        player
+            .gameplay_state_mut()
+            .talents
+            .add_talent_like_cpp(0, 20, 2);
+        assert_eq!(
+            player.refresh_represented_talent_points_like_cpp(2, |_, _| true),
+            0
+        );
+        // #752: the owner clamps an out-of-range group to the last
+        // specialization, which C++ never addresses past either. That group
+        // still holds no talents, so the count saturates the same way.
+        player
+            .gameplay_state_mut()
+            .talents
+            .set_active_group_like_cpp(u8::MAX);
+        assert_eq!(
+            player.refresh_represented_talent_points_like_cpp(7, |_, _| {
+                panic!("invalid group has no talents to validate")
+            }),
+            7
+        );
+        player.gameplay_state_mut().quest_rewarded_talent_points = u32::MAX;
+        assert_eq!(
+            player.refresh_represented_talent_points_like_cpp(0, |_, _| true),
+            i32::MAX
+        );
+    }
+}

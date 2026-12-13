@@ -602,4 +602,159 @@ impl Player {
     pub fn conditional_transmog_like_cpp(&self) -> &[i32] {
         &self.active_data.conditional_transmog
     }
+
+    pub fn is_valid_pos(&self, bag: u8, slot: u8, explicit_pos: bool) -> bool {
+        if bag == NULL_BAG && !explicit_pos {
+            return true;
+        }
+
+        if bag == INVENTORY_SLOT_BAG_0 {
+            if slot == NULL_SLOT && !explicit_pos {
+                return true;
+            }
+            if slot < EQUIPMENT_SLOT_END {
+                return true;
+            }
+            if (PROFESSION_SLOT_START..PROFESSION_SLOT_END).contains(&slot) {
+                return true;
+            }
+            if (INVENTORY_SLOT_BAG_START..INVENTORY_SLOT_BAG_END).contains(&slot) {
+                return true;
+            }
+            if (REAGENT_BAG_SLOT_START..REAGENT_BAG_SLOT_END).contains(&slot) {
+                return true;
+            }
+            let backpack_end = INVENTORY_SLOT_ITEM_START
+                .saturating_add(self.active_data.num_backpack_slots)
+                .min(INVENTORY_SLOT_ITEM_END);
+            if (INVENTORY_SLOT_ITEM_START..backpack_end).contains(&slot) {
+                return true;
+            }
+            if (BANK_SLOT_ITEM_START..BANK_SLOT_ITEM_END).contains(&slot) {
+                return true;
+            }
+            if (BANK_SLOT_BAG_START..BANK_SLOT_BAG_END).contains(&slot) {
+                return true;
+            }
+            if (KEYRING_SLOT_START..KEYRING_SLOT_END).contains(&slot) {
+                return true;
+            }
+            return false;
+        }
+
+        let Some(bag_storage) = self
+            .inventory
+            .bags
+            .get(bag as usize)
+            .and_then(Option::as_ref)
+        else {
+            return false;
+        };
+
+        if slot == NULL_SLOT && !explicit_pos {
+            return true;
+        }
+
+        slot < bag_storage.bag_size
+    }
+
+    pub fn is_valid_packed_pos(&self, pos: u16, explicit_pos: bool) -> bool {
+        let [bag, slot] = pos.to_be_bytes();
+        self.is_valid_pos(bag, slot, explicit_pos)
+    }
+
+    pub fn set_buyback_price(&mut self, slot: usize, price: u32) {
+        if slot >= BUYBACK_SLOT_COUNT || self.active_data.buyback_price[slot] == price {
+            return;
+        }
+
+        self.active_data.buyback_price[slot] = price;
+        self.mark_active_player_data_array(
+            ACTIVE_PLAYER_DATA_BUYBACK_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_BUYBACK_PRICE_FIRST_BIT,
+            slot,
+        );
+    }
+
+    pub fn mark_buyback_price_changed(&mut self, slot: usize) {
+        if slot >= BUYBACK_SLOT_COUNT {
+            return;
+        }
+
+        self.mark_active_player_data_array(
+            ACTIVE_PLAYER_DATA_BUYBACK_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_BUYBACK_PRICE_FIRST_BIT,
+            slot,
+        );
+    }
+
+    pub fn set_buyback_timestamp(&mut self, slot: usize, timestamp: i64) {
+        if slot >= BUYBACK_SLOT_COUNT || self.active_data.buyback_timestamp[slot] == timestamp {
+            return;
+        }
+
+        self.active_data.buyback_timestamp[slot] = timestamp;
+        self.mark_active_player_data_array(
+            ACTIVE_PLAYER_DATA_BUYBACK_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_BUYBACK_TIMESTAMP_FIRST_BIT,
+            slot,
+        );
+    }
+
+    pub fn mark_buyback_timestamp_changed(&mut self, slot: usize) {
+        if slot >= BUYBACK_SLOT_COUNT {
+            return;
+        }
+
+        self.mark_active_player_data_array(
+            ACTIVE_PLAYER_DATA_BUYBACK_PARENT_BIT,
+            ACTIVE_PLAYER_DATA_BUYBACK_TIMESTAMP_FIRST_BIT,
+            slot,
+        );
+    }
+
+    pub const fn can_titan_grip(&self) -> bool {
+        self.can_titan_grip
+    }
+
+    pub fn set_can_titan_grip(&mut self, value: bool, penalty_spell_id: u32) {
+        if value == self.can_titan_grip {
+            return;
+        }
+
+        self.can_titan_grip = value;
+        self.titan_grip_penalty_spell_id = penalty_spell_id;
+    }
+
+    pub fn is_two_hand_used_template(&self, main_template: Option<&ItemStorageTemplate>) -> bool {
+        let Some(template) = main_template else {
+            return false;
+        };
+
+        (template.inventory_type == InventoryType::Weapon2Hand && !self.can_titan_grip)
+            || template.inventory_type == InventoryType::Ranged
+            || (template.inventory_type == InventoryType::RangedRight
+                && template.class_id == ItemClass::Weapon
+                && template.subclass_id != ItemSubClassWeapon::Wand as u32)
+    }
+
+    pub fn check_titan_grip_penalty_action(
+        &self,
+        using_two_handed_weapon_in_one_hand: bool,
+        has_penalty_aura: bool,
+    ) -> TitanGripPenaltyAction {
+        if !self.can_titan_grip {
+            return TitanGripPenaltyAction::None;
+        }
+
+        if using_two_handed_weapon_in_one_hand {
+            if has_penalty_aura {
+                TitanGripPenaltyAction::None
+            } else {
+                TitanGripPenaltyAction::Cast(self.titan_grip_penalty_spell_id)
+            }
+        } else {
+            TitanGripPenaltyAction::Remove(self.titan_grip_penalty_spell_id)
+        }
+    }
 }

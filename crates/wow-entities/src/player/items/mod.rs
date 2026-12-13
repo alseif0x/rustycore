@@ -109,7 +109,7 @@ pub use enchantment_actions::{
     item_scaling_stat_bonus_actions_like_cpp, item_shield_block_bonus_action_like_cpp,
     item_stat_bonus_actions_like_cpp, item_weapon_damage_actions_like_cpp,
 };
+pub(super) use {enchantment_actions::*, helpers::*};
 pub use {
     enchantment_types::*, helpers::is_buyback_slot, plans::*, spell_costs::*, storage_move::*,
 };
-pub(super) use {enchantment_actions::*, helpers::*};
