@@ -80,11 +80,11 @@ fn committed_money_callers_publish_all_runtime_state_before_reopening_admission(
         include_str!("../../../src/handlers/character/stats_update.rs"),
         include_str!("../../../src/handlers/character/vendor.rs"),
         include_str!("../../../../wow-world-inventory/unit_tests/vendor_rules.rs"),
-        // #1363 slice 8b: the vendor and bank bodies moved to wow-world-inventory
-        // (vendor_session), so the scan follows them there.
+        // #1363 slice 8b: vendor/bank bodies moved to wow-world-inventory (vendor_session).
         include_str!("../../../../wow-world-inventory/src/vendor_session/mod.rs"),
         include_str!("../../../../wow-world-inventory/src/vendor_session/bank.rs"),
         include_str!("../../../../wow-world-inventory/src/vendor_session/buy.rs"),
+        include_str!("../../../../wow-world-inventory/src/vendor_session/buy_currency.rs"),
         include_str!("../../../../wow-world-inventory/src/vendor_session/buyback.rs"),
         include_str!("../../../../wow-world-inventory/src/vendor_session/catalog.rs"),
         include_str!("../../../../wow-world-inventory/src/vendor_session/list_inventory.rs"),
