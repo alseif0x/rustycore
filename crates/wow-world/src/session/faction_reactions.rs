@@ -6,7 +6,3 @@
 
 #[cfg(test)]
 pub(crate) use wow_world_core::session::RepresentedFactionReactionInputLikeCpp;
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/faction_reactions/f3_shims.rs"]
-mod f3_shims;

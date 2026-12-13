@@ -30,7 +30,3 @@ impl WorldSession {
         self.catalogs.disable_mgr = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/runtime_policy_access/f3_shims.rs"]
-mod f3_shims;

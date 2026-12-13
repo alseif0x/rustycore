@@ -307,14 +307,14 @@ fn load_represented_pet_declined_names_replaces_and_clears_row_like_cpp() {
         names: ["Mishy", "Mishya", "Mishu", "Mishom", "Mishe"].map(str::to_string),
     };
 
-    assert!(session.load_represented_pet_declined_names_like_cpp(42, Some(row.clone())));
+    assert!(load_pet_declined_names(&mut session, 42, Some(row.clone())));
     assert_eq!(
         session
             .lifecycle
             .pet_load_declined_names_for_pet_number_like_cpp(42),
         Some(&row)
     );
-    assert!(session.load_represented_pet_declined_names_like_cpp(42, None));
+    assert!(load_pet_declined_names(&mut session, 42, None));
     assert!(
         !session
             .lifecycle
@@ -380,7 +380,8 @@ fn beginning_character_pet_load_replaces_pet_query_holder_rows_like_cpp() {
             base_amount: 3,
         }],
     );
-    session.load_represented_pet_declined_names_like_cpp(
+    load_pet_declined_names(
+        &mut session,
         42,
         Some(CharacterPetDeclinedNamesRowLikeCpp {
             names: ["a", "b", "c", "d", "e"].map(str::to_string),
@@ -564,7 +565,8 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
         ],
     );
     let declined_names = ["Mishy", "Mishya", "Mishu", "Mishom", "Mishe"].map(str::to_string);
-    session.load_represented_pet_declined_names_like_cpp(
+    load_pet_declined_names(
+        &mut session,
         42,
         Some(CharacterPetDeclinedNamesRowLikeCpp {
             names: declined_names.clone(),
@@ -833,7 +835,8 @@ fn resummon_pet_temporary_unsummoned_skips_declined_names_for_non_hunter_pet_lik
     let mut stable = represented_hunter_pet_stable_like_cpp(42, 500);
     stable.active_pets[0].as_mut().unwrap().pet_type = PetType::Summon;
     session.set_represented_pet_stable_like_cpp(stable);
-    session.load_represented_pet_declined_names_like_cpp(
+    load_pet_declined_names(
+        &mut session,
         42,
         Some(CharacterPetDeclinedNamesRowLikeCpp {
             names: ["Mishy", "Mishya", "Mishu", "Mishom", "Mishe"].map(str::to_string),

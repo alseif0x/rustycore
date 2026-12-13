@@ -743,7 +743,7 @@ fn gameobject_use_cooldown_matches_cpp_template_gate() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 6);
 
-    assert!(session.apply_represented_gameobject_cooldown_like_cpp(gameobject_guid, 0));
+    assert!(apply_go_cooldown(&mut session, gameobject_guid, 0));
     assert!(
         session
             .world_entities
@@ -751,8 +751,8 @@ fn gameobject_use_cooldown_matches_cpp_template_gate() {
             .is_empty()
     );
 
-    assert!(session.apply_represented_gameobject_cooldown_like_cpp(gameobject_guid, 5));
-    assert!(!session.apply_represented_gameobject_cooldown_like_cpp(gameobject_guid, 5));
+    assert!(apply_go_cooldown(&mut session, gameobject_guid, 5));
+    assert!(!apply_go_cooldown(&mut session, gameobject_guid, 5));
     assert_eq!(
         session
             .world_entities
@@ -771,7 +771,7 @@ fn gameobject_use_cooldown_matches_cpp_template_gate() {
         .represented_gameobject_use_state_mut_like_cpp(gameobject_guid)
         .unwrap()
         .cooldown_until = Some(Instant::now() - Duration::from_secs(1));
-    assert!(session.apply_represented_gameobject_cooldown_like_cpp(gameobject_guid, 5));
+    assert!(apply_go_cooldown(&mut session, gameobject_guid, 5));
 }
 #[test]
 fn gameobject_use_door_or_button_matches_cpp_ready_gate_and_state_switch() {

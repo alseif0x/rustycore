@@ -586,15 +586,12 @@ async fn dismiss_critter_clears_active_critter_silently_like_cpp() {
     let (mut session, send_rx) = make_session();
     let critter_guid =
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 42);
-    session.set_represented_critter_guid_like_cpp(Some(critter_guid));
+    set_critter_guid(&mut session, Some(critter_guid));
 
     dismiss_critter(&mut session, dismiss_critter_packet(critter_guid)).await;
 
-    assert_eq!(session.represented_critter_guid_like_cpp(), None);
-    assert_eq!(
-        session.represented_dismissed_critter_guids_like_cpp(),
-        &[critter_guid]
-    );
+    assert_eq!(rep_critter_guid(&session), None);
+    assert_eq!(dismissed_critter_guids(&session), &[critter_guid]);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -605,19 +602,12 @@ async fn dismiss_critter_ignores_non_active_critter_like_cpp() {
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 43);
     let requested_guid =
         ObjectGuid::create_world_object(wow_core::guid::HighGuid::Creature, 0, 1, 571, 0, 777, 44);
-    session.set_represented_critter_guid_like_cpp(Some(active_guid));
+    set_critter_guid(&mut session, Some(active_guid));
 
     dismiss_critter(&mut session, dismiss_critter_packet(requested_guid)).await;
 
-    assert_eq!(
-        session.represented_critter_guid_like_cpp(),
-        Some(active_guid)
-    );
-    assert!(
-        session
-            .represented_dismissed_critter_guids_like_cpp()
-            .is_empty()
-    );
+    assert_eq!(rep_critter_guid(&session), Some(active_guid));
+    assert!(dismissed_critter_guids(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -633,7 +623,7 @@ async fn dismiss_critter_clears_matching_battle_pet_data_compat_like_cpp() {
         crate::session::RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
     );
     assert!(session.battle_pet_summon_toggle_like_cpp(battle_pet_guid));
-    session.set_represented_critter_guid_like_cpp(Some(critter_guid));
+    set_critter_guid(&mut session, Some(critter_guid));
     session.set_represented_battle_pet_query_companion_like_cpp(
         critter_guid,
         crate::session::RepresentedBattlePetQueryCompanionLikeCpp {
@@ -647,15 +637,12 @@ async fn dismiss_critter_clears_matching_battle_pet_data_compat_like_cpp() {
 
     dismiss_critter(&mut session, dismiss_critter_packet(critter_guid)).await;
 
-    assert_eq!(session.represented_critter_guid_like_cpp(), None);
+    assert_eq!(rep_critter_guid(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).represented_summoned_battle_pet_guid_like_cpp(),
         None
     );
-    assert_eq!(
-        session.represented_dismissed_critter_guids_like_cpp(),
-        &[critter_guid]
-    );
+    assert_eq!(dismissed_critter_guids(&session), &[critter_guid]);
     assert!(send_rx.try_recv().is_err());
 }
 

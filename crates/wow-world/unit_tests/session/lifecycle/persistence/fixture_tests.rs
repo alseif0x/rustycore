@@ -240,7 +240,8 @@ impl WorldSession {
             None
         };
 
-        let spell_history = self.player_spell_history_snapshot_like_cpp();
+        let spell_history =
+            crate::handlers::test_support::session_helpers::spell_history_snapshot(self);
         let spell_cooldowns = if spell_history
             .as_ref()
             .is_some_and(|history| history.cooldowns_loaded)

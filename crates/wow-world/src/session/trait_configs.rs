@@ -327,7 +327,3 @@ mod tests {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/trait_configs/f3_shims.rs"]
-mod f3_shims;

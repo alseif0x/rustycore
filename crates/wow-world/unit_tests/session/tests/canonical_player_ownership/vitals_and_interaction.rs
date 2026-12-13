@@ -825,7 +825,7 @@ fn canonical_player_outdoors_state_follows_active_detached_and_stale_ownership_l
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    session.set_represented_is_outdoors_like_cpp(true);
+    set_is_outdoors(&mut session, true);
     assert_eq!(
         session
             .player_world_local_state_like_cpp()
@@ -840,7 +840,7 @@ fn canonical_player_outdoors_state_follows_active_detached_and_stale_ownership_l
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    session.set_represented_is_outdoors_like_cpp(false);
+    set_is_outdoors(&mut session, false);
     assert_eq!(
         session
             .player_world_local_state_like_cpp()
@@ -865,7 +865,7 @@ fn canonical_player_outdoors_state_follows_active_detached_and_stale_ownership_l
         .expect("replacement owner");
 
     assert_eq!(session.player_world_local_state_like_cpp(), None);
-    session.set_represented_is_outdoors_like_cpp(false);
+    set_is_outdoors(&mut session, false);
     assert_eq!(
         canonical
             .lock()

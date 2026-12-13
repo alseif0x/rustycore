@@ -158,11 +158,10 @@ fn spell_item_enchantment_helpers_use_cpp_store_fields() {
         },
     ])));
 
-    assert!(session.is_arena_allowed_enchantment(900));
-    assert!(!session.is_arena_allowed_enchantment(901));
+    assert!(is_arena_allowed_enchant(&session, 900));
+    assert!(!is_arena_allowed_enchant(&session, 901));
 
-    let template = session
-        .apply_enchantment_template_ref(900, 80, false)
+    let template = apply_enchant_template_ref(&session, 900, 80, false)
         .expect("template should resolve from SpellItemEnchantment.db2");
     assert_eq!(template.enchantment_id, 900);
     assert_eq!(template.condition_id, 12);
@@ -184,7 +183,7 @@ fn spell_item_enchantment_helpers_use_cpp_store_fields() {
 #[test]
 fn spell_enchant_proc_event_lookup_matches_cpp_store_like_cpp() {
     let (mut session, _, _) = make_session();
-    assert!(session.spell_enchant_proc_event_like_cpp(900).is_none());
+    assert!(spell_enchant_proc_event(&session, 900).is_none());
 
     let mut entries = HashMap::new();
     entries.insert(
@@ -196,18 +195,19 @@ fn spell_enchant_proc_event_lookup_matches_cpp_store_like_cpp() {
             attributes_mask: 0x2,
         },
     );
-    session.set_spell_enchant_proc_store(Arc::new(wow_data::SpellEnchantProcStoreLikeCpp {
-        entries_by_enchant_id: entries,
-    }));
+    set_spell_enchant_proc_store(
+        &mut session,
+        Arc::new(wow_data::SpellEnchantProcStoreLikeCpp {
+            entries_by_enchant_id: entries,
+        }),
+    );
 
-    let entry = session
-        .spell_enchant_proc_event_like_cpp(900)
-        .expect("enchant proc entry");
+    let entry = spell_enchant_proc_event(&session, 900).expect("enchant proc entry");
     assert_eq!(entry.chance, 12.5);
     assert_eq!(entry.procs_per_minute, 1.2);
     assert_eq!(entry.hit_mask, 0x10);
     assert_eq!(entry.attributes_mask, 0x2);
-    assert!(session.spell_enchant_proc_event_like_cpp(901).is_none());
+    assert!(spell_enchant_proc_event(&session, 901).is_none());
 }
 #[test]
 fn loaded_equipped_item_enchantments_apply_equip_spell_aura_like_cpp() {

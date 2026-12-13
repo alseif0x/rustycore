@@ -322,7 +322,7 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
         ],
     };
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(attacker, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, attacker, ObjectGuid::EMPTY, &properties),
         attacker
     );
     let private_owner = ObjectGuid::create_group(group_guid);
@@ -337,7 +337,7 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
     session.set_group_registry(group_registry, Arc::new(PendingInvites::default()));
     assert!(set_owned_group(&mut session, Some((group_guid, 0))));
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(attacker, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, attacker, ObjectGuid::EMPTY, &properties),
         private_owner
     );
     assert_eq!(

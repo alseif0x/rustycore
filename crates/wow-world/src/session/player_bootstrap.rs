@@ -405,7 +405,7 @@ impl WorldSession {
                 .inventory
                 .represented_void_storage_loaded_for_test_like_cpp();
             player.gameplay_state_mut().collections =
-                self.represented_player_collection_state_like_cpp();
+                crate::session::hub_ref(self).represented_player_collection_state_like_cpp();
         }
         player
             .unit_mut()

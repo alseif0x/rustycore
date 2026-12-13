@@ -673,7 +673,7 @@ async fn check_area_explore_removes_indoor_outdoor_auras_like_cpp() {
         .insert(3, test_visible_aura(3, 9_103));
 
     session.set_vmap_indoor_check_like_cpp(true);
-    session.set_represented_is_outdoors_like_cpp(true);
+    set_is_outdoors(&mut session, true);
 
     assert!(
         !session
@@ -685,7 +685,7 @@ async fn check_area_explore_removes_indoor_outdoor_auras_like_cpp() {
     assert!(session.fixtures.auras.visible_auras.contains_key(&2));
     assert!(session.fixtures.auras.visible_auras.contains_key(&3));
 
-    session.set_represented_is_outdoors_like_cpp(false);
+    set_is_outdoors(&mut session, false);
     assert!(
         !session
             .check_area_explore_and_outdoor_represented_like_cpp(0)

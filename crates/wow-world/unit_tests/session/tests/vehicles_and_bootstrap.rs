@@ -583,15 +583,15 @@ fn session_starts_authed() {
 fn player_start_config_snapshot_defaults_and_setters_match_cpp_keys() {
     let (mut session, _, _send_rx) = make_session();
 
-    assert!(!session.start_all_explored_like_cpp());
+    assert!(!start_all_explored(&session));
     assert!(!session.start_all_reputation_like_cpp());
     assert!(!session.start_all_spells_like_cpp());
 
-    session.set_start_all_explored_like_cpp(true);
+    set_start_all_explored(&mut session, true);
     session.set_start_all_reputation_like_cpp(true);
     session.set_start_all_spells_like_cpp(true);
 
-    assert!(session.start_all_explored_like_cpp());
+    assert!(start_all_explored(&session));
     assert!(session.start_all_reputation_like_cpp());
     assert!(session.start_all_spells_like_cpp());
 }

@@ -13,8 +13,8 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
     let partner_guid = ObjectGuid::create_player(1, 88);
     source_session.set_player_guid(Some(source_guid));
     partner_session.set_player_guid(Some(partner_guid));
-    source_session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-    partner_session.set_represented_active_trade_partner_like_cpp(Some(source_guid));
+    set_active_trade_partner(&mut source_session, Some(partner_guid));
+    set_active_trade_partner(&mut partner_session, Some(source_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
     let partner_command_tx = partner_session.session_command_tx();
@@ -41,11 +41,11 @@ async fn cancel_trade_cancels_partner_represented_trade_like_cpp() {
             .is_none()
     );
     assert_eq!(
-        source_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_CANCELLED_LIKE_CPP]
     );
     assert_eq!(
-        partner_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&partner_session),
         &[TRADE_STATUS_CANCELLED_LIKE_CPP]
     );
 
@@ -77,8 +77,8 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
     let partner_guid = ObjectGuid::create_player(1, 88);
     source_session.set_player_guid(Some(source_guid));
     partner_session.set_player_guid(Some(partner_guid));
-    source_session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-    partner_session.set_represented_active_trade_partner_like_cpp(Some(source_guid));
+    set_active_trade_partner(&mut source_session, Some(partner_guid));
+    set_active_trade_partner(&mut partner_session, Some(source_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
     let partner_command_tx = partner_session.session_command_tx();
@@ -105,11 +105,11 @@ async fn busy_trade_cancels_partner_represented_trade_like_cpp() {
             .is_none()
     );
     assert_eq!(
-        source_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_PLAYER_BUSY_LIKE_CPP]
     );
     assert_eq!(
-        partner_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&partner_session),
         &[TRADE_STATUS_PLAYER_BUSY_LIKE_CPP]
     );
 
@@ -131,8 +131,8 @@ async fn begin_trade_sends_initiated_status_to_partner_like_cpp() {
     let partner_guid = ObjectGuid::create_player(1, 88);
     source_session.set_player_guid(Some(source_guid));
     partner_session.set_player_guid(Some(partner_guid));
-    source_session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-    partner_session.set_represented_active_trade_partner_like_cpp(Some(source_guid));
+    set_active_trade_partner(&mut source_session, Some(partner_guid));
+    set_active_trade_partner(&mut partner_session, Some(source_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
     let partner_command_tx = partner_session.session_command_tx();
@@ -184,8 +184,8 @@ async fn ignore_trade_cancels_partner_represented_trade_like_cpp() {
     let partner_guid = ObjectGuid::create_player(1, 88);
     source_session.set_player_guid(Some(source_guid));
     partner_session.set_player_guid(Some(partner_guid));
-    source_session.set_represented_active_trade_partner_like_cpp(Some(partner_guid));
-    partner_session.set_represented_active_trade_partner_like_cpp(Some(source_guid));
+    set_active_trade_partner(&mut source_session, Some(partner_guid));
+    set_active_trade_partner(&mut partner_session, Some(source_guid));
 
     let registry = Arc::new(PlayerRegistry::default());
     let partner_command_tx = partner_session.session_command_tx();
@@ -212,11 +212,11 @@ async fn ignore_trade_cancels_partner_represented_trade_like_cpp() {
             .is_none()
     );
     assert_eq!(
-        source_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&source_session),
         &[TRADE_STATUS_PLAYER_IGNORED_LIKE_CPP]
     );
     assert_eq!(
-        partner_session.represented_trade_cancel_statuses_like_cpp(),
+        trade_cancel_statuses(&partner_session),
         &[TRADE_STATUS_PLAYER_IGNORED_LIKE_CPP]
     );
 

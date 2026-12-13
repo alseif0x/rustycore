@@ -103,28 +103,28 @@ fn summon_private_object_owner_derives_from_properties_like_cpp() {
         flags: [0, 0],
     };
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(caster, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, caster, ObjectGuid::EMPTY, &properties),
         ObjectGuid::EMPTY
     );
 
     properties.flags[0] = SUMMON_PROPERTIES_ONLY_VISIBLE_TO_SUMMONER_LIKE_CPP as i32;
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(caster, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, caster, ObjectGuid::EMPTY, &properties),
         caster
     );
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(caster, inherited_private_owner, &properties),
+        summon_private_object_owner(&session, caster, inherited_private_owner, &properties),
         inherited_private_owner
     );
 
     properties.flags[0] = SUMMON_PROPERTIES_ONLY_VISIBLE_TO_SUMMONER_GROUP_LIKE_CPP as i32;
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(caster, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, caster, ObjectGuid::EMPTY, &properties),
         caster
     );
     session.social.set_group_guid_for_test_like_cpp(Some(77));
     assert_eq!(
-        session.summon_private_object_owner_like_cpp(caster, ObjectGuid::EMPTY, &properties),
+        summon_private_object_owner(&session, caster, ObjectGuid::EMPTY, &properties),
         ObjectGuid::create_group(77)
     );
 }

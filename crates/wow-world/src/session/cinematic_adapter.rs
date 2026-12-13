@@ -5,7 +5,3 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 //! The opening-cinematic selection moved to the `wow-world-application`
 //! character owner (#1263 F5); this module keeps its cfg(test) shims.
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/cinematic_adapter/f3_shims.rs"]
-mod f3_shims;

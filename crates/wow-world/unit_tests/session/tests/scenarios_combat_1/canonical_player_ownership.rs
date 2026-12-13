@@ -129,10 +129,10 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         .expect("canonical handle");
 
     set_player_cheat_god(&mut session, true);
-    session.set_player_normal_damage_immune_like_cpp(true);
-    session.set_player_environmental_damage_immune_like_cpp(true);
+    set_normal_damage_immune(&mut session, true);
+    set_env_damage_immune(&mut session, true);
     assert_eq!(
-        session.resolved_player_damage_control_like_cpp(),
+        resolved_damage_control(&session),
         Some(wow_entities::PlayerDamageControlStateLikeCpp {
             cheat_god: true,
             normal_damage_immune: true,
@@ -148,11 +148,7 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert!(
-        session
-            .resolved_player_damage_control_like_cpp()
-            .is_some_and(|state| state.cheat_god)
-    );
+    assert!(resolved_damage_control(&session).is_some_and(|state| state.cheat_god));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -167,9 +163,9 @@ fn canonical_player_damage_control_follows_active_detached_and_stale_ownership_l
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_player_damage_control_like_cpp(), None);
+    assert_eq!(resolved_damage_control(&session), None);
     set_player_cheat_god(&mut session, true);
-    session.set_player_environmental_damage_immune_like_cpp(true);
+    set_env_damage_immune(&mut session, true);
     assert_eq!(
         canonical
             .lock()

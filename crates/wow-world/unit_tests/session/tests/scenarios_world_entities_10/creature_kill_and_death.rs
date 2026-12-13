@@ -50,8 +50,7 @@ async fn creature_kill_target_dies_proc_filters_group_reward_distance_like_cpp()
 
     apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
-    let target_dies_tappers: Vec<_> = session
-        .represented_creature_kill_events_like_cpp()
+    let target_dies_tappers: Vec<_> = creature_kill_events(&session)
         .iter()
         .filter_map(|event| match event {
             RepresentedCreatureKillEventLikeCpp::TapperTargetDiesProc {
@@ -105,7 +104,7 @@ async fn creature_kill_notifies_current_tapper_pet_after_death_state_like_cpp() 
     apply_dmg(&mut session, None, guid, 100).await.unwrap();
 
     assert_eq!(
-        session.represented_creature_kill_events_like_cpp(),
+        creature_kill_events(&session),
         &[
             RepresentedCreatureKillEventLikeCpp::KillerProc {
                 attacker_guid: player,
@@ -229,14 +228,12 @@ async fn creature_kill_sets_skinning_flags_when_skin_loot_template_exists_like_c
             .unit_flags_like_cpp()
             .contains(UnitFlags::SKINNABLE)
     );
-    assert!(
-        session
-            .represented_creature_kill_events_like_cpp()
-            .contains(&RepresentedCreatureKillEventLikeCpp::LootFlagsApplied {
-                creature_guid: guid,
-                lootable: false,
-                can_skin: true,
-                skinnable: true,
-            })
-    );
+    assert!(creature_kill_events(&session).contains(
+        &RepresentedCreatureKillEventLikeCpp::LootFlagsApplied {
+            creature_guid: guid,
+            lootable: false,
+            can_skin: true,
+            skinnable: true,
+        }
+    ));
 }

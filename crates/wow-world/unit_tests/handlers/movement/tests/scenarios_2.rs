@@ -1013,7 +1013,7 @@ fn movement_ack_validation_sanitizes_status_flags_like_cpp() {
         None
     ));
     assert!(ack.status.flags.is_empty());
-    assert!(session.movement_ack_events_like_cpp()[0].accepted);
+    assert!(movement_ack_events(&session)[0].accepted);
 }
 
 #[test]
@@ -1036,7 +1036,7 @@ fn move_set_vehicle_rec_ack_only_sanitizes_status_like_cpp() {
         "C++ Player::ValidateMovementInfo strips invalid flags for this ACK"
     );
     assert!(
-        session.movement_ack_events_like_cpp().is_empty(),
+        movement_ack_events(&session).is_empty(),
         "C++ HandleMoveSetVehicleRecAck does not run the generic movement ACK path"
     );
 }

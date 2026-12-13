@@ -18,7 +18,7 @@ fn spell_history_mutation_runs_once_under_active_and_detached_owner() {
         }
         let calls = std::cell::Cell::new(0);
         assert_eq!(
-            session.mutate_player_spell_history_like_cpp(|history| {
+            mutate_spell_history(&mut session, |history| {
                 calls.set(calls.get() + 1);
                 assert!(
                     matches!(manager.try_lock(), Err(std::sync::TryLockError::WouldBlock)),
@@ -68,7 +68,7 @@ fn spell_history_mutation_rejects_stale_or_missing_owner_without_invoking_callba
         .unwrap();
     let calls = std::cell::Cell::new(0);
     assert_eq!(
-        session.mutate_player_spell_history_like_cpp(|history| {
+        mutate_spell_history(&mut session, |history| {
             calls.set(calls.get() + 1);
             history.global_cooldowns.clear();
         }),
@@ -92,7 +92,7 @@ fn spell_history_mutation_rejects_stale_or_missing_owner_without_invoking_callba
     );
     session.core.canonical_map_manager = None;
     assert_eq!(
-        session.mutate_player_spell_history_like_cpp(|_| calls.set(calls.get() + 1)),
+        mutate_spell_history(&mut session, |_| calls.set(calls.get() + 1)),
         None
     );
     assert_eq!(calls.get(), 0);

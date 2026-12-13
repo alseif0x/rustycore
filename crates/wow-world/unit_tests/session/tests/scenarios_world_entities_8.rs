@@ -48,8 +48,7 @@ fn creature_kill_reputation_applies_generic_and_faction_auras_like_cpp() {
         375
     );
     assert_eq!(
-        session
-            .represented_creature_kill_events_like_cpp()
+        creature_kill_events(&session)
             .iter()
             .filter(|event| matches!(
                 event,
@@ -135,7 +134,7 @@ fn creature_kill_reputation_uses_championing_faction_in_wrath_non_raid_dungeon_l
         250
     );
     assert_eq!(
-        session.represented_creature_kill_events_like_cpp(),
+        creature_kill_events(&session),
         &[
             RepresentedCreatureKillEventLikeCpp::CreatureKillReputationAwarded {
                 creature_guid,

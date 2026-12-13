@@ -202,10 +202,7 @@ async fn trait_config_loads_preserve_cpp_entry_then_config_order_and_raw_values(
     assert_eq!(configs[0].entries[0].trait_node_entry_id, 300);
     assert_eq!(configs[0].entries[0].rank, 2);
     assert_eq!(configs[0].entries[0].granted_ranks, 1);
-    assert_eq!(
-        session.owned_trait_configs_for_create_like_cpp(),
-        Some(configs)
-    );
+    assert_eq!(owned_trait_configs_for_create(&session), Some(configs));
     assert_eq!(
         port.requests(),
         vec![
@@ -365,8 +362,7 @@ async fn trait_config_login_replaces_invalid_rows_with_granted_entries_like_cpp(
     assert_eq!(configs[0].entries[0].trait_node_entry_id, 1000);
     assert_eq!(configs[0].entries[0].rank, 0);
     assert_eq!(configs[0].entries[0].granted_ranks, 1);
-    let owned_configs = session
-        .owned_trait_configs_for_create_like_cpp()
+    let owned_configs = owned_trait_configs_for_create(&session)
         .expect("canonical Player must retain the complete normalized trait rows");
     assert_eq!(owned_configs, configs);
 }

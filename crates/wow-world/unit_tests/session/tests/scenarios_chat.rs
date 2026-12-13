@@ -85,9 +85,11 @@ fn update_zone_linked_chat_sets_city_rest_only_when_not_hostile_like_cpp() {
 fn chat_afk_sets_player_flag_and_auto_reply_like_cpp() {
     let (mut session, _, guid) = session_with_canonical_player_for_away_like_cpp();
 
-    assert!(
-        session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Afk, "back soon".to_string())
-    );
+    assert!(apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Afk,
+        "back soon".to_string()
+    ));
 
     let reply = session.auto_reply_msg_like_cpp();
     assert_eq!(reply.as_deref(), Some("back soon"));
@@ -104,7 +106,11 @@ fn chat_afk_sets_player_flag_and_auto_reply_like_cpp() {
 fn chat_afk_empty_text_uses_cpp_default_auto_reply_like_cpp() {
     let (mut session, _, guid) = session_with_canonical_player_for_away_like_cpp();
 
-    assert!(session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Afk, String::new()));
+    assert!(apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Afk,
+        String::new()
+    ));
 
     let reply = session.auto_reply_msg_like_cpp();
     assert_eq!(reply.as_deref(), Some("Away from Keyboard"));
@@ -120,9 +126,17 @@ fn chat_afk_empty_text_uses_cpp_default_auto_reply_like_cpp() {
 #[test]
 fn chat_dnd_clears_afk_like_cpp() {
     let (mut session, _, guid) = session_with_canonical_player_for_away_like_cpp();
-    assert!(session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Afk, "afk".to_string()));
+    assert!(apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Afk,
+        "afk".to_string()
+    ));
 
-    assert!(session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Dnd, "busy".to_string()));
+    assert!(apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Dnd,
+        "busy".to_string()
+    ));
 
     assert_eq!(session.auto_reply_msg_like_cpp().as_deref(), Some("busy"));
     assert_eq!(
@@ -138,7 +152,11 @@ fn chat_dnd_clears_afk_like_cpp() {
 fn chat_dnd_empty_text_uses_cpp_default_auto_reply_like_cpp() {
     let (mut session, _, guid) = session_with_canonical_player_for_away_like_cpp();
 
-    assert!(session.apply_chat_away_mode_like_cpp(PlayerAwayModeLikeCpp::Dnd, String::new()));
+    assert!(apply_chat_away_mode(
+        &mut session,
+        PlayerAwayModeLikeCpp::Dnd,
+        String::new()
+    ));
 
     let reply = session.auto_reply_msg_like_cpp();
     assert_eq!(reply.as_deref(), Some("Do not Disturb"));

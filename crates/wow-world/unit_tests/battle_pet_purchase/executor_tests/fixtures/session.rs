@@ -63,7 +63,7 @@ pub(crate) async fn saga_fixture_like_cpp(
         Arc::new(FakeBattlePetPurchaseStoreLikeCpp::new().with_money(PLAYER_COUNTER as u64, money));
     let registry = saga_registry_like_cpp(Arc::clone(&persistence));
     let (mut session, send_rx) = make_saga_session_like_cpp(PLAYER_COUNTER, money);
-    session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut session, store_handle_like_cpp(&store));
     let attachment = registry
         .attach_like_cpp(ACCOUNT_ID)
         .await
@@ -87,7 +87,7 @@ pub(crate) async fn restart_saga_session_like_cpp(
 ) -> SagaFixtureLikeCpp {
     let registry = saga_registry_like_cpp(Arc::clone(&persistence));
     let (mut session, send_rx) = make_saga_session_like_cpp(PLAYER_COUNTER, money);
-    session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut session, store_handle_like_cpp(&store));
     let attachment = registry
         .attach_like_cpp(ACCOUNT_ID)
         .await
@@ -316,7 +316,7 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
     );
     insert_saga_trainer_creature_like_cpp(&canonical, saga_trainer_guid_like_cpp());
     session.set_player_trainer_interaction_like_cpp(saga_trainer_guid_like_cpp(), TRAINER_ID);
-    session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut session, store_handle_like_cpp(&store));
     let attachment = registry
         .attach_like_cpp(ACCOUNT_ID)
         .await

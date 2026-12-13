@@ -474,9 +474,7 @@ async fn spell_upgrade_heirloom_effect_uses_metadata_like_cpp() {
         upgrade_item_bonus_list_id: [101, 202, 0, 0, 0, 0],
     }])));
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x01)]);
-    session
-        .add_player_heirloom_dynamic_fields_like_cpp(44_000, 0x01)
-        .unwrap();
+    add_heirloom_dyn_fields(&mut session, 44_000, 0x01).unwrap();
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
 
     let mut spell_store = wow_data::SpellStore::new();

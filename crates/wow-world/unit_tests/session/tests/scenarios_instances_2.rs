@@ -1002,10 +1002,10 @@ fn instance_count_allows_under_limit_and_existing_instance_like_cpp() {
         add_instance_enter_time(&mut session, instance_id, 1_000);
     }
 
-    assert!(session.check_instance_count_at_like_cpp(200, 1_000));
+    assert!(check_instance_count_at(&mut session, 200, 1_000));
     add_instance_enter_time(&mut session, 104, 1_000);
-    assert!(session.check_instance_count_at_like_cpp(102, 1_000));
-    assert!(!session.check_instance_count_at_like_cpp(200, 1_000));
+    assert!(check_instance_count_at(&mut session, 102, 1_000));
+    assert!(!check_instance_count_at(&mut session, 200, 1_000));
 }
 #[test]
 fn instance_count_prunes_expired_entries_like_cpp() {
@@ -1018,7 +1018,7 @@ fn instance_count_prunes_expired_entries_like_cpp() {
         .instances
         .insert_represented_instance_reset_time_for_test_like_cpp(2, 5_000);
 
-    assert!(session.check_instance_count_at_like_cpp(3, 20));
+    assert!(check_instance_count_at(&mut session, 3, 20));
     assert!(
         !session
             .instances

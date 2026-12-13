@@ -191,15 +191,20 @@ fn set_emotes_text_entries(
     session: &mut WorldSession,
     entries: impl IntoIterator<Item = wow_data::EmotesTextEntry>,
 ) {
-    session
-        .set_emotes_text_store_like_cpp(Arc::new(wow_data::EmotesTextStore::from_entries(entries)));
+    set_emotes_text_store(
+        session,
+        Arc::new(wow_data::EmotesTextStore::from_entries(entries)),
+    );
 }
 
 fn set_emotes_entries(
     session: &mut WorldSession,
     entries: impl IntoIterator<Item = wow_data::EmotesEntry>,
 ) {
-    session.set_emotes_store_like_cpp(Arc::new(wow_data::EmotesStore::from_entries(entries)));
+    set_emotes_store(
+        session,
+        Arc::new(wow_data::EmotesStore::from_entries(entries)),
+    );
 }
 
 fn emotes_text_entry(id: u32, emote_id: u16) -> wow_data::EmotesTextEntry {

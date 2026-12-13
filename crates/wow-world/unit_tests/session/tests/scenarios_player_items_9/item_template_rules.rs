@@ -244,32 +244,39 @@ fn item_buy_and_sell_price_follow_contrasted_cpp_standard_price_shape() {
             ImportPriceWeaponEntry { id: 5, data: 11.0 },
         ]),
     }));
-    session.set_item_price_base_store(Arc::new(ItemPriceBaseStore::from_entries([
-        ItemPriceBaseEntry {
+    set_item_price_base_store(
+        &mut session,
+        Arc::new(ItemPriceBaseStore::from_entries([ItemPriceBaseEntry {
             id: 10,
             item_level: 10,
             armor: 100.0,
             weapon: 300.0,
-        },
-    ])));
-    session.set_item_class_store(Arc::new(ItemClassStore::from_entries([ItemClassEntry {
-        id: 4,
-        class_id: ItemClass::Armor as i8,
-        price_modifier: 0.25,
-        flags: 0,
-    }])));
-    session.set_item_disenchant_loot_store(Arc::new(ItemDisenchantLootStore::from_entries([
-        ItemDisenchantLootEntry {
-            id: 900,
-            subclass: -1,
-            quality: ItemQuality::Rare as u8,
-            min_level: 1,
-            max_level: 20,
-            skill_required: 175,
-            expansion_id: 0,
-            class_id: ItemClass::Armor as u32,
-        },
-    ])));
+        }])),
+    );
+    set_item_class_store(
+        &mut session,
+        Arc::new(ItemClassStore::from_entries([ItemClassEntry {
+            id: 4,
+            class_id: ItemClass::Armor as i8,
+            price_modifier: 0.25,
+            flags: 0,
+        }])),
+    );
+    set_item_disenchant_loot_store(
+        &mut session,
+        Arc::new(ItemDisenchantLootStore::from_entries([
+            ItemDisenchantLootEntry {
+                id: 900,
+                subclass: -1,
+                quality: ItemQuality::Rare as u8,
+                min_level: 1,
+                max_level: 20,
+                skill_required: 175,
+                expansion_id: 0,
+                class_id: ItemClass::Armor as u32,
+            },
+        ])),
+    );
     set_item_currency_cost_store(
         &mut session,
         Arc::new(ItemCurrencyCostStore::from_entries([
@@ -293,11 +300,11 @@ fn item_buy_and_sell_price_follow_contrasted_cpp_standard_price_shape() {
         Some((3500, false))
     );
     assert_eq!(
-        session.item_disenchant_loot_like_cpp(200, ItemQuality::Rare as u32, 10, true),
+        item_disenchant_loot(&session, 200, ItemQuality::Rare as u32, 10, true),
         Some((900, 175))
     );
     assert_eq!(
-        session.item_disenchant_loot_like_cpp(200, ItemQuality::Rare as u32, 10, false),
+        item_disenchant_loot(&session, 200, ItemQuality::Rare as u32, 10, false),
         None
     );
 }

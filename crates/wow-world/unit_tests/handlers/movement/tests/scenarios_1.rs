@@ -169,10 +169,8 @@ async fn movement_clears_player_emote_state_like_cpp() {
     let guid = ObjectGuid::create_player(1, 46);
     session.set_player_guid(Some(guid));
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
-    session
-        .set_player_emote_state_like_cpp(10)
-        .expect("emote state update packet");
-    assert_eq!(session.player_emote_state_like_cpp(), 10);
+    set_player_emote_state(&mut session, 10).expect("emote state update packet");
+    assert_eq!(player_emote_state(&session), 10);
 
     let mut info = MovementInfo::default();
     info.flags = MovementFlag::FORWARD;
@@ -184,7 +182,7 @@ async fn movement_clears_player_emote_state_like_cpp() {
     )
     .await;
 
-    assert_eq!(session.player_emote_state_like_cpp(), 0);
+    assert_eq!(player_emote_state(&session), 0);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::UpdateObject],
@@ -212,9 +210,7 @@ async fn rejected_transport_movement_clears_player_emote_state_like_cpp() {
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
     session.set_player_position_like_cpp(Position::new(1.0, 2.0, 3.0, 0.0));
-    session
-        .set_player_emote_state_like_cpp(10)
-        .expect("emote state update packet");
+    set_player_emote_state(&mut session, 10).expect("emote state update packet");
 
     let info = MovementInfo {
         guid,
@@ -237,7 +233,7 @@ async fn rejected_transport_movement_clears_player_emote_state_like_cpp() {
         .handle_movement_info_like_cpp(Some(ClientOpcodes::MoveHeartbeat), info)
         .await;
 
-    assert_eq!(session.player_emote_state_like_cpp(), 0);
+    assert_eq!(player_emote_state(&session), 0);
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::UpdateObject],
@@ -296,9 +292,7 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
     session.set_player_guid(Some(guid));
     session.set_player_moved_unit_guid_like_cpp(guid);
     session.set_player_position_like_cpp(original);
-    session
-        .set_player_emote_state_like_cpp(10)
-        .expect("emote state update packet");
+    set_player_emote_state(&mut session, 10).expect("emote state update packet");
     session.set_near_teleport_pending_like_cpp(true, Some((0, destination)), Some((20, 21)));
     drain_server_opcodes(&send_rx);
 
@@ -314,7 +308,7 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
         .await;
 
     assert_eq!(session.player_position_like_cpp(), Some(original));
-    assert_eq!(session.player_emote_state_like_cpp(), 10);
+    assert_eq!(player_emote_state(&session), 10);
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 
@@ -639,7 +633,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     let mut immune = make_session();
     immune.set_player_health_like_cpp(1_000, 1_000);
     immune.set_fall_information_like_cpp(1_200, 150.0);
-    immune.set_player_normal_damage_immune_like_cpp(true);
+    set_normal_damage_immune(&mut immune, true);
     apply_movement_side_effects_like_cpp(
         &mut immune,
         Some(ClientOpcodes::MoveFallLand),
@@ -653,7 +647,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     environmental.set_player_guid(Some(ObjectGuid::create_player(1, 46)));
     environmental.set_player_health_like_cpp(1_000, 1_000);
     environmental.set_fall_information_like_cpp(1_200, 150.0);
-    environmental.set_player_environmental_damage_immune_like_cpp(true);
+    set_env_damage_immune(&mut environmental, true);
     apply_movement_side_effects_like_cpp(
         &mut environmental,
         Some(ClientOpcodes::MoveFallLand),
@@ -809,31 +803,28 @@ fn movement_ack_helpers_validate_and_apply_cpp_side_effects() {
         &mut ack
     ));
     assert_eq!(session.player_position_like_cpp(), Some(status.position));
-    assert_eq!(session.movement_ack_events_like_cpp().len(), 1);
-    assert!(session.movement_ack_events_like_cpp()[0].accepted);
-    assert_eq!(session.movement_ack_events_like_cpp()[0].ack_index, Some(7));
+    assert_eq!(movement_ack_events(&session).len(), 1);
+    assert!(movement_ack_events(&session)[0].accepted);
+    assert_eq!(movement_ack_events(&session)[0].ack_index, Some(7));
     assert_eq!(
-        session.movement_ack_events_like_cpp()[0].adjusted_time,
+        movement_ack_events(&session)[0].adjusted_time,
         Some(session.player_movement_time_like_cpp())
     );
 
     crate::session::hub_mut(&mut session).set_player_movement_time_like_cpp(100);
     assert!(apply_move_time_skipped(&mut session, guid, 25));
     assert_eq!(session.player_movement_time_like_cpp(), 125);
-    assert_eq!(session.movement_ack_events_like_cpp().len(), 2);
+    assert_eq!(movement_ack_events(&session).len(), 2);
     assert_eq!(
-        session.movement_ack_events_like_cpp()[1].opcode,
+        movement_ack_events(&session)[1].opcode,
         ClientOpcodes::MoveTimeSkipped
     );
-    assert_eq!(
-        session.movement_ack_events_like_cpp()[1].time_skipped,
-        Some(25)
-    );
+    assert_eq!(movement_ack_events(&session)[1].time_skipped, Some(25));
 
     let wrong_guid = ObjectGuid::create_player(1, 43);
     assert!(!apply_move_time_skipped(&mut session, wrong_guid, 25));
     assert_eq!(session.player_movement_time_like_cpp(), 125);
-    assert!(!session.movement_ack_events_like_cpp()[2].accepted);
+    assert!(!movement_ack_events(&session)[2].accepted);
 }
 
 #[test]
@@ -868,24 +859,20 @@ fn movement_force_ack_helpers_record_cpp_adjusted_time_and_force_id() {
         &mut ack,
         &force
     ));
-    assert_eq!(session.movement_ack_events_like_cpp().len(), 1);
+    assert_eq!(movement_ack_events(&session).len(), 1);
     assert_eq!(
-        session.movement_ack_events_like_cpp()[0].opcode,
+        movement_ack_events(&session)[0].opcode,
         ClientOpcodes::MoveApplyMovementForceAck
     );
     assert_eq!(
-        session.movement_ack_events_like_cpp()[0].movement_force_id,
+        movement_ack_events(&session)[0].movement_force_id,
         Some(force_guid)
     );
     assert_eq!(
-        session.movement_ack_events_like_cpp()[0].movement_force_type,
+        movement_ack_events(&session)[0].movement_force_type,
         Some(1)
     );
-    assert!(
-        session.movement_ack_events_like_cpp()[0]
-            .adjusted_time
-            .is_some()
-    );
+    assert!(movement_ack_events(&session)[0].adjusted_time.is_some());
 
     assert!(record_remove_movement_force_ack_like_cpp(
         &mut session,
@@ -893,11 +880,11 @@ fn movement_force_ack_helpers_record_cpp_adjusted_time_and_force_id() {
         force_guid
     ));
     assert_eq!(
-        session.movement_ack_events_like_cpp()[1].opcode,
+        movement_ack_events(&session)[1].opcode,
         ClientOpcodes::MoveRemoveMovementForceAck
     );
     assert_eq!(
-        session.movement_ack_events_like_cpp()[1].movement_force_id,
+        movement_ack_events(&session)[1].movement_force_id,
         Some(force_guid)
     );
 }

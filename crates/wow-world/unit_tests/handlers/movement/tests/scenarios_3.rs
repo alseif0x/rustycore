@@ -116,7 +116,7 @@ async fn handle_move_set_vehicle_rec_ack_does_not_record_generic_ack_like_cpp() 
     )
     .await;
 
-    assert!(session.movement_ack_events_like_cpp().is_empty());
+    assert!(movement_ack_events(&session).is_empty());
 }
 
 #[tokio::test]

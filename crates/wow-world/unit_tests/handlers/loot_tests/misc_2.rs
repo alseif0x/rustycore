@@ -128,17 +128,13 @@ fn concurrent_fishing_hole_releases_cannot_finish_ready_after_max_like_cpp() {
         let first_session = &mut first;
         let first_handle = scope.spawn(move || {
             first_start.wait();
-            first_session
-                .release_canonical_fishing_hole_like_cpp(fishing_hole, Some(2))
-                .unwrap()
+            release_canonical_fishing_hole(first_session, fishing_hole, Some(2)).unwrap()
         });
         let second_start = Arc::clone(&start);
         let second_session = &mut second;
         let second_handle = scope.spawn(move || {
             second_start.wait();
-            second_session
-                .release_canonical_fishing_hole_like_cpp(fishing_hole, Some(2))
-                .unwrap()
+            release_canonical_fishing_hole(second_session, fishing_hole, Some(2)).unwrap()
         });
         let first_outcome = first_handle.join().unwrap();
         let second_outcome = second_handle.join().unwrap();

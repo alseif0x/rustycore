@@ -433,10 +433,7 @@ fn canonical_player_dungeon_create_map_creates_temporary_lock_like_cpp() {
         }
     );
     assert_eq!(lock_context.instance_id, 1);
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        1
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 1);
 
     let manager = canonical.lock().unwrap();
     let map = manager.find_map(631, 1).unwrap();
@@ -1002,10 +999,7 @@ fn canonical_player_dungeon_create_map_regenerates_conflicting_encounter_lock_in
         }
     );
     assert_eq!(lock_context.instance_id, 9002);
-    assert_eq!(
-        session.represented_player_recent_instance_id_like_cpp(631),
-        9002
-    );
+    assert_eq!(rep_recent_instance_id(&session, 631), 9002);
 
     let manager = canonical.lock().unwrap();
     assert_eq!(
@@ -1105,9 +1099,7 @@ fn canonical_loot_object_lookups_and_mutations_use_player_instance_like_cpp() {
         Some(9_107)
     );
     assert_eq!(
-        session
-            .canonical_gameobject_access_like_cpp(gameobject_guid)
-            .map(|access| access.entry),
+        canonical_go_access(&session, gameobject_guid).map(|access| access.entry),
         Some(9_207)
     );
     assert_eq!(

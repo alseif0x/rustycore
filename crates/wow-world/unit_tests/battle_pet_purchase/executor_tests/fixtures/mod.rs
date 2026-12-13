@@ -63,7 +63,7 @@ pub(crate) async fn concurrent_sessions_charge_once_grant_once_and_compensate_on
     store.seed_money_like_cpp(OTHER_PLAYER_COUNTER as u64, SAGA_MONEY);
     let (mut second_session, second_rx) =
         make_saga_session_like_cpp(OTHER_PLAYER_COUNTER, SAGA_MONEY);
-    second_session.set_battle_pet_purchase_persistence_port_like_cpp(store_handle_like_cpp(&store));
+    set_bp_purchase_port(&mut second_session, store_handle_like_cpp(&store));
     second_session.set_battle_pet_account_attachment_like_cpp(
         registry
             .attach_like_cpp(ACCOUNT_ID)

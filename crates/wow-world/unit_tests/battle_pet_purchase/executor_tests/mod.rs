@@ -32,7 +32,7 @@ use crate::battle_pet_account::{
     PersistBattlePetAddOutcomeLikeCpp,
 };
 use crate::handlers::test_support::session_helpers::{
-    exec_battle_pet_purchase, recover_battle_pet_purchases,
+    exec_battle_pet_purchase, recover_battle_pet_purchases, set_bp_purchase_port,
 };
 use crate::session::SessionPlayerController;
 

@@ -125,7 +125,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         session.resolved_player_flags_for_create_like_cpp(),
         Some((0x210, 0x20))
     );
-    assert_eq!(session.resolved_watched_faction_index_like_cpp(), Some(42));
+    assert_eq!(resolved_watched_faction_idx(&session), Some(42));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((100, 101))
@@ -244,7 +244,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
         session.resolved_player_flags_for_create_like_cpp(),
         Some((0x30, 0x40))
     );
-    assert_eq!(session.resolved_watched_faction_index_like_cpp(), Some(43));
+    assert_eq!(resolved_watched_faction_idx(&session), Some(43));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((200, 201))
@@ -374,7 +374,7 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
 
     assert_eq!(session.resolved_player_flags_for_create_like_cpp(), None);
     assert_eq!(explored_zones(&session), None);
-    assert_eq!(session.resolved_watched_faction_index_like_cpp(), None);
+    assert_eq!(resolved_watched_faction_idx(&session), None);
     assert_eq!(quest_gameplay_snap(&session), None);
     assert_eq!(session.player_transport_state_like_cpp(), None);
     assert_eq!(player_currencies(&session), None);

@@ -150,12 +150,11 @@ async fn summon_object_live_spell_requires_focus_allows_matching_focus_aura_like
     )
     .await
     .expect("represented provide-spell-focus aura should apply");
-    assert!(
-        session.has_represented_aura_effect_with_misc_value_like_cpp(
-            RepresentedAuraEffectLikeCpp::ProvideSpellFocus,
-            181
-        )
-    );
+    assert!(has_aura_effect_misc(
+        &session,
+        RepresentedAuraEffectLikeCpp::ProvideSpellFocus,
+        181
+    ));
 
     exec_spell_vt(
         &mut session,
@@ -258,7 +257,8 @@ async fn represented_provide_spell_focus_aura_uses_spell_effect_row_like_cpp() {
     .expect("represented apply-aura effect row should execute");
 
     assert!(
-        session.has_represented_aura_effect_with_misc_value_like_cpp(
+        has_aura_effect_misc(
+            &session,
             RepresentedAuraEffectLikeCpp::ProvideSpellFocus,
             181
         ),
@@ -669,7 +669,8 @@ async fn generic_apply_aura_multi_row_waits_for_effect_mask_grouping_like_cpp() 
     assert_eq!(error, "normal cast contains an unimplemented spell effect");
     assert!(send_rx.is_empty(), "a rejected cast emits no packets");
     assert!(
-        !session.has_represented_aura_effect_with_misc_value_like_cpp(
+        !has_aura_effect_misc(
+            &session,
             RepresentedAuraEffectLikeCpp::ProvideSpellFocus,
             182
         ),
@@ -745,9 +746,7 @@ async fn battle_pet_xp_pct_aura_registers_cpp_multiplier_like_cpp() {
     assert_eq!(aura.represented_amount, 50);
     assert_eq!(aura.represented_multiplier, 1.5);
     assert_eq!(
-        session.total_represented_aura_multiplier_like_cpp(
-            RepresentedAuraEffectLikeCpp::ModBattlePetXpPct
-        ),
+        total_aura_multiplier(&session, RepresentedAuraEffectLikeCpp::ModBattlePetXpPct),
         1.5
     );
     assert_eq!(
@@ -802,9 +801,7 @@ async fn detected_range_aura_registers_cpp_modifier_like_cpp() {
     .expect("represented detected-range aura should execute");
 
     assert_eq!(
-        session.total_represented_aura_modifier_like_cpp(
-            RepresentedAuraEffectLikeCpp::ModDetectedRange
-        ),
+        total_aura_modifier(&session, RepresentedAuraEffectLikeCpp::ModDetectedRange),
         4
     );
     assert_eq!(

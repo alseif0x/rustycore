@@ -169,7 +169,7 @@ async fn duel_response_accepts_challenged_duel_and_sends_countdown_like_cpp() {
         .await;
 
     assert_eq!(
-        source_session.represented_duel_accepts_like_cpp(),
+        duel_accepts(&source_session),
         &[crate::session::RepresentedDuelAcceptedLikeCpp {
             opponent_guid: partner_guid,
             arbiter_guid,
@@ -253,7 +253,7 @@ async fn duel_response_wrong_arbiter_is_noop_like_cpp() {
     )
     .await;
 
-    assert!(session.represented_duel_accepts_like_cpp().is_empty());
+    assert!(duel_accepts(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -306,7 +306,7 @@ async fn duel_response_cancel_interrupts_challenged_duel_like_cpp() {
     .await;
 
     assert_eq!(
-        session.represented_duel_cancels_like_cpp(),
+        duel_cancels(&session),
         &[crate::session::RepresentedDuelCancelledLikeCpp {
             opponent_guid: partner_guid,
             outcome: crate::session::RepresentedDuelCancelOutcomeLikeCpp::Interrupted,
@@ -375,7 +375,7 @@ async fn duel_response_forfeit_records_surrender_spell_like_cpp() {
     duel_response(&mut session, duel_response_packet(arbiter_guid, true, true)).await;
 
     assert_eq!(
-        session.represented_duel_cancels_like_cpp(),
+        duel_cancels(&session),
         &[crate::session::RepresentedDuelCancelledLikeCpp {
             opponent_guid: partner_guid,
             outcome: crate::session::RepresentedDuelCancelOutcomeLikeCpp::Surrendered,

@@ -5,17 +5,13 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
 #[cfg(test)]
+pub(crate) use wow_world_inventory::RepresentedTransmogCriteriaEvent;
+#[cfg(test)]
 pub(crate) use wow_world_inventory::{
     AccountItemAppearanceSavePlanLikeCpp, AccountTransmogIllusionSavePlanLikeCpp,
     DEFAULT_TRANSMOG_ILLUSIONS_LIKE_CPP,
 };
 #[cfg(test)]
-pub(crate) use wow_world_inventory::RepresentedTransmogCriteriaEvent;
-#[cfg(test)]
 pub(crate) use wow_world_lifecycle::{
     AccountHeirloomSaveRowLikeCpp, AccountMountSaveRowLikeCpp, AccountToySaveRowLikeCpp,
 };
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/collection_adapter/f3_shims.rs"]
-mod f3_shims;

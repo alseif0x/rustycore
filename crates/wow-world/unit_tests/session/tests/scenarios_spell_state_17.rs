@@ -657,7 +657,7 @@ async fn spell_play_movie_sends_trigger_movie_for_valid_player_target_like_cpp()
         .await
         .expect("represented C++ EffectPlayMovie should execute");
 
-    assert_eq!(session.represented_movie_like_cpp(), Some(movie_id));
+    assert_eq!(rep_movie(&session), Some(movie_id));
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 2);
     assert_eq!(
@@ -723,7 +723,7 @@ async fn spell_play_movie_skips_missing_movie_or_non_player_target_like_cpp() {
         exec_spell(&mut session, cast_spell, target_guid)
             .await
             .expect("represented C++ EffectPlayMovie guard should no-op");
-        assert_eq!(session.represented_movie_like_cpp(), None);
+        assert_eq!(rep_movie(&session), None);
         assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
     }
 }

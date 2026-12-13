@@ -10,7 +10,3 @@ impl WorldSession {
         self.core.transport.remote_address_like_cpp = address;
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/chat/operations/f3_shims.rs"]
-mod f3_shims;

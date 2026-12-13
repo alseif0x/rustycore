@@ -16,7 +16,3 @@ impl WorldSession {
         self.catalogs.gameobject_template_lifecycle_store_like_cpp = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/world_entities/gameobject_query/f3_shims.rs"]
-mod f3_shims;

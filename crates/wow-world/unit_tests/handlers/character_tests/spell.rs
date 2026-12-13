@@ -227,10 +227,7 @@ fn login_passive_total_stat_aura_defers_values_update_until_create_like_cpp() {
 
     assert_eq!(session.state(), crate::session::SessionState::Authed);
     assert_eq!(apply_login_passive_auras(&mut session), 1);
-    assert_eq!(
-        session.represented_total_stat_multipliers_like_cpp(),
-        [1.0, 1.0, 2.0, 1.0, 1.0]
-    );
+    assert_eq!(total_stat_multipliers(&session), [1.0, 1.0, 2.0, 1.0, 1.0]);
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         !opcodes.contains(&ServerOpcodes::UpdateObject),

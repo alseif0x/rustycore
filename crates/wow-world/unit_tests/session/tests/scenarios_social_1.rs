@@ -473,7 +473,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_represented_active_trade_partner_like_cpp(Some(partner_guid)));
+    assert!(set_active_trade_partner(&mut session, Some(partner_guid)));
     session.set_represented_trade_item_like_cpp_for_test(2, item_guid);
     session.set_represented_trade_spell_like_cpp_for_test(7418, Some(item_guid));
     session.set_represented_trade_accepted_like_cpp_for_test(true);
@@ -516,11 +516,10 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
         .expect("replacement owner");
 
     assert_eq!(active_trade_partner(&session), None);
-    assert!(
-        !session.set_represented_active_trade_partner_like_cpp(Some(ObjectGuid::create_player(
-            1, 5_568
-        )))
-    );
+    assert!(!set_active_trade_partner(
+        &mut session,
+        Some(ObjectGuid::create_player(1, 5_568))
+    ));
     assert!(!session.set_represented_trade_accepted_like_cpp_for_command(false));
     assert_eq!(
         canonical

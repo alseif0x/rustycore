@@ -750,7 +750,7 @@ fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_
     };
 
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Friendly
     );
 
@@ -761,7 +761,7 @@ fn represented_faction_reaction_static_branch_uses_player_reputation_and_at_war_
         .flags |= ReputationFlagsLikeCpp::AT_WAR;
 
     assert_eq!(
-        session.represented_faction_reaction_to_like_cpp(input),
+        faction_reaction_to(&session, input),
         wow_data::reputation::ReputationRankLikeCpp::Neutral
     );
 }

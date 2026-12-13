@@ -589,12 +589,9 @@ fn login_total_stat_percentage_aura_records_cpp_multiplier_and_misc_b_mask() {
     ));
 
     assert_eq!(apply_login_passive_auras(&mut session), 1);
+    assert_eq!(total_stat_multipliers(&session), [1.03; 5]);
     assert_eq!(
-        session.represented_total_stat_multipliers_like_cpp(),
-        [1.03; 5]
-    );
-    assert_eq!(
-        session.represented_total_stat_buff_multipliers_like_cpp(),
+        total_stat_buff_multipliers(&session),
         [1.0, 1.0, 1.0, 1.0, 1.03]
     );
     let aura = session
@@ -613,14 +610,8 @@ fn login_total_stat_percentage_aura_records_cpp_multiplier_and_misc_b_mask() {
 
     let slot = aura.slot;
     remove_aura(&mut session, slot).expect("remove Human Spirit");
-    assert_eq!(
-        session.represented_total_stat_multipliers_like_cpp(),
-        [1.0; 5]
-    );
-    assert_eq!(
-        session.represented_total_stat_buff_multipliers_like_cpp(),
-        [1.0; 5]
-    );
+    assert_eq!(total_stat_multipliers(&session), [1.0; 5]);
+    assert_eq!(total_stat_buff_multipliers(&session), [1.0; 5]);
 }
 #[test]
 fn represented_item_set_skips_unknown_spell_info_like_cpp() {
