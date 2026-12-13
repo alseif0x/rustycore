@@ -1,0 +1,878 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct RegistrarReport {
+    pub(crate) entries: usize,
+    pub(crate) registrar_count: usize,
+    pub(crate) contract: Option<DirectRegistrarContract>,
+}
+
+#[derive(Default)]
+struct ImportBindings {
+    packet_handler_entry: usize,
+    registry_builder: usize,
+    duplicate_error: usize,
+    errors: Vec<String>,
+}
+
+fn collect_use_tree(
+    tree: &UseTree,
+    prefix: &mut Vec<String>,
+    leaves: &mut Vec<(Vec<String>, String, bool)>,
+) {
+    match tree {
+        UseTree::Path(path) => {
+            prefix.push(path.ident.to_string());
+            collect_use_tree(&path.tree, prefix, leaves);
+            prefix.pop();
+        }
+        UseTree::Name(name) => {
+            let mut path = prefix.clone();
+            path.push(name.ident.to_string());
+            leaves.push((path, name.ident.to_string(), false));
+        }
+        UseTree::Rename(rename) => {
+            let mut path = prefix.clone();
+            path.push(rename.ident.to_string());
+            leaves.push((path, rename.rename.to_string(), true));
+        }
+        UseTree::Group(group) => {
+            for item in &group.items {
+                collect_use_tree(item, prefix, leaves);
+            }
+        }
+        UseTree::Glob(_) => {}
+    }
+}
+
+fn token_stream_mentions_ident(tokens: &TokenStream, expected: &str) -> bool {
+    tokens.clone().into_iter().any(|token| match token {
+        TokenTree::Ident(ident) => ident_is(&ident, expected),
+        TokenTree::Group(group) => token_stream_mentions_ident(&group.stream(), expected),
+        TokenTree::Punct(_) | TokenTree::Literal(_) => false,
+    })
+}
+
+fn inspect_imports(items: &[Item]) -> Result<ImportBindings, String> {
+    let mut bindings = ImportBindings::default();
+    for item in items {
+        let Item::Use(item_use) = item else {
+            continue;
+        };
+        let mut leaves = Vec::new();
+        collect_use_tree(&item_use.tree, &mut Vec::new(), &mut leaves);
+        for (path, local, renamed) in leaves {
+            let Some(provider_type) = path.last() else {
+                continue;
+            };
+            let binding = match provider_type.as_str() {
+                "PacketHandlerEntry" => {
+                    Some(("PacketHandlerEntry", &mut bindings.packet_handler_entry))
+                }
+                "RegistryBuilder" => Some(("RegistryBuilder", &mut bindings.registry_builder)),
+                "DuplicateHandlerRegistrationLikeCpp" => Some((
+                    "DuplicateHandlerRegistrationLikeCpp",
+                    &mut bindings.duplicate_error,
+                )),
+                _ => None,
+            };
+            let Some((expected, count)) = binding else {
+                continue;
+            };
+            *count += 1;
+            let canonical = path.len() == 2
+                && path[0] == "wow_handler"
+                && path[1] == expected
+                && local == expected
+                && !renamed
+                && matches!(&item_use.vis, Visibility::Inherited)
+                && item_use.attrs.is_empty();
+            if !canonical {
+                bindings.errors.push(format!(
+                    "direct handler registration must import {expected} unrenamed from wow_handler"
+                ));
+            }
+        }
+    }
+    for (name, count) in [
+        ("PacketHandlerEntry", bindings.packet_handler_entry),
+        ("RegistryBuilder", bindings.registry_builder),
+        (
+            "DuplicateHandlerRegistrationLikeCpp",
+            bindings.duplicate_error,
+        ),
+    ] {
+        if count != 1 {
+            bindings.errors.push(format!(
+                "direct handler registrar requires exactly one canonical wow_handler::{name} import; found {count}"
+            ));
+        }
+    }
+    if bindings.errors.is_empty() {
+        Ok(bindings)
+    } else {
+        Err(bindings.errors.join("; "))
+    }
+}
+
+struct EntryAndRegisterVisitor {
+    entry_names: BTreeSet<String>,
+    entry_literals: usize,
+    register_calls: usize,
+    all_register_calls: usize,
+    cfg: Vec<String>,
+}
+
+impl EntryAndRegisterVisitor {
+    fn new(entry_names: BTreeSet<String>) -> Self {
+        Self {
+            entry_names,
+            entry_literals: 0,
+            register_calls: 0,
+            all_register_calls: 0,
+            cfg: Vec::new(),
+        }
+    }
+}
+
+struct EntryLiteralFinder<'a> {
+    entry_names: &'a BTreeSet<String>,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for EntryLiteralFinder<'_> {
+    fn visit_expr_struct(&mut self, expression: &'ast syn::ExprStruct) {
+        if expression
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| self.entry_names.contains(&segment.ident.to_string()))
+        {
+            self.found = true;
+        }
+        syn::visit::visit_expr_struct(self, expression);
+    }
+}
+
+/// Whether an item can exist in a production build.
+///
+/// A `#[path]` child arrives spliced inside its parent and keeps its own cfg; a
+/// test-only module cannot register a production handler, so its entries are
+/// fixture data and stay outside the registrar grammar.
+pub(crate) fn attributes_are_production(attrs: &[syn::Attribute], parent_cfg: &[String]) -> bool {
+    crate::ownership::cfg_context_allows_production(parent_cfg, attrs).unwrap_or(true)
+}
+
+fn item_attributes(item: &Item) -> &[syn::Attribute] {
+    match item {
+        Item::Const(item) => &item.attrs,
+        Item::Enum(item) => &item.attrs,
+        Item::ExternCrate(item) => &item.attrs,
+        Item::Fn(item) => &item.attrs,
+        Item::ForeignMod(item) => &item.attrs,
+        Item::Impl(item) => &item.attrs,
+        Item::Macro(item) => &item.attrs,
+        Item::Mod(item) => &item.attrs,
+        Item::Static(item) => &item.attrs,
+        Item::Struct(item) => &item.attrs,
+        Item::Trait(item) => &item.attrs,
+        Item::TraitAlias(item) => &item.attrs,
+        Item::Type(item) => &item.attrs,
+        Item::Union(item) => &item.attrs,
+        Item::Use(item) => &item.attrs,
+        _ => &[],
+    }
+}
+
+impl<'ast> Visit<'ast> for EntryAndRegisterVisitor {
+    fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
+        if !attributes_are_production(&item.attrs, &self.cfg) {
+            return;
+        }
+        let previous = self.cfg.len();
+        self.cfg = crate::ownership::extend_cfg_context(&self.cfg, &item.attrs);
+        syn::visit::visit_item_mod(self, item);
+        self.cfg.truncate(previous);
+    }
+
+    fn visit_expr_struct(&mut self, expression: &'ast syn::ExprStruct) {
+        if expression
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| self.entry_names.contains(&segment.ident.to_string()))
+        {
+            self.entry_literals += 1;
+        }
+        syn::visit::visit_expr_struct(self, expression);
+    }
+
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        if ident_is(&call.method, "register") {
+            self.all_register_calls += 1;
+        }
+        let mut argument_contains_entry = EntryLiteralFinder {
+            entry_names: &self.entry_names,
+            found: false,
+        };
+        for argument in &call.args {
+            argument_contains_entry.visit_expr(argument);
+        }
+        if ident_is(&call.method, "register") && argument_contains_entry.found {
+            self.register_calls += 1;
+        }
+        syn::visit::visit_expr_method_call(self, call);
+    }
+}
+
+fn entry_type_bindings(items: &[Item]) -> BTreeSet<String> {
+    let mut names = BTreeSet::from(["PacketHandlerEntry".to_owned()]);
+    for item in items {
+        let Item::Use(item_use) = item else {
+            continue;
+        };
+        let mut leaves = Vec::new();
+        collect_use_tree(&item_use.tree, &mut Vec::new(), &mut leaves);
+        for (path, local, _) in leaves {
+            if path.last().is_some_and(|name| name == "PacketHandlerEntry") {
+                names.insert(local);
+            }
+        }
+    }
+
+    loop {
+        let mut added = false;
+        for item in items {
+            let Item::Type(alias) = item else {
+                continue;
+            };
+            struct ReferencedEntry<'a> {
+                names: &'a BTreeSet<String>,
+                found: bool,
+            }
+            impl<'ast> Visit<'ast> for ReferencedEntry<'_> {
+                fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
+                    if path
+                        .path
+                        .segments
+                        .last()
+                        .is_some_and(|segment| self.names.contains(&segment.ident.to_string()))
+                    {
+                        self.found = true;
+                    }
+                    syn::visit::visit_type_path(self, path);
+                }
+            }
+            let mut visitor = ReferencedEntry {
+                names: &names,
+                found: false,
+            };
+            visitor.visit_type(&alias.ty);
+            if visitor.found {
+                added |= names.insert(alias.ident.to_string());
+            }
+        }
+        if !added {
+            break;
+        }
+    }
+    names
+}
+
+fn path_has_only_segment(path: &syn::Path, expected: &str) -> bool {
+    path.leading_colon.is_none()
+        && path.segments.len() == 1
+        && path
+            .segments
+            .first()
+            .is_some_and(|segment| ident_is(&segment.ident, expected))
+}
+
+fn type_arguments(ty: &Type) -> Option<Vec<&syn::GenericArgument>> {
+    let Type::Path(path) = ty else {
+        return None;
+    };
+    let segment = path.path.segments.last()?;
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return None;
+    };
+    Some(arguments.args.iter().collect())
+}
+
+fn is_builder_parameter(argument: &FnArg) -> bool {
+    let FnArg::Typed(argument) = argument else {
+        return false;
+    };
+    if !argument.attrs.is_empty() {
+        return false;
+    }
+    let Pat::Ident(pattern) = &*argument.pat else {
+        return false;
+    };
+    if !pattern.attrs.is_empty()
+        || !ident_is(&pattern.ident, "builder")
+        || pattern.by_ref.is_some()
+        || pattern.subpat.is_some()
+    {
+        return false;
+    }
+    let Type::Reference(reference) = &*argument.ty else {
+        return false;
+    };
+    if reference.mutability.is_none() || reference.lifetime.is_some() {
+        return false;
+    }
+    let Type::Path(builder_path) = &*reference.elem else {
+        return false;
+    };
+    if builder_path.qself.is_some() || !path_has_only_segment(&builder_path.path, "RegistryBuilder")
+    {
+        return false;
+    }
+    let Some(arguments) = type_arguments(&reference.elem) else {
+        return false;
+    };
+    arguments.len() == 2
+        && matches!(&arguments[0], syn::GenericArgument::Type(Type::Path(path)) if path.qself.is_none() && path.path.is_ident("S"))
+        && matches!(&arguments[1], syn::GenericArgument::Type(Type::Path(path)) if path.qself.is_none() && path.path.is_ident("C"))
+}
+
+fn registrar_doc_attributes_only(attributes: &[Attribute]) -> bool {
+    attributes.iter().all(|attribute| {
+        attribute.path().is_ident("doc")
+            && matches!(
+                &attribute.meta,
+                Meta::NameValue(name_value)
+                    if name_value.path.is_ident("doc")
+                        && matches!(&name_value.value, Expr::Lit(value) if matches!(&value.lit, Lit::Str(_)))
+            )
+    })
+}
+
+fn is_registrar_signature(function: &ItemFn, contract: DirectRegistrarContract) -> bool {
+    registrar_doc_attributes_only(&function.attrs)
+        && matches!(&function.vis, Visibility::Public(_))
+        && ident_is(&function.sig.ident, contract.registrar)
+        && function.sig.constness.is_none()
+        && function.sig.asyncness.is_none()
+        && function.sig.unsafety.is_none()
+        && function.sig.abi.is_none()
+        && function.sig.variadic.is_none()
+        && function.sig.generics.params.len() == 2
+        && function
+            .sig
+            .generics
+            .params
+            .iter()
+            .enumerate()
+            .all(|(index, parameter)| {
+                matches!(parameter, syn::GenericParam::Type(parameter)
+                if parameter.attrs.is_empty()
+                    && parameter.bounds.is_empty()
+                    && parameter.default.is_none()
+                    && ident_is(&parameter.ident, if index == 0 { "S" } else { "C" }))
+            })
+        && function.sig.generics.where_clause.is_some()
+        && is_host_where_clause(
+            function.sig.generics.where_clause.as_ref(),
+            contract.host_trait,
+        )
+        && function.sig.inputs.len() == 1
+        && is_builder_parameter(&function.sig.inputs[0])
+        && is_registrar_output(&function.sig.output)
+}
+
+fn is_plain_type_path(ty: &Type, expected: &str) -> bool {
+    let Type::Path(path) = ty else {
+        return false;
+    };
+    path.qself.is_none() && path_has_only_segment(&path.path, expected)
+}
+
+fn where_type_name(predicate: &syn::PredicateType, expected: &str) -> bool {
+    predicate.lifetimes.is_none() && is_plain_type_path(&predicate.bounded_ty, expected)
+}
+
+fn trait_bound_name(bound: &TypeParamBound, expected: &str) -> bool {
+    matches!(bound, TypeParamBound::Trait(bound)
+        if bound.paren_token.is_none()
+            && matches!(&bound.modifier, syn::TraitBoundModifier::None)
+            && bound.lifetimes.is_none()
+            && bound.path.leading_colon.is_none()
+            && bound.path.segments.len() == 1
+            && bound.path.segments.first().is_some_and(|segment| ident_is(&segment.ident, expected)))
+}
+
+fn is_host_trait_bound(bound: &TypeParamBound, host_trait: &str) -> bool {
+    let TypeParamBound::Trait(bound) = bound else {
+        return false;
+    };
+    if bound.paren_token.is_some()
+        || !matches!(&bound.modifier, syn::TraitBoundModifier::None)
+        || bound.lifetimes.is_some()
+        || bound.path.leading_colon.is_some()
+        || bound.path.segments.len() != 1
+    {
+        return false;
+    }
+    let segment = &bound.path.segments[0];
+    if !ident_is(&segment.ident, host_trait) {
+        return false;
+    }
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return false;
+    };
+    arguments.args.len() == 1
+        && matches!(arguments.args.first(), Some(syn::GenericArgument::Type(Type::Path(path)))
+            if path.qself.is_none() && path.path.is_ident("C"))
+}
+
+fn is_host_where_clause(clause: Option<&syn::WhereClause>, host_trait: &str) -> bool {
+    let Some(clause) = clause else {
+        return false;
+    };
+    let predicates: Vec<_> = clause.predicates.iter().collect();
+    if predicates.len() != 2 {
+        return false;
+    }
+    let WherePredicate::Type(session) = predicates[0] else {
+        return false;
+    };
+    let WherePredicate::Type(catalogs) = predicates[1] else {
+        return false;
+    };
+    where_type_name(session, "S")
+        && session.bounds.len() == 2
+        && session
+            .bounds
+            .first()
+            .is_some_and(|bound| is_host_trait_bound(bound, host_trait))
+        && session
+            .bounds
+            .iter()
+            .nth(1)
+            .is_some_and(|bound| trait_bound_name(bound, "Send"))
+        && where_type_name(catalogs, "C")
+        && catalogs.bounds.len() == 1
+        && catalogs
+            .bounds
+            .iter()
+            .all(|bound| trait_bound_name(bound, "Sync"))
+}
+
+fn is_registrar_output(output: &syn::ReturnType) -> bool {
+    let syn::ReturnType::Type(_, ty) = output else {
+        return false;
+    };
+    let Type::Path(result) = &**ty else {
+        return false;
+    };
+    if result.qself.is_some() || !path_has_only_segment(&result.path, "Result") {
+        return false;
+    }
+    let Some(arguments) = type_arguments(ty) else {
+        return false;
+    };
+    arguments.len() == 2
+        && matches!(&arguments[0], syn::GenericArgument::Type(Type::Tuple(tuple)) if tuple.elems.is_empty())
+        && matches!(&arguments[1], syn::GenericArgument::Type(Type::Path(path))
+            if path.qself.is_none()
+                && path.path.leading_colon.is_none()
+                && path.path.is_ident("DuplicateHandlerRegistrationLikeCpp"))
+}
+
+fn is_builder_receiver(expression: &Expr) -> bool {
+    matches!(expression, Expr::Path(path)
+        if path.attrs.is_empty()
+            && path.qself.is_none()
+            && path.path.leading_colon.is_none()
+            && path.path.segments.len() == 1
+            && path.path.segments.first().is_some_and(|segment| ident_is(&segment.ident, "builder")))
+}
+
+fn is_entry_literal(expression: &Expr) -> bool {
+    let Expr::Struct(entry) = expression else {
+        return false;
+    };
+    let fields = ["opcode", "status", "processing", "handler_name", "handler"];
+    entry.attrs.is_empty()
+        && entry.qself.is_none()
+        && entry.path.leading_colon.is_none()
+        && entry.path.segments.len() == 1
+        && entry.path.segments.first().is_some_and(|segment| {
+            ident_is(&segment.ident, "PacketHandlerEntry")
+                && matches!(&segment.arguments, syn::PathArguments::None)
+        })
+        && entry.rest.is_none()
+        && entry.fields.len() == fields.len()
+        && entry.fields.iter().zip(fields).all(|(field, expected)| {
+            matches!(&field.member, syn::Member::Named(name) if ident_is(name, expected))
+                && field.attrs.is_empty()
+        })
+}
+
+fn registration_entry(statement: &Stmt) -> Option<&syn::ExprStruct> {
+    let Stmt::Expr(expression, Some(_)) = statement else {
+        return None;
+    };
+    let Expr::Try(try_expression) = expression else {
+        return None;
+    };
+    if !try_expression.attrs.is_empty() {
+        return None;
+    }
+    let Expr::MethodCall(call) = &*try_expression.expr else {
+        return None;
+    };
+    if !ident_is(&call.method, "register")
+        || call.turbofish.is_some()
+        || !call.attrs.is_empty()
+        || !is_builder_receiver(&call.receiver)
+        || call.args.len() != 1
+        || !is_entry_literal(&call.args[0])
+    {
+        return None;
+    }
+    let Expr::Struct(entry) = &call.args[0] else {
+        return None;
+    };
+    Some(entry)
+}
+
+fn is_ok_unit_tail(statement: &Stmt) -> bool {
+    let Stmt::Expr(expression, None) = statement else {
+        return false;
+    };
+    matches!(expression, Expr::Call(call)
+        if call.attrs.is_empty()
+            && matches!(&*call.func, Expr::Path(path)
+            if path.qself.is_none()
+                && path.path.leading_colon.is_none()
+                && path.path.is_ident("Ok")
+                && path.attrs.is_empty())
+            && call.args.len() == 1
+            && matches!(call.args.first(), Some(Expr::Tuple(tuple)) if tuple.elems.is_empty() && tuple.attrs.is_empty()))
+}
+
+fn opcode_key(entry: &syn::ExprStruct) -> Option<String> {
+    entry.fields.iter().find_map(|field| {
+        if !matches!(&field.member, syn::Member::Named(name) if ident_is(name, "opcode")) {
+            return None;
+        }
+        let Expr::Path(path) = &field.expr else {
+            return None;
+        };
+        (path.attrs.is_empty()
+            && path.qself.is_none()
+            && path.path.leading_colon.is_none()
+            && path.path.segments.len() == 2
+            && path
+                .path
+                .segments
+                .first()
+                .is_some_and(|segment| ident_is(&segment.ident, "ClientOpcodes")))
+        .then(|| path.to_token_stream().to_string())
+    })
+}
+
+/// The finite registrar statements of one direct owner.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct RegistrarStatements {
+    /// Statements written as a direct `builder.register(PacketHandlerEntry { .. })?`.
+    direct_entries: usize,
+    /// Statements written as one of the registrar's declared registration macros.
+    macro_invocations: usize,
+}
+
+fn analyze_registrar(
+    function: &ItemFn,
+    contract: DirectRegistrarContract,
+    allowed_statement_macros: &BTreeSet<String>,
+) -> Result<RegistrarStatements, String> {
+    if !is_registrar_signature(function, contract) {
+        return Err(format!(
+            "{} handler registrar has an unexpected signature or attributes",
+            contract.owner
+        ));
+    }
+    let Some((tail, registrations)) = function.block.stmts.split_last() else {
+        return Err(format!("{} handler registrar is empty", contract.owner));
+    };
+    if !is_ok_unit_tail(tail) {
+        return Err(format!(
+            "{} handler registrar must end with Ok(())",
+            contract.owner
+        ));
+    }
+    let mut statements = RegistrarStatements::default();
+    let mut opcodes = BTreeSet::new();
+    for statement in registrations {
+        if let Some(entry) = registration_entry(statement) {
+            let opcode = opcode_key(entry).ok_or_else(|| {
+                format!(
+                    "{} PacketHandlerEntry opcode must be a ClientOpcodes path",
+                    contract.owner
+                )
+            })?;
+            if !opcodes.insert(opcode.clone()) {
+                return Err(format!(
+                    "duplicate {} handler opcode entry {opcode}",
+                    contract.owner
+                ));
+            }
+            statements.direct_entries += 1;
+            continue;
+        }
+        if let Stmt::Macro(item_macro) = statement
+            && item_macro.mac.path.segments.len() == 1
+            && item_macro.mac.path.segments.first().is_some_and(|segment| {
+                allowed_statement_macros
+                    .contains(&crate::registrations::normalized_ident(&segment.ident))
+            })
+        {
+            let opcode = builder_registration_macro_invocation_opcode(&item_macro.mac.tokens)
+                .map_err(|error| {
+                    format!("{} registration macro statement {error}", contract.owner)
+                })?;
+            if !opcodes.insert(opcode.clone()) {
+                return Err(format!(
+                    "duplicate {} handler opcode entry {opcode}",
+                    contract.owner
+                ));
+            }
+            statements.macro_invocations += 1;
+            continue;
+        }
+        return Err(format!(
+            "{} handler registrar permits only direct builder.register(PacketHandlerEntry {{ ... }})? statements and its declared registration macros before Ok(())",
+            contract.owner
+        ));
+    }
+    if opcodes.is_empty() {
+        return Err(format!(
+            "{} handler registrar contains no direct entries",
+            contract.owner
+        ));
+    }
+    Ok(statements)
+}
+
+/// Analyze a registrar only under its exact finite owner contract.
+pub(crate) fn analyze_contract_source(
+    contract: DirectRegistrarContract,
+    package: &str,
+    logical_module: &str,
+    source_path: &Path,
+    source: &str,
+) -> Result<RegistrarReport, String> {
+    let syntax = syn::parse_file(source)
+        .map_err(|error| format!("cannot parse {}: {error}", source_path.display()))?;
+    let registrar_items: Vec<_> = syntax
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fn(function) if ident_is(&function.sig.ident, contract.registrar) => {
+                Some(function)
+            }
+            _ => None,
+        })
+        .collect();
+    let entry_names = entry_type_bindings(&syntax.items);
+    let mut occurrences = EntryAndRegisterVisitor::new(entry_names);
+    occurrences.visit_file(&syntax);
+    if registrar_items.is_empty() {
+        if occurrences.entry_literals != 0 || occurrences.register_calls != 0 {
+            return Err(format!(
+                "direct PacketHandlerEntry or builder.register source is outside the exact {} registrar in {} ({logical_module})",
+                contract.owner,
+                source_path.display()
+            ));
+        }
+        return Ok(RegistrarReport::default());
+    }
+    if syntax
+        .attrs
+        .iter()
+        .any(|attribute| attribute.path().is_ident("cfg") || attribute.path().is_ident("cfg_attr"))
+    {
+        return Err(format!(
+            "{} direct registrar source file must not be conditionally compiled",
+            contract.owner
+        ));
+    }
+    if package != contract.package || logical_module != contract.module {
+        return Err(format!(
+            "direct {} handler registrar is outside {}::{}: {} ({logical_module})",
+            contract.owner,
+            contract.package,
+            contract.module,
+            source_path.display()
+        ));
+    }
+    if registrar_items.len() != 1 {
+        return Err(format!(
+            "{} handler registrar must be defined exactly once",
+            contract.owner
+        ));
+    }
+    inspect_imports(&syntax.items)?;
+    let allowed_statement_macros = declared_builder_registration_macros(&syntax.items, contract)?;
+    for item in &syntax.items {
+        if matches!(item, Item::Use(_))
+            || matches!(item, Item::Fn(function) if ident_is(&function.sig.ident, contract.registrar))
+            || !attributes_are_production(item_attributes(item), &[])
+        {
+            continue;
+        }
+        if is_allowed_statement_macro_definition(item, &allowed_statement_macros) {
+            continue;
+        }
+        let tokens = item.to_token_stream();
+        if token_stream_mentions_ident(&tokens, "PacketHandlerEntry")
+            || token_stream_mentions_ident(&tokens, "RegistryBuilder")
+        {
+            return Err(format!(
+                "{} handler entry types may appear only in the exact top-level registrar",
+                contract.owner
+            ));
+        }
+    }
+    let statements = analyze_registrar(registrar_items[0], contract, &allowed_statement_macros)?;
+    let entries = statements.direct_entries;
+    if occurrences.entry_literals != entries
+        || occurrences.register_calls != entries
+        || occurrences.all_register_calls != entries
+    {
+        return Err(format!(
+            "{} source contains {} PacketHandlerEntry literals, {} entry-bearing register calls, and {} total register calls, but its exact registrar accounts for {entries}",
+            contract.owner,
+            occurrences.entry_literals,
+            occurrences.register_calls,
+            occurrences.all_register_calls
+        ));
+    }
+    Ok(RegistrarReport {
+        entries,
+        registrar_count: 1,
+        contract: Some(contract),
+    })
+}
+
+/// The builder registration macros one contract source may declare and invoke.
+///
+/// Only the movement registration tail may declare them; every other direct
+/// owner must stay free of statement registration macros.
+fn declared_builder_registration_macros(
+    items: &[Item],
+    contract: DirectRegistrarContract,
+) -> Result<BTreeSet<String>, String> {
+    if contract.registrar != MOVEMENT_TAIL_REGISTRAR_NAME {
+        return Ok(BTreeSet::new());
+    }
+    let mut macros = BTreeSet::new();
+    for item in items {
+        let Item::Macro(item_macro) = item else {
+            continue;
+        };
+        if !item_macro.mac.path.is_ident("macro_rules") {
+            continue;
+        }
+        let Some(name) = item_macro
+            .ident
+            .as_ref()
+            .map(crate::registrations::normalized_ident)
+        else {
+            continue;
+        };
+        if !MOVEMENT_TAIL_REGISTRATION_MACROS.contains(&name.as_str()) {
+            continue;
+        }
+        builder_registration_macro_shape(&name, &item_macro.mac.tokens)?;
+        macros.insert(name);
+    }
+    if macros.len() != MOVEMENT_TAIL_REGISTRATION_MACROS.len() {
+        return Err(format!(
+            "the movement tail registrar must declare its exact registration macros {:?}; found {:?}",
+            MOVEMENT_TAIL_REGISTRATION_MACROS, macros
+        ));
+    }
+    Ok(macros)
+}
+
+fn is_allowed_statement_macro_definition(item: &Item, allowed: &BTreeSet<String>) -> bool {
+    let Item::Macro(item_macro) = item else {
+        return false;
+    };
+    item_macro.mac.path.is_ident("macro_rules")
+        && item_macro
+            .ident
+            .as_ref()
+            .is_some_and(|name| allowed.contains(&crate::registrations::normalized_ident(name)))
+}
+
+/// Compatibility entry point for existing Inventory tests.
+#[cfg(test)]
+pub(crate) fn analyze_owner_source(
+    package: &str,
+    logical_module: &str,
+    source_path: &Path,
+    source: &str,
+) -> Result<RegistrarReport, String> {
+    analyze_contract_source(
+        INVENTORY_REGISTRAR,
+        package,
+        logical_module,
+        source_path,
+        source,
+    )
+}
+
+pub(crate) fn analyze_owner_source_with_contracts(
+    package: &str,
+    logical_module: &str,
+    source_path: &Path,
+    source: &str,
+    contracts: &[DirectRegistrarContract],
+) -> Result<RegistrarReport, String> {
+    let syntax = syn::parse_file(source)
+        .map_err(|error| format!("cannot parse {}: {error}", source_path.display()))?;
+    let declared: Vec<_> = contracts
+        .iter()
+        .filter(|contract| {
+            syntax.items.iter().any(|item| {
+                matches!(item, Item::Fn(function)
+                    if ident_is(&function.sig.ident, contract.registrar))
+            })
+        })
+        .copied()
+        .collect();
+    if declared.len() > 1 {
+        return Err(format!(
+            "{} declares more than one finite direct registrar in the same source module",
+            source_path.display()
+        ));
+    }
+    if let Some(contract) = declared.first() {
+        return analyze_contract_source(*contract, package, logical_module, source_path, source);
+    }
+    if let Some(violation) = unowned_entry_literal_violation(source)? {
+        return Err(format!("{}: {violation}", source_path.display()));
+    }
+    Ok(RegistrarReport::default())
+}
+
+/// Reject a direct generic handler entry constructed outside an authorized registrar.
+pub(crate) fn unowned_entry_literal_violation(source: &str) -> Result<Option<String>, String> {
+    let syntax =
+        syn::parse_file(source).map_err(|error| format!("cannot parse source: {error}"))?;
+    let entry_names = entry_type_bindings(&syntax.items);
+    let mut occurrences = EntryAndRegisterVisitor::new(entry_names);
+    occurrences.visit_file(&syntax);
+    if occurrences.entry_literals == 0 && occurrences.register_calls == 0 {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "{} PacketHandlerEntry struct literal(s) and {} generic register call(s) appear outside an authorized direct registrar",
+        occurrences.entry_literals, occurrences.register_calls
+    )))
+}
