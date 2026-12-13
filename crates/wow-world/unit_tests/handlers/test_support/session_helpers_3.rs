@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::creature_spawn_catalogs;
 use std::sync::Arc;
 
 pub(crate) async fn binder_activate(
@@ -11,7 +12,7 @@ pub(crate) async fn binder_activate(
     hello: wow_packet::packets::gossip::Hello,
 ) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_character::handle_binder_activate_with_generator_like_cpp(
         session,
         generators.item.as_ref(),

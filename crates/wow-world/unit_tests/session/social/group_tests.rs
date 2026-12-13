@@ -9,6 +9,7 @@
 //! would keep granting rights while the notification is still in flight.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::{resolved_group_guid, set_owned_group};
 
 use crate::session::directory::{
@@ -325,7 +326,7 @@ fn login_group_session_like_cpp() -> (
     ])));
 
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     (session, group_guid, remote, remote_command_rx, realm_rx)
 }
 
@@ -546,7 +547,7 @@ fn login_group_publication_requires_canonical_player_membership_like_cpp() {
 fn login_group_queued_update_is_silent_after_receiver_leaves_group_like_cpp() {
     let (mut session, group_registry, group_guid, owner, _mate) = reader_session_like_cpp();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let command = || crate::session::mailbox::SendPartyUpdateLikeCppCommand {
         recipient: owner,
         party_update: PartyUpdate {

@@ -5,6 +5,9 @@
 //! entry points in `session::lifecycle`.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    release_char_login_claim, try_claim_char_login,
+};
 
 /// One character, one live login: a second session cannot claim it while the
 /// first still holds it, and the claim returns after an explicit release.
@@ -14,14 +17,14 @@ fn character_login_claim_is_exclusive_and_released_like_cpp() {
     let (mut first, _, _) = make_session();
     let (mut second, _, _) = make_session();
 
-    assert!(first.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut first, guid));
     // Re-claiming from the owner is idempotent, not a self-lockout.
-    assert!(first.try_claim_character_login_like_cpp(guid));
-    assert!(!second.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut first, guid));
+    assert!(!try_claim_char_login(&mut second, guid));
 
-    first.release_character_login_claim_like_cpp();
-    assert!(second.try_claim_character_login_like_cpp(guid));
-    second.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut first);
+    assert!(try_claim_char_login(&mut second, guid));
+    release_char_login_claim(&mut second);
 }
 
 /// Releasing a claim the session never took must not free another session's.
@@ -30,12 +33,12 @@ fn releasing_without_a_claim_leaves_the_owner_untouched_like_cpp() {
     let guid = ObjectGuid::create_player(1, 0x5100_0002);
     let (mut owner, _, _) = make_session();
     let (mut other, _, _) = make_session();
-    assert!(owner.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut owner, guid));
 
-    other.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut other);
 
-    assert!(!other.try_claim_character_login_like_cpp(guid));
-    owner.release_character_login_claim_like_cpp();
+    assert!(!try_claim_char_login(&mut other, guid));
+    release_char_login_claim(&mut owner);
 }
 
 fn logout_opcodes_like_cpp(send_rx: &flume::Receiver<Vec<u8>>) -> Vec<(u16, Vec<u8>)> {
@@ -625,22 +628,22 @@ fn shared_runtime_cleanup_releases_the_login_claim_like_cpp() {
     session.set_player_guid(Some(guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 1, 0);
     assert!(session.lifecycle.try_claim_character_login_like_cpp(guid));
-    assert!(!next.try_claim_character_login_like_cpp(guid));
+    assert!(!try_claim_char_login(&mut next, guid));
 
     session.cleanup_shared_runtime_state();
 
     assert!(
-        next.try_claim_character_login_like_cpp(guid),
+        try_claim_char_login(&mut next, guid),
         "cleanup must free the claim for the next login"
     );
-    next.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut next);
 }
 
 #[test]
 fn recovery_fences_application_and_lower_retirement_keep_the_canonical_incarnation() {
     let (mut session, _, _) = make_session();
     let guid = ObjectGuid::create_player(1, 46_701);
-    assert!(session.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut session, guid));
     session.set_player_guid(Some(guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     let handle = session
@@ -689,7 +692,7 @@ fn recovery_fences_application_and_lower_retirement_keep_the_canonical_incarnati
     assert_eq!(session.core.player_handle_like_cpp, Some(handle));
     assert_eq!(session.player_guid(), Some(guid));
     let mut replacement = make_session().0;
-    assert!(!replacement.try_claim_character_login_like_cpp(guid));
+    assert!(!try_claim_char_login(&mut replacement, guid));
 }
 
 /// Native death retains the exact owner and login claim across both pending phases.
@@ -701,7 +704,7 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
     let (mut session, send_rx, _) = make_session();
     let guid = ObjectGuid::create_player(1, 46_702);
     session.set_player_guid(Some(guid));
-    assert!(session.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut session, guid));
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 571, 0);
     let handle = session.core.player_handle_like_cpp.unwrap();
     let operation = session
@@ -769,7 +772,7 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
         );
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
         assert!(!player_logout_flag(&session));
-        assert!(!replacement.try_claim_character_login_like_cpp(guid));
+        assert!(!try_claim_char_login(&mut replacement, guid));
         assert!(
             send_rx.is_empty(),
             "no logout publication before native death completes"
@@ -786,8 +789,8 @@ async fn native_death_fences_logout_and_cleanup_until_the_operation_completes() 
         FinalizationOutcome::Applied
     );
     assert!(session.core.player_handle_like_cpp.is_none());
-    assert!(replacement.try_claim_character_login_like_cpp(guid));
-    replacement.release_character_login_claim_like_cpp();
+    assert!(try_claim_char_login(&mut replacement, guid));
+    release_char_login_claim(&mut replacement);
 }
 
 /// Cleanup is safe on a session that never selected a character — the

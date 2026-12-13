@@ -9,7 +9,8 @@ impl WorldSession {
         &mut self,
     ) -> crate::FinalizationReport {
         let generators = self.id_generators_for_test_like_cpp();
-        let creature_spawns = self.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         let graveyards = self.catalogs.graveyard_store().cloned();
         wow_world_application::finalize_session_with_resurrection_catalogs(
             self,

@@ -193,7 +193,7 @@ fn item_instance_guid_allocator_fails_closed_and_never_reuses_failed_grant_like_
 fn represented_loot_item_push_result_uses_realm_route_and_cpp_encounter_fields() {
     let (mut session, instance_rx) = make_session_with_send();
     let (realm_tx, realm_rx) = flume::bounded(1);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 700);
     let entry = represented_loot_entry(0, 25, player_guid);
@@ -283,7 +283,7 @@ async fn durable_direct_item_claim_notifies_removed_before_item_push_like_cpp() 
     // assert their relative C++ wire order. Route separation is covered
     // independently by the ItemPushResult test above.
     let shared_send = first.send_tx().clone();
-    first.install_realm_send_channel_for_test(shared_send);
+    install_session_realm_send_channel(&mut first, shared_send);
     let grants = Arc::new(AtomicUsize::new(0));
     first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
 

@@ -108,7 +108,8 @@ impl WorldSession {
     pub(super) async fn poll_instance_link(&mut self) {
         let generators = self.id_generators_for_test_like_cpp();
         let player_bootstrap = self.player_bootstrap_catalogs_for_test_like_cpp();
-        let creature_spawn_catalogs = self.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawn_catalogs =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         let player_rest_rates = self.player_rest_rate_policy_for_test_like_cpp();
         let progression = self.progression_catalogs_for_test_like_cpp();
         let feature_policy = self.support_feature_policy_for_test_like_cpp();
@@ -124,7 +125,3 @@ impl WorldSession {
         .await;
     }
 }
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/connection/f3_shims.rs"]
-mod f3_shims;

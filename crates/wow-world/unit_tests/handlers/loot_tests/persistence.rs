@@ -77,7 +77,7 @@ async fn local_disenchant_batch_commits_all_materials_and_original_claim_like_cp
         ));
     let _ = drain_server_opcodes_like_cpp(&rx);
     let shared_send = session.send_tx().clone();
-    session.install_realm_send_channel_for_test(shared_send);
+    install_session_realm_send_channel(&mut session, shared_send);
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut session, owner));
     let generation = authority
         .snapshot_for_player_like_cpp(player_guid)

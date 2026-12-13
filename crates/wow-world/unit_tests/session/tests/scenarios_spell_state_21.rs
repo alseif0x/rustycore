@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 
 #[tokio::test]
 async fn spell_effect_uncage_battle_pet_rejects_too_high_level_like_cpp() {
@@ -14,7 +15,8 @@ async fn spell_effect_uncage_battle_pet_rejects_too_high_level_like_cpp() {
 
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_species_like_cpp(&mut session, 11, 9001, 0);
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         existing_pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -120,7 +122,8 @@ async fn spell_effect_uncage_battle_pet_rejects_max_species_count_like_cpp() {
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_species_like_cpp(&mut session, 11, 9002, 0);
     for counter in 0x1bd..=0x1bf {
-        session.add_represented_battle_pet_packet_info_like_cpp(
+        add_rep_bpet_packet_info(
+            &mut session,
             ObjectGuid::create_global(HighGuid::BattlePet, 0, counter),
             RepresentedBattlePetDataLikeCpp {
                 species: 11,
@@ -220,7 +223,8 @@ async fn spell_effect_uncage_battle_pet_adds_pet_and_updates_criteria_like_cpp()
         wow_data::BATTLE_PET_SPECIES_FLAG_WELL_KNOWN_LIKE_CPP
             | wow_data::BATTLE_PET_SPECIES_FLAG_NOT_ACCOUNT_WIDE_LIKE_CPP,
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         existing_pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -379,7 +383,8 @@ async fn battle_pet_spell_check_cast_uses_cpp_error_order_like_cpp() {
     let spell_id = 77_288;
 
     session.set_player_guid(Some(player_guid));
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -496,7 +501,8 @@ async fn battle_pet_spell_check_cast_species_type_and_level_like_cpp() {
     let spell_id = 77_289;
 
     session.set_player_guid(Some(player_guid));
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -838,7 +844,8 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
 
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -945,7 +952,8 @@ async fn spell_effect_change_battle_pet_quality_is_empty_handler_like_cpp() {
     let spell_id = 77_291;
 
     session.set_player_guid(Some(player_guid));
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,

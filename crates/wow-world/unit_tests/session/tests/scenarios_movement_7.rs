@@ -4,6 +4,10 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, player_teleport_state_snapshot, rep_delayed_teleport,
+    rep_has_delayed_teleport, set_near_teleport_pending, set_rep_can_delay_teleport,
+};
 
 #[tokio::test]
 async fn teleport_to_same_map_delays_when_can_delay_teleport_is_set_like_cpp() {
@@ -51,7 +55,7 @@ async fn teleport_to_same_map_delays_when_can_delay_teleport_is_set_like_cpp() {
     );
     session.fixtures.combat.combat_target = Some(creature_guid);
     session.fixtures.combat.in_combat = true;
-    session.set_represented_can_delay_teleport_like_cpp(true);
+    set_rep_can_delay_teleport(&mut session, true);
 
     session.teleport_to(571, destination).await;
 
@@ -60,9 +64,9 @@ async fn teleport_to_same_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         "C++ delayed same-map branch stores m_teleport_dest/options and returns before SendTeleportPacket"
     );
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
-    assert!(session.represented_has_delayed_teleport_like_cpp());
+    assert!(rep_has_delayed_teleport(&session));
     assert_eq!(
-        session.represented_delayed_teleport_like_cpp(),
+        rep_delayed_teleport(&session),
         Some((571, destination, TELE_TO_NONE_LIKE_CPP))
     );
     assert_eq!(
@@ -110,21 +114,21 @@ async fn update_processes_alive_delayed_same_map_teleport_like_cpp() {
     assert!(ensure_world_map(&mut session).is_some());
     session.set_player_health_like_cpp(100, 100);
     crate::session::hub_mut(&mut session).set_in_combat_like_cpp(true);
-    session.set_represented_can_delay_teleport_like_cpp(true);
+    set_rep_can_delay_teleport(&mut session, true);
     session.teleport_to(571, destination).await;
     assert!(send_rx.try_recv().is_err());
 
     session.update(50).await;
     assert_eq!(session.core.state, SessionState::LoggedIn);
-    assert!(!session.represented_has_delayed_teleport_like_cpp());
+    assert!(!rep_has_delayed_teleport(&session));
 
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport],
         "a living player processes the delayed near teleport after Unit::Update"
     );
-    assert!(!session.represented_has_delayed_teleport_like_cpp());
-    assert_eq!(session.represented_delayed_teleport_like_cpp(), None);
+    assert!(!rep_has_delayed_teleport(&session));
+    assert_eq!(rep_delayed_teleport(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).resolved_in_combat_like_cpp(),
         Some(false)
@@ -159,25 +163,23 @@ async fn update_keeps_delayed_teleport_for_ghost_without_emitting() {
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     wow_world_entities::set_player_ghost_flag_like_cpp(&mut session, true);
     assert!(!player_is_alive(&session));
-    session.set_represented_can_delay_teleport_like_cpp(true);
+    set_rep_can_delay_teleport(&mut session, true);
 
     session.teleport_to(571, destination).await;
     assert!(send_rx.try_recv().is_err());
-    assert!(session.represented_has_delayed_teleport_like_cpp());
+    assert!(rep_has_delayed_teleport(&session));
     assert_eq!(
-        session.represented_delayed_teleport_like_cpp(),
+        rep_delayed_teleport(&session),
         Some((571, destination, TELE_TO_NONE_LIKE_CPP))
     );
 
-    let pending_before = session
-        .player_teleport_state_snapshot_like_cpp()
-        .expect("canonical teleport state");
+    let pending_before =
+        player_teleport_state_snapshot(&session).expect("canonical teleport state");
     // Player::Update closes the delay window before its trailing IsAlive check.
     session.update(50).await;
 
-    let pending_after = session
-        .player_teleport_state_snapshot_like_cpp()
-        .expect("canonical teleport state remains owned");
+    let pending_after =
+        player_teleport_state_snapshot(&session).expect("canonical teleport state remains owned");
     assert_eq!(session.core.state, SessionState::LoggedIn);
     assert!(!pending_after.can_delay);
     assert!(pending_after.has_delayed);
@@ -917,7 +919,8 @@ fn logout_save_snapshot_uses_pending_near_teleport_destination_like_cpp() {
         80,
         0,
     ));
-    session.set_near_teleport_pending_like_cpp(
+    set_near_teleport_pending(
+        &mut session,
         true,
         Some((571, teleport_destination)),
         Some((10, 20)),
@@ -1046,7 +1049,7 @@ fn send_buy_and_sell_error_mirror_cpp_empty_vendor_fallback() {
     let item_guid = ObjectGuid::new(0, 0x0506);
 
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let expected = BuyFailed {
         vendor_guid,
         muid: 6948,

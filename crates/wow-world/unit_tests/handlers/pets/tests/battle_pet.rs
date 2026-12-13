@@ -87,7 +87,8 @@ async fn battle_pet_request_journal_sends_represented_pet_rows_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x4338);
     session.set_player_guid(Some(player_guid));
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         crate::session::RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -251,7 +252,8 @@ async fn battle_pet_delete_pet_ignores_unknown_pet_like_cpp() {
 async fn cage_battle_pet_requires_lock_like_cpp() {
     let (mut session, send_rx) = make_session();
     let pet_guid = ObjectGuid::new(0, 0x2243);
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         crate::session::RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -302,7 +304,8 @@ async fn cage_battle_pet_handler_delegates_to_represented_manager_like_cpp() {
         display_id: 33,
     };
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         crate::session::RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -553,10 +556,7 @@ async fn battle_pet_update_notify_updates_known_active_pet_silently_like_cpp() {
 
     bp_update_notify(&mut session, battle_pet_update_notify_packet(pet_guid)).await;
 
-    assert_eq!(
-        session.represented_battle_pet_data_updates_like_cpp(),
-        &[pet_guid]
-    );
+    assert_eq!(rep_bpet_data_updates(&session), &[pet_guid]);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -574,7 +574,7 @@ async fn battle_pet_update_notify_ignores_inactive_or_unknown_pet_like_cpp() {
     bp_update_notify(&mut session, battle_pet_update_notify_packet(pet_guid)).await;
     bp_update_notify(&mut session, battle_pet_update_notify_packet(unknown_guid)).await;
 
-    assert_eq!(session.represented_battle_pet_data_updates_like_cpp(), &[]);
+    assert_eq!(rep_bpet_data_updates(&session), &[]);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -772,7 +772,8 @@ async fn query_battle_pet_name_allows_known_named_player_pet_like_cpp() {
             battle_pet_companion_guid: None,
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         battle_pet_id,
         crate::session::RepresentedBattlePetDataLikeCpp {
             species: 11,

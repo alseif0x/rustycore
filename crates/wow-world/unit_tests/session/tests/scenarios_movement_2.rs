@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{forced_speed_changes, player_move_speed};
 
 #[tokio::test]
 async fn represented_mounted_flight_speed_sets_can_fly_flags_like_cpp() {
@@ -152,8 +153,7 @@ fn represented_swim_speed_increase_updates_move_swim_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_swim_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 7.083333).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Swim) - 7.083333).abs() < 0.0001,
         "C++ MOVE_SWIM applies SPELL_AURA_MOD_INCREASE_SWIM_SPEED as AddPct on base swim speed"
     );
     assert!(
@@ -189,10 +189,7 @@ fn represented_swim_speed_removal_recomputes_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_swim_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 7.083333).abs()
-            < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Swim) - 7.083333).abs() < 0.0001);
     let swim_slot = session
         .fixtures
         .auras
@@ -207,8 +204,7 @@ fn represented_swim_speed_removal_recomputes_like_cpp() {
     remove_aura(&mut session, swim_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 4.722222).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Swim) - 4.722222).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_SWIM and drops the swim-speed modifier"
     );
 }
@@ -269,12 +265,11 @@ fn represented_forward_speed_slow_applies_to_swim_and_flight_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_forward_speed_rates_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 7.083333).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Swim) - 7.083333).abs() < 0.0001,
         "C++ applies the strongest SPELL_AURA_MOD_DECREASE_SPEED after MOVE_SWIM positive speed math"
     );
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 10.5).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Flight) - 10.5).abs() < 0.0001,
         "C++ applies the strongest SPELL_AURA_MOD_DECREASE_SPEED after MOVE_FLIGHT positive speed math"
     );
     let opcodes = drain_server_opcodes(&send_rx);
@@ -354,12 +349,11 @@ fn represented_forward_speed_cap_and_minimum_floor_apply_to_swim_and_flight_like
     crate::session::hub_mut(&mut session).recompute_represented_forward_speed_rates_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Swim) - 3.7777777).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Swim) - 3.7777777).abs() < 0.0001,
         "C++ applies SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED before the final minimum-speed floor for MOVE_SWIM"
     );
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Flight) - 5.6).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Flight) - 5.6).abs() < 0.0001,
         "C++ applies SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED before the final minimum-speed floor for MOVE_FLIGHT"
     );
 }
@@ -388,18 +382,15 @@ fn represented_backward_speed_slow_updates_all_backward_move_types_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_backward_speed_rates_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::RunBack) - 2.25).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::RunBack) - 2.25).abs() < 0.0001,
         "C++ Unit::UpdateSpeed applies SPELL_AURA_MOD_DECREASE_SPEED to MOVE_RUN_BACK"
     );
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::SwimBack) - 1.25).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::SwimBack) - 1.25).abs() < 0.0001,
         "C++ Unit::UpdateSpeed applies SPELL_AURA_MOD_DECREASE_SPEED to MOVE_SWIM_BACK"
     );
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::FlightBack) - 2.25).abs()
-            < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::FlightBack) - 2.25).abs() < 0.0001,
         "C++ Unit::UpdateSpeed applies SPELL_AURA_MOD_DECREASE_SPEED to MOVE_FLIGHT_BACK"
     );
     let opcodes = drain_server_opcodes(&send_rx);
@@ -450,15 +441,15 @@ fn represented_backward_speed_slow_removal_restores_base_speeds_like_cpp() {
     remove_aura(&mut session, slow_slot).unwrap();
 
     assert_eq!(
-        session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::RunBack),
+        player_move_speed(&session, UnitMoveTypeLikeCpp::RunBack),
         4.5
     );
     assert_eq!(
-        session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::SwimBack),
+        player_move_speed(&session, UnitMoveTypeLikeCpp::SwimBack),
         2.5
     );
     assert_eq!(
-        session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::FlightBack),
+        player_move_speed(&session, UnitMoveTypeLikeCpp::FlightBack),
         4.5
     );
     let opcodes = drain_server_opcodes(&send_rx);
@@ -523,13 +514,10 @@ fn represented_normal_run_speed_uses_cpp_stack_and_not_stack_order_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 17.64).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 17.64).abs() < 0.0001,
         "C++ Unit::UpdateSpeed uses max(SPEED_ALWAYS, SPEED_NOT_STACK) before AddPct(INCREASE_SPEED)"
     );
-    assert_eq!(
-        session.forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run),
-        1
-    );
+    assert_eq!(forced_speed_changes(&session, UnitMoveTypeLikeCpp::Run), 1);
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::MoveSetRunSpeed),
         "normal run-speed auras are observable through Unit::SetSpeedRate"
@@ -557,9 +545,7 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001);
 
     session.set_mount_capability_store(Arc::new(wow_data::MountCapabilityStore::from_entries([
         wow_data::MountCapabilityEntry {
@@ -610,9 +596,7 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     apply_mounted_aura(&mut session, 100, caster, &mounted).unwrap();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001);
     let mounted_slot = session
         .fixtures
         .auras
@@ -626,7 +610,7 @@ fn represented_dismount_restores_active_normal_run_speed_like_cpp() {
     remove_aura(&mut session, mounted_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 10.5).abs() < 0.0001,
         "C++ dismount recomputes MOVE_RUN with the still-active non-mounted speed auras"
     );
 }
@@ -687,7 +671,7 @@ fn represented_run_speed_applies_cpp_strongest_slow_after_positive_bonus_like_cp
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 8.4).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 8.4).abs() < 0.0001,
         "C++ Unit::UpdateSpeed applies strongest SPELL_AURA_MOD_DECREASE_SPEED after positive speed bonuses"
     );
     assert!(
@@ -742,9 +726,7 @@ fn represented_run_speed_slow_removal_recomputes_like_cpp() {
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 7.0).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 7.0).abs() < 0.0001);
     let slow_slot = session
         .fixtures
         .auras
@@ -759,7 +741,7 @@ fn represented_run_speed_slow_removal_recomputes_like_cpp() {
     remove_aura(&mut session, slow_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 14.0).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_RUN and drops the removed slow"
     );
 }
@@ -804,7 +786,7 @@ fn represented_run_speed_use_normal_movement_speed_caps_before_slow_like_cpp() {
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 10.0).abs() < 0.0001,
         "C++ SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED caps MOVE_RUN before slow/min-speed floors"
     );
     assert!(
@@ -860,9 +842,7 @@ fn represented_run_speed_use_normal_movement_speed_removal_recomputes_like_cpp()
     )
     .unwrap();
     crate::session::hub_mut(&mut session).recompute_represented_run_speed_rate_like_cpp();
-    assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 10.0).abs() < 0.0001
-    );
+    assert!((player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 10.0).abs() < 0.0001);
     let normal_cap_slot = session
         .fixtures
         .auras
@@ -877,7 +857,7 @@ fn represented_run_speed_use_normal_movement_speed_removal_recomputes_like_cpp()
     remove_aura(&mut session, normal_cap_slot).unwrap();
 
     assert!(
-        (session.player_movement_speed_like_cpp(UnitMoveTypeLikeCpp::Run) - 21.0).abs() < 0.0001,
+        (player_move_speed(&session, UnitMoveTypeLikeCpp::Run) - 21.0).abs() < 0.0001,
         "C++ aura removal recomputes MOVE_RUN and drops the normal-movement-speed cap"
     );
 }

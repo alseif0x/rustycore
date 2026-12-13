@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
 
 #[tokio::test]
 async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
@@ -16,7 +17,8 @@ async fn battle_pet_grant_experience_pet_battle_uses_owner_xp_aura_like_cpp() {
     session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
     session.set_represented_battle_pet_xp_per_level_like_cpp(25, 100);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use std::sync::Arc;
 
 pub(super) struct GhostFixture {
@@ -295,7 +296,7 @@ pub(super) async fn cast_selected(
     original: Option<ObjectGuid>,
 ) {
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&fixture.session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         &mut fixture.session,
         generators.item.as_ref(),

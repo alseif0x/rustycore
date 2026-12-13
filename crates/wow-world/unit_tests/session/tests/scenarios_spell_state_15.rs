@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::begin_canonical_player_combat_ref;
+use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
 
 #[tokio::test]
 async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp() {
@@ -141,9 +142,8 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
         );
         auras.register_applied_aura(canonical_kept, None, 0, 0);
     });
-    let visible_before = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player AuraSubsystem");
+    let visible_before =
+        resolved_player_visible_auras(&session).expect("canonical Player AuraSubsystem");
     assert_eq!(
         visible_before
             .get(&represented_moving_slot)
@@ -184,20 +184,17 @@ async fn teleport_to_far_map_removes_moving_and_turning_interrupt_auras_like_cpp
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&represented_moving_slot)
     );
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&represented_turning_slot)
     );
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player AuraSubsystem")
             .contains_key(&represented_kept_slot)
     );

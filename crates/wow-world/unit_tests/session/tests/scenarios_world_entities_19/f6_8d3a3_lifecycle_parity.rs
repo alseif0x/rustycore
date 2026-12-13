@@ -30,6 +30,7 @@
 
 use super::f6_8d3a_recorded_expectations::{RecordedExpectationsLikeCpp, assert_recorded_like_cpp};
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 
 const D3A3_SEED_LIKE_CPP: u64 = 0xD3A3_0001;
 const D3A3_SPAWN_ID_LIKE_CPP: u64 = 77_301;
@@ -128,7 +129,7 @@ async fn d3a3_deliver_refreshes_like_cpp(
     world: &mut D3a3WorldLikeCpp,
     refreshes: Vec<crate::session::mailbox::RefreshVisibleWorldCreaturesLikeCppCommand>,
 ) -> Vec<Vec<u8>> {
-    let catalogs = world.observer.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&world.observer);
     for command in refreshes {
         world
             .observer

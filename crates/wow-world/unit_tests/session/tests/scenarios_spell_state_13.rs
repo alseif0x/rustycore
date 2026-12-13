@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, creature_spawn_catalogs, load_rep_pet_stable_rows,
+};
 
 #[path = "scenarios_spell_state_13/self_resurrection.rs"]
 mod self_resurrection;
@@ -383,9 +386,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         "C++ EffectStuck's FULLMASK Hearthstone cast does not mutate SpellHistory"
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
-            .map(|cast| cast.spell_id),
+        active_spell_cast_snapshot(&session).map(|cast| cast.spell_id),
         Some(i32::try_from(current_cast_spell).expect("fixed fixture spell ID fits i32")),
         "C++ TELE_TO_SPELL preserves an in-progress non-melee cast"
     );
@@ -439,7 +440,8 @@ fn login_pet_talent_reset_clears_pet_spells_and_specs_without_clearing_flag_like
     const AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP: u16 = 0x010;
 
     set_at_login_flags(&mut session, AT_LOGIN_RESET_PET_TALENTS_LIKE_CPP);
-    session.load_represented_pet_stable_rows_like_cpp(
+    load_rep_pet_stable_rows(
+        &mut session,
         42,
         [
             character_pet_stable_row_like_cpp(42, PetSaveMode::active_slot(0), 1),
@@ -551,7 +553,7 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
     ])));
 
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
     let cast_count = apply_first_login_cast_spells_with_catalogs(
         &mut session,

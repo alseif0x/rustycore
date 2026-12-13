@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    set_start_all_reputation, start_all_reputation,
+};
 
 #[test]
 fn canonical_player_existing_sync_receives_mount_collision_update_like_cpp() {
@@ -584,15 +587,15 @@ fn player_start_config_snapshot_defaults_and_setters_match_cpp_keys() {
     let (mut session, _, _send_rx) = make_session();
 
     assert!(!start_all_explored(&session));
-    assert!(!session.start_all_reputation_like_cpp());
+    assert!(!start_all_reputation(&session));
     assert!(!session.start_all_spells_like_cpp());
 
     set_start_all_explored(&mut session, true);
-    session.set_start_all_reputation_like_cpp(true);
+    set_start_all_reputation(&mut session, true);
     session.set_start_all_spells_like_cpp(true);
 
     assert!(start_all_explored(&session));
-    assert!(session.start_all_reputation_like_cpp());
+    assert!(start_all_reputation(&session));
     assert!(session.start_all_spells_like_cpp());
 }
 #[tokio::test]

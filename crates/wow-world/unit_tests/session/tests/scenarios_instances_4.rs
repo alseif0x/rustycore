@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[test]
 fn far_sight_enable_rejects_cross_instance_target_like_cpp() {
@@ -41,10 +42,7 @@ fn far_sight_enable_rejects_cross_instance_target_like_cpp() {
 
     session.apply_far_sight_like_cpp(true);
 
-    assert_eq!(
-        session.represented_seer_guid_like_cpp(),
-        Some(previous_seer)
-    );
+    assert_eq!(rep_seer_guid(&session), Some(previous_seer));
     assert!(
         !canonical
             .lock()
@@ -87,7 +85,7 @@ fn far_sight_enable_same_nonzero_instance_sets_seer_like_cpp() {
 
     session.apply_far_sight_like_cpp(true);
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(target_guid));
+    assert_eq!(rep_seer_guid(&session), Some(target_guid));
 }
 #[test]
 fn canonical_player_logout_cleanup_preserves_other_map_objects_like_cpp() {

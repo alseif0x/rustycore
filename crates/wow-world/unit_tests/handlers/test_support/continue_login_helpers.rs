@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::creature_spawn_catalogs;
 use std::collections::{HashMap, HashSet};
 
 use wow_core::ObjectGuid;
@@ -217,7 +218,7 @@ pub(crate) fn tombstone_spell_hit_aura(session: &mut WorldSession) {
 
 pub(crate) async fn apply_first_login_cast_spells(session: &mut WorldSession) -> usize {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
     apply_first_login_cast_spells_with_catalogs(
         session,

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 
 #[tokio::test]
 async fn area_trigger_tavern_script_continues_unless_dispatcher_consumes_like_cpp() {
@@ -390,7 +391,7 @@ fn give_xp_runtime_routes_log_xp_gain_on_realm_connection_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
     let victim = test_creature_guid(0xE1C0);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(1_000);
     install_tapped_xp_victim_like_cpp(&mut session, victim);
@@ -418,7 +419,7 @@ fn give_xp_runtime_routes_log_xp_gain_on_realm_connection_like_cpp() {
 fn give_xp_runtime_routes_level_up_info_on_realm_connection_like_cpp() {
     let (mut session, _, instance_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     set_loaded_identity(&mut session, 1, 1, 8, 1, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(50);
 

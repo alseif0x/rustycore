@@ -1,6 +1,7 @@
 //! A populated production inventory load must preserve known durability at normal save.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use wow_constants::ItemUpdateState;
 use wow_persistence::{PlayerEquipmentInventoryLoadRowLikeCpp, PlayerInventoryItemLoadRowLikeCpp};
 
@@ -156,7 +157,7 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
             })
             .unwrap();
         let generators = session.id_generators_for_test_like_cpp();
-        let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creatures = creature_spawn_catalogs(&session);
         wow_world_spell::cast_all_obtain_spells_like_cpp(
             &mut session,
             generators.item.as_ref(),

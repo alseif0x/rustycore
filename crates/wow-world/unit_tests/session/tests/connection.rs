@@ -7,6 +7,10 @@
 //! attach, switch, restore, stale link, disconnect and failed write.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, session_connect_to_key, session_has_connect_to_serial,
+    session_has_parked_realm_send_channel, session_is_awaiting_instance_link,
+};
 
 use wow_network::InstanceLink;
 
@@ -78,10 +82,10 @@ async fn restore_realm_channels_reinstates_the_realm_primary_and_clears_connect_
     session.send_raw_packet(&[0xCC]);
     assert_eq!(realm_rx.try_recv().unwrap(), vec![0xCC]);
     assert!(instance_rx.try_recv().is_err());
-    assert!(session.connect_to_key().is_none());
-    assert!(!session.has_connect_to_serial());
-    assert!(!session.is_awaiting_instance_link());
-    assert!(!session.has_parked_realm_send_channel());
+    assert!(session_connect_to_key(&session).is_none());
+    assert!(!session_has_connect_to_serial(&session));
+    assert!(!session_is_awaiting_instance_link(&session));
+    assert!(!session_has_parked_realm_send_channel(&session));
 
     // Restoring twice is idempotent: there is no parked realm channel left to
     // promote, so the primary must not be swapped for a dropped one.
@@ -102,8 +106,8 @@ async fn closed_instance_link_clears_pending_connect_to_state_like_cpp() {
 
     session.poll_instance_link().await;
 
-    assert!(!session.is_awaiting_instance_link());
-    assert!(session.connect_to_key().is_none());
+    assert!(!session_is_awaiting_instance_link(&session));
+    assert!(session_connect_to_key(&session).is_none());
     assert!(player_loading(&session).is_none());
 }
 
@@ -116,7 +120,7 @@ async fn pending_instance_link_leaves_the_primary_untouched_like_cpp() {
 
     session.poll_instance_link().await;
 
-    assert!(session.is_awaiting_instance_link());
+    assert!(session_is_awaiting_instance_link(&session));
     session.send_raw_packet(&[0xEE]);
     assert_eq!(primary_rx.try_recv().unwrap(), vec![0xEE]);
     drop(link_tx);
@@ -128,7 +132,7 @@ async fn pending_instance_link_leaves_the_primary_untouched_like_cpp() {
 fn closed_channels_fail_the_send_without_panicking_like_cpp() {
     let (mut session, _, primary_rx) = make_session();
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
 
     drop(realm_rx);
     session.core.send_raw_packet_realm(&[0x01]);

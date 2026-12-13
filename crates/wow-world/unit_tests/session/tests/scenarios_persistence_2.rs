@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_near_teleport_pending;
 use crate::handlers::test_support::session_helpers::{
     active_player_update_state, mutate_active_player_update_state, player_has_in_pvp_flag,
     set_player_pvp_state,
@@ -400,7 +401,8 @@ fn canonical_player_persistent_metadata_follows_detached_and_stale_ownership_lik
     assert_eq!(session.player_unit_presentation_snapshot_like_cpp(), None);
     assert_eq!(active_player_update_state(&session), None);
     assert_eq!(session.player_moved_unit_guid_like_cpp(), None);
-    assert!(!session.set_near_teleport_pending_like_cpp(
+    assert!(!set_near_teleport_pending(
+        &mut session,
         true,
         Some((571, Position::new(1.0, 2.0, 3.0, 0.0))),
         Some((1, 2)),

@@ -101,9 +101,7 @@ async fn missing_trainer_mapping_preserves_binding_and_feign_like_cpp() {
         Vec::new(),
     );
     let mut fixture = trainer_fixture_with_store(store);
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.other_trainer, 17);
+    set_player_trainer_interaction(&mut fixture.session, fixture.other_trainer, 17);
     seed_feign_death(&mut fixture.session, 6);
 
     wow_world_application::handle_trainer_list(
@@ -115,15 +113,11 @@ async fn missing_trainer_mapping_preserves_binding_and_feign_like_cpp() {
     .await;
 
     assert!(
-        fixture
-            .session
-            .player_trainer_interaction_matches_like_cpp(fixture.other_trainer, 17),
+        player_trainer_interaction_matches(&fixture.session, fixture.other_trainer, 17),
         "a missing ObjectMgr mapping must not replace a prior published window"
     );
     assert!(
-        fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
@@ -190,16 +184,13 @@ async fn valid_trainer_list_uses_store_states_and_publishes_exact_binding_like_c
     assert_eq!(TRAINER_SPELL_STATE_KNOWN_LIKE_CPP, 0);
     assert_eq!(TRAINER_SPELL_STATE_AVAILABLE_LIKE_CPP, 1);
     assert_eq!(TRAINER_SPELL_STATE_UNAVAILABLE_LIKE_CPP, 2);
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32
+    ));
     assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32
-        )
-    );
-    assert!(
-        !fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
@@ -275,27 +266,22 @@ async fn trainer_list_evaluates_wrapper_offer_after_full_feign_removal() {
     );
     assert!(!canonical_player_has_died_state(&mut fixture.session));
     assert!(
-        !fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
-    assert!(
-        fixture.session.player_trainer_interaction_matches_like_cpp(
-            fixture.trainer,
-            DEFAULT_TRAINER_ID as i32,
-        )
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.trainer,
+        DEFAULT_TRAINER_ID as i32,
+    ));
     assert!(fixture.send_rx.try_recv().is_err());
 }
 
 #[tokio::test]
 async fn trainer_list_invalid_npc_preserves_feign_binding_and_sends_nothing() {
     let mut fixture = trainer_fixture();
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.other_trainer, 17);
+    set_player_trainer_interaction(&mut fixture.session, fixture.other_trainer, 17);
     seed_feign_death(&mut fixture.session, 6);
 
     wow_world_application::handle_trainer_list(
@@ -308,17 +294,15 @@ async fn trainer_list_invalid_npc_preserves_feign_binding_and_sends_nothing() {
 
     assert!(canonical_player_has_died_state(&mut fixture.session));
     assert!(
-        fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&fixture.session)
             .expect("canonical Player aura owner")
             .contains_key(&6)
     );
-    assert!(
-        fixture
-            .session
-            .player_trainer_interaction_matches_like_cpp(fixture.other_trainer, 17,)
-    );
+    assert!(player_trainer_interaction_matches(
+        &fixture.session,
+        fixture.other_trainer,
+        17,
+    ));
     assert!(fixture.send_rx.try_recv().is_err());
 }
 
@@ -351,9 +335,11 @@ async fn trainer_buy_requires_exact_active_provenance_before_known_spell_like_cp
         match case {
             "unbound" => {}
             "wrong-guid" | "wrong-id" => {
-                fixture
-                    .session
-                    .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+                set_player_trainer_interaction(
+                    &mut fixture.session,
+                    fixture.trainer,
+                    DEFAULT_TRAINER_ID,
+                );
             }
             _ => unreachable!(),
         }
@@ -375,7 +361,8 @@ async fn trainer_buy_requires_exact_active_provenance_before_known_spell_like_cp
             "{case} must return before the observable known-spell branch"
         );
         if case != "unbound" {
-            assert!(fixture.session.player_trainer_interaction_matches_like_cpp(
+            assert!(player_trainer_interaction_matches(
+                &fixture.session,
                 fixture.trainer,
                 DEFAULT_TRAINER_ID as i32
             ));
@@ -403,7 +390,7 @@ async fn generic_source_with_zero_trainer_id_is_silent_before_known_spell_like_c
         interaction_source_guid(&fixture.session),
         Some(fixture.trainer)
     );
-    assert_eq!(fixture.session.player_interaction_trainer_id_like_cpp(), 0);
+    assert_eq!(player_interaction_trainer_id(&fixture.session), 0);
 }
 
 #[tokio::test]
@@ -411,9 +398,7 @@ async fn trainer_buy_signed_id_bits_and_binding_survive_repeated_failures_like_c
     let store = standard_trainer_store(u32::MAX);
     let mut fixture = trainer_fixture_with_store(store);
     wow_world_spell::learn_known_spell_like_cpp(&mut fixture.session, KNOWN_TRAINER_SPELL);
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, u32::MAX);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, u32::MAX);
 
     let expected = TrainerBuyFailed {
         trainer_guid: fixture.trainer,
@@ -428,10 +413,10 @@ async fn trainer_buy_signed_id_bits_and_binding_survive_repeated_failures_like_c
         )
         .await;
         assert_eq!(fixture.send_rx.try_recv().unwrap(), expected);
-        assert!(
-            fixture
-                .session
-                .player_trainer_interaction_matches_like_cpp(fixture.trainer, -1)
-        );
+        assert!(player_trainer_interaction_matches(
+            &fixture.session,
+            fixture.trainer,
+            -1
+        ));
     }
 }

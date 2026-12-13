@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{creature_spawn_catalogs, player_move_speed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -128,7 +129,7 @@ fn aura_update_flags(packets: &[Vec<u8>]) -> Vec<(i32, u16)> {
 }
 
 fn player_speed(fixture: &GhostFixture, move_type: UnitMoveTypeLikeCpp) -> f32 {
-    fixture.session.player_movement_speed_like_cpp(move_type)
+    player_move_speed(&fixture.session, move_type)
 }
 
 fn player_display(fixture: &GhostFixture) -> u32 {
@@ -491,7 +492,7 @@ async fn selected_resurrection_ghost_cast_rejects_external_original_caster() {
         Position::new(1.0, 1.0, 0.0, 0.0),
     );
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&fixture.session);
 
     let result = wow_world_spell::execute_server_triggered_spell_like_cpp(
         &mut fixture.session,

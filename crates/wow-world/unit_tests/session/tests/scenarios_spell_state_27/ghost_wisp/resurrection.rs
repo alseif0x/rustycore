@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    creature_spawn_catalogs, install_session_realm_send_channel,
+};
 
 fn selected_slots(fixture: &GhostFixture) -> (Option<u8>, Option<u8>) {
     let manager = fixture.canonical.lock().expect("canonical manager");
@@ -99,11 +102,9 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         .session
         .set_spell_store(Arc::new(wow_data::SpellStore::new()));
     let (realm_tx, realm_rx) = flume::bounded(8);
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
         creature_spawns: &creature_spawns,
@@ -199,11 +200,9 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
         .expect("canonical Player");
 
     let (realm_tx, realm_rx) = flume::bounded(8);
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
         creature_spawns: &creature_spawns,
@@ -281,11 +280,9 @@ async fn resurrection_request_clears_ghost_and_wisp_before_completing() {
     set_resurrection_teleport_completed(&mut fixture);
 
     let (realm_tx, realm_rx) = flume::bounded(8);
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
         creature_spawns: &creature_spawns,
@@ -523,7 +520,7 @@ async fn kill_player_forces_stationary_self_and_recipient_visibility_like_cpp() 
                 .set_death_state(wow_constants::DeathState::JustDied);
         })
         .expect("canonical Player owns the native death state");
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
 
     // No relocation or Map::update runs between the before/after GUID snapshots.
     assert!(
@@ -650,7 +647,7 @@ async fn resurrection_forces_stationary_self_and_recipient_visibility_like_cpp()
     );
 
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
         creature_spawns: &creature_spawns,
@@ -766,7 +763,7 @@ async fn out_of_world_forced_visibility_preserves_stationary_cache_and_skips_rec
         .expect("out-of-world Player remains the canonical owner");
     let _ = outgoing(&fixture);
     let _ = observer.output.try_iter().collect::<Vec<_>>();
-    let creature_spawns = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&fixture.session);
 
     assert!(
         !wow_world_application::force_player_visibility_with_catalogs_like_cpp(

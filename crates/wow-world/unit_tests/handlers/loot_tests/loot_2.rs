@@ -226,7 +226,7 @@ async fn cancelled_money_waiter_cannot_reopen_a_durable_claim_like_cpp() {
         source_player: first_guid,
         source_command_tx: first.session_command_tx(),
         player_registry: first.player_registry().cloned(),
-        map_id: first.player_map_id_like_cpp(),
+        map_id: player_map_id(&first),
         instance_id: current_player_map_key(&first)
             .map(|key| key.instance_id)
             .unwrap_or(0),
@@ -327,7 +327,7 @@ async fn money_viewer_opened_during_persistence_receives_coin_removed_like_cpp()
         source_player: first_guid,
         source_command_tx: first.session_command_tx(),
         player_registry: Some(registry),
-        map_id: first.player_map_id_like_cpp(),
+        map_id: player_map_id(&first),
         instance_id: current_player_map_key(&first)
             .map(|key| key.instance_id)
             .unwrap_or(0),

@@ -6,6 +6,3 @@
 
 #[cfg(test)]
 pub(crate) use wow_world_core::session::RepresentedWargameInviteAcceptanceLikeCpp;
-
-#[cfg(test)]
-pub(crate) use wow_world_social::RepresentedSilencePartyTalkerLikeCpp;

@@ -9,8 +9,7 @@ pub(crate) use wow_world_core::session::movement_protocol::UnitMoveTypeLikeCpp;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::movement_protocol::{
     MoveSplineDoneTaxiActionLikeCpp, MoveSplineDoneTaxiEventLikeCpp, MoveTeleportAckEventLikeCpp,
-    MovementFallDamageEvent, MovementSpeedAckActionLikeCpp, MovementSpeedAckEventLikeCpp,
-    MovementUnderMapDamageEvent, RepresentedTaxiFlightNodeLikeCpp,
+    MovementSpeedAckActionLikeCpp, MovementUnderMapDamageEvent, RepresentedTaxiFlightNodeLikeCpp,
     TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP,
 };
 

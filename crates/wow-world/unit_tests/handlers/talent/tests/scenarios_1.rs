@@ -405,8 +405,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
         assert!(insert_visible_aura(&mut session, aura));
     }
     assert_eq!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .len(),
         3
@@ -428,9 +427,7 @@ async fn login_spell_reset_reward_spell_minus_one_removes_source_spell_auras_lik
         .try_recv()
         .expect("C++ still notifies after ResetSpells");
 
-    let auras_after = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let auras_after = resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(
         auras_after
             .values()
@@ -862,9 +859,8 @@ async fn learn_talent_removes_change_talent_interrupt_auras_like_cpp() {
     ] {
         assert!(insert_visible_aura(&mut session, aura));
     }
-    let auras_before = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let auras_before =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert_eq!(auras_before.len(), 2);
     drop(auras_before);
 
@@ -875,9 +871,7 @@ async fn learn_talent_removes_change_talent_interrupt_auras_like_cpp() {
         send_rx.try_recv().is_ok(),
         "C++ sends updates after successful AddTalent and aura removal"
     );
-    let auras_after = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let auras_after = resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(
         !auras_after.contains_key(&1),
         "C++ Player::AddTalent(learning=true) removes ChangeTalent interrupt auras"

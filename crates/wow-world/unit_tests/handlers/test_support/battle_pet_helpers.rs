@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::send_bpet_updates;
 use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_packet::packets::misc::CageBattlePet;
@@ -203,7 +204,7 @@ pub(crate) fn bp_add_represented(
         .battle_pet_test_fixture_like_cpp
         .represented_battle_pets_like_cpp
         .insert(pet_guid, pet);
-    session.send_battle_pet_updates_like_cpp(&[pet_guid], true);
+    send_bpet_updates(session, &[pet_guid], true);
     session
         .fixtures
         .pets
@@ -328,7 +329,7 @@ pub(crate) fn bp_grant_xp_represented(
         pet.save_info = RepresentedBattlePetSaveInfoLikeCpp::Changed;
     }
 
-    session.send_battle_pet_updates_like_cpp(&[pet_guid], false);
+    send_bpet_updates(session, &[pet_guid], false);
     RepresentedBattlePetGrantExperienceOutcomeLikeCpp::Changed
 }
 
@@ -388,7 +389,7 @@ pub(crate) fn bp_change_quality_represented(
         pet.save_info = RepresentedBattlePetSaveInfoLikeCpp::Changed;
     }
 
-    session.send_battle_pet_updates_like_cpp(&[pet_guid], false);
+    send_bpet_updates(session, &[pet_guid], false);
     RepresentedBattlePetQualityOutcomeLikeCpp::Changed
 }
 
@@ -464,7 +465,7 @@ pub(crate) fn bp_grant_level_represented(
         pet.save_info = RepresentedBattlePetSaveInfoLikeCpp::Changed;
     }
 
-    session.send_battle_pet_updates_like_cpp(&[pet_guid], false);
+    send_bpet_updates(session, &[pet_guid], false);
     RepresentedBattlePetGrantLevelOutcomeLikeCpp::Changed
 }
 

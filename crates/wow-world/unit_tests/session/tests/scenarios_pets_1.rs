@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_bpet_packet_info, load_rep_pet_stable_rows, rep_temp_unsummoned_pet_number,
+    set_rep_pet_stable,
+};
+use crate::handlers::test_support::session_helpers::{
     bpet_set_battle_slot, player_pet_lifecycle_snapshot, rep_pet_guid, update_player_pet_lifecycle,
 };
 
@@ -164,7 +168,8 @@ fn player_registry_publishes_party_member_pet_stats_like_cpp() {
 fn load_represented_pet_stable_rows_partitions_slots_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    let loaded = session.load_represented_pet_stable_rows_like_cpp(
+    let loaded = load_rep_pet_stable_rows(
+        &mut session,
         0,
         [
             character_pet_stable_row_like_cpp(42, PetSaveMode::active_slot(2), 1),
@@ -235,16 +240,14 @@ fn load_represented_pet_stable_rows_partitions_slots_like_cpp() {
             .pet_number,
         44
     );
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        0
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 0);
 }
 #[test]
 fn load_represented_pet_stable_rows_sets_temporary_unsummoned_when_summoned_exists_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    let loaded = session.load_represented_pet_stable_rows_like_cpp(
+    let loaded = load_rep_pet_stable_rows(
+        &mut session,
         42,
         [
             character_pet_stable_row_like_cpp(42, PetSaveMode::active_slot(0), 1),
@@ -253,10 +256,7 @@ fn load_represented_pet_stable_rows_sets_temporary_unsummoned_when_summoned_exis
     );
 
     assert_eq!(loaded, 2);
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        42
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(
         session
             .fixtures
@@ -270,7 +270,8 @@ fn load_represented_pet_stable_rows_sets_temporary_unsummoned_when_summoned_exis
 fn load_represented_pet_stable_rows_leaves_temporary_unsummoned_zero_when_missing_like_cpp() {
     let (mut session, _, _send_rx) = make_session();
 
-    session.load_represented_pet_stable_rows_like_cpp(
+    load_rep_pet_stable_rows(
+        &mut session,
         99,
         [character_pet_stable_row_like_cpp(
             42,
@@ -279,10 +280,7 @@ fn load_represented_pet_stable_rows_leaves_temporary_unsummoned_zero_when_missin
         )],
     );
 
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        0
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 0);
     assert_eq!(
         session
             .fixtures
@@ -456,7 +454,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
     stable.active_pets[0].as_mut().unwrap().experience = 321;
     stable.active_pets[0].as_mut().unwrap().action_bar =
         "7 2 7 1 7 0 193 12345 129 23456 1 34567 193 45678 6 2 6 1 6 0".to_string();
-    session.set_represented_pet_stable_like_cpp(stable);
+    set_rep_pet_stable(&mut session, stable);
     load_pet_spells(
         &mut session,
         42,
@@ -568,10 +566,7 @@ fn resummon_pet_temporary_unsummoned_loads_represented_stable_pet_like_cpp() {
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        0
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 0);
     let pet_guid = rep_pet_guid(&session).expect("represented active pet guid");
     assert_eq!(
         session.core.with_owned_player_like_cpp(|player| (
@@ -779,7 +774,7 @@ fn resummon_pet_zero_health_hunter_pet_loads_just_died_like_cpp() {
         .represented_temporary_unsummoned_pet_number_like_cpp = 42;
     let mut stable = represented_hunter_pet_stable_like_cpp(42, 500);
     stable.active_pets[0].as_mut().unwrap().health = 0;
-    session.set_represented_pet_stable_like_cpp(stable);
+    set_rep_pet_stable(&mut session, stable);
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
@@ -822,7 +817,7 @@ fn resummon_pet_temporary_unsummoned_skips_declined_names_for_non_hunter_pet_lik
         .represented_temporary_unsummoned_pet_number_like_cpp = 42;
     let mut stable = represented_hunter_pet_stable_like_cpp(42, 500);
     stable.active_pets[0].as_mut().unwrap().pet_type = PetType::Summon;
-    session.set_represented_pet_stable_like_cpp(stable);
+    set_rep_pet_stable(&mut session, stable);
     load_pet_declined_names(
         &mut session,
         42,
@@ -851,16 +846,16 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_dead_like_cpp() {
         .fixtures
         .pets
         .represented_temporary_unsummoned_pet_number_like_cpp = 42;
-    session.set_represented_pet_stable_like_cpp(represented_hunter_pet_stable_like_cpp(42, 500));
+    set_rep_pet_stable(
+        &mut session,
+        represented_hunter_pet_stable_like_cpp(42, 500),
+    );
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        42
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), None);
 }
 #[test]
@@ -870,16 +865,16 @@ fn resummon_pet_temporary_unsummoned_waits_while_player_flying_like_cpp() {
         .fixtures
         .pets
         .represented_temporary_unsummoned_pet_number_like_cpp = 42;
-    session.set_represented_pet_stable_like_cpp(represented_hunter_pet_stable_like_cpp(42, 500));
+    set_rep_pet_stable(
+        &mut session,
+        represented_hunter_pet_stable_like_cpp(42, 500),
+    );
     session.set_player_movement_flags_like_cpp(MovementFlag::FLYING);
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        42
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), None);
 }
 #[test]
@@ -904,13 +899,16 @@ fn resummon_pet_temporary_unsummoned_failed_load_clears_number_like_cpp() {
         .fixtures
         .pets
         .represented_temporary_unsummoned_pet_number_like_cpp = 42;
-    session.set_represented_pet_stable_like_cpp(represented_hunter_pet_stable_like_cpp(99, 500));
+    set_rep_pet_stable(
+        &mut session,
+        represented_hunter_pet_stable_like_cpp(99, 500),
+    );
 
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
     assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
+        rep_temp_unsummoned_pet_number(&session),
         0,
         "C++ clears m_temporaryUnsummonedPetNumber after a failed LoadPetFromDB attempt"
     );
@@ -933,10 +931,7 @@ fn resummon_pet_temporary_unsummoned_skips_when_pet_already_active_like_cpp() {
     wow_world_lifecycle::resummon_pet_temporary_unsummoned_like_cpp(&mut session);
 
     assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 1);
-    assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
-        42
-    );
+    assert_eq!(rep_temp_unsummoned_pet_number(&session), 42);
     assert_eq!(rep_pet_guid(&session), Some(pet_guid));
 }
 #[test]
@@ -984,7 +979,8 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
     let damaged_guid = ObjectGuid::new(0, 0x182);
     let unknown_guid = ObjectGuid::new(0, 0x183);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -1006,7 +1002,8 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
             save_info: RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         slotted_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -1018,7 +1015,8 @@ async fn battle_pet_cage_battle_pet_applies_cpp_gates_without_side_effects() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         damaged_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 13,

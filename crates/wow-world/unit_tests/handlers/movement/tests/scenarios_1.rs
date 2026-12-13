@@ -105,9 +105,8 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
     ] {
         assert!(insert_visible_aura(&mut session, aura));
     }
-    let active_auras = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let active_auras =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert_eq!(active_auras.len(), 3);
     drop(active_auras);
 
@@ -118,9 +117,8 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
         &Default::default(),
     )
     .await;
-    let active_auras = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let active_auras =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(!active_auras.contains_key(&1));
     assert!(active_auras.contains_key(&2));
     assert!(active_auras.contains_key(&3));
@@ -133,9 +131,8 @@ async fn movement_landing_and_jump_remove_cpp_interruptible_auras() {
         &Default::default(),
     )
     .await;
-    let active_auras = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let active_auras =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(!active_auras.contains_key(&2));
     assert!(active_auras.contains_key(&3));
     assert_eq!(session.movement_jump_proc_requests_like_cpp(), 1);
@@ -290,7 +287,7 @@ async fn movement_is_ignored_while_player_teleport_is_pending_like_cpp() {
     session.set_player_moved_unit_guid_like_cpp(guid);
     session.set_player_position_like_cpp(original);
     set_player_emote_state(&mut session, 10).expect("emote state update packet");
-    session.set_near_teleport_pending_like_cpp(true, Some((0, destination)), Some((20, 21)));
+    set_near_teleport_pending(&mut session, true, Some((0, destination)), Some((20, 21)));
     drain_server_opcodes(&send_rx);
 
     session
@@ -333,7 +330,7 @@ async fn accepted_movement_updates_represented_jump_info_like_cpp() {
         .handle_movement_info_like_cpp(Some(ClientOpcodes::MoveJump), info)
         .await;
 
-    let jump = session.player_movement_jump_like_cpp();
+    let jump = player_movement_jump(&session);
     assert_eq!(jump.fall_time, 1_234);
     assert_eq!(jump.z_speed, 6.25);
     assert!(jump.has_direction);
@@ -419,7 +416,7 @@ async fn player_movement_loads_active_grid_before_visibility_like_cpp() {
             }
         });
     let area_triggers = session.area_trigger_catalogs_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let progression = session.progression_catalogs_for_test_like_cpp();
     let item_guid_generator = session.id_generators_for_test_like_cpp().item;
 
@@ -489,7 +486,7 @@ async fn movement_fall_land_applies_cpp_base_fall_damage_and_updates_fall_info()
     )
     .await;
 
-    let events = session.fall_damage_events_like_cpp();
+    let events = fall_damage_events(&session);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 117);
     assert_eq!(events[0].final_damage, 117);
@@ -515,7 +512,7 @@ async fn movement_fall_land_applies_cpp_base_fall_damage_and_updates_fall_info()
         &Default::default(),
     )
     .await;
-    assert_eq!(session.fall_damage_events_like_cpp().len(), 1);
+    assert_eq!(fall_damage_events(&session).len(), 1);
 }
 
 #[tokio::test]
@@ -536,7 +533,7 @@ async fn movement_fall_land_lethal_damage_sends_player_values_update_like_cpp() 
     )
     .await;
 
-    let events = session.fall_damage_events_like_cpp();
+    let events = fall_damage_events(&session);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 1_000);
     assert_eq!(events[0].final_damage, 1_000);
@@ -578,7 +575,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     )
     .await;
 
-    let events = session.fall_damage_events_like_cpp();
+    let events = fall_damage_events(&session);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].damage, 238);
     assert_eq!(events[0].final_damage, 238);
@@ -587,7 +584,7 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
     let mut guarded = make_session();
     guarded.set_player_guid(Some(ObjectGuid::create_player(1, 45)));
     guarded.set_player_health_like_cpp(1_000, 1_000);
-    guarded.set_fall_information_like_cpp(1_200, 150.0);
+    set_fall_information(&mut guarded, 1_200, 150.0);
     guarded.fixtures.auras.visible_auras.insert(
         6,
         fall_aura(6, RepresentedAuraEffectLikeCpp::FeatherFall, 0, 1.0),
@@ -599,11 +596,11 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
         &Default::default(),
     )
     .await;
-    assert!(guarded.fall_damage_events_like_cpp().is_empty());
+    assert!(fall_damage_events(&guarded).is_empty());
 
     let mut god = make_session();
     god.set_player_health_like_cpp(1_000, 1_000);
-    god.set_fall_information_like_cpp(1_200, 150.0);
+    set_fall_information(&mut god, 1_200, 150.0);
     set_player_cheat_god(&mut god, true);
     apply_movement_side_effects_like_cpp(
         &mut god,
@@ -612,11 +609,11 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
         &Default::default(),
     )
     .await;
-    assert!(god.fall_damage_events_like_cpp().is_empty());
+    assert!(fall_damage_events(&god).is_empty());
 
     let mut gm = make_session();
     gm.set_player_health_like_cpp(1_000, 1_000);
-    gm.set_fall_information_like_cpp(1_200, 150.0);
+    set_fall_information(&mut gm, 1_200, 150.0);
     set_player_gm(&mut gm, true);
     apply_movement_side_effects_like_cpp(
         &mut gm,
@@ -625,11 +622,11 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
         &Default::default(),
     )
     .await;
-    assert!(gm.fall_damage_events_like_cpp().is_empty());
+    assert!(fall_damage_events(&gm).is_empty());
 
     let mut immune = make_session();
     immune.set_player_health_like_cpp(1_000, 1_000);
-    immune.set_fall_information_like_cpp(1_200, 150.0);
+    set_fall_information(&mut immune, 1_200, 150.0);
     set_normal_damage_immune(&mut immune, true);
     apply_movement_side_effects_like_cpp(
         &mut immune,
@@ -638,12 +635,12 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
         &Default::default(),
     )
     .await;
-    assert!(immune.fall_damage_events_like_cpp().is_empty());
+    assert!(fall_damage_events(&immune).is_empty());
 
     let mut environmental = make_session();
     environmental.set_player_guid(Some(ObjectGuid::create_player(1, 46)));
     environmental.set_player_health_like_cpp(1_000, 1_000);
-    environmental.set_fall_information_like_cpp(1_200, 150.0);
+    set_fall_information(&mut environmental, 1_200, 150.0);
     set_env_damage_immune(&mut environmental, true);
     apply_movement_side_effects_like_cpp(
         &mut environmental,
@@ -652,11 +649,8 @@ async fn movement_fall_damage_applies_cpp_aura_modifiers_and_guards() {
         &Default::default(),
     )
     .await;
-    assert_eq!(environmental.fall_damage_events_like_cpp()[0].damage, 657);
-    assert_eq!(
-        environmental.fall_damage_events_like_cpp()[0].final_damage,
-        0
-    );
+    assert_eq!(fall_damage_events(&environmental)[0].damage, 657);
+    assert_eq!(fall_damage_events(&environmental)[0].final_damage, 0);
     assert_eq!(environmental.player_health_like_cpp(), 1_000);
 }
 
@@ -901,15 +895,15 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
         ack_index: 10,
     };
 
-    session.set_player_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run, 1.0);
-    session.set_forced_speed_changes_like_cpp(UnitMoveTypeLikeCpp::Run, 2);
+    set_player_move_speed_rate(&mut session, UnitMoveTypeLikeCpp::Run, 1.0);
+    set_forced_speed_changes(&mut session, UnitMoveTypeLikeCpp::Run, 2);
     assert!(handle_force_speed_change_ack_like_cpp(
         &mut session,
         ClientOpcodes::MoveForceRunSpeedChangeAck,
         &mut ack,
         1.0,
     ));
-    let first = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let first = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(first.action, MovementSpeedAckActionLikeCpp::SkippedPending);
     assert_eq!(first.remaining_forced_changes, Some(1));
     assert!(!session.is_disconnecting());
@@ -920,7 +914,7 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
         &mut ack,
         6.0,
     ));
-    let corrected = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let corrected = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(corrected.expected_speed, Some(7.0));
     assert_eq!(corrected.action, MovementSpeedAckActionLikeCpp::Corrected);
     assert!(!session.is_disconnecting());
@@ -932,7 +926,7 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
         &mut ack,
         8.0,
     ));
-    let transport = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let transport = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(transport.action, MovementSpeedAckActionLikeCpp::Accepted);
     assert!(!session.is_disconnecting());
 
@@ -943,7 +937,7 @@ fn movement_speed_ack_matches_cpp_counters_and_anticheat() {
         &mut ack,
         8.0,
     ));
-    let kicked = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let kicked = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(kicked.action, MovementSpeedAckActionLikeCpp::Kicked);
     assert!(session.is_disconnecting());
 }
@@ -953,7 +947,7 @@ async fn movement_speed_ack_correction_matches_legacy_no_resync_packet() {
     let (mut session, send_rx) = make_session_with_send_rx();
     let guid = ObjectGuid::create_player(1, 42);
     session.set_player_guid(Some(guid));
-    session.set_player_movement_speed_rate_like_cpp(UnitMoveTypeLikeCpp::Run, 1.0);
+    set_player_move_speed_rate(&mut session, UnitMoveTypeLikeCpp::Run, 1.0);
 
     session
         .handle_movement_speed_ack(
@@ -973,7 +967,7 @@ async fn movement_speed_ack_correction_matches_legacy_no_resync_packet() {
         )
         .await;
 
-    let corrected = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let corrected = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(corrected.expected_speed, Some(7.0));
     assert_eq!(corrected.action, MovementSpeedAckActionLikeCpp::Corrected);
     assert!(
@@ -1005,7 +999,7 @@ fn movement_force_magnitude_ack_matches_cpp_counter_validation() {
         &mut ack,
         1.25,
     ));
-    let accepted = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let accepted = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(accepted.action, MovementSpeedAckActionLikeCpp::Accepted);
     assert_eq!(accepted.remaining_forced_changes, Some(0));
 
@@ -1016,7 +1010,7 @@ fn movement_force_magnitude_ack_matches_cpp_counter_validation() {
         &mut ack,
         1.5,
     ));
-    let kicked = session.movement_speed_ack_events_like_cpp().last().unwrap();
+    let kicked = move_speed_ack_events(&session).last().unwrap();
     assert_eq!(kicked.action, MovementSpeedAckActionLikeCpp::Kicked);
     assert!(session.is_disconnecting());
 }
@@ -1047,7 +1041,7 @@ fn move_spline_done_taxi_final_cleanup_matches_cpp_represented_side_effects() {
     assert!(session.taxi_destinations_like_cpp().is_empty());
     assert!(!session.taxi_mounted_like_cpp());
     assert_eq!(session.taxi_unit_flags_like_cpp(), UnitFlags::empty());
-    assert_eq!(session.fall_information_like_cpp(), (0, 30.0));
+    assert_eq!(fall_information(&session), (0, 30.0));
     let event = session
         .move_spline_done_taxi_events_like_cpp()
         .last()
@@ -1112,14 +1106,14 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 80.0);
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 11);
     set_player_pvp_state(&mut session, true, false, false);
-    session.set_near_teleport_pending_like_cpp(true, Some((0, destination)), Some((20, 21)));
+    set_near_teleport_pending(&mut session, true, Some((0, destination)), Some((20, 21)));
 
     let action =
         wow_world_entities::handle_move_teleport_ack_like_cpp(&mut session, guid, 77, 1_234);
     assert_eq!(action, MoveTeleportAckActionLikeCpp::Accepted);
     assert!(!crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
     assert_eq!(session.player_position_like_cpp(), Some(destination));
-    assert_eq!(session.fall_information_like_cpp(), (0, 14.0));
+    assert_eq!(fall_information(&session), (0, 14.0));
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
         Some((20, 21))
@@ -1150,7 +1144,8 @@ fn move_teleport_ack_ignores_wrong_or_missing_near_teleport_like_cpp() {
     assert_eq!(action, MoveTeleportAckActionLikeCpp::NotBeingTeleportedNear);
     assert_eq!(session.player_position_like_cpp(), Some(original_position));
 
-    session.set_near_teleport_pending_like_cpp(
+    set_near_teleport_pending(
+        &mut session,
         true,
         Some((0, wow_core::Position::new(9.0, 9.0, 9.0, 0.0))),
         Some((30, 31)),

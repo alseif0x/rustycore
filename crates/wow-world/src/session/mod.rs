@@ -250,8 +250,7 @@ mod movement_protocol;
 #[cfg(test)]
 pub(crate) use movement_protocol::{
     MoveSplineDoneTaxiActionLikeCpp, MoveSplineDoneTaxiEventLikeCpp, MoveTeleportAckEventLikeCpp,
-    MovementFallDamageEvent, MovementSpeedAckActionLikeCpp, MovementSpeedAckEventLikeCpp,
-    MovementUnderMapDamageEvent, RepresentedAreaZoneCriteriaLikeCpp,
+    MovementSpeedAckActionLikeCpp, MovementUnderMapDamageEvent, RepresentedAreaZoneCriteriaLikeCpp,
     RepresentedTaxiFlightNodeLikeCpp, TELE_TO_NOT_UNSUMMON_PET_LIKE_CPP, UnitMoveTypeLikeCpp,
 };
 mod npc_interaction;
@@ -326,9 +325,7 @@ mod rest_progression;
 mod runtime_policy_access;
 mod social_requests;
 #[cfg(test)]
-pub(crate) use social_requests::{
-    RepresentedSilencePartyTalkerLikeCpp, RepresentedWargameInviteAcceptanceLikeCpp,
-};
+pub(crate) use social_requests::RepresentedWargameInviteAcceptanceLikeCpp;
 mod spell_click_values;
 pub(crate) use spell_click_values::RepresentedCanSeeSpellClickOutcomeLikeCpp;
 #[cfg(test)]
@@ -506,8 +503,6 @@ pub(crate) use wow_entities::{PlayerCurrency, PlayerCurrencyState};
 #[cfg(test)]
 use wow_handler::PacketProcessing;
 use wow_handler::SessionStatus;
-#[cfg(test)]
-use wow_progression::{ReputationMgrMutLikeCpp, ReputationMgrRefLikeCpp};
 
 // Only the test modules mounted into this file name these directly; the
 // production surface reaches them through `wow-session` since #297.

@@ -7,7 +7,7 @@ const WISP_VISUAL_ROW_ID: u32 = 0xF765_4321;
 async fn cast_wisp(session: &mut WorldSession) -> Result<(), &'static str> {
     let player_guid = session.player_guid().expect("canonical Player GUID");
     let generators = session.id_generators_for_test_like_cpp();
-    let spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,
         generators.item.as_ref(),

@@ -1,6 +1,7 @@
 //! Direct and missing-health spell-healing scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
 async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
@@ -183,9 +184,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
     // `SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH` (100 -> +50% at
     // half health). The taken auras are removed so the assertions stay exact.
     for aura_spell_id in [90_951_i32, 90_952_i32] {
-        let slot = session
-            .visible_aura_slot_for_spell_like_cpp(aura_spell_id)
-            .expect("taken aura slot");
+        let slot = visible_aura_slot_for_spell(&session, aura_spell_id).expect("taken aura slot");
         remove_aura(&mut session, slot).expect("remove taken aura");
     }
     session

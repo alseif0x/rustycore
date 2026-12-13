@@ -8,6 +8,9 @@
 //! reagents, category cooldowns, spell charges, and GCD persistence guard.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, creature_spawn_catalogs,
+};
 use wow_constants::{SpellCastResult, UnitFlags, movement::MovementFlag};
 use wow_data::spell::{attributes, aura_types, cast_prerequisites, spell_effect_types};
 use wow_data::spell_db2::{
@@ -45,7 +48,7 @@ fn category_entry(id: u32, max_charges: i8, charge_recovery_time: i32) -> SpellC
 
 async fn tick_active_cast(session: &mut WorldSession) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -669,7 +672,7 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
         &drain_frames(&send_rx),
         ServerOpcodes::SpellStart
     ));
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_some());
+    assert!(active_spell_cast_snapshot(&session).is_some());
 
     // Clear active cast & walking aura, stand still, start timed cast, then move -> interrupts!
     mutate_cast_exec(&mut session, |exec| exec.active = None).unwrap();
@@ -689,13 +692,13 @@ async fn movement_blocks_timed_cast_allows_instant_and_cast_while_walking_and_in
     ));
     session.tick_pending_spell_cast_request_like_cpp().await;
     let _ = drain_frames(&send_rx);
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_some());
+    assert!(active_spell_cast_snapshot(&session).is_some());
 
     // Movement packet with FORWARD interrupts active timed cast
     let interrupted =
         wow_world_spell::interrupt_active_player_cast_on_movement_like_cpp(&mut session);
     assert!(interrupted);
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     let interrupt_frames = drain_frames(&send_rx);
     assert_eq!(
         find_cast_failed(&interrupt_frames).map(|r| r.0),

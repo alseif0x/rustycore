@@ -143,7 +143,7 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         wow_packet::packets::pet::REACT_DEFENSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
-    session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(42));
+    set_rep_pet_stable(&mut session, represented_current_pet_stable_like_cpp(42));
     mark_talents_loaded(&mut session);
     set_player_gold(&mut session, 20_000);
 
@@ -163,12 +163,12 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         "C++ ResetTalents calls RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true)"
     );
     assert_eq!(
-        session.represented_pet_stable_current_index_like_cpp(),
+        rep_pet_stable_current_index(&session),
         None,
         "C++ Player::RemovePet resets PetStable::CurrentPetIndex for PET_SAVE_NOT_IN_SLOT"
     );
     assert_eq!(
-        session.represented_temporary_unsummoned_pet_number_like_cpp(),
+        rep_temp_unsummoned_pet_number(&session),
         0,
         "C++ talent reset does not use the temporary-unsummoned pet slot"
     );
@@ -207,7 +207,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         wow_packet::packets::pet::REACT_DEFENSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
-    session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(43));
+    set_rep_pet_stable(&mut session, represented_current_pet_stable_like_cpp(43));
     set_player_gold(&mut session, 9_999);
     set_at_login_flags(
         &mut session,
@@ -280,7 +280,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ returns before RemovePet when ResetTalents fails the money gate"
     );
     assert_eq!(
-        session.represented_pet_stable_current_index_like_cpp(),
+        rep_pet_stable_current_index(&session),
         Some(0),
         "C++ leaves the current pet slot untouched when ResetTalents returns false"
     );
@@ -313,7 +313,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         wow_packet::packets::pet::REACT_DEFENSIVE_LIKE_CPP,
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
-    session.set_represented_pet_stable_like_cpp(represented_current_pet_stable_like_cpp(143));
+    set_rep_pet_stable(&mut session, represented_current_pet_stable_like_cpp(143));
     set_player_gold(&mut session, 20_000);
     set_at_login_flags(
         &mut session,
@@ -343,10 +343,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         }]
     );
     assert_eq!(rep_pet_guid(&session), Some(pet_guid));
-    assert_eq!(
-        session.represented_pet_stable_current_index_like_cpp(),
-        Some(0)
-    );
+    assert_eq!(rep_pet_stable_current_index(&session), Some(0));
     assert!(talent_respec_events(&session).is_empty());
     assert!(
         session
@@ -446,8 +443,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
     feign_death.represented_effect = Some(RepresentedAuraEffectLikeCpp::FeignDeath);
     assert!(insert_visible_aura(&mut session, feign_death));
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .contains_key(&feign_slot)
     );
@@ -475,8 +471,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
     );
     assert!(send_rx.try_recv().is_err());
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .contains_key(&feign_slot)
     );

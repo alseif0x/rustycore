@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[tokio::test]
 async fn visible_object_values_update_command_sends_only_when_visible_like_cpp() {
@@ -777,10 +778,7 @@ fn add_farsight_set_viewpoint_target_visibility_sends_far_dynamic_object_like_cp
     assert!(
         wow_world_spell::consume_add_farsight_set_seer_outcome_like_cpp(&mut session, &outcome)
     );
-    assert_eq!(
-        session.represented_seer_guid_like_cpp(),
-        Some(dynamic_object_guid)
-    );
+    assert_eq!(rep_seer_guid(&session), Some(dynamic_object_guid));
     assert!(
         session
             .core

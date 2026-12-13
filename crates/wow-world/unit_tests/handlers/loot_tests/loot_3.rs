@@ -140,7 +140,7 @@ async fn loot_unit_dead_player_returns_silently_like_cpp() {
     assert!(send_rx.try_recv().is_err());
     assert!(!session.loot.is_active_loot_guid(loot_guid));
     assert!(!session.loot.cached_loot_contains_owner_like_cpp(loot_guid));
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_some());
+    assert!(active_spell_cast_snapshot(&session).is_some());
     assert!(session.fixtures.auras.visible_auras.contains_key(&3));
 }
 #[tokio::test]

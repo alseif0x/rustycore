@@ -102,7 +102,7 @@ async fn native_quest_log_rolled_back_reward_retains_its_row_like_cpp() {
         "the operation still attempts exactly one transaction"
     );
     assert!(
-        !session.represented_can_delay_teleport_like_cpp(),
+        !rep_can_delay_teleport(&session),
         "the aborted reward must clear the delayed-teleport guard it took"
     );
     assert_eq!(

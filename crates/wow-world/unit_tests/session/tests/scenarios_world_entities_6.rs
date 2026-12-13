@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_display_model;
+use crate::handlers::test_support::session_helpers::set_rep_player_phase_shift;
 
 #[path = "scenarios_world_entities_6/creature_visibility.rs"]
 mod creature_visibility;
@@ -681,7 +682,7 @@ fn creature_message_to_set_gate_requires_have_at_client_phase_map_and_range_like
     let far_position = Position::new(5000.0, 5000.0, 0.0, 0.0);
 
     session.set_player_map_position_like_cpp(571, player_position);
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
 
     let mut creature = crate::creature_projection::new_runtime_creature_like_cpp(
         guid,
@@ -772,7 +773,7 @@ fn visible_creatures_skip_not_in_world_canonical_objects_like_cpp() {
         80,
         0,
     ));
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     add_canonical_test_creature_indexed_on_map_with_level(

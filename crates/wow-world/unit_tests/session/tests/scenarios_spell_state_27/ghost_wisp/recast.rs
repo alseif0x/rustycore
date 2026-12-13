@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 
 fn spell_go_cast_rows(packets: &[Vec<u8>]) -> Vec<(i32, ObjectGuid)> {
     packets
@@ -86,7 +87,7 @@ async fn selected_full_ghost_wisp_go_preserves_native_flags_original_and_target_
                     ])));
                 fixture.session.set_creature_aggro_config_like_cpp(config);
                 let generators = fixture.session.id_generators_for_test_like_cpp();
-                let creatures = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+                let creatures = creature_spawn_catalogs(&fixture.session);
                 let target = fixture.player;
                 wow_world_spell::execute_server_triggered_spell_like_cpp(
                     &mut fixture.session,
@@ -144,7 +145,7 @@ async fn ordinary_server_full_cast_keeps_caller_go_metadata() {
     spell.aura_type = None;
     install_spell_catalog(&mut fixture.session, [spell]);
     let generators = fixture.session.id_generators_for_test_like_cpp();
-    let creatures = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&fixture.session);
     let target = fixture.player;
     let original_cast_id = ObjectGuid::new(6, 0xA22);
     wow_world_spell::execute_server_triggered_spell_like_cpp(

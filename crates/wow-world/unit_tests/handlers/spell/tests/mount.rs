@@ -23,8 +23,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(player_mounted(&session));
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -35,8 +34,7 @@ async fn cancel_aura_removes_matching_represented_mount_aura_like_cpp() {
 
     assert!(!player_mounted(&session));
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345)
@@ -61,8 +59,7 @@ async fn cancel_aura_no_aura_cancel_spell_preserves_represented_mount_like_cpp()
 
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -73,8 +70,7 @@ async fn cancel_aura_no_aura_cancel_spell_preserves_represented_mount_like_cpp()
 
     assert!(player_mounted(&session));
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -100,8 +96,7 @@ async fn cancel_aura_preserves_represented_mount_from_other_caster_like_cpp() {
 
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -111,8 +106,7 @@ async fn cancel_aura_preserves_represented_mount_from_other_caster_like_cpp() {
 
     assert!(player_mounted(&session));
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -136,8 +130,7 @@ async fn cancel_aura_empty_caster_matches_represented_mount_like_cpp() {
 
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -147,8 +140,7 @@ async fn cancel_aura_empty_caster_matches_represented_mount_like_cpp() {
 
     assert!(!player_mounted(&session));
     assert!(
-        !session
-            .resolved_player_visible_auras_like_cpp()
+        !resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345)
@@ -172,8 +164,7 @@ async fn cancel_mount_aura_no_aura_cancel_spell_preserves_mount_like_cpp() {
 
     apply_mounted_aura(&mut session, 12_345, caster_guid, &effect).unwrap();
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)
@@ -184,8 +175,7 @@ async fn cancel_mount_aura_no_aura_cancel_spell_preserves_mount_like_cpp() {
 
     assert!(player_mounted(&session));
     assert!(
-        session
-            .resolved_player_visible_auras_like_cpp()
+        resolved_player_visible_auras(&session)
             .expect("canonical Player aura owner")
             .values()
             .any(|aura| aura.spell_id == 12_345 && aura.caster_guid == caster_guid)

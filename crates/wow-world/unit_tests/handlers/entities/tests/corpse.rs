@@ -27,13 +27,13 @@ mod selected_recovery;
 
 fn keep_driver_input_open(session: &mut WorldSession) -> flume::Sender<wow_packet::WorldPacket> {
     let (packet_tx, packet_rx) = flume::bounded(8);
-    session.set_packet_rx(packet_rx);
+    set_session_packet_rx(session, packet_rx);
     packet_tx
 }
 
 async fn handle_resurrect_response(session: &mut WorldSession, pkt: WorldPacket) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_entities::handle_resurrect_response(
         session,
         wow_world_entities::ResurrectionOperationCatalogs {
@@ -48,7 +48,7 @@ async fn handle_resurrect_response(session: &mut WorldSession, pkt: WorldPacket)
 
 async fn continue_resurrection_after_valid_teleport(session: &mut WorldSession) -> bool {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     assert!(wow_world_entities::mark_player_resurrection_teleport_completed(session));
     wow_world_entities::continue_player_resurrection_after_teleport(
         session,
@@ -65,7 +65,7 @@ async fn continue_resurrection_after_valid_teleport(session: &mut WorldSession) 
 /// CMSG_RECLAIM_CORPSE with the test session's catalogs (#43 slice 2).
 async fn handle_reclaim_corpse(session: &mut WorldSession, pkt: WorldPacket) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     wow_world_entities::handle_reclaim_corpse(
         session,
@@ -81,7 +81,7 @@ async fn handle_reclaim_corpse(session: &mut WorldSession, pkt: WorldPacket) {
 
 pub(super) async fn handle_repop_request(session: &mut WorldSession, pkt: WorldPacket) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     wow_world_entities::handle_repop_request(
         session,
@@ -859,7 +859,7 @@ fn dead_player_session_on_map_with_optional_port(
         crate::session::registry::build_dispatch_table(),
     );
     let (realm_tx, realm_rx) = flume::bounded(64);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let map_id = maps.entries().next().expect("one map").id;
     session.set_map_store(Arc::clone(&maps));
     let player_guid = ObjectGuid::create_player(1, guid_counter);
@@ -1386,7 +1386,7 @@ async fn repop_of_just_died_player_runs_kill_player_first_like_cpp() {
     // One FIFO exposes the native cross-operation order without a socket race.
     // Hold the complete merged operation until its ordered assertions drain it.
     let own_output = session.core.send_tx().clone();
-    session.install_realm_send_channel_for_test(own_output);
+    install_session_realm_send_channel(&mut session, own_output);
     let _ = crate::session::hub_ref(&session)
         .core
         .with_owned_player_mut_like_cpp(|player| {

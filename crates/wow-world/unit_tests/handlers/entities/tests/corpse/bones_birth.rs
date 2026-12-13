@@ -160,7 +160,7 @@ async fn reclaim_bones_destroy_then_birth_precedes_receipt_actor_values_and_redi
     peer.process_represented_session_commands_like_cpp().await;
     let _ = peer_output.try_iter().count();
     peer.core.client_visible_guids_like_cpp.remove(&corpse_guid);
-    let creatures = peer.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&peer);
     wow_world_entities::force_update_visibility_with_catalogs_like_cpp(&mut peer, &creatures).await;
     let rediscovery = UpdateObject::create_world_objects(
         vec![UpdateObject::create_corpse_block(expected_data)],

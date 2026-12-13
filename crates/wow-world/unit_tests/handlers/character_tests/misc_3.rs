@@ -330,7 +330,7 @@ async fn query_player_names_connected_target_overlays_live_identity_like_cpp() {
 async fn query_corpse_location_without_runtime_corpse_sends_cpp_invalid_shape() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let (realm_tx, realm_rx) = flume::bounded(1);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let player = ObjectGuid::create_player(1, 0xAABB_CCDD);
 
     query_cx(&mut session)

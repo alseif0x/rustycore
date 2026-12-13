@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_npc_can_interact_with;
 
 #[test]
 fn npc_interaction_resolves_canonical_trainer_like_cpp() {
@@ -118,7 +119,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
     );
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -133,7 +135,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
     );
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             pet_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -157,7 +160,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
         .unwrap();
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -170,7 +174,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
         .unwrap();
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             vendor_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -178,7 +183,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         None
     );
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             vendor_guid,
             0,
             wow_constants::unit::NPCFlags2::TRADESKILL_NPC.bits(),
@@ -202,7 +208,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         None,
     );
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -213,7 +220,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -235,7 +243,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
             .set_charmer(player_guid, true);
     }
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -266,7 +275,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         wow_data::progression_rewards::FactionStore::from_entries([]),
     ));
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -292,7 +302,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         assert_eq!(player.unit().data().health, 100);
     }
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,
@@ -317,7 +328,8 @@ fn npc_interaction_resolves_canonical_trainer_like_cpp() {
         })
         .unwrap();
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             trainer_guid,
             wow_constants::unit::NPCFlags1::TRAINER.bits(),
             0,

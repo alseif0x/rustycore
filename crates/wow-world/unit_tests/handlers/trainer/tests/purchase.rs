@@ -9,15 +9,11 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
     let instance_fence = wow_network::SocketWriteFenceLikeCpp::default();
     let realm_fence = wow_network::SocketWriteFenceLikeCpp::default();
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     fixture
         .session
         .set_send_write_fence_like_cpp(instance_fence.clone());
-    fixture
-        .session
-        .install_realm_send_write_fence_for_test(realm_fence.clone());
+    install_session_realm_send_write_fence(&mut fixture.session, realm_fence.clone());
 
     let (observed_tx, observed_rx) = flume::unbounded::<(&'static str, Vec<u8>)>();
     let instance_rx = fixture.send_rx.clone();
@@ -42,9 +38,7 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
             }
         }
     });
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session
@@ -144,15 +138,11 @@ async fn stalled_instance_writer_commits_but_never_publishes_realm_visuals_like_
     let mut fixture = trainer_fixture();
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
     let instance_fence = wow_network::SocketWriteFenceLikeCpp::default();
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     fixture
         .session
         .set_send_write_fence_like_cpp(instance_fence.clone());
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session
@@ -218,9 +208,7 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
     ));
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
     let instance_fence = wow_network::SocketWriteFenceLikeCpp::default();
-    fixture
-        .session
-        .install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut fixture.session, realm_tx);
     fixture
         .session
         .set_send_write_fence_like_cpp(instance_fence);

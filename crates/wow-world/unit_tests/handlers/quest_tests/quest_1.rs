@@ -56,7 +56,7 @@ async fn quest_giver_accept_emits_player_quest_log_update_like_cpp() {
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
 
     qg_accept_quest(
         &mut session,
@@ -126,10 +126,11 @@ async fn quest_giver_accept_rejected_source_sends_no_quest_log_update_like_cpp()
 async fn adventure_map_start_quest_records_request_after_cpp_gates() {
     let (mut session, _send_rx) = make_session();
     session.set_quest_store(Arc::new(store_with_quests(&[7001])));
-    session.set_adventure_map_poi_store(Arc::new(AdventureMapPoiStore::from_entries([
+    let pois = AdventureMapPoiStore::from_entries([
         adventure_map_poi(10, 7002, 0),
         adventure_map_poi(20, 7001, 0),
-    ])));
+    ]);
+    set_adventure_map_poi_store(&mut session, Arc::new(pois));
 
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
@@ -146,9 +147,8 @@ async fn adventure_map_start_quest_records_request_after_cpp_gates() {
 async fn adventure_map_start_quest_unknown_quest_returns_silently_like_cpp() {
     let (mut session, _send_rx) = make_session();
     session.set_quest_store(Arc::new(store_with_quests(&[7001])));
-    session.set_adventure_map_poi_store(Arc::new(AdventureMapPoiStore::from_entries([
-        adventure_map_poi(20, 7002, 0),
-    ])));
+    let pois = AdventureMapPoiStore::from_entries([adventure_map_poi(20, 7002, 0)]);
+    set_adventure_map_poi_store(&mut session, Arc::new(pois));
 
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7002)).await;
 
@@ -162,9 +162,8 @@ async fn adventure_map_start_quest_unknown_quest_returns_silently_like_cpp() {
 async fn adventure_map_start_quest_missing_player_condition_store_returns_silently_like_cpp() {
     let (mut session, _send_rx) = make_session();
     session.set_quest_store(Arc::new(store_with_quests(&[7001])));
-    session.set_adventure_map_poi_store(Arc::new(AdventureMapPoiStore::from_entries([
-        adventure_map_poi(20, 7001, 42),
-    ])));
+    let pois = AdventureMapPoiStore::from_entries([adventure_map_poi(20, 7001, 42)]);
+    set_adventure_map_poi_store(&mut session, Arc::new(pois));
 
     adv_map_start_quest(&mut session, adventure_map_start_quest_packet(7001)).await;
 
@@ -178,7 +177,7 @@ async fn adventure_map_start_quest_missing_player_condition_store_returns_silent
 async fn quest_poi_query_filters_to_active_quest_slots_like_cpp() {
     let (mut session, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     add_active_quest(&mut session, 77);
     install_native_quest_log_player_like_cpp(&mut session);
     session.catalogs.quest_poi_store_like_cpp = Some(Arc::new(HashMap::from([
@@ -958,7 +957,7 @@ async fn quest_giver_accept_raises_the_quest_accepted_hook_once_like_cpp() {
     let _ = publish_quest_log_map_values_like_cpp(&mut session);
     let _ = send_rx.try_iter().count();
     let (realm_tx, realm_rx) = flume::bounded::<Vec<u8>>(8);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
 
     qg_accept_quest(
         &mut session,

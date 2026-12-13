@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
+use crate::handlers::test_support::session_helpers::{
+    player_trainer_interaction_matches, rep_npc_can_interact_with,
+    resolved_player_interaction_trainer_id, set_player_trainer_interaction,
+};
 
 #[test]
 fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
@@ -46,7 +50,8 @@ fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
 
     wow_world_entities::set_player_alive_like_cpp(&mut session, false);
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -62,13 +67,13 @@ fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
         .creature
         .set_type_flags_runtime_like_cpp(CreatureTypeFlags::VISIBLE_TO_GHOSTS.bits());
     assert_eq!(
-        session
-            .represented_npc_can_interact_with_like_cpp(
-                questgiver_guid,
-                wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
-                0,
-            )
-            .map(|access| access.entry),
+        rep_npc_can_interact_with(
+            &session,
+            questgiver_guid,
+            wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
+            0,
+        )
+        .map(|access| access.entry),
         Some(506),
         "C++ allows dead players to interact with creatures visible to ghosts"
     );
@@ -86,7 +91,8 @@ fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
         creature.unit_mut().set_health(0);
     }
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -102,13 +108,13 @@ fn npc_interaction_preserves_dead_and_ghost_exceptions_like_cpp() {
         .creature
         .set_type_flags_runtime_like_cpp(CreatureTypeFlags::INTERACT_WHILE_DEAD.bits());
     assert_eq!(
-        session
-            .represented_npc_can_interact_with_like_cpp(
-                questgiver_guid,
-                wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
-                0,
-            )
-            .map(|access| access.entry),
+        rep_npc_can_interact_with(
+            &session,
+            questgiver_guid,
+            wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
+            0,
+        )
+        .map(|access| access.entry),
         Some(506),
         "C++ allows interaction with dead creatures flagged INTERACT_WHILE_DEAD"
     );
@@ -161,7 +167,8 @@ fn legacy_only_hostile_npc_interaction_is_rejected_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&manager));
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -178,7 +185,8 @@ fn legacy_only_hostile_npc_interaction_is_rejected_like_cpp() {
         .set_unit_flags2_runtime_like_cpp(UnitFlags2::INTERACT_WHILE_HOSTILE.bits());
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -233,7 +241,8 @@ fn legacy_only_charmed_npc_interaction_is_rejected_like_cpp() {
     session.set_canonical_map_manager(Arc::clone(&manager));
 
     assert_eq!(
-        session.represented_npc_can_interact_with_like_cpp(
+        rep_npc_can_interact_with(
+            &session,
             questgiver_guid,
             wow_constants::unit::NPCFlags1::QUEST_GIVER.bits(),
             0,
@@ -750,10 +759,18 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(session.set_player_trainer_interaction_like_cpp(source_guid, 77));
+    assert!(set_player_trainer_interaction(
+        &mut session,
+        source_guid,
+        77
+    ));
     assert!(replace_gossip_options(&mut session, vec![option.clone()]));
     assert_eq!(interaction_source_guid(&session), Some(source_guid));
-    assert!(session.player_trainer_interaction_matches_like_cpp(source_guid, 77));
+    assert!(player_trainer_interaction_matches(
+        &session,
+        source_guid,
+        77
+    ));
     assert_eq!(gossip_option(&session, 7), Some(option.clone()));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
@@ -781,10 +798,7 @@ fn canonical_player_menu_follows_active_detached_and_stale_ownership_like_cpp() 
         .expect("replacement owner");
 
     assert_eq!(interaction_source_guid(&session), None);
-    assert_eq!(
-        session.resolved_player_interaction_trainer_id_like_cpp(),
-        None
-    );
+    assert_eq!(resolved_player_interaction_trainer_id(&session), None);
     assert_eq!(gossip_option(&session, 7), None);
     assert!(!set_interaction_source(&mut session, source_guid));
     assert!(!replace_gossip_options(&mut session, Vec::new()));

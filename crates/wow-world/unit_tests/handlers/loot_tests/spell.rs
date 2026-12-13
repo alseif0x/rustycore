@@ -94,7 +94,7 @@ async fn loot_unit_valid_target_interrupts_active_cast_like_cpp() {
 
     loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
 }
 #[tokio::test]
 async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
@@ -169,18 +169,15 @@ async fn loot_unit_valid_target_removes_looting_interrupt_auras_like_cpp() {
         creature_loot_state(&mut session, loot_guid).is_some_and(|creature| !creature.is_alive)
     );
 
-    let auras_before = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let auras_before =
+        resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(auras_before.contains_key(&3));
     assert!(auras_before.contains_key(&4));
     drop(auras_before);
 
     loot_unit(&mut session, loot_unit_packet(loot_guid)).await;
 
-    let auras_after = session
-        .resolved_player_visible_auras_like_cpp()
-        .expect("canonical Player aura owner");
+    let auras_after = resolved_player_visible_auras(&session).expect("canonical Player aura owner");
     assert!(!auras_after.contains_key(&3));
     assert!(auras_after.contains_key(&4));
 }

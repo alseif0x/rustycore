@@ -369,14 +369,16 @@ impl WorldSession {
             item_valuation: Arc::new(self.item_valuation_catalogs_for_test_like_cpp()),
             player_bootstrap: Arc::new(self.player_bootstrap_catalogs_for_test_like_cpp()),
             player_rest_rates: Arc::new(self.player_rest_rate_policy_for_test_like_cpp()),
-            creature_spawns: Arc::new(self.creature_spawn_catalogs_for_test_like_cpp()),
+            creature_spawns: Arc::new(
+                crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self),
+            ),
             progression: Arc::new(self.progression_catalogs_for_test_like_cpp()),
             battle_pet_trainer_selection: self
                 .battle_pet_selection_store_like_cpp()
                 .cloned()
                 .unwrap_or(empty_catalogs.battle_pet_trainer_selection),
             chat_policy: Arc::new(self.chat_policy_catalogs_for_test_like_cpp()),
-            group_invite_policy: Arc::new(self.group_invite_policy_for_test_like_cpp()),
+            group_invite_policy: Arc::new(self.config.group_invite_policy_for_test_like_cpp()),
             trade_policy: empty_catalogs.trade_policy,
             support_feature_policy: Arc::new(self.support_feature_policy_for_test_like_cpp()),
             player_regeneration_rates: empty_catalogs.player_regeneration_rates,

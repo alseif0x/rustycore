@@ -368,7 +368,7 @@ async fn execute_mixed_sickness(
     caster: ObjectGuid,
 ) {
     let generators = session.id_generators_for_test_like_cpp();
-    let spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,
         generators.item.as_ref(),

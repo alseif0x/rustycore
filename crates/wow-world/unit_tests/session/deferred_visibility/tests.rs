@@ -9,6 +9,7 @@ use super::super::{
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::apply_deferred_vis_refresh;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::session::mailbox::{
     DestroyVisibleObjectLikeCppCommand, RefreshVisibleWorldCreaturesLikeCppCommand,
@@ -493,7 +494,7 @@ async fn consumer_rejects_detached_reattached_retired_and_changed_viewpoint_inte
                 _ => unreachable!(),
             }
         }
-        let catalogs = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+        let catalogs = creature_spawn_catalogs(&fixture.session);
         apply_deferred_vis_refresh(&mut fixture.session, &catalogs, intent).await;
         fixture.assert_unpublished();
     }
@@ -509,7 +510,7 @@ async fn consumer_rejects_non_logged_in_and_disconnecting_sessions() {
         let mut fixture = Fixture::new();
         let intent = fixture.acknowledge();
         fixture.session.core.state = state;
-        let catalogs = fixture.session.creature_spawn_catalogs_for_test_like_cpp();
+        let catalogs = creature_spawn_catalogs(&fixture.session);
         apply_deferred_vis_refresh(&mut fixture.session, &catalogs, intent).await;
         fixture.assert_unpublished();
     }

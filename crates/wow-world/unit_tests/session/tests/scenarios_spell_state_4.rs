@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::active_spell_cast_snapshot;
 use crate::handlers::test_support::session_helpers::{
     current_player_map_difficulty_id, player_stand_state, rep_live_applications,
     set_player_stand_state,
@@ -611,7 +612,7 @@ fn stand_state_casting_standing_channel_interrupts_non_melee_spells_like_cpp() {
             )
         );
         assert_eq!(player_stand_state(&session), UnitStandStateType::Stand);
-        assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+        assert!(active_spell_cast_snapshot(&session).is_none());
         assert!(
             !session
                 .fixtures
@@ -719,7 +720,7 @@ fn stand_state_channel_boundary_requires_casting_standing_transition() {
                 state: requested_state,
             }),
         );
-        assert!(session.active_spell_cast_snapshot_like_cpp().is_some());
+        assert!(active_spell_cast_snapshot(&session).is_some());
         session
             .mutate_canonical_player_like_cpp(|player| {
                 assert_eq!(

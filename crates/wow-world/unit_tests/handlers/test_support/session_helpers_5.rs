@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::creature_spawn_catalogs;
 use std::collections::BTreeSet;
 
 use crate::finalization::FinalizationOutcome;
@@ -221,7 +222,7 @@ pub(crate) async fn equip_slot_from(
 
 pub(crate) async fn swap_inv_item(session: &mut WorldSession, swap: SwapInvItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_swap_inv_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -233,7 +234,7 @@ pub(crate) async fn swap_inv_item(session: &mut WorldSession, swap: SwapInvItem)
 
 pub(crate) async fn auto_equip_item(session: &mut WorldSession, equip: AutoEquipItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_auto_equip_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -245,7 +246,7 @@ pub(crate) async fn auto_equip_item(session: &mut WorldSession, equip: AutoEquip
 
 pub(crate) async fn auto_equip_item_slot(session: &mut WorldSession, equip: AutoEquipItemSlot) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_auto_equip_item_slot_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -257,7 +258,7 @@ pub(crate) async fn auto_equip_item_slot(session: &mut WorldSession, equip: Auto
 
 pub(crate) async fn swap_item(session: &mut WorldSession, swap: SwapItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_swap_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -269,7 +270,7 @@ pub(crate) async fn swap_item(session: &mut WorldSession, swap: SwapItem) {
 
 pub(crate) async fn auto_store_bag_item(session: &mut WorldSession, store: AutoStoreBagItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_auto_store_bag_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -281,7 +282,7 @@ pub(crate) async fn auto_store_bag_item(session: &mut WorldSession, store: AutoS
 
 pub(crate) async fn autobank_item(session: &mut WorldSession, packet: AutoBankItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_autobank_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -293,7 +294,7 @@ pub(crate) async fn autobank_item(session: &mut WorldSession, packet: AutoBankIt
 
 pub(crate) async fn autostore_bank_item(session: &mut WorldSession, packet: AutoStoreBankItem) {
     let generators = session.id_generators_for_test_like_cpp();
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_inventory::handle_autostore_bank_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -400,7 +401,7 @@ pub(crate) fn can_use_current_bank(session: &WorldSession) -> bool {
 
 pub(crate) async fn logout_request(session: &mut WorldSession, req: LogoutRequest) {
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_character::handle_logout_request_with_catalogs(
         session,
         wow_world_entities::ResurrectionOperationCatalogs {
@@ -420,7 +421,7 @@ pub(crate) async fn send_init_pkts_after_add(
     map_id: i32,
     updateobject_trace_enabled: bool,
 ) -> bool {
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     wow_world_character::send_initial_packets_after_add_to_map_with_catalogs_like_cpp(
         session,
         &catalogs,

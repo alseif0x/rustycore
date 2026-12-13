@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_shim_helpers_4::group_invite_policy;
 use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
 use wow_packet::packets::movement::MovementInfo;
@@ -338,28 +339,28 @@ pub(crate) async fn minimap_ping(session: &mut WorldSession, pkt: WorldPacket) {
 }
 
 pub(crate) async fn set_party_leader(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_set_party_leader(pkt)
         .await;
 }
 
 pub(crate) async fn set_assistant_leader(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_set_assistant_leader(pkt)
         .await;
 }
 
 pub(crate) async fn set_everyone_is_assistant(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_set_everyone_is_assistant(pkt)
         .await;
 }
 
 pub(crate) async fn set_party_assignment(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_set_party_assignment(pkt)
         .await;
@@ -367,7 +368,7 @@ pub(crate) async fn set_party_assignment(session: &mut WorldSession, pkt: WorldP
 
 pub(crate) async fn change_sub_group(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_change_sub_group(pkt)
             .await
@@ -377,7 +378,7 @@ pub(crate) async fn change_sub_group(session: &mut WorldSession, pkt: WorldPacke
 
 pub(crate) async fn swap_sub_groups(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_swap_sub_groups(pkt)
             .await
@@ -387,7 +388,7 @@ pub(crate) async fn swap_sub_groups(session: &mut WorldSession, pkt: WorldPacket
 
 pub(crate) async fn leave_group(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_leave_group(pkt)
             .await
@@ -397,7 +398,7 @@ pub(crate) async fn leave_group(session: &mut WorldSession, pkt: WorldPacket) {
 
 pub(crate) async fn convert_raid(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_convert_raid(pkt)
             .await
@@ -407,7 +408,7 @@ pub(crate) async fn convert_raid(session: &mut WorldSession, pkt: WorldPacket) {
 
 pub(crate) async fn party_invite_response(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_party_invite_response(pkt)
             .await
@@ -426,21 +427,21 @@ pub(crate) async fn party_invite_with_policy(
 }
 
 pub(crate) async fn party_invite(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_party_invite(pkt)
         .await;
 }
 
 pub(crate) async fn random_roll(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_random_roll(pkt)
         .await;
 }
 
 pub(crate) async fn opt_out_of_loot(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.group_invite_policy_for_test_like_cpp();
+    let policy = group_invite_policy(&session);
     group_test_cx(session, &policy)
         .handle_opt_out_of_loot(pkt)
         .await;
@@ -448,7 +449,7 @@ pub(crate) async fn opt_out_of_loot(session: &mut WorldSession, pkt: WorldPacket
 
 pub(crate) async fn party_uninvite(session: &mut WorldSession, pkt: WorldPacket) {
     let tail = {
-        let policy = session.group_invite_policy_for_test_like_cpp();
+        let policy = group_invite_policy(&session);
         group_test_cx(session, &policy)
             .handle_party_uninvite(pkt)
             .await

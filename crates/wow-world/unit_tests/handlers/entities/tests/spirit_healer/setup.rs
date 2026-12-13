@@ -34,7 +34,7 @@ pub(super) fn drain_packets(receiver: &flume::Receiver<Vec<u8>>) -> Vec<Vec<u8>>
 
 pub(super) fn keep_recovery_input_open(session: &mut WorldSession) -> flume::Sender<WorldPacket> {
     let (packet_tx, packet_rx) = flume::bounded(8);
-    session.set_packet_rx(packet_rx);
+    set_session_packet_rx(session, packet_rx);
     packet_tx
 }
 

@@ -2,6 +2,10 @@
 //! composes both synchronously; a decision is not a durable/asynchronous permit.
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_map_key;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_send_channel, install_session_realm_send_write_fence,
+    player_teleport_state_snapshot, set_rep_can_delay_teleport, update_player_teleport_state,
+};
 
 #[tokio::test]
 async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failure() {
@@ -16,13 +20,13 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
             let handle = session.core.player_handle_like_cpp.unwrap();
             let destination = Position::new(10.0, 20.0, 30.0, 0.5);
             let (realm_tx, realm) = flume::unbounded();
-            session.install_realm_send_channel_for_test(realm_tx);
+            install_session_realm_send_channel(&mut session, realm_tx);
             let fence = wow_network::SocketWriteFenceLikeCpp::default();
             if outcome != "missing" {
-                session.install_realm_send_write_fence_for_test(fence.clone());
+                install_session_realm_send_write_fence(&mut session, fence.clone());
             }
             if delayed {
-                assert!(session.set_represented_can_delay_teleport_like_cpp(true));
+                assert!(set_rep_can_delay_teleport(&mut session, true));
                 session.teleport_to(1, destination).await;
                 assert!(realm.is_empty());
             }
@@ -213,10 +217,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     session.core.state = SessionState::Transfer;
     wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
     assert_eq!(
-        session
-            .player_teleport_state_snapshot_like_cpp()
-            .unwrap()
-            .recovery,
+        player_teleport_state_snapshot(&session).unwrap().recovery,
         PlayerTransferRecovery::Homebind
     );
     assert_eq!(pending_teleport(&session), Some((0, home)));
@@ -226,7 +227,7 @@ async fn recovery_is_bounded_and_terminal_save_requires_coherent_source() {
     for _ in 0..2 {
         wow_world_character::recover_rejected_worldport_like_cpp(&mut session).await;
         assert_eq!(session.core.state, SessionState::Disconnecting);
-        let state = session.player_teleport_state_snapshot_like_cpp().unwrap();
+        let state = player_teleport_state_snapshot(&session).unwrap();
         assert_eq!(state.recovery, PlayerTransferRecovery::Terminal);
         assert!(state.far_pending, "terminal is not successful entry");
         assert_eq!(session.core.player_handle_like_cpp, Some(handle));
@@ -334,7 +335,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
             .with_owned_player_like_cpp(|p| p as *const Player as usize)
             .unwrap();
         assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
-        assert!(session.update_player_teleport_state_like_cpp(|state| {
+        assert!(update_player_teleport_state(&mut session, |state| {
             state.can_delay = delayed;
             state.far_pending = true;
             state.near_pending = true;
@@ -356,8 +357,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
         );
         assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
         assert!(
-            !session
-                .player_teleport_state_snapshot_like_cpp()
+            !player_teleport_state_snapshot(&session)
                 .unwrap()
                 .near_pending
         );

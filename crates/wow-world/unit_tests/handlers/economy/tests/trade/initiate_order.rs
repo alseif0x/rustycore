@@ -262,7 +262,7 @@ async fn game_master_overrides_the_faction_check_like_cpp() {
 async fn level_gate_notification_goes_to_the_realm_connection_like_cpp() {
     let mut pair = trade_pair_like_cpp(NEAR(), 1, 10, false);
     let (realm_tx, realm_rx) = flume::bounded(8);
-    pair.source.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut pair.source, realm_tx);
     let target = pair.partner_guid;
     initiate_trade_with_policy(
         &mut pair.source,

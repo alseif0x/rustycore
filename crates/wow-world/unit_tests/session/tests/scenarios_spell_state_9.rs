@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[test]
 fn cancel_mount_aura_removes_represented_mounted_aura_like_cpp() {
@@ -409,7 +410,7 @@ async fn add_farsight_live_spell_sets_session_seer_to_created_dynamic_object_lik
     let destination = Position::new(100.0, 200.0, 30.0, 1.5);
 
     configure_add_farsight_live_session_like_cpp(&mut session, &canonical, player_guid, spell_id);
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
 
     exec_spell_vt(
         &mut session,
@@ -425,8 +426,7 @@ async fn add_farsight_live_spell_sets_session_seer_to_created_dynamic_object_lik
     .await
     .expect("live AddFarsight spell should execute");
 
-    let seer_guid = session
-        .represented_seer_guid_like_cpp()
+    let seer_guid = rep_seer_guid(&session)
         .expect("C++ SetSeer(target) evidence should update represented session seer");
     assert_ne!(seer_guid, player_guid);
     let guard = canonical.lock().unwrap();
@@ -478,7 +478,7 @@ async fn add_farsight_live_spell_without_destination_keeps_session_seer_like_cpp
     .await
     .expect("missing AddFarsight destination is a no-op effect, not a spell failure");
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
     assert_eq!(
         canonical
             .lock()
@@ -527,7 +527,7 @@ async fn add_farsight_live_spell_already_has_viewpoint_keeps_session_seer_like_c
     .await
     .expect("AlreadyHasViewpoint is represented as no-op SetSeer consumption");
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
     let guard = canonical.lock().unwrap();
     let player = guard
         .find_map(571, 0)

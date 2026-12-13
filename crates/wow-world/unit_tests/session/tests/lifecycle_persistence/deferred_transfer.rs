@@ -1,6 +1,7 @@
 //! C++ Player.cpp:1494-1503: resurrection, then delayed save, then ACK completion.
 //! Controlled persistence exercises the registered thunk, not a real DB/client.
 use super::*;
+use crate::handlers::test_support::session_helpers::update_player_teleport_state;
 use crate::session::PlayerSaveOutcomeLikeCpp;
 
 #[path = "deferred_transfer/recovery_fences.rs"]
@@ -434,12 +435,12 @@ async fn deferred_save_newer_intent_survives_an_older_transaction_receipt() {
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
-    session.update_player_teleport_state_like_cpp(|s| s.far_pending = true);
+    update_player_teleport_state(&mut session, |s| s.far_pending = true);
     assert_eq!(
         session.save_current_player_to_db_like_cpp().await,
         PlayerSaveOutcomeLikeCpp::Deferred
     );
-    session.update_player_teleport_state_like_cpp(|s| s.far_pending = false);
+    update_player_teleport_state(&mut session, |s| s.far_pending = false);
     *port.during_save.lock().unwrap() = Some(Box::new(move || {
         manager
             .try_lock()
@@ -475,12 +476,12 @@ async fn cancelled_before_deferred_save_submission_retains_intent_without_quaran
     let (mut session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.update_player_teleport_state_like_cpp(|s| s.far_pending = true);
+    update_player_teleport_state(&mut session, |s| s.far_pending = true);
     assert_eq!(
         session.save_current_player_to_db_like_cpp().await,
         PlayerSaveOutcomeLikeCpp::Deferred
     );
-    session.update_player_teleport_state_like_cpp(|s| s.far_pending = false);
+    update_player_teleport_state(&mut session, |s| s.far_pending = false);
     let tracker = session
         .lifecycle
         .durable_loot_money_persistence_tracker_like_cpp()

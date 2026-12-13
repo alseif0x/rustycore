@@ -29,7 +29,3 @@ impl WorldSession {
             .seasonal_quest_changed_like_cpp()
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/quest/reset/test_only.rs"]
-mod test_only;

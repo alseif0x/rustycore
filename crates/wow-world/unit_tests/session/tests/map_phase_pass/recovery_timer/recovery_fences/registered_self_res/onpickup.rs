@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, creature_spawn_catalogs,
+};
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;
 use wow_data::spell_db2::{
@@ -482,7 +485,7 @@ async fn registered_self_res_holds_before_bones_for_timed_unimplemented_onpickup
     assert!(go_ids.contains(&SELF_RES_TEST_SPELL));
     assert!(!go_ids.contains(&ON_PICKUP_TEST_SPELL));
     assert!(!spell_start_ids_from_frames(&frames).contains(&ON_PICKUP_TEST_SPELL));
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert_eq!(save.character_save_count(), 0);
     assert!(corpse_port.deletes.lock().unwrap().is_empty());
     assert!(
@@ -533,7 +536,7 @@ async fn normal_onpickup_execution_reports_unimplemented_create_item_effect_at_a
     );
 
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let reason = wow_world_spell::cast_all_obtain_spells_like_cpp(
         &mut session,
         generators.item.as_ref(),
@@ -546,7 +549,7 @@ async fn normal_onpickup_execution_reports_unimplemented_create_item_effect_at_a
         reason.contains("unimplemented spell effect"),
         "expected the route admission reason, got: {reason}"
     );
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert!(spell_go_ids(&send_rx).is_empty());
 }
 
@@ -598,5 +601,5 @@ async fn registered_self_res_completes_after_source_inert_onpickup_effect() {
         }),
         Some(None)
     );
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
 }

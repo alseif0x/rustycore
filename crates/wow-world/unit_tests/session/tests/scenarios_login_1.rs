@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::canonical_player_pvp_flags;
+use crate::handlers::test_support::session_helpers::{
+    fall_information, release_char_login_claim, try_claim_char_login,
+};
 
 #[test]
 fn character_login_claim_allows_only_one_live_session_like_cpp() {
@@ -12,13 +15,13 @@ fn character_login_claim_allows_only_one_live_session_like_cpp() {
     let (mut first, _, _) = make_session();
     let (mut second, _, _) = make_session();
 
-    assert!(first.try_claim_character_login_like_cpp(guid));
-    assert!(first.try_claim_character_login_like_cpp(guid));
-    assert!(!second.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut first, guid));
+    assert!(try_claim_char_login(&mut first, guid));
+    assert!(!try_claim_char_login(&mut second, guid));
 
-    first.release_character_login_claim_like_cpp();
-    assert!(second.try_claim_character_login_like_cpp(guid));
-    second.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut first);
+    assert!(try_claim_char_login(&mut second, guid));
+    release_char_login_claim(&mut second);
 }
 #[test]
 fn logout_closes_old_money_tracker_and_character_select_rotates_fresh_tracker() {
@@ -298,7 +301,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
     );
     assert_eq!(session.player_position_like_cpp(), Some(start));
     assert_eq!(session.core.player_map_id_like_cpp(), 571);
-    assert_eq!(session.fall_information_like_cpp(), (0, start.z));
+    assert_eq!(fall_information(&session), (0, start.z));
 
     set_player_gold(&mut session, 1234);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(55);
@@ -324,7 +327,7 @@ fn ensure_login_player_controller_is_idempotent_like_cpp() {
     );
     assert_eq!(session.player_position_like_cpp(), Some(moved));
     assert_eq!(session.core.player_map_id_like_cpp(), 1);
-    assert_eq!(session.fall_information_like_cpp(), (0, moved.z));
+    assert_eq!(fall_information(&session), (0, moved.z));
     assert_eq!(crate::session::hub_ref(&session).player_race_like_cpp(), 2);
     assert_eq!(crate::session::hub_ref(&session).player_class_like_cpp(), 3);
     assert_eq!(

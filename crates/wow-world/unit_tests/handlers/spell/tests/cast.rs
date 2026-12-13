@@ -12,7 +12,7 @@ async fn cancel_cast_clears_matching_active_cast_like_cpp() {
 
     cancel_cast(&mut session, cancel_cast_packet(cast_id, 12_345)).await;
 
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
 }
 #[tokio::test]
 async fn cancel_cast_also_cancels_pending_spell_request_like_cpp() {
@@ -24,8 +24,8 @@ async fn cancel_cast_also_cancels_pending_spell_request_like_cpp() {
 
     cancel_cast(&mut session, cancel_cast_packet(active_cast_id, 12_345)).await;
 
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(
@@ -43,8 +43,7 @@ async fn cancel_cast_mismatched_spell_preserves_active_cast_like_cpp() {
     cancel_cast(&mut session, cancel_cast_packet(cast_id, 67_890)).await;
 
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -61,13 +60,12 @@ async fn cancel_cast_mismatch_cancels_pending_but_preserves_active_like_cpp() {
     cancel_cast(&mut session, cancel_cast_packet(active_cast_id, 54_321)).await;
 
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
     );
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(
@@ -409,10 +407,10 @@ async fn retained_direct_cast_late_power_failure_restores_legacy_timestamp() {
 
     tick_active_cast(&mut session).await;
 
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert_eq!(canonical_player_mana_like_cpp(&mut session), 149);
     assert_eq!(
-        session.last_spell_cast_time_like_cpp().flatten(),
+        last_spell_cast_time(&session).flatten(),
         previous_last_spell_cast_time,
         "Shared-executor consumers retain their legacy timestamp rollback contract; normal client preparation has separate GCD coverage"
     );
@@ -437,7 +435,7 @@ async fn cast_spell_rejects_gcd_outside_spell_queue_window_like_cpp() {
 
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(
@@ -462,8 +460,7 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(
-        session
-            .pending_spell_cast_for_test_like_cpp()
+        pending_spell_cast(&session)
             .as_ref()
             .is_some_and(|pending| pending.spell_id == spell_id)
     );
@@ -478,7 +475,7 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
     });
     session.tick_pending_spell_cast_request_like_cpp().await;
 
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(opcodes.contains(&ServerOpcodes::SpellGo));
     assert!(!opcodes.contains(&ServerOpcodes::CooldownEvent));
@@ -500,7 +497,7 @@ async fn cast_spell_rejects_active_cast_outside_spell_queue_window_like_cpp() {
     )
     .await;
 
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(
@@ -532,8 +529,7 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
     .await;
 
     assert!(
-        session
-            .pending_spell_cast_for_test_like_cpp()
+        pending_spell_cast(&session)
             .as_ref()
             .is_some_and(|pending| pending.spell_id == queued_spell_id)
     );
@@ -548,7 +544,7 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
     tick_active_cast(&mut session).await;
     session.tick_pending_spell_cast_request_like_cpp().await;
 
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(opcodes.contains(&ServerOpcodes::SpellGo));
     assert!(!opcodes.contains(&ServerOpcodes::CooldownEvent));

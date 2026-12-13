@@ -1,6 +1,9 @@
 //! Canonical Unit cast execution, including detached and stale Player lifetimes.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, last_spell_cast_time,
+};
 
 fn cast(guid: ObjectGuid) -> SpellCastState {
     SpellCastState {
@@ -42,14 +45,8 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         );
         assert_eq!(calls.get(), 1);
         assert!(manager.try_lock().is_ok());
-        assert_eq!(
-            session
-                .active_spell_cast_snapshot_like_cpp()
-                .unwrap()
-                .spell_id,
-            133
-        );
-        assert_eq!(session.last_spell_cast_time_like_cpp(), Some(Some(stamp)));
+        assert_eq!(active_spell_cast_snapshot(&session).unwrap().spell_id, 133);
+        assert_eq!(last_spell_cast_time(&session), Some(Some(stamp)));
         assert_eq!(spell_last_cast_time(&session, 133), Some(Some(stamp)));
         let (active, last_cast_time, per_spell_cast_times) = session
             .spell_state
@@ -59,7 +56,7 @@ fn active_cast_and_timestamps_mutate_once_under_active_and_detached_unit_owner()
         assert!(per_spell_cast_times.is_empty());
         assert!(interrupt_cast_for_loot(&mut session));
         assert!(!interrupt_cast_for_loot(&mut session));
-        assert_eq!(session.last_spell_cast_time_like_cpp(), Some(Some(stamp)));
+        assert_eq!(last_spell_cast_time(&session), Some(Some(stamp)));
         assert_eq!(spell_last_cast_time(&session, 133), Some(Some(stamp)));
     }
 }
@@ -71,19 +68,19 @@ async fn ready_canonical_cast_is_taken_once_before_execution_and_failure_publica
     let mut ready = cast(guid);
     ready.cast_time_ms = 0;
     assert!(set_active_cast(&mut session, Some(ready)));
-    assert_eq!(session.last_spell_cast_time_like_cpp(), Some(None));
+    assert_eq!(last_spell_cast_time(&session), Some(None));
     tick_active_cast(&mut session).await;
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
-    assert!(session.last_spell_cast_time_like_cpp().flatten().is_some());
+    assert!(active_spell_cast_snapshot(&session).is_none());
+    assert!(last_spell_cast_time(&session).flatten().is_some());
     // Missing SpellStore gives the existing deferred-execution failure response.
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CastFailed]
     );
-    let stamp = session.last_spell_cast_time_like_cpp();
+    let stamp = last_spell_cast_time(&session);
     tick_active_cast(&mut session).await;
     assert!(send_rx.is_empty());
-    assert_eq!(session.last_spell_cast_time_like_cpp(), stamp);
+    assert_eq!(last_spell_cast_time(&session), stamp);
 }
 
 #[tokio::test]
@@ -113,7 +110,7 @@ async fn stale_or_missing_unit_owner_cannot_complete_cancel_or_replace_a_cast() 
     assert!(!set_active_cast(&mut session, None));
     assert!(!interrupt_cast_for_loot(&mut session));
     assert_eq!(remaining_cast_ms(&session), None);
-    assert_eq!(session.last_spell_cast_time_like_cpp(), None);
+    assert_eq!(last_spell_cast_time(&session), None);
     assert_eq!(spell_last_cast_time(&session, 133), None);
     tick_active_cast(&mut session).await;
     assert!(send_rx.is_empty());

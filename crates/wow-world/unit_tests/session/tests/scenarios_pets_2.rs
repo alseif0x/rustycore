@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    add_rep_bpet_packet_info, bpet_send_error, send_bpet_updates,
+};
+use crate::handlers::test_support::session_helpers::{
     bpet_set_battle_slot, bpet_unlock_slot, rep_bpet_slot, rep_bpet_slot_locked,
 };
 
@@ -204,7 +207,8 @@ fn send_battle_pet_updates_emits_known_non_removed_rows_like_cpp() {
     let removed_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x133);
     let unknown_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x134);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -233,7 +237,7 @@ fn send_battle_pet_updates_emits_known_non_removed_rows_like_cpp() {
     );
 
     assert_eq!(
-        session.send_battle_pet_updates_like_cpp(&[pet_guid, removed_guid, unknown_guid], true),
+        send_bpet_updates(&mut session, &[pet_guid, removed_guid, unknown_guid], true),
         1
     );
 
@@ -254,7 +258,8 @@ fn send_battle_pet_updates_emits_known_non_removed_rows_like_cpp() {
 fn battle_pet_send_error_emits_cpp_error_packet_like_cpp() {
     let (mut session, _, send_rx) = make_session();
 
-    session.battle_pet_send_error_like_cpp(
+    bpet_send_error(
+        &mut session,
         wow_packet::packets::misc::BattlePetErrorCodeLikeCpp::TooHighLevelToUncage,
         12_345,
     );
@@ -282,7 +287,8 @@ fn battle_pet_max_pet_level_ignores_removed_rows_like_cpp() {
 
     assert_eq!(bp_max_pet_level(&session), Some(0));
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         low_guid,
         RepresentedBattlePetDataLikeCpp {
             level: 7,
@@ -293,7 +299,8 @@ fn battle_pet_max_pet_level_ignores_removed_rows_like_cpp() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         high_guid,
         RepresentedBattlePetDataLikeCpp {
             level: 19,
@@ -304,7 +311,8 @@ fn battle_pet_max_pet_level_ignores_removed_rows_like_cpp() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         removed_guid,
         RepresentedBattlePetDataLikeCpp {
             level: 25,
@@ -324,7 +332,8 @@ fn battle_pet_has_max_pet_count_uses_cpp_default_species_limit() {
     install_represented_battle_pet_species_flags_like_cpp(&mut session, 11, 0);
 
     for counter in 0x1b3..=0x1b5 {
-        session.add_represented_battle_pet_packet_info_like_cpp(
+        add_rep_bpet_packet_info(
+            &mut session,
             ObjectGuid::create_global(HighGuid::BattlePet, 0, counter),
             RepresentedBattlePetDataLikeCpp {
                 species: 11,
@@ -336,7 +345,8 @@ fn battle_pet_has_max_pet_count_uses_cpp_default_species_limit() {
             },
         );
     }
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x1b6),
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -347,7 +357,8 @@ fn battle_pet_has_max_pet_count_uses_cpp_default_species_limit() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x1b7),
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -378,7 +389,8 @@ fn battle_pet_has_max_pet_count_honors_legacy_account_unique_like_cpp() {
         wow_data::BATTLE_PET_SPECIES_FLAG_LEGACY_ACCOUNT_UNIQUE_LIKE_CPP,
     );
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x1b8),
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -426,7 +438,8 @@ fn battle_pet_count_filters_not_account_wide_owner_like_cpp() {
         ),
         (0x1bb, None),
     ] {
-        session.add_represented_battle_pet_packet_info_like_cpp(
+        add_rep_bpet_packet_info(
+            &mut session,
             ObjectGuid::create_global(HighGuid::BattlePet, 0, counter),
             RepresentedBattlePetDataLikeCpp {
                 species: 11,
@@ -450,7 +463,8 @@ fn battle_pet_heal_battle_pets_pct_heals_damaged_pets_and_sends_updates_like_cpp
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x185);
     let full_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x186);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -472,7 +486,8 @@ fn battle_pet_heal_battle_pets_pct_heals_damaged_pets_and_sends_updates_like_cpp
             save_info: RepresentedBattlePetSaveInfoLikeCpp::Unchanged,
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         full_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -514,7 +529,8 @@ fn battle_pet_heal_battle_pets_pct_preserves_new_and_removed_rows() {
     let new_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x187);
     let removed_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x188);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         new_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -527,7 +543,8 @@ fn battle_pet_heal_battle_pets_pct_preserves_new_and_removed_rows() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         removed_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,
@@ -571,7 +588,8 @@ async fn battle_pet_change_quality_applies_cpp_gates_without_side_effects() {
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x189);
     let unknown_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18a);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -632,7 +650,8 @@ async fn battle_pet_change_quality_applies_stats_heals_and_sends_update_like_cpp
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18b);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -699,7 +718,8 @@ async fn battle_pet_change_quality_does_not_abort_when_calculate_stats_returns_e
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18bb);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -763,7 +783,8 @@ async fn battle_pet_grant_level_applies_cpp_gates_without_side_effects() {
     let max_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18d);
     let unknown_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x18e);
 
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         pet_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 11,
@@ -778,7 +799,8 @@ async fn battle_pet_grant_level_applies_cpp_gates_without_side_effects() {
             )
         },
     );
-    session.add_represented_battle_pet_packet_info_like_cpp(
+    add_rep_bpet_packet_info(
+        &mut session,
         max_guid,
         RepresentedBattlePetDataLikeCpp {
             species: 12,

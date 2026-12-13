@@ -114,9 +114,7 @@ async fn trainer_wrapper_consumes_active_difficulty_effect_rows_like_cpp() {
                 spell_target_restriction_row(2, wrapper_id, 2, 1 << (7 - 1)),
             ]),
         ));
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session
@@ -357,15 +355,10 @@ async fn active_difficulty_aura_restriction_fails_after_charge_like_cpp() {
         "trainer fixture must accredit the canonical Player aura load"
     );
     assert!(
-        fixture
-            .session
-            .resolved_player_visible_auras_like_cpp()
-            .is_some(),
+        resolved_player_visible_auras(&fixture.session).is_some(),
         "trainer fixture must resolve the canonical Player aura owner"
     );
-    fixture
-        .session
-        .set_player_trainer_interaction_like_cpp(fixture.trainer, DEFAULT_TRAINER_ID);
+    set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
     fixture
         .session

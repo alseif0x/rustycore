@@ -1,6 +1,7 @@
 //! Player-item equipment, loading, and time-update scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::send_item_time_update_plan;
 
 #[tokio::test]
@@ -214,7 +215,7 @@ async fn equipment_stats_use_one_canonical_contribution_path_like_cpp() {
 fn send_new_item_plan_direct_routes_item_push_result_to_realm_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let (realm_tx, realm_rx) = flume::bounded(1);
-    session.install_realm_send_channel_for_test(realm_tx);
+    install_session_realm_send_channel(&mut session, realm_tx);
     let plan = send_new_item_plan(SendNewItemDelivery::Direct);
     let expected = crate::session::item_push_result_from_send_new_item_plan(&plan).to_bytes();
 

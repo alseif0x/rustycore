@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
+use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
 
 fn player_target_aura_spell_info_fixture_like_cpp(spell_id: i32, aura_types: &[i32]) -> SpellInfo {
     SpellInfo {
@@ -103,7 +104,8 @@ fn complete_empty_player_dynamic_spell_hit_aura_sources_like_cpp(session: &mut W
     ));
     wow_world_lifecycle::begin_represented_character_pet_authority_load_like_cpp(session);
     assert_eq!(
-        session.load_represented_pet_stable_rows_like_cpp(
+        load_rep_pet_stable_rows(
+            session,
             0,
             std::iter::empty::<CharacterPetStableRowLikeCpp>(),
         ),

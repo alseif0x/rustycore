@@ -18,7 +18,7 @@ async fn cancel_channelling_interrupts_matching_player_channel_like_cpp() {
     cancel_channelling(&mut session, cancel_channelling_packet(12_345, 40)).await;
 
     assert_eq!(canonical_channeled_spell_id(&mut session), None);
-    assert!(session.active_spell_cast_snapshot_like_cpp().is_none());
+    assert!(active_spell_cast_snapshot(&session).is_none());
     assert!(send_rx.is_empty());
 }
 #[tokio::test]
@@ -39,8 +39,7 @@ async fn cancel_channelling_mismatched_spell_preserves_channel_like_cpp() {
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -65,8 +64,7 @@ async fn cancel_channelling_zero_spell_preserves_channel_like_cpp() {
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -91,8 +89,7 @@ async fn cancel_channelling_missing_spellinfo_preserves_channel_like_cpp() {
         Some(spell.spell_id)
     );
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
@@ -110,13 +107,12 @@ async fn cancel_queued_spell_clears_only_pending_request_like_cpp() {
     cancel_queued_spell(&mut session, WorldPacket::new_empty()).await;
 
     assert_eq!(
-        session
-            .active_spell_cast_snapshot_like_cpp()
+        active_spell_cast_snapshot(&session)
             .as_ref()
             .map(|active_cast| active_cast.spell_id),
         Some(12_345)
     );
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -218,8 +214,7 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
     cast_spell_pkt(&mut session, cast_spell_packet(spell_id, player_guid)).await;
 
     assert!(
-        session
-            .pending_spell_cast_for_test_like_cpp()
+        pending_spell_cast(&session)
             .as_ref()
             .is_some_and(|pending| pending.spell_id == spell_id)
     );
@@ -235,7 +230,7 @@ async fn queued_spell_with_mana_cost_deducts_when_executed_like_cpp() {
     });
     session.tick_pending_spell_cast_request_like_cpp().await;
 
-    assert!(session.pending_spell_cast_for_test_like_cpp().is_none());
+    assert!(pending_spell_cast(&session).is_none());
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
         350,

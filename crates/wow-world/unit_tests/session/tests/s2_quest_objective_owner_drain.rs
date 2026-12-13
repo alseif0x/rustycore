@@ -2,6 +2,9 @@
 //! `Player::UpdateQuestObjectiveProgress` (`Player.cpp:16980`): events apply in order.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    creature_spawn_catalogs, mutate_reputation_mgr,
+};
 use wow_conditions::{QUEST_STATUS_COMPLETE_LIKE_CPP, QUEST_STATUS_INCOMPLETE_LIKE_CPP};
 
 #[tokio::test]
@@ -165,9 +168,7 @@ async fn storing_objective_transition_outcome_with_persistence_like_cpp(
     completion_update_phase_shift: bool,
 ) -> (u8, i32, Vec<ServerOpcodes>) {
     let (mut session, _, send_rx) = make_session();
-    session.set_creature_spawn_catalogs_like_cpp(Arc::new(
-        session.creature_spawn_catalogs_for_test_like_cpp(),
-    ));
+    session.set_creature_spawn_catalogs_like_cpp(Arc::new(creature_spawn_catalogs(&session)));
     session.set_quest_enable_quest_tracker_like_cpp(quest_tracker_enabled);
     if let Some(persistence) = persistence {
         set_player_quest_port(&mut session, Arc::new(persistence));
@@ -740,9 +741,7 @@ async fn threshold_negative_outcome_like_cpp(
     Option<wow_entities::PlayerQuestStatusSaveTypeLikeCpp>,
 ) {
     let (mut session, _, send_rx) = make_session();
-    session.set_creature_spawn_catalogs_like_cpp(Arc::new(
-        session.creature_spawn_catalogs_for_test_like_cpp(),
-    ));
+    session.set_creature_spawn_catalogs_like_cpp(Arc::new(creature_spawn_catalogs(&session)));
     if let Some(status_requests) = status_requests {
         set_player_quest_port(&mut session, Arc::new(
             crate::player::quest_persistence_test_fixture::PlayerQuestPersistencePortFixtureLikeCpp {
@@ -850,11 +849,10 @@ async fn threshold_negative_outcome_like_cpp(
         wow_progression::FactionStateLikeCpp::new_like_cpp(7, 5, ReputationFlagsLikeCpp::VISIBLE);
     reputation.standing = initial_quantity;
     assert!(
-        session
-            .mutate_reputation_mgr_like_cpp(|manager| {
-                manager.insert_state_for_test_like_cpp(reputation);
-            })
-            .is_some(),
+        mutate_reputation_mgr(&mut session, |manager| {
+            manager.insert_state_for_test_like_cpp(reputation);
+        })
+        .is_some(),
         "threshold reputation must use the canonical Player owner"
     );
     session.set_condition_store(Arc::new(

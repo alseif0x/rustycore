@@ -315,7 +315,11 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
         session.set_complete_player_skill_records_like_cpp(std::collections::HashMap::new(), 0)
     );
     insert_saga_trainer_creature_like_cpp(&canonical, saga_trainer_guid_like_cpp());
-    session.set_player_trainer_interaction_like_cpp(saga_trainer_guid_like_cpp(), TRAINER_ID);
+    crate::handlers::test_support::session_helpers::set_player_trainer_interaction(
+        &mut session,
+        saga_trainer_guid_like_cpp(),
+        TRAINER_ID,
+    );
     set_bp_purchase_port(&mut session, store_handle_like_cpp(&store));
     let attachment = registry
         .attach_like_cpp(ACCOUNT_ID)

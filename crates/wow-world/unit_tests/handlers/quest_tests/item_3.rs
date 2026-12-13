@@ -741,7 +741,7 @@ async fn push_quest_to_party_repeatable_turn_in_success_prompts_request_items_wi
     let quest_store = QuestStore::from_quests_like_cpp([quest]);
     let quest_pool_store = QuestPoolStoreLikeCpp::from_rows_like_cpp(&quest_store, [], []);
     session.set_quest_store(Arc::new(quest_store));
-    session.set_quest_pool_store(Arc::new(quest_pool_store));
+    set_quest_pool_store(&mut session, Arc::new(quest_pool_store));
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);

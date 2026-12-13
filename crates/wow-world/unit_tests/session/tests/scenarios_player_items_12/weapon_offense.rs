@@ -1,6 +1,7 @@
 //! Weapon-fit and weapon-driven offense scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
 async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
@@ -155,9 +156,7 @@ async fn expertise_aura_modifiers_filter_by_weapon_fit_like_cpp() {
     assert_eq!(stats.combat_rating_expertise, 0.0);
 
     // Removing the aura removes its contribution on the next projection.
-    let slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_301)
-        .expect("axe-fit aura slot");
+    let slot = visible_aura_slot_for_spell(&session, 90_301).expect("axe-fit aura slot");
     remove_aura(&mut session, slot).expect("remove axe-fit aura");
     let _ = session.send_stat_update();
     let stats = session
@@ -407,17 +406,15 @@ async fn weapon_damage_pct_follows_update_damage_pct_done_mods_like_cpp() {
         "an unrelated later calculation retains the canonical offhand TOTAL_PCT"
     );
 
-    let offhand_slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_933)
-        .expect("offhand damage aura slot");
+    let offhand_slot =
+        visible_aura_slot_for_spell(&session, 90_933).expect("offhand damage aura slot");
     remove_aura(&mut session, offhand_slot).expect("remove offhand damage percentage aura");
     let without_offhand_aura = stats(&session);
     assert_eq!(without_offhand_aura.weapon_damage_pct, [3.0, 0.0, 1.5]);
     assert_eq!(without_offhand_aura.weapon_damage[1], [0.0, 0.0]);
 
-    let neutral_slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_930)
-        .expect("neutral damage aura slot");
+    let neutral_slot =
+        visible_aura_slot_for_spell(&session, 90_930).expect("neutral damage aura slot");
     remove_aura(&mut session, neutral_slot).expect("remove physical damage percentage aura");
     let after_neutral_removal = stats(&session);
     assert_eq!(after_neutral_removal.weapon_damage_pct, [2.0, 0.0, 1.0]);

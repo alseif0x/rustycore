@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_display_model;
+use crate::handlers::test_support::session_helpers::{rep_seer_guid, set_rep_player_phase_shift};
 
 #[tokio::test]
 async fn force_update_visibility_repopulates_client_guids_after_login_clear_like_cpp() {
@@ -217,7 +218,7 @@ async fn far_sight_update_visibility_canonical_clear_resets_session_seer_like_cp
 
     update_vis(&mut session).await;
 
-    assert_eq!(session.represented_seer_guid_like_cpp(), Some(player_guid));
+    assert_eq!(rep_seer_guid(&session), Some(player_guid));
     assert_eq!(
         session.visibility.last_visibility_pos_like_cpp(),
         Some(player_position)
@@ -272,10 +273,7 @@ async fn far_sight_update_visibility_non_empty_canonical_keeps_session_seer_like
 
     update_vis(&mut session).await;
 
-    assert_eq!(
-        session.represented_seer_guid_like_cpp(),
-        Some(dynamic_object_guid)
-    );
+    assert_eq!(rep_seer_guid(&session), Some(dynamic_object_guid));
     let expected_farsight_clear = expected_active_player_farsight_object_values_update_like_cpp(
         player_guid,
         session.core.player_map_id_like_cpp(),
@@ -319,7 +317,7 @@ async fn far_sight_update_visibility_missing_canonical_player_keeps_session_seer
     update_vis(&mut session).await;
 
     assert_eq!(
-        session.represented_seer_guid_like_cpp(),
+        rep_seer_guid(&session),
         Some(stale_dynamic_object_guid),
         "missing canonical Player is not proof of canonical farsight clear"
     );
@@ -361,7 +359,10 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
         .expect("canonical handle");
 
     let active_phase = PhaseShift::from_phases([10]);
-    assert!(session.set_represented_player_phase_shift_like_cpp(active_phase.clone()));
+    assert!(set_rep_player_phase_shift(
+        &mut session,
+        active_phase.clone()
+    ));
     assert_eq!(player_phase_shift(&session), Some(active_phase.clone()));
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -388,7 +389,10 @@ fn canonical_player_phase_shift_follows_active_detached_and_stale_ownership_like
         .expect("replacement owner");
 
     assert_eq!(player_phase_shift(&session), None);
-    assert!(!session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([30])));
+    assert!(!set_rep_player_phase_shift(
+        &mut session,
+        PhaseShift::from_phases([30])
+    ));
     assert_eq!(
         canonical
             .lock()
@@ -879,7 +883,7 @@ fn visible_other_players_applies_canonical_phase_gate_like_cpp() {
     session.set_player_registry(Arc::clone(&registry));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
     session.set_player_position_like_cpp(Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
@@ -977,7 +981,7 @@ fn init_transport_filter_excludes_own_transport_and_wrong_phase_like_cpp() {
     let own_transport = ObjectGuid::create_transport(HighGuid::Transport, 7001);
     let other_transport = ObjectGuid::create_transport(HighGuid::Transport, 7002);
     session.set_player_transport_guid_like_cpp(Some(own_transport));
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([10]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
 
     assert!(
         !session

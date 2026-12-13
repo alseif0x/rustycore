@@ -9,7 +9,8 @@ impl WorldSession {
     #[cfg(test)]
     pub(crate) async fn handle_movement(&mut self, pkt: wow_packet::WorldPacket) {
         let area_trigger_catalogs = self.area_trigger_catalogs_for_test_like_cpp();
-        let creature_spawn_catalogs = self.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawn_catalogs =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         let progression = self.progression_catalogs_for_test_like_cpp();
         let item_guid_generator = self.id_generators_for_test_like_cpp().item;
         wow_world_entities::handle_movement_with_catalogs_like_cpp(
@@ -30,7 +31,8 @@ impl WorldSession {
         info: MovementInfo,
     ) {
         let area_trigger_catalogs = self.area_trigger_catalogs_for_test_like_cpp();
-        let creature_spawn_catalogs = self.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawn_catalogs =
+            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
         let progression = self.progression_catalogs_for_test_like_cpp();
         let item_guid_generator = self.id_generators_for_test_like_cpp().item;
         wow_world_entities::handle_movement_info_with_catalogs_like_cpp(

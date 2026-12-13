@@ -726,10 +726,7 @@ async fn handle_movement_discovers_current_area_like_cpp() {
             .collect::<Vec<_>>(),
         vec!["0", "0", "2", "0"]
     );
-    assert_eq!(
-        session.represented_reveal_world_map_overlay_criteria_like_cpp(),
-        &[9_104]
-    );
+    assert_eq!(rep_reveal_world_map_overlay_criteria(&session), &[9_104]);
     assert!(drain_server_opcodes(&send_rx).contains(&ServerOpcodes::UpdateObject));
 
     session
@@ -768,7 +765,7 @@ async fn handle_movement_discovers_current_area_like_cpp() {
         "an unchanged tuple queues no PvP update"
     );
     assert_eq!(
-        session.represented_reveal_world_map_overlay_criteria_like_cpp(),
+        rep_reveal_world_map_overlay_criteria(&session),
         &[9_104],
         "C++ discovery criteria only fires when the explored-zone bit changes"
     );

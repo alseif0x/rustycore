@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 
 fn materialized_spawn(
     guid: ObjectGuid,
@@ -224,7 +225,7 @@ fn spawn_materializer_returns_type_flags_from_selected_difficulty_fallback() {
         ]),
     ));
 
-    let catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let catalogs = creature_spawn_catalogs(&session);
     assert_eq!(session.core.current_map_difficulty_id_like_cpp(), 2);
     assert_eq!(
         catalogs.difficulty.get_like_cpp(entry, 2).difficulty_id,

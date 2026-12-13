@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_delayed_teleport, rep_has_delayed_teleport, set_rep_can_delay_teleport,
+};
 
 #[tokio::test]
 async fn teleport_to_instance_rejects_new_instance_farm_limit_before_transfer_like_cpp() {
@@ -767,7 +770,7 @@ async fn teleport_to_far_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         wow_packet::packets::pet::COMMAND_FOLLOW_LIKE_CPP,
     );
     session.fixtures.combat.in_combat = true;
-    session.set_represented_can_delay_teleport_like_cpp(true);
+    set_rep_can_delay_teleport(&mut session, true);
 
     session.teleport_to(0, destination).await;
 
@@ -775,9 +778,9 @@ async fn teleport_to_far_map_delays_when_can_delay_teleport_is_set_like_cpp() {
         send_rx.try_recv().is_err(),
         "C++ delayed far branch stores m_teleport_dest/options and returns before transfer packets"
     );
-    assert!(session.represented_has_delayed_teleport_like_cpp());
+    assert!(rep_has_delayed_teleport(&session));
     assert_eq!(
-        session.represented_delayed_teleport_like_cpp(),
+        rep_delayed_teleport(&session),
         Some((0, destination, TELE_TO_NONE_LIKE_CPP))
     );
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
@@ -863,7 +866,7 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
         crate::session::hub_ref(&session).resolved_in_combat_like_cpp(),
         Some(true)
     );
-    session.set_represented_can_delay_teleport_like_cpp(true);
+    set_rep_can_delay_teleport(&mut session, true);
     session.teleport_to(0, destination).await;
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
@@ -885,8 +888,8 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
     assert_eq!(session.core.state, SessionState::Transfer);
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
-    assert!(!session.represented_has_delayed_teleport_like_cpp());
-    assert_eq!(session.represented_delayed_teleport_like_cpp(), None);
+    assert!(!rep_has_delayed_teleport(&session));
+    assert_eq!(rep_delayed_teleport(&session), None);
     assert_eq!(
         crate::session::hub_ref(&session).resolved_in_combat_like_cpp(),
         Some(false)

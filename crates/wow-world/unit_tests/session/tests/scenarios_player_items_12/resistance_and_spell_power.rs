@@ -1,6 +1,7 @@
 //! Resistance, attack-power, and spell-power scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
 async fn school_resistances_follow_update_resistances_like_cpp() {
@@ -90,9 +91,8 @@ async fn school_resistances_follow_update_resistances_like_cpp() {
     // Holy: 20 flat * 1.5; fire: 30 flat * 2.0; the rest stay zero.
     assert_eq!(resistances(&session), [20, 30, 60, 0, 0, 0, 0]);
 
-    let fire_slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_701)
-        .expect("fire resistance aura slot");
+    let fire_slot =
+        visible_aura_slot_for_spell(&session, 90_701).expect("fire resistance aura slot");
     remove_aura(&mut session, fire_slot).expect("remove fire resistance aura");
     let _ = session.send_stat_update();
     assert_eq!(resistances(&session), [20, 30, 0, 0, 0, 0, 0]);

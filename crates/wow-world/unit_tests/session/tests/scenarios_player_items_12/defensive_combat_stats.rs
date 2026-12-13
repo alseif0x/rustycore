@@ -1,6 +1,7 @@
 //! Defensive combat-stat aura projection scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
 async fn armor_aura_producers_follow_update_armor_like_cpp() {
@@ -99,9 +100,7 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 320);
 
-    let normal_slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_400)
-        .expect("armor aura slot");
+    let normal_slot = visible_aura_slot_for_spell(&session, 90_400).expect("armor aura slot");
     remove_aura(&mut session, normal_slot).expect("remove armor aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 20, "removing the aura restores the armor");
@@ -223,9 +222,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     assert_eq!(with_auras.parry_pct, 8.0);
     assert_eq!(with_auras.block_pct, 12.0);
 
-    let dodge_slot = session
-        .visible_aura_slot_for_spell_like_cpp(90_501)
-        .expect("dodge aura slot");
+    let dodge_slot = visible_aura_slot_for_spell(&session, 90_501).expect("dodge aura slot");
     remove_aura(&mut session, dodge_slot).expect("remove dodge aura");
     let _ = session.send_stat_update();
     assert_eq!(stats(&session).dodge_pct, 0.0);

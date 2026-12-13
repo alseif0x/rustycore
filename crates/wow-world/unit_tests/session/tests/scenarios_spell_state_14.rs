@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_pet_guid;
+use crate::handlers::test_support::session_helpers::{
+    active_spell_cast_snapshot, set_rep_pet_stable,
+};
 
 #[test]
 fn load_represented_pet_aura_rows_filters_unknown_spell_like_cpp() {
@@ -395,7 +398,7 @@ fn resummon_pet_validates_action_bar_spells_like_cpp() {
     let mut stable = represented_hunter_pet_stable_like_cpp(42, 500);
     stable.active_pets[0].as_mut().unwrap().action_bar =
         "7 2 7 1 7 0 193 1111 193 3333 129 2222 193 4444 6 2 6 1 6 0".to_string();
-    session.set_represented_pet_stable_like_cpp(stable);
+    set_rep_pet_stable(&mut session, stable);
 
     let mut spell_store = wow_data::SpellStore::new();
     for spell_id in [1_111, 2_222, 4_444] {
@@ -541,7 +544,7 @@ async fn teleport_to_far_map_interrupts_non_melee_spell_casts_like_cpp() {
     );
     assert_eq!(pending_teleport(&session), Some((0, destination)));
     assert!(
-        session.active_spell_cast_snapshot_like_cpp().is_none(),
+        active_spell_cast_snapshot(&session).is_none(),
         "C++ Player::TeleportTo interrupts non-melee casts before transfer"
     );
     session.mutate_canonical_player_like_cpp(|player| {
@@ -635,7 +638,7 @@ async fn teleport_to_preflight_abort_preserves_non_melee_spell_casts_like_cpp() 
         .to_bytes()
     );
     assert!(
-        session.active_spell_cast_snapshot_like_cpp().is_some(),
+        active_spell_cast_snapshot(&session).is_some(),
         "C++ Player::TeleportTo returns before spell interruption on preflight aborts"
     );
     session.mutate_canonical_player_like_cpp(|player| {
@@ -719,7 +722,7 @@ async fn teleport_to_spell_option_preserves_non_melee_spell_casts_like_cpp() {
         ]
     );
     assert!(
-        session.active_spell_cast_snapshot_like_cpp().is_some(),
+        active_spell_cast_snapshot(&session).is_some(),
         "C++ Player::TeleportTo skips InterruptNonMeleeSpells when TELE_TO_SPELL is set"
     );
     assert_eq!(

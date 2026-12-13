@@ -109,7 +109,7 @@ async fn ordinary_corpse_scan_uses_birth_only_while_its_owner_is_publishing() {
                 .unwrap(),
         )
     };
-    let creatures = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creatures = creature_spawn_catalogs(&session);
     for birth in [true, false] {
         session
             .core

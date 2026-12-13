@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::record_go_display_model;
+use crate::handlers::test_support::session_helpers::{reputation_mgr, set_rep_player_phase_shift};
 
 #[test]
 fn visible_gameobjects_create_uses_per_player_go_state_like_cpp() {
@@ -163,7 +164,7 @@ fn visible_gameobjects_checks_typed_phase_without_session_projection_like_cpp() 
             .expect("canonical map")
             .is_empty()
     );
-    session.set_represented_player_phase_shift_like_cpp(PhaseShift::from_phases([70]));
+    set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([70]));
     let visible =
         visible_gos_canonical(&session, 571, &player_position, 800.0).expect("canonical map");
     assert_eq!(visible.len(), 1);
@@ -710,7 +711,7 @@ fn creature_kill_reputation_mutates_and_sends_state_like_cpp() {
 
     reward_rep_from_kill(&mut session, 9001, creature_guid, 80, 1.0);
 
-    let reputation = session.reputation_mgr_like_cpp();
+    let reputation = reputation_mgr(&session);
     let state = reputation.get_state(5).expect("faction state");
     assert_eq!(state.standing, 250);
     assert_eq!(
@@ -769,14 +770,7 @@ async fn creature_kill_reputation_applies_group_rate_outside_dungeon_like_cpp() 
         .await
         .unwrap();
 
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(5)
-            .unwrap()
-            .standing,
-        125
-    );
+    assert_eq!(reputation_mgr(&session).get_state(5).unwrap().standing, 125);
     assert_eq!(
         creature_kill_events(&session)
             .iter()
@@ -822,12 +816,5 @@ async fn creature_kill_reputation_forces_full_rate_in_dungeon_like_cpp() {
         .await
         .unwrap();
 
-    assert_eq!(
-        session
-            .reputation_mgr_like_cpp()
-            .get_state(5)
-            .unwrap()
-            .standing,
-        250
-    );
+    assert_eq!(reputation_mgr(&session).get_state(5).unwrap().standing, 250);
 }

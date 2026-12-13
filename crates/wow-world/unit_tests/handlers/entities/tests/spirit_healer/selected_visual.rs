@@ -116,7 +116,7 @@ async fn cast_server_triggered_sickness(
     metadata: wow_entities::SpellCastMetadata,
 ) -> Result<(), &'static str> {
     let generators = session.id_generators_for_test_like_cpp();
-    let spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let spawns = creature_spawn_catalogs(&session);
     let player_guid = session.player_guid().expect("canonical Player GUID");
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,

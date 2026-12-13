@@ -7,6 +7,9 @@
 //! asserts on the phase trace they record. Nothing reimplements the order.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    install_session_realm_packet_channel, set_session_packet_rx,
+};
 
 use crate::session::driver::MAX_PACKETS_PER_UPDATE;
 use crate::session::driver::phases::SessionDriverPhaseLikeCpp as Phase;
@@ -165,7 +168,7 @@ mod queued_packets {
             .pending_packets
             .push_back(marked_packet(3));
         let (tx, rx) = flume::unbounded();
-        session.set_packet_rx(rx);
+        set_session_packet_rx(&mut session, rx);
         for _ in 0..MAX_PACKETS_PER_UPDATE {
             tx.send(benign_packet()).unwrap();
         }
@@ -269,7 +272,7 @@ async fn ingestion_stops_at_the_shared_budget_like_cpp() {
     // budget: overfilling it would block the test, not the driver. Install an
     // unbounded primary channel so the bound under test is the driver's.
     let (pkt_tx, pkt_rx) = flume::unbounded();
-    session.set_packet_rx(pkt_rx);
+    set_session_packet_rx(&mut session, pkt_rx);
     let surplus = 7;
     for _ in 0..MAX_PACKETS_PER_UPDATE + surplus {
         pkt_tx.send(benign_packet()).unwrap();
@@ -292,9 +295,9 @@ async fn ingestion_stops_at_the_shared_budget_like_cpp() {
 async fn realm_and_primary_ingestion_share_one_budget_like_cpp() {
     let (mut session, _bounded_tx, _send_rx) = make_session();
     let (pkt_tx, pkt_rx) = flume::unbounded();
-    session.set_packet_rx(pkt_rx);
+    set_session_packet_rx(&mut session, pkt_rx);
     let (realm_tx, realm_rx) = flume::unbounded();
-    session.install_realm_packet_channel(realm_rx);
+    install_session_realm_packet_channel(&mut session, realm_rx);
     for _ in 0..MAX_PACKETS_PER_UPDATE {
         pkt_tx.send(benign_packet()).unwrap();
     }

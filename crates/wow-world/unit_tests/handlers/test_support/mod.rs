@@ -30,6 +30,7 @@ mod session_helpers_5;
 pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_2;
 pub(crate) mod session_shim_helpers_3;
+pub(crate) mod session_shim_helpers_4;
 pub(crate) mod spell_exec_helpers;
 pub(crate) mod spellbook_helpers;
 pub(crate) mod split_forward_helpers;
@@ -110,6 +111,7 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_shim_helpers_1::*;
     pub(crate) use super::session_shim_helpers_2::*;
     pub(crate) use super::session_shim_helpers_3::*;
+    pub(crate) use super::session_shim_helpers_4::*;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;
@@ -151,7 +153,7 @@ pub(crate) mod session_helpers {
         pkt: wow_packet::WorldPacket,
     ) {
         let generators = session.id_generators_for_test_like_cpp();
-        let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawn_catalogs = creature_spawn_catalogs(&session);
         wow_world_spell::handle_use_toy_with_generator_like_cpp(
             session,
             generators.item.as_ref(),
@@ -334,7 +336,7 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
     ) -> bool {
         let generators = session.id_generators_for_test_like_cpp();
-        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_character::finish_worldport_native_before_disconnect_like_cpp(
             session,
             wow_world_entities::ResurrectionOperationCatalogs {
@@ -733,7 +735,7 @@ pub(crate) mod session_helpers {
         options: wow_world_core::session::movement_protocol::TeleportToOptionsLikeCpp,
     ) {
         let generators = session.id_generators_for_test_like_cpp();
-        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_entities::teleport_to_with_options_and_resurrection(
             session,
             new_map,
@@ -752,7 +754,7 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
     ) -> bool {
         let generators = session.id_generators_for_test_like_cpp();
-        let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+        let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_entities::process_represented_delayed_teleport_after_update_like_cpp(
             session,
             wow_world_entities::ResurrectionOperationCatalogs {

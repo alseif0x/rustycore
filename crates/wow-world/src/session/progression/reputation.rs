@@ -26,7 +26,3 @@ impl WorldSession {
         self.catalogs.reputation_spillover_template_store = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/progression/reputation/f3_shims.rs"]
-mod f3_shims;

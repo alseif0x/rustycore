@@ -12,7 +12,7 @@ mod reputation_retention;
 fn late_login_sequence_failure_releases_claim_and_partial_player_like_cpp() {
     let guid = ObjectGuid::create_player(1, 9_001_701);
     let (mut failed, _failed_rx) = make_session_with_send_capacity(1);
-    assert!(failed.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut failed, guid));
     assert!(failed.ensure_login_player_controller_like_cpp(
         guid,
         "LateFenceFailure".to_string(),
@@ -31,17 +31,17 @@ fn late_login_sequence_failure_releases_claim_and_partial_player_like_cpp() {
     assert!(failed.player_guid().is_none());
     let (mut retry, _retry_rx) = make_session_with_send_capacity(1);
     assert!(
-        retry.try_claim_character_login_like_cpp(guid),
+        try_claim_char_login(&mut retry, guid),
         "the failed login must not retain the only process-wide character claim"
     );
-    retry.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut retry);
 }
 
 #[test]
 fn recovery_fences_character_abort_kicks_but_retains_held_owner_and_claim() {
     let guid = ObjectGuid::create_player(1, 9_001_702);
     let (mut session, _send_rx) = make_session_with_send_capacity(4);
-    assert!(session.try_claim_character_login_like_cpp(guid));
+    assert!(try_claim_char_login(&mut session, guid));
     assert!(session.ensure_login_player_controller_like_cpp(
         guid,
         "HeldCorpseLogin".to_string(),
@@ -88,7 +88,7 @@ fn recovery_fences_character_abort_kicks_but_retains_held_owner_and_claim() {
             .unwrap()
     );
     let mut replacement = make_session_with_send_capacity(4).0;
-    assert!(!replacement.try_claim_character_login_like_cpp(guid));
+    assert!(!try_claim_char_login(&mut replacement, guid));
 }
 
 #[tokio::test]
@@ -112,7 +112,7 @@ async fn unavailable_login_grid_aborts_before_success_login_packets_like_cpp() {
         });
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 1, 0);
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawn_catalogs = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     let feature_policy = session.support_feature_policy_for_test_like_cpp();
 
     assert!(
@@ -319,8 +319,8 @@ async fn logout_releases_active_loot_views_like_cpp_remove_from_world() {
     );
     let (mut replacement, _) = make_session_with_send_capacity(1);
     assert!(
-        !replacement.try_claim_character_login_like_cpp(player_guid),
+        !try_claim_char_login(&mut replacement, player_guid),
         "failed finalization retains its claim"
     );
-    replacement.release_character_login_claim_like_cpp();
+    release_char_login_claim(&mut replacement);
 }

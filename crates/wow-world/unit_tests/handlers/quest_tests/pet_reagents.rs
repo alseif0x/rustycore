@@ -45,7 +45,7 @@ async fn pet_removal_refunds_temporary_pet_once_and_preserves_stale_guid() {
         })
         .unwrap();
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let catalogs = wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
         item_guid_generator: generators.item.as_ref(),
@@ -119,7 +119,7 @@ async fn pet_removal_keeps_temporary_marker_in_active_battleground_without_reage
         })
         .unwrap();
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let catalogs = wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
         item_guid_generator: generators.item.as_ref(),
@@ -167,7 +167,7 @@ async fn pet_removal_missing_summon_catalog_preserves_markers_when_no_battlegrou
         })
         .unwrap();
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let catalogs = wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
         item_guid_generator: generators.item.as_ref(),
@@ -235,7 +235,7 @@ async fn pet_removal_unavailable_item_metadata_preserves_markers_and_inventory()
         })
         .unwrap();
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let catalogs = wow_world_entities::CorpseLifecycleCatalogsLikeCpp {
         item_guid_generator: generators.item.as_ref(),
@@ -276,7 +276,7 @@ async fn pet_reagent_return_creates_then_merges_canonical_item_and_pushes_each_t
     let owner = install_pet_reagent_fixture(&mut session, 0);
 
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let mut fence = disarmed_pet_reagent_fence(&session);
     let first_guid = match wow_world_application::return_pet_reagent_like_cpp(
         &mut session,
@@ -389,7 +389,7 @@ async fn pet_reagent_inventory_rejection_preserves_stack_and_sends_no_error_or_p
     let (mut session, send_rx) = make_session();
     let owner = install_pet_reagent_fixture(&mut session, 1);
     let generators = session.id_generators_for_test_like_cpp();
-    let creature_spawns = session.creature_spawn_catalogs_for_test_like_cpp();
+    let creature_spawns = creature_spawn_catalogs(&session);
     let mut fence = disarmed_pet_reagent_fence(&session);
 
     let stored_guid = match wow_world_application::return_pet_reagent_like_cpp(
