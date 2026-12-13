@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 fn damage_aura_spell_like_cpp(
     spell_id: i32,
@@ -64,19 +65,18 @@ fn attach_share_test_player_like_cpp(
 }
 
 fn set_player_aura_caster_like_cpp(session: &mut WorldSession, spell_id: i32, caster: ObjectGuid) {
-    session
-        .mutate_player_aura_subsystem_like_cpp(|auras| {
-            let slot = auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find_map(|(slot, aura)| (aura.spell_id == spell_id).then_some(*slot))
-                .expect("aura slot");
-            auras
-                .runtime_application_mut_like_cpp(slot)
-                .expect("aura application")
-                .caster_guid = caster;
-        })
-        .unwrap();
+    s11::mutate_player_aura_subsystem_like_cpp(session, |auras| {
+        let slot = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find_map(|(slot, aura)| (aura.spell_id == spell_id).then_some(*slot))
+            .expect("aura slot");
+        auras
+            .runtime_application_mut_like_cpp(slot)
+            .expect("aura application")
+            .caster_guid = caster;
+    })
+    .unwrap();
 }
 
 /// Target 3.4.3 `Unit::DealDamage` computes every share from the same

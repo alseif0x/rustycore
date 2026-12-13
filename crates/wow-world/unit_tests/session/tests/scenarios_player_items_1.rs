@@ -101,7 +101,7 @@ fn auto_unequip_offhand_records_titan_grip_penalty_check_like_cpp() {
     assert!(auto_unequip_offhand(&mut session, true));
 
     assert_eq!(
-        session.represented_titan_grip_penalty_actions_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_titan_grip_penalty_actions_like_cpp(&session),
         &[TitanGripPenaltyAction::Remove(penalty_spell_id)],
         "C++ RemoveItem calls CheckTitanGripPenalty after clearing the offhand slot; once only the main-hand 2H remains, the Titan Grip penalty aura is removed"
     );

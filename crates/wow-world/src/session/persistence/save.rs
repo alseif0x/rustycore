@@ -56,13 +56,11 @@ impl WorldSession {
         }
         let occupied =
             crate::session::hub_ref(self).complete_player_skill_occupied_slots_like_cpp();
-        let _ = self.replace_player_skill_runtime_exact_like_cpp(
-            records,
+        let _ = crate::handlers::test_support::session_shim_helpers_11::replace_player_skill_runtime_exact_like_cpp(self, records,
             true,
             occupied.is_some(),
             occupied,
-            tombstones,
-        );
+            tombstones,);
         self.sync_player_registry_state_like_cpp();
     }
 }

@@ -4,9 +4,5 @@
 //! canonical owner of this state is unchanged. The cast-speed and polymorph
 //! queries moved to `wow_world_spell` (#1363 slice 12b3).
 
-use super::*;
-
 #[path = "aura/effect_queries.rs"]
 mod effect_queries;
-#[path = "aura/spell_hit_authority.rs"]
-mod spell_hit_authority;

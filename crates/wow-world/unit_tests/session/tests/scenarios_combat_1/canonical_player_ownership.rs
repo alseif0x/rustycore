@@ -36,7 +36,7 @@ fn canonical_player_skills_follow_active_detached_and_stale_ownership_like_cpp()
         },
     )]);
 
-    assert!(session.set_complete_player_skill_records_like_cpp(owned.clone(), 1));
+    assert!(crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, owned.clone(), 1));
     assert_eq!(
         crate::session::hub_ref(&session).resolved_player_skill_records_like_cpp(),
         Some(owned.clone())
@@ -93,7 +93,7 @@ fn canonical_player_skills_follow_active_detached_and_stale_ownership_like_cpp()
         crate::session::hub_ref(&session).resolved_player_skill_value_like_cpp(333),
         None
     );
-    assert!(!session.set_complete_player_skill_records_like_cpp(owned, 1));
+    assert!(!crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, owned, 1));
     assert_eq!(
         canonical
             .lock()

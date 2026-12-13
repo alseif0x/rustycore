@@ -10,6 +10,7 @@ use crate::handlers::test_support::session_helpers::{
     add_rep_xp_rest_bonus, apply_far_sight, mutate_canonical_player_by_guid, rep_xp_rest_state,
     rep_xp_rest_threshold,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
@@ -424,7 +425,7 @@ fn player_attack_waits_for_active_mover_visibility_flag_like_cpp() {
         .insert_map_object_record(wow_entities::MapObjectRecord::new_player(victim_player).unwrap())
         .unwrap();
 
-    session.set_active_player_local_flags_like_cpp(0);
+    s11::set_active_player_local_flags_like_cpp(&mut session, 0);
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),
         PlayerAttackStartLikeCppResult::Rejected

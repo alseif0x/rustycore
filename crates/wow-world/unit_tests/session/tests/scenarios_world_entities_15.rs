@@ -7,6 +7,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::set_player_level;
 use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn gameobject_post_use_spell_records_missing_spell_like_cpp() {
@@ -209,7 +210,7 @@ fn gameobject_use_fishing_node_resolves_area_and_skill_from_session_state_like_c
             spell_book_spell_id: 0,
         },
     ])));
-    session.set_player_skill_values_like_cpp(HashMap::from([(1_000, 100)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(1_000, 100)]));
     record_go_zone_area(&mut session, gameobject_guid, 1, 901);
     {
         let state = session
@@ -303,10 +304,10 @@ fn gameobject_use_fishing_node_resolves_profession_child_skill_like_cpp() {
             spell_book_spell_id: 0,
         },
     ])));
-    session.set_player_skill_values_like_cpp(HashMap::from([
-        (SKILL_FISHING_LIKE_CPP, 1),
-        (1_000, 100),
-    ]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_FISHING_LIKE_CPP, 1), (1_000, 100)]),
+    );
     record_go_zone_area(&mut session, gameobject_guid, 1, 900);
     {
         let state = session

@@ -1040,8 +1040,7 @@ fn move_spline_done_taxi_final_cleanup_matches_cpp_represented_side_effects() {
     assert!(!taxi_mounted(&session));
     assert_eq!(taxi_unit_flags(&session), UnitFlags::empty());
     assert_eq!(fall_information(&session), (0, 30.0));
-    let event = session
-        .move_spline_done_taxi_events_like_cpp()
+    let event = crate::handlers::test_support::session_shim_helpers_11::move_spline_done_taxi_events_like_cpp(&session)
         .last()
         .unwrap();
     assert!(event.honorless_target_cast);
@@ -1083,8 +1082,7 @@ fn move_spline_done_taxi_far_teleport_matches_cpp_represented_branch() {
         session_player_pos(&session).unwrap(),
         wow_core::Position::new(50.0, 60.0, 70.0, 1.0)
     );
-    let event = session
-        .move_spline_done_taxi_events_like_cpp()
+    let event = crate::handlers::test_support::session_shim_helpers_11::move_spline_done_taxi_events_like_cpp(&session)
         .last()
         .unwrap();
     assert_eq!(event.destination_node_id, Some(20));
@@ -1118,7 +1116,7 @@ fn move_teleport_ack_applies_near_teleport_cpp_side_effects() {
         Some((20, 21))
     );
     assert_eq!(temp_pet_resummon_requests(&session), 1);
-    assert_eq!(session.delayed_operations_processed_like_cpp(), 1);
+    assert_eq!(crate::handlers::test_support::session_shim_helpers_11::delayed_operations_processed_like_cpp(&session), 1);
 
     let event = teleport_ack_events(&session).last().unwrap();
     assert_eq!(event.action, MoveTeleportAckActionLikeCpp::Accepted);
@@ -1155,7 +1153,7 @@ fn move_teleport_ack_ignores_wrong_or_missing_near_teleport_like_cpp() {
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
     assert_eq!(session_player_pos(&session), Some(original_position));
     assert_eq!(temp_pet_resummon_requests(&session), 0);
-    assert_eq!(session.delayed_operations_processed_like_cpp(), 0);
+    assert_eq!(crate::handlers::test_support::session_shim_helpers_11::delayed_operations_processed_like_cpp(&session), 0);
 }
 
 #[test]

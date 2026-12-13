@@ -10,6 +10,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     install_session_realm_packet_channel, set_session_packet_rx,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 use crate::session::driver::MAX_PACKETS_PER_UPDATE;
 use crate::session::driver::phases::SessionDriverPhaseLikeCpp as Phase;
@@ -203,7 +204,7 @@ fn benign_packet() -> WorldPacket {
 }
 
 async fn one_pass(session: &mut WorldSession, diff_ms: u32) -> usize {
-    session.reset_driver_phase_trace_like_cpp();
+    s11::reset_driver_phase_trace_like_cpp(session);
     let processed = session.update(diff_ms).await;
     session.process_pending().await;
     processed
@@ -218,7 +219,7 @@ async fn empty_pass_records_the_frozen_session_phase_order_like_cpp() {
 
     assert_eq!(processed, 0);
     assert_eq!(
-        session.driver_phase_trace_like_cpp(),
+        s11::driver_phase_trace_like_cpp(&session),
         &[
             Phase::DrainPrimaryPackets,
             Phase::DrainRealmPackets,
@@ -246,7 +247,7 @@ async fn sustained_load_keeps_the_phase_order_and_dispatches_in_the_same_pass_li
     let processed = one_pass(&mut session, 0).await;
 
     assert_eq!(processed, 3);
-    let trace = session.driver_phase_trace_like_cpp();
+    let trace = s11::driver_phase_trace_like_cpp(&session);
     assert_eq!(trace.first(), Some(&Phase::DrainPrimaryPackets));
     assert_eq!(trace.last(), Some(&Phase::CharacterRenameCallbacks));
     // Ingestion strictly precedes dispatch: a packet read this pass is
@@ -278,7 +279,7 @@ async fn ingestion_stops_at_the_shared_budget_like_cpp() {
         pkt_tx.send(benign_packet()).unwrap();
     }
 
-    session.reset_driver_phase_trace_like_cpp();
+    s11::reset_driver_phase_trace_like_cpp(&mut session);
     let processed = session.update(0).await;
 
     assert_eq!(processed, MAX_PACKETS_PER_UPDATE);
@@ -317,14 +318,10 @@ async fn expired_idle_deadline_marks_the_session_disconnecting_like_cpp() {
     session.core.admission.socket_timeout_deadline_like_cpp =
         Instant::now() - Duration::from_secs(1);
 
-    session.reset_driver_phase_trace_like_cpp();
+    s11::reset_driver_phase_trace_like_cpp(&mut session);
     session.update(0).await;
 
-    assert!(
-        session
-            .driver_phase_trace_like_cpp()
-            .contains(&Phase::ConnectionTimeout)
-    );
+    assert!(s11::driver_phase_trace_like_cpp(&session).contains(&Phase::ConnectionTimeout));
     assert!(session.is_disconnecting());
 }
 
@@ -347,9 +344,9 @@ async fn each_pass_records_the_phase_sequence_exactly_once_like_cpp() {
     let (mut session, _pkt_tx, _send_rx) = make_session();
 
     one_pass(&mut session, 0).await;
-    let first = session.driver_phase_trace_like_cpp().to_vec();
+    let first = s11::driver_phase_trace_like_cpp(&session).to_vec();
     one_pass(&mut session, 0).await;
-    let second = session.driver_phase_trace_like_cpp().to_vec();
+    let second = s11::driver_phase_trace_like_cpp(&session).to_vec();
 
     assert_eq!(first, second);
     for phase in &first {

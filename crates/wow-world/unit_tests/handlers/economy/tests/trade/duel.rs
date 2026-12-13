@@ -15,8 +15,7 @@ async fn can_duel_missing_target_is_noop_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert!(
-        session
-            .represented_can_duel_spell_casts_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::represented_can_duel_spell_casts_like_cpp(&session)
             .is_empty()
     );
 }
@@ -50,7 +49,7 @@ async fn can_duel_allows_target_without_duel_and_records_spell_like_cpp() {
     assert_eq!(ObjectGuid::from_raw_bytes(&raw), target_guid);
     assert!(packet.read_bit().unwrap());
     assert_eq!(
-        session.represented_can_duel_spell_casts_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_can_duel_spell_casts_like_cpp(&session),
         &[crate::session::RepresentedCanDuelSpellCastLikeCpp {
             target_guid,
             spell_id: crate::session::SPELL_DUEL_LIKE_CPP,
@@ -99,8 +98,7 @@ async fn can_duel_rejects_target_with_any_duel_info_like_cpp() {
     let _ = packet.read_bytes(16).unwrap();
     assert!(!packet.read_bit().unwrap());
     assert!(
-        session
-            .represented_can_duel_spell_casts_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::represented_can_duel_spell_casts_like_cpp(&session)
             .is_empty()
     );
     assert!(send_rx.try_recv().is_err());

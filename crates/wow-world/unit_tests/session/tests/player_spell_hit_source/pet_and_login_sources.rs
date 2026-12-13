@@ -5,6 +5,7 @@ use crate::handlers::test_support::session_helpers::update_area_rep;
 use crate::handlers::test_support::session_helpers::{
     complete_player_quest_status_auth_load, record_rep_rewarded_quest_row,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_spell_hit_source_authority_requires_locked_complete_battle_pet_slots_like_cpp() {
@@ -144,12 +145,16 @@ fn player_spell_hit_source_authority_requires_login_skill_guild_and_quest_source
     );
     set_guild_id(&mut session, 0);
 
-    session.set_player_skill_records_like_cpp(HashMap::new());
+    s11::set_player_skill_records_like_cpp(&mut session, HashMap::new());
     assert!(
         !session.can_authorize_empty_player_spell_hit_aura_source_like_cpp(),
         "trait and quest conditions require a complete player skill source"
     );
-    assert!(session.set_complete_player_skill_records_like_cpp(HashMap::new(), 0));
+    assert!(s11::set_complete_player_skill_records_like_cpp(
+        &mut session,
+        HashMap::new(),
+        0
+    ));
 
     let mut auto_push = test_quest_template(10_044);
     auto_push.flags_ex |= 0x0400_0000;

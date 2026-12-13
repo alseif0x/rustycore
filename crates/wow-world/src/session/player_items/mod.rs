@@ -10,7 +10,6 @@ mod catalog;
 mod durability;
 mod enchantment;
 mod equipment_sets;
-mod items;
 mod modifiers;
 mod persistence;
 mod publication;

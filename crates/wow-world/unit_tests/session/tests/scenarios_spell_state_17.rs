@@ -48,8 +48,7 @@ async fn spell_force_deselect_effect_row_records_break_and_clear_packets_like_cp
         vec![ServerOpcodes::SpellGo],
         "C++ sends break/clear to hostile visible clients, not directly to the caster session"
     );
-    let evidence = session
-        .represented_force_deselects_like_cpp()
+    let evidence = crate::handlers::test_support::session_shim_helpers_11::represented_force_deselects_like_cpp(&session)
         .first()
         .expect("represented force-deselect evidence");
     assert_eq!(evidence.caster_guid, player_guid);

@@ -314,7 +314,7 @@ pub(crate) async fn saga_handler_fixture_like_cpp(
     // so install that canonical interaction prerequisite explicitly.
     set_player_faction_template(&mut session, 1);
     assert!(
-        session.set_complete_player_skill_records_like_cpp(std::collections::HashMap::new(), 0)
+        crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, std::collections::HashMap::new(), 0)
     );
     insert_saga_trainer_creature_like_cpp(&canonical, saga_trainer_guid_like_cpp());
     crate::handlers::test_support::session_helpers::set_player_trainer_interaction(

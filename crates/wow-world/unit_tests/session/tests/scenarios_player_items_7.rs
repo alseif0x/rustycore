@@ -12,6 +12,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     rep_item_mod_reapply_events, set_player_level,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[tokio::test]
 async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
@@ -721,7 +722,7 @@ fn represented_item_set_guards_skill_legacy_flag_spec_and_broken_items_like_cpp(
         InventoryType::Chest,
     );
     assert!(!record_set_item(&mut session, chest_guid, true));
-    session.set_player_skill_values_like_cpp(HashMap::from([(333, 80)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(333, 80)]));
     assert!(record_set_item(&mut session, chest_guid, true));
 
     equip_represented_test_item_like_cpp(

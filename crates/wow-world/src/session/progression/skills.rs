@@ -41,7 +41,3 @@ impl WorldSession {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/progression/skills_f3_shims.rs"]
-mod f3_shims;

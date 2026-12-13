@@ -94,7 +94,7 @@ async fn vendor_currency_purchase_definite_rollback_keeps_runtime_unchanged_like
             currency_count: [0; wow_data::MAX_ITEM_EXT_COST_CURRENCIES],
         },
     ])));
-    session.set_vendor_buy_item_test_override_like_cpp(VendorBuyItemTestOverrideLikeCpp {
+    crate::handlers::test_support::session_shim_helpers_11::set_vendor_buy_item_test_override_like_cpp(&mut session, VendorBuyItemTestOverrideLikeCpp {
         item_id: 395,
         item_type: ItemVendorType::Currency as i32,
         max_count: 1,

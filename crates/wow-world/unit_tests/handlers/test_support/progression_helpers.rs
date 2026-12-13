@@ -183,13 +183,11 @@ pub(crate) fn clear_skill_tombstones(session: &mut WorldSession) {
         .complete_player_skill_records_like_cpp()
         .is_some();
     let occupied = crate::session::hub_ref(session).complete_player_skill_occupied_slots_like_cpp();
-    let _ = session.replace_player_skill_runtime_exact_like_cpp(
-        records,
+    let _ = crate::handlers::test_support::session_shim_helpers_11::replace_player_skill_runtime_exact_like_cpp(session, records,
         loaded,
         complete,
         occupied,
-        BTreeSet::new(),
-    );
+        BTreeSet::new(),);
 }
 
 pub(crate) fn apply_first_login_reputation(session: &mut WorldSession) -> usize {
@@ -204,8 +202,7 @@ pub(crate) async fn reputation_changed(session: &mut WorldSession, faction_id: u
         .enqueue_represented_quest_objective_progress_like_cpp(
             RepresentedQuestObjectiveProgressEventLikeCpp::ReputationChanged { faction_id, change },
         );
-    session
-        .drain_represented_quest_objective_progress_like_cpp()
+    crate::handlers::test_support::session_shim_helpers_11::drain_represented_quest_objective_progress_like_cpp(session)
         .await;
 }
 

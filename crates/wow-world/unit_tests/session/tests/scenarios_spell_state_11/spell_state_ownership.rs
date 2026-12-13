@@ -325,8 +325,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         }
     ));
     assert!(
-        session
-            .mutate_player_aura_subsystem_like_cpp(|auras| {
+        crate::handlers::test_support::session_shim_helpers_11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
                 auras.insert_threat_snapshot_like_cpp(
                     4,
                     wow_entities::AuraThreatSnapshotLikeCpp::new([7, 11], vec![(1, 13, 17, 19)]),
@@ -350,8 +349,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
         7
     );
     assert_eq!(
-        session
-            .mutate_player_aura_subsystem_like_cpp(|auras| {
+        crate::handlers::test_support::session_shim_helpers_11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
                 auras.runtime_application_mut_like_cpp(8).map(|aura| {
                     aura.represented_amount = 21;
                     aura.represented_amount
@@ -387,8 +385,7 @@ fn canonical_player_aura_authority_metadata_follows_detached_and_stale_ownership
     assert_eq!(resolved_aura_authority_complete(&session), None);
     assert!(!wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true));
     assert!(
-        session
-            .mutate_player_aura_subsystem_like_cpp(|auras| {
+        crate::handlers::test_support::session_shim_helpers_11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
                 auras
                     .runtime_application_mut_like_cpp(8)
                     .map(|aura| aura.represented_amount = 99)

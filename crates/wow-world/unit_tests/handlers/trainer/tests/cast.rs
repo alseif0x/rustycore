@@ -635,7 +635,10 @@ async fn trainer_player_cast_applies_caster_owned_skill_like_cpp() {
     .await;
 
     assert_eq!(player_gold(&fixture.session), 75);
-    let skill = &fixture.session.player_skill_records_like_cpp()[&164];
+    let skill =
+        &crate::handlers::test_support::session_shim_helpers_11::player_skill_records_like_cpp(
+            &fixture.session,
+        )[&164];
     assert_eq!((skill.step, skill.value, skill.max), (1, 1, 75));
     assert!(known_spells(&fixture.session).contains(&WRAPPER_LEARNED_SPELL));
 }

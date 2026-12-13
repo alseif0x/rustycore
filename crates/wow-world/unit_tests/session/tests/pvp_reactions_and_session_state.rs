@@ -20,6 +20,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     session_is_legit_character, set_session_realm_id,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn stop_player_attack_canonical_no_victim_ignores_stale_session_target_like_cpp() {
@@ -560,7 +561,7 @@ fn toggle_pvp_does_not_toggle_off_with_war_mode_local_active_like_cpp() {
     .unwrap();
     session.fixtures.combat.player_in_pvp_flag_like_cpp = true;
     session.fixtures.combat.player_pvp_enabled_like_cpp = true;
-    session.set_active_player_local_flags_like_cpp(PLAYER_LOCAL_FLAG_WAR_MODE_LIKE_CPP);
+    s11::set_active_player_local_flags_like_cpp(&mut session, PLAYER_LOCAL_FLAG_WAR_MODE_LIKE_CPP);
 
     apply_toggle_pvp(&mut session);
 

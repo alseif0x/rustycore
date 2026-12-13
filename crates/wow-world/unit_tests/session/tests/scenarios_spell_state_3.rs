@@ -21,6 +21,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     set_pet_default_spell_store, set_pet_family_spell_store, set_pet_levelup_spell_store,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {
@@ -313,7 +314,7 @@ fn remove_known_spell_downgrades_learned_skill_language_range_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&777),
+        s11::player_skill_records_like_cpp(&session).get(&777),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 777,
             step: 2,
@@ -342,7 +343,7 @@ fn remove_known_spell_downgrades_learned_skill_level_range_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&778),
+        s11::player_skill_records_like_cpp(&session).get(&778),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 778,
             step: 2,
@@ -371,7 +372,7 @@ fn remove_known_spell_downgrades_learned_skill_always_max_level_range_like_cpp()
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&779),
+        s11::player_skill_records_like_cpp(&session).get(&779),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 779,
             step: 2,
@@ -400,7 +401,7 @@ fn remove_known_spell_downgrades_learned_skill_mono_range_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&780),
+        s11::player_skill_records_like_cpp(&session).get(&780),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 780,
             step: 2,
@@ -432,7 +433,7 @@ fn remove_known_spell_downgrades_learned_skill_rank_range_like_cpp() {
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&781),
+        s11::player_skill_records_like_cpp(&session).get(&781),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 781,
             step: 2,
@@ -468,23 +469,26 @@ fn remove_known_spell_downgrades_learned_skill_without_race_class_info_to_zero_l
         ),
     ));
     session.set_skill_tiers_store(Arc::new(wow_data::SkillTiersStoreLikeCpp::default()));
-    session.set_player_skill_records_like_cpp(HashMap::from([(
-        782,
-        RepresentedPlayerSkillLikeCpp {
-            skill_id: 782,
-            step: 3,
-            value: 80,
-            max: 100,
-            profession_slot: 0,
-            state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
-        },
-    )]));
+    s11::set_player_skill_records_like_cpp(
+        &mut session,
+        HashMap::from([(
+            782,
+            RepresentedPlayerSkillLikeCpp {
+                skill_id: 782,
+                step: 3,
+                value: 80,
+                max: 100,
+                profession_slot: 0,
+                state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
+            },
+        )]),
+    );
     set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&782),
+        s11::player_skill_records_like_cpp(&session).get(&782),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 782,
             step: 0,

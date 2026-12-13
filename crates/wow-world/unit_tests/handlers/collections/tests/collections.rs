@@ -36,7 +36,7 @@ async fn can_duel_uses_mounted_spell_when_source_is_mounted_like_cpp() {
     can_duel(&mut session, can_duel_packet(target_guid, false)).await;
 
     assert_eq!(
-        session.represented_can_duel_spell_casts_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_can_duel_spell_casts_like_cpp(&session),
         &[crate::session::RepresentedCanDuelSpellCastLikeCpp {
             target_guid,
             spell_id: crate::session::SPELL_MOUNTED_DUEL_LIKE_CPP,
@@ -639,7 +639,7 @@ async fn auction_place_bid_marks_copper_amount_rejected_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_place_bids_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_auction_place_bids_like_cpp(&session),
         &[RepresentedAuctionPlaceBidLikeCpp {
             auctioneer,
             auction_id: 1234,

@@ -17,6 +17,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_like_cpp() {
@@ -196,7 +197,7 @@ fn canonical_player_taxi_and_titles_follow_active_detached_and_stale_ownership_l
         Some(owned_taxi.clone())
     );
     assert!(rep_has_title(&session, 42));
-    assert_eq!(session.represented_chosen_title_like_cpp(), 42);
+    assert_eq!(s11::represented_chosen_title_like_cpp(&session), 42);
     assert!(remove_current_player_from_map(&mut session));
     assert_eq!(
         canonical

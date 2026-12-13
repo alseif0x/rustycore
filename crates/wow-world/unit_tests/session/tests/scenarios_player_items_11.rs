@@ -11,6 +11,7 @@ use crate::handlers::test_support::session_helpers::{
     clear_all_inv_runtime, make_inv_item_obj, rep_item_bonus_actions, rep_item_bonus_state,
     session_inv_item_objs,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_category_like_cpp() {
@@ -310,7 +311,7 @@ fn current_player_item_enchantment_plan_removes_canonical_duration_like_cpp() {
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_canonical_map_manager(Arc::clone(&canonical));
-    session.set_player_skill_values_like_cpp(HashMap::from([(333, 80)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(333, 80)]));
     add_canonical_test_player_on_map(&canonical, player_guid, player_position, 571, 0);
     mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     session.set_spell_item_enchantment_store(Arc::new(SpellItemEnchantmentStore::from_entries([
@@ -615,7 +616,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
     item.set_enchantment(EnchantmentSlot::EnhancementSocketPrismatic, 914, 0, 0);
     insert_inv_item_obj(&mut session, item);
 
-    session.set_player_skill_values_like_cpp(HashMap::from([(755, 349), (202, 299)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(755, 349), (202, 299)]));
     let prismatic_blocked = apply_enchant_plan(
         &mut session,
         item_guid,
@@ -628,7 +629,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
         ApplyEnchantmentResult::Skipped(ApplyEnchantmentSkipReason::PrismaticRequiredSkillTooLow)
     ));
 
-    session.set_player_skill_values_like_cpp(HashMap::from([(755, 350), (202, 299)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(755, 350), (202, 299)]));
     let gem_blocked = apply_enchant_plan(
         &mut session,
         item_guid,
@@ -641,7 +642,7 @@ fn loaded_socket_enchantment_replay_enforces_prismatic_and_gem_skills_like_cpp()
         ApplyEnchantmentResult::Skipped(ApplyEnchantmentSkipReason::GemRequiredSkillTooLow)
     ));
 
-    session.set_player_skill_values_like_cpp(HashMap::from([(755, 350), (202, 300)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(755, 350), (202, 300)]));
     let allowed = apply_enchant_plan(
         &mut session,
         item_guid,

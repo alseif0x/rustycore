@@ -18,6 +18,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     fall_information, release_char_login_claim, try_claim_char_login,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn character_login_claim_allows_only_one_live_session_like_cpp() {
@@ -93,8 +94,10 @@ fn represented_player_condition_context_uses_live_session_state_like_cpp() {
     session.fixtures.identity.player_class = 2;
     session.fixtures.identity.player_gender = 1;
     set_known_spells(&mut session, vec![635, -1, 19740]);
-    session
-        .set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75), (333, 125)]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_RIDING_LIKE_CPP, 75), (333, 125)]),
+    );
     session.inventory.insert_player_currency_for_test_like_cpp(
         81,
         PlayerCurrency {
@@ -159,7 +162,7 @@ fn represented_player_condition_context_uses_live_session_state_like_cpp() {
         value: 75,
     }));
     assert_eq!(
-        session.player_skill_value_like_cpp(SKILL_RIDING_LIKE_CPP),
+        s11::player_skill_value_like_cpp(&session, SKILL_RIDING_LIKE_CPP),
         75
     );
     assert_eq!(
@@ -188,7 +191,10 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
     }];
     spell_store.insert(123, spell_info);
     session.set_spell_store(Arc::new(spell_store));
-    session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]),
+    );
     apply_session_aura(&mut session, 123, ObjectGuid::EMPTY, 30_000, 0).unwrap();
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
         wow_data::AreaTableEntry {
@@ -273,13 +279,19 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
         mount_cap_from_session(&session, 7, None).map(|capability| capability.id),
         Some(11)
     );
-    session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 74)]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_RIDING_LIKE_CPP, 74)]),
+    );
     assert!(mount_cap_from_session(&session, 7, None).is_none());
     assert_eq!(
         mount_cap_selection_for_type(
             &session,
             7,
-            u32::from(session.player_skill_value_like_cpp(SKILL_RIDING_LIKE_CPP)),
+            u32::from(s11::player_skill_value_like_cpp(
+                &session,
+                SKILL_RIDING_LIKE_CPP
+            )),
             None,
             false,
             false,
@@ -287,7 +299,10 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
         .unwrap_err(),
         wow_data::MountCapabilityRejectLikeCpp::RidingSkill
     );
-    session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]),
+    );
     set_known_spells(&mut session, vec![]);
     assert_eq!(
         mount_cap_selection_for_type(&session, 7, 75, None, false, false).unwrap_err(),

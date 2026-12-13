@@ -209,7 +209,7 @@ async fn cancelled_stored_item_money_after_commit_is_replayed_before_disconnect_
     waiter.abort();
     let _ = waiter.await;
 
-    let mut save = Box::pin(session.save_disconnect_player_to_db_like_cpp());
+    let mut save = Box::pin(crate::handlers::test_support::session_shim_helpers_11::save_disconnect_player_to_db_like_cpp(&mut session));
     assert!(
         tokio::time::timeout(Duration::from_millis(5), &mut save)
             .await

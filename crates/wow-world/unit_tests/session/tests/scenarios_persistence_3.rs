@@ -132,8 +132,7 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(12_345);
     set_player_gold(&mut session, 67_890);
     set_loaded_player_powers(&mut session, [321, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    assert!(session.set_complete_player_skill_records_like_cpp(
-        HashMap::from([(
+    assert!(crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, HashMap::from([(
             762,
             RepresentedPlayerSkillLikeCpp {
                 skill_id: 762,
@@ -144,8 +143,7 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
                 state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
             },
         )]),
-        1,
-    ));
+        1,));
     session
         .quest_state
         .fixture_insert_player_quest_status_like_cpp(
@@ -383,7 +381,10 @@ fn player_save_requires_complete_skill_authority_before_delete_all_like_cpp() {
         profession_slot: -1,
         state: RepresentedPlayerSkillStateLikeCpp::Changed,
     };
-    session.set_player_skill_records_like_cpp(HashMap::from([(skill.skill_id, skill)]));
+    crate::handlers::test_support::session_shim_helpers_11::set_player_skill_records_like_cpp(
+        &mut session,
+        HashMap::from([(skill.skill_id, skill)]),
+    );
     assert!(player_skill_records_loaded(&session));
     assert!(
         crate::session::hub_ref(&session)
@@ -398,10 +399,8 @@ fn player_save_requires_complete_skill_authority_before_delete_all_like_cpp() {
     assert!(!partial_request.committed_groups_like_cpp().player_skills);
 
     assert!(
-        session.set_complete_player_skill_records_like_cpp(
-            HashMap::from([(skill.skill_id, skill)]),
-            1,
-        )
+        crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, HashMap::from([(skill.skill_id, skill)]),
+            1,)
     );
     let complete_request = session
         .current_player_character_save_request_like_cpp(&snapshot, 1_000)

@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::{
     release_char_login_claim, try_claim_char_login,
 };
 use crate::handlers::test_support::session_helpers::{with_owned_player, with_owned_player_mut};
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 /// One character, one live login: a second session cannot claim it while the
 /// first still holds it, and the claim returns after an explicit release.
@@ -810,7 +811,7 @@ async fn disconnect_save_without_a_player_only_marks_the_account_offline_like_cp
     let (mut session, _, _) = make_session();
     assert!(session.player_guid().is_none());
 
-    session.save_disconnect_player_to_db_like_cpp().await;
+    s11::save_disconnect_player_to_db_like_cpp(&mut session).await;
 
     assert!(!player_logout_flag(&session));
 }

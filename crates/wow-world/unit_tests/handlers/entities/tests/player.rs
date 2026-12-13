@@ -484,14 +484,21 @@ async fn set_title_requires_known_positive_title_like_cpp() {
     known.write_int32(42);
     known.reset_read();
     set_title(&mut session, known).await;
-    assert_eq!(session.represented_chosen_title_like_cpp(), 42);
+    assert_eq!(
+        crate::handlers::test_support::session_shim_helpers_11::represented_chosen_title_like_cpp(
+            &session
+        ),
+        42
+    );
 
     let mut unknown = WorldPacket::new_empty();
     unknown.write_int32(77);
     unknown.reset_read();
     set_title(&mut session, unknown).await;
     assert_eq!(
-        session.represented_chosen_title_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_chosen_title_like_cpp(
+            &session
+        ),
         42,
         "C++ returns before SetChosenTitle when HasTitle fails"
     );
@@ -510,7 +517,12 @@ async fn set_title_non_positive_clears_to_zero_like_cpp() {
     clear.reset_read();
     set_title(&mut session, clear).await;
 
-    assert_eq!(session.represented_chosen_title_like_cpp(), 0);
+    assert_eq!(
+        crate::handlers::test_support::session_shim_helpers_11::represented_chosen_title_like_cpp(
+            &session
+        ),
+        0
+    );
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -539,7 +551,12 @@ async fn set_title_updates_canonical_player_title_field_like_cpp() {
     request.reset_read();
     set_title(&mut session, request).await;
 
-    assert_eq!(session.represented_chosen_title_like_cpp(), 42);
+    assert_eq!(
+        crate::handlers::test_support::session_shim_helpers_11::represented_chosen_title_like_cpp(
+            &session
+        ),
+        42
+    );
     assert_eq!(
         mutate_canonical_player(&session, |player| player.data().player_title).unwrap(),
         42
