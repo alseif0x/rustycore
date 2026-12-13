@@ -10,6 +10,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     canonical_player_snapshot, mutate_canonical_player, player_skill_records_loaded,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {
@@ -917,7 +918,7 @@ fn set_player_skill_values_builds_represented_skill_records_for_tests_like_cpp()
     let (mut session, _, _) = make_session();
 
     assert!(!player_skill_records_loaded(&session));
-    session.set_player_skill_values_like_cpp(HashMap::from([(762, 75), (333, 150)]));
+    s11::set_player_skill_values_like_cpp(&mut session, HashMap::from([(762, 75), (333, 150)]));
 
     assert!(player_skill_records_loaded(&session));
     assert!(
@@ -926,7 +927,7 @@ fn set_player_skill_values_builds_represented_skill_records_for_tests_like_cpp()
             .is_none(),
         "an active-only value map has no authority for C++ step or SkillUpdateState"
     );
-    let skill_records = session.player_skill_records_like_cpp();
+    let skill_records = s11::player_skill_records_like_cpp(&session);
     let riding = skill_records.get(&762).unwrap();
     assert_eq!(
         *riding,
@@ -939,12 +940,13 @@ fn set_player_skill_values_builds_represented_skill_records_for_tests_like_cpp()
             state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
         }
     );
-    assert_eq!(session.player_skill_value_like_cpp(333), 150);
+    assert_eq!(s11::player_skill_value_like_cpp(&session, 333), 150);
 }
 #[test]
 fn authoritative_skill_mutations_preserve_exact_slot_occupancy_like_cpp() {
     let (mut session, _, _) = make_session();
-    assert!(session.set_complete_player_skill_records_like_cpp(
+    assert!(s11::set_complete_player_skill_records_like_cpp(
+        &mut session,
         HashMap::from([(
             333,
             RepresentedPlayerSkillLikeCpp {

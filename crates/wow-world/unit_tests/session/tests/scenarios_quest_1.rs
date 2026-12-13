@@ -13,6 +13,7 @@ use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, remove_current_player_from_map, rep_xp_rest_bonus,
     rep_xp_rest_info_changed_since, rep_xp_rest_state, set_player_map_pos,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[tokio::test]
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
@@ -142,7 +143,7 @@ fn reset_seasonal_clears_quest_v2_completed_bit_from_canonical_player_like_cpp()
     assert_eq!(outcome.completed_bit_skipped_zero_unique_bit, 0);
     assert_eq!(outcome.completed_bit_no_change_or_noop, 0);
     assert_eq!(outcome.completed_bit_clear_unrepresented, 0);
-    assert_eq!(session.seasonal_quest_bucket_like_cpp(7), None);
+    assert_eq!(s11::seasonal_quest_bucket_like_cpp(&session, 7), None);
     let guard = canonical.lock().expect("canonical lock");
     let player = guard
         .find_map(571, 0)
@@ -163,7 +164,7 @@ fn reset_seasonal_missing_quest_v2_store_removes_without_inventing_bit_like_cpp(
     assert_eq!(outcome.completed_bit_cleared, 0);
     assert_eq!(outcome.completed_bit_skipped_no_quest_v2_store, 1);
     assert_eq!(outcome.completed_bit_clear_unrepresented, 0);
-    assert_eq!(session.seasonal_quest_bucket_like_cpp(7), None);
+    assert_eq!(s11::seasonal_quest_bucket_like_cpp(&session, 7), None);
     assert!(
         session
             .quest_state
@@ -565,8 +566,12 @@ fn xp_and_consumed_rest_state_share_one_semantic_request_like_cpp() {
     install_tapped_xp_victim_like_cpp(&mut session, victim);
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
 
-    let request =
-        session.current_player_xp_persistence_request_like_cpp(false, true, guid.counter() as u64);
+    let request = s11::current_player_xp_persistence_request_like_cpp(
+        &session,
+        false,
+        true,
+        guid.counter() as u64,
+    );
 
     assert!(!request.level_changed);
     assert_eq!(request.xp, 100);
@@ -588,7 +593,8 @@ fn xp_and_zero_award_rest_state_normalization_share_semantic_request_like_cpp() 
     assert!(give_xp_runtime(&mut session, 50, victim, 1.0));
     let rest_info_changed =
         rep_xp_rest_info_changed_since(&session, old_rest_bonus, old_rest_state);
-    let request = session.current_player_xp_persistence_request_like_cpp(
+    let request = s11::current_player_xp_persistence_request_like_cpp(
+        &session,
         false,
         rest_info_changed,
         guid.counter() as u64,
@@ -620,7 +626,8 @@ fn xp_and_sanitized_negative_rest_bonus_share_semantic_request_like_cpp() {
     assert_eq!(rep_xp_rest_state(&session), REST_STATE_NORMAL_LIKE_CPP);
     let rest_info_changed =
         rep_xp_rest_info_changed_since(&session, old_rest_bonus, old_rest_state);
-    let request = session.current_player_xp_persistence_request_like_cpp(
+    let request = s11::current_player_xp_persistence_request_like_cpp(
+        &session,
         false,
         rest_info_changed,
         guid.counter() as u64,

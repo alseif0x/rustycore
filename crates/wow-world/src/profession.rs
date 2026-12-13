@@ -139,30 +139,33 @@ mod tests {
             "an empty pre-login mirror must not be treated as free capacity"
         );
 
-        session.set_player_skill_records_like_cpp(HashMap::from([
-            (
-                100,
-                RepresentedPlayerSkillLikeCpp {
-                    skill_id: 100,
-                    step: 1,
-                    value: 1,
-                    max: 75,
-                    profession_slot: 0,
-                    state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
-                },
-            ),
-            (
-                200,
-                RepresentedPlayerSkillLikeCpp {
-                    skill_id: 200,
-                    step: 1,
-                    value: 1,
-                    max: 75,
-                    profession_slot: 1,
-                    state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
-                },
-            ),
-        ]));
+        crate::handlers::test_support::session_shim_helpers_11::set_player_skill_records_like_cpp(
+            &mut session,
+            HashMap::from([
+                (
+                    100,
+                    RepresentedPlayerSkillLikeCpp {
+                        skill_id: 100,
+                        step: 1,
+                        value: 1,
+                        max: 75,
+                        profession_slot: 0,
+                        state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
+                    },
+                ),
+                (
+                    200,
+                    RepresentedPlayerSkillLikeCpp {
+                        skill_id: 200,
+                        step: 1,
+                        value: 1,
+                        max: 75,
+                        profession_slot: 1,
+                        state: crate::session::RepresentedPlayerSkillStateLikeCpp::Unchanged,
+                    },
+                ),
+            ]),
+        );
         session.set_max_primary_trade_skills_like_cpp(3);
         crate::session::hub_mut(&mut session).set_player_character_points_like_cpp(99);
         let with_talent_points = session

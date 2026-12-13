@@ -194,7 +194,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             set_player_pos(&mut session, position);
             drop(send_rx.take());
             session.kick("controlled retained post-add before zone");
-            session.save_disconnect_player_to_db_like_cpp().await;
+            crate::handlers::test_support::session_shim_helpers_11::save_disconnect_player_to_db_like_cpp(&mut session).await;
         } else if closure == OutputClosure::CancelDuringWorldStateRead {
             assert!(
                 tokio::time::timeout(
@@ -209,7 +209,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             assert!(pending_teleport(&session).is_none());
             drop(send_rx.take());
             session.kick("controlled worldport cancellation before disconnect save");
-            session.save_disconnect_player_to_db_like_cpp().await;
+            crate::handlers::test_support::session_shim_helpers_11::save_disconnect_player_to_db_like_cpp(&mut session).await;
         } else {
             session
                 .handle_world_port_response(WorldPacket::new_empty())

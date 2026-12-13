@@ -12,6 +12,7 @@ use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_i
 use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn update_talent_data_includes_loaded_talents_and_glyphs_like_cpp() {
@@ -315,7 +316,7 @@ fn load_character_titles_parses_known_title_words_like_cpp() {
     assert!(rep_has_title(&session, 99));
     assert!(!rep_has_title(&session, 65));
     assert!(!rep_has_title(&session, 999));
-    assert_eq!(session.represented_chosen_title_like_cpp(), 33);
+    assert_eq!(s11::represented_chosen_title_like_cpp(&session), 33);
 }
 #[test]
 fn load_character_titles_clears_unknown_chosen_title_like_cpp() {
@@ -325,7 +326,7 @@ fn load_character_titles_clears_unknown_chosen_title_like_cpp() {
 
     assert!(rep_has_title(&session, 0));
     assert!(!rep_has_title(&session, 33));
-    assert_eq!(session.represented_chosen_title_like_cpp(), 0);
+    assert_eq!(s11::represented_chosen_title_like_cpp(&session), 0);
 }
 #[test]
 fn load_character_titles_sets_canonical_player_title_like_cpp() {
@@ -349,7 +350,7 @@ fn load_character_titles_sets_canonical_player_title_like_cpp() {
 
     load_character_titles(&mut session, "4", 2);
 
-    assert_eq!(session.represented_chosen_title_like_cpp(), 2);
+    assert_eq!(s11::represented_chosen_title_like_cpp(&session), 2);
     assert_eq!(
         mutate_canonical_player(&session, |player| player.data().player_title).unwrap(),
         2

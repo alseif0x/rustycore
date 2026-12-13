@@ -57,7 +57,7 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
         }]
     );
     assert_eq!(
-        session.represented_talent_respec_visual_spell_casts_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_talent_respec_visual_spell_casts_like_cpp(&session),
         &[RepresentedTalentRespecVisualSpellCastLikeCpp {
             caster_guid: trainer,
             target_guid: ObjectGuid::create_player(1, 42),

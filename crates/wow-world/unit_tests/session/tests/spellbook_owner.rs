@@ -551,14 +551,11 @@ fn trait_config_lifecycle_matches_previous_route_for_active_and_detached_owner()
                     let projection = |player: &Player| player.spell_runtime_like_cpp().clone();
                     with_owned_player_mut(&session, prepare).unwrap();
                     if begin {
-                        session.fixture_begin_trait_config_authority_load_like_cpp();
+                        crate::handlers::test_support::session_shim_helpers_11::fixture_begin_trait_config_authority_load_like_cpp(&mut session);
                     }
                     let expected_begin = with_owned_player(&session, projection);
-                    let expected_return = session
-                        .fixture_complete_trait_config_authority_load_like_cpp(
-                            configs.clone(),
-                            empty,
-                        );
+                    let expected_return = crate::handlers::test_support::session_shim_helpers_11::fixture_complete_trait_config_authority_load_like_cpp(&mut session, configs.clone(),
+                            empty,);
                     let expected = with_owned_player(&session, projection);
                     with_owned_player_mut(&session, prepare).unwrap();
                     if begin {

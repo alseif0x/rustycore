@@ -400,7 +400,7 @@ fn trainer_fixture_with_store_and_map_difficulty(
     // before publishing the Player. This synthetic fixture has no
     // ChrRaces store, so install the exact canonical prerequisite here.
     set_player_faction_template(&mut session, 1);
-    assert!(session.set_complete_player_skill_records_like_cpp(HashMap::new(), 0));
+    assert!(crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, HashMap::new(), 0));
     insert_canonical_creature(&canonical, trainer, 1.0, TRAINER_BUY_NPC_FLAGS_LIKE_CPP);
     insert_canonical_creature(
         &canonical,

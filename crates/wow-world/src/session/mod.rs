@@ -80,7 +80,6 @@ pub use catalogs::{
     install_serverside_spell_catalog, install_taxi_network_catalog,
 };
 mod chat;
-mod collections;
 mod lifecycle_ops;
 mod loot;
 pub mod mailbox;
@@ -109,7 +108,6 @@ mod visibility;
 mod world_entities;
 pub(crate) mod world_state;
 
-mod action_bar_adapter;
 #[cfg(test)]
 mod auction_contracts;
 #[cfg(test)]
@@ -146,15 +144,15 @@ pub use catalog_capabilities::{SessionHandlerCatalogsLikeCpp, SessionIdGenerator
 pub use wow_world_core::session::CharacterCreationCatalogsLikeCpp;
 pub use wow_world_core::session::ChatPolicyCatalogsLikeCpp;
 pub use wow_world_core::session::SupportFeaturePolicyLikeCpp;
-pub use wow_world_social::TradePolicyLikeCpp;
-mod character_customization;
 #[cfg(test)]
-pub(crate) use character_customization::{
-    RepresentedAlterAppearanceLikeCpp, RepresentedAtLoginFlagRemovalLikeCpp,
-    RepresentedConfirmBarbersChoiceLikeCpp, RepresentedConfirmRespecWipeLikeCpp,
-    RepresentedTalentResetScriptHookLikeCpp, RepresentedTalentRespecCriteriaEventLikeCpp,
-    RepresentedTalentRespecVisualSpellCastLikeCpp,
+pub(crate) use wow_world_core::session::{
+    RepresentedAlterAppearanceLikeCpp, RepresentedConfirmBarbersChoiceLikeCpp,
+    RepresentedConfirmRespecWipeLikeCpp, RepresentedTalentResetScriptHookLikeCpp,
+    RepresentedTalentRespecCriteriaEventLikeCpp, RepresentedTalentRespecVisualSpellCastLikeCpp,
 };
+#[cfg(test)]
+pub(crate) use wow_world_lifecycle::RepresentedAtLoginFlagRemovalLikeCpp;
+pub use wow_world_social::TradePolicyLikeCpp;
 mod cinematic_adapter;
 mod collection_adapter;
 #[cfg(test)]
@@ -286,7 +284,6 @@ pub use wow_world_creature::PlayerMeleeTickOutcomeLikeCpp;
 pub(in crate::session) use wow_world_creature::RepresentedMeleeDamageBonusLikeCpp;
 #[cfg(test)]
 pub(in crate::session) use wow_world_creature::take_canonical_player_attack_swings_like_cpp;
-mod player_presentation;
 mod player_registry_binding;
 mod player_spell_records;
 pub(crate) use player_spell_records::RepresentedPlayerSkillStateLikeCpp;
@@ -337,9 +334,8 @@ pub(crate) use spell_click_values::RepresentedVehicleSeatChangeRequestLikeCpp;
 #[cfg(test)]
 pub(crate) use spell_click_values::RepresentedVehicleSeatSpellClickRequestLikeCpp;
 mod spell_pet_catalogs;
-mod stand_state_adapter;
 #[cfg(test)]
-pub(crate) use stand_state_adapter::{
+pub(crate) use wow_world_core::session::{
     RepresentedLiveApplicationLikeCpp, RepresentedLiveIntentAppliedLikeCpp,
     RepresentedLiveIntentApplyOutcomeLikeCpp, RepresentedLiveIntentLikeCpp,
     RepresentedStandChannelCancellationBoundary, RepresentedStandStateChangedLikeCpp,
@@ -364,7 +360,6 @@ pub(crate) use state::{hub_support, split_aura_application_mut};
 #[cfg(test)]
 mod support_features;
 mod time_synchronization;
-mod trade_adapter;
 mod void_storage_adapter;
 mod xp_grants;
 

@@ -8,6 +8,7 @@ use crate::handlers::test_support::session_helpers::player_skill_records_loaded;
 use crate::handlers::test_support::session_helpers::{
     is_spell_requiring_spell, session_spell_proc_entry, spells_required_for_spell,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn spell_acquisition_catalog_arc_is_shared_with_session() {
@@ -420,8 +421,8 @@ fn loaded_dependency_spells_apply_learn_skill_before_authority_like_cpp() {
     );
     assert_eq!(known_spells, vec![30, 10]);
     assert_eq!(side_effect_spells, vec![30, 10]);
-    assert_eq!(session.player_skill_value_like_cpp(755), 75);
-    assert_eq!(session.player_skill_max_value_like_cpp(755), 150);
+    assert_eq!(s11::player_skill_value_like_cpp(&session, 755), 75);
+    assert_eq!(s11::player_skill_max_value_like_cpp(&session, 755), 150);
 }
 #[test]
 fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
@@ -454,7 +455,7 @@ fn remove_known_spell_removes_first_rank_learned_skill_like_cpp() {
         "C++ Player::RemoveSpell removes the known first-rank spell itself"
     );
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&755),
+        s11::player_skill_records_like_cpp(&session).get(&755),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 755,
             step: 0,
@@ -520,23 +521,26 @@ fn remove_known_spell_downgrades_to_previous_learned_skill_with_explicit_max_lik
         ]),
         ..Default::default()
     }));
-    session.set_player_skill_records_like_cpp(HashMap::from([(
-        755,
-        RepresentedPlayerSkillLikeCpp {
-            skill_id: 755,
-            step: 2,
-            value: 180,
-            max: 225,
-            profession_slot: 0,
-            state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
-        },
-    )]));
+    s11::set_player_skill_records_like_cpp(
+        &mut session,
+        HashMap::from([(
+            755,
+            RepresentedPlayerSkillLikeCpp {
+                skill_id: 755,
+                step: 2,
+                value: 180,
+                max: 225,
+                profession_slot: 0,
+                state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
+            },
+        )]),
+    );
     set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&755),
+        s11::player_skill_records_like_cpp(&session).get(&755),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 755,
             step: 1,
@@ -572,23 +576,26 @@ fn remove_known_spell_resets_skill_when_previous_learned_skill_missing_like_cpp(
         )]),
         ..Default::default()
     }));
-    session.set_player_skill_records_like_cpp(HashMap::from([(
-        755,
-        RepresentedPlayerSkillLikeCpp {
-            skill_id: 755,
-            step: 2,
-            value: 150,
-            max: 225,
-            profession_slot: 0,
-            state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
-        },
-    )]));
+    s11::set_player_skill_records_like_cpp(
+        &mut session,
+        HashMap::from([(
+            755,
+            RepresentedPlayerSkillLikeCpp {
+                skill_id: 755,
+                step: 2,
+                value: 150,
+                max: 225,
+                profession_slot: 0,
+                state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
+            },
+        )]),
+    );
     set_known_spells(&mut session, vec![20]);
 
     wow_world_spell::remove_known_spell_like_cpp(&mut session, 20);
 
     assert_eq!(
-        session.player_skill_records_like_cpp().get(&755),
+        s11::player_skill_records_like_cpp(&session).get(&755),
         Some(&RepresentedPlayerSkillLikeCpp {
             skill_id: 755,
             step: 0,

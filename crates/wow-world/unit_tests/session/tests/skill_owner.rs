@@ -275,11 +275,9 @@ fn skill_replacement_matches_previous_route_with_malformed_keys_and_tombstones()
                         )
                     };
                     with_owned_player_mut(&session, prepare).unwrap();
-                    let expected_return = session.fixture_replace_player_skill_records_like_cpp(
-                        records.clone(),
+                    let expected_return = crate::handlers::test_support::session_shim_helpers_11::fixture_replace_player_skill_records_like_cpp(&mut session, records.clone(),
                         loaded,
-                        complete,
-                    );
+                        complete,);
                     let expected = with_owned_player(&session, projection);
                     with_owned_player_mut(&session, prepare).unwrap();
                     assert_eq!(
@@ -512,11 +510,11 @@ fn occupied_skill_slot_authority_matches_previous_route_for_active_and_detached_
                         };
                         with_owned_player_mut(&session, prepare).unwrap();
                         let expected_return =
-                            session.fixture_set_player_skill_occupied_slots_like_cpp(slots);
+                            crate::handlers::test_support::session_shim_helpers_11::fixture_set_player_skill_occupied_slots_like_cpp(&mut session, slots);
                         let expected = with_owned_player(&session, projection);
                         with_owned_player_mut(&session, prepare).unwrap();
                         assert_eq!(
-                            session.set_player_skill_occupied_slots_like_cpp(slots),
+                            crate::handlers::test_support::session_shim_helpers_11::set_player_skill_occupied_slots_like_cpp(&mut session, slots),
                             expected_return
                         );
                         assert_eq!(with_owned_player(&session, projection), expected);
@@ -545,7 +543,7 @@ fn occupied_skill_slot_authority_rejects_stale_and_missing_owner() {
         if missing {
             session.core.canonical_map_manager = None;
         }
-        assert!(!session.set_player_skill_occupied_slots_like_cpp(0));
+        assert!(!crate::handlers::test_support::session_shim_helpers_11::set_player_skill_occupied_slots_like_cpp(&mut session, 0));
         assert_eq!(
             manager
                 .lock()

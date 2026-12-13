@@ -190,7 +190,7 @@ async fn auction_place_bid_records_request_after_auctioneer_gate_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_place_bids_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_11::represented_auction_place_bids_like_cpp(&session),
         &[RepresentedAuctionPlaceBidLikeCpp {
             auctioneer,
             auction_id: 1234,
@@ -241,7 +241,7 @@ async fn auction_place_bid_rejects_missing_auctioneer_like_cpp() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(session.represented_auction_place_bids_like_cpp().is_empty());
+    assert!(crate::handlers::test_support::session_shim_helpers_11::represented_auction_place_bids_like_cpp(&session).is_empty());
 }
 
 #[tokio::test]

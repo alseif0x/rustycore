@@ -9,12 +9,10 @@ mod aura;
 mod aura_application;
 mod aura_host;
 mod aura_publication;
-mod cast;
 mod catalog;
 mod cooldown;
 
 mod spell;
 mod spell_click_host;
-mod spell_publication;
 mod spellbook;
 mod spellbook_host;

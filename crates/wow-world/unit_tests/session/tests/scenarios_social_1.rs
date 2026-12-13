@@ -11,6 +11,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, rep_subgroup,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[tokio::test]
 async fn apply_group_subgroup_command_updates_current_group_reference_like_cpp() {
@@ -478,7 +479,7 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
 
     assert!(set_active_trade_partner(&mut session, Some(partner_guid)));
     session.set_represented_trade_item_like_cpp_for_test(2, item_guid);
-    session.set_represented_trade_spell_like_cpp_for_test(7418, Some(item_guid));
+    s11::set_represented_trade_spell_like_cpp_for_test(&mut session, 7418, Some(item_guid));
     session.set_represented_trade_accepted_like_cpp_for_test(true);
     assert_eq!(active_trade_partner(&session), Some(Some(partner_guid)));
     assert!(remove_current_player_from_map(&mut session));
@@ -489,8 +490,11 @@ fn canonical_player_trade_state_follows_active_detached_and_stale_ownership_like
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(session.represented_trade_item_like_cpp(2), Some(item_guid));
-    assert_eq!(session.represented_trade_spell_like_cpp(), 7418);
+    assert_eq!(
+        s11::represented_trade_item_like_cpp(&session, 2),
+        Some(item_guid)
+    );
+    assert_eq!(s11::represented_trade_spell_like_cpp(&session), 7418);
     assert!(session.represented_trade_accepted_like_cpp());
 
     let replacement_partner = ObjectGuid::create_player(1, 5_567);

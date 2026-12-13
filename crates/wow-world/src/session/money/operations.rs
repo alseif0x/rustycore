@@ -22,7 +22,7 @@ impl WorldSession {
                     new_money,
                 },
             );
-        self.drain_represented_quest_objective_progress_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::drain_represented_quest_objective_progress_like_cpp(self)
             .await;
     }
     #[cfg(test)]
@@ -34,7 +34,7 @@ impl WorldSession {
         if !wow_world_inventory::stage_player_money_change_like_cpp(self, old_money, new_money) {
             return;
         }
-        self.drain_represented_quest_objective_progress_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::drain_represented_quest_objective_progress_like_cpp(self)
             .await;
     }
     #[cfg(test)]
@@ -46,7 +46,7 @@ impl WorldSession {
                     change,
                 },
             );
-        self.drain_represented_quest_objective_progress_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::drain_represented_quest_objective_progress_like_cpp(self)
             .await;
     }
 }

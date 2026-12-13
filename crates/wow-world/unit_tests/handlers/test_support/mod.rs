@@ -30,6 +30,7 @@ mod session_helpers_5;
 pub(crate) mod session_melee_helpers;
 pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_10;
+pub(crate) mod session_shim_helpers_11;
 pub(crate) mod session_shim_helpers_2;
 pub(crate) mod session_shim_helpers_3;
 pub(crate) mod session_shim_helpers_4;

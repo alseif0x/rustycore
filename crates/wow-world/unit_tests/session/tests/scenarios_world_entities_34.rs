@@ -6,6 +6,7 @@ mod share_damage;
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 /// C++ `Unit::IsImmunedToDamage` (`Unit.cpp:7318-7336`) checks both the
 /// school-immunity and `IMMUNITY_DAMAGE` registries before the melee hit table.
@@ -287,27 +288,26 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
     apply_session_aura(&mut session, 91_363, player, 30_000, 1).unwrap();
     apply_session_aura(&mut session, 91_364, player, 30_000, 1).unwrap();
     let split_cast_id = ObjectGuid::new(6, 91_364);
-    session
-        .mutate_player_aura_subsystem_like_cpp(|auras| {
-            let split = auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
-                .expect("split aura slot");
-            auras
-                .runtime_application_mut_like_cpp(split)
-                .expect("split aura")
-                .caster_guid = split_target_guid;
-            auras.set_aura_cast_provenance_like_cpp(
-                split,
-                wow_entities::AuraCastProvenanceLikeCpp {
-                    cast_id: split_cast_id,
-                    spell_visual_id: 7_364,
-                    caster_level: None,
-                },
-            );
-        })
-        .unwrap();
+    s11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
+        let split = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
+            .expect("split aura slot");
+        auras
+            .runtime_application_mut_like_cpp(split)
+            .expect("split aura")
+            .caster_guid = split_target_guid;
+        auras.set_aura_cast_provenance_like_cpp(
+            split,
+            wow_entities::AuraCastProvenanceLikeCpp {
+                cast_id: split_cast_id,
+                spell_visual_id: 7_364,
+                caster_level: None,
+            },
+        );
+    })
+    .unwrap();
 
     let config = crate::session::CreatureAggroConfigLikeCpp {
         spell_store: Some(spell_store),
@@ -374,19 +374,18 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
 
     // A missing caster fails the C++ liveness lookup before any percentage is
     // removed from the primary hit.
-    session
-        .mutate_player_aura_subsystem_like_cpp(|auras| {
-            let split = auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
-                .unwrap();
-            auras
-                .runtime_application_mut_like_cpp(split)
-                .unwrap()
-                .caster_guid = test_creature_guid(999_999);
-        })
-        .unwrap();
+    s11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
+        let split = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
+            .unwrap();
+        auras
+            .runtime_application_mut_like_cpp(split)
+            .unwrap()
+            .caster_guid = test_creature_guid(999_999);
+    })
+    .unwrap();
     mut_creature(&mut session, attacker_guid, |creature| {
         creature.ai_ownership_mut().last_swing_ms = 0;
         creature.ai_ownership_mut().swing_timer_ms = 0;
@@ -401,19 +400,18 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
 
     // C++ absorbs the split from the primary hit before testing immunity, then
     // leaves the secondary target unchanged and publishes SPELL_MISS_IMMUNE.
-    session
-        .mutate_player_aura_subsystem_like_cpp(|auras| {
-            let split = auras
-                .runtime_applications_like_cpp()
-                .iter()
-                .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
-                .unwrap();
-            auras
-                .runtime_application_mut_like_cpp(split)
-                .unwrap()
-                .caster_guid = split_target_guid;
-        })
-        .unwrap();
+    s11::mutate_player_aura_subsystem_like_cpp(&mut session, |auras| {
+        let split = auras
+            .runtime_applications_like_cpp()
+            .iter()
+            .find_map(|(slot, aura)| (aura.spell_id == 91_364).then_some(*slot))
+            .unwrap();
+        auras
+            .runtime_application_mut_like_cpp(split)
+            .unwrap()
+            .caster_guid = split_target_guid;
+    })
+    .unwrap();
     split_session.set_spell_store(config.spell_store.as_ref().expect("spell store").clone());
     apply_session_aura(&mut split_session, 91_365, split_target_guid, 30_000, 1).unwrap();
     mut_creature(&mut session, attacker_guid, |creature| {

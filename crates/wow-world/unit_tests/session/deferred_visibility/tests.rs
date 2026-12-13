@@ -116,7 +116,7 @@ impl Fixture {
         ));
         ensure_world_map(&mut session).expect("canonical active viewer");
         session.core.state = SessionState::LoggedIn;
-        session.set_active_player_local_flags_like_cpp(0);
+        crate::handlers::test_support::session_shim_helpers_11::set_active_player_local_flags_like_cpp(&mut session, 0);
         session.register_in_player_registry();
         assert!(
             registry

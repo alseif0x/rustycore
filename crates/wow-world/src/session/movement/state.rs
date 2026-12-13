@@ -5,9 +5,6 @@
 
 use super::*;
 
-#[path = "state/spline_progression.rs"]
-mod spline_progression;
-
 impl WorldSession {
     pub(crate) fn remove_represented_feign_death_if_needed_like_cpp(&mut self) -> bool {
         self.player_aura_application_cx_like_cpp()

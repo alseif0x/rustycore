@@ -12,6 +12,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
@@ -29,7 +30,8 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
         .fixtures
         .auras
         .player_aura_authority_complete_like_cpp = true;
-    assert!(session.set_complete_player_skill_records_like_cpp(
+    assert!(s11::set_complete_player_skill_records_like_cpp(
+        &mut session,
         HashMap::from([(
             95,
             RepresentedPlayerSkillLikeCpp {
@@ -145,7 +147,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
 fn reset_seasonal_removes_older_than_start_and_erases_emptied_bucket_like_cpp() {
     let (mut session, _, _) = make_session();
     seed_seasonal_quest(&mut session, 7, 1001, 99);
-    session.set_seasonal_quest_changed_like_cpp_for_test(true);
+    s11::set_seasonal_quest_changed_like_cpp_for_test(&mut session, true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -158,8 +160,8 @@ fn reset_seasonal_removes_older_than_start_and_erases_emptied_bucket_like_cpp() 
     assert_eq!(outcome.completed_bit_skipped_no_quest_v2_store, 1);
     assert_eq!(outcome.completed_bit_clear_unrepresented, 0);
     assert!(outcome.event_bucket_erased);
-    assert_eq!(session.seasonal_quest_bucket_like_cpp(7), None);
-    assert!(!session.seasonal_quest_changed_like_cpp());
+    assert_eq!(s11::seasonal_quest_bucket_like_cpp(&session, 7), None);
+    assert!(!s11::seasonal_quest_changed_like_cpp(&session));
     assert!(!outcome.seasonal_quest_changed);
 }
 #[test]
@@ -173,7 +175,7 @@ fn reset_seasonal_keeps_equal_and_newer_completions_like_cpp() {
     ])));
     assert!(set_loaded_quest_bit(&mut session, 65));
     assert!(set_loaded_quest_bit(&mut session, 66));
-    session.set_seasonal_quest_changed_like_cpp_for_test(true);
+    s11::set_seasonal_quest_changed_like_cpp_for_test(&mut session, true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -183,9 +185,7 @@ fn reset_seasonal_keeps_equal_and_newer_completions_like_cpp() {
     );
     assert!(outcome.removed_quest_ids.is_empty());
     assert_eq!(outcome.completed_bit_cleared, 0);
-    let bucket = session
-        .seasonal_quest_bucket_like_cpp(7)
-        .expect("bucket kept");
+    let bucket = s11::seasonal_quest_bucket_like_cpp(&session, 7).expect("bucket kept");
     assert_eq!(bucket.get(&1001), Some(&100));
     assert_eq!(bucket.get(&1002), Some(&101));
     assert_eq!(
@@ -194,7 +194,7 @@ fn reset_seasonal_keeps_equal_and_newer_completions_like_cpp() {
             .fixture_represented_quest_completed_bits_snapshot_like_cpp(),
         BTreeSet::from([65, 66])
     );
-    assert!(!session.seasonal_quest_changed_like_cpp());
+    assert!(!s11::seasonal_quest_changed_like_cpp(&session));
 }
 #[test]
 fn reset_seasonal_zero_or_missing_unique_bit_removes_without_inventing_bit_like_cpp() {
@@ -210,7 +210,7 @@ fn reset_seasonal_zero_or_missing_unique_bit_removes_without_inventing_bit_like_
     assert_eq!(outcome.completed_bit_skipped_zero_unique_bit, 2);
     assert_eq!(outcome.completed_bit_skipped_no_quest_v2_store, 0);
     assert_eq!(outcome.completed_bit_clear_unrepresented, 0);
-    assert_eq!(session.seasonal_quest_bucket_like_cpp(7), None);
+    assert_eq!(s11::seasonal_quest_bucket_like_cpp(&session, 7), None);
     assert!(
         session
             .quest_state
@@ -220,7 +220,7 @@ fn reset_seasonal_zero_or_missing_unique_bit_removes_without_inventing_bit_like_
 #[test]
 fn reset_seasonal_missing_event_leaves_changed_false_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_seasonal_quest_changed_like_cpp_for_test(true);
+    s11::set_seasonal_quest_changed_like_cpp_for_test(&mut session, true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -229,14 +229,14 @@ fn reset_seasonal_missing_event_leaves_changed_false_like_cpp() {
         ResetSeasonalQuestStatusReasonLikeCpp::MissingEvent
     );
     assert!(outcome.removed_quest_ids.is_empty());
-    assert!(!session.seasonal_quest_changed_like_cpp());
+    assert!(!s11::seasonal_quest_changed_like_cpp(&session));
     assert!(!outcome.seasonal_quest_changed);
 }
 #[test]
 fn reset_seasonal_preexisting_empty_bucket_is_preserved_like_cpp() {
     let (mut session, _, _) = make_session();
     session.seed_empty_seasonal_event_bucket_like_cpp(7);
-    session.set_seasonal_quest_changed_like_cpp_for_test(true);
+    s11::set_seasonal_quest_changed_like_cpp_for_test(&mut session, true);
 
     let outcome = wow_world_quest::reset_seasonal_quest_status_like_cpp(&mut session, 7, 100);
 
@@ -245,8 +245,8 @@ fn reset_seasonal_preexisting_empty_bucket_is_preserved_like_cpp() {
         ResetSeasonalQuestStatusReasonLikeCpp::EmptyEvent
     );
     assert!(outcome.removed_quest_ids.is_empty());
-    assert!(session.seasonal_quest_bucket_like_cpp(7).is_some());
-    assert!(!session.seasonal_quest_changed_like_cpp());
+    assert!(s11::seasonal_quest_bucket_like_cpp(&session, 7).is_some());
+    assert!(!s11::seasonal_quest_changed_like_cpp(&session));
 }
 #[tokio::test]
 async fn reset_seasonal_command_processing_drains_session_command_like_cpp() {
@@ -268,9 +268,7 @@ async fn reset_seasonal_command_processing_drains_session_command_like_cpp() {
         .await;
 
     assert!(session.core.drain_session_commands().is_empty());
-    let bucket = session
-        .seasonal_quest_bucket_like_cpp(7)
-        .expect("bucket kept");
+    let bucket = s11::seasonal_quest_bucket_like_cpp(&session, 7).expect("bucket kept");
     assert_eq!(bucket.get(&1001), None);
     assert_eq!(bucket.get(&1002), Some(&100));
 }

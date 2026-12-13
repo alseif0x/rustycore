@@ -265,8 +265,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
             .is_empty()
     );
     assert!(
-        session
-            .represented_talent_respec_visual_spell_casts_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::represented_talent_respec_visual_spell_casts_like_cpp(&session)
             .is_empty(),
         "C++ returns before the 14867 visual cast when ResetTalents fails"
     );
@@ -351,8 +350,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
             .is_empty()
     );
     assert!(
-        session
-            .represented_talent_respec_visual_spell_casts_like_cpp()
+        crate::handlers::test_support::session_shim_helpers_11::represented_talent_respec_visual_spell_casts_like_cpp(&session)
             .is_empty()
     );
 

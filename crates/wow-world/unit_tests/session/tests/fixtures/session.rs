@@ -7,6 +7,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     session_player_pos, set_give_player_xp_dispatcher,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 pub(in crate::session::tests) const BATTLEGROUND_AB_LIKE_CPP: u32 = 3;
 pub(in crate::session::tests) const XP_HOOK_DOUBLE_PLAYER_COUNTER: i64 = 0xE1D0;
@@ -72,7 +73,8 @@ pub(in crate::session::tests) fn make_session() -> (
         send_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    session.set_active_player_local_flags_like_cpp(
+    s11::set_active_player_local_flags_like_cpp(
+        &mut session,
         PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME_LIKE_CPP,
     );
 

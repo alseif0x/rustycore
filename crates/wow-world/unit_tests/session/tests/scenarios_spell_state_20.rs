@@ -58,8 +58,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         .entry(90)
         .or_default()
         .insert(100);
-    assert!(session.set_complete_player_skill_records_like_cpp(
-        HashMap::from([
+    assert!(crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, HashMap::from([
             (
                 333,
                 RepresentedPlayerSkillLikeCpp {
@@ -83,10 +82,9 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
                 },
             ),
         ]),
-        2,
-    ));
+        2,));
     assert!(
-        !session.set_player_skill_occupied_slots_like_cpp(3),
+        !crate::handlers::test_support::session_shim_helpers_11::set_player_skill_occupied_slots_like_cpp(&mut session, 3),
         "a complete snapshot cannot hide an occupied SkillLine identity"
     );
     assert_eq!(
@@ -97,7 +95,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
         ),
         Err(SpellAcquisitionSnapshotAdapterErrorLikeCpp::MissingSkillSlotOccupancy)
     );
-    assert!(session.set_player_skill_occupied_slots_like_cpp(2));
+    assert!(crate::handlers::test_support::session_shim_helpers_11::set_player_skill_occupied_slots_like_cpp(&mut session, 2));
     assert_eq!(
         session.spell_acquisition_snapshot_like_cpp(
             PlayerAcquisitionLifecycleLikeCpp::InWorld,

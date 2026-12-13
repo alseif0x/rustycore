@@ -11,6 +11,7 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     player_move_speed, rep_npc_can_interact_with,
 };
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn represented_run_speed_minimum_speed_floor_applies_after_slow_like_cpp() {
@@ -287,7 +288,10 @@ fn represented_mount_capability_uses_login_zone_area_fallback_like_cpp() {
     let (mut session, _, _) = make_session();
     session.core.current_map_id = 571;
     install_canonical_player_owner_for_test(&mut session, 571, 0);
-    session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
+    s11::set_player_skill_values_like_cpp(
+        &mut session,
+        HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]),
+    );
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
         wow_data::AreaTableEntry {
             id: 1519,

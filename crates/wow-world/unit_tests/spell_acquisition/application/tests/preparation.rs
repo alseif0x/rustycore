@@ -232,9 +232,18 @@ fn deleted_skill_tombstone_is_retained_only_in_runtime_after_save() {
         !crate::handlers::test_support::session_helpers::skill_non_durable_tombstones(&session)
             .contains(&95)
     );
-    assert_eq!(session.player_skill_records_like_cpp()[&95].value, 1);
     assert_eq!(
-        session.player_skill_records_like_cpp()[&95].state,
+        crate::handlers::test_support::session_shim_helpers_11::player_skill_records_like_cpp(
+            &session
+        )[&95]
+            .value,
+        1
+    );
+    assert_eq!(
+        crate::handlers::test_support::session_shim_helpers_11::player_skill_records_like_cpp(
+            &session
+        )[&95]
+            .state,
         crate::session::RepresentedPlayerSkillStateLikeCpp::Changed
     );
 }

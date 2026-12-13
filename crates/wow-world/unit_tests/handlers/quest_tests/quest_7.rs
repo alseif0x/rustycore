@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_11::set_player_skill_values_like_cpp as set_skills;
 
 #[test]
 fn quest_status_projection_persists_only_nonzero_storage_objectives_like_cpp() {
@@ -808,8 +809,7 @@ fn can_take_quest_skill_blocks_when_skill_below_required_like_cpp() {
 
     let (mut session, _send_rx) = make_session();
     // Jugador con skill 1000 en valor 299 — por debajo del requisito.
-    session
-        .set_player_skill_values_like_cpp(std::collections::HashMap::from([(skill_id, 299_u16)]));
+    set_skills(&mut session, HashMap::from([(skill_id, 299_u16)]));
 
     let mut quest = quest_template(9940u32);
     quest.required_skill_id = u32::from(skill_id);
@@ -828,8 +828,7 @@ fn can_take_quest_skill_allows_when_skill_at_or_above_required_like_cpp() {
 
     let (mut session, _send_rx) = make_session();
     // Jugador con skill 1000 exactamente en 300.
-    session
-        .set_player_skill_values_like_cpp(std::collections::HashMap::from([(skill_id, 300_u16)]));
+    set_skills(&mut session, HashMap::from([(skill_id, 300_u16)]));
 
     let mut quest = quest_template(9941u32);
     quest.required_skill_id = u32::from(skill_id);

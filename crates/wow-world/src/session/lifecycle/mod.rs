@@ -13,7 +13,6 @@ mod cleanup;
 mod finalization;
 mod lifecycle_host;
 mod login;
-mod logout;
 mod persistence;
 pub use persistence::PlayerSaveOutcomeLikeCpp;
 mod pet_load;

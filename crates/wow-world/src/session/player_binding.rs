@@ -102,7 +102,7 @@ impl WorldSession {
                 .is_some();
             #[cfg(test)]
             if !_canonical && self.core.player_handle_like_cpp.is_none() {
-                let _ = self.mutate_player_aura_subsystem_like_cpp(|auras| {
+                let _ = crate::handlers::test_support::session_shim_helpers_11::mutate_player_aura_subsystem_like_cpp(self, |auras| {
                     auras.clear_runtime_applications_like_cpp();
                     auras.reset_player_aura_source_authority_like_cpp();
                 });

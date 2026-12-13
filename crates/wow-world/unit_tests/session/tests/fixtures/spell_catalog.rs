@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 pub(in crate::session::tests) fn prepare_remove_spell_skill_range_fixture_like_cpp(
     session: &mut WorldSession,
@@ -42,16 +43,19 @@ pub(in crate::session::tests) fn prepare_remove_spell_skill_range_fixture_like_c
         ),
     ));
     session.set_skill_tiers_store(Arc::new(skill_tiers_store));
-    session.set_player_skill_records_like_cpp(HashMap::from([(
-        skill_id,
-        RepresentedPlayerSkillLikeCpp {
+    s11::set_player_skill_records_like_cpp(
+        session,
+        HashMap::from([(
             skill_id,
-            step: 3,
-            value: skill_value,
-            max: skill_max,
-            profession_slot: 0,
-            state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
-        },
-    )]));
+            RepresentedPlayerSkillLikeCpp {
+                skill_id,
+                step: 3,
+                value: skill_value,
+                max: skill_max,
+                profession_slot: 0,
+                state: RepresentedPlayerSkillStateLikeCpp::Unchanged,
+            },
+        )]),
+    );
     set_known_spells(session, vec![20]);
 }
