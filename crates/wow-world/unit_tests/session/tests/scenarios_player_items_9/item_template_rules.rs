@@ -1,5 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::set_import_price_stores;
+use crate::handlers::test_support::session_helpers::{item_buy_price, item_sell_price};
 
 #[test]
 fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {
@@ -295,15 +296,15 @@ fn item_buy_and_sell_price_follow_contrasted_cpp_standard_price_shape() {
     );
 
     assert_eq!(
-        session.item_buy_price_like_cpp(200, ItemQuality::Rare as u32, 10),
+        item_buy_price(&session, 200, ItemQuality::Rare as u32, 10),
         Some((4500, false))
     );
     assert_eq!(
-        session.item_sell_price_like_cpp(200, ItemQuality::Rare as u32, 10),
+        item_sell_price(&session, 200, ItemQuality::Rare as u32, 10),
         Some(77)
     );
     assert_eq!(
-        session.item_buy_price_like_cpp(201, ItemQuality::Rare as u32, 10),
+        item_buy_price(&session, 201, ItemQuality::Rare as u32, 10),
         Some((3500, false))
     );
     assert_eq!(

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::creature_spawn_catalogs;
 
 fn spell_go_cast_rows(packets: &[Vec<u8>]) -> Vec<(i32, ObjectGuid)> {
@@ -667,10 +668,14 @@ async fn wisp_recast_preserves_negative_transform_priority_and_display() {
     cast_selected(&mut fixture, WISP, None).await;
     outgoing(&fixture);
     super::selected_metadata::move_player_to_difficulty(&mut fixture, 0);
-    fixture
-        .session
-        .apply_aura(NEGATIVE_TRANSFORM, fixture.player, 0, 0x0010)
-        .expect("apply negative transform");
+    apply_session_aura(
+        &mut fixture.session,
+        NEGATIVE_TRANSFORM,
+        fixture.player,
+        0,
+        0x0010,
+    )
+    .expect("apply negative transform");
     outgoing(&fixture);
     let (initial_wisp_slot, negative_slot, initial_provenance) = {
         let manager = fixture.canonical.lock().expect("canonical manager");

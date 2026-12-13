@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_session_player_health;
 
 pub(in crate::session::tests) fn send_new_item_plan(
     delivery: SendNewItemDelivery,
@@ -237,7 +238,7 @@ pub(in crate::session::tests) fn configure_self_resurrect_canonical_player_like_
         80,
         0,
     ));
-    session.set_player_health_like_cpp(health, max_health);
+    set_session_player_health(session, health, max_health);
     let _ = ensure_world_map(session);
     session
         .mutate_canonical_player_like_cpp(|player| {

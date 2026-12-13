@@ -379,7 +379,7 @@ async fn push_quest_to_party_grouped_receiver_low_level_emits_low_level_pair_lik
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_player_level_like_cpp(4);
+    set_player_level(&mut receiver_session, 4);
     receiver_session.sync_player_registry_state_like_cpp();
 
     run_push_quest_to_party(&mut session, shared_quest_id).await;
@@ -432,7 +432,7 @@ async fn push_quest_to_party_grouped_receiver_high_level_emits_high_level_pair_l
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_player_level_like_cpp(80);
+    set_player_level(&mut receiver_session, 80);
     receiver_session.sync_player_registry_state_like_cpp();
 
     run_push_quest_to_party(&mut session, shared_quest_id).await;
@@ -485,7 +485,7 @@ async fn push_quest_to_party_receiver_max_level_zero_does_not_block_high_level_l
     add_active_quest(&mut session, shared_quest_id);
     let (_player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_player_level_like_cpp(80);
+    set_player_level(&mut receiver_session, 80);
     receiver_session.sync_player_registry_state_like_cpp();
 
     run_push_quest_to_party(&mut session, shared_quest_id).await;

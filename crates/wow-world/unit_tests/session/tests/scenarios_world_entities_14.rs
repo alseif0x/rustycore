@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    set_player_faction_template, set_player_level,
+};
 use rand::seq::SliceRandom;
 
 #[test]
@@ -109,7 +112,7 @@ fn gameobject_use_new_flag_drop_returns_owner_flag_on_defender_interact_like_cpp
         gameobject_guid,
         owner_guid,
     );
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     record_go_faction_template(&mut session, owner_guid, 2);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
@@ -941,7 +944,7 @@ fn gameobject_use_meeting_stone_checks_content_tuning_levels_like_cpp() {
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 23);
     session.set_player_guid(Some(player_guid));
-    session.set_player_level_like_cpp(19);
+    set_player_level(&mut session, 19);
     crate::session::hub_mut(&mut session).set_selection_guid_like_cpp(Some(target_guid));
     session.set_content_tuning_store(Arc::new(ContentTuningStore::from_entries([
         wow_data::progression_rewards::ContentTuningEntry {
@@ -1002,7 +1005,7 @@ fn gameobject_use_meeting_stone_checks_content_tuning_levels_like_cpp() {
     session
         .world_entities
         .clear_represented_gameobject_use_effects_for_test_like_cpp();
-    session.set_player_level_like_cpp(20);
+    set_player_level(&mut session, 20);
     assert!(
         wow_world_entities::use_represented_gameobject_meeting_stone_like_cpp(
             &mut session,

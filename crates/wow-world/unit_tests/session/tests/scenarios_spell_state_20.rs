@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
+use crate::handlers::test_support::session_helpers::{
+    acct_heirloom_bonus, acct_heirloom_rows, rep_bpet_active_level_criteria,
+    rep_bpet_level_criteria, set_player_level, set_rep_bpet_xp_per_level,
+};
 
 #[test]
 fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
@@ -17,7 +21,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
     let (mut session, _, _) = make_session();
     session.fixtures.identity.player_race = 1;
     session.set_player_class_like_cpp(1);
-    session.set_player_level_like_cpp(40);
+    set_player_level(&mut session, 40);
     assert!(set_complete_spell_rows(
         &mut session,
         [
@@ -527,11 +531,8 @@ async fn spell_upgrade_heirloom_effect_uses_metadata_like_cpp() {
     .await
     .expect("represented upgrade-heirloom spell row should execute");
 
-    assert_eq!(
-        session.account_heirloom_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 202);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 202);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| player.heirloom_flags_like_cpp().to_vec())
@@ -548,8 +549,8 @@ async fn battle_pet_grant_experience_spell_effect_levels_without_active_criteria
     let (mut session, _, send_rx) = make_session();
     let pet_guid = ObjectGuid::create_global(HighGuid::BattlePet, 0, 0x194);
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 24, 100);
 
     add_rep_bpet_packet_info(
         &mut session,
@@ -596,17 +597,13 @@ async fn battle_pet_grant_experience_spell_effect_levels_without_active_criteria
     assert_eq!(pet.power, 126);
     assert_eq!(pet.speed, 81);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[RepresentedBattlePetLevelCriteriaLikeCpp {
             species: 11,
             level: 24
         }]
     );
-    assert!(
-        session
-            .represented_battle_pet_active_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_active_level_criteria(&session).is_empty());
 
     let packets = drain_server_packet_bytes(&send_rx);
     assert_eq!(packets.len(), 1);
@@ -641,8 +638,8 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
 
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(24, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 24, 100);
     add_rep_bpet_packet_info(
         &mut session,
         pet_guid,
@@ -721,17 +718,13 @@ async fn spell_effect_grant_battle_pet_experience_uses_unit_companion_guid_like_
     assert_eq!(pet.health, 1180);
     assert_eq!(pet.max_health, 1180);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[RepresentedBattlePetLevelCriteriaLikeCpp {
             species: 11,
             level: 24
         }]
     );
-    assert!(
-        session
-            .represented_battle_pet_active_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_active_level_criteria(&session).is_empty());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::SpellGo, ServerOpcodes::BattlePetUpdates,]

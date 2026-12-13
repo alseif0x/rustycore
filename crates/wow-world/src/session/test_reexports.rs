@@ -22,7 +22,6 @@ pub(crate) use wow_data::spell_click::{
     SPELL_CLICK_USER_PARTY_LIKE_CPP, SPELL_CLICK_USER_RAID_LIKE_CPP,
 };
 pub(crate) use wow_data::{SPELL_AREA_FLAG_AUTOCAST_LIKE_CPP, SpellAreaLikeCpp};
-pub(crate) use wow_entities::MAX_POWERS_PER_CLASS;
 pub(crate) use wow_entities::PlayerVoidStorageItemLikeCpp as RepresentedVoidStorageItemLikeCpp;
 pub(crate) use wow_packet::packets::spell::SpellTargetData;
 pub(crate) use wow_world_application::{
@@ -40,8 +39,7 @@ pub(crate) use wow_world_core::session::{
     RepresentedGetReactionInputLikeCpp, ReputationGainSourceLikeCpp, game_time_ms_like_cpp,
     movement_protocol::{MoveTeleportAckActionLikeCpp, TELE_TO_SEAMLESS_LIKE_CPP},
     persistence_capabilities::{
-        CharacterPowerSnapshotLikeCpp, PlayerSaveToDbSnapshotLikeCpp,
-        character_power_snapshot_values_like_cpp, empty_character_power_snapshot_like_cpp,
+        PlayerSaveToDbSnapshotLikeCpp, empty_character_power_snapshot_like_cpp,
         loaded_character_power_snapshot_like_cpp,
     },
 };

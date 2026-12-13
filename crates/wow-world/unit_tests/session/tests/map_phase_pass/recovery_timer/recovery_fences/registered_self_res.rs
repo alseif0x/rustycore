@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::session_player_health;
 use std::sync::Arc;
 use wow_constants::ServerOpcodes;
 use wow_data::spell_db2::{
@@ -501,7 +502,7 @@ async fn registered_self_res_missing_reagent_rejects_before_go_and_consumes_list
             .with_owned_player_like_cpp(|player| player.self_res_spells().is_empty())
             .unwrap()
     );
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
 }
 
 #[tokio::test]
@@ -543,7 +544,7 @@ async fn registered_self_res_active_cooldown_rejects_before_effect_and_consumpti
         wow_constants::SpellCastResult::NotReady as i32
     );
     assert_eq!(save.character_save_count(), 0);
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
     assert!(
         session
             .with_owned_player_like_cpp(|player| {
@@ -572,7 +573,7 @@ async fn registered_self_res_without_a_corpse_keeps_cost_and_cooldown_dirty_with
     assert_eq!(save.character_save_count(), 0);
     assert!(corpse.deletes.lock().unwrap().is_empty());
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 20);
+    assert_eq!(session_player_health(&session), 20);
     assert!(
         session
             .with_owned_player_like_cpp(|player| {

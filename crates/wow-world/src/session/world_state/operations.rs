@@ -5,6 +5,16 @@
 
 use super::*;
 
+#[cfg(test)]
+pub(crate) fn set_area_trigger_script_dispatcher_for_test(
+    session: &mut WorldSession,
+    dispatcher: AreaTriggerScriptDispatcherLikeCpp,
+) {
+    session
+        .view
+        .set_area_trigger_script_dispatcher_like_cpp(dispatcher);
+}
+
 impl WorldSession {
     pub(crate) fn dispatch_area_trigger_script_like_cpp(
         &mut self,
@@ -74,7 +84,3 @@ impl crate::session::state::SessionWorldView {
         self.area_trigger_script_dispatcher_like_cpp = Some(dispatcher);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/world_state/operations/f3_shims.rs"]
-mod f3_shims;

@@ -4,6 +4,9 @@
 
 #![cfg(test)]
 
+use super::session_helpers::{
+    bpet_modify_name_durable, item_guid_gen_for_bridge, item_valuation_catalogs,
+};
 use std::sync::Arc;
 
 use tracing::warn;
@@ -117,7 +120,7 @@ pub(crate) async fn open_go_chest(
         .map(|row| (row.min_money, row.max_money))
         .unwrap_or((0, 0));
     let generators = session.id_generators_for_test_like_cpp();
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::open_represented_gameobject_chest_with_template_money_like_cpp(
         session,
         generators.item.as_ref(),
@@ -217,14 +220,14 @@ pub(crate) async fn handle_battle_pet_modify_name(
     };
 
     let timestamp = i64::try_from(GameTime::now().as_secs()).unwrap_or(i64::MAX);
-    let _ = session
-        .battle_pet_modify_name_durable_like_cpp(
-            request.pet_guid,
-            request.name,
-            request.declined_names,
-            timestamp,
-        )
-        .await;
+    let _ = bpet_modify_name_durable(
+        session,
+        request.pet_guid,
+        request.name,
+        request.declined_names,
+        timestamp,
+    )
+    .await;
 }
 
 async fn dispatch_registered_npc_handler(
@@ -371,7 +374,7 @@ pub(crate) fn on_loot_opened(
     player_guid: ObjectGuid,
     response: LootResponse,
 ) {
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::represented_on_loot_opened_with_catalogs_like_cpp(
         session,
         &item_valuation,
@@ -386,7 +389,7 @@ pub(crate) async fn store_direct_loot_item(
     loot_entry: &LootEntry,
     dungeon_encounter_id: u32,
 ) -> bool {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return false;
     };
     wow_world_loot_ops::store_direct_loot_item_with_generator_like_cpp(
@@ -405,7 +408,7 @@ pub(crate) async fn store_direct_disenchant_batch(
     claim: Option<&LootClaimLease>,
     claim_commit_context: Option<LootItemClaimCommitContextLikeCpp>,
 ) -> bool {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return false;
     };
     wow_world_loot_ops::store_direct_disenchant_batch_with_generator_like_cpp(
@@ -425,7 +428,7 @@ pub(crate) async fn open_fishing_hole(
     gameobject_entry: u32,
     loot_id: u32,
 ) {
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::open_represented_fishing_hole_with_catalogs_like_cpp(
         session,
         &item_valuation,
@@ -442,7 +445,7 @@ pub(crate) async fn open_fishing_node_loot(
     area_id: u32,
     junk: bool,
 ) {
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::open_represented_fishing_node_loot_with_catalogs_like_cpp(
         session,
         &item_valuation,
@@ -459,7 +462,7 @@ pub(crate) async fn open_gathering_node(
     gameobject_entry: u32,
     source: GatheringNodeUseSource,
 ) {
-    let item_valuation = session.item_valuation_catalogs_for_test_like_cpp();
+    let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::open_represented_gathering_node_with_catalogs_like_cpp(
         session,
         &item_valuation,

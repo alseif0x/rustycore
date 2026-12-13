@@ -5,15 +5,8 @@
 //! Relocated under #1233; canonical state, phase order and public paths are unchanged.
 
 #[cfg(test)]
-use super::RepresentedWargameInviteAcceptanceLikeCpp;
-
-#[cfg(test)]
 pub(crate) use wow_world_core::session::RepresentedBattlegroundQueueTypeIdLikeCpp;
 #[cfg(test)]
 pub(crate) use wow_world_core::session::{
     RepresentedBattlemasterHelloLikeCpp, RepresentedBattlemasterJoinSkirmishLikeCpp,
 };
-
-#[cfg(test)]
-#[path = "../../unit_tests/session/battleground_adapter/f3_shims.rs"]
-mod f3_shims;

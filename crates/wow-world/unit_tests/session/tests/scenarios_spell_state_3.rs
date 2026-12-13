@@ -5,6 +5,12 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    check_spell_group_stack_rules, is_spell_member_of_spell_group, model_for_totem,
+    pet_default_spells_entry, pet_family_spells, pet_levelup_spell_list,
+    same_effect_stack_rule_aura_types, session_pet_aura, set_of_spells_in_spell_group,
+    spell_group_spell_map_bounds, spell_group_stack_rule, spell_spell_group_map_bounds,
+};
+use crate::handlers::test_support::session_helpers::{
     set_pet_default_spell_store, set_pet_family_spell_store, set_pet_levelup_spell_store,
 };
 
@@ -492,18 +498,10 @@ fn remove_known_spell_downgrades_learned_skill_without_race_class_info_to_zero_l
 fn spell_group_queries_return_empty_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.spell_spell_group_map_bounds_like_cpp(10).is_empty());
-    assert!(
-        session
-            .spell_group_spell_map_bounds_like_cpp(1001)
-            .is_empty()
-    );
-    assert!(!session.is_spell_member_of_spell_group_like_cpp(10, 1001));
-    assert!(
-        session
-            .set_of_spells_in_spell_group_like_cpp(1001)
-            .is_empty()
-    );
+    assert!(spell_spell_group_map_bounds(&session, 10).is_empty());
+    assert!(spell_group_spell_map_bounds(&session, 1001).is_empty());
+    assert!(!is_spell_member_of_spell_group(&session, 10, 1001));
+    assert!(set_of_spells_in_spell_group(&session, 1001).is_empty());
 }
 #[test]
 fn spell_group_queries_expand_nested_and_normalize_ranks_like_cpp() {
@@ -519,36 +517,26 @@ fn spell_group_queries_expand_nested_and_normalize_ranks_like_cpp() {
         ),
     ));
 
+    assert_eq!(spell_group_spell_map_bounds(&session, 1001), &[10, -1002]);
     assert_eq!(
-        session.spell_group_spell_map_bounds_like_cpp(1001),
-        &[10, -1002]
-    );
-    assert_eq!(
-        session.set_of_spells_in_spell_group_like_cpp(1001),
+        set_of_spells_in_spell_group(&session, 1001),
         BTreeSet::from([10, 20])
     );
-    assert_eq!(
-        session.spell_spell_group_map_bounds_like_cpp(25),
-        &[1001, 1002]
-    );
-    assert!(session.is_spell_member_of_spell_group_like_cpp(25, 1002));
-    assert!(!session.is_spell_member_of_spell_group_like_cpp(10, 1002));
+    assert_eq!(spell_spell_group_map_bounds(&session, 25), &[1001, 1002]);
+    assert!(is_spell_member_of_spell_group(&session, 25, 1002));
+    assert!(!is_spell_member_of_spell_group(&session, 10, 1002));
 }
 #[test]
 fn spell_group_stack_rule_queries_default_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
     assert_eq!(
-        session.spell_group_stack_rule_like_cpp(1001),
+        spell_group_stack_rule(&session, 1001),
         wow_data::SpellGroupStackRuleLikeCpp::Default
     );
-    assert!(
-        session
-            .same_effect_stack_rule_aura_types_like_cpp(1002)
-            .is_none()
-    );
+    assert!(same_effect_stack_rule_aura_types(&session, 1002).is_none());
     assert_eq!(
-        session.check_spell_group_stack_rules_like_cpp(10, 20),
+        check_spell_group_stack_rules(&session, 10, 20),
         wow_data::SpellGroupStackRuleLikeCpp::Default
     );
 }
@@ -561,15 +549,15 @@ fn spell_group_stack_rule_queries_match_store_like_cpp() {
     session.set_spell_group_stack_rule_store(stack_rules);
 
     assert_eq!(
-        session.spell_group_stack_rule_like_cpp(1001),
+        spell_group_stack_rule(&session, 1001),
         wow_data::SpellGroupStackRuleLikeCpp::ExclusiveHighest
     );
     assert_eq!(
-        session.same_effect_stack_rule_aura_types_like_cpp(1002),
+        same_effect_stack_rule_aura_types(&session, 1002),
         Some(&BTreeSet::from([31]))
     );
     assert_eq!(
-        session.check_spell_group_stack_rules_like_cpp(10, 20),
+        check_spell_group_stack_rules(&session, 10, 20),
         wow_data::SpellGroupStackRuleLikeCpp::ExclusiveHighest
     );
 }
@@ -606,7 +594,7 @@ fn spell_linked_queries_preserve_signed_effect_order_like_cpp() {
 fn spell_totem_model_queries_return_zero_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert_eq!(session.model_for_totem_like_cpp(50, 2), 0);
+    assert_eq!(model_for_totem(&session, 50, 2), 0);
 }
 #[test]
 fn spell_totem_model_queries_match_spell_and_race_like_cpp() {
@@ -617,31 +605,31 @@ fn spell_totem_model_queries_match_spell_and_race_like_cpp() {
     );
 
     assert_eq!(
-        session.model_for_totem_like_cpp(50, 2),
+        model_for_totem(&session, 50, 2),
         2000,
         "C++ std::map assignment exposes the last valid duplicate row"
     );
-    assert_eq!(session.model_for_totem_like_cpp(50, 8), 3000);
-    assert_eq!(session.model_for_totem_like_cpp(50, 3), 0);
-    assert_eq!(session.model_for_totem_like_cpp(51, 2), 0);
+    assert_eq!(model_for_totem(&session, 50, 8), 3000);
+    assert_eq!(model_for_totem(&session, 50, 3), 0);
+    assert_eq!(model_for_totem(&session, 51, 2), 0);
 }
 #[test]
 fn spell_pet_aura_query_returns_none_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.pet_aura_like_cpp(77, 2).is_none());
+    assert!(session_pet_aura(&session, 77, 2).is_none());
 }
 #[test]
 fn spell_pet_aura_query_matches_spell_effect_key_like_cpp() {
     let (mut session, _, _) = make_session();
     session.set_spell_pet_aura_store(Arc::new(test_spell_pet_aura_store_like_cpp()));
 
-    let aura = session.pet_aura_like_cpp(77, 2).expect("pet aura");
+    let aura = session_pet_aura(&session, 77, 2).expect("pet aura");
     assert!(aura.remove_on_change_pet);
     assert_eq!(aura.damage, 35);
     assert_eq!(aura.aura_for_pet_entry_like_cpp(501), 901);
     assert_eq!(aura.aura_for_pet_entry_like_cpp(502), 900);
-    assert!(session.pet_aura_like_cpp(77, 3).is_none());
+    assert!(session_pet_aura(&session, 77, 3).is_none());
 }
 #[test]
 fn spell_area_queries_return_empty_without_store_like_cpp() {
@@ -825,7 +813,7 @@ fn spell_learn_spell_queries_match_loaded_multimap_like_cpp() {
 fn pet_levelup_spell_list_returns_none_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.pet_levelup_spell_list_like_cpp(44).is_none());
+    assert!(pet_levelup_spell_list(&session, 44).is_none());
 }
 #[test]
 fn pet_levelup_spell_list_matches_family_multimap_like_cpp() {
@@ -835,20 +823,18 @@ fn pet_levelup_spell_list_matches_family_multimap_like_cpp() {
         Arc::new(test_pet_levelup_spell_store_like_cpp()),
     );
 
-    let spells = session
-        .pet_levelup_spell_list_like_cpp(44)
-        .expect("pet levelup spell list");
+    let spells = pet_levelup_spell_list(&session, 44).expect("pet levelup spell list");
     assert_eq!(
         spells.iter().collect::<Vec<_>>(),
         vec![(10, 701), (20, 700)]
     );
-    assert!(session.pet_levelup_spell_list_like_cpp(45).is_none());
+    assert!(pet_levelup_spell_list(&session, 45).is_none());
 }
 #[test]
 fn pet_default_spells_entry_returns_none_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.pet_default_spells_entry_like_cpp(500).is_none());
+    assert!(pet_default_spells_entry(&session, 500).is_none());
 }
 #[test]
 fn pet_default_spells_entry_matches_template_spells_like_cpp() {
@@ -858,17 +844,15 @@ fn pet_default_spells_entry_matches_template_spells_like_cpp() {
         Arc::new(test_pet_default_spell_store_like_cpp()),
     );
 
-    let entry = session
-        .pet_default_spells_entry_like_cpp(500)
-        .expect("pet default spells entry");
+    let entry = pet_default_spells_entry(&session, 500).expect("pet default spells entry");
     assert_eq!(entry.spellid, [10, 0, 11, 0]);
-    assert!(session.pet_default_spells_entry_like_cpp(501).is_none());
+    assert!(pet_default_spells_entry(&session, 501).is_none());
 }
 #[test]
 fn pet_family_spells_return_none_without_store_like_cpp() {
     let (session, _, _) = make_session();
 
-    assert!(session.pet_family_spells_like_cpp(44).is_none());
+    assert!(pet_family_spells(&session, 44).is_none());
 }
 #[test]
 fn pet_family_spells_match_passive_family_store_like_cpp() {
@@ -878,6 +862,6 @@ fn pet_family_spells_match_passive_family_store_like_cpp() {
         Arc::new(test_pet_family_spell_store_like_cpp()),
     );
 
-    assert_eq!(session.pet_family_spells_like_cpp(44), Some(vec![800]));
-    assert!(session.pet_family_spells_like_cpp(45).is_none());
+    assert_eq!(pet_family_spells(&session, 44), Some(vec![800]));
+    assert!(pet_family_spells(&session, 45).is_none());
 }

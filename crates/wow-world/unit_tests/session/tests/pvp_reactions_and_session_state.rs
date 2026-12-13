@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{acct_toy_rows, set_player_faction_template};
 use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, install_session_realm_send_write_fence, rep_seer_guid,
     reputation_mgr_mut, wait_instance_send_before_realm_send,
@@ -198,7 +199,7 @@ fn toy_clear_fanfare_clears_known_toy_only_like_cpp() {
     assert!(!crate::session::hub_mut(&mut session).toy_clear_fanfare_like_cpp(40_000));
 
     assert_eq!(
-        session.account_toy_rows_like_cpp(),
+        acct_toy_rows(&session),
         vec![(30_000, true, false), (30_001, false, true)]
     );
 }
@@ -208,17 +209,11 @@ fn toy_set_favorite_toggles_known_toy_only_like_cpp() {
     session.load_represented_account_toys_like_cpp([(30_000, false, true)]);
 
     assert!(crate::session::hub_mut(&mut session).toy_set_favorite_like_cpp(30_000, true));
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(30_000, true, true)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(30_000, true, true)]);
 
     assert!(crate::session::hub_mut(&mut session).toy_set_favorite_like_cpp(30_000, false));
     assert!(!crate::session::hub_mut(&mut session).toy_set_favorite_like_cpp(40_000, true));
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(30_000, false, true)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(30_000, false, true)]);
 }
 #[test]
 fn player_is_possessing_requires_possessed_charmed_unit_like_cpp() {
@@ -412,7 +407,7 @@ fn player_registry_relation_snapshot_syncs_from_session_and_canonical_like_cpp()
     session.fixtures.identity.player_name = Some("RelationSnapshot".into());
     session.fixtures.movement.player_position = Some(Position::new(10.0, 10.0, 0.0, 0.0));
     session.core.current_map_id = 571;
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     session.set_player_registry(Arc::clone(&player_registry));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);

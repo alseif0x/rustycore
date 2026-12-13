@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    area_spirit_healer_guid, set_area_spirit_healer_guid,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
 
@@ -44,7 +47,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
 
     assert!(session.set_represented_resurrection_request_like_cpp(request));
     session.add_represented_self_res_spell_like_cpp(21169);
-    assert!(session.set_area_spirit_healer_guid_like_cpp(healer_guid));
+    assert!(set_area_spirit_healer_guid(&mut session, healer_guid));
     assert!(
         session
             .with_owned_player_mut_like_cpp(|player| {
@@ -83,10 +86,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
     );
     assert!(session.represented_resurrection_requested_by_like_cpp(resurrecter));
     assert!(has_self_res_spell(&session, 21169));
-    assert_eq!(
-        session.area_spirit_healer_guid_like_cpp(),
-        Some(healer_guid)
-    );
+    assert_eq!(area_spirit_healer_guid(&session), Some(healer_guid));
 
     let replacement_resurrecter = ObjectGuid::create_player(1, 5_579);
     let replacement_healer = test_creature_guid(579);
@@ -119,7 +119,7 @@ fn canonical_player_resurrection_follows_active_detached_and_stale_ownership_lik
     assert!(!session.set_represented_resurrection_request_like_cpp(request));
     session.add_represented_self_res_spell_like_cpp(21169);
     assert!(!has_self_res_spell(&session, 21169));
-    assert!(!session.set_area_spirit_healer_guid_like_cpp(healer_guid));
+    assert!(!set_area_spirit_healer_guid(&mut session, healer_guid));
     assert_eq!(
         canonical
             .lock()

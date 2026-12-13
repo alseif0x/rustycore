@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_level;
 use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
 
 #[test]
@@ -765,7 +766,7 @@ fn gameobject_use_questgiver_sends_gossip_like_cpp() {
 #[test]
 fn gameobject_use_questgiver_single_gameobject_starter_auto_opens_quest_details_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 19);
@@ -804,7 +805,7 @@ fn gameobject_use_questgiver_single_gameobject_starter_auto_opens_quest_details_
 #[test]
 fn gameobject_use_questgiver_ender_relation_precedes_starter_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 19);
@@ -850,7 +851,7 @@ fn gameobject_use_questgiver_ender_relation_precedes_starter_like_cpp() {
 #[test]
 fn quest_giver_query_gameobject_inactive_ender_falls_through_to_same_starter_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let canonical = shared_canonical_map_manager();
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 778, 20);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
@@ -966,7 +967,7 @@ fn gameobject_use_questgiver_without_gameobject_relations_keeps_only_gossip_like
 #[test]
 fn creature_questgiver_single_starter_auto_opens_quest_details_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 21);
     let mut quest = test_quest_template(9_101);
     quest.quest_type = 2;

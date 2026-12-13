@@ -273,10 +273,14 @@ pub(crate) fn make_session_with_send_capacity(
         send_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    session.set_item_guid_generator_like_cpp(Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 1)));
-    session.set_equipment_set_guid_generator_like_cpp(Arc::new(
-        EquipmentSetGuidGeneratorLikeCpp::new(1),
-    ));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 1)),
+    );
+    set_equip_set_guid_gen(
+        &mut session,
+        Arc::new(EquipmentSetGuidGeneratorLikeCpp::new(1)),
+    );
     (session, send_rx)
 }
 
@@ -315,7 +319,7 @@ pub(super) fn make_quest_status_session() -> (WorldSession, flume::Receiver<Vec<
     let (mut session, send_rx) = make_session_with_send_capacity(8);
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
     (session, send_rx)
 }
@@ -750,7 +754,7 @@ pub(super) fn make_bank_slot_session(
         80,
         0,
     ));
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     set_bank_bag_slot_prices_store(
         &mut session,
         Arc::new(wow_data::BankBagSlotPricesStore::from_entries([

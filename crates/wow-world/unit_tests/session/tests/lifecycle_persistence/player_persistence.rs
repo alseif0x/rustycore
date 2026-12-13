@@ -4,6 +4,7 @@
 //! Player persistence operation scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::persist_standalone_currency_save;
 #[tokio::test]
 async fn uncage_item_state_read_routes_typed_ids_and_preserves_failure_distinction() {
     let (session, port) = session_with_port(PersistenceOutcomeLikeCpp::Applied { rows: 0 });
@@ -204,8 +205,7 @@ async fn quest_currency_save_reaches_the_sqlx_free_port_before_publication_like_
             .is_ok()
     );
     assert!(
-        session
-            .persist_standalone_player_currency_save_like_cpp(0x7400_0201, snapshot)
+        persist_standalone_currency_save(&mut session, 0x7400_0201, snapshot)
             .await
             .is_ok()
     );
@@ -245,8 +245,7 @@ async fn missing_currency_persistence_port_keeps_the_existing_unsaved_state_like
             .is_ok()
     );
     assert!(
-        session
-            .persist_standalone_player_currency_save_like_cpp(0x7400_0203, snapshot)
+        persist_standalone_currency_save(&mut session, 0x7400_0203, snapshot)
             .await
             .is_ok()
     );
@@ -278,8 +277,7 @@ async fn unknown_quest_currency_commit_restores_the_pre_save_snapshot_like_cpp()
             .is_ok()
     );
     assert!(
-        session
-            .persist_standalone_player_currency_save_like_cpp(0x7400_0202, snapshot)
+        persist_standalone_currency_save(&mut session, 0x7400_0202, snapshot)
             .await
             .is_err()
     );

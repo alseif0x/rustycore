@@ -1,6 +1,9 @@
 //! Player energize, drain, burn, and power side-effect scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_energize_effect_restores_current_player_power_like_cpp() {
@@ -179,7 +182,7 @@ async fn spell_power_drain_effect_drains_current_player_active_power_like_cpp() 
         .unwrap();
     assert_eq!(mana, 10);
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         100,
         "C++ self PowerDrain does not restore or damage the caster"
     );
@@ -346,7 +349,7 @@ async fn spell_power_burn_effect_drains_power_and_damages_player_like_cpp_bounda
         .unwrap();
     assert_eq!(mana, 10);
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         85,
         "an amplitude of 1.0 burns `int32(15 * 1.0)` health"
     );
@@ -411,7 +414,7 @@ async fn spell_power_burn_scales_damage_by_the_value_multiplier_like_cpp() {
         .expect("represented EffectPowerBurn should execute");
 
     assert_eq!(
-        session.player_health_like_cpp(),
+        session_player_health(&session),
         93,
         "int32(15 * 0.5) = 7 burned health"
     );
@@ -574,7 +577,7 @@ async fn spell_energize_forwards_half_requested_threat_without_modifiers_like_cp
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager

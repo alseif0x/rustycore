@@ -4,6 +4,7 @@
 //! Character-save and logout lifecycle scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::session_buyback_items;
 use crate::handlers::test_support::session_helpers::set_session_realm_id;
 fn character_save_session_with_port(
     outcome: PersistenceOutcomeLikeCpp,
@@ -207,7 +208,7 @@ async fn logout_buyback_clear_reaches_port_and_publishes_only_after_apply_like_c
             item_db_guids: vec![0x8100_0001],
         }]
     );
-    assert!(session.buyback_items_like_cpp().is_empty());
+    assert!(session_buyback_items(&session).is_empty());
 }
 
 #[tokio::test]
@@ -231,7 +232,7 @@ async fn logout_buyback_clear_preserves_runtime_for_failed_and_unknown_durabilit
         clear_buyback_on_logout(&mut session).await;
 
         assert_eq!(port.buyback_clears().len(), 1);
-        assert!(session.buyback_items_like_cpp().contains_key(&94));
+        assert!(session_buyback_items(&session).contains_key(&94));
     }
 }
 
@@ -247,7 +248,7 @@ async fn logout_buyback_clear_without_port_does_not_fabricate_durable_success_li
 
     clear_buyback_on_logout(&mut session).await;
 
-    assert!(session.buyback_items_like_cpp().contains_key(&94));
+    assert!(session_buyback_items(&session).contains_key(&94));
 }
 
 #[tokio::test]

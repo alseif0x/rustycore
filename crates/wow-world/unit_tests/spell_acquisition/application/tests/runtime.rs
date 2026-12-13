@@ -3,6 +3,7 @@
 //! Separated from tests.rs under #709.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_spell_acq_post_commit_actions;
 
 #[test]
 fn runtime_state_is_complete_before_ordered_publication() {
@@ -57,11 +58,7 @@ fn runtime_state_is_complete_before_ordered_publication() {
         "committed runtime state is installed before publication can be interrupted"
     );
     assert_eq!(interrupted_send_rx.len(), 0);
-    assert!(
-        interrupted_session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_spell_acq_post_commit_actions(&interrupted_session).is_empty());
     let (mut pre_save_session, pre_save_send_rx) = make_session();
     apply_prepared_player_spell_acquisition_before_save_like_cpp(&mut pre_save_session, &prepared)
         .expect("validated C++-timed snapshot applies");
@@ -86,10 +83,7 @@ fn runtime_state_is_complete_before_ordered_publication() {
             .and_then(|traits| traits.get(&100).copied()),
         Some(7)
     );
-    assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
-        actions
-    );
+    assert_eq!(rep_spell_acq_post_commit_actions(&session), actions);
     assert_eq!(
         send_rx.len(),
         1,
@@ -207,9 +201,7 @@ fn dual_wield_missing_owner_stops_before_any_publication() {
         "a missing required runtime owner is rejected before any success packet"
     );
     assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty(),
+        rep_spell_acq_post_commit_actions(&session).is_empty(),
         "a missing required runtime owner is rejected before recording any action"
     );
 }

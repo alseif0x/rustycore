@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 fn aura_row(
     spell_id: i32,
@@ -213,10 +214,14 @@ async fn loaded_wisp_speed_subset_preserves_another_transform() {
         &mut fixture.session,
         &[(WISP_TEMPLATE, 1_825), (12_862, 1_826)],
     );
-    fixture
-        .session
-        .apply_aura(NEGATIVE_TRANSFORM, fixture.player, 0, 0x0010)
-        .expect("apply existing negative transform");
+    apply_session_aura(
+        &mut fixture.session,
+        NEGATIVE_TRANSFORM,
+        fixture.player,
+        0,
+        0x0010,
+    )
+    .expect("apply existing negative transform");
     fixture
         .session
         .with_owned_player_mut_like_cpp(|player| player.unit_mut().set_display_id(1_826, true))

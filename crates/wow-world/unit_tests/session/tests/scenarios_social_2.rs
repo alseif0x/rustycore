@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
+use crate::handlers::test_support::session_helpers::{
+    set_canonical_creature_private_owner, set_player_faction_template,
+};
 
 #[test]
 fn canonical_current_expansion_raid_group_allows_entry_like_cpp() {
@@ -327,7 +330,11 @@ fn player_attack_uses_private_summon_group_owner_like_cpp() {
         attacker
     );
     let private_owner = ObjectGuid::create_group(group_guid);
-    assert!(session.set_canonical_creature_private_object_owner_like_cpp(summon, private_owner));
+    assert!(set_canonical_creature_private_owner(
+        &mut session,
+        summon,
+        private_owner
+    ));
 
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, summon),
@@ -391,7 +398,7 @@ fn update_zone_enemies_pvp_flagged_uses_faction_group_mask_like_cpp() {
         10,
         0,
     );
-    session.set_player_faction_template_like_cpp(100);
+    set_player_faction_template(&mut session, 100);
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([
             wow_data::progression_rewards::FactionTemplateEntry {

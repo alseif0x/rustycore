@@ -113,7 +113,7 @@ fn stat_update_preserves_current_mana_like_cpp() {
     assert_eq!(changes.max_power0, 1320);
     assert_eq!(changes.base_mana, 1000);
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((777, 1320))
     );
 }
@@ -132,7 +132,7 @@ fn stat_update_clamps_current_mana_to_new_max_like_cpp() {
     assert_eq!(changes.max_power0, 1320);
     assert_eq!(changes.base_mana, 1000);
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((1320, 1320))
     );
 }
@@ -149,11 +149,8 @@ fn stat_update_preserves_current_health_like_cpp() {
 
     assert_eq!(changes.health, 7);
     assert_eq!(changes.max_health, 10);
-    assert_eq!(session.player_health_like_cpp(), 7);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((7, 10))
-    );
+    assert_eq!(session_player_health(&session), 7);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((7, 10)));
 }
 #[test]
 fn stat_update_clamps_current_health_to_new_max_like_cpp() {
@@ -168,11 +165,8 @@ fn stat_update_clamps_current_health_to_new_max_like_cpp() {
 
     assert_eq!(changes.health, 10);
     assert_eq!(changes.max_health, 10);
-    assert_eq!(session.player_health_like_cpp(), 10);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((10, 10))
-    );
+    assert_eq!(session_player_health(&session), 10);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((10, 10)));
 }
 #[test]
 fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
@@ -183,7 +177,7 @@ fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_priest_level80_stats(&mut session, 1_000, 40);
     attach_stat_update_player_with_mana_and_health(&mut session, player_guid, 777, 1_320, 5, 10);
-    session.set_player_health_like_cpp(5, 10);
+    set_session_player_health(&mut session, 5, 10);
     session.set_spell_store(Arc::new(total_stat_percentage_spell_store_like_cpp(
         spell_id, false,
     )));
@@ -192,12 +186,11 @@ fn total_stat_percentage_non_ability_keeps_current_health_like_cpp() {
     ));
     session.set_state(crate::session::SessionState::LoggedIn);
 
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply non-ability stamina aura");
 
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((5, 20)),
         "C++ only preserves health percentage for SPELL_ATTR0_IS_ABILITY"
     );

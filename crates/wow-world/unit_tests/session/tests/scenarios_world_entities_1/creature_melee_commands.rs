@@ -1,5 +1,8 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
+use crate::handlers::test_support::session_helpers::{
+    session_player_health, set_session_player_health,
+};
 
 /// Future global creature melee must deliver exactly one already-resolved
 /// map-owned swing to the victim session. C++ anchor:
@@ -13,7 +16,7 @@ async fn apply_creature_melee_damage_command_updates_victim_and_sends_hit_like_c
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -53,7 +56,7 @@ async fn apply_creature_melee_damage_command_updates_victim_and_sends_hit_like_c
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.player_health_like_cpp(), 83);
+    assert_eq!(session_player_health(&session), 83);
     let packet = send_rx.try_recv().expect("attacker state update");
     let opcode = u16::from_le_bytes([packet[0], packet[1]]);
     assert_eq!(opcode, ServerOpcodes::AttackerStateUpdate as u16);
@@ -75,7 +78,7 @@ async fn apply_creature_melee_damage_command_syncs_health_without_visible_attack
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
         victim_guid,
@@ -111,7 +114,7 @@ async fn apply_creature_melee_damage_command_syncs_health_without_visible_attack
         .process_represented_session_commands_like_cpp()
         .await;
 
-    assert_eq!(session.player_health_like_cpp(), 83);
+    assert_eq!(session_player_health(&session), 83);
     let packet = send_rx
         .try_recv()
         .expect("authoritative health update is independent of attacker visibility");
@@ -130,7 +133,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(83, 100);
+    set_session_player_health(&mut session, 83, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -164,7 +167,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
     session
         .mutate_canonical_player_like_cpp(|player| player.unit_mut().set_health(95))
         .expect("canonical player remains present for delayed delivery");
-    session.set_player_health_like_cpp(95, 100);
+    set_session_player_health(&mut session, 95, 100);
     let canonical_before = session
         .mutate_canonical_player_like_cpp(|player| {
             (
@@ -193,7 +196,7 @@ async fn apply_creature_melee_damage_command_delayed_after_heal_presents_current
         })
         .unwrap();
     assert_eq!(canonical_after, canonical_before);
-    assert_eq!(session.player_health_like_cpp(), 95);
+    assert_eq!(session_player_health(&session), 95);
     assert!(player_is_alive(&session));
     assert_eq!(
         session
@@ -227,7 +230,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session
         .core
         .client_visible_guids_like_cpp
@@ -286,7 +289,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
             player.unit_mut().set_health(40);
         })
         .expect("canonical player resurrected");
-    session.set_player_health_like_cpp(40, 100);
+    set_session_player_health(&mut session, 40, 100);
     let canonical_before = session
         .mutate_canonical_player_like_cpp(|player| {
             (
@@ -318,7 +321,7 @@ async fn apply_creature_melee_damage_command_replay_after_resurrection_is_suppre
         })
         .unwrap();
     assert_eq!(canonical_after, canonical_before);
-    assert_eq!(session.player_health_like_cpp(), 40);
+    assert_eq!(session_player_health(&session), 40);
     assert!(player_is_alive(&session));
     assert_eq!(
         session
@@ -340,7 +343,7 @@ async fn apply_creature_melee_damage_command_defers_lethal_durability_to_native_
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
         victim_guid,
@@ -396,7 +399,7 @@ async fn apply_creature_melee_damage_command_battleground_skips_durability_like_
     session.core.state = SessionState::LoggedIn;
     session.set_player_guid(Some(victim_guid));
     session.set_player_map_position_like_cpp(571, Position::ZERO);
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let committed_revision = install_committed_canonical_player_health_for_melee_test_like_cpp(
         &mut session,
         victim_guid,

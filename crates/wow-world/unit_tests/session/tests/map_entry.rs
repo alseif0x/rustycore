@@ -2,6 +2,7 @@
 //! composes both synchronously; a decision is not a durable/asynchronous permit.
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_map_key;
+use crate::handlers::test_support::session_helpers::set_session_player_health;
 use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, install_session_realm_send_write_fence,
     player_teleport_state_snapshot, set_rep_can_delay_teleport, update_player_teleport_state,
@@ -15,7 +16,7 @@ async fn far_transfer_writer_fence_retains_native_authority_on_cancel_and_failur
         for outcome in ["written", "cancelled", "missing", "closed", "timeout"] {
             let (mut session, _input, instance) = make_session();
             install_canonical_player_owner_for_test(&mut session, 0, 0);
-            session.set_player_health_like_cpp(100, 100);
+            set_session_player_health(&mut session, 100, 100);
             session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
             let handle = session.core.player_handle_like_cpp.unwrap();
             let destination = Position::new(10.0, 20.0, 30.0, 0.5);
@@ -329,7 +330,7 @@ async fn detached_return_keeps_incarnation_through_immediate_and_delayed_entry()
         let (mut session, _, output) = make_session();
         install_canonical_player_owner_for_test(&mut session, 0, 0);
         session.set_map_store(crate::teleport_test_fixtures::world_maps([0, 1]));
-        session.set_player_health_like_cpp(100, 100);
+        set_session_player_health(&mut session, 100, 100);
         let handle = session.core.player_handle_like_cpp.unwrap();
         let address = session
             .with_owned_player_like_cpp(|p| p as *const Player as usize)

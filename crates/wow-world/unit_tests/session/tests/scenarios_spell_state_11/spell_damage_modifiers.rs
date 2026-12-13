@@ -1,6 +1,7 @@
 //! Spell damage-done modifier scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 #[tokio::test]
 async fn spell_school_damage_applies_damage_done_versus_like_cpp() {
@@ -96,8 +97,7 @@ async fn spell_school_damage_applies_damage_done_versus_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     // A non-matching creature type leaves the damage unchanged.
-    session
-        .apply_aura(90_961, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_961, player_guid, 30_000, 1)
         .expect("apply unrelated versus aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -112,8 +112,7 @@ async fn spell_school_damage_applies_damage_done_versus_like_cpp() {
         900
     );
 
-    session
-        .apply_aura(90_960, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_960, player_guid, 30_000, 1)
         .expect("apply matching versus aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -224,8 +223,7 @@ async fn spell_school_damage_applies_damage_done_versus_aurastate_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     // The victim does not carry state 2, so that aura does not apply.
-    session
-        .apply_aura(90_981, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_981, player_guid, 30_000, 1)
         .expect("apply unrelated aurastate aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -240,8 +238,7 @@ async fn spell_school_damage_applies_damage_done_versus_aurastate_like_cpp() {
         900
     );
 
-    session
-        .apply_aura(90_980, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_980, player_guid, 30_000, 1)
         .expect("apply matching aurastate aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -353,8 +350,7 @@ async fn spell_school_damage_applies_damage_done_for_mechanic_like_cpp() {
     session.set_spell_store(Arc::new(spell_store));
 
     // A mechanic mismatch keeps the base damage.
-    session
-        .apply_aura(90_984, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_984, player_guid, 30_000, 1)
         .expect("apply non-matching mechanic aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -369,8 +365,7 @@ async fn spell_school_damage_applies_damage_done_for_mechanic_like_cpp() {
         900
     );
 
-    session
-        .apply_aura(90_983, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_983, player_guid, 30_000, 1)
         .expect("apply matching mechanic aura");
     exec_spell(&mut session, spell_id, guid)
         .await
@@ -504,8 +499,7 @@ async fn spell_school_damage_applies_damage_percent_done_by_target_aura_mechanic
         );
     }
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(90_985, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_985, player_guid, 30_000, 1)
         .expect("apply target-aura-mechanic damage aura");
 
     // The victim only carries an unrelated mechanic, so the aura does not apply.

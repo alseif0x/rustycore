@@ -292,7 +292,7 @@ fn install_test_talent_entries_with_tab_class_mask(
         spell_icon_id: 0,
     }]);
     session.set_player_class_like_cpp(1);
-    session.set_player_level_like_cpp(80);
+    set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
             wow_data::progression_rewards::NumTalentsAtLevelEntry {
@@ -329,7 +329,7 @@ fn install_test_talent_entries_with_spell_store_like_cpp(
         spell_icon_id: 0,
     }]);
     session.set_player_class_like_cpp(1);
-    session.set_player_level_like_cpp(80);
+    set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
             wow_data::progression_rewards::NumTalentsAtLevelEntry {
@@ -354,7 +354,7 @@ fn install_test_talent_store_without_tab(
         }),
     )));
     session.set_player_class_like_cpp(1);
-    session.set_player_level_like_cpp(80);
+    set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
             wow_data::progression_rewards::NumTalentsAtLevelEntry {
@@ -466,7 +466,7 @@ fn register_test_trainer_with_class(
     crate::canonical_creature_fixtures::ensure_canonical_creature_store_and_map_for_session_like_cpp(
         session,
     );
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(session, 1);
     reg_creature(
         session,
         0,

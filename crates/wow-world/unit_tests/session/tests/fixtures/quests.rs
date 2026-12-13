@@ -4,6 +4,7 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_item_guid_gen;
 use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, reputation_mgr};
 
 #[path = "quests/quest_log_fixtures.rs"]
@@ -122,10 +123,10 @@ pub(in crate::session::tests) fn adopt_player_quest_fixture_into_canonical_owner
     let gold = player_gold(&session);
     let reputation = reputation_mgr(&session).cloned_state_like_cpp();
     install_canonical_player_owner_for_test(session, 0, 0);
-    session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
-        HighGuid::Item,
-        1,
-    )));
+    set_item_guid_gen(
+        session,
+        Arc::new(wow_core::ObjectGuidGenerator::new(HighGuid::Item, 1)),
+    );
     assert!(set_player_currencies(session, currencies));
     set_player_gold(session, gold);
     assert!(

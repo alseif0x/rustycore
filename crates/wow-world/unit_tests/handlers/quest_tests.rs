@@ -112,7 +112,7 @@ fn make_session() -> (WorldSession, flume::Receiver<Vec<u8>>) {
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     session.set_player_position_like_cpp(Position::new(10.0, 0.0, 0.0, 0.0));
-    session.set_item_guid_generator_like_cpp(Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 1)));
+    set_item_guid_gen_seed(&mut session, 1);
     // Reward tests model successful persistence. Production composition
     // installs the typed ports; these narrow unit fixtures retain the
     // explicit no-I/O success seam for unrelated reward assertions.

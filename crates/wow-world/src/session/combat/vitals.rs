@@ -15,7 +15,3 @@ impl WorldSession {
         self.catalogs.power_type_store = Some(store);
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/combat/vitals/f3_shims.rs"]
-mod f3_shims;

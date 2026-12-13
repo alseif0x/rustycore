@@ -30,7 +30,10 @@ fn make_vendor_session() -> (WorldSession, flume::Receiver<Vec<u8>>) {
         send_tx,
         crate::session::registry::build_dispatch_table(),
     );
-    session.set_item_guid_generator_like_cpp(Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 1)));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(ObjectGuidGenerator::new(HighGuid::Item, 1)),
+    );
     let player_guid = ObjectGuid::create_player(1, 42);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,

@@ -129,7 +129,7 @@ async fn confirm_respec_wipe_removes_active_pet_not_in_slot_like_cpp() {
         0,
     ));
     ensure_world_map(&mut session).expect("canonical player map");
-    session.set_player_faction_template_like_cpp(35);
+    set_player_faction_template(&mut session, 35);
     add_canonical_test_trainer_like_cpp(
         &canonical,
         trainer,
@@ -247,7 +247,7 @@ async fn confirm_respec_wipe_rejects_without_money_before_removing_talents_like_
         "C++ removes only AT_LOGIN_RESET_TALENTS before the money gate"
     );
     assert_eq!(
-        session.represented_at_login_flag_removals_like_cpp(),
+        rep_at_login_flag_removals(&session),
         &[RepresentedAtLoginFlagRemovalLikeCpp {
             flags: AT_LOGIN_RESET_TALENTS_LIKE_CPP,
             persist: true,
@@ -398,7 +398,7 @@ async fn confirm_respec_wipe_removes_feign_death_before_reset_talents_like_cpp()
         0,
     ));
     ensure_world_map(&mut session).expect("canonical player map");
-    session.set_player_faction_template_like_cpp(35);
+    set_player_faction_template(&mut session, 35);
     set_player_gold(&mut session, 9_999);
     mark_talents_loaded(&mut session);
     add_canonical_test_trainer_like_cpp(
@@ -567,7 +567,7 @@ async fn confirm_respec_wipe_rejects_low_level_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let trainer = test_creature_guid(80);
     register_test_trainer(&mut session, trainer, NPCFlags1::TRAINER.bits());
-    session.set_player_level_like_cpp(14);
+    set_player_level(&mut session, 14);
 
     confirm_respec_wipe(
         &mut session,
@@ -628,7 +628,7 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
     assert!(!send_rx.try_recv().expect("rank 0 sends").is_empty());
 
     // Jumping rank 0 -> rank 2 requires 2 additional points; with only 1 available, reject.
-    session.set_player_character_points_like_cpp(1);
+    set_player_char_points(&mut session, 1);
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
         .await;
     assert!(
@@ -644,7 +644,7 @@ async fn learn_talent_multi_rank_upgrade_enforces_exact_point_delta_like_cpp() {
     );
 
     // With 2 points available, upgrading rank 0 -> rank 2 succeeds.
-    session.set_player_character_points_like_cpp(2);
+    set_player_char_points(&mut session, 2);
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
         .await;
     assert!(!send_rx.try_recv().expect("rank 2 sends").is_empty());
@@ -677,12 +677,12 @@ async fn learn_talent_fresh_multi_rank_enforces_rank_plus_one_points_like_cpp() 
     mark_talents_loaded(&mut session);
 
     // Fresh learn at rank 2 requires 3 points: reject with 2, succeed with 3.
-    session.set_player_character_points_like_cpp(2);
+    set_player_char_points(&mut session, 2);
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
         .await;
     assert!(send_rx.try_recv().is_err());
 
-    session.set_player_character_points_like_cpp(3);
+    set_player_char_points(&mut session, 3);
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 2))
         .await;
     assert!(!send_rx.try_recv().expect("fresh rank 2 sends").is_empty());
@@ -723,7 +723,7 @@ fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_ca
     let trainer_guid = test_creature_guid(91);
     register_test_trainer_with_class(&mut session, trainer_guid, NPCFlags1::TRAINER.bits(), 1);
     session.set_player_class_like_cpp(1);
-    session.set_player_level_like_cpp(10);
+    set_player_level(&mut session, 10);
 
     // 1. Missing trainer + unsupported respec type + level < 15 -> TrainerUnavailable FIRST
     //    (SkillHandler.cpp:45-50 before :52-56 and :58-59).
@@ -766,7 +766,7 @@ fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_ca
     );
 
     // 4. Valid trainer + SPEC_RESET_TALENTS + level >= 15 + wrong class -> CannotResetTalents.
-    session.set_player_level_like_cpp(15);
+    set_player_level(&mut session, 15);
     session.set_player_class_like_cpp(2);
     let res = {
         let mut hub = crate::session::hub_mut(&mut session);

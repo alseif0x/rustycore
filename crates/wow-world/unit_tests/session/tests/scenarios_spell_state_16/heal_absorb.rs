@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{apply_session_aura, session_player_health};
 
 /// C++ `Unit::HealBySpell`'s heal-absorb stage (`Unit.cpp:2020-2084`,
 /// `6557-6564`) for the session's own player.
@@ -89,9 +90,7 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
         );
     }
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(91_621, player, 30_000, 1)
-        .expect("apply heal-absorb shield");
+    apply_session_aura(&mut session, 91_621, player, 30_000, 1).expect("apply heal-absorb shield");
 
     let shield_amount = |session: &WorldSession| {
         session
@@ -118,7 +117,7 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
     apply_healing(&mut session, Some(91_620), player, 20)
         .await
         .expect("heal executes");
-    assert_eq!(session.player_health_like_cpp(), 40);
+    assert_eq!(session_player_health(&session), 40);
     assert_eq!(shield_amount(&session), Some(Some(10)));
     let packets = drain_server_packet_bytes(&send_rx);
     let absorb_log = packets
@@ -164,6 +163,6 @@ async fn apply_heal_spends_player_heal_absorb_shield_like_cpp() {
     apply_healing(&mut session, Some(91_620), player, 20)
         .await
         .expect("heal executes");
-    assert_eq!(session.player_health_like_cpp(), 50);
+    assert_eq!(session_player_health(&session), 50);
     assert_eq!(shield_amount(&session), None);
 }

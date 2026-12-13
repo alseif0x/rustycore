@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::bpet_set_battle_slot;
+use crate::handlers::test_support::session_helpers::rep_bpet_journal;
 
 #[tokio::test]
 async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
@@ -54,9 +55,7 @@ async fn battle_pet_remove_pet_requires_lock_and_marks_removed_like_cpp() {
         ))
     );
 
-    let journal = session
-        .represented_battle_pet_journal_like_cpp()
-        .expect("represented battle-pet journal");
+    let journal = rep_bpet_journal(&session).expect("represented battle-pet journal");
     assert!(journal.pets.is_empty());
     assert_eq!(journal.slots[1].pet_guid, pet_guid);
 }

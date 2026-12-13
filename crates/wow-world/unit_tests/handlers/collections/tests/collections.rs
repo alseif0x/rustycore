@@ -215,10 +215,7 @@ async fn toy_clear_fanfare_clears_known_toy_without_packet_like_cpp() {
 
     toy_clear_fanfare(&mut session, pkt).await;
 
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(30_000, true, false)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(30_000, true, false)]);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -232,7 +229,7 @@ async fn toy_clear_fanfare_ignores_unknown_toy_like_cpp() {
 
     toy_clear_fanfare(&mut session, pkt).await;
 
-    assert!(session.account_toy_rows_like_cpp().is_empty());
+    assert!(acct_toy_rows(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -297,10 +294,7 @@ async fn add_toy_finds_nested_bag_item_by_guid_like_cpp() {
 
     wow_world_inventory::handle_add_toy(&mut session, pkt).await;
 
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(toy_item_id, false, false)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(toy_item_id, false, false)]);
     assert!(
         session
             .inventory_item_objects_like_cpp()
@@ -361,7 +355,7 @@ async fn add_toy_uses_can_use_item_faction_gate_like_cpp() {
 
     wow_world_inventory::handle_add_toy(&mut session, pkt).await;
 
-    assert!(session.account_toy_rows_like_cpp().is_empty());
+    assert!(acct_toy_rows(&session).is_empty());
     assert!(
         session
             .inventory_item_objects_like_cpp()
@@ -461,7 +455,7 @@ async fn add_toy_rolls_back_without_player_toys_update_when_destroy_fails_like_c
     wow_world_inventory::handle_add_toy(&mut session, pkt).await;
 
     let first_packet = send_rx.try_recv().ok();
-    assert!(session.account_toy_rows_like_cpp().is_empty());
+    assert!(acct_toy_rows(&session).is_empty());
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| player.toys_like_cpp().to_vec())
@@ -565,10 +559,7 @@ async fn collection_item_set_favorite_toggles_known_toy_like_cpp() {
     )
     .await;
 
-    assert_eq!(
-        session.account_toy_rows_like_cpp(),
-        vec![(30_000, true, true)]
-    );
+    assert_eq!(acct_toy_rows(&session), vec![(30_000, true, true)]);
     assert!(send_rx.try_recv().is_err());
 }
 
@@ -582,7 +573,7 @@ async fn collection_item_set_favorite_ignores_unknown_toy_like_cpp() {
     )
     .await;
 
-    assert!(session.account_toy_rows_like_cpp().is_empty());
+    assert!(acct_toy_rows(&session).is_empty());
     assert!(send_rx.try_recv().is_err());
 }
 

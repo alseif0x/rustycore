@@ -1,6 +1,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::complete_bpet_slot_load;
 use crate::handlers::test_support::session_helpers::load_rep_pet_stable_rows;
+use crate::handlers::test_support::session_helpers::update_area_rep;
 
 #[test]
 fn player_spell_hit_source_authority_requires_locked_complete_battle_pet_slots_like_cpp() {
@@ -109,7 +110,7 @@ fn player_spell_hit_source_first_login_tombstone_survives_area_change_like_cpp()
 
     tombstone_spell_hit_aura(&mut session);
     assert!(!session.can_authorize_empty_player_spell_hit_aura_source_like_cpp());
-    assert!(session.update_area_represented_like_cpp(2));
+    assert!(update_area_rep(&mut session, 2));
     session.set_area_table_store(Arc::new(AreaTableStore::from_entries([
         wow_data::AreaTableEntry {
             id: 2,

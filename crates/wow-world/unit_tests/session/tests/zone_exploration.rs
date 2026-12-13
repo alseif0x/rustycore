@@ -3,6 +3,9 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::rep_reveal_world_map_overlay_criteria;
 use crate::handlers::test_support::session_helpers::set_exploration_base_xp_store;
+use crate::handlers::test_support::session_helpers::{
+    rep_area_zone_criteria, rep_explored_zones_db_string,
+};
 
 #[test]
 fn update_zone_coalesces_faction_to_city_zero_crossings_into_one_final_update_like_cpp() {
@@ -165,7 +168,7 @@ fn update_zone_missing_zone_keeps_area_criteria_but_skips_top_level_like_cpp() {
         Some((20, 101))
     );
     assert_eq!(
-        session.represented_area_zone_criteria_like_cpp(),
+        rep_area_zone_criteria(&session),
         &[
             RepresentedAreaZoneCriteriaLikeCpp::EnterArea(101),
             RepresentedAreaZoneCriteriaLikeCpp::LeaveArea(100),
@@ -352,8 +355,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
             .await
     );
     assert_eq!(
-        session
-            .represented_explored_zones_db_string_like_cpp()
+        rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
             .split_whitespace()
             .take(4)
@@ -553,8 +555,7 @@ async fn check_area_explore_rejects_missing_and_invalid_area_bits_like_cpp() {
             .await
     );
     assert!(
-        session
-            .represented_explored_zones_db_string_like_cpp()
+        rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
             .split_whitespace()
             .all(|token| token == "0")

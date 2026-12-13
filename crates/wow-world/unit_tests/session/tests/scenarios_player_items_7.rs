@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    rep_item_mod_reapply_events, set_player_level,
+};
 
 #[tokio::test]
 async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
@@ -110,7 +113,7 @@ async fn repair_inventory_item_durability_spends_money_and_restores_like_cpp() {
         50
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[RepresentedItemModsReapplyEventLikeCpp {
             item_guid,
             slot: EQUIPMENT_SLOT_MAINHAND,
@@ -235,7 +238,7 @@ fn represented_item_mods_apply_scaling_weapon_dps_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 901);
     session.set_player_guid(Some(player_guid));
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     session.set_item_store(Arc::new(ItemStore::from_records([ItemRecord {
         id: 101,
         class_id: ItemClass::Weapon as u8,

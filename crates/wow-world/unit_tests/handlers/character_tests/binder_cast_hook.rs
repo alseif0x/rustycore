@@ -34,7 +34,7 @@ async fn the_innkeeper_bind_cast_raises_no_spell_cast() {
             (100, 100, wow_constants::PowerType::Mana, 100, 100, 100),
         )
     );
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     let homebind_port =
         HomebindPortFixtureLikeCpp::new([PersistenceOutcomeLikeCpp::Applied { rows: 1 }]);
     session.set_player_lifecycle_port_like_cpp(homebind_port);

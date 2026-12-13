@@ -232,9 +232,7 @@ async fn stalled_instance_writer_keeps_committed_dual_wield_runtime_effect() {
             .expect("canonical player"),
         "non-packet runtime actions must install immediately after commit"
     );
-    assert!(fixture
-        .session
-        .represented_spell_acquisition_post_commit_actions_like_cpp()
+    assert!(rep_spell_acq_post_commit_actions(&fixture.session)
         .iter()
         .any(|action| matches!(
             action,

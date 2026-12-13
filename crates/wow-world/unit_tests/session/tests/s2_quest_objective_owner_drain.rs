@@ -2,6 +2,7 @@
 //! `Player::UpdateQuestObjectiveProgress` (`Player.cpp:16980`): events apply in order.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_item_guid_gen;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, mutate_reputation_mgr,
 };
@@ -889,10 +890,13 @@ async fn threshold_negative_outcome_like_cpp(
         .insert(creature_guid);
     let _ = drain_server_opcodes(&send_rx);
 
-    session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
-        wow_core::guid::HighGuid::Item,
-        1,
-    )));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(wow_core::ObjectGuidGenerator::new(
+            wow_core::guid::HighGuid::Item,
+            1,
+        )),
+    );
 
     match objective_type {
         QUEST_OBJECTIVE_MONEY_LIKE_CPP => session.money_changed_like_cpp(new_quantity as u64).await,

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_bpet_level_criteria;
 use crate::handlers::test_support::session_helpers::{
     add_rep_bpet_packet_info, bpet_send_error, send_bpet_updates,
 };
@@ -855,10 +856,6 @@ async fn battle_pet_grant_level_applies_cpp_gates_without_side_effects() {
         pet.save_info,
         RepresentedBattlePetSaveInfoLikeCpp::Unchanged
     );
-    assert!(
-        session
-            .represented_battle_pet_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_level_criteria(&session).is_empty());
     assert!(drain_server_packet_bytes(&send_rx).is_empty());
 }

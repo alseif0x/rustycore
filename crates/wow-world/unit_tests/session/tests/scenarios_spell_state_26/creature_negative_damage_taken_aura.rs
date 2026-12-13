@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_creature_aura, mutate_canonical_creature, set_session_player_health,
+};
 
 /// Regression for the amount path the drain pre-scaling reads: a negative-base
 /// `SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN` registered through the creature-aura
@@ -23,7 +26,7 @@ async fn creature_negative_damage_taken_aura_registers_a_reduction_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -54,21 +57,26 @@ async fn creature_negative_damage_taken_aura_registers_a_reduction_like_cpp() {
     spell_store.insert(aura_spell_id, aura_spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature reduction aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature reduction aura should apply");
 
-    let multiplier = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .auras
-                .total_aura_multiplier_by_misc_mask_like_cpp(
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
-                    0x01,
-                )
-        })
-        .expect("canonical creature");
+    let multiplier = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .auras
+            .total_aura_multiplier_by_misc_mask_like_cpp(
+                wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+                0x01,
+            )
+    })
+    .expect("canonical creature");
     assert_eq!(multiplier, 0.5, "a -50 amount must fold to `1 + (-50)/100`");
 }

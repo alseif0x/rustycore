@@ -8,6 +8,9 @@ use crate::handlers::test_support::session_helpers::{
     player_interaction_trainer_id, player_trainer_interaction_matches,
     set_player_trainer_interaction,
 };
+use crate::handlers::test_support::session_helpers::{
+    record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions,
+};
 
 #[test]
 fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
@@ -48,7 +51,8 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
             .contains(&95)
     );
     set_player_trainer_interaction(&mut session, trainer, 77);
-    session.record_spell_acquisition_post_commit_action_like_cpp(
+    record_spell_acq_post_commit_action(
+        &mut session,
         crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateMountCapability {
             skill_id: u32::from(SKILL_RIDING_LIKE_CPP),
         },
@@ -121,9 +125,7 @@ fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {
         "skill tombstones cannot cross a C++ Player lifetime"
     );
     assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty(),
+        rep_spell_acq_post_commit_actions(&session).is_empty(),
         "post-commit player intents cannot cross a character lifetime"
     );
 

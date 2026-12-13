@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::resolved_player_visible_auras;
+use crate::handlers::test_support::session_helpers::{
+    rep_item_mod_reapply_events, set_loot_spec_id, set_player_faction_template, set_player_level,
+};
 
 #[test]
 fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
@@ -13,7 +16,7 @@ fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
     let chest_guid = ObjectGuid::create_item(1, 918);
     let hands_guid = ObjectGuid::create_item(1, 919);
     session.set_player_guid(Some(player_guid));
-    session.set_player_level_like_cpp(19);
+    set_player_level(&mut session, 19);
     session.set_item_set_store(Arc::new(ItemSetStore::from_entries([ItemSetEntry {
         id: 709,
         name: "Heirloom Curve Set".to_string(),
@@ -146,7 +149,7 @@ fn represented_item_set_heirloom_max_level_guard_matches_cpp() {
     );
     assert!(session.represented_item_set_effect_like_cpp(709).is_none());
 
-    session.set_player_level_like_cpp(18);
+    set_player_level(&mut session, 18);
     assert!(!record_set_item(&mut session, chest_guid, true));
     assert!(record_set_item(&mut session, hands_guid, true));
     assert_eq!(
@@ -167,7 +170,7 @@ fn represented_item_set_uses_primary_spec_not_loot_spec_like_cpp() {
     let player_guid = ObjectGuid::create_player(1, 42);
     let item_guid = ObjectGuid::create_item(1, 917);
     session.set_player_guid(Some(player_guid));
-    session.set_loot_specialization_id_like_cpp(66);
+    set_loot_spec_id(&mut session, 66);
     session.set_item_set_store(Arc::new(ItemSetStore::from_entries([ItemSetEntry {
         id: 708,
         name: "Primary Spec Set".to_string(),
@@ -268,7 +271,7 @@ async fn repair_item_handler_requires_repair_npc_and_repairs_single_item_like_cp
         faction_template_entry(1, 1, 0, 0, 0),
     ])));
     ensure_world_map(&mut session).expect("canonical map");
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     set_player_gold(&mut session, 500);
     assert!(load_char_reputation_rows(
         &mut session,
@@ -681,7 +684,7 @@ async fn repair_all_inventory_item_durability_charges_once_like_cpp() {
         13
     );
     assert_eq!(
-        session.represented_item_mod_reapply_events_like_cpp(),
+        rep_item_mod_reapply_events(&session),
         &[RepresentedItemModsReapplyEventLikeCpp {
             item_guid: weapon_guid,
             slot: EQUIPMENT_SLOT_OFFHAND,

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
 
 #[tokio::test]
 async fn spell_parry_and_block_primary_fields_set_caster_flags_like_cpp() {
@@ -831,7 +832,8 @@ fn acquisition_runtime_preserves_inactive_has_spell_rows_after_apply_and_save_li
         },
     ];
 
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         rows,
         [],
         [],

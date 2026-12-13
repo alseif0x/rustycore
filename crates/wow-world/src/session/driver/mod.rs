@@ -366,7 +366,7 @@ impl WorldSession {
             object_mgr: catalogs,
             area_triggers: Arc::new(self.area_trigger_catalogs_for_test_like_cpp()),
             player_grid_loader: empty_catalogs.player_grid_loader,
-            item_valuation: Arc::new(self.item_valuation_catalogs_for_test_like_cpp()),
+            item_valuation: Arc::new(self.catalogs.item_valuation_catalogs_for_test_like_cpp()),
             player_bootstrap: Arc::new(self.player_bootstrap_catalogs_for_test_like_cpp()),
             player_rest_rates: Arc::new(self.player_rest_rate_policy_for_test_like_cpp()),
             creature_spawns: Arc::new(

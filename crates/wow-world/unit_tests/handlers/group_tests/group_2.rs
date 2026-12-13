@@ -343,7 +343,7 @@ async fn normal_group_uninvite_in_battleground_returns_invite_restricted_like_cp
     assert!(group.add_member(target));
     let (mut session, send_rx, group_registry, group_guid) =
         lfg_uninvite_session_like_cpp(group, leader);
-    session.set_player_battleground_type_id_like_cpp(1);
+    set_player_bg_type_id(&mut session, 1);
 
     party_uninvite(&mut session, party_uninvite_packet(target, None, "bye")).await;
 

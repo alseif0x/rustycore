@@ -6,6 +6,12 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::canonical_player_pvp_flags;
 use crate::handlers::test_support::session_helpers::{
+    acct_data_times, acct_heirloom_bonus, acct_heirloom_packet_rows, acct_heirloom_rows,
+    acct_heirloom_save_rows, apply_session_aura, rep_area_zone_criteria,
+    rep_explored_zones_db_string, rep_player_power_values, session_player_health, set_acct_data,
+    set_session_player_health,
+};
+use crate::handlers::test_support::session_helpers::{
     fall_information, release_char_login_claim, try_claim_char_login,
 };
 
@@ -47,21 +53,29 @@ fn account_data_times_respect_global_and_character_masks_like_cpp() {
         wow_world_lifecycle::ALL_ACCOUNT_DATA_CACHE_MASK_LIKE_CPP
     );
 
-    assert!(session.set_account_data_like_cpp(0, 10, "global-0".to_string()));
-    assert!(session.set_account_data_like_cpp(1, 20, "character-1".to_string()));
-    assert!(session.set_account_data_like_cpp(4, 40, "global-4".to_string()));
-    assert!(session.set_account_data_like_cpp(14, 140, "character-14".to_string()));
+    assert!(set_acct_data(&mut session, 0, 10, "global-0".to_string()));
+    assert!(set_acct_data(
+        &mut session,
+        1,
+        20,
+        "character-1".to_string()
+    ));
+    assert!(set_acct_data(&mut session, 4, 40, "global-4".to_string()));
+    assert!(set_acct_data(
+        &mut session,
+        14,
+        140,
+        "character-14".to_string()
+    ));
 
-    let global_times =
-        session.account_data_times_like_cpp(ObjectGuid::EMPTY, GLOBAL_CACHE_MASK_LIKE_CPP);
+    let global_times = acct_data_times(&session, ObjectGuid::EMPTY, GLOBAL_CACHE_MASK_LIKE_CPP);
     assert_eq!(global_times.player_guid, ObjectGuid::EMPTY);
     assert_eq!(global_times.account_times[0], 10);
     assert_eq!(global_times.account_times[1], 0);
     assert_eq!(global_times.account_times[4], 40);
     assert_eq!(global_times.account_times[14], 0);
 
-    let player_times =
-        session.account_data_times_like_cpp(player_guid, PER_CHARACTER_CACHE_MASK_LIKE_CPP);
+    let player_times = acct_data_times(&session, player_guid, PER_CHARACTER_CACHE_MASK_LIKE_CPP);
     assert_eq!(player_times.player_guid, player_guid);
     assert_eq!(player_times.account_times[0], 0);
     assert_eq!(player_times.account_times[1], 20);
@@ -171,9 +185,7 @@ fn represented_mount_capability_for_type_uses_session_state_like_cpp() {
     spell_store.insert(123, spell_info);
     session.set_spell_store(Arc::new(spell_store));
     session.set_player_skill_values_like_cpp(HashMap::from([(SKILL_RIDING_LIKE_CPP, 75)]));
-    session
-        .apply_aura(123, ObjectGuid::EMPTY, 30_000, 0)
-        .unwrap();
+    apply_session_aura(&mut session, 123, ObjectGuid::EMPTY, 30_000, 0).unwrap();
     session.set_area_table_store(Arc::new(wow_data::AreaTableStore::from_entries([
         wow_data::AreaTableEntry {
             id: 10,
@@ -375,8 +387,7 @@ fn first_login_start_all_explored_sets_all_cpp_blocks_and_sends_update() {
         "C++ loops PLAYER_EXPLORED_ZONES_SIZE and applies UI64_MAX to each block"
     );
     assert!(
-        session
-            .represented_explored_zones_db_string_like_cpp()
+        rep_explored_zones_db_string(&session)
             .expect("test Player explored-zones owner resolves")
             .split_whitespace()
             .take(2)
@@ -443,18 +454,16 @@ fn offline_rested_xp_login_does_not_modify_current_health_or_power_like_cpp() {
     let (mut session, _, _) = make_session();
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     crate::session::hub_mut(&mut session).set_player_next_level_xp_like_cpp(72_000);
-    session.set_player_health_like_cpp(41, 100);
+    set_session_player_health(&mut session, 41, 100);
     set_loaded_player_powers(&mut session, [17, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     load_xp_rest_bonus(&mut session, REST_STATE_NORMAL_LIKE_CPP, 0.0);
 
     let extra = apply_offline_rest_bonus(&mut session, 1_000, 4_600, true);
 
     assert!(extra > 0.0);
-    assert_eq!(session.player_health_like_cpp(), 41);
+    assert_eq!(session_player_health(&session), 41);
     assert_eq!(
-        session
-            .represented_player_power_values_like_cpp()
-            .expect("power snapshot should be authoritative")[0],
+        rep_player_power_values(&session).expect("power snapshot should be authoritative")[0],
         17
     );
 }
@@ -655,7 +664,7 @@ fn login_update_zone_rebuilds_city_and_faction_rest_when_ids_are_preseeded_like_
             .represented_rest_time_secs_like_cpp,
         0
     );
-    assert!(session.represented_area_zone_criteria_like_cpp().is_empty());
+    assert!(rep_area_zone_criteria(&session).is_empty());
 }
 #[test]
 fn account_heirloom_rows_filter_by_heirloom_store_like_cpp() {
@@ -676,12 +685,9 @@ fn account_heirloom_rows_filter_by_heirloom_store_like_cpp() {
 
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03), (44_001, 0x01)]);
 
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
     assert_eq!(
-        session.account_heirloom_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
-    assert_eq!(
-        session.account_heirloom_save_rows_like_cpp(),
+        acct_heirloom_save_rows(&session),
         Some(vec![AccountHeirloomSaveRowLikeCpp {
             bnet_account_id: 77,
             item_id: 44_000,
@@ -690,15 +696,15 @@ fn account_heirloom_rows_filter_by_heirloom_store_like_cpp() {
         "C++ CollectionMgr::SaveAccountHeirlooms appends the battlenet account id to the LoginDatabase transaction"
     );
     assert_eq!(
-        session.account_heirloom_packet_rows_like_cpp(),
+        acct_heirloom_packet_rows(&session),
         vec![AccountHeirloom {
             item_id: 44_000,
             flags: 0x03,
         }]
     );
     assert_eq!(account_heirloom_rows(&session), vec![(44_000, 0x03)]);
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 20);
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_001), 0);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 20);
+    assert_eq!(acct_heirloom_bonus(&session, 44_001), 0);
 }
 #[test]
 fn account_heirloom_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {
@@ -717,7 +723,7 @@ fn account_heirloom_update_is_not_sent_while_opcode_is_unresolved_like_cpp() {
     }])));
     session.load_represented_account_heirlooms_like_cpp([(44_000, 0x03)]);
 
-    assert_eq!(session.account_heirloom_packet_rows_like_cpp().len(), 1);
+    assert_eq!(acct_heirloom_packet_rows(&session).len(), 1);
     send_acct_heirlooms(&session);
 
     assert_eq!(
@@ -744,11 +750,8 @@ fn add_account_heirloom_and_player_dynamic_fields_like_cpp() {
     let update = add_heirloom_dyn_fields(&mut session, 44_000, 0x03)
         .expect("canonical current player should receive Player::AddHeirloom dynamic fields");
 
-    assert_eq!(
-        session.account_heirloom_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 0);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -808,11 +811,8 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
     let update = upgrade_account_heirloom(&mut session, 44_000, 90_002)
         .expect("known owned heirloom should upgrade");
 
-    assert_eq!(
-        session.account_heirloom_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 202);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 202);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -838,9 +838,6 @@ fn upgrade_account_heirloom_updates_flags_bonus_and_active_player_field_like_cpp
 
     session.mutate_canonical_player_like_cpp(|player| player.clear_data_changes());
     assert!(upgrade_account_heirloom(&mut session, 44_000, 123_456).is_some());
-    assert_eq!(
-        session.account_heirloom_rows_like_cpp(),
-        vec![(44_000, 0x03)]
-    );
-    assert_eq!(session.account_heirloom_bonus_like_cpp(44_000), 0);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0x03)]);
+    assert_eq!(acct_heirloom_bonus(&session, 44_000), 0);
 }

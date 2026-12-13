@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::can_destroy_direct_item;
 
 async fn open_slot_23(session: &mut WorldSession) {
     let pkt = WorldPacket::from_bytes(&[INVENTORY_SLOT_BAG_0, 23]);
@@ -386,7 +387,8 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
     let chest_proto = item_storage_tmpl(&session, 100);
     session.fixtures.combat.in_combat = true;
     assert_eq!(
-        session.can_destroy_direct_item_like_cpp(
+        can_destroy_direct_item(
+            &session,
             EQUIPMENT_SLOT_CHEST,
             session
                 .inventory
@@ -434,7 +436,8 @@ fn direct_destroy_uses_cpp_can_unequip_gate_for_equipment_and_bags() {
     let bag_proto = item_storage_tmpl(&session, 101);
     assert!(direct_item_has_items(&session, bag_guid));
     assert_eq!(
-        session.can_destroy_direct_item_like_cpp(
+        can_destroy_direct_item(
+            &session,
             INVENTORY_SLOT_BAG_START,
             session
                 .inventory

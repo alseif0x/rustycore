@@ -189,7 +189,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
             assert!(!begin_worldport_post_add(&mut session, 571, position));
             session.set_player_position_like_cpp(Position::new(4.0, 5.0, 6.0, 0.0));
             assert!(!finish_worldport_before_disconnect(&mut session).await);
-            assert!(!session.represented_using_pvp_item_levels_like_cpp());
+            assert!(!rep_using_pvp_item_levels(&session));
             assert!(delayed_res_after_teleport(&session).is_some());
             session.set_player_position_like_cpp(position);
             drop(send_rx.take());
@@ -252,7 +252,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
                 "failed initial Aura publication does not apply native resurrection health or death state"
             );
             assert_eq!(session.temporary_pet_resummon_requests_like_cpp(), 0);
-            assert!(!session.represented_using_pvp_item_levels_like_cpp());
+            assert!(!rep_using_pvp_item_levels(&session));
             assert!(observed.load(std::sync::atomic::Ordering::SeqCst));
             return;
         }
@@ -288,7 +288,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         closure != OutputClosure::RetainedBeforeZone
     );
     assert!(
-        session.represented_using_pvp_item_levels_like_cpp(),
+        rep_using_pvp_item_levels(&session),
         "the shared post-add phase must apply destination scaling for login and worldport"
     );
     if let Some(send_rx) = send_rx {

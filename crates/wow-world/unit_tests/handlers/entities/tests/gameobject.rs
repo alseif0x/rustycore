@@ -35,10 +35,10 @@ fn game_obj_use_test_session_like_cpp(
         0,
     ));
     ensure_world_map(&mut session).expect("canonical player and gameobject map");
-    session.set_item_guid_generator_like_cpp(Arc::new(wow_core::ObjectGuidGenerator::new(
-        HighGuid::Item,
-        1,
-    )));
+    set_item_guid_gen(
+        &mut session,
+        Arc::new(wow_core::ObjectGuidGenerator::new(HighGuid::Item, 1)),
+    );
     record_go_runtime(
         &mut session,
         571,

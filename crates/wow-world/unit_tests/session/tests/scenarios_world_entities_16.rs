@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::set_player_level;
 
 #[test]
 fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_complete_like_cpp() {
@@ -49,7 +50,7 @@ fn creature_questgiver_single_complete_ender_auto_opens_request_items_can_comple
 #[test]
 fn creature_questgiver_ender_relation_precedes_starter_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 22);
     let mut ender = test_quest_template(9_101);
     ender.log_title = "Creature ender".into();
@@ -98,7 +99,7 @@ fn quest_giver_query_creature_inactive_ender_falls_through_to_same_starter_like_
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
     // The canonical owner carries the level that `Player::CanTakeQuest` reads;
     // apply it after adoption like `Player::LoadFromDB` does.
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     add_canonical_test_creature(
         &canonical,
         source_guid,
@@ -126,7 +127,7 @@ fn quest_giver_query_creature_inactive_ender_falls_through_to_same_starter_like_
 #[test]
 fn quest_giver_query_creature_inactive_ender_without_starter_rejects_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let canonical = shared_canonical_map_manager();
     let player_guid = ObjectGuid::create_player(1, 99);
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 780, 25);
@@ -153,7 +154,7 @@ fn quest_giver_query_creature_inactive_ender_without_starter_rejects_like_cpp() 
 #[test]
 fn creature_questgiver_without_creature_relations_sends_nothing_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let creature_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 777, 23);
     let mut quest_store =
         wow_data::quest::QuestStore::from_quests_like_cpp([test_quest_template(9_101)]);
@@ -661,7 +662,7 @@ fn quest_giver_query_creature_starter_relation_allows_matching_details_like_cpp(
     adopt_live_canonical_test_player_for_interaction_like_cpp(&mut session);
     // The canonical owner carries the level that `Player::CanTakeQuest` reads;
     // apply it after adoption like `Player::LoadFromDB` does.
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     add_canonical_test_creature(
         &canonical,
         source_guid,
@@ -752,7 +753,7 @@ fn quest_giver_query_gameobject_starter_relation_allows_matching_details_like_cp
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 779, 26);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_map_position_like_cpp(571, position);
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 779, position);
     record_go_runtime(
@@ -788,7 +789,7 @@ fn quest_giver_query_gameobject_without_interaction_rejects_like_cpp() {
     let source_guid = ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 779, 126);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_map_position_like_cpp(571, position);
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_gameobject(&canonical, source_guid, 779, position);
     let mut quest = test_quest_template(9_204);

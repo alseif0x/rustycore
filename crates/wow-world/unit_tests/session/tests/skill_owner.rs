@@ -1,5 +1,6 @@
 //! Skill authority transitions execute under the generation-checked Player owner.
 use super::*;
+use crate::handlers::test_support::session_helpers::replace_complete_spell_acq_runtime;
 
 #[test]
 fn acquisition_install_matches_previous_validation_and_owner_state() {
@@ -126,8 +127,14 @@ fn acquisition_install_matches_previous_validation_and_owner_state() {
             let expected = session.with_owned_player_like_cpp(projection);
             session.with_owned_player_mut_like_cpp(prepare).unwrap();
             assert_eq!(
-                session.replace_complete_spell_acquisition_runtime_like_cpp(
-                    spells, traits, overrides, skills, occupied, tombstones
+                replace_complete_spell_acq_runtime(
+                    &mut session,
+                    spells,
+                    traits,
+                    overrides,
+                    skills,
+                    occupied,
+                    tombstones
                 ),
                 expected_return,
                 "variant {variant}"
@@ -177,16 +184,15 @@ fn acquisition_install_rejects_stale_and_missing_owner_without_partial_replaceme
         if missing {
             session.core.canonical_map_manager = None;
         }
-        assert!(
-            !session.replace_complete_spell_acquisition_runtime_like_cpp(
-                [],
-                [],
-                [],
-                HashMap::new(),
-                0,
-                BTreeSet::new()
-            )
-        );
+        assert!(!replace_complete_spell_acq_runtime(
+            &mut session,
+            [],
+            [],
+            [],
+            HashMap::new(),
+            0,
+            BTreeSet::new()
+        ));
         assert_eq!(
             manager
                 .lock()

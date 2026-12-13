@@ -108,7 +108,7 @@ async fn self_res_listed_spell_casts_and_removes_self_res_spell_like_cpp() {
     self_res_pkt(&mut session, int32_spell_packet(spell_id)).await;
 
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 35);
+    assert_eq!(session_player_health(&session), 35);
     assert!(!has_self_res_spell(&session, spell_id));
     assert!(!send_rx.is_empty());
 }
@@ -264,11 +264,9 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
     ])));
     set_loaded_identity(&mut session, 571, 1, 5, 80, 0);
     set_loaded_player_powers(&mut session, [500, 222, 0, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(
-        session.represented_player_power_values_like_cpp().unwrap()[1],
-        222
-    );
-    assert!(session.sync_canonical_player_primary_power_like_cpp(
+    assert_eq!(rep_player_power_values(&session).unwrap()[1], 222);
+    assert!(sync_player_primary_power(
+        &mut session,
         PowerType::Mana,
         500,
         1_000,
@@ -283,27 +281,19 @@ async fn cast_spell_power_spend_survives_canonical_resync_like_cpp() {
 
     assert_eq!(canonical_player_mana_like_cpp(&mut session), 350);
     assert_eq!(
-        session.represented_player_power_values_like_cpp().unwrap()[0],
+        rep_player_power_values(&session).unwrap()[0],
         350,
         "represented session power must mirror Spell::TakePower before later AddToMap-style resync"
     );
-    assert_eq!(
-        session.represented_player_power_values_like_cpp().unwrap()[1],
-        222
-    );
+    assert_eq!(rep_player_power_values(&session).unwrap()[1], 222);
     let _ = ensure_world_map(&mut session);
     assert_eq!(
         canonical_player_mana_like_cpp(&mut session),
         350,
         "resync from the session snapshot must not resurrect pre-cast mana"
     );
-    assert_eq!(
-        session.represented_player_power_values_like_cpp().unwrap()[1],
-        222
-    );
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .unwrap();
+    assert_eq!(rep_player_power_values(&session).unwrap()[1], 222);
+    let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.powers[0], Some(350));
     assert_eq!(
         snapshot.powers[1],

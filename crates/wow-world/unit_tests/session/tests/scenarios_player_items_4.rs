@@ -5,6 +5,11 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    clear_rep_equip_sets, current_player_save_snapshot, delete_rep_equip_set, insert_rep_equip_set,
+    mark_equip_sets_saved, rep_equip_set, resolved_using_pvp_item_levels, set_rep_item_level_caps,
+    set_rep_using_pvp_item_levels,
+};
+use crate::handlers::test_support::session_helpers::{
     rep_bank_bag_slot_flag, set_rep_bank_bag_slot_flag,
 };
 
@@ -31,11 +36,8 @@ fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_owners
         .core
         .player_handle_like_cpp
         .expect("canonical handle");
-    assert!(session.set_represented_using_pvp_item_levels_like_cpp(true));
-    assert_eq!(
-        session.resolved_using_pvp_item_levels_like_cpp(),
-        Some(true)
-    );
+    assert!(set_rep_using_pvp_item_levels(&mut session, true));
+    assert_eq!(resolved_using_pvp_item_levels(&session), Some(true));
 
     assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
     assert_eq!(
@@ -45,10 +47,7 @@ fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_owners
             .player_residence_like_cpp(old_handle),
         Some(wow_map::PlayerResidenceLikeCpp::Detached)
     );
-    assert_eq!(
-        session.resolved_using_pvp_item_levels_like_cpp(),
-        Some(true)
-    );
+    assert_eq!(resolved_using_pvp_item_levels(&session), Some(true));
 
     let mut replacement = Box::new(Player::new(Some(2), false));
     replacement
@@ -62,8 +61,8 @@ fn canonical_player_pvp_item_level_mode_follows_detached_and_stale_handle_owners
         .install_detached_player_like_cpp(replacement)
         .expect("replacement owner");
 
-    assert_eq!(session.resolved_using_pvp_item_levels_like_cpp(), None);
-    assert!(!session.set_represented_using_pvp_item_levels_like_cpp(true));
+    assert_eq!(resolved_using_pvp_item_levels(&session), None);
+    assert!(!set_rep_using_pvp_item_levels(&mut session, true));
     assert_eq!(
         canonical
             .lock()
@@ -98,12 +97,13 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    assert!(
-        session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
+    assert!(set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
             min_item_level: 100,
             ..Default::default()
-        })
-    );
+        }
+    ));
     assert!(apply_item_bonus_action(
         &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 17 }
@@ -144,12 +144,13 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 29 }
     ));
-    assert!(
-        session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
+    assert!(set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
             max_item_level: 200,
             ..Default::default()
-        })
-    );
+        }
+    ));
     let detached = session
         .player_item_modifier_runtime_snapshot_like_cpp()
         .expect("detached canonical item-modifier owner");
@@ -177,12 +178,13 @@ fn canonical_player_item_modifier_runtime_follows_detached_and_stale_ownership_l
         &mut session,
         ApplyEnchantmentEffectAction::SetShieldBlockValue { amount: 99 }
     ));
-    assert!(
-        !session.set_represented_item_level_caps_like_cpp(RepresentedItemLevelCapsLikeCpp {
+    assert!(!set_rep_item_level_caps(
+        &mut session,
+        RepresentedItemLevelCapsLikeCpp {
             max_item_level: 999,
             ..Default::default()
-        })
-    );
+        }
+    ));
     assert_eq!(
         canonical
             .lock()
@@ -257,7 +259,7 @@ fn canonical_player_inventory_capacity_follows_detached_and_stale_ownership_like
     assert!(!set_inventory_slot_count(&mut session, 16));
     assert!(!set_bank_bag_slots(&mut session, 1));
     assert!(!set_rep_bank_bag_slot_flag(&mut session, 2, 0));
-    assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
+    assert_eq!(current_player_save_snapshot(&session), None);
     assert_eq!(
         canonical
             .lock()
@@ -388,7 +390,7 @@ fn canonical_player_inventory_runtime_follows_active_detached_and_stale_ownershi
         }),
         None
     );
-    assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
+    assert_eq!(current_player_save_snapshot(&session), None);
     assert_eq!(
         canonical
             .lock()
@@ -607,7 +609,7 @@ fn equipment_set_save_marks_written_sets_unchanged_and_removes_deleted_like_cpp(
         RepresentedEquipmentSetUpdateStateLikeCpp::Changed,
     );
     changed.guid = 700;
-    session.insert_represented_equipment_set_like_cpp(700, changed);
+    insert_rep_equip_set(&mut session, 700, changed);
 
     let mut deleted = RepresentedEquipmentSetLikeCpp::transmog(
         8,
@@ -615,18 +617,15 @@ fn equipment_set_save_marks_written_sets_unchanged_and_removes_deleted_like_cpp(
         RepresentedEquipmentSetUpdateStateLikeCpp::Deleted,
     );
     deleted.guid = 800;
-    session.insert_represented_equipment_set_like_cpp(800, deleted);
+    insert_rep_equip_set(&mut session, 800, deleted);
 
-    session.mark_equipment_sets_saved_like_cpp();
+    mark_equip_sets_saved(&mut session);
 
     assert_eq!(
-        session
-            .represented_equipment_set_like_cpp(700)
-            .unwrap()
-            .state,
+        rep_equip_set(&session, 700).unwrap().state,
         RepresentedEquipmentSetUpdateStateLikeCpp::Unchanged
     );
-    assert!(session.represented_equipment_set_like_cpp(800).is_none());
+    assert!(rep_equip_set(&session, 800).is_none());
 }
 #[test]
 fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_like_cpp() {
@@ -653,7 +652,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
         .player_handle_like_cpp
         .expect("canonical handle");
 
-    session.clear_represented_equipment_sets_like_cpp();
+    clear_rep_equip_sets(&mut session);
     assert!(load_equip_set_row(
         &mut session,
         700,
@@ -749,7 +748,7 @@ fn canonical_player_saved_equipment_and_void_storage_follow_handle_generation_li
     assert!(
         wow_world_application::represented_void_storage_free_slots_like_cpp(&session).is_none()
     );
-    assert!(!session.delete_represented_equipment_set_like_cpp(701));
+    assert!(!delete_rep_equip_set(&mut session, 701));
     assert!(
         wow_world_application::delete_represented_void_storage_item_like_cpp(&mut session, 4)
             .is_none()

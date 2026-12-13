@@ -109,7 +109,7 @@ async fn represented_personal_encounter_late_session_without_canonical_tap_list_
             .is_none(),
         "without canonical GameObject::GetTapList state Rust must not fabricate outsider loot"
     );
-    assert!(!second.is_active_loot_guid(gameobject_guid));
+    assert!(!is_active_loot_guid(&second, gameobject_guid));
     assert!(second_rx.try_recv().is_err());
 }
 #[tokio::test]

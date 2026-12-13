@@ -1,6 +1,8 @@
 //! One coherent owner capture and an incarnation-bound, single-use acknowledgement.
 //! The manager guard never reaches persistence, packet delivery or a callback.
 use super::*;
+#[cfg(test)]
+use crate::handlers::test_support::session_helpers::fixture_player_save_snapshot;
 
 pub(in crate::session) struct PreparedPlayerSave {
     pub request: PlayerCharacterSaveRequestLikeCpp,
@@ -31,7 +33,7 @@ impl WorldSession {
         }
         #[cfg(test)]
         if self.core.player_handle_like_cpp.is_none() {
-            let header = self.current_player_save_to_db_snapshot_like_cpp()?;
+            let header = fixture_player_save_snapshot(self)?;
             let request = self.current_player_character_save_request_like_cpp(&header, now)?;
             return Some(PreparedPlayerSave {
                 receipt: SavedPlayerReceipt::Fixture {

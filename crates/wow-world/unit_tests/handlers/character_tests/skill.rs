@@ -51,15 +51,12 @@ fn level_up_stat_update_refills_health_and_mana_like_cpp() {
 
     send_level_up_stat_update(&mut session);
 
+    assert_eq!(canonical_player_health_snapshot(&session), Some((10, 10)));
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((10, 10))
-    );
-    assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((1320, 1320))
     );
-    assert_eq!(session.player_health_like_cpp(), 10);
+    assert_eq!(session_player_health(&session), 10);
 }
 #[tokio::test]
 async fn opening_cinematic_requires_zero_xp_and_prefers_class_like_cpp() {

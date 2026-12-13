@@ -21,7 +21,9 @@ use super::{
 };
 #[allow(unused_imports)]
 use crate::canonical_creature_fixtures::*;
-use crate::handlers::test_support::session_helpers::owned_loot_auth_outcome;
+use crate::handlers::test_support::session_helpers::{
+    owned_loot_auth_outcome, read_creature_loot_auth_on_map,
+};
 use crate::session::{SessionState, WorldSession};
 use wow_core::{ObjectGuid, Position};
 use wow_loot::OwnedLootAuthority;
@@ -104,17 +106,13 @@ fn designated_owner_fixture_like_cpp(
             attach_canonical_creature(&mut session, canonical);
             // The replacement incarnation displaced this allocation from its
             // owning entity mirror; it can never own loot again.
-            let displaced = session
-                .read_canonical_creature_loot_authority_on_map_like_cpp(
-                    owner_guid,
-                    map_key_like_cpp(),
-                )
-                .expect("the canonical incarnation holds an allocation to displace");
+            let displaced =
+                read_creature_loot_auth_on_map(&session, owner_guid, map_key_like_cpp())
+                    .expect("the canonical incarnation holds an allocation to displace");
             displaced.detach_like_cpp();
         }
     }
-    let canonical = session
-        .read_canonical_creature_loot_authority_on_map_like_cpp(owner_guid, map_key_like_cpp());
+    let canonical = read_creature_loot_auth_on_map(&session, owner_guid, map_key_like_cpp());
     DesignatedOwnerFixtureLikeCpp {
         session,
         owner_guid,
@@ -219,14 +217,13 @@ fn lookup_uses_designated_incarnation_authority() {
 
         // R2 is a lookup, not a reconciliation: whatever it answered, the store
         // keeps the exact allocation and stamp it had.
-        let canonical_after = fixture
-            .session
-            .read_canonical_creature_loot_authority_on_map_like_cpp(
-                fixture.owner_guid,
-                map_key_like_cpp(),
-            )
-            .as_ref()
-            .map(OwnedLootAuthority::stamp_like_cpp);
+        let canonical_after = read_creature_loot_auth_on_map(
+            &fixture.session,
+            fixture.owner_guid,
+            map_key_like_cpp(),
+        )
+        .as_ref()
+        .map(OwnedLootAuthority::stamp_like_cpp);
         assert_eq!(
             canonical_before, canonical_after,
             "{case:?}: the designated store's allocation and stamp must be untouched"

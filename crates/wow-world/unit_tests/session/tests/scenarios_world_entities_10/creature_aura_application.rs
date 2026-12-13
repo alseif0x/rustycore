@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, set_session_player_health,
+};
 
 /// C++ `Spell::EffectApplyAura` applies to `unitTarget`: a debuff cast on a
 /// creature lands on that creature (registered with its effect type, amount and
@@ -24,7 +27,7 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -65,21 +68,20 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
         .expect("represented creature aura should apply");
 
     // The creature owns the aura with its represented effect data...
-    let canonical_effects = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            let auras = &creature.unit().subsystems().auras;
-            let applied: Vec<_> = auras
-                .applied_auras
-                .iter()
-                .filter(|aura| aura.spell_id == u32::try_from(spell_id).unwrap())
-                .map(|aura| (aura.caster_guid, aura.effect_mask))
-                .collect();
-            let typed = auras.total_aura_modifier_like_cpp(
-                wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
-            );
-            (applied, typed)
-        })
-        .expect("canonical creature");
+    let canonical_effects = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        let auras = &creature.unit().subsystems().auras;
+        let applied: Vec<_> = auras
+            .applied_auras
+            .iter()
+            .filter(|aura| aura.spell_id == u32::try_from(spell_id).unwrap())
+            .map(|aura| (aura.caster_guid, aura.effect_mask))
+            .collect();
+        let typed = auras.total_aura_modifier_like_cpp(
+            wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+        );
+        (applied, typed)
+    })
+    .expect("canonical creature");
     assert_eq!(canonical_effects.0, vec![(player_guid, 1)]);
     assert_eq!(canonical_effects.1, 7);
     // ...the caster keeps none of it...
@@ -118,17 +120,14 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
     exec_spell(&mut session, spell_id + 1, creature_guid)
         .await
         .expect("represented detect-range aura should apply");
-    let detect_range = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .auras
-                .total_aura_modifier_like_cpp(
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE,
-                )
-        })
-        .expect("canonical creature");
+    let detect_range = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .auras
+            .total_aura_modifier_like_cpp(wow_data::spell::aura_types::SPELL_AURA_MOD_DETECT_RANGE)
+    })
+    .expect("canonical creature");
     assert_eq!(detect_range, 7);
 
     // C++ `Creature::Update` expires the aura when its duration elapses.
@@ -139,18 +138,17 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
             std::time::Instant::now() - std::time::Duration::from_secs(60)
         });
     wow_world_spell::tick_auras(&mut session);
-    let remaining = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .auras
-                .applied_auras
-                .iter()
-                .filter(|aura| aura.caster_guid == player_guid)
-                .count()
-        })
-        .expect("canonical creature");
+    let remaining = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .auras
+            .applied_auras
+            .iter()
+            .filter(|aura| aura.caster_guid == player_guid)
+            .count()
+    })
+    .expect("canonical creature");
     assert_eq!(remaining, 0, "the elapsed duration removes the auras");
     assert!(
         session
@@ -187,7 +185,7 @@ async fn creature_aura_without_original_caster_keeps_caster_override_like_cpp() 
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
     add_canonical_test_creature_indexed_on_map_with_level(
@@ -232,19 +230,18 @@ async fn creature_aura_without_original_caster_keeps_caster_override_like_cpp() 
     .await
     .expect("creature-caster aura should apply");
 
-    let aura_caster = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .auras
-                .applied_auras
-                .iter()
-                .find(|applied| applied.spell_id == spell_id as u32)
-                .map(|applied| applied.caster_guid)
-        })
-        .flatten()
-        .expect("creature aura is registered");
+    let aura_caster = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .auras
+            .applied_auras
+            .iter()
+            .find(|applied| applied.spell_id == spell_id as u32)
+            .map(|applied| applied.caster_guid)
+    })
+    .flatten()
+    .expect("creature aura is registered");
     assert_eq!(aura_caster, creature_guid);
 
     let bytes = send_rx.try_recv().expect("creature-cast SpellGo");
@@ -282,7 +279,7 @@ async fn spell_apply_aura_on_creature_keeps_each_effect_slot_amount_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -324,32 +321,31 @@ async fn spell_apply_aura_on_creature_keeps_each_effect_slot_amount_like_cpp() {
         .await
         .expect("represented creature aura should apply");
 
-    let registered = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            let auras = &creature.unit().subsystems().auras;
-            let masks: Vec<_> = auras
-                .applied_auras
-                .iter()
-                .filter(|aura| aura.spell_id == u32::try_from(spell_id).unwrap())
-                .map(|aura| aura.effect_mask)
-                .collect();
-            (
-                masks,
-                auras.total_aura_modifier_like_cpp(
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
-                ),
-                auras.total_aura_modifier_like_cpp(
-                    wow_data::spell::aura_types::SPELL_AURA_MOD_MELEE_HASTE,
-                ),
-                auras
-                    .visible_aura_applications_like_cpp
-                    .values()
-                    .flat_map(|application| application.effect_amounts.clone())
-                    .map(|effect| (effect.effect_index, effect.amount))
-                    .collect::<Vec<_>>(),
-            )
-        })
-        .expect("canonical creature");
+    let registered = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        let auras = &creature.unit().subsystems().auras;
+        let masks: Vec<_> = auras
+            .applied_auras
+            .iter()
+            .filter(|aura| aura.spell_id == u32::try_from(spell_id).unwrap())
+            .map(|aura| aura.effect_mask)
+            .collect();
+        (
+            masks,
+            auras.total_aura_modifier_like_cpp(
+                wow_data::spell::aura_types::SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+            ),
+            auras.total_aura_modifier_like_cpp(
+                wow_data::spell::aura_types::SPELL_AURA_MOD_MELEE_HASTE,
+            ),
+            auras
+                .visible_aura_applications_like_cpp
+                .values()
+                .flat_map(|application| application.effect_amounts.clone())
+                .map(|effect| (effect.effect_index, effect.amount))
+                .collect::<Vec<_>>(),
+        )
+    })
+    .expect("canonical creature");
     assert_eq!(
         registered.0,
         vec![1, 2],
@@ -375,17 +371,16 @@ async fn spell_apply_aura_on_creature_keeps_each_effect_slot_amount_like_cpp() {
             std::time::Instant::now() - std::time::Duration::from_secs(60)
         });
     wow_world_spell::tick_auras(&mut session);
-    let remaining = session
-        .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
-            creature
-                .unit()
-                .subsystems()
-                .auras
-                .applied_auras
-                .iter()
-                .filter(|aura| aura.caster_guid == player_guid)
-                .count()
-        })
-        .expect("canonical creature");
+    let remaining = mutate_canonical_creature(&mut session, creature_guid, |creature| {
+        creature
+            .unit()
+            .subsystems()
+            .auras
+            .applied_auras
+            .iter()
+            .filter(|aura| aura.caster_guid == player_guid)
+            .count()
+    })
+    .expect("canonical creature");
     assert_eq!(remaining, 0, "the elapsed duration removes both slots");
 }

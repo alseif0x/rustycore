@@ -80,7 +80,7 @@ async fn auction_hello_request_uses_auctioneer_faction_and_rejects_invalid_reque
         0,
     );
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     let alliance = FactionMasks::ALLIANCE.bits();
     session.set_faction_template_store(Arc::new(
         wow_data::progression_rewards::FactionTemplateStore::from_entries([1, 120].map(|id| {
@@ -294,7 +294,7 @@ async fn auction_remove_item_records_request_after_auctioneer_gate_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_remove_items_like_cpp(),
+        rep_auction_remove_items(&session),
         &[RepresentedAuctionRemoveItemLikeCpp {
             auctioneer,
             auction_id: 1234,
@@ -342,11 +342,7 @@ async fn auction_remove_item_rejects_missing_auctioneer_like_cpp() {
     .await;
 
     assert!(send_rx.try_recv().is_err());
-    assert!(
-        session
-            .represented_auction_remove_items_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_auction_remove_items(&session).is_empty());
 }
 
 #[tokio::test]
@@ -406,7 +402,7 @@ async fn auction_sell_item_records_request_after_available_gates_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_sell_items_like_cpp(),
+        rep_auction_sell_items(&session),
         &[RepresentedAuctionSellItemLikeCpp {
             auctioneer,
             item_guid: Some(item_guid),
@@ -447,7 +443,7 @@ async fn auction_sell_item_records_pre_auctioneer_packet_rejections_like_cpp() {
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_sell_items_like_cpp(),
+        rep_auction_sell_items(&session),
         &[RepresentedAuctionSellItemLikeCpp {
             auctioneer: missing_auctioneer,
             item_guid: None,
@@ -519,7 +515,7 @@ async fn auction_sell_item_marks_invalid_runtime_after_auctioneer_gate_like_cpp(
 
     assert!(send_rx.try_recv().is_err());
     assert_eq!(
-        session.represented_auction_sell_items_like_cpp(),
+        rep_auction_sell_items(&session),
         &[RepresentedAuctionSellItemLikeCpp {
             auctioneer,
             item_guid: Some(item_guid),

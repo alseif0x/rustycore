@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_can_swim_to_fly;
 use crate::handlers::test_support::session_helpers::rep_pet_speed_propagations;
 use crate::handlers::test_support::session_helpers::{
     fall_information, forced_speed_changes, player_mount_vehicle_despawn_delay_ms,
@@ -741,7 +742,7 @@ async fn represented_fly_aura_sets_can_fly_flags_like_cpp() {
             .player_movement_flags_like_cpp()
             .contains(MovementFlag::CAN_FLY)
     );
-    assert!(session.represented_can_swim_to_fly_transition_like_cpp());
+    assert!(rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         opcodes.contains(&ServerOpcodes::MoveEnableTransitionBetweenSwimAndFly),
@@ -806,7 +807,7 @@ fn represented_fly_aura_removal_unsets_can_fly_and_resets_fall_info_like_cpp() {
             .contains(MovementFlag::FALLING),
         "C++ HandleAuraAllowFlight calls MotionMaster::MoveFall after the last flight source is removed"
     );
-    assert!(!session.represented_can_swim_to_fly_transition_like_cpp());
+    assert!(!rep_can_swim_to_fly(&session));
     assert_eq!(fall_information(&session), (0, 44.0));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
@@ -946,7 +947,7 @@ fn represented_fly_aura_removal_preserves_flags_when_mounted_flight_remains_like
             .contains(MovementFlag::CAN_FLY),
         "C++ keeps CanFly while a mounted-flight aura is still present"
     );
-    assert!(session.represented_can_swim_to_fly_transition_like_cpp());
+    assert!(rep_can_swim_to_fly(&session));
     let opcodes = drain_server_opcodes(&send_rx);
     assert!(
         !opcodes.contains(&ServerOpcodes::MoveUnsetCanFly),

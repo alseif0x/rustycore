@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
+use crate::handlers::test_support::session_helpers::{
+    apply_session_aura, session_player_health, set_session_player_health,
+};
 
 #[tokio::test]
 async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
@@ -32,7 +35,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 1_000);
+    set_session_player_health(&mut session, 100, 1_000);
     let _ = ensure_world_map(&mut session);
     // `SpellBaseHealingBonusDone`: 100 base spell power, no mana slot, and
     // `ModHealingDonePercent = 1.5`.
@@ -151,26 +154,23 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         .expect("represented direct heal should scale");
 
     // `int32((100 + int32(100 * 0.5)) * 1.5)`.
-    assert_eq!(session.player_health_like_cpp(), 325);
+    assert_eq!(session_player_health(&session), 325);
 
     // C++ `SpellHealingBonusDone` also adds the victim's
     // `SPELL_AURA_MOD_HEALING` by school mask; the self-heal victim is the
     // session player, whose auras are represented.
-    session
-        .apply_aura(90_950, guid, 30_000, 1)
-        .expect("apply victim healing aura");
+    apply_session_aura(&mut session, 90_950, guid, 30_000, 1).expect("apply victim healing aura");
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("second represented direct heal should include the victim aura");
 
     // The second cast: `int32((100 + int32(140 * 0.5)) * 1.5) = 255`.
-    assert_eq!(session.player_health_like_cpp(), 580);
+    assert_eq!(session_player_health(&session), 580);
 
     // C++ `SpellHealingBonusTaken`: the most negative (-50) and most positive
     // (+25) `SPELL_AURA_MOD_HEALING_PCT` amounts multiply the received heal.
     for aura_spell_id in [90_951_i32, 90_952_i32] {
-        session
-            .apply_aura(aura_spell_id, guid, 30_000, 1)
+        apply_session_aura(&mut session, aura_spell_id, guid, 30_000, 1)
             .expect("apply healing taken aura");
     }
     exec_spell(&mut session, spell_id, guid)
@@ -178,7 +178,7 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         .expect("third represented direct heal should apply the taken modifiers");
 
     // The third cast: `int32(255 * (1 - 0.5) * (1 + 0.25)) = 159`.
-    assert_eq!(session.player_health_like_cpp(), 739);
+    assert_eq!(session_player_health(&session), 739);
 
     // C++ `SpellHealingPctDone`: the target's missing health scales healing for
     // `SPELL_AURA_MOD_HEALING_DONE_PCT_VERSUS_TARGET_HEALTH` (100 -> +50% at
@@ -187,17 +187,16 @@ async fn spell_direct_heal_applies_spell_power_and_healing_percent_like_cpp() {
         let slot = visible_aura_slot_for_spell(&session, aura_spell_id).expect("taken aura slot");
         remove_aura(&mut session, slot).expect("remove taken aura");
     }
-    session
-        .apply_aura(90_953, guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_953, guid, 30_000, 1)
         .expect("apply missing-health healing aura");
-    session.set_player_health_like_cpp(500, 1_000);
+    set_session_player_health(&mut session, 500, 1_000);
     exec_spell(&mut session, spell_id, guid)
         .await
         .expect("fourth represented direct heal should scale by missing health");
 
     // `int32((100 + int32(140 * 0.5)) * (1.5 * (1 + (100 * 50 / 100) / 100)))`
     // `= int32(170 * 2.25) = 382`.
-    assert_eq!(session.player_health_like_cpp(), 882);
+    assert_eq!(session_player_health(&session), 882);
 }
 
 #[tokio::test]
@@ -281,8 +280,7 @@ async fn spell_direct_heal_scales_by_creature_missing_health_like_cpp() {
         },
     );
     session.set_spell_store(Arc::new(spell_store));
-    session
-        .apply_aura(aura_spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, aura_spell_id, player_guid, 30_000, 1)
         .expect("apply missing-health aura");
 
     exec_spell(&mut session, spell_id, guid)
@@ -330,12 +328,12 @@ async fn spell_self_heal_syncs_player_health_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(50, 100);
+    set_session_player_health(&mut session, 50, 100);
     let _ = ensure_world_map(&mut session);
 
     apply_healing(&mut session, None, guid, 20).await.unwrap();
 
-    assert_eq!(session.player_health_like_cpp(), 70);
+    assert_eq!(session_player_health(&session), 70);
     let canonical_health = session
         .mutate_canonical_player_like_cpp(|player| player.unit().data().health)
         .unwrap();
@@ -349,11 +347,11 @@ async fn spell_self_heal_skips_dead_player_like_cpp() {
     let (mut session, _, send_rx) = make_session();
     let guid = ObjectGuid::create_player(1, 46);
     session.set_player_guid(Some(guid));
-    session.set_player_health_like_cpp(0, 100);
+    set_session_player_health(&mut session, 0, 100);
 
     apply_healing(&mut session, None, guid, 20).await.unwrap();
 
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
     assert!(!player_is_alive(&session));
     assert!(send_rx.try_recv().is_err());
 }

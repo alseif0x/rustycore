@@ -1,6 +1,7 @@
 //! Creature melee hit-band and player-victim armor scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 /// C++ `Unit::RollMeleeOutcomeAgainst`'s miss, dodge, parry and crit bands for
 /// a creature attacker against a player victim, through the production
@@ -190,9 +191,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     set_victim_avoidance(&mut session, 0.0, 0.0);
 
     // `+5` cancels the flat 5.0, so the swing is guaranteed to land.
-    session
-        .apply_aura(91_150, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_150, player, 30_000, 1).expect("apply hit-chance aura");
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(outcome.swings_ready, 1);
     // The represented table resolves every outcome, so nothing is left to the
@@ -206,9 +205,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     assert_eq!(victim_health(&canonical), 90);
 
     // The `-100` sum makes the miss band cover the whole roll.
-    session
-        .apply_aura(91_151, player, 30_000, 1)
-        .expect("apply miss aura");
+    apply_session_aura(&mut session, 91_151, player, 30_000, 1).expect("apply miss aura");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     assert_eq!(outcome.swings_ready, 1);
@@ -229,8 +226,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
     // every band (`Unit.cpp:1315-1324`): the packet keeps the zero
     // `HITINFO_NORMALSWING` and publishes `VICTIMSTATE_IS_IMMUNE` with no
     // damage.
-    session
-        .apply_aura(91_153, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_153, player, 30_000, 1)
         .expect("apply school-immunity aura");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
@@ -369,9 +365,7 @@ fn legacy_creature_melee_tick_once_resolves_player_victim_bands_like_cpp() {
         .unwrap();
     // With the avoidance bands empty the critical band decides.
     set_victim_avoidance(&mut session, 0.0, 0.0);
-    session
-        .apply_aura(91_152, player, 30_000, 1)
-        .expect("apply crit-vs-health aura");
+    apply_session_aura(&mut session, 91_152, player, 30_000, 1).expect("apply crit-vs-health aura");
     reset_swing(&mut session);
     let outcome = run_canonical_creature_melee_phase_for_test_like_cpp(&canonical, &config);
     let command = last_command(&outcome);
@@ -535,9 +529,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
     };
 
     // The `+5` victim aura zeroes the flat 5.0 miss band.
-    session
-        .apply_aura(91_170, player, 30_000, 1)
-        .expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_170, player, 30_000, 1).expect("apply hit-chance aura");
 
     // 5,000 armour at level 80: `ceil(10 * (1 - 0.247127)) = 8`.
     let command = swing(&manager, &mut session);
@@ -547,16 +539,14 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
     assert_eq!(victim_health(&canonical), 92);
 
     // A foreign caster's bypass aura is ignored (`GetCasterGUID() == attacker`).
-    session
-        .apply_aura(91_171, foreign_caster, 30_000, 1)
+    apply_session_aura(&mut session, 91_171, foreign_caster, 30_000, 1)
         .expect("apply foreign bypass aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 8);
     assert_eq!(victim_health(&canonical), 84);
 
     // The attacker's own 50% bypass halves the armour: `ceil(10 * 0.859017) = 9`.
-    session
-        .apply_aura(91_171, creature_guid, 30_000, 1)
+    apply_session_aura(&mut session, 91_171, creature_guid, 30_000, 1)
         .expect("apply attacker bypass aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 9);
@@ -578,8 +568,7 @@ fn legacy_creature_melee_tick_once_applies_player_victim_armor_like_cpp() {
         .flatten()
         .expect("foreign bypass slot");
     remove_aura(&mut session, second_bypass).expect("remove foreign bypass aura");
-    session
-        .apply_aura(91_172, creature_guid, 30_000, 1)
+    apply_session_aura(&mut session, 91_172, creature_guid, 30_000, 1)
         .expect("apply second attacker bypass aura");
     let command = swing(&manager, &mut session);
     assert_eq!(command.damage, 10);

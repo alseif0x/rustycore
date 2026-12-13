@@ -4,6 +4,7 @@
 mod share_damage;
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 /// C++ `Unit::IsImmunedToDamage` (`Unit.cpp:7318-7336`) checks both the
 /// school-immunity and `IMMUNITY_DAMAGE` registries before the melee hit table.
@@ -115,11 +116,8 @@ fn legacy_creature_melee_tick_once_honors_player_damage_immunity_like_cpp() {
     }
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .apply_aura(91_350, player, 30_000, 1)
-        .expect("apply hit-chance aura");
-    session
-        .apply_aura(91_351, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_350, player, 30_000, 1).expect("apply hit-chance aura");
+    apply_session_aura(&mut session, 91_351, player, 30_000, 1)
         .expect("apply damage-immunity aura");
 
     let config = crate::session::CreatureAggroConfigLikeCpp {
@@ -288,8 +286,8 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
     }
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session.apply_aura(91_363, player, 30_000, 1).unwrap();
-    session.apply_aura(91_364, player, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_363, player, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_364, player, 30_000, 1).unwrap();
     let split_cast_id = ObjectGuid::new(6, 91_364);
     session
         .mutate_player_aura_subsystem_like_cpp(|auras| {
@@ -419,9 +417,7 @@ fn legacy_creature_melee_tick_once_splits_player_victim_damage_like_cpp() {
         })
         .unwrap();
     split_session.set_spell_store(config.spell_store.as_ref().expect("spell store").clone());
-    split_session
-        .apply_aura(91_365, split_target_guid, 30_000, 1)
-        .unwrap();
+    apply_session_aura(&mut split_session, 91_365, split_target_guid, 30_000, 1).unwrap();
     mut_creature(&mut session, attacker_guid, |creature| {
         creature.ai_ownership_mut().last_swing_ms = 0;
         creature.ai_ownership_mut().swing_timer_ms = 0;

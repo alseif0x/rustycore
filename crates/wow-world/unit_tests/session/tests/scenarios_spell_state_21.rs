@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_active_level_criteria, rep_bpet_level_criteria,
+};
 
 #[tokio::test]
 async fn spell_effect_uncage_battle_pet_rejects_too_high_level_like_cpp() {
@@ -921,7 +924,7 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
     assert_eq!(pet.health, 1225);
     assert_eq!(pet.max_health, 1225);
     assert_eq!(
-        session.represented_battle_pet_level_criteria_like_cpp(),
+        rep_bpet_level_criteria(&session),
         &[
             RepresentedBattlePetLevelCriteriaLikeCpp {
                 species: 11,
@@ -933,11 +936,7 @@ async fn spell_effect_grant_battle_pet_level_uses_unit_companion_guid_like_cpp()
             }
         ]
     );
-    assert!(
-        session
-            .represented_battle_pet_active_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_active_level_criteria(&session).is_empty());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::SpellGo, ServerOpcodes::BattlePetUpdates,]

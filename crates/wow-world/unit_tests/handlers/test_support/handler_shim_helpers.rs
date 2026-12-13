@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_helpers::{equip_set_guid_gen, remove_rep_mod_speed_no_control_auras};
 use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_entities::GameObjectLootSource;
@@ -43,7 +44,7 @@ pub(crate) async fn change_bank_bag_slot_flag(
 }
 
 pub(crate) async fn save_equipment_set(session: &mut WorldSession, pkt: WorldPacket) {
-    let Some(generator) = session.equipment_set_guid_generator_for_test_like_cpp() else {
+    let Some(generator) = equip_set_guid_gen(session) else {
         return;
     };
     session
@@ -264,7 +265,7 @@ pub(crate) async fn try_cancel_speed_no_control_auras(
     {
         return false;
     }
-    session.remove_represented_mod_speed_no_control_auras_cancelable_like_cpp();
+    remove_rep_mod_speed_no_control_auras(session);
     true
 }
 

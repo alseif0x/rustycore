@@ -7,6 +7,9 @@ use super::*;
 use crate::handlers::test_support::session_helpers::{
     rep_delayed_teleport, rep_has_delayed_teleport, set_rep_can_delay_teleport,
 };
+use crate::handlers::test_support::session_helpers::{
+    set_player_bg_context, set_session_player_health,
+};
 
 #[tokio::test]
 async fn teleport_to_instance_rejects_new_instance_farm_limit_before_transfer_like_cpp() {
@@ -406,7 +409,7 @@ async fn teleport_to_battleground_with_assignment_can_start_transfer_like_cpp() 
             flags2: 0,
         },
     ])));
-    session.set_player_battleground_context_like_cpp(BATTLEGROUND_AB_LIKE_CPP, 529);
+    set_player_bg_context(&mut session, BATTLEGROUND_AB_LIKE_CPP, 529);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportBgAllow".to_string(),
@@ -461,7 +464,7 @@ async fn teleport_to_leaves_represented_battleground_when_target_map_differs_lik
         },
     ])));
     session.core.expansion = 1;
-    session.set_player_battleground_context_like_cpp(BATTLEGROUND_AB_LIKE_CPP, 529);
+    set_player_bg_context(&mut session, BATTLEGROUND_AB_LIKE_CPP, 529);
     session.attach_player_controller_like_cpp(SessionPlayerController::new(
         player_guid,
         "TeleportBgLeave".to_string(),
@@ -840,7 +843,7 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
     ));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
     assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
         combat_peer_guid,

@@ -60,12 +60,13 @@ async fn loot_money_criteria_gate_and_base_share_belong_to_each_recipient() {
             .unwrap();
         install_group_loot_group(&mut first, first_guid, second_guid);
         first.clear_loot_money_persistence_test_result_like_cpp();
-        first.set_group_loot_money_persistence_port_like_cpp(Arc::new(
-            GroupLootMoneyPortFixtureLikeCpp {
+        set_group_loot_money_port(
+            &mut first,
+            Arc::new(GroupLootMoneyPortFixtureLikeCpp {
                 calls: Arc::new(AtomicUsize::new(0)),
                 chest: None,
-            },
-        ));
+            }),
+        );
         handle_loot_money(&mut first, loot_money_packet()).await;
         second.process_represented_session_commands_like_cpp().await;
         for (session, rx, eligible) in [

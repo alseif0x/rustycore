@@ -412,7 +412,7 @@ async fn binder_activate_fans_spell_go_to_visible_nearby_observers_like_cpp() {
             (100, 100, wow_constants::PowerType::Mana, 100, 100, 100),
         )
     );
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     let innkeeper = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 32);
     insert_banker_creature(&canonical, innkeeper, NPCFlags1::INNKEEPER.bits());
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(12, 34);

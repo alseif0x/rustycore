@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::combat_rating_multiplier;
 
 #[test]
@@ -142,8 +143,7 @@ fn white_swing_applies_autoattack_damage_auras_like_cpp() {
         "the white swing uses the canonical effective weapon range"
     );
 
-    session
-        .apply_aura(aura_spell_id, player, 30_000, 1)
+    apply_session_aura(&mut session, aura_spell_id, player, 30_000, 1)
         .expect("apply autoattack damage aura");
     assert_eq!(
         session
@@ -307,15 +307,13 @@ fn white_swing_applies_creature_type_melee_bonus_like_cpp() {
     let base = session.represented_melee_damage_bonus_like_cpp();
     assert_eq!(base[0].flat, 0);
 
-    session
-        .apply_aura(90_999, player, 30_000, 1)
+    apply_session_aura(&mut session, 90_999, player, 30_000, 1)
         .expect("apply flat creature-type aura");
     let with_flat = session.represented_melee_damage_bonus_like_cpp();
     assert_eq!(with_flat[0].flat, 5);
     assert_eq!(with_flat[0].pct, 1.0);
 
-    session
-        .apply_aura(90_998, player, 30_000, 1)
+    apply_session_aura(&mut session, 90_998, player, 30_000, 1)
         .expect("apply versus creature-type aura");
     let with_pct = session.represented_melee_damage_bonus_like_cpp();
     assert_eq!(with_pct[0].flat, 5);
@@ -484,14 +482,11 @@ fn white_swing_applies_victim_aurastate_and_mechanic_melee_bonus_like_cpp() {
 
     // At full health the wounded-aurastate aura misses and no creature aura
     // carries the mechanic, so both terms stay neutral.
-    session
-        .apply_aura(91_100, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_100, player, 30_000, 1)
         .expect("apply versus-aurastate aura");
-    session
-        .apply_aura(91_101, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_101, player, 30_000, 1)
         .expect("apply versus-mechanic aura");
-    session
-        .apply_aura(91_102, player, 30_000, 1)
+    apply_session_aura(&mut session, 91_102, player, 30_000, 1)
         .expect("apply non-matching versus-mechanic aura");
     let healthy = session.represented_melee_damage_bonus_like_cpp();
     assert_eq!(healthy[0].flat, 0);

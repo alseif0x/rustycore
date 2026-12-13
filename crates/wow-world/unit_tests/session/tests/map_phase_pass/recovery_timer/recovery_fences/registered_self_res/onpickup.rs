@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, creature_spawn_catalogs,
 };
@@ -585,7 +586,7 @@ async fn registered_self_res_completes_after_source_inert_onpickup_effect() {
         .await;
 
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 20);
+    assert_eq!(session_player_health(&session), 20);
     let go_ids = spell_go_ids(&send_rx);
     assert_eq!(go_ids.len(), 2);
     assert!(go_ids.contains(&SELF_RES_TEST_SPELL));

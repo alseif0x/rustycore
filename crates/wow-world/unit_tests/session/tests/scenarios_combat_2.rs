@@ -4,6 +4,9 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    canonical_player_health_snapshot, session_player_health,
+};
 
 #[test]
 fn combat_tick_charging_player_skips_melee_update_without_reset_like_cpp() {
@@ -909,11 +912,8 @@ fn runtime_damage_zero_health_marks_canonical_player_dead_like_cpp() {
 
     set_health_after_damage(&mut session, 0);
 
-    assert_eq!(session.player_health_like_cpp(), 0);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((0, 120))
-    );
+    assert_eq!(session_player_health(&session), 0);
+    assert_eq!(canonical_player_health_snapshot(&session), Some((0, 120)));
     assert_eq!(
         session.canonical_player_snapshot_like_cpp(|player| player.unit().death_state()),
         Some(wow_constants::DeathState::Corpse)

@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{
+    canonical_player_health_snapshot, current_player_save_snapshot, session_player_health,
+    set_player_level, set_session_player_health,
+};
+use crate::handlers::test_support::session_helpers::{
     install_session_realm_send_channel, player_teleport_state_snapshot, rep_delayed_teleport,
     rep_has_delayed_teleport, set_near_teleport_pending, set_rep_can_delay_teleport,
 };
@@ -112,7 +116,7 @@ async fn update_processes_alive_delayed_same_map_teleport_like_cpp() {
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
     assert!(ensure_world_map(&mut session).is_some());
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     crate::session::hub_mut(&mut session).set_in_combat_like_cpp(true);
     set_rep_can_delay_teleport(&mut session, true);
     session.teleport_to(571, destination).await;
@@ -395,7 +399,7 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
         80,
         0,
     ));
-    session.set_player_health_like_cpp(0, 400);
+    set_session_player_health(&mut session, 0, 400);
     add_canonical_test_player_on_map(&canonical, player_guid, source, 571, 0);
     assert!(ensure_player_owner_for_map(
         &mut session,
@@ -440,7 +444,7 @@ async fn teleport_to_same_map_revive_at_teleport_restores_half_health_and_powers
     .await;
 
     assert!(player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 200);
+    assert_eq!(session_player_health(&session), 200);
     assert_eq!(
         session
             .mutate_canonical_player_like_cpp(|player| {
@@ -517,7 +521,7 @@ async fn teleport_to_same_map_without_revive_flag_keeps_dead_player_like_cpp() {
     ));
     session.set_canonical_map_manager(shared_canonical_map_manager());
     assert!(ensure_world_map(&mut session).is_some());
-    session.set_player_health_like_cpp(0, 400);
+    set_session_player_health(&mut session, 0, 400);
 
     session.teleport_to(571, destination).await;
 
@@ -526,7 +530,7 @@ async fn teleport_to_same_map_without_revive_flag_keeps_dead_player_like_cpp() {
         vec![ServerOpcodes::CancelCombat, ServerOpcodes::MoveTeleport]
     );
     assert!(!player_is_alive(&session));
-    assert_eq!(session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&session), 0);
     assert!(crate::session::hub_ref(&session).near_teleport_pending_like_cpp());
 }
 #[tokio::test]
@@ -723,7 +727,7 @@ async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_c
             player.unit_mut().set_health(6_310);
         })
         .unwrap();
-    session.set_player_health_like_cpp(6_310, 6_310);
+    set_session_player_health(&mut session, 6_310, 6_310);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 120.0);
     let mut fall_land = wow_packet::packets::movement::MovementInfo::default();
     fall_land.position.z = 100.0;
@@ -739,21 +743,19 @@ async fn logout_save_snapshot_uses_fall_damage_synced_to_canonical_health_like_c
     .await
     .expect("fall damage should apply");
     assert!(fall.final_damage > 0);
-    let damaged_health = session.player_health_like_cpp();
+    let damaged_health = session_player_health(&session);
     assert!(damaged_health < 6_310);
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((damaged_health, 6_310)),
         "session-side fall damage must sync the canonical Player before SaveToDB snapshots it"
     );
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("snapshot should exist");
+    let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
     assert_eq!(snapshot.health, damaged_health);
     assert_eq!(snapshot.max_health, 6_310);
-    assert_eq!(session.player_health_like_cpp(), damaged_health);
+    assert_eq!(session_player_health(&session), damaged_health);
 }
 #[tokio::test]
 async fn fall_death_applies_item_durability_loss_message_like_cpp() {
@@ -792,7 +794,7 @@ async fn fall_death_applies_item_durability_loss_message_like_cpp() {
             player.unit_mut().set_health(100);
         })
         .unwrap();
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     session.set_durability_loss_on_death_rate_like_cpp(0.1);
     crate::native_death_test_fixtures::prepare(&mut session);
     crate::session::hub_mut(&mut session).set_fall_information_like_cpp(1_200, 1_000.0);
@@ -811,10 +813,7 @@ async fn fall_death_applies_item_durability_loss_message_like_cpp() {
     .expect("lethal fall damage should apply");
 
     assert!(fall.final_damage > 0);
-    assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
-        Some((0, 100))
-    );
+    assert_eq!(canonical_player_health_snapshot(&session), Some((0, 100)));
     assert!(
         drain_server_opcodes(&send_rx).contains(&ServerOpcodes::DurabilityDamageDeath),
         "C++ Player::EnvironmentalDamage sends the durability loss message on fall death"
@@ -851,15 +850,13 @@ fn logout_save_snapshot_falls_back_to_session_position_without_canonical_player_
         10,
         0,
     ));
-    session.set_player_level_like_cpp(42);
+    set_player_level(&mut session, 42);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(1234);
     set_player_gold(&mut session, 5678);
-    session.set_player_health_like_cpp(33, 100);
+    set_session_player_health(&mut session, 33, 100);
     session.set_player_position_like_cpp(moved_position);
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .unwrap();
+    let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.position, moved_position);
     assert_eq!(snapshot.map_id, 571);
     assert_eq!(snapshot.level, 42);
@@ -891,9 +888,7 @@ fn logout_save_snapshot_uses_pending_far_teleport_destination_like_cpp() {
         Some((0, teleport_destination))
     ));
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("snapshot should exist");
+    let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
     assert_eq!(snapshot.map_id, 0);
     assert_eq!(
@@ -926,9 +921,7 @@ fn logout_save_snapshot_uses_pending_near_teleport_destination_like_cpp() {
         Some((10, 20)),
     );
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .expect("snapshot should exist");
+    let snapshot = current_player_save_snapshot(&session).expect("snapshot should exist");
 
     assert_eq!(snapshot.map_id, 571);
     assert_eq!(

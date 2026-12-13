@@ -191,7 +191,7 @@ async fn push_quest_to_party_grouped_receiver_dead_observes_runtime_under_map_sy
     add_active_quest(&mut session, 7114);
     let (player_registry, mut receiver_session, receiver_rx) =
         install_represented_party(&mut session, sender_guid, receiver_guid);
-    receiver_session.set_player_health_like_cpp(1_000, 1_000);
+    set_session_player_health(&mut receiver_session, 1_000, 1_000);
     crate::native_death_test_fixtures::prepare(&mut receiver_session);
     let mut movement_info = wow_packet::packets::movement::MovementInfo::default();
     movement_info.position.z = -501.0;

@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{add_rep_bpet_packet_info, rep_seer_guid};
+use crate::handlers::test_support::session_helpers::{
+    rep_bpet_level_criteria, set_rep_bpet_xp_per_level,
+};
 
 #[test]
 fn player_attack_creature_reputation_without_at_war_is_rejected_like_cpp() {
@@ -438,7 +441,7 @@ async fn spell_effect_grant_battle_pet_experience_requires_creature_target_like_
 
     session.set_player_guid(Some(player_guid));
     install_represented_battle_pet_stat_stores_like_cpp(&mut session);
-    session.set_represented_battle_pet_xp_per_level_like_cpp(23, 100);
+    set_rep_bpet_xp_per_level(&mut session, 23, 100);
     add_rep_bpet_packet_info(
         &mut session,
         pet_guid,
@@ -506,11 +509,7 @@ async fn spell_effect_grant_battle_pet_experience_requires_creature_target_like_
     let pet = battle_pet(&session, pet_guid).expect("unchanged pet");
     assert_eq!(pet.level, 23);
     assert_eq!(pet.exp, 20);
-    assert!(
-        session
-            .represented_battle_pet_level_criteria_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_bpet_level_criteria(&session).is_empty());
     assert_eq!(
         drain_server_opcodes(&send_rx),
         vec![ServerOpcodes::CastFailed]

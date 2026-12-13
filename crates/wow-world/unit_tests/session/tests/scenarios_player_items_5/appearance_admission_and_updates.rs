@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{acct_heirloom_rows, session_item_display_id};
 
 #[test]
 fn item_modified_appearance_helpers_use_cpp_lookup_shapes() {
@@ -44,9 +45,9 @@ fn item_modified_appearance_helpers_use_cpp_lookup_shapes() {
     assert_eq!(item_mod_appearance_for_item(&session, 100, 2), Some(11));
     assert_eq!(item_mod_appearance_for_item(&session, 100, 9), Some(10));
     assert_eq!(item_mod_appearance_for_item(&session, 101, 0), None);
-    assert_eq!(session.item_display_id(100, 2), Some(777));
-    assert_eq!(session.item_display_id(100, 9), Some(555));
-    assert_eq!(session.item_display_id(101, 0), None);
+    assert_eq!(session_item_display_id(&session, 100, 2), Some(777));
+    assert_eq!(session_item_display_id(&session, 100, 9), Some(555));
+    assert_eq!(session_item_display_id(&session, 101, 0), None);
 }
 #[test]
 fn transmog_set_items_helper_uses_cpp_lookup_shape() {
@@ -284,7 +285,7 @@ fn on_item_added_adds_heirloom_and_permanent_appearance_like_cpp() {
     let updates = wow_world_inventory::on_item_added_to_collection_like_cpp(&mut session, &item);
 
     assert_eq!(updates.len(), 2);
-    assert_eq!(session.account_heirloom_rows_like_cpp(), vec![(44_000, 0)]);
+    assert_eq!(acct_heirloom_rows(&session), vec![(44_000, 0)]);
     assert!(session.represented_has_item_appearance_like_cpp(65));
     let canonical_fields = session
         .mutate_canonical_player_like_cpp(|player| {

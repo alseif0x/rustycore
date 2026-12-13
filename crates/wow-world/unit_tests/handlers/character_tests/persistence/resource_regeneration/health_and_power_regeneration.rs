@@ -80,7 +80,7 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((100, 1_000)),
         "the health branch waits for the 2000ms window"
     );
@@ -93,7 +93,7 @@ fn health_regeneration_tick_heals_the_represented_player_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((102, 1_000))
     );
     assert!(
@@ -144,7 +144,7 @@ fn health_regeneration_tick_suppresses_in_combat_without_modifiers_like_cpp() {
     );
 
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((100, 1_000)),
         "in combat without a during-combat aura there is no health regeneration"
     );
@@ -245,7 +245,7 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((433, 1_000))
     );
 
@@ -263,7 +263,7 @@ fn polymorph_transform_aura_allows_in_combat_health_regeneration_like_cpp() {
         &crate::PlayerRegenerationRatesLikeCpp::default(),
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((433, 1_000)),
         "without the transform aura the in-combat gate suppresses regeneration"
     );
@@ -351,7 +351,7 @@ fn non_mana_power_regeneration_tick_decays_rage_like_cpp() {
     );
 
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Rage),
+        canonical_player_power_snapshot(&session, PowerType::Rage),
         Some((48, 100)),
         "the non-mana power loop decays the represented rage power"
     );
@@ -395,7 +395,7 @@ fn non_mana_power_regeneration_tick_throttles_energy_like_cpp() {
     );
 
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Energy),
+        canonical_player_power_snapshot(&session, PowerType::Energy),
         Some((60, 100))
     );
     assert!(
@@ -468,11 +468,11 @@ fn regeneration_rates_scale_mana_and_health_like_cpp() {
     tick_player_regen(&mut session, 2_000, &power_types, Some(&tables), &rates);
 
     assert_eq!(
-        session.canonical_player_power_snapshot_like_cpp(PowerType::Mana),
+        canonical_player_power_snapshot(&session, PowerType::Mana),
         Some((140, 1_000))
     );
     assert_eq!(
-        session.canonical_player_health_snapshot_like_cpp(),
+        canonical_player_health_snapshot(&session),
         Some((104, 1_000))
     );
 }

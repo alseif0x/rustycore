@@ -6,6 +6,7 @@
 //! direct map-generator check, not a second cast authority.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::{
     active_spell_cast_snapshot, last_spell_cast_time,
 };
@@ -466,8 +467,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
         ))),
         ..Default::default()
     });
-    session
-        .apply_aura(haste_spell_id, guid, 30_000, 1)
+    apply_session_aura(&mut session, haste_spell_id, guid, 30_000, 1)
         .expect("apply cast speed aura");
     assert_eq!(
         wow_world_spell::represented_cast_speed_multiplier_like_cpp(&session),

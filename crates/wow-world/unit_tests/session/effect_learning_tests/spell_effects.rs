@@ -4,6 +4,9 @@ use crate::handlers::test_support::session_helpers::{
     known_spells, set_complete_override_spells, set_complete_spell_rows, set_complete_spell_traits,
     set_known_spells,
 };
+use crate::handlers::test_support::session_helpers::{
+    rep_spell_acq_post_commit_actions, replace_complete_spell_acq_runtime,
+};
 
 #[tokio::test]
 async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_authority_like_cpp() {
@@ -19,7 +22,8 @@ async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_author
     session.set_player_registry(Arc::clone(&player_registry));
     session.set_spell_chain_store(Arc::new(wow_data::SpellChainStoreLikeCpp::default()));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([])));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [],
         [],
         [],
@@ -112,7 +116,7 @@ async fn spell_learn_spell_effect_row_preserves_base_grant_without_richer_author
     );
     assert_eq!(packets.len(), 2);
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[
             crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria {
                 spell_id: learned_spell_id as u32,
@@ -167,7 +171,8 @@ async fn spell_learn_spell_fallback_rejects_mount_source_before_character_grant(
             ui_model_scene_id: 0,
         },
     ])));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [],
         [],
         [],
@@ -209,11 +214,7 @@ async fn spell_learn_spell_fallback_rejects_mount_source_before_character_grant(
             .represented_player_spell_rows_like_cpp
             .is_empty()
     );
-    assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_spell_acq_post_commit_actions(&session).is_empty());
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 
@@ -263,9 +264,7 @@ async fn spell_learn_spell_effect_row_rejects_missing_base_spell_like_cpp() {
         "C++ AddSpell does not leave a dirty row for a missing SpellInfo"
     );
     assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty(),
+        rep_spell_acq_post_commit_actions(&session).is_empty(),
         "invalid base spell metadata must not publish acquisition actions"
     );
     assert_eq!(drain_server_opcodes(&send_rx), vec![ServerOpcodes::SpellGo]);
@@ -342,7 +341,7 @@ async fn spell_learn_spell_fallback_preserves_disabled_inactive_state_like_cpp()
         "C++ AddSpell returns false after enabling a row whose preserved active bit is false"
     );
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::UpdateLearnOrKnowSpellCriteria {
             spell_id: learned_spell_id as u32,
         }],
@@ -358,7 +357,8 @@ async fn spell_learn_spell_fallback_reactivates_inactive_known_spell_like_cpp() 
     session.set_player_guid(Some(player_guid));
     session.set_spell_chain_store(Arc::new(wow_data::SpellChainStoreLikeCpp::default()));
     session.set_mount_store(Arc::new(wow_data::MountStore::from_entries([])));
-    assert!(session.replace_complete_spell_acquisition_runtime_like_cpp(
+    assert!(replace_complete_spell_acq_runtime(
+        &mut session,
         [RepresentedPlayerSpellLikeCpp {
             spell_id: learned_spell_id,
             active: false,
@@ -422,7 +422,7 @@ async fn spell_learn_spell_fallback_reactivates_inactive_known_spell_like_cpp() 
         "C++ AddSpell returns true when it reactivates the row"
     );
     assert_eq!(
-        session.represented_spell_acquisition_post_commit_actions_like_cpp(),
+        rep_spell_acq_post_commit_actions(&session),
         &[
             crate::spell_acquisition::SpellAcquisitionPostCommitActionLikeCpp::LearnedSpell {
                 spell_id: learned_spell_id as u32,

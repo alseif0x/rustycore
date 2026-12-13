@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::give_xp_runtime;
+use crate::handlers::test_support::session_helpers::set_player_level;
 
 #[tokio::test]
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
@@ -632,7 +633,7 @@ fn xp_and_sanitized_negative_rest_bonus_share_semantic_request_like_cpp() {
 #[test]
 fn questgiver_quest_list_leaves_level_fields_zero_like_cpp() {
     let (mut session, _pkt_tx, send_rx) = make_session();
-    session.set_player_level_like_cpp(1);
+    set_player_level(&mut session, 1);
     let player_guid = ObjectGuid::create_player(1, 99);
     let gameobject_guid =
         ObjectGuid::create_world_object(HighGuid::GameObject, 0, 1, 571, 0, 777, 19);

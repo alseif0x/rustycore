@@ -28,7 +28,3 @@ impl
         wow_world_inventory::build_equipment_set_use_context_like_cpp(self)
     }
 }
-
-#[cfg(test)]
-#[path = "../../../unit_tests/session/player_items/equipment_sets/f3_shims.rs"]
-mod f3_shims;

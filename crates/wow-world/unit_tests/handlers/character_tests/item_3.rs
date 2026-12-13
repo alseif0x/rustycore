@@ -694,7 +694,7 @@ fn bank_authorization_reads_the_single_interaction_source_like_cpp() {
     let (mut session, _send_rx, canonical) = make_bank_slot_session(2);
     insert_bank_test_player_in_world(&session, &canonical);
     wow_world_entities::set_player_alive_like_cpp(&mut session, true);
-    session.set_player_faction_template_like_cpp(1);
+    set_player_faction_template(&mut session, 1);
     let banker = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 140);
     let vendor = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 2456, 141);
     insert_banker_creature(&canonical, banker, NPCFlags1::BANKER.bits());

@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::set_session_player_health;
 
 #[tokio::test]
 async fn spell_threat_effect_adds_creature_threat_like_cpp() {
@@ -20,7 +21,7 @@ async fn spell_threat_effect_adds_creature_threat_like_cpp() {
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -90,7 +91,7 @@ async fn spell_modify_threat_percent_scales_existing_creature_threat_like_cpp() 
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
@@ -180,7 +181,7 @@ async fn spell_taunt_effect_matches_caster_threat_to_highest_like_cpp() {
             80,
             0,
         ));
-        session.set_player_health_like_cpp(100, 100);
+        set_session_player_health(&mut session, 100, 100);
         add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
         add_canonical_test_player_on_map(&canonical, observer_guid, position, 0, 0);
         add_canonical_test_creature_indexed_on_map_with_level(
@@ -381,7 +382,7 @@ async fn spell_threat_effect_skips_dead_caster_like_cpp() {
     let creature_guid = test_creature_guid(18_789);
     let manager = shared_map_manager();
     session.set_player_guid(Some(player_guid));
-    session.set_player_health_like_cpp(0, 100);
+    set_session_player_health(&mut session, 0, 100);
     let manager = session
         .core
         .canonical_map_manager

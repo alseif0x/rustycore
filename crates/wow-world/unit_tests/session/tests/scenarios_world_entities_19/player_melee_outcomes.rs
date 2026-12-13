@@ -1,6 +1,7 @@
 //! Map-owned player-melee outcome scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 /// The map-owned melee phase publishes the attack-table outcome, not only the
 /// damage.
@@ -92,8 +93,7 @@ async fn map_owned_player_melee_publishes_the_attack_table_outcome_like_cpp() {
     );
     let spell_store = Arc::new(spell_store);
     session.set_spell_store(Arc::clone(&spell_store));
-    session
-        .apply_aura(spell_id, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
         .expect("apply hit-chance aura");
 
     let (send_tx, _rx) = flume::bounded::<Vec<u8>>(8);

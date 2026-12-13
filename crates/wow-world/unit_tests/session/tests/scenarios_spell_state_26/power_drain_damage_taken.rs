@@ -1,4 +1,7 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    apply_creature_aura, mutate_canonical_creature, set_session_player_health,
+};
 
 /// `EffectPowerDrain` passes `SPELL_DIRECT_DAMAGE` to
 /// `Unit::SpellDamageBonusTaken`, whose direct-damage guard returns before any
@@ -24,7 +27,7 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -84,20 +87,25 @@ async fn spell_power_drain_ignores_victim_school_damage_taken_aura_for_direct_da
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature damage-taken aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature damage-taken aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the victim damage-taken aura"
     );
@@ -134,7 +142,7 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -203,23 +211,34 @@ async fn spell_power_drain_ignores_stacked_damage_taken_terms_for_direct_damage_
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(school_aura_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature school aura should apply");
-    session
-        .apply_creature_aura_like_cpp(mechanic_aura_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature mechanic aura should apply");
+    apply_creature_aura(
+        &mut session,
+        school_aura_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature school aura should apply");
+    apply_creature_aura(
+        &mut session,
+        mechanic_aura_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature mechanic aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         300,
         "direct power drain consumes only its base 100 from the 400 pool"
     );
@@ -255,7 +274,7 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -313,20 +332,25 @@ async fn spell_power_drain_ignores_cheat_death_taken_term_for_direct_damage_like
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(cheat_death_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature cheat-death aura should apply");
+    apply_creature_aura(
+        &mut session,
+        cheat_death_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature cheat-death aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the cheat-death taken term"
     );
@@ -362,7 +386,7 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -421,20 +445,25 @@ async fn spell_power_drain_ignores_caster_school_damage_taken_aura_for_direct_da
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented caster school aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented caster school aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the caster school-mask taken aura"
     );
@@ -470,7 +499,7 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -530,20 +559,25 @@ async fn spell_power_drain_ignores_mechanic_damage_taken_aura_for_direct_damage_
     spell_store.insert(spell_id, spell);
     session.set_spell_store(Arc::new(spell_store));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented creature mechanic aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented creature mechanic aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the mechanic damage-taken aura"
     );
@@ -579,7 +613,7 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -657,20 +691,25 @@ async fn spell_power_drain_ignores_caster_spell_damage_taken_aura_for_direct_dam
         ]),
     ));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented caster spell aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented caster spell aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the caster spell-family taken aura"
     );
@@ -706,7 +745,7 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
         80,
         0,
     ));
-    session.set_player_health_like_cpp(100, 100);
+    set_session_player_health(&mut session, 100, 100);
     let manager = session
         .core
         .canonical_map_manager
@@ -772,20 +811,25 @@ async fn spell_power_drain_ignores_caster_label_damage_taken_aura_for_direct_dam
         },
     ])));
 
-    session
-        .apply_creature_aura_like_cpp(aura_spell_id, player_guid, creature_guid, 1, 30_000)
-        .expect("represented caster label aura should apply");
+    apply_creature_aura(
+        &mut session,
+        aura_spell_id,
+        player_guid,
+        creature_guid,
+        1,
+        30_000,
+    )
+    .expect("represented caster label aura should apply");
 
     exec_spell(&mut session, spell_id, creature_guid)
         .await
         .expect("represented creature EffectPowerDrain should execute");
 
     assert_eq!(
-        session
-            .mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| creature
-                .unit()
-                .get_power(PowerType::Mana))
-            .unwrap(),
+        mutate_canonical_creature(&mut session, creature_guid, |creature| creature
+            .unit()
+            .get_power(PowerType::Mana))
+        .unwrap(),
         100,
         "direct power drain ignores the caster label taken aura"
     );

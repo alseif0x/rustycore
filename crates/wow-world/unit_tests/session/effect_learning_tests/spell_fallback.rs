@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::rep_spell_acq_post_commit_actions;
 use crate::handlers::test_support::session_helpers::{known_spells, set_complete_spell_rows};
 
 #[tokio::test]
@@ -45,11 +46,7 @@ async fn spell_learn_spell_fallback_defers_without_complete_spell_rows_like_cpp(
         !known_spells(&session).contains(&learned_spell_id),
         "runtime publication must also wait for the complete C++ PlayerSpellMap authority"
     );
-    assert!(
-        session
-            .represented_spell_acquisition_post_commit_actions_like_cpp()
-            .is_empty()
-    );
+    assert!(rep_spell_acq_post_commit_actions(&session).is_empty());
     assert!(drain_server_opcodes(&send_rx).is_empty());
 }
 

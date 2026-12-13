@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::add_rep_bpet_packet_info;
+use crate::handlers::test_support::session_helpers::is_item_bound_account_wide;
 
 #[tokio::test]
 async fn battle_pet_cage_battle_pet_creates_cage_item_removes_and_deletes_like_cpp() {
@@ -747,8 +748,8 @@ fn item_template_flags_use_item_sparse_flags_like_cpp() {
             .item_template_flags(100)
             .is_some_and(|flags| flags.contains(ItemFlags::IS_BOUND_TO_ACCOUNT))
     );
-    assert!(session.is_item_bound_account_wide(100));
-    assert!(!session.is_item_bound_account_wide(101));
+    assert!(is_item_bound_account_wide(&session, 100));
+    assert!(!is_item_bound_account_wide(&session, 101));
     assert_eq!(session.catalogs.item_template_flags(102), None);
 }
 #[test]

@@ -1,6 +1,7 @@
 //! Defensive combat-stat aura projection scenarios.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::visible_aura_slot_for_spell;
 
 #[tokio::test]
@@ -87,15 +88,12 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     assert_eq!(armor(&session), 20);
 
     // Flat `SPELL_AURA_MOD_RESISTANCE` with the normal mask adds directly.
-    session
-        .apply_aura(90_400, player_guid, 30_000, 1)
-        .expect("apply armor aura");
+    apply_session_aura(&mut session, 90_400, player_guid, 30_000, 1).expect("apply armor aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 320);
 
     // A fire-mask flat aura does not change the physical armor.
-    session
-        .apply_aura(90_401, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_401, player_guid, 30_000, 1)
         .expect("apply fire resistance aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 320);
@@ -106,23 +104,20 @@ async fn armor_aura_producers_follow_update_armor_like_cpp() {
     assert_eq!(armor(&session), 20, "removing the aura restores the armor");
 
     // `SPELL_AURA_MOD_RESISTANCE_PCT` scales the whole armor value.
-    session
-        .apply_aura(90_402, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_402, player_guid, 30_000, 1)
         .expect("apply armor percentage aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 30);
 
     // `SPELL_AURA_MOD_BONUS_ARMOR_PCT` applies last.
-    session
-        .apply_aura(90_403, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_403, player_guid, 30_000, 1)
         .expect("apply bonus armor aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 60);
 
     // `SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT` adds 100% of Agility before
     // the percentage multipliers.
-    session
-        .apply_aura(90_404, player_guid, 30_000, 1)
+    apply_session_aura(&mut session, 90_404, player_guid, 30_000, 1)
         .expect("apply resistance-of-stat aura");
     let _ = session.send_stat_update();
     assert_eq!(armor(&session), 90);
@@ -212,8 +207,7 @@ async fn avoidance_aura_percentages_follow_update_percentages_like_cpp() {
     assert_eq!(before.block_pct, 5.0);
 
     for spell_id in [90_500, 90_501, 90_502] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply avoidance aura");
     }
     let _ = session.send_stat_update();
@@ -331,8 +325,7 @@ async fn crit_aura_percentages_follow_weapon_dependent_auras_like_cpp() {
     ])));
     session.set_state(crate::session::SessionState::LoggedIn);
     for spell_id in [90_600, 90_601, 90_602, 90_603] {
-        session
-            .apply_aura(spell_id, player_guid, 30_000, 1)
+        apply_session_aura(&mut session, spell_id, player_guid, 30_000, 1)
             .expect("apply crit aura");
     }
 

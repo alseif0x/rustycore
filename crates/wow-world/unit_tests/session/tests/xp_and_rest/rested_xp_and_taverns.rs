@@ -5,6 +5,10 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::{canonical_player_pvp_flags, give_xp_runtime};
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, set_area_trigger_db2_store, set_player_level,
+    set_tavern_area_trigger_store,
+};
 
 #[test]
 fn player_attack_accepts_typed_player_victim_with_pvp_flag_snapshot_like_cpp() {
@@ -180,11 +184,10 @@ fn player_attack_can_always_see_unit_being_moved_like_cpp() {
         0,
         -1,
     );
-    session
-        .mutate_canonical_creature_by_guid_like_cpp(controlled, |creature| {
-            creature.unit_mut().set_invisibility_like_cpp(0, 100);
-        })
-        .unwrap();
+    mutate_canonical_creature(&mut session, controlled, |creature| {
+        creature.unit_mut().set_invisibility_like_cpp(0, 100);
+    })
+    .unwrap();
 
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, controlled),
@@ -361,7 +364,7 @@ fn scaling_player_level_delta_uses_half_xp_and_compile_time_max_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(500);
     assert_eq!(session.player_scaling_level_delta_like_cpp(), 0);
 
-    session.set_player_level_like_cpp(80);
+    set_player_level(&mut session, 80);
     crate::session::hub_mut(&mut session).set_player_xp_like_cpp(0);
     assert_eq!(session.player_scaling_level_delta_like_cpp(), 0);
 }
@@ -410,7 +413,7 @@ fn offline_rested_xp_invalid_or_max_level_cases_do_not_accrue_like_cpp() {
 fn tavern_area_trigger_sets_and_clears_represented_resting_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
     assert!(session.represented_is_resting_like_cpp());
@@ -438,7 +441,7 @@ fn ffa_realm_tavern_enter_removes_and_leave_restores_ffa_like_cpp() {
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     session.set_ffa_pvp_realm_like_cpp(true);
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
     session.set_state(SessionState::LoggedIn);
     assert!(
         canonical_player_pvp_flags(&session, guid)
@@ -499,7 +502,7 @@ fn ffa_realm_tavern_leave_restores_ffa_while_city_rest_remains_like_cpp() {
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     session.set_ffa_pvp_realm_like_cpp(true);
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
     session.set_state(SessionState::LoggedIn);
     assert!(set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0));
     let _ = drain_server_packet_bytes(&send_rx);
@@ -560,7 +563,7 @@ fn normal_realm_tavern_does_not_toggle_ffa_like_cpp() {
     );
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 1, 0);
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
 
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, true));
     assert!(session.handle_represented_tavern_area_trigger_like_cpp(42, false));
@@ -714,10 +717,13 @@ fn online_rest_tick_only_accrues_when_cpp_three_percent_gate_passes() {
 async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(42);
@@ -733,10 +739,13 @@ async fn area_trigger_tavern_validates_db2_trigger_and_position_like_cpp() {
 async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(100.0, 20.0, 30.0, 0.0));
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(42);
@@ -752,10 +761,13 @@ async fn area_trigger_tavern_rejects_spoofed_far_enter_like_cpp() {
 async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     let mut enter = WorldPacket::new_empty();
@@ -779,10 +791,13 @@ async fn area_trigger_tavern_accepts_inside_leave_without_radius_check_like_cpp(
 async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
     session.set_taxi_flight_state_like_cpp(
         RepresentedTaxiFlightNodeLikeCpp {
@@ -806,10 +821,13 @@ async fn area_trigger_tavern_is_ignored_during_taxi_flight_like_cpp() {
 async fn truncated_area_trigger_packet_cannot_enter_tavern_like_cpp() {
     let (mut session, _, _) = make_session();
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
 
     let mut truncated = WorldPacket::new_empty();
@@ -825,10 +843,13 @@ async fn area_trigger_tavern_respects_client_triggered_conditions_like_cpp() {
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 1, 1, 8, 10, 0);
     let outcome = wow_data::TavernAreaTriggerStoreLikeCpp::from_ids_like_cpp([42], |_| true);
-    session.set_tavern_area_trigger_store(Arc::new(outcome.store));
-    session.set_area_trigger_db2_store(Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
-        test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
-    ])));
+    set_tavern_area_trigger_store(&mut session, Arc::new(outcome.store));
+    set_area_trigger_db2_store(
+        &mut session,
+        Arc::new(wow_data::AreaTriggerDb2Store::from_entries([
+            test_db2_area_trigger_like_cpp(42, 1, Position::new(10.0, 20.0, 30.0, 0.0)),
+        ])),
+    );
     session.set_player_map_position_like_cpp(1, Position::new(11.0, 20.0, 30.0, 0.0));
     session.set_condition_store(Arc::new(
         ConditionEntriesByTypeStore::from_conditions_like_cpp([Condition {

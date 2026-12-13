@@ -1,6 +1,9 @@
 //! Save projection reads one generation-checked Player without publishing state.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    current_player_save_snapshot, fixture_player_save_snapshot,
+};
 
 #[path = "save_snapshot_owner/sickness_support.rs"]
 mod sickness_support;
@@ -22,9 +25,7 @@ fn save_request_consumes_frozen_header_without_replaying_or_rereading_runtime() 
             player.set_money(20);
         })
         .unwrap();
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .unwrap();
+    let snapshot = current_player_save_snapshot(&session).unwrap();
     session.fixtures.identity.player_level = 70;
     session
         .with_owned_player_mut_like_cpp(|player| {
@@ -77,9 +78,7 @@ fn save_snapshot_reads_active_and_detached_owner_without_changing_state() {
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        let snapshot = session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap();
+        let snapshot = current_player_save_snapshot(&session).unwrap();
         assert_eq!(
             snapshot,
             PlayerSaveToDbSnapshotLikeCpp {
@@ -132,9 +131,7 @@ fn save_snapshot_keeps_pending_destination_precedence_without_relocating_player(
         }
         for pending in [None, Some((u32::MAX, far))] {
             assert!(set_pending_teleport(&mut session, pending));
-            let snapshot = session
-                .current_player_save_to_db_snapshot_like_cpp()
-                .unwrap();
+            let snapshot = current_player_save_snapshot(&session).unwrap();
             assert_eq!(
                 (snapshot.map_id, snapshot.instance_id, snapshot.position),
                 if pending.is_some() {
@@ -143,9 +140,7 @@ fn save_snapshot_keeps_pending_destination_precedence_without_relocating_player(
                     (1, 0, near)
                 }
             );
-            let legacy = session
-                .fixture_player_save_to_db_snapshot_like_cpp()
-                .unwrap();
+            let legacy = fixture_player_save_snapshot(&session).unwrap();
             assert_eq!(
                 (snapshot.map_id, snapshot.instance_id, snapshot.position),
                 (legacy.map_id, legacy.instance_id, legacy.position)
@@ -172,16 +167,11 @@ fn save_snapshot_preserves_canonical_dead_health_for_active_and_detached_players
         if detached {
             assert!(session.remove_current_player_from_canonical_current_map_like_cpp());
         }
-        let snapshot = session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap();
+        let snapshot = current_player_save_snapshot(&session).unwrap();
         assert_eq!(snapshot.health, expected);
         assert_eq!(
             snapshot.health,
-            session
-                .fixture_player_save_to_db_snapshot_like_cpp()
-                .unwrap()
-                .health
+            fixture_player_save_snapshot(&session).unwrap().health
         );
     }
 }
@@ -202,9 +192,7 @@ fn save_snapshot_keeps_ghost_health_and_captures_player_death_metadata() {
         })
         .unwrap();
 
-    let snapshot = session
-        .current_player_save_to_db_snapshot_like_cpp()
-        .unwrap();
+    let snapshot = current_player_save_snapshot(&session).unwrap();
     assert_eq!(snapshot.health, 1, "a C++ ghost saves GetHealth() == 1");
     let request = session.prepare_player_save_like_cpp(123).unwrap().request;
     assert_eq!(request.character.at_login_flags, 0x104);
@@ -219,10 +207,7 @@ fn save_snapshot_keeps_ghost_health_and_captures_player_death_metadata() {
         })
         .unwrap();
     assert_eq!(
-        session
-            .current_player_save_to_db_snapshot_like_cpp()
-            .unwrap()
-            .health,
+        current_player_save_snapshot(&session).unwrap().health,
         0,
         "a corpse whose canonical health is zero remains zero"
     );
@@ -503,9 +488,9 @@ fn save_snapshot_cannot_read_replacement_or_fallback_after_owner_loss() {
         .unwrap()
         .install_detached_player_like_cpp(replacement)
         .unwrap();
-    assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
+    assert_eq!(current_player_save_snapshot(&session), None);
     session.core.canonical_map_manager = None;
-    assert_eq!(session.current_player_save_to_db_snapshot_like_cpp(), None);
+    assert_eq!(current_player_save_snapshot(&session), None);
     assert_eq!(
         manager
             .lock()

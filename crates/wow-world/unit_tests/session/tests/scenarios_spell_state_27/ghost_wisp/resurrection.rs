@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::session_player_health;
 use crate::handlers::test_support::session_helpers::{
     creature_spawn_catalogs, install_session_realm_send_channel,
 };
@@ -127,7 +128,7 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&fixture.session), 0);
     assert_eq!(
         selected_slots(&fixture),
         (Some(ghost_slot), Some(wisp_slot))
@@ -166,7 +167,7 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&fixture.session), 0);
     assert!(
         realm_rx.try_iter().next().is_none(),
         "no second DeathReleaseLoc"
@@ -225,7 +226,7 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&fixture.session), 0);
     assert_eq!(
         selected_slots(&fixture),
         (Some(ghost_slot), Some(wisp_slot))
@@ -255,7 +256,7 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
         canonical_death_state(&fixture),
         Some(wow_constants::DeathState::Dead)
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 0);
+    assert_eq!(session_player_health(&fixture.session), 0);
     assert!(
         realm_rx.try_iter().next().is_none(),
         "no second DeathReleaseLoc"
@@ -303,7 +304,7 @@ async fn resurrection_request_clears_ghost_and_wisp_before_completing() {
         player_is_alive(&fixture.session),
         "canonical vitals after reported completion: {canonical_vitals:?}"
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 450);
+    assert_eq!(session_player_health(&fixture.session), 450);
     assert_eq!(selected_slots(&fixture), (None, None));
     assert_eq!(continuation_phase(&fixture), None);
     assert_eq!(
@@ -661,7 +662,7 @@ async fn resurrection_forces_stationary_self_and_recipient_visibility_like_cpp()
         )
         .await
     );
-    assert_eq!(fixture.session.player_health_like_cpp(), 450);
+    assert_eq!(session_player_health(&fixture.session), 450);
     assert_eq!(
         selected_slots(&fixture).0,
         None,

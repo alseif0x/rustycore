@@ -3,6 +3,10 @@
 #![cfg(test)]
 
 use super::*;
+use crate::handlers::test_support::session_helpers::{
+    has_complete_skill_save_auth, mark_equip_sets_saved, rep_explored_zones_db_string,
+    with_owned_equip_sets,
+};
 use crate::handlers::test_support::session_helpers::{mutate_reputation_mgr, with_reputation_mgr};
 use wow_entities::{
     PlayerEquipmentSetTypeLikeCpp as RepresentedEquipmentSetTypeLikeCpp,
@@ -76,7 +80,7 @@ impl WorldSession {
                 .represented_talent_reset_cost_like_cpp()?,
             talent_reset_time: crate::session::hub_ref(self)
                 .represented_talent_reset_time_secs_like_cpp()?,
-            explored_zones: self.represented_explored_zones_db_string_like_cpp()?,
+            explored_zones: rep_explored_zones_db_string(self)?,
             dungeon_difficulty,
             raid_difficulty,
             legacy_raid_difficulty,
@@ -145,7 +149,7 @@ impl WorldSession {
             None
         };
 
-        let skills = if self.has_complete_player_skill_save_authority_like_cpp() {
+        let skills = if has_complete_skill_save_auth(self) {
             crate::session::hub_ref(self)
                 .resolved_player_skill_non_durable_tombstones_like_cpp()
                 .zip(crate::session::hub_ref(self).resolved_player_skill_records_like_cpp())
@@ -340,7 +344,7 @@ impl WorldSession {
             None
         };
 
-        let equipment_sets = match self.with_owned_equipment_sets_like_cpp(|sets| {
+        let equipment_sets = match with_owned_equip_sets(self, |sets| {
             (sets.snapshot_like_cpp(), sets.is_loaded_like_cpp())
         }) {
             Some((sets, true)) => Some(
@@ -587,7 +591,7 @@ impl WorldSession {
             self.mark_player_skills_saved_like_cpp();
         }
         if committed.equipment_sets {
-            self.mark_equipment_sets_saved_like_cpp();
+            mark_equip_sets_saved(self);
         }
         if committed.tutorials_insert {
             self.lifecycle.set_tutorials_loaded_from_db_like_cpp(true);

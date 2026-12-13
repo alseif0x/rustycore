@@ -4,6 +4,7 @@
 
 #![cfg(test)]
 
+use super::session_helpers::item_guid_gen_for_bridge;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -135,7 +136,7 @@ pub(crate) fn player_flags_for_create(session: &WorldSession) -> (u32, u32) {
 }
 
 pub(crate) async fn killed_player_credit(session: &mut WorldSession, victim_guid: ObjectGuid) {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
     session
@@ -144,7 +145,7 @@ pub(crate) async fn killed_player_credit(session: &mut WorldSession, victim_guid
 }
 
 pub(crate) async fn kill_credit_criteria_tree(session: &mut WorldSession, criteria_tree_id: u32) {
-    let Some(generator) = session.item_guid_generator_like_cpp_for_bridge() else {
+    let Some(generator) = item_guid_gen_for_bridge(session) else {
         return;
     };
     session

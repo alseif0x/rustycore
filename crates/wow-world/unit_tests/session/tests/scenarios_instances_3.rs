@@ -5,6 +5,9 @@
 
 use super::*;
 use crate::handlers::test_support::session_helpers::current_player_map_key;
+use crate::handlers::test_support::session_helpers::{
+    mutate_canonical_creature, read_creature_loot_auth, read_go_loot_auth,
+};
 
 #[test]
 fn instance_time_restriction_load_rows_match_cpp_insert_semantics() {
@@ -1104,7 +1107,7 @@ fn canonical_loot_object_lookups_and_mutations_use_player_instance_like_cpp() {
         Some(9_207)
     );
     assert_eq!(
-        session.mutate_canonical_creature_by_guid_like_cpp(creature_guid, |creature| {
+        mutate_canonical_creature(&mut session, creature_guid, |creature| {
             creature.unit_mut().set_health(37);
             creature.current_health()
         }),
@@ -1179,16 +1182,8 @@ fn canonical_loot_lookup_fails_closed_while_player_is_in_two_maps_like_cpp() {
         session.core.canonical_object_lookup_map_key_like_cpp(571),
         None
     );
-    assert!(
-        session
-            .read_canonical_creature_loot_authority_like_cpp(creature_guid)
-            .is_none()
-    );
-    assert!(
-        session
-            .read_canonical_gameobject_loot_authority_like_cpp(gameobject_guid)
-            .is_none()
-    );
+    assert!(read_creature_loot_auth(&session, creature_guid).is_none());
+    assert!(read_go_loot_auth(&session, gameobject_guid).is_none());
 }
 /// The designated loot owner is the incarnation on the player's own map
 /// instance: claiming the spawn's loot in instance 7 leaves the same spawn's

@@ -4,6 +4,7 @@
 //! are unchanged and the shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_helpers::mutate_canonical_creature;
 use crate::handlers::test_support::session_helpers::rep_seer_guid;
 
 #[test]
@@ -39,11 +40,10 @@ fn player_attack_uses_canonical_invisibility_detection_like_cpp() {
     ));
     let _ = ensure_world_map(&mut session);
     register_test_creature(&mut session, manager, victim, 40);
-    session
-        .mutate_canonical_creature_by_guid_like_cpp(victim, |creature| {
-            creature.unit_mut().set_invisibility_like_cpp(1, 50);
-        })
-        .unwrap();
+    mutate_canonical_creature(&mut session, victim, |creature| {
+        creature.unit_mut().set_invisibility_like_cpp(1, 50);
+    })
+    .unwrap();
 
     assert_eq!(
         wow_world_entities::start_player_attack_like_cpp(&mut session, victim),

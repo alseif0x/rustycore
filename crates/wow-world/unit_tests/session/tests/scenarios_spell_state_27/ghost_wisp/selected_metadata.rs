@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -622,10 +623,14 @@ async fn wisp_polarity_uses_its_cast_difficulty_for_current_transform() {
             (CURRENT_POLARITY_TRANSFORM_TEMPLATE, 1_826),
         ],
     );
-    restored
-        .session
-        .apply_aura(CURRENT_POLARITY_TRANSFORM, restored.player, 0, 0x0100)
-        .expect("apply canonical current transform Aura");
+    apply_session_aura(
+        &mut restored.session,
+        CURRENT_POLARITY_TRANSFORM,
+        restored.player,
+        0,
+        0x0100,
+    )
+    .expect("apply canonical current transform Aura");
     assert_eq!(
         application(&restored, CURRENT_POLARITY_TRANSFORM).difficulty_id,
         0

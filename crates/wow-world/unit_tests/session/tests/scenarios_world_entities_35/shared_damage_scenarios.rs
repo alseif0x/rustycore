@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_helpers::apply_session_aura;
 
 fn damage_aura_spell_like_cpp(
     spell_id: i32,
@@ -190,16 +191,14 @@ fn legacy_creature_melee_tick_once_shares_post_split_player_damage_like_cpp() {
     for target in [&mut session, &mut secondary_session, &mut recursive_session] {
         target.set_spell_store(Arc::clone(&spells));
     }
-    session.apply_aura(91_384, victim_guid, 30_000, 1).unwrap();
-    session.apply_aura(91_385, victim_guid, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_384, victim_guid, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_385, victim_guid, 30_000, 1).unwrap();
     set_player_aura_caster_like_cpp(&mut session, 91_385, secondary_guid);
-    session.apply_aura(91_386, victim_guid, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_386, victim_guid, 30_000, 1).unwrap();
     set_player_aura_caster_like_cpp(&mut session, 91_386, secondary_guid);
-    session.apply_aura(91_388, victim_guid, 30_000, 1).unwrap();
+    apply_session_aura(&mut session, 91_388, victim_guid, 30_000, 1).unwrap();
     set_player_aura_caster_like_cpp(&mut session, 91_388, victim_guid);
-    secondary_session
-        .apply_aura(91_387, secondary_guid, 30_000, 1)
-        .unwrap();
+    apply_session_aura(&mut secondary_session, 91_387, secondary_guid, 30_000, 1).unwrap();
     set_player_aura_caster_like_cpp(&mut secondary_session, 91_387, recursive_guid);
 
     let config = crate::session::CreatureAggroConfigLikeCpp {

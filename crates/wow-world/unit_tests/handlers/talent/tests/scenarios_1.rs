@@ -46,9 +46,7 @@ async fn confirm_respec_wipe_records_talent_reset_with_trainer_like_cpp() {
         "C++ Player::ResetTalents starts with sScriptMgr->OnPlayerTalentsReset(this, noCost)"
     );
     assert!(
-        session
-            .represented_at_login_flag_removals_like_cpp()
-            .is_empty(),
+        rep_at_login_flag_removals(&session).is_empty(),
         "C++ only calls RemoveAtLoginFlag when AT_LOGIN_RESET_TALENTS is present"
     );
     assert_eq!(
@@ -189,7 +187,7 @@ async fn login_at_login_reset_talents_resets_without_cost_like_cpp() {
         "C++ removes only AT_LOGIN_RESET_TALENTS"
     );
     assert_eq!(
-        session.represented_at_login_flag_removals_like_cpp(),
+        rep_at_login_flag_removals(&session),
         &[RepresentedAtLoginFlagRemovalLikeCpp {
             flags: AT_LOGIN_RESET_TALENTS_LIKE_CPP,
             persist: true,
@@ -254,7 +252,7 @@ async fn login_at_login_reset_spells_removes_known_spells_and_notifies_like_cpp(
         "C++ removes only AT_LOGIN_RESET_SPELLS"
     );
     assert_eq!(
-        session.represented_at_login_flag_removals_like_cpp(),
+        rep_at_login_flag_removals(&session),
         &[RepresentedAtLoginFlagRemovalLikeCpp {
             flags: AT_LOGIN_RESET_SPELLS_LIKE_CPP,
             persist: true,
@@ -562,7 +560,7 @@ async fn learn_talent_rejects_zero_character_points_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
     let talent_tabs = install_test_talent_store(&mut session, &[(101, 0, 50_101)]);
     mark_talents_loaded(&mut session);
-    session.set_player_character_points_like_cpp(0);
+    set_player_char_points(&mut session, 0);
 
     wow_world_spell::handle_learn_talent(&mut session, &talent_tabs, learn_talent_packet(101, 0))
         .await;

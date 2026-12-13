@@ -11,10 +11,3 @@ mod gameobject;
 mod gameobject_query;
 mod gameobject_state;
 mod spell_click;
-
-#[cfg(test)]
-/// The #1241 F3 entry points of the creature state, the gameobject overrides
-/// and the spawn helpers, mounted here instead of from the deleted
-/// `creature.rs`, `gameobject_overrides.rs` and `spawn.rs` (#1363 slice 10b).
-#[path = "../../../unit_tests/session/world_entities/creature/f3_shims.rs"]
-mod creature_f3_shims;
