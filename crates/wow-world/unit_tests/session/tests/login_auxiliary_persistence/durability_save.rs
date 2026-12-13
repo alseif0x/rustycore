@@ -225,7 +225,7 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
             })
             .unwrap();
         save_port.hold_character_save();
-        let mut save = Box::pin(session.save_current_player_to_db_like_cpp());
+        let mut save = Box::pin(s14::save_player(&mut session));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         assert!(std::future::Future::poll(save.as_mut(), &mut context).is_pending());
         let requests = save_port.character_save_requests();
@@ -303,7 +303,7 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
                         .delayed_after_teleport = None;
                 })
                 .unwrap();
-            session.save_current_player_to_db_like_cpp().await;
+            s14::save_player(&mut session).await;
             assert_eq!(
                 save_port.character_save_requests()[1].item_durability,
                 Some(vec![wow_persistence::PlayerItemDurabilitySave {

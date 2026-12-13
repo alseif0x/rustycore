@@ -1107,7 +1107,7 @@ async fn failed_bones_delete_disconnects_and_fences_immediate_resurrection() {
         "owner is retained"
     );
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         crate::session::PlayerSaveOutcomeLikeCpp::Deferred,
         "the canonical save fence blocks a full save before corpse deletion is confirmed"
     );
@@ -1151,7 +1151,7 @@ async fn failed_bones_delete_disconnects_from_near_teleport_ack() {
             .is_some_and(|state| state.near_pending)
     );
 
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     let registration = crate::session::registry::get_handler(ClientOpcodes::MoveTeleportAck)
         .expect("registered MoveTeleportAck handler");
     let mut ack = WorldPacket::new_empty();
@@ -1170,7 +1170,7 @@ async fn failed_bones_delete_disconnects_from_near_teleport_ack() {
         Some(Some(wow_entities::PlayerResurrectionPhase::BonesInFlight))
     );
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         crate::session::PlayerSaveOutcomeLikeCpp::Deferred
     );
     assert!(session.core.player_handle_like_cpp.is_some());

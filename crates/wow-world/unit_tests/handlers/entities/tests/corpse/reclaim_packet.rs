@@ -11,7 +11,7 @@ async fn reclaim_corpse_dispatch_ignores_captured_guid_hint_but_requires_native_
         let player_guid = session.player_guid().unwrap();
         let owner = session.core.player_handle_like_cpp.expect("native owner");
         let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-        let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+        let catalogs = s14::handler_catalogs(&session);
         session.set_state(crate::session::SessionState::LoggedIn);
 
         // C++ MiscHandler.cpp:416 ignores the packet hint, but its native

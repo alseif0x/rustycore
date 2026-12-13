@@ -54,14 +54,6 @@ impl WorldSession {
         self.core.session_mgr()
     }
 
-    #[cfg(test)]
-    pub(crate) fn seed_empty_seasonal_event_bucket_like_cpp(&mut self, event_id: u16) {
-        let _ =
-            crate::handlers::test_support::session_helpers::mutate_quest_gameplay(self, |state| {
-                state.ensure_seasonal_event_like_cpp(event_id)
-            });
-    }
-
     pub fn set_legit_characters(&mut self, guids: Vec<ObjectGuid>) {
         self.core.set_legit_characters(guids)
     }

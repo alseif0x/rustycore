@@ -224,7 +224,7 @@ async fn alter_appearance_on_represented_barber_chair_records_request_like_cpp()
         BARBER_SHOP_RESULT_SUCCESS_LIKE_CPP
     );
     assert_eq!(
-        session.represented_alter_appearance_requests_like_cpp(),
+        s14::represented_alter_appearance_requests_like_cpp(&session),
         &[RepresentedAlterAppearanceLikeCpp {
             new_sex: 1,
             customizations: vec![

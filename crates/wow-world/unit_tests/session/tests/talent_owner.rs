@@ -73,7 +73,7 @@ fn talent_points_refresh_reads_active_group_and_rewards_from_active_and_detached
     let (mut session, _, send_rx) = make_session();
     install_canonical_player_owner_for_test(&mut session, 571, 0);
     set_player_level(&mut session, 80);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
             wow_data::progression_rewards::NumTalentsAtLevelEntry {

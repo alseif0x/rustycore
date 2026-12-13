@@ -136,7 +136,7 @@ async fn or_db_invalid_row_positive_radius_offsets_from_caster_like_cpp() {
         summon_go_template_store_like_cpp(template_entry),
         spell_info.clone(),
     );
-    session.seed_represented_runtime_rng_like_cpp(0xD157);
+    s14::seed_represented_runtime_rng_like_cpp(&mut session, 0xD157);
     let mut misc = summon_go_spell_misc_entry_like_cpp(spell_id as u32, 0);
     misc.range_index = 88;
     session.set_spell_misc_store(Arc::new(wow_data::SpellMiscStore::from_entries([misc])));

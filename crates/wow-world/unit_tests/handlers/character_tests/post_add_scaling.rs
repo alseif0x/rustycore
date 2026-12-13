@@ -165,7 +165,7 @@ async fn assert_post_add_scaling(worldport: bool, closure: OutputClosure) {
         session.set_state(crate::session::SessionState::Transfer);
         if closure == OutputClosure::SelectedAuraUnavailable {
             assert_eq!(
-                session.save_current_player_to_db_like_cpp().await,
+                s14::save_player(&mut session).await,
                 crate::session::PlayerSaveOutcomeLikeCpp::Deferred
             );
             assert_eq!(

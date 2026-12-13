@@ -159,9 +159,9 @@ fn player_save_transaction_plan_orders_represented_statements_like_cpp() {
             },
         );
 
-    let request = session
-        .current_player_character_save_request_like_cpp(&snapshot, 1_000)
-        .expect("determinate tracker should allow a full-save request");
+    let request =
+        ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 1_000)
+            .expect("determinate tracker should allow a full-save request");
 
     assert_eq!(request.player_guid, guid.counter() as u64);
     assert_eq!(request.character.level, 70);
@@ -220,23 +220,23 @@ async fn indeterminate_money_state_blocks_full_save_reconciliation_like_cpp() {
     );
     assert!(tracker.is_indeterminate_like_cpp());
     assert!(
-        session
-            .current_player_character_save_request_like_cpp(
-                &PlayerSaveToDbSnapshotLikeCpp {
-                    guid: ObjectGuid::create_player(1, 50_013),
-                    map_id: 0,
-                    instance_id: 0,
-                    position: Position::default(),
-                    level: 1,
-                    xp: 0,
-                    money: 0,
-                    health: 1,
-                    max_health: 1,
-                    powers: empty_character_power_snapshot_like_cpp(),
-                },
-                0,
-            )
-            .is_none(),
+        ssf::current_player_character_save_request_like_cpp(
+            &mut session,
+            &PlayerSaveToDbSnapshotLikeCpp {
+                guid: ObjectGuid::create_player(1, 50_013),
+                map_id: 0,
+                instance_id: 0,
+                position: Position::default(),
+                level: 1,
+                xp: 0,
+                money: 0,
+                health: 1,
+                max_health: 1,
+                powers: empty_character_power_snapshot_like_cpp(),
+            },
+            0,
+        )
+        .is_none(),
         "an indeterminate money transaction must prevent every partial full-save plan"
     );
 }
@@ -298,9 +298,9 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         },
     );
 
-    let request = session
-        .current_player_character_save_request_like_cpp(&snapshot, 1_000)
-        .expect("determinate tracker should allow a full-save request");
+    let request =
+        ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 1_000)
+            .expect("determinate tracker should allow a full-save request");
     let committed = request.committed_groups_like_cpp();
 
     assert!(committed.tutorials_changed);
@@ -334,7 +334,7 @@ fn player_save_plan_marks_dirty_state_only_after_commit_like_cpp() {
         "failed transaction must leave reputation state dirty for retry"
     );
 
-    session.mark_current_player_save_to_db_committed_like_cpp(&committed);
+    ssf::mark_current_player_save_to_db_committed_like_cpp(&mut session, &committed);
 
     assert!(!session.lifecycle.tutorials_changed_like_cpp());
     assert_eq!(
@@ -392,9 +392,9 @@ fn player_save_requires_complete_skill_authority_before_delete_all_like_cpp() {
             .is_none()
     );
 
-    let partial_request = session
-        .current_player_character_save_request_like_cpp(&snapshot, 1_000)
-        .expect("partial skill authority skips the table instead of blocking other saves");
+    let partial_request =
+        ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 1_000)
+            .expect("partial skill authority skips the table instead of blocking other saves");
     assert!(partial_request.skills.is_none());
     assert!(!partial_request.committed_groups_like_cpp().player_skills);
 
@@ -402,9 +402,9 @@ fn player_save_requires_complete_skill_authority_before_delete_all_like_cpp() {
         crate::handlers::test_support::session_shim_helpers_11::set_complete_player_skill_records_like_cpp(&mut session, HashMap::from([(skill.skill_id, skill)]),
             1,)
     );
-    let complete_request = session
-        .current_player_character_save_request_like_cpp(&snapshot, 1_000)
-        .expect("complete skill authority is safe to persist");
+    let complete_request =
+        ssf::current_player_character_save_request_like_cpp(&mut session, &snapshot, 1_000)
+            .expect("complete skill authority is safe to persist");
     assert!(complete_request.committed_groups_like_cpp().player_skills);
     assert!(
         complete_request
@@ -487,19 +487,19 @@ fn rest_state_save_player_flags_preserves_current_bits_like_cpp() {
     .expect("canonical player exists");
 
     assert_eq!(
-        session.represented_player_flags_for_rest_state_save_like_cpp(),
+        s14::represented_player_flags_for_rest_state_save_like_cpp(&session),
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP
     );
 
     set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
     assert_eq!(
-        session.represented_player_flags_for_rest_state_save_like_cpp(),
+        s14::represented_player_flags_for_rest_state_save_like_cpp(&session),
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP
     );
 
     remove_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP);
     assert_eq!(
-        session.represented_player_flags_for_rest_state_save_like_cpp(),
+        s14::represented_player_flags_for_rest_state_save_like_cpp(&session),
         PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_DND_LIKE_CPP
     );
 }
@@ -512,13 +512,13 @@ fn rest_state_save_player_flags_preserves_loaded_db_bits_without_canonical_like_
     );
 
     assert_eq!(
-        session.represented_player_flags_for_rest_state_save_like_cpp(),
+        s14::represented_player_flags_for_rest_state_save_like_cpp(&session),
         PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP
     );
 
     set_rest_flag(&mut session, REST_FLAG_IN_CITY_LIKE_CPP, 0);
     assert_eq!(
-        session.represented_player_flags_for_rest_state_save_like_cpp(),
+        s14::represented_player_flags_for_rest_state_save_like_cpp(&session),
         PLAYER_FLAGS_GHOST_LIKE_CPP | PLAYER_FLAGS_AFK_LIKE_CPP | PLAYER_FLAGS_RESTING_LIKE_CPP
     );
 }

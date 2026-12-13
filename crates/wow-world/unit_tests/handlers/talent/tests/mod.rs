@@ -291,7 +291,7 @@ fn install_test_talent_entries_with_tab_class_mask(
         pet_talent_mask: 0,
         spell_icon_id: 0,
     }]);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(session, 1);
     set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
@@ -328,7 +328,7 @@ fn install_test_talent_entries_with_spell_store_like_cpp(
         pet_talent_mask: 0,
         spell_icon_id: 0,
     }]);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(session, 1);
     set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([
@@ -353,7 +353,7 @@ fn install_test_talent_store_without_tab(
             test_talent_entry_like_cpp(*talent_id, *rank, *spell_id)
         }),
     )));
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(session, 1);
     set_player_level(session, 80);
     session.set_num_talents_at_level_store(Arc::new(
         wow_data::progression_rewards::NumTalentsAtLevelStore::from_entries([

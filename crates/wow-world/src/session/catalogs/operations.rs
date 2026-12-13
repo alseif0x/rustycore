@@ -271,28 +271,6 @@ impl WorldSession {
     pub fn set_allow_two_side_interaction_auction_like_cpp(&mut self, allow: bool) {
         self.config.allow_two_side_interaction_auction_like_cpp = allow;
     }
-    #[cfg(test)]
-    pub(crate) fn set_rested_xp_config_like_cpp(
-        &mut self,
-        max_player_level_config: u32,
-        rest_offline_wilderness_rate: f32,
-        rest_offline_tavern_or_city_rate: f32,
-        rest_ingame_rate: f32,
-    ) {
-        self.config.max_player_level_config_like_cpp = max_player_level_config;
-        self.fixtures
-            .progression
-            .rest_mgr_test_fixture_like_cpp
-            .rest_offline_wilderness_rate_like_cpp = rest_offline_wilderness_rate;
-        self.fixtures
-            .progression
-            .rest_mgr_test_fixture_like_cpp
-            .rest_offline_tavern_or_city_rate_like_cpp = rest_offline_tavern_or_city_rate;
-        self.fixtures
-            .progression
-            .rest_mgr_test_fixture_like_cpp
-            .rest_ingame_rate_like_cpp = rest_ingame_rate;
-    }
     /// Send the session init packets (C++ `WorldSession::InitializeSessionCallback`);
     /// the body is `wow_world_character::send_session_init_packets_with_policy_like_cpp`
     /// (#1363 slice 12b7). The `world-server` entry point.

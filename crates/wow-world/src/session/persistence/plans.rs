@@ -61,22 +61,4 @@ impl WorldSession {
         )
         .await
     }
-    #[cfg(test)]
-    pub(in crate::session) fn mutate_player_persistent_capability_state_like_cpp<R>(
-        &mut self,
-        mutate: impl FnOnce(&mut wow_entities::PlayerPersistentCapabilityStateLikeCpp) -> R,
-    ) -> Option<R> {
-        let mut state =
-            wow_world_spell::player_persistent_capability_state_snapshot_like_cpp(self)?;
-        let result = mutate(&mut state);
-        self.lifecycle
-            .set_represented_at_login_flags_for_test_like_cpp(state.at_login_flags);
-        self.fixtures
-            .progression
-            .represented_weapon_proficiency_like_cpp = state.weapon_proficiency;
-        self.fixtures
-            .progression
-            .represented_armor_proficiency_like_cpp = state.armor_proficiency;
-        Some(result)
-    }
 }

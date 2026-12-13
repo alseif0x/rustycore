@@ -103,25 +103,4 @@ impl WorldSession {
             }
         }
     }
-
-    #[cfg(test)]
-    pub(super) async fn poll_instance_link(&mut self) {
-        let generators = crate::handlers::test_support::session_shim_helpers_12::id_gens(self);
-        let player_bootstrap = crate::handlers::test_support::session_shim_helpers_12::player_bootstrap_catalogs_for_test_like_cpp(self);
-        let creature_spawn_catalogs =
-            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
-        let player_rest_rates = crate::handlers::test_support::session_shim_helpers_12::player_rest_rate_policy_for_test_like_cpp(self);
-        let progression = crate::handlers::test_support::session_shim_helpers_12::progression_catalogs_for_test_like_cpp(self);
-        let feature_policy = crate::handlers::test_support::session_shim_helpers_12::support_feature_policy_for_test_like_cpp(self);
-        self.poll_instance_link_with_catalogs_like_cpp(
-            generators.item.as_ref(),
-            &creature_spawn_catalogs,
-            &player_bootstrap,
-            &player_rest_rates,
-            &progression,
-            &feature_policy,
-            &super::SessionHandlerCatalogsLikeCpp::default().player_grid_loader,
-        )
-        .await;
-    }
 }

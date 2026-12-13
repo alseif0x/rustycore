@@ -304,13 +304,14 @@ fn spell_save_finalization_matches_previous_active_and_detached_owner() {
                     })
                     .unwrap();
                     if committed {
-                        session.fixture_mark_player_spells_saved_like_cpp();
+                        ssf::fixture_mark_player_spells_saved_like_cpp(&mut session);
                     }
                     let expected =
                         with_owned_player(&session, |p| p.spell_runtime_like_cpp().clone());
                     with_owned_player_mut(&session, |p| p.replace_spell_runtime_like_cpp(initial))
                         .unwrap();
-                    session.mark_current_player_save_to_db_committed_like_cpp(
+                    ssf::mark_current_player_save_to_db_committed_like_cpp(
+                        &mut session,
                         &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
                             player_spells: committed,
                             ..Default::default()
@@ -347,7 +348,8 @@ fn spell_save_finalization_cannot_touch_a_replacement_or_missing_owner() {
         if missing {
             session.core.canonical_map_manager = None;
         }
-        session.mark_current_player_save_to_db_committed_like_cpp(
+        ssf::mark_current_player_save_to_db_committed_like_cpp(
+            &mut session,
             &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
                 player_spells: true,
                 ..Default::default()
@@ -779,7 +781,7 @@ fn spellbook_mutation_uses_native_active_and_detached_owner_once() {
             state.rows[&9].state,
             RepresentedPlayerSpellStateLikeCpp::New
         );
-        session.mark_player_spells_saved_like_cpp();
+        ssf::mark_player_spells_saved_like_cpp(&mut session);
         let saved = wow_world_spell::player_spell_runtime_snapshot_like_cpp(&session).unwrap();
         assert_eq!(
             saved.rows[&9].state,

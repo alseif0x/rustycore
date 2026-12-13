@@ -42,13 +42,4 @@ impl WorldSession {
     pub fn set_quest_package_item_store(&mut self, store: Arc<QuestPackageItemStore>) {
         self.catalogs.quests.package_item_store = Some(store);
     }
-    #[cfg(test)]
-    pub(crate) fn set_loot_item_store_test_seam_like_cpp(
-        &mut self,
-        grants: Arc<AtomicUsize>,
-        success: bool,
-    ) {
-        self.loot
-            .set_loot_item_store_test_seam_like_cpp(grants, success);
-    }
 }

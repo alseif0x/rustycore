@@ -24,7 +24,7 @@ async fn closed_instance_link_releases_character_login_claim_like_cpp() {
     first.set_instance_link_rx(Some(link_rx));
     drop(link_tx);
 
-    first.poll_instance_link().await;
+    s14::poll_instance_link(&mut first).await;
 
     assert_eq!(player_loading(&first), None);
     assert_eq!(session_connect_to_key(&first), None);

@@ -7,6 +7,7 @@
 use super::session_helpers::{item_guid_gen_for_bridge, item_valuation_catalogs};
 use super::session_shim_helpers_4::creature_spawn_catalogs;
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -223,7 +224,7 @@ pub(crate) async fn battlemaster_hello(session: &mut WorldSession, pkt: WorldPac
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == ClientOpcodes::BattlemasterHello)
         .expect("registered battleground handler");
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     (entry.handler)(session, &catalogs, pkt).await;
 }
 

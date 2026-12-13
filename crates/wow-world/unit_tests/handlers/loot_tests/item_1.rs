@@ -242,8 +242,8 @@ async fn two_sessions_claim_one_authoritative_item_exactly_once_like_cpp() {
             0, true,
         ));
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let barrier = Arc::new(tokio::sync::Barrier::new(3));
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
 
@@ -282,7 +282,7 @@ async fn durable_direct_item_claim_notifies_removed_before_item_push_like_cpp() 
     let shared_send = first.send_tx().clone();
     install_session_realm_send_channel(&mut first, shared_send);
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
 
     loot_item(
         &mut first,
@@ -311,7 +311,7 @@ async fn quest_bound_loot_credits_objective_without_physical_item_like_cpp() {
     let item_id = 25;
     install_quest_bound_loot_objective_like_cpp(&mut first, quest_id, item_id, 5, 6);
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
 
     loot_item(
         &mut first,
@@ -387,7 +387,7 @@ async fn quest_bound_loot_still_requires_can_store_new_item_like_cpp() {
         INVENTORY_SLOT_ITEM_START,
     );
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
 
     loot_item(
         &mut first,
@@ -472,7 +472,7 @@ async fn failed_authoritative_item_store_rolls_back_for_retry_like_cpp() {
             0, true,
         ));
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), false);
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
 
     loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
@@ -486,7 +486,7 @@ async fn failed_authoritative_item_store_rolls_back_for_retry_like_cpp() {
             .taken
     );
 
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
     loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;
     assert_eq!(grants.load(Ordering::SeqCst), 1);
     assert!(
@@ -511,7 +511,7 @@ async fn stale_active_item_view_cannot_claim_replacement_generation_like_cpp() {
     replacement.items[0].allowed_looters = vec![first_guid, second_guid];
     let replacement_generation = authority.replace_like_cpp(Some(replacement), HashMap::new());
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
 
     loot_item(
         &mut first,
@@ -536,7 +536,7 @@ async fn item_waiter_waking_on_replacement_rolls_back_new_generation_claim_like_
         .await
         .unwrap();
     let grants = Arc::new(AtomicUsize::new(0));
-    first.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut first, Arc::clone(&grants), true);
     let loot_obj = represented_loot_object_guid_like_cpp(owner);
     let waiter = tokio::spawn(async move {
         loot_item(&mut first, loot_item_packet(loot_obj, 0)).await;

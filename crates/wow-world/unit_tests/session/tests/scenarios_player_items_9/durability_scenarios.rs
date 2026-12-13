@@ -53,7 +53,7 @@ fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
         runtime.set_equipment_inventory_authority_complete_like_cpp(true);
     })
     .unwrap();
-    let baseline = session.prepare_player_save_like_cpp(123).unwrap().request;
+    let baseline = s14::prep_save(&mut session, 123).unwrap().request;
     assert!(baseline.inventory_items.unwrap().is_empty());
 
     assert_eq!(apply_durability_loss_all(&mut session, 0.1, false), 1);
@@ -63,7 +63,7 @@ fn durability_loss_marks_canonical_item_changed_for_full_save_like_cpp() {
         assert_eq!(item.update_state(), wow_constants::ItemUpdateState::Changed);
     })
     .unwrap();
-    let saved = session.prepare_player_save_like_cpp(124).unwrap().request;
+    let saved = s14::prep_save(&mut session, 124).unwrap().request;
     let rows = saved.inventory_items.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(

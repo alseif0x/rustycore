@@ -34,8 +34,7 @@ fn populate(session: &mut WorldSession, counter: i64) {
 fn request(session: &mut WorldSession) -> wow_persistence::PlayerCharacterSaveRequestLikeCpp {
     let snapshot = current_player_save_snapshot(&session)
         .expect("a selected character yields a save snapshot");
-    session
-        .current_player_character_save_request_like_cpp(&snapshot, 1_700_000_000)
+    ssf::current_player_character_save_request_like_cpp(session, &snapshot, 1_700_000_000)
         .expect("a determinate session yields a semantic save request")
 }
 

@@ -367,7 +367,7 @@ async fn canonical_login_items_roundtrip_full_payload_through_full_save_ack() {
         })
         .unwrap();
     assert_eq!(
-        session.save_current_player_to_db_like_cpp().await,
+        s14::save_player(&mut session).await,
         crate::session::PlayerSaveOutcomeLikeCpp::Applied
     );
 
@@ -610,7 +610,7 @@ async fn loaded_ankh_debit_uses_full_save_dto_and_only_applied_ack_clears_dirty_
 
         let save_port = crate::session::RecordingPlayerLifecyclePort::new(outcome.clone());
         session.set_player_lifecycle_port_like_cpp(save_port.clone());
-        let _ = session.save_current_player_to_db_like_cpp().await;
+        let _ = s14::save_player(&mut session).await;
         let requests = save_port.character_save_requests();
         let saved = requests[0]
             .inventory_items

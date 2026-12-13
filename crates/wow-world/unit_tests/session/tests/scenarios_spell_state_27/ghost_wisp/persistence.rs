@@ -18,9 +18,7 @@ fn install_difficulties(fixture: &mut GhostFixture, ids: impl IntoIterator<Item 
 pub(super) fn captured_families(
     fixture: &mut GhostFixture,
 ) -> Option<Vec<wow_persistence::PlayerLifecycleAuraFamilySave>> {
-    fixture
-        .session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    s14::prep_save(&mut fixture.session, 1_700_000_000)
         .expect("canonical full-save owner")
         .request
         .ghost_wisp

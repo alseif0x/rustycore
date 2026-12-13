@@ -25,10 +25,6 @@ use crate::session::state::VisibilityState;
 use crate::session::state::WorldEntitiesState;
 
 use super::HashMap;
-#[cfg(test)]
-use super::SeedableRng;
-#[cfg(test)]
-use super::StdRng;
 use super::{WorldPacket, WorldSession};
 
 impl WorldSession {
@@ -111,10 +107,5 @@ impl WorldSession {
     /// the hook ports then dispatch to it. A second install is refused.
     pub fn install_module_hooks_like_cpp(&mut self, registry: Arc<wow_module_api::ModuleRegistry>) {
         self.module_hooks.install_like_cpp(registry);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn seed_represented_runtime_rng_like_cpp(&mut self, seed: u64) {
-        self.core.driver.represented_runtime_rng_like_cpp = StdRng::seed_from_u64(seed);
     }
 }

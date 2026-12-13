@@ -24,7 +24,7 @@ fn spell_acquisition_snapshot_adapter_is_exact_or_fails_closed() {
 
     let (mut session, _, _) = make_session();
     session.fixtures.identity.player_race = 1;
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     set_player_level(&mut session, 40);
     assert!(set_complete_spell_rows(
         &mut session,

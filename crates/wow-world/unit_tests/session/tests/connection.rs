@@ -44,7 +44,7 @@ async fn instance_link_attach_parks_the_previous_primary_as_realm_like_cpp() {
         .ok()
         .expect("instance link delivered");
 
-    session.poll_instance_link().await;
+    s14::poll_instance_link(&mut session).await;
 
     // Switch: the default route now reaches the instance socket, while the
     // realm-routed variant still reaches the parked realm socket.
@@ -74,7 +74,7 @@ async fn restore_realm_channels_reinstates_the_realm_primary_and_clears_connect_
         })
         .ok()
         .expect("instance link delivered");
-    session.poll_instance_link().await;
+    s14::poll_instance_link(&mut session).await;
     session.set_connect_to_key(Some(7));
 
     restore_realm_chans(&mut session);
@@ -104,7 +104,7 @@ async fn closed_instance_link_clears_pending_connect_to_state_like_cpp() {
     session.set_connect_to_key(Some(11));
     drop(link_tx);
 
-    session.poll_instance_link().await;
+    s14::poll_instance_link(&mut session).await;
 
     assert!(!session_is_awaiting_instance_link(&session));
     assert!(session_connect_to_key(&session).is_none());
@@ -118,7 +118,7 @@ async fn pending_instance_link_leaves_the_primary_untouched_like_cpp() {
     let (link_tx, link_rx) = tokio::sync::oneshot::channel::<InstanceLink>();
     session.set_instance_link_rx(Some(link_rx));
 
-    session.poll_instance_link().await;
+    s14::poll_instance_link(&mut session).await;
 
     assert!(session_is_awaiting_instance_link(&session));
     session.send_raw_packet(&[0xEE]);

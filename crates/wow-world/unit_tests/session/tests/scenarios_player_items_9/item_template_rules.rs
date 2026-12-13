@@ -79,7 +79,7 @@ fn item_storage_template_combines_basic_and_sparse_data_like_cpp() {
 #[test]
 fn item_limit_category_template_applies_conditions_like_cpp() {
     let (mut session, _, _) = make_session();
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     session.set_item_limit_category_store(Arc::new(ItemLimitCategoryStore::from_entries([
         ItemLimitCategoryEntry {
             id: 44,

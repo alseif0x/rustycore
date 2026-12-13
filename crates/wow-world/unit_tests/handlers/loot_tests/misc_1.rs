@@ -77,9 +77,9 @@ async fn remote_master_timeout_then_release_still_fans_out_and_finalizes_corpse_
 
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, entry.item_id, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let commit_gate = Arc::new(tokio::sync::Notify::new());
-    second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
+    s14::set_loot_item_store_test_commit_gate_like_cpp(&mut second, Arc::clone(&commit_gate));
 
     let mut request = Box::pin(req_remote_master_loot_give(
         &first,
@@ -174,7 +174,7 @@ async fn detached_remote_claim_waits_for_every_authority_viewer_before_corpse_li
     second.set_player_registry(player_registry);
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, entry.item_id, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
 
     let request = req_remote_loot_winner_store(
         &first,
@@ -243,7 +243,7 @@ async fn failed_disenchant_batch_grants_zero_and_original_slot_retries_like_cpp(
     // Both material grants are already planned when this seam rejects the
     // one transaction, modelling a failure while persisting its second
     // output. Runtime observes neither output.
-    session.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), false);
+    s14::set_loot_seam(&mut session, Arc::clone(&grants), false);
 
     assert!(
         !store_direct_disenchant_batch(
@@ -318,9 +318,9 @@ async fn remote_disenchant_timeout_then_release_fans_out_once_and_finalizes_corp
 
     let grants = Arc::new(AtomicUsize::new(0));
     install_limited_test_item_template(&mut second, 700, 0);
-    second.set_loot_item_store_test_seam_like_cpp(Arc::clone(&grants), true);
+    s14::set_loot_seam(&mut second, Arc::clone(&grants), true);
     let commit_gate = Arc::new(tokio::sync::Notify::new());
-    second.set_loot_item_store_test_commit_gate_like_cpp(Arc::clone(&commit_gate));
+    s14::set_loot_item_store_test_commit_gate_like_cpp(&mut second, Arc::clone(&commit_gate));
 
     let mut request = Box::pin(req_remote_loot_winner_store(
         &first,

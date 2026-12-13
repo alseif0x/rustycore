@@ -11,6 +11,7 @@ use crate::handlers::test_support::session_helpers::{
 };
 use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::handlers::test_support::session_shim_helpers_13 as s13;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 
 #[tokio::test]
 async fn learn_talent_adds_override_spell_pair_like_cpp() {
@@ -563,7 +564,7 @@ async fn confirm_respec_wipe_rejects_mismatched_trainer_class_like_cpp() {
     let (mut session, _send_rx) = make_session_with_send_capacity(1);
     let trainer = test_creature_guid(81);
     register_test_trainer_with_class(&mut session, trainer, NPCFlags1::TRAINER.bits(), 2);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     mark_talents_loaded(&mut session);
     set_player_gold(&mut session, 20_000);
 
@@ -696,7 +697,7 @@ fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_ca
     let missing_guid = test_creature_guid(90);
     let trainer_guid = test_creature_guid(91);
     register_test_trainer_with_class(&mut session, trainer_guid, NPCFlags1::TRAINER.bits(), 1);
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     set_player_level(&mut session, 10);
 
     // 1. Missing trainer + unsupported respec type + level < 15 -> TrainerUnavailable FIRST
@@ -741,7 +742,7 @@ fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_ca
 
     // 4. Valid trainer + SPEC_RESET_TALENTS + level >= 15 + wrong class -> CannotResetTalents.
     set_player_level(&mut session, 15);
-    session.set_player_class_like_cpp(2);
+    s14::set_player_class_like_cpp(&mut session, 2);
     let res = {
         let mut hub = crate::session::hub_mut(&mut session);
         admit_confirm_respec_wipe_like_cpp(&mut hub, trainer_guid, SPEC_RESET_TALENTS_LIKE_CPP)
@@ -752,7 +753,7 @@ fn confirm_respec_wipe_admission_order_matches_cpp_trainer_before_type_before_ca
     );
 
     // 5. Valid trainer + SPEC_RESET_TALENTS + level >= 15 + matching class -> Ok(()).
-    session.set_player_class_like_cpp(1);
+    s14::set_player_class_like_cpp(&mut session, 1);
     let res = {
         let mut hub = crate::session::hub_mut(&mut session);
         admit_confirm_respec_wipe_like_cpp(&mut hub, trainer_guid, SPEC_RESET_TALENTS_LIKE_CPP)

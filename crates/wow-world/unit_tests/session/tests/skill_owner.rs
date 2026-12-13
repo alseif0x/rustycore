@@ -388,7 +388,7 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
                         };
                         with_owned_player_mut(&session, prepare).unwrap();
                         if saved {
-                            session.fixture_mark_player_skills_saved_like_cpp();
+                            s14::fixture_mark_player_skills_saved_like_cpp(&mut session);
                         } else {
                             clear_skill_tombstones(&mut session);
                         }
@@ -397,11 +397,13 @@ fn skill_lifecycle_finalization_matches_previous_route_on_active_and_detached_pl
                         if saved {
                             // An unrelated/absent committed group must not consume skill state.
                             let before = with_owned_player(&session, projection);
-                            session.mark_current_player_save_to_db_committed_like_cpp(
+                            ssf::mark_current_player_save_to_db_committed_like_cpp(
+                                &mut session,
                                 &Default::default(),
                             );
                             assert_eq!(with_owned_player(&session, projection), before);
-                            session.mark_current_player_save_to_db_committed_like_cpp(
+                            ssf::mark_current_player_save_to_db_committed_like_cpp(
+                                &mut session,
                                 &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
                                     player_skills: true,
                                     ..Default::default()
@@ -443,7 +445,8 @@ fn skill_lifecycle_finalization_rejects_stale_and_missing_owner() {
             session.core.canonical_map_manager = None;
         }
         session.clear_player_skill_tombstones_like_cpp();
-        session.mark_current_player_save_to_db_committed_like_cpp(
+        ssf::mark_current_player_save_to_db_committed_like_cpp(
+            &mut session,
             &wow_persistence::PlayerCharacterCommittedGroupsLikeCpp {
                 player_skills: true,
                 ..Default::default()

@@ -64,7 +64,10 @@ mod tests {
                 .unwrap();
             assert!(!state.far_pending);
             assert!(state.post_add.is_none());
-            assert!(session.prepare_player_save_like_cpp(1).is_some());
+            assert!(
+                crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                    .is_some()
+            );
         }
     }
 
@@ -74,9 +77,15 @@ mod tests {
         let position = crate::session::hub_ref(&session)
             .player_position_like_cpp()
             .unwrap();
-        assert!(session.prepare_player_save_like_cpp(1).is_some());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_some()
+        );
         assert!(begin_worldport_post_add(&mut session, 571, position));
-        assert!(session.prepare_player_save_like_cpp(1).is_none());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_none()
+        );
         assert!(
             crate::session::hub_ref(&session)
                 .player_teleport_state_snapshot_like_cpp()
@@ -85,26 +94,38 @@ mod tests {
                 .is_some()
         );
         assert!(finish_worldport_before_disconnect(&mut session).await);
-        assert!(session.prepare_player_save_like_cpp(1).is_some());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_some()
+        );
     }
 
     #[test]
     fn prepared_save_rejects_pending_far_but_preserves_terminal_source_exception() {
         let mut session = save_fixture();
-        assert!(session.prepare_player_save_like_cpp(1).is_some());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_some()
+        );
         assert!(
             crate::session::hub_mut(&mut session).update_player_teleport_state_like_cpp(|state| {
                 state.far_pending = true;
                 state.far_destination = Some((1, Position::new(7.0, 8.0, 9.0, 0.5)));
             })
         );
-        assert!(session.prepare_player_save_like_cpp(1).is_none());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_none()
+        );
         assert!(
             crate::session::hub_mut(&mut session).update_player_teleport_state_like_cpp(|state| {
                 state.recovery = wow_entities::PlayerTransferRecovery::Terminal;
             })
         );
-        assert!(session.prepare_player_save_like_cpp(1).is_some());
+        assert!(
+            crate::handlers::test_support::session_shim_helpers_14::prep_save(&mut session, 1)
+                .is_some()
+        );
     }
 
     #[tokio::test]
@@ -122,7 +143,8 @@ mod tests {
         );
         for _ in 0..2 {
             assert_eq!(
-                session.save_current_player_to_db_like_cpp().await,
+                crate::handlers::test_support::session_shim_helpers_14::save_player(&mut session)
+                    .await,
                 PlayerSaveOutcomeLikeCpp::Deferred
             );
             assert_eq!(
@@ -137,7 +159,7 @@ mod tests {
         assert!(finish_worldport_before_disconnect(&mut session).await);
         // Unavailable persistence is not a confirmation and must retain the intent.
         assert_eq!(
-            session.save_current_player_to_db_like_cpp().await,
+            crate::handlers::test_support::session_shim_helpers_14::save_player(&mut session).await,
             PlayerSaveOutcomeLikeCpp::Unavailable
         );
         assert_eq!(

@@ -45,3 +45,27 @@ pub(crate) fn install_detached_canonical_player_from_session_for_test(
 pub(crate) fn insert_taxi_node_map_id_for_test(s: &mut WorldSession, n: u32, m: u16) {
     s.view.taxi_node_map_ids_like_cpp.insert(n, m);
 }
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn poll_instance_link_for_test(
+    s: &mut WorldSession,
+    item_gen: &wow_core::ObjectGuidGenerator,
+    spawns: &CreatureSpawnCatalogsLikeCpp,
+    bootstrap: &PlayerBootstrapCatalogsLikeCpp,
+    rest_rates: &PlayerRestRatePolicyLikeCpp,
+    progression: &ProgressionCatalogsLikeCpp,
+    feature_policy: &SupportFeaturePolicyLikeCpp,
+    grid_loader: &wow_world_core::session::map_admission::PlayerGridLoadResolverLikeCpp,
+) {
+    s.poll_instance_link_with_catalogs_like_cpp(
+        item_gen,
+        spawns,
+        bootstrap,
+        rest_rates,
+        progression,
+        feature_policy,
+        grid_loader,
+    )
+    .await;
+}

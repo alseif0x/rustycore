@@ -44,7 +44,7 @@ async fn character_save_reaches_the_sqlx_free_port_and_cleans_only_after_apply_l
     mark_spell_charges_loaded(&mut session);
     record_loaded_spell_charge(&mut session, 42, 7_000, 8_000);
 
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
 
     let saves = port.character_saves();
     assert_eq!(saves.len(), 1);
@@ -81,7 +81,7 @@ async fn definite_character_save_rollback_preserves_dirty_state_like_cpp() {
         0x7500_0002,
     );
 
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
 
     assert_eq!(port.character_saves().len(), 1);
     assert!(session.lifecycle.tutorials_changed_like_cpp());
@@ -98,7 +98,7 @@ async fn unknown_character_save_commit_fences_and_preserves_dirty_state_like_cpp
         0x7500_0003,
     );
 
-    session.save_current_player_to_db_like_cpp().await;
+    s14::save_player(&mut session).await;
 
     assert_eq!(port.character_saves().len(), 1);
     assert!(session.lifecycle.tutorials_changed_like_cpp());
@@ -141,7 +141,7 @@ async fn character_save_does_not_reapply_save_destination_or_progression_to_runt
         })
         .unwrap();
 
-        session.save_current_player_to_db_like_cpp().await;
+        s14::save_player(&mut session).await;
 
         let saves = port.character_saves();
         assert_eq!(

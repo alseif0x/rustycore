@@ -358,7 +358,7 @@ async fn canonical_prepare_allocates_map_cast_and_stamps_residence_like_cpp() {
 
     let pending = request(guid, 55);
     assert!(crate::player_cast::request(&mut session, pending.clone()));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let active =
         active_spell_cast_snapshot(&session).expect("a timed canonical request remains prepared");
@@ -423,7 +423,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
         &mut baseline,
         request(baseline_guid, 56)
     ));
-    baseline.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut baseline).await;
     assert_eq!(
         active_spell_cast_snapshot(&baseline)
             .expect("prepared cast")
@@ -478,7 +478,7 @@ async fn canonical_prepare_applies_cast_speed_auras_like_cpp() {
     );
 
     assert!(crate::player_cast::request(&mut session, request(guid, 57)));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     assert_eq!(
         active_spell_cast_snapshot(&session)
             .expect("prepared cast with haste")
@@ -704,7 +704,7 @@ async fn normal_start_and_go_carry_cpp_cast_flags_like_cpp() {
     });
 
     assert!(crate::player_cast::request(&mut session, request(guid, 71)));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let _prepare = send_rx.try_recv().expect("SpellPrepare mapping");
     let start = send_rx.try_recv().expect("SpellStart");

@@ -256,16 +256,16 @@ fn bank_move_plan_selects_first_personal_bank_slot_like_cpp() {
     let source_guid =
         insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 700, 7_001, 3);
 
-    let plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Bank,
-        )
-        .expect("source item")
-        .expect("valid bank plan");
+    let plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Bank,
+    )
+    .expect("source item")
+    .expect("valid bank plan");
 
     assert_eq!(plan.source.guid, source_guid);
     assert!(plan.existing_updates.is_empty());
@@ -287,16 +287,16 @@ fn bank_move_plan_merges_then_moves_one_remainder_stack_like_cpp() {
         8,
     );
 
-    let plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Bank,
-        )
-        .expect("source item")
-        .expect("valid bank plan");
+    let plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Bank,
+    )
+    .expect("source item")
+    .expect("valid bank plan");
 
     assert_eq!(plan.existing_updates.len(), 1);
     assert_eq!(plan.existing_updates[0].item.guid, existing_guid);
@@ -381,16 +381,16 @@ fn bank_move_plan_can_merge_and_leave_remainder_in_source_slot_like_cpp() {
         8,
     );
 
-    let plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            wow_entities::BANK_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Bank,
-        )
-        .expect("source item")
-        .expect("valid consolidation plan");
+    let plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        wow_entities::BANK_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Bank,
+    )
+    .expect("source item")
+    .expect("valid consolidation plan");
 
     assert_eq!(plan.existing_updates.len(), 1);
     assert_eq!(plan.existing_updates[0].item.guid, merge_guid);
@@ -412,7 +412,8 @@ fn bank_move_plan_reports_bank_full_like_cpp() {
     }
 
     assert!(matches!(
-        session.plan_inventory_storage_move_like_cpp(
+        s14::plan_inventory_storage_move_like_cpp(
+            &session,
             INVENTORY_SLOT_BAG_0,
             INVENTORY_SLOT_ITEM_START,
             NULL_BAG,
@@ -434,16 +435,16 @@ fn autostore_bank_move_plan_returns_item_to_backpack_like_cpp() {
         1,
     );
 
-    let plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            wow_entities::BANK_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Inventory,
-        )
-        .expect("source item")
-        .expect("valid inventory plan");
+    let plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        wow_entities::BANK_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Inventory,
+    )
+    .expect("source item")
+    .expect("valid inventory plan");
 
     assert_eq!(
         plan.moved_destination,
@@ -723,16 +724,16 @@ async fn autobank_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
     assert!(can_use_current_bank(&session));
-    let precommit_plan = session
-        .plan_inventory_storage_move_like_cpp(
-            INVENTORY_SLOT_BAG_0,
-            INVENTORY_SLOT_ITEM_START,
-            NULL_BAG,
-            NULL_SLOT,
-            InventoryStorageTargetLikeCpp::Bank,
-        )
-        .expect("source item")
-        .expect("valid bank destination");
+    let precommit_plan = s14::plan_inventory_storage_move_like_cpp(
+        &session,
+        INVENTORY_SLOT_BAG_0,
+        INVENTORY_SLOT_ITEM_START,
+        NULL_BAG,
+        NULL_SLOT,
+        InventoryStorageTargetLikeCpp::Bank,
+    )
+    .expect("source item")
+    .expect("valid bank destination");
     assert_eq!(
         precommit_plan.moved_destination,
         Some((INVENTORY_SLOT_BAG_0, wow_entities::BANK_SLOT_ITEM_START, 1))

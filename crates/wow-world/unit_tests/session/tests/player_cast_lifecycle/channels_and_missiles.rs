@@ -221,7 +221,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     req.spell_id = CHANNEL_SPELL_ID;
     req.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let frames = drain_frames(&send_rx);
     assert!(has_opcode(&frames, ServerOpcodes::SpellGo));
     let starts = find_opcode_frames(&frames, ServerOpcodes::SpellChannelStart);
@@ -299,7 +299,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
         ch.started_at = Instant::now() - Duration::from_millis(1_100);
     }
     tick_active_cast(&mut session).await;
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let end_frames = drain_frames(&send_rx);
     let updates = find_opcode_frames(&end_frames, ServerOpcodes::SpellChannelUpdate);
     assert_eq!(updates.len(), 1);
@@ -314,7 +314,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     req_move.spell_id = CHANNEL_SPELL_ID;
     req_move.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, req_move));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     assert!(interrupt_active_player_cast_on_movement_like_cpp(
         &mut session
@@ -329,7 +329,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     req_cancel.spell_id = CHANNEL_SPELL_ID;
     req_cancel.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, req_cancel));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     let mut cancel_bytes = Vec::with_capacity(8);
     cancel_bytes.extend_from_slice(&CHANNEL_SPELL_ID.to_le_bytes());
@@ -346,7 +346,7 @@ async fn channel_start_update_cancel_movement_target_death_and_queue_window() {
     req_target_dies.spell_id = CHANNEL_SPELL_ID;
     req_target_dies.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, req_target_dies));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     {
         let mut manager = canonical.lock().unwrap();
@@ -475,7 +475,7 @@ async fn damage_pushback_and_interruption_on_casts_and_channels() {
     let mut cast_req = request(player_guid, 10);
     cast_req.spell_id = MISSILE_SPELL_ID;
     assert!(crate::player_cast::request(&mut session, cast_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     {
         let mut manager = canonical.lock().unwrap();
@@ -586,7 +586,7 @@ async fn damage_pushback_and_interruption_on_casts_and_channels() {
     let mut zero_req = request(player_guid, 11);
     zero_req.spell_id = FOLLOWUP_SPELL_ID;
     assert!(crate::player_cast::request(&mut session, zero_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     assert_eq!(
         apply_damage_pushback_and_interrupt_like_cpp(&mut session, attacker_guid, 0, None, false),
@@ -607,7 +607,7 @@ async fn damage_pushback_and_interruption_on_casts_and_channels() {
         ..Default::default()
     };
     assert!(crate::player_cast::request(&mut session, ch_req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
 
     let dyn_guid = canonical
@@ -729,7 +729,7 @@ async fn missile_travel_time_defers_impact_and_publishes_nonzero_trajectory_time
     req.metadata.request_trajectory_speed_like_cpp = 40.0;
     req.metadata.request_trajectory_pitch_like_cpp = 0.0;
     assert!(crate::player_cast::request(&mut session, req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     let launch_frames = drain_frames(&send_rx);
     let go_frames = find_opcode_frames(&launch_frames, ServerOpcodes::SpellGo);
@@ -820,7 +820,7 @@ async fn missile_travel_time_defers_impact_and_publishes_nonzero_trajectory_time
     req2.spell_id = MISSILE_SPELL_ID;
     req2.target_guid = creature_guid;
     assert!(crate::player_cast::request(&mut session, req2));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
     {
         let mut manager = canonical.lock().unwrap();
@@ -919,7 +919,7 @@ async fn persistent_area_aura_dynamic_object_tracks_entry_exit_and_tears_down() 
         ..Default::default()
     };
     assert!(crate::player_cast::request(&mut session, req));
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
     let _ = drain_frames(&send_rx);
 
     let (dyn_guid, initial_targets) = {

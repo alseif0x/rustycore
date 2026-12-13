@@ -5,6 +5,7 @@
 //! and `src/session/test_support/operations.rs` (Wave B).
 
 use crate::handlers::test_support::session_shim_helpers_13 as s13;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 use std::sync::Arc;
 
 use wow_constants::ClientOpcodes;
@@ -32,7 +33,7 @@ const REST_ONLINE_INGAME_BUBBLE_LIKE_CPP: f32 = 0.125;
 
 // handlers/character/query
 pub(crate) async fn handle_quest_giver_status_multiple_query(session: &mut WorldSession) {
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     session
         .handle_quest_giver_status_multiple_query_with_catalog_like_cpp(
             catalogs.quest_info.as_ref(),
@@ -44,7 +45,7 @@ pub(crate) async fn handle_quest_giver_status_tracked_query(
     session: &mut WorldSession,
     pkt: WorldPacket,
 ) {
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     session
         .handle_quest_giver_status_tracked_query_with_catalog_like_cpp(
             catalogs.quest_info.as_ref(),
@@ -126,7 +127,7 @@ pub(crate) async fn handle_movement_info_like_cpp(
 // handlers/travel/travel
 pub(crate) fn worldport_catalogs_for_test(session: &WorldSession) -> SessionHandlerCatalogsLikeCpp {
     let manager = session.core.canonical_map_manager.clone();
-    let mut catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let mut catalogs = s14::handler_catalogs(&session);
     // These fixtures install their objects directly on the admitted map.
     catalogs.player_grid_loader = Arc::new(move |map, instance, _| {
         let available = manager

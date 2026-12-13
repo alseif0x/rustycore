@@ -21,7 +21,7 @@ async fn dispatch_registered_like_cpp(
         .find(|entry| entry.opcode == opcode)
         .expect("registered character handler");
     #[cfg(test)]
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = crate::handlers::test_support::s14::handler_catalogs(session);
     #[cfg(not(test))]
     let catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
     (entry.handler)(session, &catalogs, pkt).await;

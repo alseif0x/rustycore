@@ -164,9 +164,7 @@ async fn an_admitted_map_phase_request_runs_the_pass_and_reports_after_it() {
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     let permit = SessionPhasePermitLikeCpp::new_like_cpp();
     let (response_tx, response_rx) = flume::bounded(1);
     let pending_finalization = session
@@ -203,9 +201,7 @@ async fn a_revoked_request_runs_no_effect_of_the_pass() {
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     let permit = SessionPhasePermitLikeCpp::new_like_cpp();
     // The coordinator's deadline arrived before this session reached the
     // request. Nothing of the pass may run now.
@@ -241,9 +237,7 @@ async fn an_admission_from_before_a_residence_change_is_refused_before_any_effec
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
 
     // Between the split and the delivery the player left the map it was
     // admitted on. C++ could not observe this because the map thread held the
@@ -325,9 +319,7 @@ async fn the_map_pass_tail_sends_the_periodic_time_sync_with_the_admitted_diff()
     session.core.state = SessionState::LoggedIn;
     session.core.driver.time_synchronization.timer_ms = 200;
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     let (response_tx, _response_rx) = flume::bounded(1);
     let pending_finalization = session
         .run_requested_session_phase_like_cpp(
@@ -374,9 +366,8 @@ async fn an_admission_whose_residence_revision_moved_is_refused_like_an_away_and
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let mut admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let mut admission =
+        s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     // The player left the map and came back to it while no guard was held. The
     // key matches again, so only the revision distinguishes the two residences.
     admission.residence_revision = admission.residence_revision.wrapping_add(1);
@@ -412,9 +403,8 @@ async fn an_admission_for_another_incarnation_of_the_same_map_is_refused() {
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let mut admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let mut admission =
+        s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     // `MapKey` is reusable: this request was admitted by a tick of the map that
     // held the key before the current one.
     admission.map_incarnation = admission.map_incarnation.wrapping_add(1);
@@ -547,9 +537,7 @@ async fn a_request_from_a_retired_step_or_a_foreign_producer_is_refused() {
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(5, 9, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 5, 9, 50).expect("the session can be admitted");
     async fn run_map_phase(
         session: &mut WorldSession,
         admission: crate::session::mailbox::MapPhaseAdmissionLikeCpp,
@@ -644,9 +632,7 @@ async fn the_world_and_map_phases_of_one_step_share_an_epoch_without_refusing_ea
             .accept_phase_authority(SessionPassKind::PlayerRecovery, 3, 11)
     );
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(3, 12, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 3, 12, 50).expect("the session can be admitted");
     let (map_tx, map_rx) = flume::bounded(1);
     let pending_finalization = session
         .run_requested_session_phase_like_cpp(
@@ -758,9 +744,7 @@ async fn the_handover_to_shutdown_refuses_queued_phases_before_any_effect() {
     register_session_for_phases(&mut session);
     queued(&mut session, ClientOpcodes::MoveInitActiveMoverComplete);
 
-    let admission = session
-        .current_map_phase_admission_for_test_like_cpp(1, 7, 50)
-        .expect("the session can be admitted");
+    let admission = s14::map_phase_adm(&session, 1, 7, 50).expect("the session can be admitted");
     let permit = SessionPhasePermitLikeCpp::new_like_cpp();
     let (response_tx, response_rx) = flume::bounded(1);
     // The producer delivered this request just as shutdown began.

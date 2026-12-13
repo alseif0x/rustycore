@@ -839,7 +839,7 @@ fn acquisition_runtime_preserves_inactive_has_spell_rows_after_apply_and_save_li
         "C++ Player::HasSpell includes inactive non-disabled lower ranks"
     );
 
-    session.mark_player_spells_saved_like_cpp();
+    ssf::mark_player_spells_saved_like_cpp(&mut session);
     assert_eq!(
         known_spells(&session),
         &[100, 200],

@@ -568,8 +568,7 @@ fn ghost_wisp_save_uses_indexed_rows_and_application_attributes() {
         ]),
     );
 
-    let request = session
-        .prepare_player_save_like_cpp(1_700_000_000)
+    let request = s14::prep_save(&mut session, 1_700_000_000)
         .expect("canonical Player save captures the selected Ghost/Wisp keyset")
         .request;
     let families = request

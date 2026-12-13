@@ -326,7 +326,7 @@ fn rest_mutation_runs_once_under_active_and_detached_owner_and_matches_old_proje
                 with_owned_player_mut(&session, prepare).unwrap();
                 let calls = std::cell::Cell::new(0);
                 assert_eq!(
-                    session.mutate_player_rest_state_like_cpp(|rest| {
+                    s14::mutate_player_rest_state_like_cpp(&mut session, |rest| {
                         assert!(matches!(
                             manager.try_lock(),
                             Err(std::sync::TryLockError::WouldBlock)
@@ -438,7 +438,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 99.0);
     assert_eq!(player_rest_state_snapshot(&session), None);
     assert_eq!(
-        session.mutate_player_rest_state_like_cpp(|_| panic!("stale owner")),
+        s14::mutate_player_rest_state_like_cpp(&mut session, |_| panic!("stale owner")),
         None::<()>
     );
     assert_eq!(
@@ -448,7 +448,7 @@ fn rest_queries_reject_stale_and_missing_owner_even_with_populated_fixtures() {
     session.core.canonical_map_manager = None;
     load_xp_rest_bonus(&mut session, REST_STATE_RESTED_LIKE_CPP, 99.0);
     assert_eq!(
-        session.mutate_player_rest_state_like_cpp(|_| panic!("missing owner")),
+        s14::mutate_player_rest_state_like_cpp(&mut session, |_| panic!("missing owner")),
         None::<()>
     );
     assert_eq!(visible_resting(&session), None);

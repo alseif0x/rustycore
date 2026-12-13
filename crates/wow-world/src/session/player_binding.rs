@@ -221,29 +221,6 @@ impl WorldSession {
         self.set_player_moved_unit_guid_like_cpp(controller.guid());
     }
 
-    #[cfg(test)]
-    pub(crate) fn set_player_class_like_cpp(&mut self, class: u8) {
-        if crate::session::hub_ref(self).player_class_like_cpp() != class {
-            self.core
-                .invalidate_canonical_player_spell_hit_aura_authority_like_cpp();
-        }
-        let canonical = self
-            .core
-            .with_owned_player_mut_like_cpp(|player| {
-                player.unit_mut().set_class(class);
-                player.unit_mut().set_player_class(class);
-            })
-            .is_some();
-        if !canonical {
-            self.core
-                .player_identity_bootstrap_like_cpp
-                .get_or_insert_default()
-                .class = class;
-            self.fixtures.identity.player_class = class;
-        }
-        wow_world_quest::refresh_represented_talent_points_like_cpp(self);
-    }
-
     #[inline]
     pub fn player_guid(&self) -> Option<ObjectGuid> {
         self.core.player_guid()

@@ -29,8 +29,7 @@ fn start_recovery_admission(session: &crate::session::WorldSession) -> PlayerRec
             .expect("canonical map tick starts");
         (plan.epoch_like_cpp(), plan.effective_diff_ms())
     };
-    let map_admission = session
-        .current_map_phase_admission_for_test_like_cpp(81, 17, diff_ms)
+    let map_admission = s14::map_phase_adm(&session, 81, 17, diff_ms)
         .expect("current Player receives a recovery admission");
     PlayerRecoveryAdmission {
         coordinator_id: map_admission.coordinator_id,
@@ -50,7 +49,7 @@ async fn run_phase(
     session: &mut crate::session::WorldSession,
     request: SessionPhaseRequestLikeCpp,
 ) {
-    let catalogs = session.session_handler_catalogs_for_test_like_cpp();
+    let catalogs = s14::handler_catalogs(&session);
     assert!(
         session
             .run_requested_session_phase_like_cpp(request, &catalogs)

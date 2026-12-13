@@ -3,6 +3,7 @@
 //! Split out of the inline test module under #624; assertions unchanged.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_14 as s14;
 
 #[tokio::test]
 async fn cancel_cast_clears_matching_active_cast_like_cpp() {
@@ -463,7 +464,7 @@ async fn cast_spell_queues_within_spell_queue_window_and_executes_after_gcd_like
         state.last_cast_time =
             Some(std::time::Instant::now() - std::time::Duration::from_millis(1_500))
     });
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     assert!(pending_spell_cast(&session).is_none());
     let opcodes = drain_server_opcodes(&send_rx);
@@ -532,7 +533,7 @@ async fn cast_spell_queues_near_active_cast_finish_and_executes_after_cast_like_
         }
     });
     tick_active_cast(&mut session).await;
-    session.tick_pending_spell_cast_request_like_cpp().await;
+    s14::tick_cast(&mut session).await;
 
     assert!(pending_spell_cast(&session).is_none());
     let opcodes = drain_server_opcodes(&send_rx);
