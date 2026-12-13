@@ -18,7 +18,9 @@ fn player_spell_hit_source_sync_sets_and_mutations_invalidate_canonical_auras_li
         1,
         0,
     ));
-    assert!(session.install_detached_canonical_player_for_test_like_cpp());
+    assert!(s12::install_detached_canonical_player_for_test_like_cpp(
+        &mut session
+    ));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
     wow_world_spell::set_player_aura_authority_complete_like_cpp(&mut session, true);
     complete_equip_inv_load(&mut session);

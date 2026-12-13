@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::set_player_gold;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::ClientOpcodes;
 use wow_handler::{PacketProcessing, SessionStatus};
 
@@ -10,9 +11,7 @@ async fn definite_trainer_commit_failure_never_charges_grants_or_publishes() {
     let mut fixture = trainer_fixture();
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut fixture.session, false);
 
     trainer_buy_spell(
         &mut fixture.session,

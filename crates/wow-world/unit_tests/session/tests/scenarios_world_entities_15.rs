@@ -7,7 +7,6 @@ use super::*;
 use crate::handlers::test_support::session_helpers::set_player_level;
 use crate::handlers::test_support::session_helpers::set_player_map_pos;
 use crate::handlers::test_support::session_helpers::{record_go_spell_id, record_go_zone_area};
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn gameobject_post_use_spell_records_missing_spell_like_cpp() {

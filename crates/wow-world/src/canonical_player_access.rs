@@ -54,7 +54,7 @@ pub(crate) fn install_canonical_player_owner_for_test(
         .unwrap();
     session.set_canonical_map_manager(canonical);
     assert!(
-        session.adopt_registered_canonical_player_fixture_like_cpp(),
+        crate::handlers::test_support::session_shim_helpers_12::adopt_registered_canonical_player_fixture_like_cpp(session),
         "canonical Player fixture must register its production ownership handle"
     );
     guid

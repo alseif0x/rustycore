@@ -78,7 +78,7 @@ fn detach_rejects_ambiguous_legacy_records_without_removing_either() {
 #[test]
 fn detach_with_a_stale_handle_cannot_adopt_or_remove_its_replacement() {
     let (mut session, manager, guid) = legacy_record();
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let original = session.core.player_handle_like_cpp;
     let replacement = {
         let mut manager = manager.lock().unwrap();

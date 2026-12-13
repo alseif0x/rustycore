@@ -8,6 +8,7 @@ use super::session_helpers::{
     bpet_modify_name_durable, item_guid_gen_for_bridge, item_valuation_catalogs,
 };
 use super::session_helpers::{bpet_remove_pet_durable, bpet_selection_store};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 use tracing::warn;
@@ -37,7 +38,7 @@ pub(crate) async fn exec_battle_pet_purchase(
     trainer_id: u32,
     offer: PreparedBattlePetTrainerOfferLikeCpp,
 ) -> BattlePetPurchaseExecutionLikeCpp {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let battle_pet_selection_store = bpet_selection_store(session).cloned().unwrap_or_default();
     wow_world_inventory::execute_battle_pet_trainer_purchase_with_generator_like_cpp(
         session,
@@ -54,7 +55,7 @@ pub(crate) async fn exec_battle_pet_purchase(
 pub(crate) async fn recover_battle_pet_purchases(
     session: &mut WorldSession,
 ) -> Option<BattlePetPurchaseRecoveryLikeCpp> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::recover_battle_pet_trainer_purchases_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -63,8 +64,7 @@ pub(crate) async fn recover_battle_pet_purchases(
 }
 
 fn battlemaster_list_catalog_for_test(session: &WorldSession) -> Arc<BattlemasterListStore> {
-    session
-        .battlemaster_list_store_for_test_like_cpp()
+    s12::battlemaster_list_store_for_test_like_cpp(&session)
         .cloned()
         .unwrap_or_else(|| Arc::new(BattlemasterListStore::from_entries([])))
 }
@@ -117,7 +117,7 @@ pub(crate) async fn open_go_chest(
         .and_then(|catalogs| catalogs.gameobject.get(gameobject_guid.entry()))
         .map(|row| (row.min_money, row.max_money))
         .unwrap_or((0, 0));
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::open_represented_gameobject_chest_with_template_money_like_cpp(
         session,
@@ -272,7 +272,7 @@ pub(crate) fn send_level_up_stat_update(session: &mut WorldSession) {
 }
 
 pub(crate) async fn chat_message(session: &mut WorldSession, pkt: WorldPacket, msg_type: ChatMsg) {
-    let chat_policy = session.chat_policy_catalogs_for_test_like_cpp();
+    let chat_policy = s12::chat_policy_catalogs_for_test_like_cpp(&session);
     let (social, hub, module_hooks) = crate::session::split_social_with_module_hooks_mut(session);
     wow_world_social::ChatHandlerCxLikeCpp::new(hub, social, &chat_policy, module_hooks)
         .handle_chat_message_with_policy_like_cpp(pkt, msg_type)
@@ -280,7 +280,7 @@ pub(crate) async fn chat_message(session: &mut WorldSession, pkt: WorldPacket, m
 }
 
 pub(crate) async fn chat_whisper(session: &mut WorldSession, pkt: WorldPacket) {
-    let chat_policy = session.chat_policy_catalogs_for_test_like_cpp();
+    let chat_policy = s12::chat_policy_catalogs_for_test_like_cpp(&session);
     let (social, hub, module_hooks) = crate::session::split_social_with_module_hooks_mut(session);
     wow_world_social::ChatHandlerCxLikeCpp::new(hub, social, &chat_policy, module_hooks)
         .handle_chat_whisper_with_policy_like_cpp(pkt)
@@ -288,7 +288,7 @@ pub(crate) async fn chat_whisper(session: &mut WorldSession, pkt: WorldPacket) {
 }
 
 pub(crate) async fn chat_emote(session: &mut WorldSession, pkt: WorldPacket) {
-    let chat_policy = session.chat_policy_catalogs_for_test_like_cpp();
+    let chat_policy = s12::chat_policy_catalogs_for_test_like_cpp(&session);
     let (social, hub, module_hooks) = crate::session::split_social_with_module_hooks_mut(session);
     wow_world_social::ChatHandlerCxLikeCpp::new(hub, social, &chat_policy, module_hooks)
         .handle_chat_emote_with_policy_like_cpp(pkt)

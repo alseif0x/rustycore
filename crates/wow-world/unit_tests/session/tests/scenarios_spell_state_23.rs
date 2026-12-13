@@ -200,7 +200,7 @@ fn initial_loaded_item_mods_follow_cpp_loaded_equip_enchant_aura_order() {
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     mutate_canonical_player(&session, |player| player.unit_mut().set_level(80)).unwrap();
     equip_represented_test_item_like_cpp(
         &mut session,

@@ -39,7 +39,7 @@ async fn spell_apply_aura_on_creature_target_lands_on_the_creature_like_cpp() {
         0,
         80,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let manager = session
         .core
         .canonical_map_manager
@@ -188,7 +188,7 @@ async fn creature_aura_without_original_caster_keeps_caster_override_like_cpp() 
     ));
     set_session_player_health(&mut session, 100, 100);
     add_canonical_test_player_on_map(&canonical, player_guid, position, 0, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,
         creature_guid,

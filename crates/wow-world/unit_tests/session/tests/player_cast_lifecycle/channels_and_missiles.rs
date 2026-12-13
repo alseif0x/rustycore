@@ -121,7 +121,7 @@ fn spell_with_id(spell_id: i32, cast_time_ms: u32) -> SpellInfo {
 }
 
 async fn tick_active_cast(session: &mut WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,

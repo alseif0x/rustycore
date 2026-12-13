@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 fn dungeon_maps() -> Arc<wow_data::MapStore> {
     Arc::new(wow_data::MapStore::from_entries([wow_data::MapEntry {
@@ -13,7 +14,7 @@ fn dungeon_maps() -> Arc<wow_data::MapStore> {
 }
 
 async fn repop_at_graveyard(session: &mut WorldSession, graveyards: &wow_data::GraveyardStore) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::repop_at_graveyard_like_cpp(
         session,
@@ -247,7 +248,7 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
     crate::session::install_worldport_ack_inputs(&mut session);
     session.set_state(crate::session::SessionState::Transfer);
     assert!(remove_current_player_from_map(&mut session));
-    let catalogs = session.worldport_catalogs_for_test();
+    let catalogs = s12::worldport_catalogs_for_test(&session);
     let response = crate::session::registry::get_handler(ClientOpcodes::WorldPortResponse)
         .expect("registered WorldPortResponse handler");
     (response.handler)(&mut session, &catalogs, WorldPacket::new_empty()).await;
@@ -276,7 +277,7 @@ async fn recovery_fences_reclaim_deferred_save_resumes_on_registered_worldport_a
 async fn recovery_fences_registered_near_ack_resumes_ready_to_save_without_replay() {
     let (mut session, send_rx, _realm_rx, player_guid) =
         dead_player_session_without_corpse_port(4_440);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut session,
@@ -356,7 +357,7 @@ async fn recovery_fences_reclaim_post_native_conversion_without_corpse_finishes(
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     wow_world_entities::resurrect_player_like_cpp(
         &mut session,
@@ -406,7 +407,7 @@ async fn recovery_fences_reclaim_missing_corpse_rejects_before_operation_admissi
     session.set_state(crate::session::SessionState::LoggedIn);
     let player_guid = session.player_guid().unwrap();
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,
@@ -493,7 +494,7 @@ async fn recovery_fences_forced_repop_cancelled_delete_keeps_countdown_and_owner
         wow_persistence::PersistenceOutcomeLikeCpp::Applied { rows: 1 },
     );
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let mut repop = Box::pin(wow_world_entities::handle_repop_request(
@@ -543,7 +544,7 @@ async fn recovery_fences_forced_repop_cancelled_save_keeps_the_existing_owner_he
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
     let handle = session.core.player_handle_like_cpp.unwrap();
     let manager = session.core.canonical_map_manager.as_ref().unwrap().clone();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     let mut repop = Box::pin(wow_world_entities::handle_repop_request(

@@ -212,7 +212,7 @@ fn update_zone_recovers_disabled_war_mode_only_for_known_zone_like_cpp() {
         (false, false, false),
     ] {
         let (mut session, _, _player_guid) = session_with_canonical_player_for_away_like_cpp();
-        assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+        assert!(s12::adopt_player(&mut session));
         // Removal preflight resolves catalog effects even for inert auras.
         session.set_spell_store(Arc::clone(&spell_store));
         crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(10, 101);
@@ -348,7 +348,7 @@ async fn check_area_explore_marks_block_sends_update_and_records_criteria_like_c
     let canonical = shared_canonical_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     assert!(
         session

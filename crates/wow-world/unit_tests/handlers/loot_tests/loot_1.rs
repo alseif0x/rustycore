@@ -482,7 +482,7 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
         two_sessions_with_authoritative_creature_loot_like_cpp(authoritative_test_loot_like_cpp(
             7, false,
         ));
-    first.set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut first, false);
 
     handle_loot_money(&mut first, loot_money_packet()).await;
     let authority = expect_found_like_cpp(owned_loot_auth_outcome(&mut first, owner));
@@ -496,7 +496,7 @@ async fn failed_authoritative_money_persistence_rolls_back_for_retry_like_cpp() 
         7
     );
 
-    first.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut first, true);
     handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 7);
     assert_eq!(

@@ -2,6 +2,7 @@ use super::*;
 use crate::handlers::test_support::session_helpers::known_spells;
 use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::set_player_gold;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order() {
@@ -40,9 +41,7 @@ async fn available_buy_commits_once_then_publishes_cpp_visual_and_learning_order
     });
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
     trainer_buy_spell(
         &mut fixture.session,
         trainer_buy_packet(
@@ -144,9 +143,7 @@ async fn stalled_instance_writer_commits_but_never_publishes_realm_visuals_like_
         .set_send_write_fence_like_cpp(instance_fence.clone());
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
 
     trainer_buy_spell(
         &mut fixture.session,

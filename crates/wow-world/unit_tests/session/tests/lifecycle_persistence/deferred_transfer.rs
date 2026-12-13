@@ -160,7 +160,7 @@ async fn exercise(
             ]),
         ));
         set_map_corpse_port(&mut session, corpse_port.clone());
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         assert!(
             wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref(),)
                 .await
@@ -234,7 +234,7 @@ async fn exercise(
     }));
     port.save_pending
         .store(cancel, std::sync::atomic::Ordering::SeqCst);
-    let catalogs = session.worldport_catalogs_for_test();
+    let catalogs = s12::worldport_catalogs_for_test(&session);
     let registration =
         crate::session::registry::get_handler(wow_constants::ClientOpcodes::WorldPortResponse)
             .unwrap();

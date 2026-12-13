@@ -21,7 +21,7 @@ fn player_registry_publishes_loot_condition_state_like_cpp() {
         Position::ZERO,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session.fixtures.identity.player_name = Some("Tester".to_string());
     session
         .spell_state

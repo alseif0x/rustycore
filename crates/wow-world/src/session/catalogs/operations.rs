@@ -180,12 +180,10 @@ impl WorldSession {
             .with_owned_player_for_rest_like_cpp(|_| ())
             .is_none()
         {
-            return self.fixture_apply_offline_xp_rest_bonus_like_cpp(
-                policy,
+            return crate::handlers::test_support::session_shim_helpers_12::fixture_apply_offline_xp_rest_bonus_like_cpp(self, policy,
                 logout_time_secs,
                 now_secs,
-                was_logout_resting,
-            );
+                was_logout_resting,);
         }
         let bubble = if was_logout_resting {
             REST_OFFLINE_TAVERN_OR_CITY_BUBBLE_LIKE_CPP * policy.offline_tavern_or_city
@@ -212,7 +210,7 @@ impl WorldSession {
     ) -> (f32, u8) {
         #[cfg(test)]
         if self.core.player_handle_like_cpp.is_none() {
-            return self.fixture_update_online_xp_rest_bonus_like_cpp(policy, now_secs);
+            return crate::handlers::test_support::session_shim_helpers_12::fixture_update_online_xp_rest_bonus_like_cpp(self, policy, now_secs);
         }
         let bubble = REST_ONLINE_INGAME_BUBBLE_LIKE_CPP * policy.ingame;
         let at_max = crate::session::hub_ref(self).player_is_at_configured_max_level_like_cpp();

@@ -3,6 +3,7 @@
 //! map manager.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::WorldSession;
 use wow_packet::packets::misc::{
     TRADE_STATUS_DEAD_LIKE_CPP, TRADE_STATUS_FAILED_LIKE_CPP, TRADE_STATUS_NO_TARGET_LIKE_CPP,
@@ -54,7 +55,7 @@ fn bind_session(
 ) {
     session.set_player_guid(Some(guid));
     session.set_canonical_map_manager(Arc::clone(canonical));
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
 }
 
 pub(super) fn trade_pair_like_cpp(

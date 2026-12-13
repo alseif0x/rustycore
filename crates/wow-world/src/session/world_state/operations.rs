@@ -54,7 +54,7 @@ impl WorldSession {
         &mut self,
         area_id: u32,
     ) -> bool {
-        let progression = self.progression_catalogs_for_test_like_cpp();
+        let progression = crate::handlers::test_support::session_shim_helpers_12::progression_catalogs_for_test_like_cpp(self);
         wow_world_instances::check_area_explore_and_outdoor_represented_with_catalogs_like_cpp(
             self,
             &progression,
@@ -64,7 +64,7 @@ impl WorldSession {
     }
     #[cfg(test)]
     pub(crate) fn apply_represented_first_login_explored_zones_like_cpp(&mut self) -> usize {
-        let player_bootstrap = self.player_bootstrap_catalogs_for_test_like_cpp();
+        let player_bootstrap = crate::handlers::test_support::session_shim_helpers_12::player_bootstrap_catalogs_for_test_like_cpp(self);
         {
             let (s, mut h) = crate::session::split_instances_mut(self);
             s.apply_represented_first_login_explored_zones_with_catalogs_like_cpp(

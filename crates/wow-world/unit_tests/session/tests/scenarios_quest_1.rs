@@ -13,7 +13,6 @@ use crate::handlers::test_support::session_helpers::{
     mutate_canonical_player, remove_current_player_from_map, rep_xp_rest_bonus,
     rep_xp_rest_info_changed_since, rep_xp_rest_state, set_player_map_pos,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[tokio::test]
 async fn game_event_quest_complete_notify_reports_missing_sender_like_cpp() {
@@ -749,7 +748,7 @@ async fn quest_reward_money_crossing_cap_leaves_balance_unchanged_like_cpp() {
     let canonical = shared_canonical_map_manager();
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     mutate_canonical_player(&session, |player| {
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(100);
@@ -853,7 +852,7 @@ async fn quest_giver_choose_reward_auto_complete_player_source_is_not_blocked_li
     let (mut session, _pkt_tx, send_rx) = make_session();
     let player_guid = ObjectGuid::create_player(1, 99);
     session.set_player_guid(Some(player_guid));
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     set_player_gold(&mut session, 5);
     let mut quest = test_quest_template(9_226);
     quest.flags = crate::handlers::quest::QUEST_FLAGS_AUTO_COMPLETE_LIKE_CPP;

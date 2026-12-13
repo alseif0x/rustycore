@@ -103,7 +103,7 @@ async fn resurrection_native_failure_is_nonreplayable_and_keeps_player_dead() {
         .set_spell_store(Arc::new(wow_data::SpellStore::new()));
     let (realm_tx, realm_rx) = flume::bounded(8);
     install_session_realm_send_channel(&mut fixture.session, realm_tx);
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
@@ -199,7 +199,7 @@ async fn resurrection_native_failure_holds_when_applied_order_reference_is_missi
 
     let (realm_tx, realm_rx) = flume::bounded(8);
     install_session_realm_send_channel(&mut fixture.session, realm_tx);
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
@@ -279,7 +279,7 @@ async fn resurrection_request_clears_ghost_and_wisp_before_completing() {
 
     let (realm_tx, realm_rx) = flume::bounded(8);
     install_session_realm_send_channel(&mut fixture.session, realm_tx);
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),
@@ -644,7 +644,7 @@ async fn resurrection_forces_stationary_self_and_recipient_visibility_like_cpp()
         Some(observer_position)
     );
 
-    let generators = fixture.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&fixture.session);
     let creature_spawns = creature_spawn_catalogs(&fixture.session);
     let catalogs = wow_world_entities::ResurrectionOperationCatalogs {
         item_guid_generator: generators.item.as_ref(),

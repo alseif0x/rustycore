@@ -4,6 +4,7 @@
 //! corpse capability handler tests.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use crate::session::WorldSession;
 
 #[path = "corpse/birth_visibility.rs"]
@@ -32,7 +33,7 @@ fn keep_driver_input_open(session: &mut WorldSession) -> flume::Sender<wow_packe
 }
 
 async fn handle_resurrect_response(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     wow_world_entities::handle_resurrect_response(
         session,
@@ -47,7 +48,7 @@ async fn handle_resurrect_response(session: &mut WorldSession, pkt: WorldPacket)
 }
 
 async fn continue_resurrection_after_valid_teleport(session: &mut WorldSession) -> bool {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     assert!(wow_world_entities::mark_player_resurrection_teleport_completed(session));
     wow_world_entities::continue_player_resurrection_after_teleport(
@@ -64,7 +65,7 @@ async fn continue_resurrection_after_valid_teleport(session: &mut WorldSession) 
 /// CMSG_REPOP_REQUEST with the test session's catalogs (#43).
 /// CMSG_RECLAIM_CORPSE with the test session's catalogs (#43 slice 2).
 async fn handle_reclaim_corpse(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     wow_world_entities::handle_reclaim_corpse(
@@ -80,7 +81,7 @@ async fn handle_reclaim_corpse(session: &mut WorldSession, pkt: WorldPacket) {
 }
 
 pub(super) async fn handle_repop_request(session: &mut WorldSession, pkt: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     wow_world_entities::handle_repop_request(
@@ -102,9 +103,7 @@ async fn request_cemetery_list_without_links_sends_no_response_like_cpp() {
     crate::session::hub_mut(&mut session).set_player_zone_area_like_cpp(1234, 5678);
     session.set_graveyard_store(Arc::new(GraveyardStore::default()));
 
-    session
-        .handle_request_cemetery_list(request_cemetery_list_packet(None))
-        .await;
+    s12::handle_request_cemetery_list(&mut session, request_cemetery_list_packet(None)).await;
 
     assert!(
         send_rx.try_recv().is_err(),
@@ -121,9 +120,7 @@ async fn request_cemetery_list_ignores_payload_and_sends_zone_ids_like_cpp() {
     session.set_graveyard_store(graveyards);
     session.set_condition_store(condition_store);
 
-    session
-        .handle_request_cemetery_list(request_cemetery_list_packet(Some(1)))
-        .await;
+    s12::handle_request_cemetery_list(&mut session, request_cemetery_list_packet(Some(1))).await;
 
     let (is_gossip_triggered, cemetery_ids) =
         read_cemetery_list_response(&send_rx.try_recv().unwrap());
@@ -149,9 +146,7 @@ async fn request_cemetery_list_filters_conditions_and_caps_at_sixteen_like_cpp()
     session.set_graveyard_store(graveyards);
     session.set_condition_store(condition_store);
 
-    session
-        .handle_request_cemetery_list(request_cemetery_list_packet(None))
-        .await;
+    s12::handle_request_cemetery_list(&mut session, request_cemetery_list_packet(None)).await;
 
     let (_, cemetery_ids) = read_cemetery_list_response(&send_rx.try_recv().unwrap());
     assert_eq!(
@@ -1033,7 +1028,7 @@ async fn spawn_corpse_bones_deletes_rows_and_leaves_bones_like_cpp() {
         dead_player_session_with_graveyard_like_cpp(4_302);
     handle_repop_request(&mut session, repop_request_packet(true)).await;
     let corpse_guid = current_corpse_guid_like_cpp(&session, player_guid).unwrap();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
 
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(

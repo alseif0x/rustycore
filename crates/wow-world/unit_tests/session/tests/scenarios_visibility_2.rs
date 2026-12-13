@@ -607,7 +607,7 @@ fn visible_other_players_skips_out_of_visibility_range_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&canonical, guid, Position::ZERO, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let nearby_position = Position::ZERO;
     let far_position = Position::new(
         wow_entities::VISIBILITY_RADIUS_LIKE_CPP + 1.0,
@@ -663,7 +663,7 @@ async fn player_visibility_diff_creates_then_removes_registry_player_like_cpp() 
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let target_handle =
         install_owned_visibility_player(&canonical, target_guid, Position::ZERO, 571, 0);
     register_visibility_player(
@@ -856,7 +856,7 @@ fn visible_other_players_rejects_registry_only_target_like_cpp() {
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
     set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     let mut target_info = broadcast_info(target_guid, target_tx);
     target_info.placement.map_id = 571;
@@ -889,7 +889,7 @@ fn visible_other_players_applies_canonical_phase_gate_like_cpp() {
     set_rep_player_phase_shift(&mut session, PhaseShift::from_phases([10]));
     set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&canonical, viewer_guid, Position::ZERO, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let target_handle =
         install_owned_visibility_player(&canonical, target_guid, Position::ZERO, 571, 0);
     *canonical

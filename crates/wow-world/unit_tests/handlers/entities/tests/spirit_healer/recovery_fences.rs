@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 fn recovery_phase(session: &WorldSession) -> Option<wow_entities::PlayerResurrectionPhase> {
@@ -272,7 +273,7 @@ async fn recovery_fences_healer_no_corpse_keeps_source_no_save_behavior() {
     let _packet_peer = keep_recovery_input_open(&mut session);
     let healer = add_recovery_healer(&session, 43_238);
     let item_guid = add_durability_probe(&mut session, 43_244);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,
@@ -370,7 +371,7 @@ async fn recovery_fences_healer_deferred_save_resumes_once_with_cached_grave_and
     crate::session::install_worldport_ack_inputs(&mut session);
     session.set_state(crate::session::SessionState::Transfer);
     assert!(remove_current_player_from_map(&mut session));
-    let catalogs = session.worldport_catalogs_for_test();
+    let catalogs = s12::worldport_catalogs_for_test(&session);
     let response = crate::session::registry::get_handler(ClientOpcodes::WorldPortResponse)
         .expect("registered WorldPortResponse handler");
 

@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn quest_giver_status_tracked_supplied_creature_not_visible_sends_available_like_cpp() {
@@ -17,9 +18,7 @@ async fn quest_giver_status_tracked_supplied_creature_not_visible_sends_availabl
     attach_map_manager(&mut session, manager);
     assert!(!session.core.client_visible_guids_like_cpp.contains(&guid));
 
-    session
-        .handle_quest_giver_status_tracked_query(tracked_query_packet(&[guid]))
-        .await;
+    s12::handle_quest_giver_status_tracked_query(&mut session, tracked_query_packet(&[guid])).await;
 
     assert_eq!(
         recv_status_multiple(&send_rx),

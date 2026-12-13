@@ -1,7 +1,6 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::apply_session_aura;
 use crate::handlers::test_support::session_helpers::mutate_canonical_player;
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 fn damage_aura_spell_like_cpp(
     spell_id: i32,

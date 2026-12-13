@@ -1,6 +1,7 @@
 //! Immediate bones visibility and its separate durable completion fence.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_packet::packets::update::UpdateObject;
 
 pub(super) fn install_peer(
@@ -171,7 +172,7 @@ async fn reclaim_bones_destroy_then_birth_precedes_receipt_actor_values_and_redi
         peer_output.try_iter().collect::<Vec<_>>(),
         vec![rediscovery]
     );
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,
@@ -207,7 +208,7 @@ async fn bones_publication_backpressure_retains_continuation_but_still_attempts_
         })
         .unwrap();
     while session.core.send_tx().try_send(vec![0xFF]).is_ok() {}
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         !wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,
@@ -246,7 +247,7 @@ async fn far_owner_does_not_suppress_nearby_bones_birth_or_clear_unrelated_disco
     peer.core.client_visible_guids_like_cpp.insert(unrelated);
     set_player_pos(&mut session, Position::new(5_000.0, 5_000.0, 3.0, 0.0));
     session.core.client_visible_guids_like_cpp.remove(&guid);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,
@@ -279,7 +280,7 @@ async fn disabled_bones_still_publish_the_old_out_of_range_before_delete_complet
         bones_world: false,
         ..Default::default()
     });
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::spawn_corpse_bones_like_cpp(
             &mut session,

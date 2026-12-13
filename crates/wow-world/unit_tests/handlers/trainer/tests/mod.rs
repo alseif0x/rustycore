@@ -1,3 +1,4 @@
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -471,9 +472,7 @@ fn trainer_wrapper_fixture_with_map_difficulty(map_difficulty: u8) -> TrainerFix
         .set_spell_acquisition_static_authority_like_cpp([wrapper_id], []);
     set_player_trainer_interaction(&mut fixture.session, fixture.trainer, DEFAULT_TRAINER_ID);
     set_player_gold(&mut fixture.session, 100);
-    fixture
-        .session
-        .set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut fixture.session, true);
     fixture
 }
 

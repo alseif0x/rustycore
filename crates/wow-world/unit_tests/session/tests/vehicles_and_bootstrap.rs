@@ -197,7 +197,7 @@ fn canonical_player_identity_is_the_post_install_authority_like_cpp() {
     session.set_player_guid(Some(guid));
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, guid, Position::ZERO, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
 
     let handle = session
         .core

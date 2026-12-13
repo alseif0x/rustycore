@@ -4,4 +4,39 @@
 
 use super::*;
 
-mod operations;
+impl WorldSession {
+    pub(in crate::session) fn player_bootstrap_attached_for_test_like_cpp(&self) -> bool {
+        #[cfg(test)]
+        {
+            return self.core.player_bootstrap_attached_like_cpp;
+        }
+        #[cfg(not(test))]
+        {
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn area_trigger_script_dispatcher_for_test(
+    s: &WorldSession,
+) -> Option<AreaTriggerScriptDispatcherLikeCpp> {
+    s.view.area_trigger_script_dispatcher_like_cpp.clone()
+}
+
+#[cfg(test)]
+pub(crate) fn build_initial_player_for_owner_for_test(
+    s: &WorldSession,
+    k: wow_map::MapKey,
+    p: Option<Position>,
+) -> Option<Player> {
+    s.build_initial_player_for_owner_like_cpp(k, p)
+}
+
+#[cfg(test)]
+pub(crate) fn install_detached_canonical_player_from_session_for_test(
+    s: &mut WorldSession,
+    p: Position,
+) -> bool {
+    s.install_detached_canonical_player_from_session_like_cpp(p)
+}

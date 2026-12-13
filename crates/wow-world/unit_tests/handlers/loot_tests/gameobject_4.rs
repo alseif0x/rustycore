@@ -84,7 +84,7 @@ async fn chest_open_publishes_recovered_money_and_allows_the_interrupted_release
                 )),
             }),
         );
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let valuation = item_valuation_catalogs(&session);
         wow_world_loot_ops::open_represented_gameobject_chest_with_template_money_like_cpp(
             &mut session,

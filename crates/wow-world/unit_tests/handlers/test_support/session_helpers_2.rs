@@ -10,7 +10,7 @@ pub(crate) async fn apply_dmg(
     target_guid: wow_core::ObjectGuid,
     damage_amount: u32,
 ) -> Result<(), &'static str> {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_spell::apply_damage_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -240,7 +240,7 @@ pub(crate) fn record_go_runtime(
 }
 
 pub(crate) async fn tick_active_cast(session: &mut crate::session::WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::tick_active_spell_cast_with_generator_like_cpp(
         session,
@@ -254,10 +254,10 @@ pub(crate) async fn cast_spell_pkt(
     session: &mut crate::session::WorldSession,
     pkt: wow_packet::WorldPacket,
 ) {
-    let area_trigger_catalogs = session.area_trigger_catalogs_for_test_like_cpp();
+    let area_trigger_catalogs = s12::area_trigger_catalogs_for_test_like_cpp(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
-    let progression = session.progression_catalogs_for_test_like_cpp();
-    let generators = session.id_generators_for_test_like_cpp();
+    let progression = s12::progression_catalogs_for_test_like_cpp(&session);
+    let generators = s12::id_gens(&session);
     wow_world_spell::handle_cast_spell_with_catalogs_like_cpp(
         session,
         &area_trigger_catalogs,
@@ -274,7 +274,7 @@ pub(crate) async fn self_res_pkt(
     session: &mut crate::session::WorldSession,
     pkt: wow_packet::WorldPacket,
 ) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::handle_self_res_with_generator_like_cpp(
         session,
@@ -290,7 +290,7 @@ pub(crate) async fn exec_spell_click_plan(
     creature_guid: wow_core::ObjectGuid,
     plan: &crate::session::RepresentedSpellClickPlanLikeCpp,
 ) -> crate::session::RepresentedSpellClickExecutionOutcomeLikeCpp {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_spell::execute_represented_spell_click_plan_with_generator_like_cpp(
         session,
@@ -412,7 +412,7 @@ pub(crate) async fn use_go_goober_preamble(
     player_guid: wow_core::ObjectGuid,
     source: wow_entities::GooberUseSource,
 ) -> bool {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_entities::use_represented_gameobject_goober_preamble_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -476,6 +476,7 @@ pub(crate) fn tick_go_door_or_button(
 }
 
 use super::session_shim_helpers_4::creature_spawn_catalogs;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 pub(crate) fn use_go_door_or_button(
     session: &mut crate::session::WorldSession,
     gameobject_guid: wow_core::ObjectGuid,

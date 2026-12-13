@@ -402,7 +402,7 @@ async fn apply_creature_melee_damage_command_battleground_skips_durability_like_
         wow_constants::DeathState::JustDied,
     );
     assert!(
-        session.adopt_registered_canonical_player_fixture_like_cpp(),
+        s12::adopt_player(&mut session),
         "battleground fixture adopts the map-owned Player handle"
     );
     mutate_canonical_player(&session, |player| {

@@ -103,6 +103,11 @@ mod spell_effects;
 mod spell_state;
 mod taxi;
 mod test_support;
+#[cfg(test)]
+pub(crate) use test_support::{
+    area_trigger_script_dispatcher_for_test, build_initial_player_for_owner_for_test,
+    install_detached_canonical_player_from_session_for_test,
+};
 mod trait_configs;
 mod visibility;
 mod world_entities;
@@ -505,9 +510,7 @@ use wow_packet::packets::chat::{ChatMsg, ChatPkt, PrintNotification};
 #[cfg(test)]
 use wow_packet::packets::item::{InventoryChangeFailure, ItemEnchantTimeUpdate, ItemTimeUpdate};
 #[cfg(test)]
-use wow_packet::packets::misc::{
-    AccountHeirloom, AccountToy, BuyFailed, SellResponse, TRADE_SLOT_COUNT_LIKE_CPP,
-};
+use wow_packet::packets::misc::{AccountHeirloom, AccountToy, BuyFailed, SellResponse};
 use wow_social::group::{GroupRegistry, PendingInvites};
 
 #[cfg(test)]

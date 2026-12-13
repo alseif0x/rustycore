@@ -6,47 +6,6 @@
 use super::*;
 
 impl WorldSession {
-    #[cfg(test)]
-    pub(crate) async fn handle_movement(&mut self, pkt: wow_packet::WorldPacket) {
-        let area_trigger_catalogs = self.area_trigger_catalogs_for_test_like_cpp();
-        let creature_spawn_catalogs =
-            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
-        let progression = self.progression_catalogs_for_test_like_cpp();
-        let item_guid_generator = self.id_generators_for_test_like_cpp().item;
-        wow_world_entities::handle_movement_with_catalogs_like_cpp(
-            self,
-            &area_trigger_catalogs,
-            &creature_spawn_catalogs,
-            &progression,
-            &crate::session::SessionHandlerCatalogsLikeCpp::default().player_grid_loader,
-            pkt,
-            item_guid_generator.as_ref(),
-        )
-        .await;
-    }
-    #[cfg(test)]
-    pub(crate) async fn handle_movement_info_like_cpp(
-        &mut self,
-        opcode: Option<ClientOpcodes>,
-        info: MovementInfo,
-    ) {
-        let area_trigger_catalogs = self.area_trigger_catalogs_for_test_like_cpp();
-        let creature_spawn_catalogs =
-            crate::handlers::test_support::session_helpers::creature_spawn_catalogs(self);
-        let progression = self.progression_catalogs_for_test_like_cpp();
-        let item_guid_generator = self.id_generators_for_test_like_cpp().item;
-        wow_world_entities::handle_movement_info_with_catalogs_like_cpp(
-            self,
-            &area_trigger_catalogs,
-            &creature_spawn_catalogs,
-            &progression,
-            &crate::session::SessionHandlerCatalogsLikeCpp::default().player_grid_loader,
-            opcode,
-            info,
-            item_guid_generator.as_ref(),
-        )
-        .await;
-    }
     /// Handle C++ `HandleForceSpeedChangeAck` and movement-force magnitude ACKs.
     ///
     /// `CMSG_MOVE_SET_MOD_MOVEMENT_FORCE_MAGNITUDE_ACK`

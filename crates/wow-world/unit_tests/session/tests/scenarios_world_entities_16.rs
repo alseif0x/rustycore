@@ -518,11 +518,11 @@ async fn quest_giver_choose_reward_creature_ender_source_allows_reward_like_cpp(
     let source_guid = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 792, 40);
     let position = Position::new(1.0, 2.0, 3.0, 0.0);
     session.set_player_guid(Some(player_guid));
-    session.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut session, true);
     set_player_map_pos(&mut session, 571, position);
     session.set_canonical_map_manager(Arc::clone(&canonical));
     add_canonical_test_player_on_map(&canonical, player_guid, position, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     mutate_canonical_player(&session, |player| {
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(100);

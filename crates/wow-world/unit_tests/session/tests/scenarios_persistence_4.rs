@@ -12,7 +12,6 @@ use crate::handlers::test_support::session_helpers::{make_inv_item_obj, update_i
 use crate::handlers::test_support::session_helpers::{
     rep_has_title, rep_learn_title, rep_set_chosen_title,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn update_talent_data_includes_loaded_talents_and_glyphs_like_cpp() {
@@ -453,7 +452,7 @@ fn loaded_player_aura_recreates_cast_and_unconditional_visual_provenance_like_cp
         571,
         0,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     let mut spell_store = SpellStore::new();
     spell_store.insert(spell_id, test_spell_info_like_cpp(spell_id));
     session.set_spell_store(Arc::new(spell_store));

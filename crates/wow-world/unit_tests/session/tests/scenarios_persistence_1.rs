@@ -493,9 +493,7 @@ fn initial_canonical_player_preserves_loaded_seasonal_unique_bit_like_cpp() {
     );
 
     assert_eq!(outcome.completed_bit_set, 1);
-    let player = session
-        .initial_player_fixture_like_cpp()
-        .expect("canonical player snapshot");
+    let player = s12::initial_player_fixture_like_cpp(&session).expect("canonical player snapshot");
     assert_eq!(player.quest_completed_block_like_cpp(1), Some(1));
 }
 #[test]

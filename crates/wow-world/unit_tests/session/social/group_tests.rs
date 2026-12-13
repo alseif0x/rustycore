@@ -11,6 +11,7 @@
 use super::*;
 use crate::handlers::test_support::session_helpers::install_session_realm_send_channel;
 use crate::handlers::test_support::session_helpers::{resolved_group_guid, set_owned_group};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 use crate::session::directory::{
     PlayerDirectoryIdentityLikeCpp, PlayerDirectoryPlacementLikeCpp, PlayerRegistry,
@@ -214,7 +215,7 @@ fn reader_session_like_cpp() -> (
         Arc::new(PendingInvites::default()),
     );
     session.set_state(SessionState::LoggedIn);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     (session, group_registry, group_guid, owner, mate)
@@ -306,7 +307,7 @@ fn login_group_session_like_cpp() -> (
         Arc::new(PendingInvites::default()),
     );
     session.set_state(SessionState::Authed);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     assert!(set_owned_group(&mut session, Some((group_guid, 0))));
 
     session.set_chr_races_store(Arc::new(ChrRacesStore::from_entries([

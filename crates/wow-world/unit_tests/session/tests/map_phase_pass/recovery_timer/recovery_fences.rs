@@ -172,7 +172,7 @@ async fn recovery_fences_real_save_ack_survives_objective_drain_cancellation_and
         entered,
         release,
     };
-    let generators = host.session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&host.session);
     let mut save = Box::pin(
         wow_world_lifecycle::save_current_player_to_db_with_generator_like_cpp(
             &mut host,
@@ -327,7 +327,7 @@ async fn native_self_resurrection_converts_real_corpse_then_full_saves_player() 
     let save_port =
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     wow_world_entities::self_resurrect_player_like_cpp(
@@ -446,7 +446,7 @@ async fn native_self_resurrection_cancelled_during_real_corpse_delete_stays_nonr
     let save_port =
         RecordingPlayerLifecyclePort::new(PersistenceOutcomeLikeCpp::Applied { rows: 1 });
     session.set_player_lifecycle_port_like_cpp(save_port.clone());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
 
     let mut resurrection = Box::pin(wow_world_entities::self_resurrect_player_like_cpp(

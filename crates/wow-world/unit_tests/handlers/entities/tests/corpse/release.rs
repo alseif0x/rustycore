@@ -2,6 +2,7 @@
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -59,7 +60,7 @@ async fn release_publishes_exact_corpse_before_dead_cleanup_and_water_walk() {
     let unrelated = ObjectGuid::create_player(1, 9_247);
     session.core.client_visible_guids_like_cpp.insert(unrelated);
     peer.core.client_visible_guids_like_cpp.insert(unrelated);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creatures = creature_spawn_catalogs(&session);
     let graveyards = wow_data::GraveyardStore::default();
     session
@@ -197,7 +198,7 @@ async fn standalone_create_corpse_preserves_native_state_without_visibility_cata
             (player.unit().death_state(), player.unit().data().health)
         })
         .unwrap();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let corpse = wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref())
         .await
         .expect("standalone corpse creation");
@@ -376,7 +377,7 @@ async fn corpse_equipment_uses_native_items_and_active_spec_appearance_instead_o
                 );
             })
             .expect("canonical equipment owner");
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let corpse_guid =
             wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref())
                 .await
@@ -927,7 +928,7 @@ async fn release_failure_timer_save_does_not_send_graveyard_teleport() {
 async fn release_failure_old_bones_delete_stops_standalone_replacement() {
     let (mut session, _send_rx, _realm_rx, player_guid, port) =
         dead_player_session_with_graveyard_like_cpp(9_206);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     assert!(
         wow_world_entities::create_corpse_like_cpp(&mut session, generators.item.as_ref(),)
             .await

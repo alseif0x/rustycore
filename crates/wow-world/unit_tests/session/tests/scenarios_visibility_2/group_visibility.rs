@@ -109,7 +109,7 @@ fn fixture() -> Fixture {
     set_loaded_identity(&mut session, MAP_ID as u16, 1, 1, 80, 0);
     set_player_pos(&mut session, Position::ZERO);
     add_canonical_test_player_on_map(&manager, viewer, Position::ZERO, MAP_ID, INSTANCE_ID);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_player_state(
         &manager,
         session.core.player_handle_like_cpp.unwrap(),

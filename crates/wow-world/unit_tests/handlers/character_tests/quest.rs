@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn persisted_transport_login_requests_world_row_by_guid_and_keeps_absence_unknown_like_cpp() {
@@ -596,8 +597,7 @@ async fn quest_giver_status_tracked_duplicate_guid_emits_single_status_like_cpp_
     insert_creature(&mut manager, guid, 9303);
     attach_map_manager(&mut session, manager);
 
-    session
-        .handle_quest_giver_status_tracked_query(tracked_query_packet(&[guid, guid]))
+    s12::handle_quest_giver_status_tracked_query(&mut session, tracked_query_packet(&[guid, guid]))
         .await;
 
     assert_eq!(recv_status_multiple(&send_rx).len(), 1);
@@ -608,7 +608,7 @@ async fn quest_giver_status_tracked_count_over_cpp_max_sends_no_packet() {
     let mut pkt = WorldPacket::new_empty();
     pkt.write_uint32(QUEST_GIVER_STATUS_TRACKED_QUERY_MAX_GUIDS_LIKE_CPP + 1);
 
-    session.handle_quest_giver_status_tracked_query(pkt).await;
+    s12::handle_quest_giver_status_tracked_query(&mut session, pkt).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -622,8 +622,7 @@ async fn quest_giver_status_tracked_short_payload_sends_no_packet() {
     let mut bytes = pkt.into_data();
     bytes.pop();
 
-    session
-        .handle_quest_giver_status_tracked_query(WorldPacket::from_bytes(&bytes))
+    s12::handle_quest_giver_status_tracked_query(&mut session, WorldPacket::from_bytes(&bytes))
         .await;
 
     assert!(send_rx.try_recv().is_err());
@@ -637,13 +636,11 @@ async fn quest_giver_status_tracked_unsupported_missing_guid_sends_empty_multipl
     let player_guid = ObjectGuid::create_player(1, 305);
     let item_guid = ObjectGuid::create_item(1, 305);
 
-    session
-        .handle_quest_giver_status_tracked_query(tracked_query_packet(&[
-            missing_guid,
-            player_guid,
-            item_guid,
-        ]))
-        .await;
+    s12::handle_quest_giver_status_tracked_query(
+        &mut session,
+        tracked_query_packet(&[missing_guid, player_guid, item_guid]),
+    )
+    .await;
 
     assert!(recv_status_multiple(&send_rx).is_empty());
 }

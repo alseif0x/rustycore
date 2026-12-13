@@ -4,15 +4,16 @@
 
 #![cfg(test)]
 
-use super::session_shim_helpers_4::creature_spawn_catalogs;
 use super::session_helpers::item_guid_gen_for_bridge;
+use super::session_shim_helpers_4::creature_spawn_catalogs;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 pub(crate) async fn binder_activate(
     session: &mut crate::session::WorldSession,
     hello: wow_packet::packets::gossip::Hello,
 ) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
     wow_world_character::handle_binder_activate_with_generator_like_cpp(
         session,
@@ -282,7 +283,7 @@ pub(crate) async fn repair_item(
     session: &mut crate::session::WorldSession,
     repair: wow_packet::packets::misc::RepairItem,
 ) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::handle_repair_item_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -300,7 +301,7 @@ pub(crate) async fn buy_bank_slot(
         .bank_bag_slot_prices_store_for_test_like_cpp()
         .cloned()
         .unwrap_or_else(|| Arc::new(wow_data::BankBagSlotPricesStore::from_entries([])));
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_inventory::handle_buy_bank_slot_with_prices_and_generator_like_cpp(
         session,
         prices.as_ref(),

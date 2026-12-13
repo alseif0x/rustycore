@@ -1,6 +1,7 @@
 //! Finalization and failed-login retirement through character consumers.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[path = "transfer_routing.rs"]
 mod transfer_routing;
@@ -111,9 +112,9 @@ async fn unavailable_login_grid_aborts_before_success_login_packets_like_cpp() {
             ..Default::default()
         });
     crate::canonical_player_access::install_canonical_player_owner_for_test(&mut session, 1, 0);
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
-    let feature_policy = session.support_feature_policy_for_test_like_cpp();
+    let feature_policy = s12::support_feature_policy_for_test_like_cpp(&session);
 
     assert!(
         !wow_world_character::send_login_sequence(

@@ -20,7 +20,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     session_is_legit_character, set_session_realm_id,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn stop_player_attack_canonical_no_victim_ignores_stale_session_target_like_cpp() {

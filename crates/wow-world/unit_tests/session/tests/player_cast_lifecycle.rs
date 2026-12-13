@@ -51,7 +51,7 @@ fn install_canonical_player(
     session.set_player_guid(Some(guid));
     session.set_canonical_map_manager(Arc::clone(canonical));
     add_canonical_test_player_on_map(canonical, guid, position, map_id, instance_id);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
 }
 
 fn request(guid: ObjectGuid, id: i64) -> RepresentedPendingSpellCastRequestLikeCpp {

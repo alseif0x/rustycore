@@ -420,7 +420,7 @@ async fn cancelled_zero_stored_item_money_notifies_once_and_normal_completion_do
             commit_tx.send(()).unwrap();
             wait_loot_persistence(&mut session).await;
         } else {
-            session.set_loot_money_persistence_test_result_like_cpp(true);
+            s12::set_loot_money_res(&mut session, true);
             handle_loot_money(&mut session, loot_money_packet()).await;
             wait_loot_persistence(&mut session).await;
         }

@@ -3,6 +3,7 @@
 
 //! Scoped free helpers retired from 18 100%-`#[cfg(test)]` `WorldSession` files (Wave A).
 
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use wow_core::ObjectGuid;
@@ -254,7 +255,7 @@ pub(crate) fn represented_auction_place_bids_like_cpp(
 pub(crate) async fn save_disconnect_player_to_db_like_cpp(
     session: &mut WorldSession,
 ) -> crate::FinalizationReport {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns =
         crate::handlers::test_support::session_helpers::creature_spawn_catalogs(session);
     let graveyards = session.catalogs.graveyard_store().cloned();

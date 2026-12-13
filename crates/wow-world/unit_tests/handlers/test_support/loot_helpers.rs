@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_helpers::item_valuation_catalogs;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::collections::HashMap;
 
 use wow_constants::ClientOpcodes;
@@ -254,7 +255,7 @@ pub(crate) fn gen_loot_rand_props<R: rand::Rng + ?Sized>(
 }
 
 pub(crate) async fn tick_loot_rolls(session: &mut WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let item_valuation = item_valuation_catalogs(session);
     wow_world_loot_ops::tick_represented_loot_rolls_with_generator_like_cpp(
         session,
@@ -265,7 +266,7 @@ pub(crate) async fn tick_loot_rolls(session: &mut WorldSession) {
 }
 
 pub(crate) async fn apply_pending_loot_completions(session: &mut WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_loot_ops::apply_pending_durable_item_loot_completions_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -274,7 +275,7 @@ pub(crate) async fn apply_pending_loot_completions(session: &mut WorldSession) {
 }
 
 pub(crate) async fn wait_loot_persistence(session: &mut WorldSession) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_loot_ops::wait_for_active_loot_persistence_with_generator_like_cpp(
         session,
         generators.item.as_ref(),
@@ -377,7 +378,7 @@ pub(crate) async fn req_remote_loot_winner_store(
 
 pub(crate) async fn handle_loot_money(session: &mut WorldSession, pkt: wow_packet::WorldPacket) {
     let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-    catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+    catalogs.id_generators = std::sync::Arc::new(s12::id_gens(&session));
     let entry = crate::session::registry::registered_handler_entries_like_cpp()
         .find(|entry| entry.opcode == ClientOpcodes::LootMoney)
         .expect("registered loot money handler");
@@ -388,7 +389,7 @@ pub(crate) async fn handle_apply_loot_money_cmd(
     session: &mut WorldSession,
     command: ApplyLootMoneyLikeCppCommand,
 ) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_loot_ops::LootHandlerHostLikeCpp::handle_apply_loot_money_with_generator_like_cpp_command(
         session,
         generators.item.as_ref(),

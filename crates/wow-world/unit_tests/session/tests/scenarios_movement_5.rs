@@ -88,7 +88,7 @@ async fn teleport_to_instance_allows_transfer_after_player_cannot_enter_passes_l
         0,
     ));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     session.set_player_registry(Arc::clone(&player_registry));
     mutate_canonical_player(&session, |player| {
         player.set_player_flag(PLAYER_FLAGS_CONTESTED_PVP_LIKE_CPP);
@@ -839,7 +839,7 @@ async fn update_processes_alive_delayed_far_teleport_like_cpp() {
         0,
     ));
     insert_session_player_into_canonical_map_like_cpp(&session, &canonical, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_session_player_health(&mut session, 100, 100);
     add_canonical_test_creature_indexed_on_map_with_level(
         &canonical,

@@ -655,7 +655,7 @@ async fn quest_giver_status_multiple_empty_visible_set_sends_zero_count_like_cpp
     session.set_quest_store(Arc::new(store_with_quests(&[2001])));
     attach_map_manager(&mut session, wow_map::MapManager::default());
 
-    session.handle_quest_giver_status_multiple_query().await;
+    s12::handle_quest_giver_status_multiple_query(&mut session).await;
 
     assert!(recv_status_multiple(&send_rx).is_empty());
 }

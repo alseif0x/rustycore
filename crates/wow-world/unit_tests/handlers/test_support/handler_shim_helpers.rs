@@ -5,6 +5,7 @@
 #![cfg(test)]
 
 use super::session_helpers::{equip_set_guid_gen, remove_rep_mod_speed_no_control_auras};
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use tracing::warn;
 use wow_core::ObjectGuid;
 use wow_entities::GameObjectLootSource;
@@ -74,15 +75,13 @@ pub(crate) fn level_up_stat_deltas(
 }
 
 pub(crate) async fn text_emote(session: &mut WorldSession, pkt: WorldPacket) {
-    let emotes_text = session
-        .emotes_text_store_for_test_like_cpp()
+    let emotes_text = s12::emotes_text_store_for_test_like_cpp(&session)
         .cloned()
         .unwrap_or_else(|| std::sync::Arc::new(wow_data::EmotesTextStore::from_entries([])));
-    let emotes = session
-        .emotes_store_for_test_like_cpp()
+    let emotes = s12::emotes_store_for_test_like_cpp(&session)
         .cloned()
         .unwrap_or_else(|| std::sync::Arc::new(wow_data::EmotesStore::from_entries([])));
-    let chat_policy = session.chat_policy_catalogs_for_test_like_cpp();
+    let chat_policy = s12::chat_policy_catalogs_for_test_like_cpp(&session);
     wow_world_social::handle_text_emote_with_catalogs_like_cpp(
         session,
         emotes_text.as_ref(),
@@ -270,7 +269,7 @@ pub(crate) async fn try_cancel_speed_no_control_auras(
 }
 
 pub(crate) async fn gm_ticket_get_case_status(session: &mut WorldSession, pkt: WorldPacket) {
-    let policy = session.support_feature_policy_for_test_like_cpp();
+    let policy = s12::support_feature_policy_for_test_like_cpp(&session);
     let (lifecycle, hub) = crate::session::split_lifecycle_mut(session);
     SupportHandlerCxLikeCpp::new(lifecycle, hub, &policy)
         .handle_gm_ticket_get_case_status(pkt)
@@ -278,7 +277,7 @@ pub(crate) async fn gm_ticket_get_case_status(session: &mut WorldSession, pkt: W
 }
 
 pub(crate) async fn confirm_respec_wipe(session: &mut WorldSession, packet: WorldPacket) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     wow_world_application::handle_confirm_respec_wipe_with_generator_like_cpp(
         session,
         generators.item.as_ref(),

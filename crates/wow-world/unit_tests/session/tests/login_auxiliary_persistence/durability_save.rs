@@ -156,7 +156,7 @@ async fn populated_login_loss_map_drain_and_partial_save_preserve_unrepresented_
                 );
             })
             .unwrap();
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&session);
         let creatures = creature_spawn_catalogs(&session);
         wow_world_spell::cast_all_obtain_spells_like_cpp(
             &mut session,

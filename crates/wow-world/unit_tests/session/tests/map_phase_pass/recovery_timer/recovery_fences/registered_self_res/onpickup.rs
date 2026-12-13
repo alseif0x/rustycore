@@ -536,7 +536,7 @@ async fn normal_onpickup_execution_reports_unimplemented_create_item_effect_at_a
         Some((ON_PICKUP_ITEM, 50))
     );
 
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     let reason = wow_world_spell::cast_all_obtain_spells_like_cpp(
         &mut session,

@@ -4,6 +4,7 @@
 //! registrations are unchanged and shared fixtures stay in the parent module.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_controller_like_cpp()
@@ -61,9 +62,9 @@ async fn login_add_player_to_map_prompts_an_unbound_member_with_a_preattached_co
 
     let player_grid_loader: crate::session::PlayerGridLoadResolverLikeCpp =
         Arc::new(|_, _, _| crate::session::PlayerGridLoadOutcomeLikeCpp::default());
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
-    let feature_policy = session.support_feature_policy_for_test_like_cpp();
+    let feature_policy = s12::support_feature_policy_for_test_like_cpp(&session);
     let position = Position::ZERO;
 
     let _ = wow_world_character::send_login_sequence(
@@ -769,8 +770,8 @@ async fn handle_player_login_prelude_resends_account_state_and_orders_packets_li
     session
         .lifecycle
         .load_tutorials_data_values_like_cpp(Some(tutorials));
-    let generators = session.id_generators_for_test_like_cpp();
-    let feature_policy = session.support_feature_policy_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
+    let feature_policy = s12::support_feature_policy_for_test_like_cpp(&session);
     assert!(
         wow_world_character::send_handle_player_login_packets_like_cpp(
             &mut session,
@@ -1195,14 +1196,14 @@ fn login_passive_parry_and_block_capabilities_feed_first_stat_projection_like_cp
             .canonical_player_parry_block_snapshot_like_cpp(),
         (true, true)
     );
-    let projection = session
-        .player_stat_system_projection_like_cpp(
-            1,
-            1,
-            80,
-            &RepresentedPlayerGearStatsLikeCpp::default(),
-        )
-        .expect("warrior stat projection");
+    let projection = s12::player_stat_system_projection_like_cpp(
+        &mut session,
+        1,
+        1,
+        80,
+        &RepresentedPlayerGearStatsLikeCpp::default(),
+    )
+    .expect("warrior stat projection");
     assert_eq!(projection.parry_pct, 5.0);
     assert_eq!(projection.block_pct, 5.0);
 
@@ -1216,14 +1217,14 @@ fn login_passive_parry_and_block_capabilities_feed_first_stat_projection_like_cp
         block: 1.0,
         crit: 1.0,
     });
-    let limited = session
-        .player_stat_system_projection_like_cpp(
-            1,
-            1,
-            80,
-            &RepresentedPlayerGearStatsLikeCpp::default(),
-        )
-        .expect("warrior stat projection with limits");
+    let limited = s12::player_stat_system_projection_like_cpp(
+        &mut session,
+        1,
+        1,
+        80,
+        &RepresentedPlayerGearStatsLikeCpp::default(),
+    )
+    .expect("warrior stat projection with limits");
     assert_eq!(limited.parry_pct, 1.0);
     assert_eq!(limited.block_pct, 1.0);
     assert!(limited.crit_pct <= 1.0);

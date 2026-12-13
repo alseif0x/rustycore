@@ -118,7 +118,7 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
         ));
     let probe = install_loot_probe(&mut first);
 
-    first.set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut first, false);
     handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 0);
     assert!(
@@ -126,7 +126,7 @@ async fn looted_money_raises_loot_money_once_per_request_and_only_after_the_comm
         "a failed payment raises nothing"
     );
 
-    first.set_loot_money_persistence_test_result_like_cpp(true);
+    s12::set_loot_money_res(&mut first, true);
     handle_loot_money(&mut first, loot_money_packet()).await;
     handle_loot_money(&mut first, loot_money_packet()).await;
     assert_eq!(player_gold(&first), 7);

@@ -31,6 +31,7 @@ pub(crate) mod session_melee_helpers;
 pub(crate) mod session_shim_helpers_1;
 pub(crate) mod session_shim_helpers_10;
 pub(crate) mod session_shim_helpers_11;
+pub(crate) mod session_shim_helpers_12;
 pub(crate) mod session_shim_helpers_2;
 pub(crate) mod session_shim_helpers_3;
 pub(crate) mod session_shim_helpers_4;
@@ -127,6 +128,8 @@ pub(crate) mod session_helpers {
     pub(crate) use super::session_shim_helpers_8::*;
     pub(crate) use super::session_shim_helpers_9::*;
     pub(crate) use super::session_shim_helpers_10::*;
+    pub(crate) use super::session_shim_helpers_11 as s11;
+    pub(crate) use super::session_shim_helpers_12 as s12;
     pub(crate) use super::spell_exec_helpers::*;
     pub(crate) use super::spellbook_helpers::*;
     pub(crate) use super::split_forward_helpers::*;
@@ -136,8 +139,11 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,
     ) {
-        let catalogs = session.area_trigger_catalogs_for_test_like_cpp();
-        let gens = session.id_generators_for_test_like_cpp();
+        let catalogs = crate::handlers::test_support::session_shim_helpers_12::area_trigger_catalogs_for_test_like_cpp(&session);
+        let gens =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_instances::handle_area_trigger_with_catalogs_like_cpp(
             session,
             &catalogs,
@@ -167,7 +173,10 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,
     ) {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         let creature_spawn_catalogs = creature_spawn_catalogs(&session);
         wow_world_spell::handle_use_toy_with_generator_like_cpp(
             session,
@@ -288,7 +297,10 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,
     ) {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         let selection = bpet_selection_store(&session).cloned().unwrap_or_else(|| {
             std::sync::Arc::new(
                 wow_data::battle_pet_selection::BattlePetSelectionStoreLikeCpp::default(),
@@ -347,7 +359,10 @@ pub(crate) mod session_helpers {
     pub(crate) async fn finish_worldport_before_disconnect(
         session: &mut crate::session::WorldSession,
     ) -> bool {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_character::finish_worldport_native_before_disconnect_like_cpp(
             session,
@@ -538,7 +553,10 @@ pub(crate) mod session_helpers {
         quest_log_item_id: u32,
         count: u32,
     ) -> Vec<u32> {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_quest::apply_quest_source_item_added_non_bound_objective_progress_with_generator_like_cpp(
             session,
             generators.item.as_ref(),
@@ -555,7 +573,10 @@ pub(crate) mod session_helpers {
         quest_log_item_id: u32,
         count: u32,
     ) -> Vec<u32> {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_quest::apply_quest_item_added_objective_progress_with_generator_like_cpp(
             session,
             generators.item.as_ref(),
@@ -572,7 +593,10 @@ pub(crate) mod session_helpers {
         object_id: i32,
         count_i32: i32,
     ) -> Vec<(u32, i32)> {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_quest::apply_quest_source_item_bound_objective_progress_for_object_with_generator_like_cpp(
             session,
             generators.item.as_ref(),
@@ -667,7 +691,10 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,
     ) {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_application::handle_void_storage_unlock_with_generator_like_cpp(
             session,
             generators.item.as_ref(),
@@ -680,7 +707,10 @@ pub(crate) mod session_helpers {
         session: &mut crate::session::WorldSession,
         pkt: wow_packet::WorldPacket,
     ) {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         wow_world_application::handle_void_storage_transfer_with_generators_like_cpp(
             session,
             &generators,
@@ -746,7 +776,10 @@ pub(crate) mod session_helpers {
         new_pos: wow_core::Position,
         options: wow_world_core::session::movement_protocol::TeleportToOptionsLikeCpp,
     ) {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_entities::teleport_to_with_options_and_resurrection(
             session,
@@ -765,7 +798,10 @@ pub(crate) mod session_helpers {
     pub(crate) async fn process_delayed_teleport(
         session: &mut crate::session::WorldSession,
     ) -> bool {
-        let generators = session.id_generators_for_test_like_cpp();
+        let generators =
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            );
         let creature_spawns = creature_spawn_catalogs(&session);
         wow_world_entities::process_represented_delayed_teleport_after_update_like_cpp(
             session,
@@ -917,7 +953,11 @@ pub(crate) mod session_helpers {
         pkt: wow_packet::WorldPacket,
     ) {
         let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        catalogs.id_generators = std::sync::Arc::new(
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            ),
+        );
         let entry = crate::session::registry::registered_handler_entries_like_cpp()
             .find(|entry| entry.opcode == wow_constants::ClientOpcodes::LootItem)
             .expect("registered loot item handler");
@@ -929,7 +969,11 @@ pub(crate) mod session_helpers {
         roll: wow_packet::packets::loot::LootRoll,
     ) {
         let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        catalogs.id_generators = std::sync::Arc::new(
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            ),
+        );
         catalogs.item_valuation = std::sync::Arc::new(item_valuation_catalogs(&session));
         let mut pkt = wow_packet::WorldPacket::new_empty();
         pkt.write_packed_guid(&roll.loot_obj);
@@ -947,7 +991,11 @@ pub(crate) mod session_helpers {
         master_loot_item: wow_packet::packets::loot::MasterLootItem,
     ) {
         let mut catalogs = crate::session::SessionHandlerCatalogsLikeCpp::default();
-        catalogs.id_generators = std::sync::Arc::new(session.id_generators_for_test_like_cpp());
+        catalogs.id_generators = std::sync::Arc::new(
+            crate::handlers::test_support::session_shim_helpers_12::id_generators_for_test_like_cpp(
+                &session,
+            ),
+        );
         let mut pkt = wow_packet::WorldPacket::new_empty();
         pkt.write_uint32(master_loot_item.loot.len() as u32);
         pkt.write_packed_guid(&master_loot_item.target);

@@ -4,7 +4,6 @@
 //! visible only within the parent `session::tests` subtree.
 
 use super::*;
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 pub(in crate::session::tests) fn prepare_remove_spell_skill_range_fixture_like_cpp(
     session: &mut WorldSession,

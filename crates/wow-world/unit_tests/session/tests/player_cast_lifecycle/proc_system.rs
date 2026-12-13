@@ -443,7 +443,7 @@ fn add_player_aura(
 #[tokio::test]
 async fn proc_trigger_spell_chance_icd_charges_stacks_and_failure_burn_like_cpp() {
     let (mut session, _canonical, player_guid, _creature_guid) = setup_proc_session();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     let t0 = Instant::now();
 
@@ -588,7 +588,7 @@ async fn proc_trigger_spell_chance_icd_charges_stacks_and_failure_burn_like_cpp(
 #[tokio::test]
 async fn proc_trigger_spell_with_value_trigger_damage_and_breakable_cc_like_cpp() {
     let (mut session, canonical, player_guid, creature_guid) = setup_proc_session();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     let t0 = Instant::now();
     let mut pass = |_: f32| true;
@@ -676,7 +676,7 @@ async fn proc_trigger_spell_with_value_trigger_damage_and_breakable_cc_like_cpp(
 #[tokio::test]
 async fn proc_recursion_guards_and_missing_triggered_spell_like_cpp() {
     let (mut session, _canonical, player_guid, _creature_guid) = setup_proc_session();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     let t0 = Instant::now();
     let mut pass = |_: f32| true;
@@ -781,7 +781,7 @@ async fn proc_recursion_guards_and_missing_triggered_spell_like_cpp() {
 #[tokio::test]
 async fn end_to_end_spell_cast_periodic_dot_and_weapon_enchant_procs_like_cpp() {
     let (mut session, canonical, player_guid, creature_guid) = setup_proc_session();
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
 
     // 1. Real spell damage execution (50 dmg) triggers PROC_AURA_SPELL_BONUS_DMG_ID (+85 dmg -> 4865).

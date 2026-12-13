@@ -21,7 +21,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     set_pet_default_spell_store, set_pet_family_spell_store, set_pet_levelup_spell_store,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn remove_known_spell_auto_unequip_delinks_offhand_when_store_fails_like_cpp() {

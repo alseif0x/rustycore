@@ -72,7 +72,7 @@ pub(in crate::session::tests) fn configure_player_shape_mount_collision_stores_l
 pub(in crate::session::tests) fn adopt_live_canonical_test_player_for_interaction_like_cpp(
     session: &mut WorldSession,
 ) {
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(session));
     mutate_canonical_player(&session, |player| {
         player.unit_mut().set_max_health(100);
         player.unit_mut().set_health(100);

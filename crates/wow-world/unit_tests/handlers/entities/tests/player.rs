@@ -4,6 +4,7 @@
 //! player capability handler tests.
 
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_constants::UnitStandStateType;
 use wow_core::GameTime;
 
@@ -598,7 +599,9 @@ async fn query_next_mail_time_filters_and_caps_typed_rows_like_cpp() {
         80,
         0,
     ));
-    assert!(session.install_detached_canonical_player_for_test_like_cpp());
+    assert!(s12::install_detached_canonical_player_for_test_like_cpp(
+        &mut session
+    ));
     let now = GameTime::now().as_secs() as i64;
     assert!(replace_owned_mails(
         &session,

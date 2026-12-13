@@ -188,7 +188,7 @@ async fn world_dead_caster_client_and_server_dead_or_ghost_casts_fail_before_sta
         configure_dead_player(&mut server_session, death_state);
         configure_cast_visuals(&mut server_session);
         install_dead_gate_spell(&mut server_session, spell_for_dead_gate(0), &[0], &[], true);
-        let generators = server_session.id_generators_for_test_like_cpp();
+        let generators = s12::id_gens(&server_session);
         let creature_spawns = creature_spawn_catalogs(&server_session);
         assert_eq!(
             wow_world_spell::try_cast_server_normal_player_spell_with_generator_like_cpp(
@@ -233,7 +233,7 @@ async fn world_dead_caster_allow_dead_self_res_uses_actual_map_spellinfo_key() {
         0,
         3,
     );
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     configure_dead_player(&mut session, wow_constants::DeathState::Dead);
     configure_cast_visuals(&mut session);
     set_known_spells(&mut session, vec![DEAD_CAST_ID]);

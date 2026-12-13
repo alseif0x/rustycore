@@ -11,7 +11,6 @@ use crate::handlers::test_support::session_helpers::{
     clear_all_inv_runtime, make_inv_item_obj, rep_item_bonus_actions, rep_item_bonus_state,
     session_inv_item_objs,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn direct_inventory_store_plan_counts_represented_bag_contents_for_limit_category_like_cpp() {

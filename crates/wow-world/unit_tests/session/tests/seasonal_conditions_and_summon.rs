@@ -12,7 +12,6 @@ use crate::handlers::test_support::session_helpers::{
 use crate::handlers::test_support::session_helpers::{
     record_spell_acq_post_commit_action, rep_spell_acq_post_commit_actions,
 };
-use crate::handlers::test_support::session_shim_helpers_11 as s11;
 
 #[test]
 fn player_menu_state_does_not_survive_character_lifetime_like_cpp() {

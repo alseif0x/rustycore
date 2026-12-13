@@ -180,7 +180,7 @@ fn spawn_creature(
 }
 
 async fn run_periodic_tick(session: &mut WorldSession, diff_ms: u32) {
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawns = creature_spawn_catalogs(&session);
     tick_periodic_auras_like_cpp(session, diff_ms, generators.item.as_ref(), &creature_spawns)
         .await;

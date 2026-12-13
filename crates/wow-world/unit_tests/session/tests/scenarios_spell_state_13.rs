@@ -339,7 +339,7 @@ async fn spell_stuck_teleports_home_and_ignores_hearthstone_cooldown_like_cpp() 
         0,
     ));
     add_canonical_test_player_on_map(&canonical, player_guid, start, 571, 0);
-    assert!(session.adopt_registered_canonical_player_fixture_like_cpp());
+    assert!(s12::adopt_player(&mut session));
     set_session_player_health(&mut session, 100, 100);
     assert!(wow_world_spell::set_represented_homebind_like_cpp(
         &mut session,
@@ -549,9 +549,9 @@ async fn first_login_cast_spells_use_player_create_mode_before_other_first_login
         70_001, 70_002,
     ])));
 
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let creature_spawn_catalogs = creature_spawn_catalogs(&session);
-    let player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
+    let player_bootstrap = s12::player_bootstrap_catalogs_for_test_like_cpp(&session);
     let cast_count = apply_first_login_cast_spells_with_catalogs(
         &mut session,
         generators.item.as_ref(),
@@ -599,7 +599,7 @@ fn start_all_spells_applies_custom_player_create_spells_like_cpp() {
     assert_eq!(known_spells, vec![80_001]);
     assert!(wow_world_spell::represented_dependent_known_spells_like_cpp(&session).is_empty());
 
-    let mut player_bootstrap = session.player_bootstrap_catalogs_for_test_like_cpp();
+    let mut player_bootstrap = s12::player_bootstrap_catalogs_for_test_like_cpp(&session);
     player_bootstrap.start_all_spells = true;
     assert_eq!(
         apply_start_all_spells_with_catalogs(&mut session, &player_bootstrap, &mut known_spells,),

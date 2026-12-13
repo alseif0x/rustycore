@@ -9,6 +9,7 @@ use crate::handlers::test_support::session_helpers::player_gold;
 use crate::handlers::test_support::session_helpers::{
     confirm_respec_wipe, mark_talents_loaded, set_at_login_flags, set_player_gold,
 };
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 
 #[tokio::test]
 async fn learn_talent_adds_override_spell_pair_like_cpp() {
@@ -318,7 +319,7 @@ async fn confirm_respec_wipe_definite_rollback_publishes_no_covered_runtime_or_p
         &mut session,
         AT_LOGIN_RENAME_LIKE_CPP | AT_LOGIN_RESET_TALENTS_LIKE_CPP,
     );
-    session.set_loot_money_persistence_test_result_like_cpp(false);
+    s12::set_loot_money_res(&mut session, false);
 
     confirm_respec_wipe(
         &mut session,

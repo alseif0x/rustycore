@@ -1,4 +1,5 @@
 use super::*;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use std::sync::Arc;
 
 const WISP_SPELL: i32 = wow_world_entities::SPELL_WISP_SPIRIT_AURA_LIKE_CPP;
@@ -6,7 +7,7 @@ const WISP_VISUAL_ROW_ID: u32 = 0xF765_4321;
 
 async fn cast_wisp(session: &mut WorldSession) -> Result<(), &'static str> {
     let player_guid = session.player_guid().expect("canonical Player GUID");
-    let generators = session.id_generators_for_test_like_cpp();
+    let generators = s12::id_gens(&session);
     let spawns = creature_spawn_catalogs(&session);
     wow_world_spell::execute_server_triggered_spell_like_cpp(
         session,

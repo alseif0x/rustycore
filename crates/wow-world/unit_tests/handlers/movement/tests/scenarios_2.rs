@@ -7,6 +7,7 @@ use super::*;
 use crate::canonical_creature_fixtures::*;
 use crate::handlers::test_support::session_helpers::ensure_world_map;
 use crate::handlers::test_support::session_helpers::set_player_gm;
+use crate::handlers::test_support::session_shim_helpers_12 as s12;
 use wow_world_entities::{
     apply_move_set_vehicle_rec_id_ack_like_cpp, record_validated_movement_ack_like_cpp,
     sanitize_movement_info_flags_represented_like_cpp, sanitize_movement_info_represented_like_cpp,
@@ -232,7 +233,7 @@ async fn handle_movement_broadcasts_sanitized_flags_like_cpp() {
     inbound.write_uint16(ClientOpcodes::MoveHeartbeat as u16);
     movement.write(&mut inbound);
     inbound.read_uint16().expect("movement opcode");
-    session.handle_movement(inbound).await;
+    s12::handle_movement(&mut session, inbound).await;
 
     assert!(self_rx.try_recv().is_err());
     assert!(other_rx.try_recv().is_err());
@@ -318,9 +319,11 @@ async fn handle_movement_uses_current_mover_guid_like_cpp() {
         position: moved_position,
         ..MovementInfo::default()
     };
-    session
-        .handle_movement(movement_packet(ClientOpcodes::MoveHeartbeat, &movement))
-        .await;
+    s12::handle_movement(
+        &mut session,
+        movement_packet(ClientOpcodes::MoveHeartbeat, &movement),
+    )
+    .await;
 
     assert_eq!(session_player_pos(&session), Some(player_position));
     assert_eq!(player_move_time(&session), 7_777);
@@ -379,9 +382,12 @@ async fn handle_movement_uses_current_mover_guid_like_cpp() {
         }),
         ..MovementInfo::default()
     };
-    session
-        .handle_movement_info_like_cpp(Some(ClientOpcodes::MoveHeartbeat), stale_transport_movement)
-        .await;
+    s12::handle_movement_info_like_cpp(
+        &mut session,
+        Some(ClientOpcodes::MoveHeartbeat),
+        stale_transport_movement,
+    )
+    .await;
     let guard = manager.lock().unwrap();
     assert_eq!(
         guard
@@ -443,18 +449,18 @@ async fn controlled_mover_movement_is_ignored_until_spline_finalizes_like_cpp() 
         );
     }
 
-    session
-        .handle_movement_info_like_cpp(
-            Some(ClientOpcodes::MoveHeartbeat),
-            MovementInfo {
-                guid: mover_guid,
-                flags: MovementFlag::FORWARD,
-                time: 1_234,
-                position: attempted_position,
-                ..MovementInfo::default()
-            },
-        )
-        .await;
+    s12::handle_movement_info_like_cpp(
+        &mut session,
+        Some(ClientOpcodes::MoveHeartbeat),
+        MovementInfo {
+            guid: mover_guid,
+            flags: MovementFlag::FORWARD,
+            time: 1_234,
+            position: attempted_position,
+            ..MovementInfo::default()
+        },
+    )
+    .await;
 
     assert_eq!(session_player_pos(&session), Some(player_position));
     assert_eq!(player_move_time(&session), 0);
@@ -506,7 +512,7 @@ async fn handle_movement_does_not_broadcast_outside_visibility_range_like_cpp() 
     inbound.write_uint16(ClientOpcodes::MoveHeartbeat as u16);
     movement.write(&mut inbound);
     inbound.read_uint16().expect("movement opcode");
-    session.handle_movement(inbound).await;
+    s12::handle_movement(&mut session, inbound).await;
 
     assert!(self_command_rx.try_recv().is_err());
     assert!(far_command_rx.try_recv().is_err());
@@ -557,7 +563,7 @@ async fn handle_movement_syncs_canonical_player_position_for_logout_save_like_cp
     inbound.write_uint16(ClientOpcodes::MoveHeartbeat as u16);
     movement.write(&mut inbound);
     inbound.read_uint16().expect("movement opcode");
-    session.handle_movement(inbound).await;
+    s12::handle_movement(&mut session, inbound).await;
 
     let canonical_position = canonical
         .lock()
@@ -678,9 +684,11 @@ async fn handle_movement_discovers_current_area_like_cpp() {
         position: moved_position,
         ..MovementInfo::default()
     };
-    session
-        .handle_movement(movement_packet(ClientOpcodes::MoveHeartbeat, &movement))
-        .await;
+    s12::handle_movement(
+        &mut session,
+        movement_packet(ClientOpcodes::MoveHeartbeat, &movement),
+    )
+    .await;
 
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
@@ -730,9 +738,11 @@ async fn handle_movement_discovers_current_area_like_cpp() {
                 .clear_update_mask(false);
         })
         .expect("movement fixture has its canonical Player");
-    session
-        .handle_movement(movement_packet(ClientOpcodes::MoveHeartbeat, &movement))
-        .await;
+    s12::handle_movement(
+        &mut session,
+        movement_packet(ClientOpcodes::MoveHeartbeat, &movement),
+    )
+    .await;
 
     let (unchanged_pvp_mask, unchanged_object_queue) = session
         .core
@@ -836,9 +846,11 @@ async fn handle_movement_resolves_zone_area_for_cemetery_flow_like_cpp() {
         position: moved_position,
         ..MovementInfo::default()
     };
-    session
-        .handle_movement(movement_packet(ClientOpcodes::MoveHeartbeat, &movement))
-        .await;
+    s12::handle_movement(
+        &mut session,
+        movement_packet(ClientOpcodes::MoveHeartbeat, &movement),
+    )
+    .await;
 
     assert_eq!(
         crate::session::hub_ref(&session).player_zone_area_like_cpp(),
@@ -924,7 +936,7 @@ async fn handle_movement_rejects_guid_mismatch_without_state_or_broadcast_like_c
     inbound.write_uint16(ClientOpcodes::MoveHeartbeat as u16);
     movement.write(&mut inbound);
     inbound.read_uint16().expect("movement opcode");
-    session.handle_movement(inbound).await;
+    s12::handle_movement(&mut session, inbound).await;
 
     assert_eq!(session_player_pos(&session), Some(original_position));
     assert_eq!(player_move_flags(&session), MovementFlag::SWIMMING);
@@ -960,7 +972,7 @@ async fn handle_movement_rejects_invalid_position_without_state_or_broadcast_lik
     inbound.write_uint16(ClientOpcodes::MoveHeartbeat as u16);
     movement.write(&mut inbound);
     inbound.read_uint16().expect("movement opcode");
-    session.handle_movement(inbound).await;
+    s12::handle_movement(&mut session, inbound).await;
 
     assert_eq!(session_player_pos(&session), Some(original_position));
     assert_eq!(player_move_flags(&session), MovementFlag::SWIMMING);
