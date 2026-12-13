@@ -837,9 +837,20 @@ fn world_server_binary_delegates_to_the_library_composition_root() {
 }
 #[test]
 fn library_composition_preserves_cpp_startup_and_shutdown_order() {
-    let source = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-        .expect("world-server composition source should be readable");
-
+    let app = include_str!("../app.rs");
+    let (pre_db, rest) = app
+        .split_once("databases::open_databases_and_realm_list_like_cpp(")
+        .unwrap();
+    let (mid, _) = rest
+        .split_once("shutdown::supervise_and_shutdown_like_cpp(")
+        .unwrap();
+    let (pre_world, post_world) = mid.split_once("static_data_world::load_like_cpp(").unwrap();
+    let source = format!(
+        "{pre_db}\n{}\n{pre_world}\n{}\n{post_world}\n{}",
+        include_str!("../app/databases.rs"),
+        include_str!("../app/static_data_world.rs"),
+        include_str!("../app/shutdown.rs")
+    );
     let mut cursor = 0;
     for stage in [
         "let config_report = load_world_config(&cli)?;",
@@ -851,7 +862,7 @@ fn library_composition_preserves_cpp_startup_and_shutdown_order() {
         "wow_database::migration::validate_runtime_schema(",
         "clear_online_accounts_like_cpp(&login_db, &char_db, realm_id).await?;",
         "set_realm_offline(&login_db, realm_id).await?;",
-        "load_realm_info_from_snapshot_like_cpp(&realm_list, realm_id)?;",
+        "load_realm_info_from_snapshot_like_cpp(&db.realm_list, db.realm_id)?;",
         "wow_network::start_world_listener(",
         "set_realm_online(&login_db, realm_id).await",
         "shutdown_signal()",
