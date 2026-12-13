@@ -375,6 +375,8 @@ fn host_is_disconnecting(host: &SocialTestHost) -> bool {
     host.core.state == wow_world_core::session::SessionState::Disconnecting
 }
 
+#[path = "chat_tests/addons.rs"]
+mod addons;
 #[path = "chat_tests/channel_and_routing.rs"]
 mod channel_and_routing;
 #[path = "chat_tests/policy_and_addons.rs"]
