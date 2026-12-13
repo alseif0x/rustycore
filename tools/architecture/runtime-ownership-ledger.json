@@ -799,9 +799,9 @@
         },
         {
           "path": "crates/wow-world/src/handlers/character/mod.rs",
-          "production_lines": 1675,
-          "test_lines": 17239,
-          "total_lines": 18914,
+          "production_lines": 1668,
+          "test_lines": 17167,
+          "total_lines": 18835,
           "owner": "wow-world character handler adapter plus mixed gameplay/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T3a (wow-world-lifecycle): migrated 4 hotfix/db-query-bulk tests to wow-world-lifecycle and retired dead handle_hotfix_request/handle_db_query_bulk test shims (-51 prod / -142 test / -193 total lines). Previous review: 2026-12-10 #1441 T1 Waves 2 & 4 (#1602, #1604).",
           "open_retirement_issues": [
@@ -812,8 +812,8 @@
         {
           "path": "crates/wow-world/src/handlers/loot/mod.rs",
           "production_lines": 737,
-          "test_lines": 18380,
-          "total_lines": 19117,
+          "test_lines": 18377,
+          "total_lines": 19114,
           "owner": "wow-world loot handler plus transitional loot/map/persistence coordination.",
           "open_retirement_issues": [
             584
@@ -837,8 +837,8 @@
         {
           "path": "crates/wow-world/src/handlers/quest/mod.rs",
           "production_lines": 370,
-          "test_lines": 13472,
-          "total_lines": 13842,
+          "test_lines": 13471,
+          "total_lines": 13841,
           "owner": "wow-world quest handler plus represented Player/persistence logic.",
           "latest_growth_review": "2026-12-10 #1441 T1 Wave 3 (#1603): tightened quest handler ceiling after migrating session-free quest unit tests and retiring dead test-only shims (-102 test / -102 total lines). Previous review: 2026-12-06 #41.",
           "open_retirement_issues": [

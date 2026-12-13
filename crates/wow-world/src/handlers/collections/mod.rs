@@ -9,8 +9,5 @@
 //! (`CMSG_ADD_TOY`) and `wow_world_spell` (`CMSG_USE_TOY`) (#1363 slice 4d).
 
 #[cfg(test)]
-mod test_shims;
-
-#[cfg(test)]
 #[path = "../../../unit_tests/handlers/collections/tests/mod.rs"]
 mod tests;

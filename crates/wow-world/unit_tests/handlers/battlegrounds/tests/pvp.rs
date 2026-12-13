@@ -13,9 +13,7 @@ async fn battlemaster_hello_missing_or_non_battlemaster_is_silent_like_cpp() {
     let (mut session, send_rx) = make_session();
     let missing = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 90_001, 1);
 
-    session
-        .handle_battlemaster_hello(battlemaster_hello_packet(missing))
-        .await;
+    battlemaster_hello(&mut session, battlemaster_hello_packet(missing)).await;
 
     assert!(
         session
@@ -28,9 +26,7 @@ async fn battlemaster_hello_missing_or_non_battlemaster_is_silent_like_cpp() {
         ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 90_002, 2);
     register_misc_test_creature(&mut session, non_battlemaster, 90_002, 0);
 
-    session
-        .handle_battlemaster_hello(battlemaster_hello_packet(non_battlemaster))
-        .await;
+    battlemaster_hello(&mut session, battlemaster_hello_packet(non_battlemaster)).await;
 
     assert!(
         session
@@ -52,9 +48,7 @@ async fn battlemaster_hello_records_represented_list_intent_like_cpp() {
         NPCFlags1::BATTLE_MASTER.bits() as u64,
     );
 
-    session
-        .handle_battlemaster_hello(battlemaster_hello_packet(battlemaster))
-        .await;
+    battlemaster_hello(&mut session, battlemaster_hello_packet(battlemaster)).await;
 
     assert_eq!(
         session.represented_battlemaster_hellos_like_cpp(),

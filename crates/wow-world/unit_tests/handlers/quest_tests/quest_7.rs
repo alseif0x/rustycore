@@ -124,7 +124,7 @@ async fn quest_status_save_uses_the_sqlx_free_player_quest_port_like_cpp() {
         );
     let fixture = PlayerQuestPersistencePortFixtureLikeCpp::default();
     let requests = Arc::clone(&fixture.status_requests);
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_port(&mut session, Arc::new(fixture));
 
     wow_world_quest::save_quest_to_db(&session, quest_id, QUEST_STATUS_COMPLETE_LIKE_CPP).await;
 
@@ -210,7 +210,7 @@ async fn quest_load_keeps_the_seven_stage_order_behind_the_typed_port_like_cpp()
         ..Default::default()
     };
     let stages = Arc::clone(&fixture.stages);
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_port(&mut session, Arc::new(fixture));
 
     wow_world_quest::load_player_quests(&mut session).await;
 

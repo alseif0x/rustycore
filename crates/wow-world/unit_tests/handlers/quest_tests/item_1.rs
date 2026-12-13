@@ -794,7 +794,7 @@ async fn quest_reward_item_definite_and_unknown_commit_fail_closed_before_public
                 outcome,
             );
         let requests = Arc::clone(&fixture.requests);
-        session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+        set_player_quest_reward_port(&mut session, Arc::new(fixture));
 
         qg_choose_reward_pkt(
             &mut session,

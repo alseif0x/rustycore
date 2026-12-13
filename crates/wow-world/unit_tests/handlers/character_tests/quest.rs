@@ -197,7 +197,8 @@ async fn alter_appearance_on_represented_barber_chair_records_request_like_cpp()
 
     session.set_player_guid(Some(player_guid));
     set_loaded_identity(&mut session, 571, 1, 1, 80, 0);
-    assert!(session.use_represented_gameobject_barber_chair_like_cpp(
+    assert!(use_go_barber_chair(
+        &mut session,
         gameobject_guid,
         player_guid,
         chair_position,

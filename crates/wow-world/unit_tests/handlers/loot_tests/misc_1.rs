@@ -781,7 +781,7 @@ async fn failed_existing_stack_store_publishes_neither_count_nor_binding() {
             reason: "fixture rollback".into(),
         },
     );
-    session.set_player_inventory_persistence_port_like_cpp(persistence);
+    set_player_inventory_port(&mut session, persistence);
 
     let stored = store_direct_loot_item(
         &mut session,

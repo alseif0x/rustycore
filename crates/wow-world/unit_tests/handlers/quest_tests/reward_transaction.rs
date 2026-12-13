@@ -49,7 +49,7 @@ async fn native_quest_log_reward_reaches_the_database_once_with_its_status_row_l
     let (mut session, _send_rx) = complete_quest_session_like_cpp(quest_id, 0);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();
     let requests = Arc::clone(&fixture.requests);
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
 
     choose_reward_like_cpp(&mut session, quest_id).await;
 
@@ -92,7 +92,7 @@ async fn native_quest_log_rolled_back_reward_retains_its_row_like_cpp() {
         },
     );
     let requests = Arc::clone(&fixture.requests);
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
 
     choose_reward_like_cpp(&mut session, quest_id).await;
 
@@ -126,7 +126,7 @@ async fn a_lost_commit_reply_is_settled_by_the_durable_quest_status_like_cpp() {
                 },
             },
         );
-        session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+        set_player_quest_reward_port(&mut session, Arc::new(fixture));
 
         choose_reward_like_cpp(&mut session, quest_id).await;
 
@@ -145,7 +145,7 @@ async fn a_repeatable_quest_reward_deletes_its_status_row_in_the_same_transactio
         complete_quest_session_like_cpp(quest_id, REPEATABLE_SPECIAL_FLAG_LIKE_CPP);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();
     let requests = Arc::clone(&fixture.requests);
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
 
     choose_reward_like_cpp(&mut session, quest_id).await;
 
@@ -223,7 +223,7 @@ async fn quest_rewarded_hook_runs_once_after_the_reward_commit_like_cpp() {
     let (mut session, _send_rx) = complete_quest_session_like_cpp(quest_id, 0);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();
     let requests = Arc::clone(&fixture.requests);
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
     let probe = install_reward_probe(&mut session, &requests);
 
     choose_reward_like_cpp(&mut session, quest_id).await;
@@ -242,7 +242,7 @@ async fn a_rolled_back_reward_raises_no_quest_rewarded_hook_like_cpp() {
         },
     );
     let requests = Arc::clone(&fixture.requests);
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
     let probe = install_reward_probe(&mut session, &requests);
 
     choose_reward_like_cpp(&mut session, quest_id).await;
@@ -292,7 +292,7 @@ async fn a_money_reward_reports_money_then_the_reward_with_committed_balances_li
     session.set_quest_store(Arc::new(QuestStore::from_quests_like_cpp([quest])));
     set_player_gold(&mut session, 100);
     let fixture = PlayerQuestRewardPersistencePortFixtureLikeCpp::default();
-    session.set_player_quest_reward_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_reward_port(&mut session, Arc::new(fixture));
     let probe = Arc::new(RewardOrderProbe {
         seen: std::sync::Mutex::new(Vec::new()),
     });

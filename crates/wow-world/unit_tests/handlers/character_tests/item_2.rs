@@ -278,9 +278,7 @@ async fn use_equipment_set_ignored_guid_preserves_slot_like_cpp() {
     let mut items = [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
     items[2] = ObjectGuid::new(0x0C00_0400_0000_0000_i64, -1_i64);
 
-    session
-        .handle_use_equipment_set(use_equipment_set_packet(0x0102, items))
-        .await;
+    use_equipment_set(&mut session, use_equipment_set_packet(0x0102, items)).await;
 
     assert_eq!(
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
@@ -326,9 +324,7 @@ async fn use_equipment_set_skips_non_weapon_slots_in_combat_like_cpp() {
     items[0] = head_guid;
     items[EQUIPMENT_SLOT_MAINHAND as usize] = mainhand_guid;
 
-    session
-        .handle_use_equipment_set(use_equipment_set_packet(0x0103, items))
-        .await;
+    use_equipment_set(&mut session, use_equipment_set_packet(0x0103, items)).await;
 
     assert_eq!(
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
@@ -445,7 +441,8 @@ async fn swap_inv_item_commit_failure_keeps_runtime_unchanged_like_cpp() {
     session.set_player_guid(Some(ObjectGuid::create_player(1, 42)));
     install_bank_move_item_fixture(&mut session, 106, 1);
     let item_guid = insert_bank_move_test_item(&mut session, INVENTORY_SLOT_ITEM_START, 106, 61, 1);
-    session.set_player_inventory_persistence_port_like_cpp(
+    set_player_inventory_port(
+        &mut session,
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
 
@@ -549,7 +546,8 @@ async fn auto_equip_item_slot_commit_failure_does_not_apply_item_mods_like_cpp()
         64,
         InventoryType::Weapon,
     );
-    session.set_player_inventory_persistence_port_like_cpp(
+    set_player_inventory_port(
+        &mut session,
         PlayerInventoryPersistencePortFixtureLikeCpp::failed(),
     );
 

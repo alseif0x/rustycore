@@ -61,9 +61,7 @@ async fn pending_worldport_uses_separate_cpp_connections() {
     assert!(instance_opcodes.contains(&(ServerOpcodes::SuspendToken as u16)));
     assert!(!instance_opcodes.contains(&(ServerOpcodes::TransferPending as u16)));
     assert!(!instance_opcodes.contains(&(ServerOpcodes::CancelCombat as u16)));
-    session
-        .handle_suspend_token_response(wow_packet::WorldPacket::new_empty())
-        .await;
+    suspend_token_response(&mut session, wow_packet::WorldPacket::new_empty()).await;
     let new_world = realm.try_recv().expect("NewWorld on realm");
     assert_eq!(
         u16::from_le_bytes(new_world[..2].try_into().unwrap()),
@@ -76,8 +74,6 @@ async fn pending_worldport_uses_separate_cpp_connections() {
     assert!(instance.is_empty());
     assert!(crate::session::hub_ref(&session).represented_far_teleport_pending_like_cpp());
     drop(realm);
-    session
-        .handle_suspend_token_response(wow_packet::WorldPacket::new_empty())
-        .await;
+    suspend_token_response(&mut session, wow_packet::WorldPacket::new_empty()).await;
     assert_eq!(session.state(), crate::session::SessionState::Disconnecting);
 }

@@ -73,13 +73,14 @@ async fn native_quest_item_destroy_stops_after_player_retires_during_commit() {
         inventory_slot,
     );
     insert_inv_item_obj(&mut session, item_object);
-    session.set_player_inventory_persistence_port_like_cpp(Arc::new(
-        RetirePlayerAfterInventoryCommitLikeCpp {
+    set_player_inventory_port(
+        &mut session,
+        Arc::new(RetirePlayerAfterInventoryCommitLikeCpp {
             manager,
             handle,
             retired_player: Arc::clone(&retired_player),
-        },
-    ));
+        }),
+    );
     while send.try_recv().is_ok() {}
 
     let result =

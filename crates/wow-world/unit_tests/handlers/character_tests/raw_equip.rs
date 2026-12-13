@@ -24,7 +24,7 @@ async fn recorded_raw_equip(outcome: PersistenceOutcomeLikeCpp, applied: bool) {
     });
     let before = resolved_inv_item_obj(&session, guid).unwrap();
     let (port, requests) = PlayerInventoryPersistencePortFixtureLikeCpp::new_like_cpp(outcome);
-    session.set_player_inventory_persistence_port_like_cpp(port);
+    set_player_inventory_port(&mut session, port);
     while send_rx.try_recv().is_ok() {}
 
     wow_world_application::execute_inventory_equip_to_empty_raw_like_cpp(

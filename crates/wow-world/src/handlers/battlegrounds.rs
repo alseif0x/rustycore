@@ -11,8 +11,5 @@
 mod battleground_host;
 
 #[cfg(test)]
-mod test_shims;
-
-#[cfg(test)]
 #[path = "../../unit_tests/handlers/battlegrounds/tests/mod.rs"]
 mod tests;

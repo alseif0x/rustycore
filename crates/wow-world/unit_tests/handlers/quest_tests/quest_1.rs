@@ -873,7 +873,7 @@ pub(super) fn install_accept_probe(
         ..Default::default()
     };
     let saves = Arc::clone(&fixture.status_requests);
-    session.set_player_quest_persistence_port_like_cpp(Arc::new(fixture));
+    set_player_quest_port(session, Arc::new(fixture));
     let probe = Arc::new(AcceptProbe {
         map: session.core.canonical_map_manager.clone(),
         saves,

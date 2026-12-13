@@ -104,9 +104,7 @@ async fn game_obj_use_loaded_template_dispatches_door_without_concrete_db_like_c
         wow_world_entities::represented_gameobject_use_allowed_by_mover_like_cpp(&session, false)
     );
 
-    session
-        .handle_game_obj_use(game_obj_use_packet_like_cpp(gameobject_guid))
-        .await;
+    game_obj_use(&mut session, game_obj_use_packet_like_cpp(gameobject_guid)).await;
 
     assert!(
         session
@@ -135,9 +133,7 @@ async fn game_obj_use_loaded_template_dispatches_door_without_concrete_db_like_c
 async fn game_obj_use_missing_template_is_noop_like_cpp() {
     let (mut session, _player_guid, gameobject_guid) = game_obj_use_test_session_like_cpp(None);
 
-    session
-        .handle_game_obj_use(game_obj_use_packet_like_cpp(gameobject_guid))
-        .await;
+    game_obj_use(&mut session, game_obj_use_packet_like_cpp(gameobject_guid)).await;
 
     assert!(
         session
@@ -168,9 +164,7 @@ async fn game_obj_use_missing_catalog_capability_is_noop_before_template_read_li
         .client_visible_guids_like_cpp
         .insert(gameobject_guid);
 
-    session
-        .handle_game_obj_use(game_obj_use_packet_like_cpp(gameobject_guid))
-        .await;
+    game_obj_use(&mut session, game_obj_use_packet_like_cpp(gameobject_guid)).await;
 
     assert!(
         session

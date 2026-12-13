@@ -47,8 +47,8 @@ pub(crate) async fn save_equipment_set(session: &mut WorldSession, pkt: WorldPac
         return;
     };
     session
-        .handle_save_equipment_set_with_generator_like_cpp(generator.as_ref(), pkt)
-        .await;
+        .build_equipment_sets_save_handler_cx_like_cpp(generator.as_ref())
+        .handle_save_equipment_set(pkt);
 }
 
 pub(crate) async fn cancel_temp_enchant(session: &mut WorldSession, cancel: CancelTempEnchantment) {

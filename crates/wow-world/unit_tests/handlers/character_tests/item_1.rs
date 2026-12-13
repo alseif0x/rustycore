@@ -293,9 +293,7 @@ async fn assign_equipment_set_spec_updates_matching_equipment_set_like_cpp() {
         ),
     );
 
-    session
-        .handle_assign_equipment_set_spec(assign_equipment_set_spec_packet(7, 2))
-        .await;
+    assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(7, 2)).await;
 
     let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
     assert_eq!(equipment_set.assigned_spec_index, 2);
@@ -317,9 +315,7 @@ async fn assign_equipment_set_spec_preserves_new_state_like_cpp() {
         ),
     );
 
-    session
-        .handle_assign_equipment_set_spec(assign_equipment_set_spec_packet(7, 3))
-        .await;
+    assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(7, 3)).await;
 
     let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
     assert_eq!(equipment_set.assigned_spec_index, 3);
@@ -348,18 +344,13 @@ async fn assign_equipment_set_spec_ignores_transmog_missing_and_out_of_range_lik
         ),
     );
 
-    session
-        .handle_assign_equipment_set_spec(assign_equipment_set_spec_packet(7, 4))
-        .await;
-    session
-        .handle_assign_equipment_set_spec(assign_equipment_set_spec_packet(99, 4))
-        .await;
-    session
-        .handle_assign_equipment_set_spec(assign_equipment_set_spec_packet(
-            crate::session::MAX_EQUIPMENT_SET_INDEX_LIKE_CPP,
-            4,
-        ))
-        .await;
+    assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(7, 4)).await;
+    assign_equipment_set_spec(&mut session, assign_equipment_set_spec_packet(99, 4)).await;
+    assign_equipment_set_spec(
+        &mut session,
+        assign_equipment_set_spec_packet(crate::session::MAX_EQUIPMENT_SET_INDEX_LIKE_CPP, 4),
+    )
+    .await;
 
     assert_eq!(
         session
@@ -388,9 +379,7 @@ async fn delete_equipment_set_marks_existing_set_deleted_like_cpp() {
         ),
     );
 
-    session
-        .handle_delete_equipment_set(delete_equipment_set_packet(100))
-        .await;
+    delete_equipment_set(&mut session, delete_equipment_set_packet(100)).await;
 
     let equipment_set = session.represented_equipment_set_like_cpp(100).unwrap();
     assert_eq!(
@@ -411,9 +400,7 @@ async fn delete_equipment_set_removes_new_set_like_cpp() {
         ),
     );
 
-    session
-        .handle_delete_equipment_set(delete_equipment_set_packet(100))
-        .await;
+    delete_equipment_set(&mut session, delete_equipment_set_packet(100)).await;
 
     assert!(session.represented_equipment_set_like_cpp(100).is_none());
     assert!(send_rx.try_recv().is_err());
@@ -422,9 +409,7 @@ async fn delete_equipment_set_removes_new_set_like_cpp() {
 async fn delete_equipment_set_missing_id_is_silent_like_cpp() {
     let (mut session, send_rx) = make_session_with_send_capacity(1);
 
-    session
-        .handle_delete_equipment_set(delete_equipment_set_packet(404))
-        .await;
+    delete_equipment_set(&mut session, delete_equipment_set_packet(404)).await;
 
     assert!(send_rx.try_recv().is_err());
 }
@@ -445,9 +430,11 @@ async fn use_equipment_set_moves_direct_inventory_item_and_sends_result_like_cpp
     let mut items = [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
     items[0] = item_guid;
 
-    session
-        .handle_use_equipment_set(use_equipment_set_packet(0x0102_0304_0506_0708, items))
-        .await;
+    use_equipment_set(
+        &mut session,
+        use_equipment_set_packet(0x0102_0304_0506_0708, items),
+    )
+    .await;
 
     assert_eq!(
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
@@ -494,9 +481,7 @@ async fn use_equipment_set_applies_represented_item_mods_like_cpp() {
     let mut items = [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP];
     items[EQUIPMENT_SLOT_MAINHAND as usize] = item_guid;
 
-    session
-        .handle_use_equipment_set(use_equipment_set_packet(0x0203, items))
-        .await;
+    use_equipment_set(&mut session, use_equipment_set_packet(0x0203, items)).await;
 
     assert_eq!(
         session.represented_item_bonus_state_like_cpp().stats_base[0],
@@ -526,12 +511,14 @@ async fn use_equipment_set_empty_slot_unequips_to_backpack_like_cpp() {
         },
     );
 
-    session
-        .handle_use_equipment_set(use_equipment_set_packet(
+    use_equipment_set(
+        &mut session,
+        use_equipment_set_packet(
             0x0102_0304_0506_0709,
             [ObjectGuid::EMPTY; wow_packet::packets::misc::EQUIPMENT_SET_SLOTS_LIKE_CPP],
-        ))
-        .await;
+        ),
+    )
+    .await;
 
     assert_eq!(
         read_use_equipment_set_result(send_rx.try_recv().unwrap()),
