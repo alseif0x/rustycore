@@ -40,7 +40,6 @@ members = [
     "crates/wow-map",
     "crates/wow-movement",
     "crates/wow-entities",
-    "crates/wow-spell",
     "crates/wow-combat",
     "crates/wow-ai",
     "crates/wow-packet",
@@ -198,7 +197,6 @@ wow-spell-acquisition = { path = "crates/wow-spell-acquisition" }
 wow-map = { path = "crates/wow-map" }
 wow-movement = { path = "crates/wow-movement" }
 wow-entities = { path = "crates/wow-entities" }
-wow-spell = { path = "crates/wow-spell" }
 wow-combat = { path = "crates/wow-combat" }
 wow-ai = { path = "crates/wow-ai" }
 wow-packet = { path = "crates/wow-packet" }

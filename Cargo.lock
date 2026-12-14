@@ -4371,10 +4371,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wow-spell"
-version = "0.1.0"
-
-[[package]]
 name = "wow-spell-acquisition"
 version = "0.1.0"
 dependencies = [

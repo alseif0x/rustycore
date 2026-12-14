@@ -44,7 +44,7 @@ Every workspace crate belongs to one category in `tools/architecture/dependency-
 - **Strict exact allowlists:** `wow-network`, `wow-packet`, `wow-data`, and `wow-session` carry exact direct-dependency allowlists so transport/wire/catalog boundaries cannot silently drift back toward gameplay or SQL.
 - **External dependency ratchet:** Inward `foundation`, `domain-runtime`, and `application` crates (plus `wow-network`, `wow-packet`, `wow-data`) allowlist direct third-party `normal`/`build` dependencies by exact package + canonical crates.io registry source.
 - **Internal `wow-world-*` crates:** Restricted by `restricted_packages` in `dependency-policy.json` so domain crates remain acyclic and never reach `wow-world` or `wow-world-application`.
-- **Reserved empty crates:** Tracked in `reserved_packages` against their owning issues (`wow-combat` `#29`, `wow-spell` `#30`, `wow-pvp`/`wow-achievement` `#48`).
+- **Reserved empty crates:** Tracked in `reserved_packages` against their owning issues; zero reserved placeholder crates remain (`wow-spell` retired once `#30`–`#35` landed in `wow-world-spell` and `wow-spell-acquisition`).
 - **Exception ratchet:** Every workspace or external exception must name an open `tracking_issue` in `architecture-issue-ledger.json` and becomes an error immediately once the underlying edge disappears.
 
 ## Guardrails and baseline ownership
