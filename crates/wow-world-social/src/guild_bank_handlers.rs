@@ -16,9 +16,9 @@
 
 use crate::SessionSocialLimits;
 use tracing::warn;
-use wow_constants::{ClientOpcodes, InventoryResult};
+use wow_constants::ClientOpcodes;
 use wow_core::ObjectGuid;
-use wow_entities::{GAMEOBJECT_TYPE_GUILD_BANK, INVENTORY_SLOT_BAG_0, NULL_SLOT, is_inventory_pos};
+use wow_entities::GAMEOBJECT_TYPE_GUILD_BANK;
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
@@ -31,23 +31,18 @@ use wow_packet::packets::misc::{
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::HubMut;
 use wow_world_entities::WorldEntitiesState;
-use wow_world_inventory::{InventoryState, RepresentedGuildBankTabActionKindLikeCpp};
-#[cfg(any(test, feature = "test-fixtures"))]
-use wow_world_inventory::{
-    RepresentedGuildBankInventoryMoveLikeCpp, RepresentedGuildBankListRequestLikeCpp,
-    RepresentedGuildBankMoneyMoveLikeCpp, RepresentedGuildBankTabActionLikeCpp,
-};
+use wow_world_inventory::InventoryState;
 
 /// Borrowed inputs of one guild bank handler invocation.
 pub struct GuildBankHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
-    inventory: &'a mut InventoryState,
-    social: &'a SessionSocialLimits,
-    world_entities: &'a WorldEntitiesState,
+    pub(crate) hub: HubMut<'a>,
+    pub(crate) inventory: &'a mut InventoryState,
+    pub(crate) social: &'a SessionSocialLimits,
+    pub(crate) world_entities: &'a WorldEntitiesState,
     /// The host's World-test flag (World passes `cfg!(test)`); the represented
     /// request records are World-test evidence only.
     #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(dead_code))]
-    world_test_consumer: bool,
+    pub(crate) world_test_consumer: bool,
 }
 
 impl<'a> GuildBankHandlerCxLikeCpp<'a> {
@@ -67,12 +62,12 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
         }
     }
 
-    fn resolved_represented_guild_id_like_cpp(&self) -> Option<u64> {
+    pub(crate) fn resolved_represented_guild_id_like_cpp(&self) -> Option<u64> {
         crate::resolved_represented_guild_id_like_cpp(&self.hub.shared(), self.social)
     }
 
     /// C++ `Player::GetGameObjectIfCanInteractWith(guid, GAMEOBJECT_TYPE_GUILD_BANK)`.
-    fn represented_guild_bank_gameobject_can_interact_like_cpp(
+    pub(crate) fn represented_guild_bank_gameobject_can_interact_like_cpp(
         &self,
         banker: ObjectGuid,
     ) -> Option<()> {
@@ -344,235 +339,6 @@ impl<'a> GuildBankHandlerCxLikeCpp<'a> {
             0,
         );
     }
-
-    fn represented_guild_bank_can_interact_like_cpp(&self, banker: ObjectGuid) -> Option<u64> {
-        self.represented_guild_bank_gameobject_can_interact_like_cpp(banker)?;
-        let guild_id = self.resolved_represented_guild_id_like_cpp()?;
-        (guild_id != 0).then_some(guild_id)
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn record_guild_bank_list_request_like_cpp(
-        &mut self,
-        banker: ObjectGuid,
-        tab: u8,
-        full_update: bool,
-    ) -> bool {
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
-            return false;
-        };
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_list_request_like_cpp(
-                    RepresentedGuildBankListRequestLikeCpp {
-                        banker,
-                        guild_id,
-                        tab,
-                        full_update,
-                    },
-                );
-        }
-        true
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn guild_bank_inventory_move_like_cpp(
-        &mut self,
-        banker: ObjectGuid,
-        to_char: bool,
-        bank_tab: u8,
-        bank_slot: u8,
-        player_bag: u8,
-        player_slot: u8,
-        stack_count: u32,
-    ) -> bool {
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
-            return false;
-        };
-
-        let auto_store_to_char_slot =
-            player_bag == INVENTORY_SLOT_BAG_0 && player_slot == NULL_SLOT;
-        if !auto_store_to_char_slot && !is_inventory_pos(player_bag, player_slot) {
-            self.hub.shared().core.send_equip_error(
-                InventoryResult::InternalBagError,
-                None,
-                None,
-                0,
-                0,
-            );
-            return false;
-        }
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_inventory_move_like_cpp(
-                    RepresentedGuildBankInventoryMoveLikeCpp {
-                        banker,
-                        guild_id,
-                        to_char,
-                        bank_tab,
-                        bank_slot,
-                        player_bag,
-                        player_slot,
-                        stack_count,
-                    },
-                );
-        }
-        true
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn guild_bank_money_move_like_cpp(
-        &mut self,
-        banker: ObjectGuid,
-        deposit: bool,
-        money: u64,
-    ) -> bool {
-        if money == 0 {
-            return false;
-        }
-
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
-            return false;
-        };
-
-        if deposit
-            && !self
-                .inventory
-                .resolved_player_money_like_cpp(self.hub.shared())
-                .is_some_and(|player_money| player_money >= money)
-        {
-            return false;
-        }
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_money_move_like_cpp(
-                    RepresentedGuildBankMoneyMoveLikeCpp {
-                        banker,
-                        guild_id,
-                        deposit,
-                        money,
-                    },
-                );
-        }
-        true
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn guild_bank_buy_tab_like_cpp(&mut self, banker: ObjectGuid, tab: u8) -> bool {
-        if !banker.is_empty()
-            && self
-                .represented_guild_bank_gameobject_can_interact_like_cpp(banker)
-                .is_none()
-        {
-            return false;
-        }
-
-        let Some(guild_id) = self.resolved_represented_guild_id_like_cpp() else {
-            return false;
-        };
-        if guild_id == 0 {
-            return false;
-        }
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_tab_action_like_cpp(
-                    RepresentedGuildBankTabActionLikeCpp {
-                        banker: (!banker.is_empty()).then_some(banker),
-                        guild_id,
-                        tab: i32::from(tab),
-                        action: RepresentedGuildBankTabActionKindLikeCpp::Buy,
-                    },
-                );
-        }
-        true
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn guild_bank_update_tab_like_cpp(
-        &mut self,
-        banker: ObjectGuid,
-        tab: u8,
-        name: String,
-        icon: String,
-    ) -> bool {
-        if name.is_empty() || icon.is_empty() {
-            return false;
-        }
-
-        let Some(guild_id) = self.represented_guild_bank_can_interact_like_cpp(banker) else {
-            return false;
-        };
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_tab_action_like_cpp(
-                    RepresentedGuildBankTabActionLikeCpp {
-                        banker: Some(banker),
-                        guild_id,
-                        tab: i32::from(tab),
-                        action: RepresentedGuildBankTabActionKindLikeCpp::Update { name, icon },
-                    },
-                );
-        }
-        true
-    }
-
-    fn guild_bank_log_query_like_cpp(&mut self, tab: i32) -> bool {
-        self.guild_bank_tab_action_without_banker_like_cpp(
-            tab,
-            RepresentedGuildBankTabActionKindLikeCpp::LogQuery,
-        )
-    }
-
-    fn guild_bank_text_query_like_cpp(&mut self, tab: i32) -> bool {
-        self.guild_bank_tab_action_without_banker_like_cpp(
-            tab,
-            RepresentedGuildBankTabActionKindLikeCpp::TextQuery,
-        )
-    }
-
-    fn guild_bank_set_tab_text_like_cpp(&mut self, tab: i32, text: String) -> bool {
-        self.guild_bank_tab_action_without_banker_like_cpp(
-            tab,
-            RepresentedGuildBankTabActionKindLikeCpp::SetText { text },
-        )
-    }
-
-    #[cfg_attr(not(any(test, feature = "test-fixtures")), allow(unused_variables))]
-    fn guild_bank_tab_action_without_banker_like_cpp(
-        &mut self,
-        tab: i32,
-        action: RepresentedGuildBankTabActionKindLikeCpp,
-    ) -> bool {
-        let Some(guild_id) = self.resolved_represented_guild_id_like_cpp() else {
-            return false;
-        };
-        if guild_id == 0 {
-            return false;
-        }
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        if self.world_test_consumer {
-            self.inventory
-                .record_represented_guild_bank_tab_action_like_cpp(
-                    RepresentedGuildBankTabActionLikeCpp {
-                        banker: None,
-                        guild_id,
-                        tab,
-                        action,
-                    },
-                );
-        }
-        true
-    }
 }
 
 /// Builds a guild bank handler context from a host's state.
@@ -769,6 +535,140 @@ where
             .await;
     })
 }
+fn handle_store_guild_bank_item_thunk<'a, S: GuildBankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_store_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_swap_item_with_guild_bank_item_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_swap_item_with_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_swap_guild_bank_item_with_guild_bank_item_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_swap_guild_bank_item_with_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_move_guild_bank_item_thunk<'a, S: GuildBankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_move_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_merge_item_with_guild_bank_item_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_merge_item_with_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_split_item_to_guild_bank_thunk<'a, S: GuildBankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_split_item_to_guild_bank(pkt)
+            .await
+    })
+}
+fn handle_merge_guild_bank_item_with_item_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_merge_guild_bank_item_with_item(pkt)
+            .await
+    })
+}
+fn handle_split_guild_bank_item_to_inventory_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_split_guild_bank_item_to_inventory(pkt)
+            .await
+    })
+}
+fn handle_merge_guild_bank_item_with_guild_bank_item_thunk<
+    'a,
+    S: GuildBankHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_merge_guild_bank_item_with_guild_bank_item(pkt)
+            .await
+    })
+}
+fn handle_split_guild_bank_item_thunk<'a, S: GuildBankHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_bank_handler_cx_like_cpp(c)
+            .handle_split_guild_bank_item(pkt)
+            .await
+    })
+}
 
 /// Registers the guild bank handlers on the packet registry.
 pub fn register_guild_bank_handlers_like_cpp<S, C>(
@@ -854,6 +754,76 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_auto_store_guild_bank_item",
         handler: handle_auto_store_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::StoreGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_store_guild_bank_item",
+        handler: handle_store_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SwapItemWithGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_swap_item_with_guild_bank_item",
+        handler: handle_swap_item_with_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SwapGuildBankItemWithGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_swap_guild_bank_item_with_guild_bank_item",
+        handler: handle_swap_guild_bank_item_with_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MoveGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_move_guild_bank_item",
+        handler: handle_move_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MergeItemWithGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_merge_item_with_guild_bank_item",
+        handler: handle_merge_item_with_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SplitItemToGuildBank,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_split_item_to_guild_bank",
+        handler: handle_split_item_to_guild_bank_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MergeGuildBankItemWithItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_merge_guild_bank_item_with_item",
+        handler: handle_merge_guild_bank_item_with_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SplitGuildBankItemToInventory,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_split_guild_bank_item_to_inventory",
+        handler: handle_split_guild_bank_item_to_inventory_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MergeGuildBankItemWithGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_merge_guild_bank_item_with_guild_bank_item",
+        handler: handle_merge_guild_bank_item_with_guild_bank_item_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SplitGuildBankItem,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_split_guild_bank_item",
+        handler: handle_split_guild_bank_item_thunk::<S, C>,
     })?;
     Ok(())
 }

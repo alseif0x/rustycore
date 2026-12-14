@@ -10,6 +10,7 @@
 //! or packet delivery.
 
 mod membership;
+mod petition;
 mod ranks_and_meta;
 pub mod types;
 
@@ -20,6 +21,7 @@ use dashmap::DashMap;
 use wow_core::ObjectGuid;
 use wow_core::guid::HighGuid;
 
+pub use petition::*;
 pub use types::*;
 
 /// Canonical in-memory state of one guild.
@@ -321,6 +323,7 @@ pub struct GuildRegistry {
     player_guild: DashMap<ObjectGuid, GuildId>,
     name_index: DashMap<String, GuildId>,
     guild_invites: DashMap<ObjectGuid, PendingGuildInvite>,
+    guild_petitions: DashMap<ObjectGuid, GuildPetition>,
 }
 
 impl GuildRegistry {
@@ -332,6 +335,7 @@ impl GuildRegistry {
             player_guild: DashMap::new(),
             name_index: DashMap::new(),
             guild_invites: DashMap::new(),
+            guild_petitions: DashMap::new(),
         }
     }
 

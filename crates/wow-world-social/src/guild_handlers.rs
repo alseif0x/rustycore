@@ -472,6 +472,56 @@ fn handle_save_guild_emblem_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: S
 ) -> HandlerFuture<'a, ()> {
     Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_save_guild_emblem(pkt).await })
 }
+fn handle_petition_show_list_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_petition_show_list(pkt).await })
+}
+fn handle_petition_buy_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_petition_buy(pkt).await })
+}
+fn handle_petition_show_signatures_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_petition_show_signatures(pkt)
+            .await
+    })
+}
+fn handle_offer_petition_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_offer_petition(pkt).await })
+}
+fn handle_turn_in_petition_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move { s.guild_handler_cx_like_cpp(c).handle_turn_in_petition(pkt).await })
+}
+fn handle_petition_rename_guild_thunk<'a, S: GuildHandlerHostLikeCpp<C> + Send, C: Sync>(
+    s: &'a mut S,
+    c: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        s.guild_handler_cx_like_cpp(c)
+            .handle_petition_rename_guild(pkt)
+            .await
+    })
+}
 
 /// Registers the guild handlers on the packet registry.
 pub fn register_guild_handlers_like_cpp<S, C>(
@@ -669,6 +719,48 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_save_guild_emblem",
         handler: handle_save_guild_emblem_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetitionShowList,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_petition_show_list",
+        handler: handle_petition_show_list_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetitionBuy,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_petition_buy",
+        handler: handle_petition_buy_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetitionShowSignatures,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_petition_show_signatures",
+        handler: handle_petition_show_signatures_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::OfferPetition,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_offer_petition",
+        handler: handle_offer_petition_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::TurnInPetition,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_turn_in_petition",
+        handler: handle_turn_in_petition_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetitionRenameGuild,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_petition_rename_guild",
+        handler: handle_petition_rename_guild_thunk::<S, C>,
     })?;
     Ok(())
 }
