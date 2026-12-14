@@ -450,6 +450,19 @@ pub fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
     let mut dispelled_entries: Vec<SpellDispellData> = Vec::new();
 
     if Some(target_guid) == host.player_guid() {
+        let player_immune_dispel_mask: u32 = host
+            .core()
+            .canonical_player_snapshot_like_cpp(|player| {
+                let auras = &player.unit().subsystems().auras;
+                let mut mask = 0u32;
+                for dt in 1..32u32 {
+                    if auras.is_immuned_to_dispel_type_like_cpp(dt) {
+                        mask |= 1u32 << dt;
+                    }
+                }
+                mask
+            })
+            .unwrap_or(0);
         let candidates: Vec<(u8, i32, bool)> = host
             .hub_ref()
             .resolved_player_visible_auras_like_cpp()
@@ -465,7 +478,11 @@ pub fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                             aura.difficulty_id,
                             difficulty_store.as_deref(),
                         );
-                        if aura_dispel == 0 || (dispel_mask & (1u32 << aura_dispel)) == 0 {
+                        if aura_dispel == 0
+                            || (dispel_mask & (1u32 << aura_dispel)) == 0
+                            || (aura_dispel < 32
+                                && (player_immune_dispel_mask & (1u32 << aura_dispel)) != 0)
+                        {
                             return None;
                         }
                         let harmful = spell_store.get(aura.spell_id).is_some_and(|info| {
@@ -521,6 +538,9 @@ pub fn apply_dispel_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
                 .core_mut()
                 .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
                     let auras = &mut creature.unit_mut().subsystems_mut().auras;
+                    if auras.is_immuned_to_dispel_type_like_cpp(aura_dispel) {
+                        return false;
+                    }
                     let spell_u32 = u32::try_from(tracked.spell_id).unwrap_or(0);
                     let mut did_remove = false;
                     for effect_index in 0..u32::BITS {

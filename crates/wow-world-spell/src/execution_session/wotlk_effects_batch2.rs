@@ -450,6 +450,9 @@ fn apply_steal_beneficial_buff_effect_like_cpp<H: SpellExecutionHostLikeCpp>(
             .core_mut()
             .mutate_canonical_creature_by_guid_like_cpp(target_guid, |creature| {
                 let auras = &mut creature.unit_mut().subsystems_mut().auras;
+                if auras.is_immuned_to_dispel_type_like_cpp(aura_dispel) {
+                    return false;
+                }
                 let spell_u32 = u32::try_from(tracked.spell_id).unwrap_or(0);
                 let mut did_remove = false;
                 for effect_index in 0..u32::BITS {
