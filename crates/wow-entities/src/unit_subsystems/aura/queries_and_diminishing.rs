@@ -324,6 +324,142 @@ impl AuraSubsystem {
         false
     }
 
+    /// C++ `Unit::SpellDamageBonusTaken` flat term (`SPELL_AURA_MOD_DAMAGE_TAKEN = 14`,
+    /// `SpellAuraDefines.h:109`).
+    pub fn damage_taken_flat_modifier_like_cpp(&self, school_mask: u32) -> i32 {
+        const SPELL_AURA_MOD_DAMAGE_TAKEN: i32 = 14;
+        self.total_aura_modifier_by_misc_mask_like_cpp(SPELL_AURA_MOD_DAMAGE_TAKEN, school_mask)
+    }
+
+    /// C++ `Unit::SpellDamageBonusTaken` percentage multiplier
+    /// (`SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN = 87`, `SpellAuraDefines.h:182`),
+    /// clamped non-negative so negative damage reductions cannot heal the victim.
+    pub fn damage_taken_percent_multiplier_like_cpp(&self, school_mask: u32) -> f32 {
+        const SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN: i32 = 87;
+        self.total_aura_multiplier_by_misc_mask_like_cpp(
+            SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN,
+            school_mask,
+        )
+        .max(0.0)
+    }
+
+    /// C++ `Unit::CalcAbsorbResist` `SPELL_AURA_SCHOOL_ABSORB` (`69`) consumption.
+    ///
+    /// Consumes matching school absorb shields in registration order, updating each
+    /// shield's remaining capacity in `applied_aura_amounts` and automatically
+    /// unapplying depleted shields (`AURA_REMOVE_BY_ENEMY_SPELL = 1`).
+    /// Returns `(total_absorbed, depleted_auras)`.
+    pub fn consume_school_absorb_like_cpp(
+        &mut self,
+        school_mask: u32,
+        incoming_damage: u32,
+    ) -> (u32, Vec<AppliedAuraRef>) {
+        const SPELL_AURA_SCHOOL_ABSORB: i32 = 69;
+        if incoming_damage == 0 || school_mask == 0 {
+            return (0, Vec::new());
+        }
+        let candidates: Vec<AppliedAuraRef> = self
+            .applied_aura_types
+            .get(&SPELL_AURA_SCHOOL_ABSORB)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|aura| {
+                let misc = self.applied_aura_misc_values.get(aura).copied().unwrap_or(0) as u32;
+                misc == 0 || (misc & school_mask) != 0
+            })
+            .collect();
+
+        let mut remaining = incoming_damage;
+        let mut total_absorbed = 0u32;
+        let mut depleted = Vec::new();
+
+        for aura in candidates {
+            if remaining == 0 {
+                break;
+            }
+            let shield_cap = self.applied_aura_amounts.get(&aura).copied().unwrap_or(0);
+            if shield_cap <= 0 {
+                depleted.push(aura);
+                continue;
+            }
+            let absorb = remaining.min(shield_cap as u32);
+            remaining -= absorb;
+            total_absorbed = total_absorbed.saturating_add(absorb);
+            let next_cap = shield_cap - (absorb as i32);
+            if next_cap <= 0 {
+                depleted.push(aura);
+            } else {
+                self.applied_aura_amounts.insert(aura, next_cap);
+            }
+        }
+
+        for &aura in &depleted {
+            self.unapply_aura(aura, 1);
+        }
+        (total_absorbed, depleted)
+    }
+
+    /// C++ `Unit::CalcAbsorbResist` `SPELL_AURA_MANA_SHIELD` (`97`) consumption.
+    ///
+    /// Absorbs remaining damage 1:1 against `current_mana` up to each matching
+    /// shield's remaining capacity, unapplying depleted shields.
+    pub fn consume_mana_shield_like_cpp(
+        &mut self,
+        school_mask: u32,
+        incoming_damage: u32,
+        current_mana: &mut u32,
+    ) -> (u32, Vec<AppliedAuraRef>) {
+        const SPELL_AURA_MANA_SHIELD: i32 = 97;
+        if incoming_damage == 0 || school_mask == 0 || *current_mana == 0 {
+            return (0, Vec::new());
+        }
+        let candidates: Vec<AppliedAuraRef> = self
+            .applied_aura_types
+            .get(&SPELL_AURA_MANA_SHIELD)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|aura| {
+                let misc = self.applied_aura_misc_values.get(aura).copied().unwrap_or(0) as u32;
+                misc == 0 || (misc & school_mask) != 0
+            })
+            .collect();
+
+        let mut remaining = incoming_damage;
+        let mut total_absorbed = 0u32;
+        let mut depleted = Vec::new();
+
+        for aura in candidates {
+            if remaining == 0 || *current_mana == 0 {
+                break;
+            }
+            let shield_cap = self.applied_aura_amounts.get(&aura).copied().unwrap_or(0);
+            if shield_cap <= 0 {
+                depleted.push(aura);
+                continue;
+            }
+            let absorb = remaining.min(shield_cap as u32).min(*current_mana);
+            if absorb == 0 {
+                break;
+            }
+            remaining -= absorb;
+            *current_mana -= absorb;
+            total_absorbed = total_absorbed.saturating_add(absorb);
+            let next_cap = shield_cap - (absorb as i32);
+            if next_cap <= 0 {
+                depleted.push(aura);
+            } else {
+                self.applied_aura_amounts.insert(aura, next_cap);
+            }
+        }
+
+        for &aura in &depleted {
+            self.unapply_aura(aura, 1);
+        }
+        (total_absorbed, depleted)
+    }
+
     /// C++ `WorldObject::SpellHitResult` reflect chance (`Object.cpp:2649-2650`):
     /// `GetTotalAuraModifier(SPELL_AURA_REFLECT_SPELLS) +
     ///  GetTotalAuraModifierByMiscMask(SPELL_AURA_REFLECT_SPELLS_SCHOOL, school_mask)`.
@@ -729,5 +865,41 @@ mod immunity_and_reflect_tests {
         auras.register_applied_aura_effect_like_cpp(r6, 74, 90, 0x04);
         assert_eq!(auras.spell_reflect_chance_like_cpp(0x04), 100);
         assert_eq!(auras.spell_reflect_chance_like_cpp(0x20), 10);
+    }
+
+    #[test]
+    fn damage_taken_modifiers_school_absorb_and_mana_shield_match_cpp() {
+        let mut auras = AuraSubsystem::default();
+        let caster = ObjectGuid::EMPTY;
+
+        // +25 flat Fire damage taken (14) and +13% Fire/Shadow damage taken (87)
+        let flat_ref = AppliedAuraRef::new(201, caster, 0, 1);
+        auras.register_applied_aura_effect_like_cpp(flat_ref, 14, 25, 0x04);
+        let pct_ref = AppliedAuraRef::new(202, caster, 1, 1);
+        auras.register_applied_aura_effect_like_cpp(pct_ref, 87, 13, 0x24);
+        assert_eq!(auras.damage_taken_flat_modifier_like_cpp(0x04), 25);
+        assert_eq!(auras.damage_taken_flat_modifier_like_cpp(0x10), 0);
+        assert!((auras.damage_taken_percent_multiplier_like_cpp(0x04) - 1.13).abs() < 1e-5);
+
+        // School absorb shield of 100 across all schools (0x7F): hit for 60 leaves 40, next hit for 90 depletes.
+        let pws = AppliedAuraRef::new(17, caster, 2, 1);
+        auras.register_applied_aura_effect_like_cpp(pws, 69, 100, 0x7F);
+        let (abs1, dep1) = auras.consume_school_absorb_like_cpp(0x04, 60);
+        assert_eq!(abs1, 60);
+        assert!(dep1.is_empty());
+        let (abs2, dep2) = auras.consume_school_absorb_like_cpp(0x04, 90);
+        assert_eq!(abs2, 40);
+        assert_eq!(dep2, vec![pws]);
+        assert!(!auras.has_aura_spell_like_cpp(17));
+
+        // Mana shield of 120 with only 50 mana available absorbs 50, drains mana to 0, keeps remaining 70 capacity.
+        let ms = AppliedAuraRef::new(1463, caster, 3, 1);
+        auras.register_applied_aura_effect_like_cpp(ms, 97, 120, 0x7F);
+        let mut mana = 50u32;
+        let (mabs, mdep) = auras.consume_mana_shield_like_cpp(0x01, 80, &mut mana);
+        assert_eq!(mabs, 50);
+        assert_eq!(mana, 0);
+        assert!(mdep.is_empty());
+        assert!(auras.has_aura_spell_like_cpp(1463));
     }
 }
