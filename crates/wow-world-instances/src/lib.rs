@@ -17,6 +17,7 @@ pub mod group_membership;
 mod group_session;
 mod handlers;
 mod instance;
+mod instance_script;
 mod instance_session;
 pub mod lfg_manager;
 mod lfg_ops;
@@ -118,6 +119,13 @@ pub use instance_session::update_changed_player_phase_conditions_like_cpp;
 pub use instance_session::{
     AREA_FLAG_ENEMIES_PVP_FLAGGED_LIKE_CPP, set_represented_tavern_resting_like_cpp,
     update_area_represented_with_rest_update_like_cpp,
+};
+pub use instance_script::{
+    EncounterDoorBehaviorLikeCpp, EncounterStateLikeCpp, InstanceBossInfoLikeCpp,
+    InstanceDoorRuleLikeCpp, InstanceScriptStateLikeCpp, SetBossStateOutcomeLikeCpp,
+    instance_script_clear_like_cpp, instance_script_completed_encounters_mask_like_cpp,
+    instance_script_register_like_cpp, instance_script_set_boss_state_like_cpp,
+    instance_script_set_data_like_cpp,
 };
 pub use instance_session::{
     AreaTriggerCatalogAccessLikeCpp, AreaTriggerHostLikeCpp,
