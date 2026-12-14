@@ -2287,7 +2287,7 @@
     },
     {
       "number": 583,
-      "state": "open",
+      "state": "closed",
       "title": "[ARCH.MODULES.STATEFUL] Deliver native/Wasm gameplay modules with shared hooks and durable lifecycle",
       "kind": "slice",
       "parents": [
@@ -2302,7 +2302,7 @@
     },
     {
       "number": 584,
-      "state": "open",
+      "state": "closed",
       "title": "[ARCH.CORE] Complete remaining architecture through analyzed crate-scoped macrodeliverables",
       "kind": "epic",
       "parents": [
