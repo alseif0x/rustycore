@@ -40,3 +40,4 @@ pub mod update;
 pub mod vehicle;
 pub mod void_storage;
 pub mod who;
+pub mod world_services;

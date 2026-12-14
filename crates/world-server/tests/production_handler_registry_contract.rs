@@ -164,6 +164,10 @@ fn production_linked_registry_carries_the_migrated_movement_tail() {
             "handle_movement_MoveJump",
         ),
         (
+            wow_constants::ClientOpcodes::MoveDoubleJump,
+            "handle_movement_MoveDoubleJump",
+        ),
+        (
             wow_constants::ClientOpcodes::MoveStartTurnLeft,
             "handle_movement_MoveStartTurnLeft",
         ),
@@ -316,6 +320,10 @@ fn production_linked_registry_carries_the_migrated_movement_tail() {
             "handle_movement_speed_ack",
         ),
         (
+            wow_constants::ClientOpcodes::MoveChangeTransport,
+            "handle_movement_MoveChangeTransport",
+        ),
+        (
             wow_constants::ClientOpcodes::MoveStartDescend,
             "handle_movement_MoveStartDescend",
         ),
@@ -354,8 +362,8 @@ fn production_linked_registry_carries_the_migrated_movement_tail() {
     ];
     assert_eq!(
         expected.len(),
-        54,
-        "the tail carries 53 macro + 1 direct entries"
+        56,
+        "the tail carries 55 macro + 1 direct entries"
     );
     for (opcode, handler_name) in expected {
         let matches: Vec<_> = registry
@@ -806,5 +814,5 @@ fn production_linked_registry_carries_the_migrated_deferred_families() {
         assert_eq!(matches[0].processing, *processing, "{opcode:?} processing");
     }
 
-    assert_eq!(registry.iter().count(), 563, "563 effective registrations");
+    assert_eq!(registry.iter().count(), 576, "576 effective registrations");
 }

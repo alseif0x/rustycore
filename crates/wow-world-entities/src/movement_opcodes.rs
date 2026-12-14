@@ -626,7 +626,10 @@ pub async fn apply_movement_side_effects_like_cpp<H: PlayerMovementHostLikeCpp>(
             .set_player_stand_state_like_cpp(UnitStandStateType::Stand);
     }
 
-    if matches!(opcode, Some(ClientOpcodes::MoveJump)) {
+    if matches!(
+        opcode,
+        Some(ClientOpcodes::MoveJump | ClientOpcodes::MoveDoubleJump)
+    ) {
         host.remove_auras_with_interrupt_flags_like_cpp(
             0,
             SPELL_AURA_INTERRUPT_FLAG2_JUMP_LIKE_CPP,

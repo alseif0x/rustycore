@@ -186,6 +186,8 @@ where
     register_move!(builder, MoveFallLand);
     register_move!(builder, MoveFallReset);
     register_move!(builder, MoveJump);
+    register_move!(builder, MoveDoubleJump);
+    register_move!(builder, MoveChangeTransport);
     register_move!(builder, MoveSetFacing);
     register_move!(builder, MoveSetFacingHeartbeat);
     register_move!(builder, MoveSetPitch);

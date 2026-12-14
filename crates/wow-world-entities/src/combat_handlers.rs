@@ -232,6 +232,71 @@ fn handle_request_pet_info_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: S
     })
 }
 
+fn handle_keybound_override_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_keybound_override(pkt)
+            .await;
+    })
+}
+
+fn handle_summon_response_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_summon_response(pkt)
+            .await;
+    })
+}
+
+fn handle_get_mirror_image_data_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_get_mirror_image_data(pkt)
+            .await;
+    })
+}
+
+fn handle_missile_trajectory_collision_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_missile_trajectory_collision(pkt)
+            .await;
+    })
+}
+
+fn handle_update_missile_trajectory_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_update_missile_trajectory(pkt)
+            .await;
+    })
+}
+
 /// Registers the combat and pet-control handlers on the packet registry.
 pub fn register_combat_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -316,6 +381,41 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_pet_rename",
         handler: handle_pet_rename_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::KeyboundOverride,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadSafe,
+        handler_name: "handle_keybound_override",
+        handler: handle_keybound_override_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SummonResponse,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_summon_response",
+        handler: handle_summon_response_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::GetMirrorImageData,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_get_mirror_image_data",
+        handler: handle_get_mirror_image_data_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::MissileTrajectoryCollision,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_missile_trajectory_collision",
+        handler: handle_missile_trajectory_collision_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::UpdateMissileTrajectory,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_update_missile_trajectory",
+        handler: handle_update_missile_trajectory_thunk::<S, C>,
     })?;
     Ok(())
 }
