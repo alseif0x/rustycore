@@ -122,7 +122,7 @@ pub use player_effects::*;
 /// where such a body has moved to this crate or above it (#1363 slice 12b2),
 /// the World impl names the moved free function.
 pub trait SpellExecutionHostLikeCpp:
-    SpellEffectHostLikeCpp + wow_world_inventory::BattlePetSessionHostLikeCpp
+    SpellEffectHostLikeCpp + wow_world_inventory::BattlePetSessionHostLikeCpp + Send + Sync
 {
     /// Resolve a physical Player item through its canonical owner and the
     /// existing effective item-level catalogs before a normal cast retains it.
