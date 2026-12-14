@@ -155,7 +155,7 @@ pub async fn send_initial_packets_before_add_to_map<H: CharacterLoginHostLikeCpp
     // `QuestObjectiveCriteriaMgr::SendAllData` does not emit
     // `AllAccountCriteria` in the traced 3.4.3 login when there is no
     // progress; do not synthesize an empty packet here.
-    host.send_packet(&host.hub_ref().loot_achievement_login_data());
+    host.send_packet(&host.hub_ref().all_achievement_login_data_like_cpp());
 
     // 20. LoginSetTimeSpeed
     host.send_packet(&LoginSetTimeSpeed::now());
