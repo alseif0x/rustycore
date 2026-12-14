@@ -403,10 +403,10 @@ fn normal_prepare_distinguishes_unavailable_authority_from_cast_rejection() {
 fn normal_prepare_rejects_instant_and_timed_unimplemented_mutation_before_publication() {
     for cast_time_ms in [0, 1_750] {
         let mut runtime = Fixture::new(cast_time_ms);
-        runtime.spell.effect_type = 24;
+        runtime.spell.effect_type = 55;
         runtime.spell.effects = vec![wow_data::SpellEffectInfo {
             effect_index: 0,
-            effect: 24,
+            effect: 55,
             ..Default::default()
         }];
         assert_eq!(runtime.spell.cast_time_ms, cast_time_ms);

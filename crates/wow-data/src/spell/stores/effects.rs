@@ -125,7 +125,14 @@ impl SpellStore {
         }
 
         self.regular_visual_override_targets.clear();
+        self.spell_effect_item_types_like_cpp.clear();
         for row in visual_effect_winners.values() {
+            if row.effect_item_type != 0 {
+                self.spell_effect_item_types_like_cpp.insert(
+                    (row.spell_id as i32, row.difficulty_id as u8, row.effect_index as u32),
+                    row.effect_item_type,
+                );
+            }
             if row.effect != 0
                 && super::super::visuals::is_visual_override_aura(
                     row.effect,
@@ -218,6 +225,29 @@ impl SpellStore {
                 scaling_variance: row.variance,
             }),
         }
+    }
+
+    /// C++ `SpellEffectInfo::ItemType` (`SpellEffectEntry::EffectItemType`) for
+    /// one spell, difficulty, and effect index, falling back to difficulty 0.
+    pub fn effect_item_type_like_cpp(
+        &self,
+        spell_id: i32,
+        difficulty_id: u8,
+        effect_index: u32,
+    ) -> i32 {
+        self.spell_effect_item_types_like_cpp
+            .get(&(spell_id, difficulty_id, effect_index))
+            .copied()
+            .or_else(|| {
+                (difficulty_id != 0)
+                    .then(|| {
+                        self.spell_effect_item_types_like_cpp
+                            .get(&(spell_id, 0, effect_index))
+                            .copied()
+                    })
+                    .flatten()
+            })
+            .unwrap_or(0)
     }
 
     pub(super) fn hydrate_primary_effect(info: &mut SpellInfo) {

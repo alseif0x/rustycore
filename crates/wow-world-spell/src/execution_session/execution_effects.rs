@@ -838,6 +838,34 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 )
                 .await?;
             }
+            x if super::profession_effects::is_profession_effect_like_cpp(x) => {
+                let direct_effect_item_type = host
+                    .hub_ref()
+                    .catalogs
+                    .spell_store()
+                    .map(|store| {
+                        store.effect_item_type_like_cpp(
+                            spell_id,
+                            spell_difficulty_id,
+                            direct_effect_index,
+                        )
+                    })
+                    .unwrap_or(0);
+                super::profession_effects::dispatch_profession_effect_like_cpp(
+                    host,
+                    item_guid_generator,
+                    spell_id,
+                    x,
+                    direct_effect_base_points,
+                    direct_effect_misc_value_1,
+                    direct_effect_item_type,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                    direct_effect_target_data,
+                    target_data,
+                );
+            }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
                 direct_effect_type,
