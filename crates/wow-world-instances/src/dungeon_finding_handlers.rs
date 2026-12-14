@@ -19,13 +19,13 @@ use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
-use wow_packet::packets::misc::{DfGetJoinStatus, LfgListBlacklist, LfgUpdateStatus};
+use wow_packet::packets::misc::{DfGetJoinStatus, LfgListBlacklist};
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::{HubMut, PacketPublicationAccessLikeCpp};
 
 /// Borrowed inputs of one dungeon-finder handler invocation.
 pub struct DungeonFindingHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
 }
 
 impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
@@ -33,20 +33,21 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
         Self { hub }
     }
 
-    fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
+    pub(crate) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
         self.hub.shared().core.packet_publication_access_like_cpp()
     }
 
     /// CMSG_DF_GET_JOIN_STATUS — C++ returns before sending anything when
-    /// `Player::isUsingLfg()` is false; Rust has no represented active LFG
-    /// join state in this handler yet, so that observable branch is preserved.
+    /// `Player::isUsingLfg()` is false; when queued, sends `SMSG_LFG_UPDATE_STATUS`.
     pub async fn handle_df_get_join_status(&mut self, mut pkt: WorldPacket) {
         if let Err(error) = DfGetJoinStatus::read(&mut pkt) {
             warn!(
                 account = self.hub.shared().core.account_id,
                 "DFGetJoinStatus parse failed: {error}"
             );
+            return;
         }
+        self.send_live_lfg_status_if_active_like_cpp(false);
     }
 
     /// CMSG_REQUEST_CONQUEST_FORMULA_CONSTANTS — C++ registers it as
@@ -62,11 +63,9 @@ impl<'a> DungeonFindingHandlerCxLikeCpp<'a> {
     }
 
     /// CMSG_LFG_LIST_GET_STATUS — C++ always sends LFGUpdateStatus for a live
-    /// player; Rust represents the well-defined no-ticket/no-queue branch
-    /// until `sLFGMgr` state is ported.
+    /// player (active queue ticket or `REMOVED_FROM_QUEUE` when not queued).
     pub async fn handle_lfg_list_get_status(&mut self, _pkt: WorldPacket) {
-        self.publication_like_cpp()
-            .send_packet_realm(&LfgUpdateStatus::removed_from_queue());
+        self.send_live_lfg_status_if_active_like_cpp(true);
     }
 }
 
@@ -175,7 +174,124 @@ where
     })
 }
 
-/// Registers the dungeon-finder status handlers on the packet registry.
+fn handle_df_join_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_join(pkt)
+            .await;
+    })
+}
+
+fn handle_df_leave_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_leave(pkt)
+            .await;
+    })
+}
+
+fn handle_df_proposal_response_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_proposal_response(pkt)
+            .await;
+    })
+}
+
+fn handle_df_set_roles_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_set_roles(pkt)
+            .await;
+    })
+}
+
+fn handle_df_boot_player_vote_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_boot_player_vote(pkt)
+            .await;
+    })
+}
+
+fn handle_df_teleport_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_df_teleport(pkt)
+            .await;
+    })
+}
+
+fn handle_lfg_list_search_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_lfg_list_search(pkt)
+            .await;
+    })
+}
+
+fn handle_lfg_list_leave_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_lfg_list_leave(pkt)
+            .await;
+    })
+}
+
+fn handle_lfg_list_apply_to_group_thunk<'a, S: DungeonFindingHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .dungeon_finding_handler_cx_like_cpp(catalogs)
+            .handle_lfg_list_apply_to_group(pkt)
+            .await;
+    })
+}
+
+/// Registers the dungeon-finder status and queue handlers on the packet registry.
 pub fn register_dungeon_finding_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
 ) -> Result<(), DuplicateHandlerRegistrationLikeCpp>
@@ -217,6 +333,69 @@ where
         processing: PacketProcessing::ThreadSafe,
         handler_name: "handle_df_get_system_info",
         handler: handle_df_get_system_info_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfProposalResponse,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_proposal_response",
+        handler: handle_df_proposal_response_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfJoin,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_join",
+        handler: handle_df_join_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::LfgListLeave,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_lfg_list_leave",
+        handler: handle_lfg_list_leave_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::LfgListSearch,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_lfg_list_search",
+        handler: handle_lfg_list_search_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::LfgListApplyToGroup,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_lfg_list_apply_to_group",
+        handler: handle_lfg_list_apply_to_group_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfLeave,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_leave",
+        handler: handle_df_leave_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfSetRoles,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_set_roles",
+        handler: handle_df_set_roles_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfBootPlayerVote,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_boot_player_vote",
+        handler: handle_df_boot_player_vote_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::DfTeleport,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_df_teleport",
+        handler: handle_df_teleport_thunk::<S, C>,
     })?;
     Ok(())
 }

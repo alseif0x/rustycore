@@ -48,7 +48,7 @@ pub struct MailNextTimeEntry {
 }
 
 impl MailNextTimeEntry {
-    pub(in crate::packets::misc) fn write_like_cpp(&self, pkt: &mut WorldPacket) {
+    pub(crate) fn write_like_cpp(&self, pkt: &mut WorldPacket) {
         pkt.write_packed_guid(&self.sender_guid);
         pkt.write_float(self.time_left);
         pkt.write_int32(self.alt_sender_id);
@@ -125,7 +125,7 @@ impl LfgRideTicket {
         })
     }
 
-    pub(in crate::packets::misc) fn write_like_cpp(&self, pkt: &mut WorldPacket) {
+    pub(crate) fn write_like_cpp(&self, pkt: &mut WorldPacket) {
         pkt.write_packed_guid(&self.requester_guid);
         pkt.write_uint32(self.id);
         pkt.write_uint32(self.ride_type);

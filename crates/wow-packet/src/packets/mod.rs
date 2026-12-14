@@ -18,6 +18,7 @@ pub mod guild;
 pub mod inspect;
 pub mod instance;
 pub mod item;
+pub mod lfg;
 pub mod loot;
 pub mod mail;
 pub mod misc;
