@@ -163,4 +163,13 @@ impl HubRef<'_> {
             );
         }
     }
+
+    pub(super) fn broadcast_achievement_award_like_cpp(
+        &self,
+        guid: ObjectGuid,
+        award: EarnedAchievement,
+        date: u64,
+    ) {
+        self.broadcast_loot_achievement(guid, award, date);
+    }
 }

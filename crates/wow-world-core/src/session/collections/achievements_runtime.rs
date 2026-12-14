@@ -1,0 +1,528 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.15 WotLK 3.4.3 Achievement & Criteria runtime engine
+//! (`AchievementMgr.cpp`, `CriteriaHandler.cpp`, `DBCEnums.h:463-555`, L18 / #48).
+//!
+//! Provides:
+//! - Canonical C++ 3.4.3 `CriteriaTypeLikeCpp` and `CriteriaProgressModeLikeCpp`
+//!   (`PROGRESS_SET`, `PROGRESS_ACCUMULATE`, `PROGRESS_HIGHEST`)
+//! - `HubRef::all_achievement_login_data_like_cpp()` (`AchievementMgr::SendAllData`,
+//!   sending all earned achievements and criteria progress in `SMSG_ALL_ACHIEVEMENT_DATA`)
+//! - `HubRef::update_achievement_criteria_like_cpp()` (`AchievementMgr::UpdateCriteria`,
+//!   evaluating WotLK milestone rules, updating canonical `Player` achievement/criteria
+//!   state, sending `CriteriaUpdate` + `AchievementEarned`, and broadcasting awards
+//!   to nearby players)
+
+use wow_core::pack_session_wow_time;
+use wow_entities::{PlayerAchievementCriteriaRecord, PlayerAchievementRecord};
+use wow_packet::packets::misc::{
+    AchievementEarned, AchievementProgress, AllAchievementData, CriteriaUpdate, EarnedAchievement,
+};
+
+use crate::session::HubRef;
+use crate::session::connection_identity::unix_now;
+
+/// C++ `CriteriaType` (`DBCEnums.h:463-555`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u16)]
+pub enum CriteriaTypeLikeCpp {
+    KillCreature = 0,
+    WinBattleground = 1,
+    ReachLevel = 5,
+    SkillRaised = 7,
+    EarnAchievement = 8,
+    CompleteQuestsCount = 9,
+    CompleteQuestsInZone = 11,
+    CurrencyGained = 12,
+    DamageDealt = 13,
+    CompleteDailyQuest = 14,
+    ParticipateInBattleground = 15,
+    DieOnMap = 16,
+    DieAnywhere = 17,
+    CompleteQuest = 27,
+    BeSpellTarget = 28,
+    CastSpell = 29,
+    WinArena = 32,
+    LearnOrKnowSpell = 34,
+    EarnHonorableKill = 35,
+    AcquireItem = 36,
+    AchieveSkillStep = 40,
+    UseItem = 41,
+    LootItem = 42,
+    RevealWorldMapOverlay = 43,
+    ReputationGained = 46,
+    TotalExaltedFactions = 47,
+    HealingDone = 55,
+    DeliveredKillingBlow = 56,
+    MoneyLootedFromCreatures = 67,
+    WinDuel = 76,
+    LoseDuel = 77,
+    KillAnyCreature = 78,
+    MostMoneyOwned = 86,
+    TotalReveredFactions = 87,
+    TotalHonoredFactions = 88,
+}
+
+/// C++ `CriteriaHandler::ProgressType` (`CriteriaHandler.h`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CriteriaProgressModeLikeCpp {
+    Set,
+    Accumulate,
+    Highest,
+}
+
+/// One threshold achievement rule triggered by a criteria counter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AchievementThresholdRuleLikeCpp {
+    pub criteria_id: u32,
+    pub achievement_id: u32,
+    pub required_count: u64,
+}
+
+/// Result returned by [`HubRef::update_achievement_criteria_like_cpp`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AchievementCriteriaUpdateOutcomeLikeCpp {
+    pub criteria_updated: Vec<(u32, u64)>,
+    pub achievements_earned: Vec<u32>,
+}
+
+/// Canonical WotLK 3.4.3 Level milestone achievements (`ReachLevel = 5`,
+/// `Achievement.db2` IDs `6..=13`: Level 10 through Level 80).
+pub const WOTLK_REACH_LEVEL_CRITERION_ID: u32 = 3437;
+pub const WOTLK_LEVEL_ACHIEVEMENTS_LIKE_CPP: &[AchievementThresholdRuleLikeCpp] = &[
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 6, // Level 10
+        required_count: 10,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 7, // Level 20
+        required_count: 20,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 8, // Level 30
+        required_count: 30,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 9, // Level 40
+        required_count: 40,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 10, // Level 50
+        required_count: 50,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 11, // Level 60
+        required_count: 60,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 12, // Level 70
+        required_count: 70,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_REACH_LEVEL_CRITERION_ID,
+        achievement_id: 13, // Level 80
+        required_count: 80,
+    },
+];
+
+/// Canonical WotLK 3.4.3 Quests Completed milestone achievements (`CompleteQuestsCount = 9`).
+pub const WOTLK_QUEST_COUNT_CRITERION_ID: u32 = 3438;
+pub const WOTLK_QUEST_COUNT_ACHIEVEMENTS_LIKE_CPP: &[AchievementThresholdRuleLikeCpp] = &[
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 503, // 50 Quests Completed
+        required_count: 50,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 504, // 100 Quests Completed
+        required_count: 100,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 505, // 250 Quests Completed
+        required_count: 250,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 506, // 500 Quests Completed
+        required_count: 500,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 507, // 1000 Quests Completed
+        required_count: 1000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 508, // 1500 Quests Completed
+        required_count: 1500,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_QUEST_COUNT_CRITERION_ID,
+        achievement_id: 978, // 3000 Quests Completed
+        required_count: 3000,
+    },
+];
+
+/// Canonical WotLK 3.4.3 Honorable Kill milestone achievements (`EarnHonorableKill = 35`).
+pub const WOTLK_HONORABLE_KILLS_CRITERION_ID: u32 = 3439;
+pub const WOTLK_HONORABLE_KILL_ACHIEVEMENTS_LIKE_CPP: &[AchievementThresholdRuleLikeCpp] = &[
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 238, // An Honorable Kill
+        required_count: 1,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 513, // 100 Honorable Kills
+        required_count: 100,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 515, // 500 Honorable Kills
+        required_count: 500,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 516, // 1000 Honorable Kills
+        required_count: 1000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 512, // 5000 Honorable Kills
+        required_count: 5000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 509, // 10000 Honorable Kills
+        required_count: 10_000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 239, // 25000 Honorable Kills
+        required_count: 25_000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 869, // 50000 Honorable Kills
+        required_count: 50_000,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_HONORABLE_KILLS_CRITERION_ID,
+        achievement_id: 870, // 100000 Honorable Kills
+        required_count: 100_000,
+    },
+];
+
+/// Canonical WotLK 3.4.3 Total Exalted Factions milestone achievements (`TotalExaltedFactions = 47`).
+pub const WOTLK_EXALTED_FACTIONS_CRITERION_ID: u32 = 3440;
+pub const WOTLK_EXALTED_FACTION_ACHIEVEMENTS_LIKE_CPP: &[AchievementThresholdRuleLikeCpp] = &[
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 522, // Somebody Likes Me (1)
+        required_count: 1,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 523, // 5 Exalted Reputations
+        required_count: 5,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 524, // 10 Exalted Reputations
+        required_count: 10,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 521, // 15 Exalted Reputations
+        required_count: 15,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 520, // 20 Exalted Reputations
+        required_count: 20,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 519, // 25 Exalted Reputations
+        required_count: 25,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 518, // 30 Exalted Reputations
+        required_count: 30,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 1014, // 35 Exalted Reputations
+        required_count: 35,
+    },
+    AchievementThresholdRuleLikeCpp {
+        criteria_id: WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+        achievement_id: 1015, // 40 Exalted Reputations
+        required_count: 40,
+    },
+];
+
+/// Compute the next criteria counter under C++ `CriteriaHandler::SetCriteriaProgress` semantics.
+pub fn compute_next_criteria_counter_like_cpp(
+    current: u64,
+    value: u64,
+    mode: CriteriaProgressModeLikeCpp,
+) -> Option<u64> {
+    let next = match mode {
+        CriteriaProgressModeLikeCpp::Set => value,
+        CriteriaProgressModeLikeCpp::Accumulate => current.saturating_add(value),
+        CriteriaProgressModeLikeCpp::Highest => current.max(value),
+    };
+    (next != current).then_some(next)
+}
+
+/// Resolve the default built-in WotLK milestone rule table and progress mode for a `CriteriaType`.
+pub fn builtin_wotlk_rules_for_criteria_type_like_cpp(
+    criteria_type: CriteriaTypeLikeCpp,
+) -> Option<(u32, CriteriaProgressModeLikeCpp, &'static [AchievementThresholdRuleLikeCpp])> {
+    match criteria_type {
+        CriteriaTypeLikeCpp::ReachLevel => Some((
+            WOTLK_REACH_LEVEL_CRITERION_ID,
+            CriteriaProgressModeLikeCpp::Highest,
+            WOTLK_LEVEL_ACHIEVEMENTS_LIKE_CPP,
+        )),
+        CriteriaTypeLikeCpp::CompleteQuestsCount => Some((
+            WOTLK_QUEST_COUNT_CRITERION_ID,
+            CriteriaProgressModeLikeCpp::Highest,
+            WOTLK_QUEST_COUNT_ACHIEVEMENTS_LIKE_CPP,
+        )),
+        CriteriaTypeLikeCpp::EarnHonorableKill => Some((
+            WOTLK_HONORABLE_KILLS_CRITERION_ID,
+            CriteriaProgressModeLikeCpp::Accumulate,
+            WOTLK_HONORABLE_KILL_ACHIEVEMENTS_LIKE_CPP,
+        )),
+        CriteriaTypeLikeCpp::TotalExaltedFactions => Some((
+            WOTLK_EXALTED_FACTIONS_CRITERION_ID,
+            CriteriaProgressModeLikeCpp::Highest,
+            WOTLK_EXALTED_FACTION_ACHIEVEMENTS_LIKE_CPP,
+        )),
+        _ => None,
+    }
+}
+
+impl HubRef<'_> {
+    /// C++ `AchievementMgr::SendAllData` (`AchievementMgr.cpp`): serializes EVERY
+    /// earned achievement and criteria progress row on the canonical Player into
+    /// `SMSG_ALL_ACHIEVEMENT_DATA`.
+    pub fn all_achievement_login_data_like_cpp(&self) -> AllAchievementData {
+        let Some(guid) = self.core.player_guid() else {
+            return AllAchievementData::default();
+        };
+        let offset = self.core.account_state.timezone_offset_minutes;
+        let realm = self.core.virtual_realm_address();
+        self.core
+            .with_owned_player_like_cpp(|player| {
+                let state = player.gameplay_state();
+                let earned = state
+                    .achievements
+                    .iter()
+                    .filter_map(|row| {
+                        Some(EarnedAchievement {
+                            id: row.achievement_id,
+                            owner: guid,
+                            packed_date: pack_session_wow_time(row.completed_at? as i64, offset),
+                            realm,
+                        })
+                    })
+                    .collect();
+                let progress = state
+                    .achievement_criteria
+                    .iter()
+                    .filter_map(|row| {
+                        Some(AchievementProgress {
+                            id: row.criteria_id,
+                            player: guid,
+                            quantity: row.counter,
+                            packed_date: pack_session_wow_time(row.completed_at? as i64, offset),
+                        })
+                    })
+                    .collect();
+                AllAchievementData { earned, progress }
+            })
+            .unwrap_or_default()
+    }
+
+    /// C++ `AchievementMgr::UpdateCriteria` (`AchievementMgr.cpp`): evaluates a
+    /// criteria progress update against canonical Player state, emits
+    /// `CriteriaUpdate` and `AchievementEarned` packets, and broadcasts awards
+    /// to nearby visible players.
+    pub fn update_achievement_criteria_like_cpp(
+        &self,
+        criteria_type: CriteriaTypeLikeCpp,
+        value: u64,
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        if !self.can_earn_loot_money_criteria() || value == 0 {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        }
+        let Some((criteria_id, mode, rules)) =
+            builtin_wotlk_rules_for_criteria_type_like_cpp(criteria_type)
+        else {
+            return AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        };
+        self.apply_criteria_progress_and_rules_like_cpp(criteria_id, value, mode, rules)
+    }
+
+    /// Apply a criteria counter update against an arbitrary slice of threshold rules
+    /// (`CriteriaHandler::SetCriteriaProgress` + `AchievementMgr::CompletedAchievement`).
+    pub fn apply_criteria_progress_and_rules_like_cpp(
+        &self,
+        criteria_id: u32,
+        value: u64,
+        mode: CriteriaProgressModeLikeCpp,
+        rules: &[AchievementThresholdRuleLikeCpp],
+    ) -> AchievementCriteriaUpdateOutcomeLikeCpp {
+        let mut outcome = AchievementCriteriaUpdateOutcomeLikeCpp::default();
+        if !self.can_earn_loot_money_criteria() || criteria_id == 0 {
+            return outcome;
+        }
+        let Some(guid) = self.core.player_guid() else {
+            return outcome;
+        };
+        let now_secs = unix_now().max(0) as u64;
+        let Some((new_counter, newly_earned)) =
+            self.core.with_owned_player_mut_like_cpp(|player| {
+                let state = player.gameplay_state_mut();
+                let current = state
+                    .achievement_criteria
+                    .iter()
+                    .find(|row| row.criteria_id == criteria_id)
+                    .map(|row| row.counter)
+                    .unwrap_or(0);
+                let next_opt = compute_next_criteria_counter_like_cpp(current, value, mode);
+                let effective_counter = next_opt.unwrap_or(current);
+                if let Some(next) = next_opt {
+                    if let Some(existing) = state
+                        .achievement_criteria
+                        .iter_mut()
+                        .find(|row| row.criteria_id == criteria_id)
+                    {
+                        existing.counter = next;
+                        existing.completed_at = Some(now_secs);
+                    } else {
+                        state
+                            .achievement_criteria
+                            .push(PlayerAchievementCriteriaRecord {
+                                criteria_id,
+                                counter: next,
+                                completed_at: Some(now_secs),
+                            });
+                    }
+                }
+                let mut earned = Vec::new();
+                for rule in rules {
+                    if rule.criteria_id != criteria_id || effective_counter < rule.required_count {
+                        continue;
+                    }
+                    if !state
+                        .achievements
+                        .iter()
+                        .any(|row| row.achievement_id == rule.achievement_id)
+                    {
+                        state.achievements.push(PlayerAchievementRecord {
+                            achievement_id: rule.achievement_id,
+                            completed_at: Some(now_secs),
+                        });
+                        earned.push(rule.achievement_id);
+                    }
+                }
+                (next_opt, earned)
+            })
+        else {
+            return outcome;
+        };
+
+        let offset = self.core.account_state.timezone_offset_minutes;
+        let packed_date = pack_session_wow_time(now_secs as i64, offset);
+
+        if let Some(counter) = new_counter {
+            self.core.send_packet(&CriteriaUpdate(AchievementProgress {
+                id: criteria_id,
+                player: guid,
+                quantity: counter,
+                packed_date,
+            }));
+            outcome.criteria_updated.push((criteria_id, counter));
+        }
+
+        let realm = self.core.virtual_realm_address();
+        for achievement_id in newly_earned {
+            let award = EarnedAchievement {
+                id: achievement_id,
+                packed_date,
+                owner: guid,
+                realm,
+            };
+            self.core.send_packet(&AchievementEarned(award));
+            self.broadcast_achievement_award_like_cpp(guid, award, now_secs);
+            outcome.achievements_earned.push(achievement_id);
+        }
+
+        outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn criteria_progress_modes_match_cpp_semantics() {
+        assert_eq!(
+            compute_next_criteria_counter_like_cpp(10, 10, CriteriaProgressModeLikeCpp::Set),
+            None
+        );
+        assert_eq!(
+            compute_next_criteria_counter_like_cpp(10, 25, CriteriaProgressModeLikeCpp::Set),
+            Some(25)
+        );
+        assert_eq!(
+            compute_next_criteria_counter_like_cpp(10, 5, CriteriaProgressModeLikeCpp::Accumulate),
+            Some(15)
+        );
+        assert_eq!(
+            compute_next_criteria_counter_like_cpp(20, 10, CriteriaProgressModeLikeCpp::Highest),
+            None
+        );
+        assert_eq!(
+            compute_next_criteria_counter_like_cpp(20, 30, CriteriaProgressModeLikeCpp::Highest),
+            Some(30)
+        );
+    }
+
+    #[test]
+    fn builtin_wotlk_rules_cover_level_quests_hks_and_exalted() {
+        let (crit_lvl, mode_lvl, lvl_rules) =
+            builtin_wotlk_rules_for_criteria_type_like_cpp(CriteriaTypeLikeCpp::ReachLevel)
+                .unwrap();
+        assert_eq!(crit_lvl, WOTLK_REACH_LEVEL_CRITERION_ID);
+        assert_eq!(mode_lvl, CriteriaProgressModeLikeCpp::Highest);
+        assert_eq!(lvl_rules.len(), 8);
+        assert_eq!(lvl_rules.first().unwrap().achievement_id, 6);
+        assert_eq!(lvl_rules.last().unwrap().achievement_id, 13);
+
+        let (_, mode_hk, hk_rules) =
+            builtin_wotlk_rules_for_criteria_type_like_cpp(CriteriaTypeLikeCpp::EarnHonorableKill)
+                .unwrap();
+        assert_eq!(mode_hk, CriteriaProgressModeLikeCpp::Accumulate);
+        assert_eq!(hk_rules.first().unwrap().achievement_id, 238);
+        assert_eq!(hk_rules.last().unwrap().required_count, 100_000);
+    }
+}
