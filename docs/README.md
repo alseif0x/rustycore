@@ -14,14 +14,14 @@ Use this page to find the maintained source for a question. Base-server behavior
 
 ## Architecture and modules
 
-On the architecture track, `#133`, `#578`, `#585`–`#589`, `#1241`, `#1263`, and `#1355`/`#1356` are closed in their bounded scopes. The active technical gate is **`#584` (remaining core & C4 splits) → `#583` (native/Wasm module product) → `#153` (independent audit)**.
+On the architecture track, `#133`, `#578`, `#584`, `#583`, `#153`, `#585`–`#589`, `#1241`, `#1263`, and `#1355`/`#1356` are closed. See [audit-153-terminal-report.md](architecture/audit-153-terminal-report.md) for the `#153` terminal audit disposition.
 
 | Question | Maintained source |
 | --- | --- |
 | What are the workspace layers, naming, and code-placement conventions? | [structure-and-conventions.md](architecture/structure-and-conventions.md) |
 | What are the dependency allowlists, guardrails, and baseline owners? | [ownership-and-boundaries.md](architecture/ownership-and-boundaries.md) |
 | What are the physical file-size budgets and exception rules? | [module-design-guidelines.md](architecture/module-design-guidelines.md) |
-| What remains in `#584 → #583 → #153`? | [refactor-completion-plan.md](architecture/refactor-completion-plan.md) |
+| What was audited and accepted at `#153` terminal closure? | [audit-153-terminal-report.md](architecture/audit-153-terminal-report.md) and [refactor-completion-plan.md](architecture/refactor-completion-plan.md) |
 | Which oversized files still owe a `#584:C4` physical split? | [c4-physical-split-plan.md](architecture/c4-physical-split-plan.md) |
 | What is the approved selective-`hecs` and native/Wasm module spec? | [modularity-and-ecs-plan.md](architecture/modularity-and-ecs-plan.md) |
 | How do I author, compose, and migrate trusted linked modules? | [modules.md](architecture/modules.md) |

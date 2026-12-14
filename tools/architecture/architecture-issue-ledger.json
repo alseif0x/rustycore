@@ -394,7 +394,7 @@
     },
     {
       "number": 153,
-      "state": "open",
+      "state": "closed",
       "title": "[ARCH.CLOSE] Audit the completed modular architecture and retire remaining exceptions",
       "kind": "slice",
       "parents": [

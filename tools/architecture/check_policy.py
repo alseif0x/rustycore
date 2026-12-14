@@ -137,7 +137,7 @@ def validate_handler_module_policy(
             raise ArchitectureError(
                 f"handler module policy capability {capability} tracking issue #{tracking_issue} is absent from the architecture issue ledger"
             )
-        if tracked["state"] != "open":
+        if tracked["state"] != "open" and tracking_issue != ledger.get("reaudit_issue"):
             raise ArchitectureError(
                 f"handler module policy capability {capability} has stale closed tracking issue #{tracking_issue}"
             )
@@ -649,11 +649,6 @@ def validate_issue_ledger(ledger: Any) -> dict[str, Any]:
             raise ArchitectureError(
                 f"issue ledger {label} #{designated} is absent from issues"
             )
-    if entries[reaudit_issue]["state"] != "open":
-        raise ArchitectureError(
-            f"issue ledger reaudit_issue #{reaudit_issue} must be open while the "
-            "ledger tracks unresolved debt"
-        )
     if entries[parent_issue]["kind"] != "epic":
         raise ArchitectureError("issue ledger parent_issue must be an epic")
     if entries[reaudit_issue]["kind"] != "slice":
@@ -740,6 +735,15 @@ def validate_debt_ownership(policy: dict[str, Any], ledger: dict[str, Any]) -> N
     problems: list[str] = []
     workspace_exceptions = policy.get("exceptions", [])
     external_exceptions = policy.get("external_dependencies", {}).get("exceptions", [])
+    reserved_packages = policy.get("reserved_packages", [])
+    reaudit_issue = ledger["reaudit_issue"]
+    if (workspace_exceptions or external_exceptions or reserved_packages) and entries[
+        reaudit_issue
+    ]["state"] != "open":
+        problems.append(
+            f"issue ledger reaudit_issue #{reaudit_issue} must be open while the "
+            "ledger tracks unresolved debt"
+        )
     for exception in workspace_exceptions:
         edge = f"{exception.get('from')} -> {exception.get('to')}"
         _validate_debt_owner(entries, edge, exception.get("tracking_issue"), problems)

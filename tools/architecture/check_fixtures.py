@@ -653,20 +653,58 @@ def run_fixture_self_tests(policy: dict[str, Any]) -> None:
             "narrowed workspace default-members fail-closed self-test failed"
         )
 
-    # #140 retired the wow-network exceptions and #584 retired wow-instances ->
-    # wow-data. Any live issue-linked debt edge exercises the same path.
-    exception_edge = ("wow-data", "wow-entities")
-    if classify_edge(policy, *exception_edge)[0] != "exception":
+    # Exercise exception classification on a synthetic policy clone so the
+    # classifier remains tested even after #153 retires all live baseline exceptions.
+    synthetic_exception_policy = validate_policy(
+        {
+            "schema_version": 2,
+            "categories": {
+                "foundation": ["fixture-core"],
+                "application": ["fixture-world"],
+            },
+            "allowed_category_dependencies": {
+                "foundation": ["foundation"],
+                "application": ["foundation", "application"],
+            },
+            "restricted_packages": {},
+            "exceptions": [
+                {
+                    "from": "fixture-core",
+                    "to": "fixture-world",
+                    "tracking_issue": 153,
+                    "reason": "Synthetic workspace exception used to test exception classification.",
+                }
+            ],
+            "external_dependencies": {
+                "canonical_registry_source": CRATES_IO_SOURCE,
+                "protected_categories": ["foundation"],
+                "protected_packages": [],
+                "allowed": {
+                    "fixture-core": {"normal": [], "build": []},
+                },
+                "exceptions": [
+                    {
+                        "from": "fixture-core",
+                        "to": "tokio",
+                        "kind": "normal",
+                        "tracking_issue": 153,
+                        "reason": "Synthetic external exception used to test exception classification.",
+                    }
+                ],
+            },
+        }
+    )
+    if classify_edge(synthetic_exception_policy, "fixture-core", "fixture-world")[0] != "exception":
         raise ArchitectureError("baseline exception classification self-test failed")
 
-    external_exception_edge = (
-        "wow-loot",
-        "tokio",
-        CRATES_IO_SOURCE,
-        "normal",
-    )
     if (
-        classify_external_dependency(policy, *external_exception_edge)[0]
+        classify_external_dependency(
+            synthetic_exception_policy,
+            "fixture-core",
+            "tokio",
+            CRATES_IO_SOURCE,
+            "normal",
+        )[0]
         != "exception"
     ):
         raise ArchitectureError(
