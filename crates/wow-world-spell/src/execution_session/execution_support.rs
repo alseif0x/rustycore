@@ -138,6 +138,15 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
+            | effect_types::SPELL_EFFECT_DISPEL_MECHANIC
+            | effect_types::SPELL_EFFECT_DESTROY_ALL_TOTEMS
+            | effect_types::SPELL_EFFECT_PLAY_SOUND
+            | effect_types::SPELL_EFFECT_PLAY_MUSIC
+            | effect_types::SPELL_EFFECT_DISCOVER_TAXI
+            | effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT
+            | effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT
+            | effect_types::SPELL_EFFECT_REMOVE_AURA
+            | effect_types::SPELL_EFFECT_DAMAGE_FROM_MAX_HEALTH_PCT
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
             | effect_types::SPELL_EFFECT_CHARGE

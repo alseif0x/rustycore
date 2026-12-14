@@ -82,6 +82,7 @@ mod selected_cast_visual;
 mod selected_creation;
 mod selected_effects;
 mod target_resolution;
+mod wotlk_effects;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {

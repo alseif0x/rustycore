@@ -725,6 +725,88 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     .await;
                 }
             }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DISPEL_MECHANIC => {
+                super::wotlk_effects::apply_dispel_mechanic_effect_like_cpp(
+                    host,
+                    direct_effect_misc_value_1,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DESTROY_ALL_TOTEMS => {
+                super::wotlk_effects::apply_destroy_all_totems_effect_like_cpp(
+                    host,
+                    caster_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PLAY_SOUND => {
+                super::wotlk_effects::apply_play_sound_effect_like_cpp(
+                    host,
+                    direct_effect_misc_value_1,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_PLAY_MUSIC => {
+                super::wotlk_effects::apply_play_music_effect_like_cpp(
+                    host,
+                    direct_effect_misc_value_1,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DISCOVER_TAXI => {
+                super::wotlk_effects::apply_discover_taxi_effect_like_cpp(
+                    host,
+                    direct_effect_misc_value_1,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_TALENT_SPEC_COUNT => {
+                super::wotlk_effects::apply_talent_spec_count_effect_like_cpp(
+                    host,
+                    direct_effect_base_points,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT => {
+                super::wotlk_effects::apply_talent_spec_select_effect_like_cpp(
+                    host,
+                    direct_effect_misc_value_1,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_REMOVE_AURA => {
+                super::wotlk_effects::apply_remove_aura_effect_like_cpp(
+                    host,
+                    direct_effect_trigger_spell,
+                    direct_effect_misc_value_1,
+                    target_guid,
+                    player_guid,
+                );
+            }
+            x if x == wow_data::spell::spell_effect_types::SPELL_EFFECT_DAMAGE_FROM_MAX_HEALTH_PCT =>
+            {
+                let dmg = super::wotlk_effects::apply_damage_from_max_health_pct_like_cpp(
+                    host,
+                    creature_spawn_catalogs,
+                    item_guid_generator,
+                    spell_id,
+                    direct_effect_base_points,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                    cast_id,
+                    spell_visual_id,
+                )
+                .await?;
+                proc_damage_dealt = proc_damage_dealt.saturating_add(dmg);
+            }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
                 direct_effect_type,

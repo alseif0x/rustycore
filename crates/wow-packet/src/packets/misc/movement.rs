@@ -294,6 +294,21 @@ impl ServerPacket for PlaySound {
     }
 }
 
+/// C++ `WorldPackets::Misc::PlayMusic` (`MiscPackets.cpp:403-408`,
+/// `SMSG_PLAY_MUSIC = 0x276D`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayMusic {
+    pub sound_kit_id: u32,
+}
+
+impl ServerPacket for PlayMusic {
+    const OPCODE: ServerOpcodes = ServerOpcodes::PlayMusic;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_uint32(self.sound_kit_id);
+    }
+}
+
 /// C++ `WorldPackets::Misc::PlayObjectSound` (`MiscPackets.cpp:498-507`,
 /// `SMSG_PLAY_OBJECT_SOUND = 0x276E`).
 #[derive(Debug, Clone, PartialEq)]
