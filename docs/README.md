@@ -7,7 +7,7 @@ Use this page to find the maintained source for a question. Base-server behavior
 | Question | Maintained source |
 | --- | --- |
 | What is integrated, verified, or open on `3.4.3`? | [STATE.md](migration/STATE.md) |
-| What is the execution order and Part 1 / Part 2 coverage map? | [PORT_PLAN.md](migration/PORT_PLAN.md) and [GitHub #49](https://github.com/alseif0x/rustycore/issues/49) |
+| What is the execution order and Part 1 / Part 2 coverage map? | [PORT_PLAN.md](migration/PORT_PLAN.md), [part2-inventory.md](migration/part2-inventory.md), and [GitHub #49](https://github.com/alseif0x/rustycore/issues/49) |
 | What open defects or discrepancies exist in shipped code? | [EXISTING-CODE-DEFECTS.md](migration/EXISTING-CODE-DEFECTS.md) |
 | What is the frozen `Player` lifecycle persistence contract? | [player-lifecycle-persistence-contract.md](migration/player-lifecycle-persistence-contract.md) |
 | What is the recoverable battle-pet trainer purchase contract? | [battlepets.md](migration/battlepets.md) |
