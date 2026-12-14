@@ -2,7 +2,7 @@
  * Reference C Core Wasm guest implementing RustyCore Module ABI v1 (#583 M4).
  *
  * Build with clang/wasm-ld:
- *   clang --target=wasm32-unknown-unknown -O2 -nostdlib \
+ *   clang --target=wasm32-unknown-unknown -O2 -nostdlib -ffreestanding \
  *     -Wl,--no-entry -Wl,--export-all -I../include \
  *     -o c_xp_policy_guest.wasm c_xp_policy_guest.c
  */

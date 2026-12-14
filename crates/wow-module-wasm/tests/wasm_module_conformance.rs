@@ -115,20 +115,63 @@ fn compile_rust_wasm_guest() -> Vec<u8> {
     bytes
 }
 
+fn compile_c_wasm_guest_if_clang_available() -> Option<Vec<u8>> {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let src = manifest_dir.join("guests/c_xp_policy_guest.c");
+    let include_dir = manifest_dir.join("include");
+    let out =
+        std::env::temp_dir().join(format!("rustycore_c_xp_guest_{}.wasm", std::process::id()));
+    let output = Command::new("clang")
+        .args([
+            "--target=wasm32-unknown-unknown",
+            "-O2",
+            "-nostdlib",
+            "-ffreestanding",
+            "-Wl,--no-entry",
+            "-Wl,--export-all",
+            "-I",
+        ])
+        .arg(&include_dir)
+        .arg("-o")
+        .arg(&out)
+        .arg(&src)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr.contains("wasm-ld") || stderr.contains("unable to execute command") {
+            return None;
+        }
+        panic!(
+            "clang wasm32-unknown-unknown build failed (status={}): {}",
+            output.status, stderr
+        );
+    }
+    let bytes = std::fs::read(&out).expect("read compiled C wasm guest");
+    let _ = std::fs::remove_file(&out);
+    assert!(
+        bytes.starts_with(b"\0asm"),
+        "compiled C guest must emit binary Core Wasm"
+    );
+    Some(bytes)
+}
+
 #[test]
 fn mixed_native_rust_wasm_and_c_wasm_compose_deterministically_with_state() {
     let rust_wasm = compile_rust_wasm_guest();
+    let c_wasm_bytes = compile_c_wasm_guest_if_clang_available()
+        .unwrap_or_else(|| C_ABI_GUEST_WAT.as_bytes().to_vec());
 
     let mut registry = ModuleRegistry::new();
     let runtime = Arc::clone(registry.runtime());
 
     // Register in non-sorted order to prove deterministic ModuleId composition:
     // 1. mod.a_rust_wasm (Rust wasm32): MultiplyPercent(150) -> 200 * 150% = 300
-    // 2. mod.b_c_wasm (C ABI wasm): FlatBonus(+25) -> 325
+    // 2. mod.b_c_wasm (C ABI wasm, compiled directly via clang when present): FlatBonus(+25) -> 325
     // 3. mod.c_native (Native Rust): FlatBonus(+10) -> 335
     WasmLoadedModule::load(
         desc("mod.b_c_wasm", 0),
-        C_ABI_GUEST_WAT.as_bytes(),
+        &c_wasm_bytes,
         Arc::clone(&runtime),
         WasmExecutionLimits::default(),
     )
@@ -593,4 +636,74 @@ fn wasm_artifact_upgrade_v1_to_v2_and_portability_gate() {
         ),
         Err(StatePortabilityError::IncompatibleStateVersion { .. })
     ));
+}
+
+#[test]
+fn clang_compiled_c_wasm_guest_matches_abi_v1_contract() {
+    let Some(c_wasm) = compile_c_wasm_guest_if_clang_available() else {
+        eprintln!(
+            "skipping direct clang C-to-wasm32 parity check: clang/wasm-ld not installed on host"
+        );
+        return;
+    };
+
+    let mut registry = ModuleRegistry::new();
+    let runtime = Arc::clone(registry.runtime());
+    WasmLoadedModule::load(
+        desc("mod.clang_c_guest", 0),
+        &c_wasm,
+        Arc::clone(&runtime),
+        WasmExecutionLimits::default(),
+    )
+    .expect("clang-compiled C guest must satisfy Core Wasm ABI v1")
+    .register_into(&mut registry)
+    .expect("register clang-compiled C guest");
+
+    let xp_res = registry
+        .dispatch_xp_gain_policy(&XpGainSnapshot {
+            player_guid: ObjectGuid::create_player(1, 42),
+            level: 20,
+            base_xp: 200,
+            source: XpGainSource::Kill,
+        })
+        .expect("dispatch_xp_gain_policy on clang-compiled C guest");
+    assert_eq!(xp_res.final_xp, 225);
+
+    let login = PlayerLoginSnapshot {
+        guid: ObjectGuid::create_player(1, 42),
+        name: "ClangGuestTester".to_owned(),
+        race: 1,
+        class: 1,
+        level: 20,
+        map_id: 0,
+        first_login: true,
+    };
+    let batch1 = registry.dispatch_player_login(&login).unwrap();
+    let messages1: Vec<&str> = batch1
+        .iter()
+        .map(|(_, eff)| match eff {
+            NotificationEffect::SendSystemMessageSelf { text } => text.as_str(),
+        })
+        .collect();
+    assert_eq!(messages1, vec!["Welcome from C Wasm guest!"]);
+
+    let batch2 = registry.dispatch_player_login(&login).unwrap();
+    let messages2: Vec<&str> = batch2
+        .iter()
+        .map(|(_, eff)| match eff {
+            NotificationEffect::SendSystemMessageSelf { text } => text.as_str(),
+        })
+        .collect();
+    assert_eq!(messages2, vec!["Welcome from C Wasm guest!"]);
+
+    let stored = runtime.get_state(
+        &ModuleId::new("mod.clang_c_guest").unwrap(),
+        &StateScope::Character(42),
+        &StateKey::new("login.count").unwrap(),
+    );
+    assert_eq!(stored, Ok(Some(StateValue::U64(2))));
+    eprintln!(
+        "verified direct clang C-to-wasm32 guest ({} bytes): xp=225, login.count=2",
+        c_wasm.len()
+    );
 }
