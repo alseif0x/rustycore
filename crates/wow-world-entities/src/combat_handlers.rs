@@ -25,7 +25,7 @@ use wow_world_core::session::HubMut;
 
 /// Borrowed inputs of one combat handler invocation.
 pub struct CombatHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
 }
 
 impl<'a> CombatHandlerCxLikeCpp<'a> {
@@ -128,7 +128,111 @@ where
     Box::pin(async move { session.handle_attack_swing(pkt).await })
 }
 
-/// Registers the combat handlers on the packet registry.
+fn handle_pet_action_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_action(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_stop_attack_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_stop_attack(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_set_action_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_set_action(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_abandon_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_abandon(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_spell_autocast_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_spell_autocast(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_rename_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_rename(pkt)
+            .await;
+    })
+}
+
+fn handle_pet_cast_spell_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_pet_cast_spell(pkt)
+            .await;
+    })
+}
+
+fn handle_request_pet_info_thunk<'a, S: CombatHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session
+            .combat_handler_cx_like_cpp(catalogs)
+            .handle_request_pet_info(pkt)
+            .await;
+    })
+}
+
+/// Registers the combat and pet-control handlers on the packet registry.
 pub fn register_combat_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
 ) -> Result<(), DuplicateHandlerRegistrationLikeCpp>
@@ -156,6 +260,62 @@ where
         processing: PacketProcessing::Inplace,
         handler_name: "handle_attack_swing",
         handler: handle_attack_swing_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetCastSpell,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_pet_cast_spell",
+        handler: handle_pet_cast_spell_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetSetAction,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pet_set_action",
+        handler: handle_pet_set_action_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetAction,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pet_action",
+        handler: handle_pet_action_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetStopAttack,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_pet_stop_attack",
+        handler: handle_pet_stop_attack_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetAbandon,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pet_abandon",
+        handler: handle_pet_abandon_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetSpellAutocast,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::Inplace,
+        handler_name: "handle_pet_spell_autocast",
+        handler: handle_pet_spell_autocast_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::RequestPetInfo,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_request_pet_info",
+        handler: handle_request_pet_info_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PetRename,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pet_rename",
+        handler: handle_pet_rename_thunk::<S, C>,
     })?;
     Ok(())
 }

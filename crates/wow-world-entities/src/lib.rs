@@ -48,6 +48,7 @@ mod gameobject_use_support;
 mod gameobject_use_types;
 mod melee_publication;
 mod module_hooks;
+mod pet_ops;
 mod movement_acks;
 mod movement_handlers;
 mod movement_host;
