@@ -20,6 +20,7 @@ mod creation;
 mod customize;
 mod declined_names;
 mod enumeration;
+mod lobby_services;
 mod login;
 mod rename;
 mod undelete;

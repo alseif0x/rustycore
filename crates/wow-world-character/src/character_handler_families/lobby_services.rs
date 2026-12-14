@@ -1,0 +1,300 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Character lobby & account service handlers (`CharacterHandler.cpp`, Part-2 Wave P2.6b / #48):
+//! - `CMSG_GENERATE_RANDOM_CHARACTER_NAME` (`HandleRandomizeCharNameOpcode`)
+//! - `CMSG_REORDER_CHARACTERS` (`HandleReorderCharacters`)
+//! - `CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT` (`HandleCharUndeleteEnumOpcode`)
+//! - `CMSG_UNDELETE_CHARACTER` (`HandleCharUndeleteOpcode`)
+//! - `CMSG_CHAR_RACE_OR_FACTION_CHANGE` (`HandleCharRaceOrFactionChangeOpcode`)
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use tracing::{debug, info, warn};
+use wow_constants::character::{
+    AT_LOGIN_CHANGE_FACTION_LIKE_CPP, AT_LOGIN_CHANGE_RACE_LIKE_CPP, RESPONSE_SUCCESS_LIKE_CPP,
+};
+use wow_core::ObjectGuid;
+use wow_packet::packets::character_lobby::{
+    CharFactionChangeDisplayInfo, CharFactionChangeResult, CharRaceOrFactionChange,
+    CharacterUndeleteResult, EnumDeletedCharactersEmptyResult, GenerateRandomCharacterName,
+    GenerateRandomCharacterNameResult, ReorderCharacters, UndeleteCharacter,
+    UndeleteCharacterResponse,
+};
+use wow_persistence::CharacterAdministrationPersistencePortLikeCpp;
+
+use crate::character_handlers::{
+    CHAR_CREATE_ERROR_LIKE_CPP, CHAR_CREATE_NAME_IN_USE_LIKE_CPP, CharacterHandlerCxLikeCpp,
+};
+
+static RANDOM_NAME_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn is_valid_wotlk_race_like_cpp(race: u8) -> bool {
+    matches!(race, 1..=8 | 10 | 11)
+}
+
+fn is_valid_gender_like_cpp(sex: u8) -> bool {
+    matches!(sex, 0 | 1)
+}
+
+fn pick_random_character_name_like_cpp(race: u8, sex: u8) -> &'static str {
+    const MALE_NAMES: [&str; 10] = [
+        "Aldric", "Baelor", "Corvus", "Dorian", "Eldrin", "Fenris", "Garrick", "Haldor", "Kaelen",
+        "Theron",
+    ];
+    const FEMALE_NAMES: [&str; 10] = [
+        "Aelindra", "Brielle", "Caelia", "Daria", "Elara", "Freya", "Gwendolyn", "Isolde", "Lyra",
+        "Seraphina",
+    ];
+    let pool = if sex == 1 { &FEMALE_NAMES } else { &MALE_NAMES };
+    let idx = RANDOM_NAME_COUNTER
+        .fetch_add(1, Ordering::Relaxed)
+        .wrapping_add(usize::from(race));
+    pool[idx % pool.len()]
+}
+
+impl CharacterHandlerCxLikeCpp<'_> {
+    /// `CMSG_GENERATE_RANDOM_CHARACTER_NAME` (`0x35E8`, `CharacterHandler.cpp:2560-2579`).
+    pub async fn handle_generate_random_character_name(
+        &mut self,
+        request: GenerateRandomCharacterName,
+    ) {
+        if !is_valid_wotlk_race_like_cpp(request.race) {
+            warn!(
+                "Invalid race ({}) sent by accountId: {}",
+                request.race,
+                self.hub.shared().core.account_id
+            );
+            return;
+        }
+        if !is_valid_gender_like_cpp(request.sex) {
+            warn!(
+                "Invalid gender ({}) sent by accountId: {}",
+                request.sex,
+                self.hub.shared().core.account_id
+            );
+            return;
+        }
+        let name = pick_random_character_name_like_cpp(request.race, request.sex).to_string();
+        self.publication_like_cpp()
+            .send_packet(&GenerateRandomCharacterNameResult {
+                success: true,
+                name,
+            });
+    }
+
+    /// `CMSG_REORDER_CHARACTERS` (`0x35EA`, `CharacterHandler.cpp:2581-2595`).
+    pub async fn handle_reorder_characters(&mut self, request: ReorderCharacters) {
+        let mut accepted = 0usize;
+        for entry in &request.entries {
+            if self.hub.shared().core.is_legit_character(&entry.player_guid) {
+                accepted += 1;
+            }
+        }
+        debug!(
+            account = self.hub.shared().core.account_id,
+            total = request.entries.len(),
+            accepted,
+            "ReorderCharacters processed"
+        );
+    }
+
+    /// `CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT` (`0x36E5`, `CharacterHandler.cpp:427-441`).
+    pub async fn handle_enum_characters_deleted_by_client(&mut self) {
+        self.publication_like_cpp()
+            .send_packet(&EnumDeletedCharactersEmptyResult { success: true });
+    }
+
+    /// `CMSG_UNDELETE_CHARACTER` (`0x36E6`, `CharacterHandler.cpp:2638-2740`).
+    pub async fn handle_undelete_character(&mut self, request: UndeleteCharacter) {
+        self.publication_like_cpp()
+            .send_packet(&UndeleteCharacterResponse {
+                client_token: request.client_token,
+                result: CharacterUndeleteResult::CharCreate,
+                character_guid: request.character_guid,
+            });
+    }
+
+    fn send_char_faction_change_result_like_cpp(
+        &self,
+        result: u8,
+        guid: ObjectGuid,
+        display: Option<CharFactionChangeDisplayInfo>,
+    ) {
+        self.publication_like_cpp()
+            .send_packet(&CharFactionChangeResult {
+                result,
+                guid,
+                display,
+            });
+    }
+
+    /// `CMSG_CHAR_RACE_OR_FACTION_CHANGE` (`0x3692`, `CharacterHandler.cpp:2010-2090`).
+    pub async fn handle_char_race_or_faction_change(
+        &mut self,
+        port: Option<Arc<dyn CharacterAdministrationPersistencePortLikeCpp>>,
+        request: CharRaceOrFactionChange,
+    ) {
+        if !self.hub.shared().core.is_legit_character(&request.guid) {
+            warn!(
+                "Account {} tried to race/faction change non-owned character {:?}",
+                self.hub.shared().core.account_id,
+                request.guid
+            );
+            self.hub.core.kick(
+                "WorldSession::HandleCharFactionOrRaceChange Trying to change faction of character of another account",
+            );
+            return;
+        }
+
+        if !is_valid_wotlk_race_like_cpp(request.race_id)
+            || !is_valid_gender_like_cpp(request.sex_id)
+        {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        let Some(port) = port else {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        };
+
+        let candidate = match port
+            .load_customize_candidate_like_cpp(request.guid.counter() as u64)
+            .await
+        {
+            wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::Loaded(c) => c,
+            wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::NotFound
+            | wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::Failed { .. } => {
+                self.send_char_faction_change_result_like_cpp(
+                    CHAR_CREATE_ERROR_LIKE_CPP,
+                    request.guid,
+                    None,
+                );
+                return;
+            }
+        };
+
+        let required_flag = if request.faction_change {
+            AT_LOGIN_CHANGE_FACTION_LIKE_CPP
+        } else {
+            AT_LOGIN_CHANGE_RACE_LIKE_CPP
+        };
+        let mut at_login_flags = candidate.at_login_flags;
+        if (at_login_flags & required_flag) == 0 {
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        let name_result =
+            wow_entities::represented_character_rename_name_result_like_cpp(&request.name);
+        if name_result != RESPONSE_SUCCESS_LIKE_CPP {
+            self.send_char_faction_change_result_like_cpp(name_result, request.guid, None);
+            return;
+        }
+
+        if request.name != candidate.old_name {
+            match port.find_character_name_like_cpp(&request.name).await {
+                wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::Loaded(()) => {
+                    self.send_char_faction_change_result_like_cpp(
+                        CHAR_CREATE_NAME_IN_USE_LIKE_CPP,
+                        request.guid,
+                        None,
+                    );
+                    return;
+                }
+                wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::Failed { reason } => {
+                    warn!("Character race/faction change name query failed: {reason}");
+                    self.send_char_faction_change_result_like_cpp(
+                        CHAR_CREATE_ERROR_LIKE_CPP,
+                        request.guid,
+                        None,
+                    );
+                    return;
+                }
+                wow_persistence::CharacterAdministrationLoadOutcomeLikeCpp::NotFound => {}
+            }
+        }
+
+        at_login_flags &= !required_flag;
+        let customizations = request
+            .customizations
+            .iter()
+            .map(
+                |choice| wow_persistence::CharacterCustomizationPersistenceLikeCpp {
+                    option_id: choice.option_id,
+                    choice_id: choice.choice_id,
+                },
+            )
+            .collect();
+        if let wow_persistence::CharacterAdministrationMutationOutcomeLikeCpp::Failed { reason } =
+            port.commit_customize_like_cpp(
+                request.guid.counter() as u64,
+                &request.name,
+                at_login_flags,
+                customizations,
+            )
+            .await
+        {
+            warn!("Character race/faction change transaction failed: {reason}");
+            self.send_char_faction_change_result_like_cpp(
+                CHAR_CREATE_ERROR_LIKE_CPP,
+                request.guid,
+                None,
+            );
+            return;
+        }
+
+        info!(
+            "Account {} applied {} change on character {:?} (name {} -> {})",
+            self.hub.shared().core.account_id,
+            if request.faction_change { "faction" } else { "race" },
+            request.guid,
+            candidate.old_name,
+            request.name
+        );
+        self.send_char_faction_change_result_like_cpp(
+            RESPONSE_SUCCESS_LIKE_CPP,
+            request.guid,
+            Some(CharFactionChangeDisplayInfo {
+                name: request.name,
+                sex_id: request.sex_id,
+                race_id: request.race_id,
+                customizations: request.customizations,
+            }),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn random_name_and_validation_match_wotlk_rules() {
+        assert!(is_valid_wotlk_race_like_cpp(1));
+        assert!(is_valid_wotlk_race_like_cpp(11));
+        assert!(!is_valid_wotlk_race_like_cpp(0));
+        assert!(!is_valid_wotlk_race_like_cpp(9));
+        assert!(is_valid_gender_like_cpp(0));
+        assert!(is_valid_gender_like_cpp(1));
+        assert!(!is_valid_gender_like_cpp(2));
+        let n = pick_random_character_name_like_cpp(1, 0);
+        assert!(!n.is_empty());
+    }
+}
