@@ -78,7 +78,7 @@ pub struct DungeonScoreSummary {
 }
 
 impl DungeonScoreSummary {
-    pub(super) fn write(&self, w: &mut WorldPacket) {
+    pub(crate) fn write(&self, w: &mut WorldPacket) {
         w.write_float(self.overall_score_current_season);
         w.write_float(self.ladder_score_current_season);
         w.write_uint32(self.runs.len() as u32);
