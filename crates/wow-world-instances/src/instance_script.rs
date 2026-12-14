@@ -1,0 +1,474 @@
+// Copyright (c) 2026 alseif0x
+// RustyCore — WoW WotLK 3.4.3 server in Rust
+// Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
+// Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
+
+//! Part-2 Wave P2.22 WotLK 3.4.3 canonical `InstanceScript` boss encounter
+//! state machine, door behavior rules, and save-data persistence
+//! (`InstanceScript.h`, `InstanceScript.cpp:221-550`, L15 / #48).
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{LazyLock, Mutex};
+
+/// C++ `EncounterState` (`InstanceScript.h:68-76`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum EncounterStateLikeCpp {
+    #[default]
+    NotStarted = 0,
+    InProgress = 1,
+    Fail = 2,
+    Done = 3,
+    Special = 4,
+    ToBeDecided = 5,
+}
+
+impl EncounterStateLikeCpp {
+    #[must_use]
+    pub const fn from_u32(val: u32) -> Option<Self> {
+        match val {
+            0 => Some(Self::NotStarted),
+            1 => Some(Self::InProgress),
+            2 => Some(Self::Fail),
+            3 => Some(Self::Done),
+            4 => Some(Self::Special),
+            5 => Some(Self::ToBeDecided),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn save_token(self) -> char {
+        match self {
+            Self::NotStarted => 'N',
+            Self::InProgress => 'I',
+            Self::Fail => 'F',
+            Self::Done => 'D',
+            Self::Special => 'S',
+            Self::ToBeDecided => 'T',
+        }
+    }
+
+    #[must_use]
+    pub const fn from_save_token(c: char) -> Option<Self> {
+        match c {
+            'N' => Some(Self::NotStarted),
+            'I' => Some(Self::InProgress),
+            'F' => Some(Self::Fail),
+            'D' => Some(Self::Done),
+            'S' => Some(Self::Special),
+            'T' => Some(Self::ToBeDecided),
+            _ => None,
+        }
+    }
+}
+
+/// C++ `EncounterDoorBehavior` (`InstanceScript.h:78-85`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum EncounterDoorBehaviorLikeCpp {
+    OpenWhenNotInProgress = 0,
+    OpenWhenDone = 1,
+    OpenWhenInProgress = 2,
+    OpenWhenNotDone = 3,
+}
+
+/// One door binding (`DoorData`, `InstanceScript.h:95-99`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstanceDoorRuleLikeCpp {
+    pub go_entry: u32,
+    pub boss_id: u32,
+    pub behavior: EncounterDoorBehaviorLikeCpp,
+}
+
+/// Per-boss runtime entry inside `InstanceScriptStateLikeCpp`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceBossInfoLikeCpp {
+    pub state: EncounterStateLikeCpp,
+    pub dungeon_encounter_id: Option<u32>,
+}
+
+impl Default for InstanceBossInfoLikeCpp {
+    fn default() -> Self {
+        Self {
+            state: EncounterStateLikeCpp::NotStarted,
+            dungeon_encounter_id: None,
+        }
+    }
+}
+
+/// Outcome returned by [`InstanceScriptStateLikeCpp::set_boss_state_like_cpp`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetBossStateOutcomeLikeCpp {
+    pub transitioned: bool,
+    pub new_state: EncounterStateLikeCpp,
+    pub dungeon_encounter_completed: Option<u32>,
+    /// Door GameObject entries affected by this boss with their new open state (`true = GO_STATE_ACTIVE`, `false = GO_STATE_READY`).
+    pub door_states: Vec<(u32, bool)>,
+}
+
+/// Canonical per-instance `InstanceScript` state (`InstanceScript.h/.cpp`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceScriptStateLikeCpp {
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub header: [u8; 2],
+    pub bosses: Vec<InstanceBossInfoLikeCpp>,
+    pub door_rules: Vec<InstanceDoorRuleLikeCpp>,
+    pub custom_data: BTreeMap<u32, u32>,
+    pub combat_res_charges: u8,
+}
+
+impl InstanceScriptStateLikeCpp {
+    #[must_use]
+    pub fn new_like_cpp(
+        map_id: u16,
+        instance_id: u32,
+        header: [u8; 2],
+        boss_count: usize,
+    ) -> Self {
+        Self {
+            map_id,
+            instance_id,
+            header,
+            bosses: vec![InstanceBossInfoLikeCpp::default(); boss_count],
+            door_rules: Vec::new(),
+            custom_data: BTreeMap::new(),
+            combat_res_charges: 0,
+        }
+    }
+
+    pub fn bind_dungeon_encounter_like_cpp(&mut self, boss_id: u32, dungeon_encounter_id: u32) {
+        if let Some(boss) = self.bosses.get_mut(boss_id as usize) {
+            boss.dungeon_encounter_id = Some(dungeon_encounter_id);
+        }
+    }
+
+    pub fn add_door_rule_like_cpp(&mut self, rule: InstanceDoorRuleLikeCpp) {
+        self.door_rules.push(rule);
+    }
+
+    #[must_use]
+    pub fn boss_state_like_cpp(&self, boss_id: u32) -> EncounterStateLikeCpp {
+        self.bosses
+            .get(boss_id as usize)
+            .map_or(EncounterStateLikeCpp::NotStarted, |b| b.state)
+    }
+
+    #[must_use]
+    pub fn is_encounter_in_progress_like_cpp(&self) -> bool {
+        self.bosses
+            .iter()
+            .any(|b| b.state == EncounterStateLikeCpp::InProgress)
+    }
+
+    /// Bitmask of completed boss indices (`1u32 << boss_id` for `boss_id < 32`).
+    #[must_use]
+    pub fn completed_encounters_mask_like_cpp(&self) -> u32 {
+        let mut mask = 0u32;
+        for (idx, boss) in self.bosses.iter().enumerate() {
+            if idx < 32 && boss.state == EncounterStateLikeCpp::Done {
+                mask |= 1u32 << idx;
+            }
+        }
+        mask
+    }
+
+    /// C++ `InstanceScript::UpdateDoorState` (`InstanceScript.cpp:221-251`).
+    /// A door is open (`GO_STATE_ACTIVE`) iff EVERY rule bound to `go_entry` evaluates open.
+    #[must_use]
+    pub fn is_door_open_like_cpp(&self, go_entry: u32) -> Option<bool> {
+        let mut matched = false;
+        let mut open = true;
+        for rule in &self.door_rules {
+            if rule.go_entry != go_entry {
+                continue;
+            }
+            matched = true;
+            if !open {
+                break;
+            }
+            let state = self.boss_state_like_cpp(rule.boss_id);
+            open = match rule.behavior {
+                EncounterDoorBehaviorLikeCpp::OpenWhenNotInProgress => {
+                    state != EncounterStateLikeCpp::InProgress
+                }
+                EncounterDoorBehaviorLikeCpp::OpenWhenDone => state == EncounterStateLikeCpp::Done,
+                EncounterDoorBehaviorLikeCpp::OpenWhenInProgress => {
+                    state == EncounterStateLikeCpp::InProgress
+                }
+                EncounterDoorBehaviorLikeCpp::OpenWhenNotDone => {
+                    state != EncounterStateLikeCpp::Done
+                }
+            };
+        }
+        matched.then_some(open)
+    }
+
+    /// C++ `InstanceScript::SetBossState` (`InstanceScript.cpp:374-476`).
+    pub fn set_boss_state_like_cpp(
+        &mut self,
+        boss_id: u32,
+        new_state: EncounterStateLikeCpp,
+    ) -> SetBossStateOutcomeLikeCpp {
+        let Some(boss) = self.bosses.get_mut(boss_id as usize) else {
+            return SetBossStateOutcomeLikeCpp {
+                transitioned: false,
+                new_state: EncounterStateLikeCpp::NotStarted,
+                dungeon_encounter_completed: None,
+                door_states: Vec::new(),
+            };
+        };
+
+        // Loading initial state from DB (`TO_BE_DECIDED`) initializes without transition side effects.
+        if boss.state == EncounterStateLikeCpp::ToBeDecided {
+            boss.state = new_state;
+            return SetBossStateOutcomeLikeCpp {
+                transitioned: false,
+                new_state,
+                dungeon_encounter_completed: None,
+                door_states: Vec::new(),
+            };
+        }
+
+        // No-op if unchanged or attempting to revert a completed boss (`InstanceScript.cpp:387-395`).
+        if boss.state == new_state || boss.state == EncounterStateLikeCpp::Done {
+            let current = boss.state;
+            return SetBossStateOutcomeLikeCpp {
+                transitioned: false,
+                new_state: current,
+                dungeon_encounter_completed: None,
+                door_states: Vec::new(),
+            };
+        }
+
+        let dungeon_encounter_completed = match new_state {
+            EncounterStateLikeCpp::InProgress => {
+                self.combat_res_charges = 1;
+                None
+            }
+            EncounterStateLikeCpp::Fail => {
+                self.combat_res_charges = 0;
+                None
+            }
+            EncounterStateLikeCpp::Done => {
+                self.combat_res_charges = 0;
+                boss.dungeon_encounter_id
+            }
+            _ => None,
+        };
+        boss.state = new_state;
+
+        let mut affected_doors = Vec::new();
+        for rule in &self.door_rules {
+            if rule.boss_id == boss_id && !affected_doors.contains(&rule.go_entry) {
+                affected_doors.push(rule.go_entry);
+            }
+        }
+        let door_states = affected_doors
+            .into_iter()
+            .filter_map(|entry| self.is_door_open_like_cpp(entry).map(|open| (entry, open)))
+            .collect();
+
+        SetBossStateOutcomeLikeCpp {
+            transitioned: true,
+            new_state,
+            dungeon_encounter_completed,
+            door_states,
+        }
+    }
+
+    /// C++ `ZoneScript::SetData` / `GetData`.
+    pub fn set_data_like_cpp(&mut self, field: u32, data: u32) {
+        self.custom_data.insert(field, data);
+    }
+
+    #[must_use]
+    pub fn get_data_like_cpp(&self, field: u32) -> u32 {
+        self.custom_data.get(&field).copied().unwrap_or(0)
+    }
+
+    /// Serialize save string matching C++ `InstanceScript::GetSaveData` header +
+    /// boss state tokens + optional custom `k=v` pairs.
+    #[must_use]
+    pub fn serialize_save_data_like_cpp(&self) -> String {
+        let mut out = String::new();
+        out.push(self.header[0] as char);
+        out.push(' ');
+        out.push(self.header[1] as char);
+        for boss in &self.bosses {
+            // In-progress encounters are saved as NotStarted on restart (C++ `WriteSaveData`).
+            let saved_state = if boss.state == EncounterStateLikeCpp::InProgress {
+                EncounterStateLikeCpp::NotStarted
+            } else {
+                boss.state
+            };
+            out.push(' ');
+            out.push(saved_state.save_token());
+        }
+        for (&k, &v) in &self.custom_data {
+            out.push(' ');
+            out.push_str(&format!("{k}={v}"));
+        }
+        out
+    }
+
+    /// Restore boss states and custom data from a save string (`InstanceScript::Load`).
+    pub fn load_save_data_like_cpp(&mut self, data: &str) -> bool {
+        let mut tokens = data.split_whitespace();
+        let (Some(h0), Some(h1)) = (tokens.next(), tokens.next()) else {
+            return false;
+        };
+        if h0.as_bytes() != [self.header[0]] || h1.as_bytes() != [self.header[1]] {
+            return false;
+        }
+        for boss in &mut self.bosses {
+            let Some(tok) = tokens.next() else {
+                break;
+            };
+            if tok.len() == 1
+                && let Some(c) = tok.chars().next()
+                && let Some(parsed) = EncounterStateLikeCpp::from_save_token(c)
+            {
+                boss.state = if parsed == EncounterStateLikeCpp::InProgress {
+                    EncounterStateLikeCpp::NotStarted
+                } else {
+                    parsed
+                };
+            }
+        }
+        for tok in tokens {
+            if let Some((k_str, v_str)) = tok.split_once('=')
+                && let (Ok(k), Ok(v)) = (k_str.parse::<u32>(), v_str.parse::<u32>())
+            {
+                self.custom_data.insert(k, v);
+            }
+        }
+        true
+    }
+}
+
+/// Process-wide live `InstanceScript` registry keyed by `(map_id, instance_id)`.
+static INSTANCE_SCRIPT_REGISTRY: LazyLock<Mutex<HashMap<(u16, u32), InstanceScriptStateLikeCpp>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub fn instance_script_register_like_cpp(state: InstanceScriptStateLikeCpp) {
+    if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
+        reg.insert((state.map_id, state.instance_id), state);
+    }
+}
+
+pub fn instance_script_set_boss_state_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    boss_id: u32,
+    state: EncounterStateLikeCpp,
+) -> Option<SetBossStateOutcomeLikeCpp> {
+    let mut reg = INSTANCE_SCRIPT_REGISTRY.lock().ok()?;
+    let script = reg.get_mut(&(map_id, instance_id))?;
+    Some(script.set_boss_state_like_cpp(boss_id, state))
+}
+
+pub fn instance_script_set_data_like_cpp(
+    map_id: u16,
+    instance_id: u32,
+    field: u32,
+    data: u32,
+) -> bool {
+    let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return false;
+    };
+    let Some(script) = reg.get_mut(&(map_id, instance_id)) else {
+        return false;
+    };
+    script.set_data_like_cpp(field, data);
+    true
+}
+
+#[must_use]
+pub fn instance_script_completed_encounters_mask_like_cpp(map_id: u16, instance_id: u32) -> u32 {
+    let Ok(reg) = INSTANCE_SCRIPT_REGISTRY.lock() else {
+        return 0;
+    };
+    reg.get(&(map_id, instance_id))
+        .map_or(0, InstanceScriptStateLikeCpp::completed_encounters_mask_like_cpp)
+}
+
+pub fn instance_script_clear_like_cpp(map_id: u16, instance_id: u32) {
+    if let Ok(mut reg) = INSTANCE_SCRIPT_REGISTRY.lock() {
+        reg.remove(&(map_id, instance_id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instance_script_boss_transitions_door_conjunctions_and_persistence_match_cpp() {
+        // Naxxramas-like script with 3 bosses and 2 doors.
+        let mut script = InstanceScriptStateLikeCpp::new_like_cpp(533, 42, [b'N', b'X'], 3);
+        script.bind_dungeon_encounter_like_cpp(0, 1107);
+        script.bind_dungeon_encounter_like_cpp(1, 1110);
+        // Entry door 181126 closes while boss 0 is InProgress.
+        script.add_door_rule_like_cpp(InstanceDoorRuleLikeCpp {
+            go_entry: 181126,
+            boss_id: 0,
+            behavior: EncounterDoorBehaviorLikeCpp::OpenWhenNotInProgress,
+        });
+        // Inner gate 181127 requires BOTH boss 0 AND boss 1 to be Done.
+        script.add_door_rule_like_cpp(InstanceDoorRuleLikeCpp {
+            go_entry: 181127,
+            boss_id: 0,
+            behavior: EncounterDoorBehaviorLikeCpp::OpenWhenDone,
+        });
+        script.add_door_rule_like_cpp(InstanceDoorRuleLikeCpp {
+            go_entry: 181127,
+            boss_id: 1,
+            behavior: EncounterDoorBehaviorLikeCpp::OpenWhenDone,
+        });
+
+        assert_eq!(script.is_door_open_like_cpp(181126), Some(true));
+        assert_eq!(script.is_door_open_like_cpp(181127), Some(false));
+
+        // Engage boss 0 -> entry door closes, combat res initialized.
+        let engage = script.set_boss_state_like_cpp(0, EncounterStateLikeCpp::InProgress);
+        assert!(engage.transitioned);
+        assert!(script.is_encounter_in_progress_like_cpp());
+        assert_eq!(script.combat_res_charges, 1);
+        assert_eq!(script.is_door_open_like_cpp(181126), Some(false));
+
+        // Defeat boss 0 -> entry door reopens, inner gate still closed (boss 1 not done).
+        let kill0 = script.set_boss_state_like_cpp(0, EncounterStateLikeCpp::Done);
+        assert!(kill0.transitioned);
+        assert_eq!(kill0.dungeon_encounter_completed, Some(1107));
+        assert_eq!(script.is_door_open_like_cpp(181126), Some(true));
+        assert_eq!(script.is_door_open_like_cpp(181127), Some(false));
+        assert_eq!(script.completed_encounters_mask_like_cpp(), 0b001);
+
+        // C++ blocks reverting a Done boss back to Fail or NotStarted.
+        let blocked = script.set_boss_state_like_cpp(0, EncounterStateLikeCpp::Fail);
+        assert!(!blocked.transitioned);
+        assert_eq!(script.boss_state_like_cpp(0), EncounterStateLikeCpp::Done);
+
+        // Defeat boss 1 -> inner gate opens!
+        let kill1 = script.set_boss_state_like_cpp(1, EncounterStateLikeCpp::Done);
+        assert!(kill1.transitioned);
+        assert_eq!(script.is_door_open_like_cpp(181127), Some(true));
+        assert_eq!(script.completed_encounters_mask_like_cpp(), 0b011);
+
+        // Save/load roundtrip resets InProgress to NotStarted and preserves Done + custom data.
+        script.set_boss_state_like_cpp(2, EncounterStateLikeCpp::InProgress);
+        script.set_data_like_cpp(10, 77);
+        let saved = script.serialize_save_data_like_cpp();
+        assert_eq!(saved, "N X D D N 10=77");
+
+        let mut restored = InstanceScriptStateLikeCpp::new_like_cpp(533, 42, [b'N', b'X'], 3);
+        assert!(restored.load_save_data_like_cpp(&saved));
+        assert_eq!(restored.boss_state_like_cpp(0), EncounterStateLikeCpp::Done);
+        assert_eq!(restored.boss_state_like_cpp(1), EncounterStateLikeCpp::Done);
+        assert_eq!(restored.boss_state_like_cpp(2), EncounterStateLikeCpp::NotStarted);
+        assert_eq!(restored.get_data_like_cpp(10), 77);
+        assert!(!restored.load_save_data_like_cpp("B A D D N"));
+    }
+}
