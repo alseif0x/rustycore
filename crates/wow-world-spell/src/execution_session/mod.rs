@@ -83,6 +83,7 @@ mod selected_creation;
 mod selected_effects;
 mod target_resolution;
 mod wotlk_effects;
+mod wotlk_effects_batch2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ServerNormalPreGoFailureLikeCpp {

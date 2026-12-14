@@ -43,14 +43,14 @@ pub const MAX_TRIGGER_SPELL_DEPTH_LIKE_CPP: u8 = 8;
 /// C++ `SPEED_CHARGE` (`UnitDefines.h`: 42.0 yd/s).
 const SPEED_CHARGE_LIKE_CPP: f32 = 42.0;
 /// C++ `Movement::gravity` (`MoveSplineInitArgs.h`: 19.291105 yd/s^2).
-const MOVEMENT_GRAVITY_LIKE_CPP: f32 = 19.291105;
+pub(super) const MOVEMENT_GRAVITY_LIKE_CPP: f32 = 19.291105;
 /// C++ `Movement::MoveSplineFlag::Parabolic` (`MoveSplineFlag.h`).
-const SPLINE_FLAG_PARABOLIC_LIKE_CPP: u32 = 0x0000_0800;
+pub(super) const SPLINE_FLAG_PARABOLIC_LIKE_CPP: u32 = 0x0000_0800;
 
 static NEXT_SPLINE_ID: AtomicU64 = AtomicU64::new(100_000);
 static NEXT_SUMMON_GUID_COUNTER: AtomicU64 = AtomicU64::new(900_000);
 
-fn next_spline_id() -> u32 {
+pub(super) fn next_spline_id() -> u32 {
     NEXT_SPLINE_ID.fetch_add(1, Ordering::Relaxed) as u32
 }
 
@@ -66,7 +66,8 @@ pub(super) const fn is_weapon_damage_effect_like_cpp(effect: u32) -> bool {
     )
 }
 
-/// True when `effect` is one of the C++ `Spell::EffectTriggerSpell` variants.
+/// True when `effect` is one of the C++ `Spell::EffectTriggerSpell` or
+/// `Spell::EffectForceCast` variants.
 #[inline]
 pub(super) const fn is_trigger_spell_effect_like_cpp(effect: u32) -> bool {
     matches!(
@@ -76,6 +77,9 @@ pub(super) const fn is_trigger_spell_effect_like_cpp(effect: u32) -> bool {
             | spell_effect_types::SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
             | spell_effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | spell_effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
+            | spell_effect_types::SPELL_EFFECT_FORCE_CAST
+            | spell_effect_types::SPELL_EFFECT_FORCE_CAST_WITH_VALUE
+            | spell_effect_types::SPELL_EFFECT_FORCE_CAST_2
     )
 }
 
@@ -600,4 +604,5 @@ mod mobility;
 pub(super) use mobility::{
     apply_charge_effect_like_cpp, apply_knock_back_effect_like_cpp,
     apply_leap_or_jump_effect_like_cpp, apply_summon_creature_effect_like_cpp,
+    read_unit_pos_and_radius, relocate_unit_on_current_map,
 };
