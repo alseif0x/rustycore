@@ -130,6 +130,79 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
         1.0
     };
 
+    // C++ `Unit::CalculateSpellDamageTaken` (`Unit.cpp:1140-1215`, `Unit.cpp:1688-1787`,
+    // `Unit.cpp:7041-7069`, D-H3): resolve spell critical strike bonus and non-physical
+    // school resistance modifiers for represented player spell casts.
+    let cant_crit = spell_id.is_some_and(|spell_id| {
+        host.hub_ref().catalogs.spell_store().is_some_and(|store| {
+            store.has_attribute_for_difficulty_like_cpp(
+                spell_id,
+                difficulty,
+                difficulty_store.as_deref(),
+                2,
+                wow_data::spell::attributes::SPELL_ATTR2_CANT_CRIT,
+            )
+        })
+    });
+    let (
+        caster_level,
+        caster_crit_pct,
+        caster_crit_damage_mult,
+        caster_spell_penetration,
+        caster_mod_target_resistance,
+        caster_ignore_target_resist_pct,
+    ) = if caster_is_session_player && spell_id.is_some() {
+        let school_idx =
+            wow_world_spell::spell_crit_and_resist::first_school_index_in_mask_like_cpp(
+                spell_school_mask,
+            );
+        let stats = host
+            .core()
+            .canonical_player_effective_combat_stats_like_cpp()
+            .unwrap_or_default();
+        let (level, crit_mult, ignore_resist) = host
+            .core()
+            .mutate_canonical_player_like_cpp(|player| {
+                let auras = &player.unit().subsystems().auras;
+                let crit_mult = auras.total_aura_multiplier_by_misc_mask_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_CRIT_DAMAGE_BONUS,
+                    spell_school_mask,
+                );
+                let ignore_resist = auras.total_aura_modifier_by_misc_mask_like_cpp(
+                    wow_data::spell::aura_types::SPELL_AURA_MOD_IGNORE_TARGET_RESIST,
+                    spell_school_mask,
+                );
+                (player.unit().data().level.clamp(0, i32::from(u8::MAX)) as u8, crit_mult, ignore_resist)
+            })
+            .unwrap_or((1, 1.0, 0));
+        (
+            level,
+            stats.spell_crit_pct.get(school_idx).copied().unwrap_or(0.0),
+            crit_mult,
+            stats.spell_penetration,
+            stats.mod_target_resistance,
+            ignore_resist,
+        )
+    } else {
+        (0, 0.0, 1.0, 0, 0, 0)
+    };
+    let mut hit_flags = 0i32;
+    let pre_resist_damage = if !cant_crit
+        && caster_crit_pct > 0.0
+        && wow_world_spell::spell_crit_and_resist::roll_spell_crit_like_cpp(
+            caster_crit_pct,
+            rand::random::<f32>() * 100.0,
+        ) {
+        hit_flags |= wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP;
+        wow_world_spell::spell_crit_and_resist::spell_critical_damage_bonus_like_cpp(
+            damage_amount,
+            caster_crit_damage_mult,
+            0,
+        )
+    } else {
+        damage_amount
+    };
+
     // Si target es otra criatura — mutate canonical shared map state.
     let damage_outcome = host
         .core_mut()
@@ -138,15 +211,44 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 debug!(
                     account = account_id,
                     creature = ?target_guid,
-                    damage = damage_amount,
+                    damage = pre_resist_damage,
                     "Skipping spell damage because C++ EffectSchoolDMG requires alive target"
                 );
                 return None;
             }
+            let resisted_amount = if caster_is_session_player && spell_id.is_some() {
+                let victim_level = creature.level();
+                let average_resist = wow_world_spell::spell_crit_and_resist::calculate_average_resist_reduction_like_cpp(
+                    0.0,
+                    caster_mod_target_resistance,
+                    caster_spell_penetration,
+                    spell_school_mask,
+                    caster_level,
+                    victim_level,
+                    false,
+                );
+                if average_resist > 0.0 {
+                    wow_world_spell::spell_crit_and_resist::calc_spell_resisted_damage_with_roll_like_cpp(
+                        pre_resist_damage,
+                        spell_school_mask,
+                        true,
+                        average_resist,
+                        caster_ignore_target_resist_pct,
+                        rand::random::<f32>(),
+                    )
+                } else {
+                    0
+                }
+            } else {
+                0
+            };
+            let final_damage = pre_resist_damage.saturating_sub(resisted_amount);
             info!(
                 account = account_id,
                 creature = ?target_guid,
-                damage = damage_amount,
+                damage = final_damage,
+                resisted = resisted_amount,
+                crit = (hit_flags & wow_world_spell::spell_crit_and_resist::SPELL_HIT_TYPE_CRIT_LIKE_CPP) != 0,
                 "Dealt damage to creature"
             );
 
@@ -156,14 +258,14 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             // C++ `SpellNonMeleeDamage::preHitHealth`, read before
             // `DealDamage` so the log can report the overkill.
             let pre_hit_health = creature.current_hp();
-            let died = creature.take_damage_before_death_state_like_cpp(damage_amount);
+            let died = creature.take_damage_before_death_state_like_cpp(final_damage);
             let newly_engaged = !died
-                && damage_amount > 0
+                && final_damage > 0
                 && !suppress_harmful_threat
                 && !(no_initial_threat && !creature.is_in_combat())
                 && creature.ai_ownership().combat_target.is_none();
             let threat_value = if !died
-                && damage_amount > 0
+                && final_damage > 0
                 && !suppress_harmful_threat
                 && !(no_initial_threat && !creature.is_in_combat())
             {
@@ -174,7 +276,7 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 }
                 creature.unit_mut().subsystems_mut().combat.add_threat(
                     caster_guid,
-                    damage_amount as f32 * spell_threat_pct_mod * caster_school_threat_mod,
+                    final_damage as f32 * spell_threat_pct_mod * caster_school_threat_mod,
                 );
                 creature
                     .unit()
@@ -213,22 +315,31 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
                 threat_value,
                 newly_engaged,
                 pre_hit_health,
+                final_damage,
+                resisted_amount,
             ))
         })
         .ok_or("Target creature not found")?;
-    let Some((kill_info, mut values_update, threat_value, newly_engaged, pre_hit_health)) =
-        damage_outcome
+    let Some((
+        kill_info,
+        mut values_update,
+        threat_value,
+        newly_engaged,
+        pre_hit_health,
+        final_damage,
+        resisted_amount,
+    )) = damage_outcome
     else {
         return Ok(());
     };
 
     // C++ `Unit::DealSpellDamage` sends the combat log for the hit before
     // the kill cascade (`Unit.cpp:1250-1260`, `Unit::SendSpellNonMeleeDamageLog`
-    // `Unit.cpp:5353-5380`). The represented hit has no spell absorb, resist
-    // or block stage for a creature target yet, and no spell critical
-    // representation, so those fields and `HitInfo` stay zero.
+    // `Unit.cpp:5353-5380`), carrying `resisted` and `SPELL_HIT_TYPE_CRIT` (`0x02`).
     if let Some(spell_id) = spell_id {
-        let damage = damage_amount.min(i32::MAX as u32) as i32;
+        let damage = final_damage.min(i32::MAX as u32) as i32;
+        let original_damage = pre_resist_damage.min(i32::MAX as u32) as i32;
+        let resisted = resisted_amount.min(i32::MAX as u32) as i32;
         let log = wow_packet::packets::combat::SpellNonMeleeDamageLog {
             target: target_guid,
             caster: caster_guid,
@@ -236,18 +347,18 @@ pub async fn apply_damage_from_caster_like_cpp<H: CreatureDamageHostLikeCpp>(
             spell_id,
             visual_id: spell_visual_id.min(i32::MAX as u32) as i32,
             damage,
-            original_damage: damage,
-            overkill: if damage_amount > pre_hit_health {
-                i32::try_from(damage_amount - pre_hit_health).unwrap_or(i32::MAX)
+            original_damage,
+            overkill: if final_damage > pre_hit_health {
+                i32::try_from(final_damage - pre_hit_health).unwrap_or(i32::MAX)
             } else {
                 -1
             },
             school_mask: spell_school_mask.min(u32::from(u8::MAX)) as u8,
             absorbed: 0,
-            resisted: 0,
+            resisted,
             shield_block: 0,
             periodic: false,
-            flags: 0,
+            flags: hit_flags,
         };
         if caster_is_session_player {
             let (spell, mut hub) = host.split_spell_state_mut();

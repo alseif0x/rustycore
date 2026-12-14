@@ -228,6 +228,40 @@ impl AuraSubsystem {
             })
     }
 
+    /// C++ `Unit::GetTotalAuraMultiplier`: multiply percentage aura amounts for `aura_type`.
+    pub fn total_aura_multiplier_like_cpp(&self, aura_type: i32) -> f32 {
+        self.applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+            .fold(1.0_f32, |multiplier, aura| {
+                let amount = self.applied_aura_amounts.get(aura).copied().unwrap_or(0);
+                multiplier * (1.0 + amount as f32 / 100.0)
+            })
+    }
+
+    /// C++ `Unit::GetTotalAuraModifierByMiscMask`: sum flat aura amounts whose
+    /// `MiscValue` intersects `misc_mask`.
+    pub fn total_aura_modifier_by_misc_mask_like_cpp(
+        &self,
+        aura_type: i32,
+        misc_mask: u32,
+    ) -> i32 {
+        self.applied_aura_types
+            .get(&aura_type)
+            .into_iter()
+            .flatten()
+            .filter(|aura| {
+                self.applied_aura_misc_values
+                    .get(aura)
+                    .is_some_and(|value| (*value as u32) & misc_mask != 0)
+            })
+            .fold(0_i32, |sum, aura| {
+                let amount = self.applied_aura_amounts.get(aura).copied().unwrap_or(0);
+                sum.saturating_add(amount)
+            })
+    }
+
     /// C++ `Unit::HasBreakableByDamageAuraType` requires the requested aura
     /// type and a damage interrupt flag on the same aura application.
     pub fn has_breakable_by_damage_aura_type_like_cpp(&self, aura_type: i32) -> bool {

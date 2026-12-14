@@ -41,6 +41,8 @@ pub const SPELL_AURA_PERIODIC_TRIGGER_SPELL: i32 = 23;
 pub const SPELL_AURA_PERIODIC_ENERGIZE: i32 = 24;
 /// C++ `AuraType::SPELL_AURA_MOD_PACIFY` (`SpellAuraDefines.h:120`).
 pub const SPELL_AURA_MOD_PACIFY: i32 = 25;
+/// C++ `AuraType::SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT` (`SpellAuraDefines.h:145`).
+pub const SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT: i32 = 50;
 /// C++ `AuraType::SPELL_AURA_PERIODIC_LEECH` (`SpellAuraDefines.h:148`).
 pub const SPELL_AURA_PERIODIC_LEECH: i32 = 53;
 /// C++ `AuraType::SPELL_AURA_MOD_PACIFY_SILENCE` (`SpellAuraDefines.h:155`).
