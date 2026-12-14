@@ -115,6 +115,7 @@ mod creature_text_runtime;
 mod creature_threat;
 mod creature_tick;
 mod native_player_death;
+mod pet_ai_tick;
 mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
@@ -134,6 +135,12 @@ pub use wow_ai::{SmartScriptHolder, SmartScriptStore};
 pub use native_player_death::{
     CommittedMapCreatureMelee, MapPlayerCombatCall, MapPlayerCombatCallback,
     NativePlayerDeathFailure, PendingMapPlayerDeath,
+};
+pub use pet_ai_tick::{
+    PET_DEFAULT_RUN_SPEED_LIKE_CPP, PET_DEFAULT_SWING_MS_LIKE_CPP, PET_FOLLOW_ANGLE_LIKE_CPP,
+    PET_FOLLOW_DIST_LIKE_CPP, PET_FOLLOW_HYSTERESIS_DIST_LIKE_CPP,
+    PET_MAX_FOLLOW_TELEPORT_DIST_LIKE_CPP, PET_MELEE_REACH_LIKE_CPP, PetAiTickActionLikeCpp,
+    compute_pet_follow_position_like_cpp, step_pet_ai_tick_like_cpp, step_position_toward_like_cpp,
 };
 
 // #1263 F6-8D2: the admitted creature execution seam. #1263 F6-8D3b-1: the
