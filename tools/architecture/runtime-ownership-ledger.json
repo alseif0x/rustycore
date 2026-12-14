@@ -825,8 +825,8 @@
           "path": "crates/world-server/src/lib.rs",
           "logical_scope": "crate",
           "production_lines": 20405,
-          "test_lines": 18994,
-          "total_lines": 39399,
+          "test_lines": 18990,
+          "total_lines": 39395,
           "owner": "world-server crate composition root, bootstrap/loaders and runtime orchestration.",
           "latest_growth_review": "2026-12-12 #584 (#1635): tightened world-server baseline after moving MapDb2Entries store projection into wow-world-instances (-8 prod / -8 total lines).",
           "open_retirement_issues": [

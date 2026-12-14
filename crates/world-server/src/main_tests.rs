@@ -827,10 +827,9 @@ fn game_event_world_state_start_outcome_like_cpp(
 
 use scenarios_13::{
     add_canonical_test_creature_on_map_like_cpp, add_canonical_test_player_on_map_like_cpp,
-    assert_game_event_save_operation_like_cpp, creature_base_stats_record_like_cpp,
+    assert_game_event_save_operation_like_cpp,
     empty_game_event_update_outcome_for_db_bridge_like_cpp,
-    game_event_live_update_npc_vendor_metadata_like_cpp,
-    game_event_live_update_npc_vendor_record_like_cpp, live_npc_flags_like_cpp,
+    game_event_live_update_npc_vendor_metadata_like_cpp, live_npc_flags_like_cpp,
     live_npc_flags2_like_cpp, make_creature_spell_runtime_plan_like_cpp,
     make_nearby_visible_event_like_cpp, make_registry_player_like_cpp, make_source_guid,
     mapid_condition, respawn_db_delete_mutation_fixture_like_cpp,
@@ -839,7 +838,6 @@ use scenarios_13::{
     variable_loaded_grid_creature_respawn_caches_like_cpp,
     variable_loaded_grid_creature_respawn_caches_with_vehicle_id_and_difficulty_like_cpp,
     variable_loaded_grid_creature_respawn_caches_with_vehicle_id_like_cpp,
-    vehicle_seat_store_for_loaded_grid_test, vehicle_store_for_loaded_grid_test,
 };
 
 #[path = "main_tests/scenarios_1.rs"]

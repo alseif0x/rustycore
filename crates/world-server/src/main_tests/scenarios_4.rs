@@ -1,7 +1,6 @@
 //! Server scenarios (4) for [`super`] (split from main_tests.rs under #628).
 
 use super::*;
-use crate::quest_status_keep_abandoned_like_cpp;
 
 #[test]
 fn world_listener_captures_application_resources_outside_transport_boundary() {
