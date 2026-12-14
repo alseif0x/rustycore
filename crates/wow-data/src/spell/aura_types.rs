@@ -104,6 +104,30 @@ pub const SPELL_AURA_MOD_CRIT_PCT: i32 = 290;
 pub const SPELL_AURA_MOD_INCREASE_SWIM_SPEED: i32 = 58;
 pub const SPELL_AURA_GHOST: i32 = 95;
 pub const SPELL_AURA_MOD_SCALE: i32 = 61;
+/// C++ `AuraType::SPELL_AURA_FEIGN_DEATH` (`SpellAuraDefines.h:161`).
+pub const SPELL_AURA_FEIGN_DEATH: i32 = 66;
+/// C++ `AuraType::SPELL_AURA_MOD_DISARM` (`SpellAuraDefines.h:162`).
+pub const SPELL_AURA_MOD_DISARM: i32 = 67;
+/// C++ `AuraType::SPELL_AURA_MOD_UNATTACKABLE` (`SpellAuraDefines.h:188`).
+pub const SPELL_AURA_MOD_UNATTACKABLE: i32 = 93;
+/// C++ `AuraType::SPELL_AURA_WATER_WALK` (`SpellAuraDefines.h:199`).
+pub const SPELL_AURA_WATER_WALK: i32 = 104;
+/// C++ `AuraType::SPELL_AURA_FEATHER_FALL` (`SpellAuraDefines.h:200`).
+pub const SPELL_AURA_FEATHER_FALL: i32 = 105;
+/// C++ `AuraType::SPELL_AURA_HOVER` (`SpellAuraDefines.h:201`).
+pub const SPELL_AURA_HOVER: i32 = 106;
+/// C++ `AuraType::SPELL_AURA_SET_FFA_PVP` (`SpellAuraDefines.h:264`).
+pub const SPELL_AURA_SET_FFA_PVP: i32 = 169;
+/// C++ `AuraType::SPELL_AURA_ARENA_PREPARATION` (`SpellAuraDefines.h:310`).
+pub const SPELL_AURA_ARENA_PREPARATION: i32 = 215;
+/// C++ `AuraType::SPELL_AURA_MOD_SCALE_2` (`SpellAuraDefines.h:334`).
+pub const SPELL_AURA_MOD_SCALE_2: i32 = 239;
+/// C++ `AuraType::SPELL_AURA_CLONE_CASTER` (`SpellAuraDefines.h:342`).
+pub const SPELL_AURA_CLONE_CASTER: i32 = 247;
+/// C++ `AuraType::SPELL_AURA_MOD_DISARM_OFFHAND` (`SpellAuraDefines.h:349`).
+pub const SPELL_AURA_MOD_DISARM_OFFHAND: i32 = 254;
+/// C++ `AuraType::SPELL_AURA_MOD_DISARM_RANGED` (`SpellAuraDefines.h:373`).
+pub const SPELL_AURA_MOD_DISARM_RANGED: i32 = 278;
 pub const SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK: i32 = 65;
 /// C++ `AuraType::SPELL_AURA_HASTE_SPELLS` (`SpellAuraDefines.h:287`), handled
 /// like `SPELL_AURA_MOD_CASTING_SPEED_NOT_STACK` for the cast time.
