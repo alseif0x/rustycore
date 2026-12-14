@@ -35,6 +35,54 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
     } else {
         heal_amount
     };
+    let (heal_amount, is_crit) = if let Some(sid) = spell_id
+        && healer_guid == player_guid
+        && !represented_spell_has_attribute_like_cpp(
+            host,
+            sid,
+            2,
+            wow_data::spell::attributes::SPELL_ATTR2_CANT_CRIT,
+        ) {
+        let school_mask = represented_spell_school_mask_like_cpp(host, sid).unwrap_or(1);
+        let school_idx = crate::spell_crit_and_resist::first_school_index_in_mask_like_cpp(
+            u32::from(school_mask),
+        );
+        let crit_pct = host
+            .core()
+            .canonical_player_effective_combat_stats_like_cpp()
+            .and_then(|stats| stats.spell_crit_pct.get(school_idx).copied())
+            .unwrap_or(0.0);
+        if crit_pct > 0.0
+            && crate::spell_crit_and_resist::roll_spell_crit_like_cpp(
+                crit_pct,
+                rand::random::<f32>() * 100.0,
+            )
+        {
+            let crit_heal_mult = host
+                .core()
+                .mutate_canonical_player_like_cpp(|player| {
+                    player
+                        .unit()
+                        .subsystems()
+                        .auras
+                        .total_aura_multiplier_like_cpp(
+                            wow_data::spell::aura_types::SPELL_AURA_MOD_CRITICAL_HEALING_AMOUNT,
+                        )
+                })
+                .unwrap_or(1.0);
+            (
+                crate::spell_crit_and_resist::spell_critical_healing_bonus_like_cpp(
+                    heal_amount,
+                    crit_heal_mult,
+                ),
+                true,
+            )
+        } else {
+            (heal_amount, false)
+        }
+    } else {
+        (heal_amount, false)
+    };
     // Si target es el mismo jugador
     if target_guid == player_guid {
         // C++ `Unit::HealBySpell` runs `CalcHealAbsorb` before `DealHeal`
@@ -57,7 +105,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         }
         // C++ `Unit::HealBySpell` publishes `SMSG_SPELL_HEAL_LOG` after
         // `DealHeal` (`Unit.cpp:6557-6564`).
-        publish_heal_spell_log_like_cpp(
+        publish_heal_spell_log_with_crit_like_cpp(
             host,
             spell_id,
             healer_guid,
@@ -65,6 +113,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
             heal_amount,
             effective_heal,
             absorbed,
+            is_crit,
         );
         info!(
             account = host.core().account_id,
@@ -122,7 +171,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         return Ok(());
     };
     forward_heal_threat_like_cpp(host, spell_id, healer_guid, target_guid, effective_heal);
-    publish_heal_spell_log_like_cpp(
+    publish_heal_spell_log_with_crit_like_cpp(
         host,
         spell_id,
         healer_guid,
@@ -130,6 +179,7 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
         heal_after_absorb,
         effective_heal,
         absorbed,
+        is_crit,
     );
 
     if host
@@ -156,7 +206,9 @@ pub async fn apply_heal_from_caster_like_cpp<H: SpellEffectHostLikeCpp>(
 /// `heal_amount` is `HealInfo::GetHeal()` after the heal-absorb shields;
 /// `HealInfo::GetOriginalHeal()` is that amount plus `absorbed`, exactly
 /// like C++ `HealInfo::AbsorbHeal`.
-pub fn publish_heal_spell_log_like_cpp<H: SpellEffectHostLikeCpp>(
+/// C++ `Unit::SendHealSpellLog` (`Unit.cpp:6538-6555`) with explicit critical flag.
+#[allow(clippy::too_many_arguments)]
+pub fn publish_heal_spell_log_with_crit_like_cpp<H: SpellEffectHostLikeCpp>(
     host: &H,
     spell_id: Option<i32>,
     healer_guid: ObjectGuid,
@@ -164,6 +216,7 @@ pub fn publish_heal_spell_log_like_cpp<H: SpellEffectHostLikeCpp>(
     heal_amount: u32,
     effective_heal: u32,
     absorbed: u32,
+    crit: bool,
 ) {
     let Some(spell_id) = spell_id else {
         return;
@@ -176,7 +229,7 @@ pub fn publish_heal_spell_log_like_cpp<H: SpellEffectHostLikeCpp>(
         original_heal: i32::try_from(heal_amount.saturating_add(absorbed)).unwrap_or(i32::MAX),
         over_heal: i32::try_from(heal_amount.saturating_sub(effective_heal)).unwrap_or(i32::MAX),
         absorbed: i32::try_from(absorbed).unwrap_or(i32::MAX),
-        crit: false,
+        crit,
     });
 }
 

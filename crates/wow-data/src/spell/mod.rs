@@ -127,6 +127,8 @@ pub mod attributes {
     pub const SPELL_ATTR2_NO_INITIAL_THREAT: u32 = 0x0040_0000;
     /// C++ `SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE` (`SharedDefines.h:528`).
     pub const SPELL_ATTR2_PROC_COOLDOWN_ON_FAILURE: u32 = 0x0080_0000;
+    /// C++ `SPELL_ATTR2_CANT_CRIT` (`SharedDefines.h:534`).
+    pub const SPELL_ATTR2_CANT_CRIT: u32 = 0x2000_0000;
     /// C++ `SPELL_ATTR3_NOT_A_PROC` (`SharedDefines.h:551`).
     pub const SPELL_ATTR3_NOT_A_PROC: u32 = 0x0000_0200;
     /// C++ `SPELL_ATTR3_SUPPRESS_CASTER_PROCS` (`SharedDefines.h:558`).
