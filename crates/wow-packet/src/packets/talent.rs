@@ -3,10 +3,10 @@
 // Based on TrinityCore protocol research (https://github.com/TrinityCore/TrinityCore)
 // Licensed under GPL v3 — https://www.gnu.org/licenses/gpl-3.0.html
 
-use wow_constants::ClientOpcodes;
+use wow_constants::{ClientOpcodes, ServerOpcodes};
 use wow_core::ObjectGuid;
 
-use crate::{ClientPacket, PacketError, WorldPacket};
+use crate::{ClientPacket, PacketError, ServerPacket, WorldPacket};
 
 pub const SPEC_RESET_TALENTS_LIKE_CPP: u8 = 0;
 pub const SPEC_RESET_SPECIALIZATION_LIKE_CPP: u8 = 1;
@@ -66,6 +66,25 @@ impl ClientPacket for ConfirmRespecWipe {
     }
 }
 
+/// C++ `WorldPackets::Talent::RespecWipeConfirm` (`TalentPackets.cpp:101-107`,
+/// `SMSG_RESPEC_WIPE_CONFIRM = 0x2612`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RespecWipeConfirm {
+    pub respec_type: i8,
+    pub cost: u32,
+    pub respec_master: ObjectGuid,
+}
+
+impl ServerPacket for RespecWipeConfirm {
+    const OPCODE: ServerOpcodes = ServerOpcodes::RespecWipeConfirm;
+
+    fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_int8(self.respec_type);
+        pkt.write_uint32(self.cost);
+        pkt.write_guid(&self.respec_master);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +138,22 @@ mod tests {
         assert_eq!(parsed.respec_master, guid);
         assert_eq!(parsed.respec_type, SPEC_RESET_TALENTS_LIKE_CPP);
         assert_eq!(packet.remaining(), 0);
+    }
+
+    #[test]
+    fn respec_wipe_confirm_writes_cpp_type_cost_master_order() {
+        let master = ObjectGuid::create_world_object(HighGuid::Creature, 0, 1, 571, 0, 42, 1);
+        let bytes = RespecWipeConfirm {
+            respec_type: SPEC_RESET_TALENTS_LIKE_CPP as i8,
+            cost: 50_000,
+            respec_master: master,
+        }
+        .to_bytes();
+        assert_eq!(&bytes[..2], &(ServerOpcodes::RespecWipeConfirm as u16).to_le_bytes());
+        let mut pkt = WorldPacket::from_bytes(&bytes[2..]);
+        assert_eq!(pkt.read_int8().unwrap(), 0);
+        assert_eq!(pkt.read_uint32().unwrap(), 50_000);
+        assert_eq!(pkt.read_guid().unwrap(), master);
+        assert_eq!(pkt.remaining(), 0);
     }
 }

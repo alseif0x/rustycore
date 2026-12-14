@@ -147,6 +147,19 @@ fn is_direct_spell_effect_like_cpp(effect: u32) -> bool {
             | effect_types::SPELL_EFFECT_TALENT_SPEC_SELECT
             | effect_types::SPELL_EFFECT_REMOVE_AURA
             | effect_types::SPELL_EFFECT_DAMAGE_FROM_MAX_HEALTH_PCT
+            | effect_types::SPELL_EFFECT_TELEPORT_UNITS_FACE_CASTER
+            | effect_types::SPELL_EFFECT_UNTRAIN_TALENTS
+            | effect_types::SPELL_EFFECT_SPIRIT_HEAL
+            | effect_types::SPELL_EFFECT_PULL_TOWARDS
+            | effect_types::SPELL_EFFECT_STEAL_BENEFICIAL_BUFF
+            | effect_types::SPELL_EFFECT_UNLEARN_SPECIALIZATION
+            | effect_types::SPELL_EFFECT_CLEAR_QUEST
+            | effect_types::SPELL_EFFECT_FORCE_CAST
+            | effect_types::SPELL_EFFECT_FORCE_CAST_WITH_VALUE
+            | effect_types::SPELL_EFFECT_PULL_TOWARDS_DEST
+            | effect_types::SPELL_EFFECT_QUEST_FAIL
+            | effect_types::SPELL_EFFECT_ALLOW_RENAME_PET
+            | effect_types::SPELL_EFFECT_FORCE_CAST_2
             | effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
             | effect_types::SPELL_EFFECT_TRIGGER_SPELL_2
             | effect_types::SPELL_EFFECT_CHARGE

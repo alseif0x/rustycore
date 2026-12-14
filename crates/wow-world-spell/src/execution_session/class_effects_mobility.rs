@@ -5,7 +5,7 @@
 
 use super::*;
 
-fn read_unit_pos_and_radius<H: SpellExecutionHostLikeCpp>(
+pub(in crate::execution_session) fn read_unit_pos_and_radius<H: SpellExecutionHostLikeCpp>(
     host: &H,
     guid: ObjectGuid,
 ) -> Option<(Position, f32)> {
@@ -32,7 +32,7 @@ fn read_unit_pos_and_radius<H: SpellExecutionHostLikeCpp>(
     ))
 }
 
-fn relocate_unit_on_current_map<H: SpellExecutionHostLikeCpp>(
+pub(in crate::execution_session) fn relocate_unit_on_current_map<H: SpellExecutionHostLikeCpp>(
     host: &mut H,
     guid: ObjectGuid,
     dest: Position,

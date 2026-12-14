@@ -643,15 +643,27 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                     x,
                     wow_data::spell::spell_effect_types::SPELL_EFFECT_TRIGGER_SPELL_WITH_VALUE
                         | wow_data::spell::spell_effect_types::SPELL_EFFECT_TRIGGER_MISSILE_SPELL_WITH_VALUE
+                        | wow_data::spell::spell_effect_types::SPELL_EFFECT_FORCE_CAST_WITH_VALUE
                 );
+                let is_force_cast = matches!(
+                    x,
+                    wow_data::spell::spell_effect_types::SPELL_EFFECT_FORCE_CAST
+                        | wow_data::spell::spell_effect_types::SPELL_EFFECT_FORCE_CAST_WITH_VALUE
+                        | wow_data::spell::spell_effect_types::SPELL_EFFECT_FORCE_CAST_2
+                );
+                let (eff_caster, eff_target) = if is_force_cast && !target_guid.is_empty() {
+                    (target_guid, caster_guid)
+                } else {
+                    (caster_guid, target_guid)
+                };
                 super::class_effects::apply_trigger_spell_effect_like_cpp(
                     host,
                     item_guid_generator,
                     creature_spawn_catalogs,
                     direct_effect_trigger_spell,
                     with_value.then_some(direct_effect_base_points),
-                    caster_guid,
-                    target_guid,
+                    eff_caster,
+                    eff_target,
                     cast_id,
                     direct_effect_target_data,
                     metadata,
@@ -806,6 +818,25 @@ pub(super) fn execute_direct_spell_effects_like_cpp<'a, H: SpellExecutionHostLik
                 )
                 .await?;
                 proc_damage_dealt = proc_damage_dealt.saturating_add(dmg);
+            }
+            x if super::wotlk_effects_batch2::is_batch2_effect_like_cpp(x) => {
+                super::wotlk_effects_batch2::dispatch_batch2_effect_like_cpp(
+                    host,
+                    item_guid_generator,
+                    creature_spawn_catalogs,
+                    spell_id,
+                    x,
+                    direct_effect_base_points,
+                    direct_effect_misc_value_1,
+                    direct_effect_trigger_spell,
+                    caster_guid,
+                    target_guid,
+                    player_guid,
+                    direct_effect_target_data,
+                    target_data,
+                    spell_difficulty_id,
+                )
+                .await?;
             }
             _ => match super::execution_support::classify_spell_effect_route_like_cpp(
                 &spell_info,
