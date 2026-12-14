@@ -234,11 +234,7 @@ fn character_save_adapter_preserves_the_frozen_statement_order_like_cpp() {
             total_time: 11,
             level_time: 5,
         },
-        reputations: vec![PlayerReputationSaveLikeCpp {
-            faction_id: 600,
-            standing: 1_000,
-            flags: 1,
-        }],
+        reputations: vec![PlayerReputationSaveLikeCpp { faction_id: 600, standing: 1_000, flags: 1 }],
         cuf_profiles: Some(vec![
             PlayerCufProfileSlotSaveLikeCpp {
                 profile_id: 0,
@@ -263,6 +259,7 @@ fn character_save_adapter_preserves_the_frozen_statement_order_like_cpp() {
             },
         ]),
         trait_configs: Vec::new(),
+        stats: None,
     };
     let statements = player_character_save_statements_like_cpp(&request);
     let durability_sql = CharStatements::UPD_ITEM_INSTANCE_DURABILITY_OWNED.sql();

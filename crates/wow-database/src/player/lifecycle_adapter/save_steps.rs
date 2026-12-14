@@ -10,6 +10,7 @@ use wow_persistence::{
 };
 
 mod lifecycle_auras;
+pub(super) mod stats;
 
 /// Private statement decomposition for the MariaDB adapter.
 ///

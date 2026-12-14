@@ -529,6 +529,15 @@ pub(super) fn player_character_save_statements_like_cpp(
             statements.push(player_character_save_statement_like_cpp(step));
         }
     }
+    if let Some(stats) = &request.stats {
+        statements.push(super::save_steps::stats::delete_stats_statement_like_cpp(
+            request.player_guid,
+        ));
+        statements.push(super::save_steps::stats::insert_stats_statement_like_cpp(
+            request.player_guid,
+            stats,
+        ));
+    }
     statements
 }
 
