@@ -399,7 +399,10 @@ mod tests {
             ServerOpcodes::AuctionCommandResult as u16
         );
         assert_eq!(r.read_int32().unwrap(), 42);
-        assert_eq!(r.read_int32().unwrap(), AuctionCommandLikeCpp::PlaceBid as i32);
+        assert_eq!(
+            r.read_int32().unwrap(),
+            AuctionCommandLikeCpp::PlaceBid as i32
+        );
         assert_eq!(r.read_int32().unwrap(), AuctionResultLikeCpp::Ok as i32);
         assert_eq!(r.read_int32().unwrap(), 0);
         assert_eq!(r.read_packed_guid().unwrap(), ObjectGuid::EMPTY);

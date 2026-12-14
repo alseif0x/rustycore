@@ -43,10 +43,6 @@ pub use player_save::{
     capture_player_save_request_like_cpp, persist_player_save_request_like_cpp,
     save_canonical_player_like_cpp, save_current_player_to_db_with_generator_like_cpp,
 };
-pub mod login_transport;
-#[cfg(test)]
-#[path = "../unit_tests/support.rs"]
-mod test_host_support;
 #[cfg(test)]
 #[path = "../unit_tests/account_data_tests.rs"]
 mod account_data_tests;
@@ -59,6 +55,7 @@ mod client_state_tests;
 #[cfg(test)]
 #[path = "../unit_tests/data_service_tests.rs"]
 mod data_service_tests;
+pub mod login_transport;
 #[cfg(test)]
 #[path = "../unit_tests/login_transport_tests.rs"]
 mod login_transport_tests;
@@ -77,6 +74,9 @@ mod pet_aura_rules_tests;
 #[cfg(test)]
 #[path = "../unit_tests/support_tests.rs"]
 mod support_tests;
+#[cfg(test)]
+#[path = "../unit_tests/support.rs"]
+mod test_host_support;
 
 pub use finalization::{
     FinalizationDisposition, FinalizationMode, FinalizationOutcome, FinalizationReport,
