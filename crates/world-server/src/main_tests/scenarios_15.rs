@@ -9,7 +9,6 @@
 //! isolation is asserted here rather than exercised by a loop.
 
 use super::*;
-use crate::creature_addon_spell_x_spell_visual_id_like_cpp;
 use crate::quest_status_keep_abandoned_like_cpp;
 use crate::{
     IsolatedCreatureExecutionRefusalLikeCpp,
