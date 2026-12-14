@@ -16,12 +16,15 @@
 
 use tracing::{debug, info, warn};
 use wow_constants::ClientOpcodes;
-use wow_constants::unit::NPCFlags1;
+use wow_constants::unit::{NPCFlags1, NPCFlags2};
 use wow_handler::{
     DuplicateHandlerRegistrationLikeCpp, HandlerFuture, PacketHandlerEntry, PacketProcessing,
     RegistryBuilder, SessionStatus,
 };
-use wow_packet::packets::misc::{RequestStabledPets, SpiritHealerActivate};
+use wow_packet::packets::misc::{
+    NpcInteractionOpenResult, RequestStabledPets, SpiritHealerActivate,
+};
+use wow_packet::packets::world_services::BlackMarketOpen;
 use wow_packet::{ClientPacket, WorldPacket};
 use wow_world_core::session::HubMut;
 
@@ -118,6 +121,41 @@ impl<'a> NpcHandlerCxLikeCpp<'a> {
             "RequestStabledPets ignored without represented stable-master runtime"
         );
     }
+
+    /// `CMSG_BLACK_MARKET_OPEN` (`0x352B`, `BlackMarketHandler.cpp:27-50`).
+    pub async fn handle_black_market_open(&mut self, mut pkt: wow_packet::WorldPacket) {
+        let request = match BlackMarketOpen::read(&mut pkt) {
+            Ok(request) => request,
+            Err(error) => {
+                warn!(
+                    account = self.hub.shared().core.account_id,
+                    "BlackMarketOpen parse failed: {error}"
+                );
+                return;
+            }
+        };
+        let Some(_npc) = self
+            .hub
+            .shared()
+            .represented_npc_can_interact_with_like_cpp(
+                request.guid,
+                NPCFlags1::BLACK_MARKET.bits(),
+                NPCFlags2::BLACK_MARKET_VIEW.bits(),
+            )
+        else {
+            debug!(
+                account = self.hub.shared().core.account_id,
+                npc = ?request.guid,
+                "BlackMarketOpen ignored without represented black-market NPC"
+            );
+            return;
+        };
+        self.hub.core.send_packet(&NpcInteractionOpenResult {
+            npc: request.guid,
+            interaction_type: 27, // PlayerInteractionType::BlackMarketAuctioneer
+            success: false,
+        });
+    }
 }
 
 /// Builds an NPC handler context from a host's hub.
@@ -180,6 +218,23 @@ where
     })
 }
 
+fn handle_black_market_open_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: NpcHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .npc_handler_cx_like_cpp(catalogs)
+            .handle_black_market_open(pkt)
+            .await;
+    })
+}
+
 pub fn register_npc_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
 ) -> Result<(), DuplicateHandlerRegistrationLikeCpp>
@@ -207,6 +262,13 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_request_stabled_pets",
         handler: handle_request_stabled_pets_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::BlackMarketOpen,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_black_market_open",
+        handler: handle_black_market_open_thunk::<S, C>,
     })?;
     Ok(())
 }

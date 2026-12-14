@@ -29,7 +29,7 @@ const TACT_KEY_TABLE_HASH_LIKE_CPP: u32 = 0xDF2F_53CF;
 
 /// Borrowed inputs of one hotfix/DB2 handler invocation.
 pub struct DataServiceHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
     hotfixes: &'a HotfixBlobCache,
     tact_keys: &'a TactKeyStore,
 }
@@ -47,7 +47,7 @@ impl<'a> DataServiceHandlerCxLikeCpp<'a> {
         }
     }
 
-    fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
+    pub(crate) fn publication_like_cpp(&self) -> PacketPublicationAccessLikeCpp<'_> {
         self.hub.shared().core.packet_publication_access_like_cpp()
     }
 
@@ -220,6 +220,91 @@ where
     })
 }
 
+fn handle_scene_playback_complete_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: DataServiceHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .data_service_handler_cx_like_cpp(catalogs)
+            .handle_scene_playback_complete(pkt)
+            .await;
+    })
+}
+
+fn handle_scene_playback_canceled_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: DataServiceHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .data_service_handler_cx_like_cpp(catalogs)
+            .handle_scene_playback_canceled(pkt)
+            .await;
+    })
+}
+
+fn handle_scene_trigger_event_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: DataServiceHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .data_service_handler_cx_like_cpp(catalogs)
+            .handle_scene_trigger_event(pkt)
+            .await;
+    })
+}
+
+fn handle_conversation_line_started_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: DataServiceHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .data_service_handler_cx_like_cpp(catalogs)
+            .handle_conversation_line_started(pkt)
+            .await;
+    })
+}
+
+fn handle_commerce_token_get_market_price_thunk<'a, S, C>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()>
+where
+    S: DataServiceHandlerHostLikeCpp<C> + Send,
+    C: Sync,
+{
+    Box::pin(async move {
+        session
+            .data_service_handler_cx_like_cpp(catalogs)
+            .handle_commerce_token_get_market_price(pkt)
+            .await;
+    })
+}
+
 /// Registers the hotfix and DB2 bulk-query handlers on the packet registry.
 pub fn register_data_service_handlers_like_cpp<S, C>(
     builder: &mut RegistryBuilder<S, C>,
@@ -241,6 +326,41 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_hotfix_request",
         handler: handle_hotfix_request_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ScenePlaybackComplete,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_scene_playback_complete",
+        handler: handle_scene_playback_complete_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ScenePlaybackCanceled,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_scene_playback_canceled",
+        handler: handle_scene_playback_canceled_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::SceneTriggerEvent,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_scene_trigger_event",
+        handler: handle_scene_trigger_event_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ConversationLineStarted,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_conversation_line_started",
+        handler: handle_conversation_line_started_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::CommerceTokenGetMarketPrice,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_commerce_token_get_market_price",
+        handler: handle_commerce_token_get_market_price_thunk::<S, C>,
     })?;
     Ok(())
 }

@@ -17,6 +17,7 @@ mod pet_session;
 mod player_save;
 mod rename_callbacks;
 mod save_contracts;
+mod scene_token_ops;
 mod state;
 mod support;
 mod value_contracts;

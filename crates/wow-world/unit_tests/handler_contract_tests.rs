@@ -466,6 +466,13 @@ fn movement_tail_family_is_migrated_off_the_legacy_inventory() {
                 "ThreadSafe",
             ),
             contract_row(
+                0x39EB,
+                "MoveDoubleJump",
+                "handle_movement_MoveDoubleJump",
+                "LoggedIn",
+                "ThreadSafe",
+            ),
+            contract_row(
                 0x39EC,
                 "MoveStartTurnLeft",
                 "handle_movement_MoveStartTurnLeft",
@@ -728,6 +735,13 @@ fn movement_tail_family_is_migrated_off_the_legacy_inventory() {
                 0x3A2E,
                 "MoveForceFlightBackSpeedChangeAck",
                 "handle_movement_speed_ack",
+                "LoggedIn",
+                "ThreadSafe",
+            ),
+            contract_row(
+                0x3A2F,
+                "MoveChangeTransport",
+                "handle_movement_MoveChangeTransport",
                 "LoggedIn",
                 "ThreadSafe",
             ),
