@@ -505,114 +505,92 @@ login (`QuickEquipItem` in `_LoadInventory`, `PlayerStorage.cpp:6008`), for a st
 equipped stack (`PlayerStorage.cpp:2932`), or for a new character's starting outfit
 (`Player.cpp:724`).
 
-## Approved next direction — #583 under #99, not implemented yet
+## Shipped stateful module surface (`#583` M0–M4 under `#99`)
 
 The [modularity and ECS plan](modularity-and-ecs-plan.md) keeps external extension contracts
-independent of private runtime storage. #99 owns the module product. #578 and #133 are closed.
-The remaining sequence is the required core work in #584, stateful native/Wasm acceptance
-in #583 and the independent audit in #153.
+independent of private runtime storage. `#99` owns the wider module ecosystem. `#578`, `#133`,
+`#584`, and `#583` are delivered on `3.4.3`; `#153` owns the independent terminal audit.
 
-### Useful extension contracts
+### Delivered extension contracts (`#583` M0–M3)
 
-Earn three kinds of capability through real modules, without prebuilding a universal framework:
+Three capability classes are implemented and verified through real modules without exposing
+Session/Map internals, entity guards, SQL connections, ECS handles, or packet writers:
 
 - **Pre-decision policies:** typed allow/deny/modify results applied at a named point before
-  the canonical transition, with explicit ordering, conflicts and failure behavior.
-- **Behavior capabilities:** scoped actions and typed replies, including interactions that
-  trigger nested/reentrant callbacks. Define immediate versus deferred execution, lifetime,
-  cancellation and ordering per interaction; scripts are not all passive observers, and
-  deferring every action can change C++ behavior.
+  the canonical transition (`chat.message`, `xp.policy` wired into C++ `Player::GiveXP`), with
+  deterministic `ModuleId` ordering, explicit conflict rejection (`ExclusivePolicyConflict`),
+  trace reporting, and panic isolation.
+- **Behavior capabilities & encounter reentry:** host-mediated `EncounterHost` (owned canonically
+  by `ModuleRegistry` sharing `ModuleRuntimeHost`, clock-advanced on `world.update` when timers
+  are active, and timer/state-cleaned on `EncounterReset` and `MapInstanceDestroyed`) supporting
+  read-after-action state, synchronous `JustSummoned` reentry without live mutable borrows,
+  reentry-depth and per-step action bounds, and partial-effect preservation on summon failure.
 - **Confirmed-result notifications:** immutable observations after the relevant transition
-  and persistence boundary, not a veto after the change is committed.
+  and persistence boundary (`world.*`, `player.*`, `creature.*`, `item.equipped`), never a veto
+  after commit.
 
-The host validates and applies permitted actions through canonical owners. Modules receive no
-Session/Map internals, entity guards, SQL connections, ECS handles or packet writers. Preserve
-C++ hook placement and base-server behavior with zero optional modules (required base scripts
-remain enabled); optional custom rules have their
-own explicit contract and cannot bypass core identity, economy or transaction invariants.
+Zero optional modules preserve exact base-server behavior and required first-party scripts;
+optional custom rules have their own explicit contract and cannot bypass core identity,
+economy, or transaction invariants.
 
-### Selected execution product — native Rust and operator-optional Wasm
+### Shipped execution product — native Rust and operator-optional Wasm (`#583` M4)
 
-This is **planned #583 functionality**, not a new interpretation of the currently implemented
-source manager commands above. First-party and custom modules use the same extension contract;
-provenance does not select an executor or make native code isolated.
+First-party and custom modules share the same extension contract (`wow-module-api`); provenance
+does not select an executor or make native code isolated.
 
-- Native Rust remains the default: independent crates, explicit composition/build/restart.
-- Wasmtime/Core Wasm is the selected optional adapter. Deliver versioned ABI/bindings and a
-  real Rust and C guest before claiming multilang support; broader language support or WIT is
-  not implied. V1 tested Rust -> Core Wasm only, not the second language or production loader.
-- Share the semantic hooks, scoped actions/results, error categories and state/lifecycle rules.
-  Native representations and Wasm encodings may differ. Native registered types must not require
-  host cases per module; Wasm state is bounded/versioned data, not Rust pointers or ECS components
-  exported to the guest. Prevent stale outer state writes after synchronous nested callbacks.
-- Native and Wasm modules can compose in one host. Select exactly one executor/artifact per ID;
-  reject duplicates, incompatible versions/capabilities and exclusive conflicts before dispatch.
-- Schema version is distinct from mutation revision: reject stale outer state writes after
-  nested callbacks. An executor switch with existing data needs a compatible durable format or
-  explicit validated conversion; unsupported switches reject before callbacks with data retained.
-- Wasm imports have explicit capabilities, no ambient filesystem/network/DB access, and bounded
-  guest memory, nested-invocation fuel, depth, actions, payloads and host work. Fuel does not bound
-  blocking host I/O. Test trap/error partial effects and the hook's reject/disable/fallback policy.
-- Ship native-only and Wasm-enabled configurations. Artifact replacement is an explicit validated
-  lifecycle operation with restart/drain semantics, not automatic hot reload. A new compatible
-  Wasm guest can be loaded on restart without rebuilding core.
+- **Native Rust (default):** independent crates, explicit composition/build/restart via
+  `tools/modules/rustycore-module` (`install`/`update` with `.git/rustycore-pin.json` and rollback,
+  `disable`/`enable`, `remove`, `sync`) and `rustycore-db module apply/remove/purge`.
+- **Wasmtime / Core Wasm (operator-optional, ADR-002 reconciled to Core Wasm ABI v1):**
+  `crates/wow-module-wasm` ships a versioned Core Wasm ABI v1 (`CORE_WASM_ABI_VERSION = 1`,
+  C header `abi/rustycore_wasm_abi_v1.h`), strict import allowlist (no ambient filesystem,
+  network, WASI, or DB access), deterministic fuel/memory/action/payload limits, and trap
+  isolation. Both a real `rustc` `wasm32-unknown-unknown` guest and a real `clang`/`wasm-ld`
+  C guest pass ABI v1 conformance and live 3-executor composition alongside native modules;
+  broader language support, Component Model/WIT, and hot-reload remain outside `#583` under `#99`.
+- **Shared runtime & portability:** `ModuleRegistry`, `EncounterHost`, and CLI-loaded Wasm
+  guests share one canonical `ModuleRuntimeHost` (`StateFormatVersion`, optimistic CAS
+  `StateRevision` rejecting stale outer writes after nested callbacks, incarnation fencing,
+  and idempotent `RewardReceiptLedger` backed by `MariaDbModuleStateRepository` InnoDB tables).
+  Duplicate `ModuleId` across native and Wasm executors and incompatible `NativeOnly -> Wasm`
+  state-format switches reject fail-closed before startup with existing state/history retained.
+- **Artifact lifecycle:** native-only builds remain 100% free of Wasmtime; Wasm-enabled
+  `world-modules --features wasm-modules` loads/replaces/disables/re-enables Core Wasm artifacts
+  across restarts via `--wasm-module <id>=<path>` without rebuilding core (no implicit hot reload).
 
-Optional **to enable** is not optional **to deliver**: this expands #583 and therefore #133/#153
-acceptance. The bounded executor/Rust+C proof does not wait for M6; broader ecosystem expansion
-still receives a fresh review. Existing native trust warnings remain true.
-
-`hecs` is selected privately for composable entity state; cohesive domain aggregates remain.
-Neither execution adapter depends publicly on hecs. The finite third-module conformance proof in
-the [plan §5](modularity-and-ecs-plan.md#5-ecs-decision-now-selective-private-hecs-cohesive-aggregates-retained)
-runs before production storage migration, without waiting for all of #583. It has not run yet.
+`hecs` remains reserved as a private runtime choice only when earned by measured storage work;
+neither execution adapter depends publicly on `hecs`.
 
 ### State, persistence and removal
 
-Module-owned state needs a host-managed namespace, declared scope (for example character,
-map instance or realm), version and lifetime. Define transfer/detach, unload, restart and
-retirement behavior for each scope; persist only declared durable state. This is extension
-state, not a second Player, money balance or inventory. Concrete storage APIs/formats must be
-earned by the use case, not frozen here as a generic all-database repository.
+Module-owned state uses host-managed namespaces (`ModuleId`), declared scopes (`Character`,
+`Account`, `MapInstance`, `Encounter`, `Incarnation`), `StateFormatVersion`, and explicit
+lifecycle disposal (`PlayerLogout`, `EncounterReset`, `MapInstanceDestroyed`, `ServerShutdown`
+dispose ephemeral scopes while preserving durable `Character`/`Account` state).
 
-A reward and the module's durable receipt/progress must have a coherent, retry-safe
-commit/recovery contract. Independently saving each side is not sufficient. Confirmed-result
-publication must not duplicate a reward after a lost response or restart. Preserve the same
-logical reward/receipt identity across retries, new runtime incarnations and schema/config
-upgrades; a data version must not accidentally become a new reward entitlement.
+Rewards and module durable receipts share an idempotent commit/recovery contract
+(`MariaDbModuleStateRepository` verified across real cross-process InnoDB restarts in
+`wow-database --test module_durable_state_and_receipts`), preserving logical receipt identity
+across retries, new incarnations, and upgrades while fencing `UnknownCommit`.
 
-Module migrations extend the existing `rustycore-db` authority (#1444 H6, "Module SQL" above):
-immutable checksums, `module:<id>` component history, and an embedded lock that makes the
-startup check require composed modules' migrations and accept tombstoned history as `archived`.
-Durable module state built on it (receipts, retry-safe rewards) remains the work below.
-**Disable is not purge:** deactivate callbacks while retaining data/history; deleting module
-code must not implicitly delete data. Purging requires a separate explicit operation.
-MariaDB DDL may already be committed after failure: do not promise automatic rollback or a
-safe binary downgrade without a proven compatible schema or explicit recovery procedure.
+Module migrations extend `rustycore-db` (`module:<id>` component history, immutable checksums,
+embedded lock, `remove` tombstone retaining tables as `archived`, explicit `purge --yes` for
+destructive cleanup). **Disable is not purge:** deactivating callbacks or removing module code
+never implicitly drops tables or history.
 
-### Product acceptance
+### Verification summary (`#583` acceptance)
 
-An independent repository must exercise useful customization through the public contract,
-with no core patch or forbidden internal dependency. For a stateful module, acceptance includes
-Git v1 installation, configuration, real runtime use, restart/state recovery, an approved v1→v2
-migration, disable/restart with retained state, and reactivation or code removal with an honest
-data-retention contract. Exercise failed upgrades, incompatible versions, interrupted operations,
-duplicate requests and reward/receipt recovery where applicable. Preserve the last usable
-installation until the replacement's required checks pass; distinguish source composition,
-build, schema compatibility and runtime activation instead of treating `install` as deployment.
-
-Also exercise the same supported behavior as native Rust, Rust Wasm and C Wasm, plus mixed
-executor composition, zero optional modules, incompatible ABI/capabilities, duplicate execution
-rejection, resource exhaustion and preserved partial effects. The real install/update/disable
-workflow must cover the Wasm artifact as well as the native source module. Do not present lab
-snapshot/replay as MariaDB durability or an imported guest as completed encounter integration.
-
-These are implementation acceptance requirements, not results of this documentation update.
-Use focused tests during internal cuts and the relevant production/live evidence at acceptance;
-existing migration, deployment, push and merge approvals remain unchanged.
-
-Follow the [shared reanalysis cadence](modularity-and-ecs-plan.md#reanalysis-checkpoints--evidence-before-replication):
-use #584 for outstanding core obligations. #583 tests its first independent production module
-before extending the API and finishes the durable/operator contract before the #153 audit.
+Verified on `3.4.3` (see [STATE.md](../migration/STATE.md) for exact SHAs, packet hashes, and logs):
+- `wow-module-api` (`52/52`), `wow-module-wasm` (`5/5` unit + `5/5` conformance with real `rustc`
+  and `Ubuntu clang 18.1.3`/`wasm-ld` guests), `tools/modules` (`48/48`), `check_sql_compositor.py`
+  (`example.milestones` `11/11`), and `wow-database --test module_durable_state_and_receipts`
+  (cross-process disposable MariaDB restart).
+- Live `qa_*` production QA running `world-modules --features wasm-modules` with Native
+  `example.milestones` + Rust Wasm (`*150%` XP) + Clang C Wasm (`+25` XP): duplicate-ID rejection,
+  `rustycore-db module apply/remove/purge` lifecycle, `verify_milestones_live.py` (chat veto,
+  Quest 783 `40 -> 85` XP + level-up `1 -> 2`, chat control), and a real Windows x64 `3.4.3.54261`
+  client session (Northshire Valley 60.0 FPS, all 3 greetings, wolf melee kill, Wasm Kill XP
+  `25 -> 62` persisted on `/logout`, Native `on_creature_kill`/`on_died`/`on_update`/`on_shutdown`).
 
 ### Operator-optional Wasm execution (#583 M4)
 

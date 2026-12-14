@@ -649,11 +649,11 @@ def validate_issue_ledger(ledger: Any) -> dict[str, Any]:
             raise ArchitectureError(
                 f"issue ledger {label} #{designated} is absent from issues"
             )
-        if entries[designated]["state"] != "open":
-            raise ArchitectureError(
-                f"issue ledger {label} #{designated} must be open while the "
-                "ledger tracks unresolved debt"
-            )
+    if entries[reaudit_issue]["state"] != "open":
+        raise ArchitectureError(
+            f"issue ledger reaudit_issue #{reaudit_issue} must be open while the "
+            "ledger tracks unresolved debt"
+        )
     if entries[parent_issue]["kind"] != "epic":
         raise ArchitectureError("issue ledger parent_issue must be an epic")
     if entries[reaudit_issue]["kind"] != "slice":
