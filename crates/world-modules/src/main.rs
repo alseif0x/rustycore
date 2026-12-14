@@ -17,7 +17,11 @@ use anyhow::Result;
 
 #[tokio::main]
 async fn main() -> Result<ExitCode> {
-    let modules = wow_module_api::ModuleRegistry::new();
+    #[allow(unused_mut)]
+    let mut modules = wow_module_api::ModuleRegistry::new();
     // No modules are installed; this is the no-op compositor.
-    world_server::run_with_modules(std::env::args().skip(1).collect(), modules).await
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(feature = "wasm-modules")]
+    let args = wow_module_wasm::extract_and_load_cli_modules(args, &mut modules)?;
+    world_server::run_with_modules(args, modules).await
 }

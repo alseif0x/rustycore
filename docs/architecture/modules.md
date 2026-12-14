@@ -614,6 +614,10 @@ Follow the [shared reanalysis cadence](modularity-and-ecs-plan.md#reanalysis-che
 use #584 for outstanding core obligations. #583 tests its first independent production module
 before extending the API and finishes the durable/operator contract before the #153 audit.
 
+### Operator-optional Wasm execution (#583 M4)
+
+`world-modules` keeps native-only builds free of Wasmtime by default. Operators who opt in build with `cargo build -p world-modules --features wasm-modules` and load Core Wasm ABI v1 artifacts into the same production `ModuleRegistry` before startup via repeatable `--wasm-module <module.id>=<path.wasm>` (with optional `--wasm-fuel <u64>` and `--wasm-memory-bytes <usize>`). `wow_module_wasm::extract_and_load_cli_modules` validates every artifact (ABI version, capabilities, strict import allowlist, and duplicate `ModuleId` rejection across both native and Wasm executors) before `world_server::run_with_modules` / `run_with_composition` starts, passing all remaining server flags through unchanged.
+
 ## Remaining boundaries
 
 Remote checkout management and typed configuration are already implemented by #230/#231.

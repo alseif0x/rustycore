@@ -12,9 +12,13 @@
 
 mod abi;
 mod executor;
+mod loader;
 
 pub use abi::{
     ALLOWED_HOST_IMPORTS, CAP_CHAT_DECISION, CAP_PLAYER_LOGIN, CAP_XP_EXCLUSIVE, CAP_XP_POLICY,
     CORE_WASM_ABI_VERSION, HOST_IMPORT_MODULE, KNOWN_CAPABILITIES_MASK, WasmCapabilities,
 };
 pub use executor::{WasmExecutionLimits, WasmLoadedModule, WasmModuleError};
+pub use loader::{
+    WasmCliLoadError, WasmCliSpec, extract_and_load_cli_modules, parse_wasm_cli_args,
+};

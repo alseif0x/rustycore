@@ -279,6 +279,10 @@ class ModuleManagerTests(unittest.TestCase):
             manifest,
             "the generated launcher has no unit tests and must not link a libtest harness",
         )
+        parsed = tomllib.loads(manifest)
+        self.assertEqual(parsed["features"]["wasm-modules"], ["dep:wow-module-wasm"])
+        self.assertIs(parsed["dependencies"]["wow-module-wasm"]["optional"], True)
+        self.assertIn('#[cfg(feature = "wasm-modules")]', main)
 
     def test_workspace_lint_inheritance_is_checked_and_restored(self) -> None:
         self.assertEqual(self.ws.run("sync").returncode, 0)

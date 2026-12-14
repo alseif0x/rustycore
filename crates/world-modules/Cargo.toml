@@ -11,11 +11,17 @@ name = "world-modules"
 path = "src/main.rs"
 test = false
 
+[features]
+# Operator-optional Core Wasm executor (#583 M4). Disabled by default so the
+# native-only server build never pulls in Wasmtime.
+wasm-modules = ["dep:wow-module-wasm"]
+
 [dependencies]
 anyhow = { workspace = true }
 tokio = { workspace = true }
 world-server = { workspace = true }
 wow-module-api = { workspace = true }
+wow-module-wasm = { workspace = true, optional = true }
 
 [lints]
 workspace = true

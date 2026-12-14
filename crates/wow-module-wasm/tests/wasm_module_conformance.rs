@@ -116,11 +116,17 @@ fn compile_rust_wasm_guest() -> Vec<u8> {
 }
 
 fn compile_c_wasm_guest_if_clang_available() -> Option<Vec<u8>> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let src = manifest_dir.join("guests/c_xp_policy_guest.c");
     let include_dir = manifest_dir.join("include");
-    let out =
-        std::env::temp_dir().join(format!("rustycore_c_xp_guest_{}.wasm", std::process::id()));
+    let out = std::env::temp_dir().join(format!(
+        "rustycore_c_xp_guest_{}_{}.wasm",
+        std::process::id(),
+        seq
+    ));
     let output = Command::new("clang")
         .args([
             "--target=wasm32-unknown-unknown",
