@@ -120,6 +120,7 @@ mod player_melee_victims;
 mod player_tick;
 mod smart_script_actions;
 mod smart_script_runtime;
+mod smart_script_world_actions;
 pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
     CreatureTextSendOptionsLikeCpp, CreatureTextSendOutcomeLikeCpp, CreatureTextSpeakerLikeCpp,
@@ -130,6 +131,9 @@ pub use creature_text_runtime::{
 pub use smart_script_runtime::{
     CreatureSmartScriptRuntimeStateLikeCpp, SmartScriptPendingCastLikeCpp,
     SmartScriptTickSummaryLikeCpp, run_admitted_creature_smart_scripts_like_cpp,
+};
+pub use smart_script_world_actions::{
+    SmartScriptExecutedCastLikeCpp, execute_smart_pending_casts_like_cpp,
 };
 pub use wow_ai::{SmartScriptHolder, SmartScriptStore};
 pub use native_player_death::{
