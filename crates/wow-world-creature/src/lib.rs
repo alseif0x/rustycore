@@ -117,6 +117,7 @@ mod creature_tick;
 mod native_player_death;
 mod player_melee_victims;
 mod player_tick;
+mod smart_script_actions;
 mod smart_script_runtime;
 pub use creature_text_runtime::{
     CreatureLifecycleTalkEventLikeCpp, CreatureTextCatalogsLikeCpp, CreatureTextDeliveryLikeCpp,
