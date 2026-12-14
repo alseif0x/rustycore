@@ -433,6 +433,84 @@ impl GuildRegistry {
         })
     }
 
+    /// C++ `GUILD_MASTER_DETHRONE_INACTIVE_DAYS` (`Guild.h`, 90 days in seconds).
+    pub const DETHRONE_INACTIVE_SECS: u64 = 90 * 86_400;
+
+    /// Replace an inactive Guild Master (`Guild::HandleSetNewGuildMaster(session, "", true)`).
+    ///
+    /// Only a member at rank order 1 (the rank immediately below Guild Master)
+    /// may self-promote, and only when the current leader has been offline for
+    /// at least 90 days (`DETHRONE_INACTIVE_SECS`).
+    pub fn replace_guild_master(
+        &self,
+        actor_guid: ObjectGuid,
+        now_unix_secs: u64,
+    ) -> Result<GuildLeaderTransferOutcome, GuildOpError> {
+        let Some(guild_id) = self.guild_id_for_player(&actor_guid) else {
+            return Err(GuildOpError::new(
+                GuildCommandType::ChangeLeader,
+                GuildCommandError::PlayerNotInGuild,
+                "",
+            ));
+        };
+        let mut guild = self.guilds.get_mut(&guild_id).ok_or_else(|| {
+            GuildOpError::new(
+                GuildCommandType::ChangeLeader,
+                GuildCommandError::PlayerNotInGuild,
+                "",
+            )
+        })?;
+        let old_leader_guid = guild.leader_guid;
+        let Some(actor) = guild.member(&actor_guid).cloned() else {
+            return Err(GuildOpError::new(
+                GuildCommandType::ChangeLeader,
+                GuildCommandError::PlayerNotInGuild,
+                "",
+            ));
+        };
+        let actor_rank_order = guild
+            .rank_by_id(actor.rank_id)
+            .map(|r| r.rank_order)
+            .unwrap_or(u8::MAX);
+        let Some(old_leader) = guild.member(&old_leader_guid).cloned() else {
+            return Err(GuildOpError::new(
+                GuildCommandType::ChangeLeader,
+                GuildCommandError::PermissionsOrLeaderLeave,
+                "",
+            ));
+        };
+        let inactive_secs = now_unix_secs.saturating_sub(old_leader.logout_time);
+        if actor_rank_order != 1
+            || old_leader.is_online()
+            || inactive_secs < Self::DETHRONE_INACTIVE_SECS
+        {
+            return Err(GuildOpError::new(
+                GuildCommandType::ChangeLeader,
+                GuildCommandError::PermissionsOrLeaderLeave,
+                "",
+            ));
+        }
+        let old_leader_new_rank = guild
+            .rank_by_order(1)
+            .map_or_else(|| guild.lowest_rank_id(), |r| r.rank_id);
+        guild.leader_guid = actor_guid;
+        if let Some(old) = guild.members.get_mut(&old_leader_guid) {
+            old.rank_id = old_leader_new_rank;
+        }
+        if let Some(new_m) = guild.members.get_mut(&actor_guid) {
+            new_m.rank_id = GUILD_RANK_GUILD_MASTER;
+        }
+        Ok(GuildLeaderTransferOutcome {
+            guild_id,
+            old_leader_guid,
+            old_leader_name: old_leader.name,
+            new_leader_guid: actor_guid,
+            new_leader_name: actor.name,
+            old_leader_new_rank,
+            member_guids: guild.member_guids(),
+        })
+    }
+
     /// Disband the guild (`Guild::HandleDisband` — leader-only).
     pub fn disband_guild(
         &self,
@@ -483,5 +561,68 @@ impl GuildRegistry {
         let name = member.name.clone();
         let recipients = guild.online_member_guids();
         Some((guild_id, name, recipients))
+    }
+}
+
+#[cfg(test)]
+mod dethrone_tests {
+    use super::*;
+
+    fn test_seed(low: i64, name: &str, now_unix: u64) -> GuildMemberSeed {
+        GuildMemberSeed {
+            guid: ObjectGuid::create_player(0, low),
+            account_id: low as u32,
+            name: name.to_owned(),
+            level: 80,
+            class_id: 2,
+            race_id: 1,
+            gender: 0,
+            area_id: 1519,
+            online: true,
+            now_unix,
+        }
+    }
+
+    #[test]
+    fn replace_guild_master_enforces_rank_order_1_and_90_day_inactivity() {
+        let reg = GuildRegistry::new();
+        let t0 = 1_700_000_000u64;
+        let gm_seed = test_seed(1, "Uther", t0);
+        let officer_seed = test_seed(2, "Tirion", t0);
+        let initiate_seed = test_seed(3, "Novice", t0);
+        let gm = gm_seed.guid;
+        let officer = officer_seed.guid;
+        let initiate = initiate_seed.guid;
+
+        let guild = reg
+            .create_guild("Silver Hand", gm_seed, t0)
+            .expect("create");
+        let guild_id = guild.id;
+        reg.invite_member(gm, officer, "Tirion", true, t0).unwrap();
+        reg.accept_invite(officer_seed).unwrap();
+        reg.assign_member_rank(gm, officer, 1, t0).unwrap();
+        reg.invite_member(gm, initiate, "Novice", true, t0).unwrap();
+        reg.accept_invite(initiate_seed).unwrap();
+
+        // GM still online -> rejected.
+        assert!(
+            reg.replace_guild_master(officer, t0 + GuildRegistry::DETHRONE_INACTIVE_SECS + 10)
+                .is_err()
+        );
+
+        // GM logs out at t0.
+        reg.update_member_presence(gm, false, 80, 1519, t0);
+        // Only 89 days offline -> rejected.
+        assert!(reg.replace_guild_master(officer, t0 + 89 * 86_400).is_err());
+        // Initiate (rank order != 1) after 91 days -> rejected.
+        assert!(reg.replace_guild_master(initiate, t0 + 91 * 86_400).is_err());
+
+        // Officer (rank order == 1) after 90 days -> succeeds!
+        let out = reg
+            .replace_guild_master(officer, t0 + GuildRegistry::DETHRONE_INACTIVE_SECS)
+            .expect("dethrone");
+        assert_eq!(out.old_leader_guid, gm);
+        assert_eq!(out.new_leader_guid, officer);
+        assert_eq!(reg.get_by_id(guild_id).unwrap().leader_guid, officer);
     }
 }

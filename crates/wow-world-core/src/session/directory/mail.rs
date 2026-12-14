@@ -35,6 +35,24 @@ pub struct OnlineGuildTargetLikeCpp {
     pub registration: PlayerRegistration,
 }
 
+/// Owned projection for an online player returned to `/who`, `/whois`, and PvP log/AFK handlers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnlineWhoPlayerSnapshotLikeCpp {
+    pub guid: ObjectGuid,
+    pub account_id: u32,
+    pub battlenet_account_id: u32,
+    pub name: String,
+    pub race: u8,
+    pub sex: u8,
+    pub class: u8,
+    pub level: u8,
+    pub map_id: u16,
+    pub instance_id: u32,
+    pub zone_id: u32,
+    pub is_gm: bool,
+    pub is_in_world: bool,
+}
+
 impl PlayerRegistry {
     /// Resolve one connected guild-invite target by case-insensitive character name.
     #[must_use]
@@ -83,6 +101,71 @@ impl PlayerRegistry {
         for tx in senders {
             let _ = tx.send(bytes.to_vec());
         }
+    }
+
+    /// Snapshot all currently online players for `/who`, `/whois`, and PvP log/AFK queries.
+    #[must_use]
+    pub fn online_who_players_like_cpp(&self) -> Vec<OnlineWhoPlayerSnapshotLikeCpp> {
+        let raw: Vec<_> = self
+            .entries
+            .iter()
+            .map(|entry| {
+                (
+                    *entry.key(),
+                    entry.identity.account_id,
+                    entry.identity.battlenet_account_id,
+                    entry.identity.player_name.clone(),
+                    entry.identity.race,
+                    entry.identity.sex,
+                    entry.identity.class,
+                    entry.placement.level,
+                    entry.placement.map_id,
+                    entry.placement.instance_id,
+                    entry.placement.is_in_world,
+                )
+            })
+            .collect();
+        raw.into_iter()
+            .map(
+                |(
+                    guid,
+                    account_id,
+                    battlenet_account_id,
+                    name,
+                    race,
+                    sex,
+                    class,
+                    level,
+                    map_id,
+                    instance_id,
+                    is_in_world,
+                )| {
+                    let (zone_id, is_gm) = self
+                        .canonical_at(guid, map_id, instance_id, |player| {
+                            (
+                                player.gameplay_state().world_local.zone_id_like_cpp(),
+                                player.is_game_master_like_cpp(),
+                            )
+                        })
+                        .unwrap_or((0, false));
+                    OnlineWhoPlayerSnapshotLikeCpp {
+                        guid,
+                        account_id,
+                        battlenet_account_id,
+                        name,
+                        race,
+                        sex,
+                        class,
+                        level,
+                        map_id,
+                        instance_id,
+                        zone_id,
+                        is_gm,
+                        is_in_world,
+                    }
+                },
+            )
+            .collect()
     }
 
     /// Resolve one connected mail recipient by case-insensitive character name.
@@ -294,4 +377,12 @@ pub fn send_realm_packet_to_guids_from_core_like_cpp(
         reg.send_realm_packet_to_guids_like_cpp(guids, bytes);
         true
     })
+}
+
+pub fn online_who_players_from_core_like_cpp(
+    core: &crate::session::SessionCore,
+) -> Vec<OnlineWhoPlayerSnapshotLikeCpp> {
+    core.player_registry()
+        .map(|reg| reg.online_who_players_like_cpp())
+        .unwrap_or_default()
 }

@@ -312,4 +312,50 @@ impl GuildHandlerCxLikeCpp<'_> {
                 error: error as i32,
             });
     }
+
+    /// `CMSG_GUILD_REPLACE_GUILD_MASTER` (`GuildHandler.cpp:584-588`).
+    pub async fn handle_guild_replace_guild_master(&mut self, mut pkt: WorldPacket) {
+        if let Err(error) = wow_packet::packets::guild::GuildReplaceGuildMaster::read(&mut pkt) {
+            warn!(
+                account = self.hub.shared().core.account_id,
+                "GuildReplaceGuildMaster parse failed: {error}"
+            );
+            return;
+        }
+        let (Some(actor_guid), Some(reg)) = (
+            self.hub.shared().core.player_guid(),
+            self.hub.shared().core.directory.guild_registry.clone(),
+        ) else {
+            return;
+        };
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        match reg.replace_guild_master(actor_guid, now_secs) {
+            Ok(out) => {
+                self.persist_leader_change(
+                    out.guild_id,
+                    out.old_leader_guid,
+                    out.old_leader_new_rank,
+                    out.new_leader_guid,
+                    wow_social::guild::GUILD_RANK_GUILD_MASTER,
+                )
+                .await;
+                let vrealm = self.hub.shared().core.virtual_realm_address();
+                self.broadcast_guild_realm_packet(
+                    &out.member_guids,
+                    &wow_packet::packets::guild::GuildEventNewLeader {
+                        self_promoted: true,
+                        old_leader_guid: out.old_leader_guid,
+                        old_leader_virtual_realm_address: vrealm,
+                        old_leader_name: out.old_leader_name,
+                        new_leader_guid: out.new_leader_guid,
+                        new_leader_virtual_realm_address: vrealm,
+                        new_leader_name: out.new_leader_name,
+                    },
+                );
+            }
+            Err(err) => self.send_guild_op_error(err),
+        }
+    }
 }

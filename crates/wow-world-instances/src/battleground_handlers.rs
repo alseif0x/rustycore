@@ -32,7 +32,7 @@ use wow_handler::{
 };
 use wow_packet::packets::gossip::Hello;
 use wow_packet::packets::misc::{
-    AreaSpiritHealerQuery, AreaSpiritHealerQueue, AreaSpiritHealerTime, BattlefieldLeave,
+    AreaSpiritHealerQuery, AreaSpiritHealerQueue, AreaSpiritHealerTime,
     BattlefieldListRequest, BattlefieldPort, BattlemasterJoin, BattlemasterJoinArena, RatedPvpInfo,
     RequestBattlefieldStatus, SetPvp, TogglePvp,
 };
@@ -51,7 +51,7 @@ const PLAYER_FLAGS_PVP_TIMER_LIKE_CPP: u32 = 0x0004_0000;
 
 /// Borrowed inputs of one battleground/PvP handler invocation.
 pub struct BattlegroundHandlerCxLikeCpp<'a> {
-    hub: HubMut<'a>,
+    pub(crate) hub: HubMut<'a>,
     world_entities: &'a WorldEntitiesState,
     instances: &'a mut InstanceState,
     social: &'a SessionSocialLimits,
@@ -432,43 +432,6 @@ impl<'a> BattlegroundHandlerCxLikeCpp<'a> {
         }
 
         true
-    }
-
-    /// CMSG_BATTLEFIELD_LEAVE — player asks to leave the current battleground.
-    pub async fn handle_battlefield_leave(&mut self, mut pkt: WorldPacket) {
-        if let Err(error) = BattlefieldLeave::read(&mut pkt) {
-            warn!(
-                account = self.hub.shared().core.account_id,
-                "BattlefieldLeave parse failed: {error}"
-            );
-            return;
-        }
-
-        if self.hub.shared().resolved_in_combat_like_cpp() != Some(false)
-            && self
-                .hub
-                .shared()
-                .player_in_represented_battleground_like_cpp()
-            && !self
-                .hub
-                .shared()
-                .represented_battleground_status_is_wait_leave_like_cpp()
-        {
-            return;
-        }
-
-        #[cfg(any(test, feature = "test-fixtures"))]
-        {
-            self.hub
-                .fixtures
-                .battleground
-                .represented_battleground_leave_requests_like_cpp = self
-                .hub
-                .fixtures
-                .battleground
-                .represented_battleground_leave_requests_like_cpp
-                .saturating_add(1);
-        }
     }
 
     /// C++ `WorldSession::HandleBattlemasterJoinArena` gates up to the group
@@ -861,6 +824,24 @@ where
 {
     Box::pin(async move { session.handle_accept_wargame_invite(pkt).await })
 }
+fn handle_pvp_log_data_thunk<'a, S: BattlegroundHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session.battleground_handler_cx_like_cpp(catalogs).handle_pvp_log_data(pkt).await;
+    })
+}
+fn handle_report_pvp_player_afk_thunk<'a, S: BattlegroundHandlerHostLikeCpp<C> + Send, C: Sync>(
+    session: &'a mut S,
+    catalogs: &'a C,
+    pkt: WorldPacket,
+) -> HandlerFuture<'a, ()> {
+    Box::pin(async move {
+        session.battleground_handler_cx_like_cpp(catalogs).handle_report_pvp_player_afk(pkt).await;
+    })
+}
 
 /// Registers the battleground and PvP-flag handlers on the packet registry.
 pub fn register_battleground_handlers_like_cpp<S, C>(
@@ -974,6 +955,20 @@ where
         processing: PacketProcessing::ThreadUnsafe,
         handler_name: "handle_accept_wargame_invite",
         handler: handle_accept_wargame_invite_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::PvpLogData,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_pvp_log_data",
+        handler: handle_pvp_log_data_thunk::<S, C>,
+    })?;
+    builder.register(PacketHandlerEntry {
+        opcode: ClientOpcodes::ReportPvpPlayerAfk,
+        status: SessionStatus::LoggedIn,
+        processing: PacketProcessing::ThreadUnsafe,
+        handler_name: "handle_report_pvp_player_afk",
+        handler: handle_report_pvp_player_afk_thunk::<S, C>,
     })?;
     Ok(())
 }

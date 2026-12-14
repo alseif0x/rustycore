@@ -135,6 +135,36 @@ pub struct PlayerGuidLookupData {
     pub declined_names: [String; MAX_DECLINED_NAME_CASES],
 }
 
+impl PlayerGuidLookupData {
+    /// Serialize `PlayerGuidLookupData` (`QueryPackets.cpp:173-204`).
+    pub fn write(&self, pkt: &mut WorldPacket) {
+        pkt.write_bit(self.is_deleted);
+        pkt.write_bits(self.name.len() as u32, 6);
+        for dn in &self.declined_names {
+            pkt.write_bits(dn.len() as u32, 7);
+        }
+        pkt.flush_bits();
+
+        for dn in &self.declined_names {
+            if !dn.is_empty() {
+                pkt.write_string(dn);
+            }
+        }
+
+        pkt.write_packed_guid(&self.account_id);
+        pkt.write_packed_guid(&self.bnet_account_id);
+        pkt.write_packed_guid(&self.guid_actual);
+        pkt.write_uint64(self.guild_club_member_id);
+        pkt.write_uint32(self.virtual_realm_address);
+        pkt.write_uint8(self.race);
+        pkt.write_uint8(self.sex);
+        pkt.write_uint8(self.class);
+        pkt.write_uint8(self.level);
+        pkt.write_uint8(0); // Unused915
+        pkt.write_string(&self.name);
+    }
+}
+
 /// A single lookup result in the response.
 pub struct NameCacheLookupResult {
     pub player: ObjectGuid,
@@ -166,41 +196,7 @@ impl ServerPacket for QueryPlayerNamesResponse {
             pkt.flush_bits();
 
             if let Some(data) = &entry.data {
-                // ── PlayerGuidLookupData.Write ────────────────
-                pkt.write_bit(data.is_deleted);
-                // Name length (6 bits)
-                pkt.write_bits(data.name.len() as u32, 6);
-                // Declined name lengths (7 bits each, 5 cases)
-                for dn in &data.declined_names {
-                    pkt.write_bits(dn.len() as u32, 7);
-                }
-                pkt.flush_bits();
-
-                // Declined name strings
-                for dn in &data.declined_names {
-                    if !dn.is_empty() {
-                        pkt.write_string(dn);
-                    }
-                }
-
-                // Account GUID (WowAccount)
-                pkt.write_packed_guid(&data.account_id);
-                // BNet Account GUID
-                pkt.write_packed_guid(&data.bnet_account_id);
-                // Player GUID (actual)
-                pkt.write_packed_guid(&data.guid_actual);
-                // Guild Club Member ID
-                pkt.write_uint64(data.guild_club_member_id);
-                // Virtual Realm Address
-                pkt.write_uint32(data.virtual_realm_address);
-                // Race, Sex, Class, Level, Unused915
-                pkt.write_uint8(data.race);
-                pkt.write_uint8(data.sex);
-                pkt.write_uint8(data.class);
-                pkt.write_uint8(data.level);
-                pkt.write_uint8(0); // Unused915
-                // Character name
-                pkt.write_string(&data.name);
+                data.write(pkt);
             }
         }
     }
